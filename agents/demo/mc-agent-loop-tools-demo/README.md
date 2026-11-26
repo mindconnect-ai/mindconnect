@@ -38,7 +38,7 @@ mvn -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mai
 
 ```java
 try (LlmRuntime llm = openAi();
-     PluginToolResolver tools = PluginToolResolver.load(workspace,
+     AgentLoopPluginToolResolver tools = AgentLoopPluginToolResolver.load(workspace,
              Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
              List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)) {
 
@@ -68,7 +68,7 @@ POI, which `web_read` uses to turn pages and documents into text.
 ```
 mc-agent-loop-tools-demo
 +- mc-agent-loop, mc-agent-loop-llm, mc-llm-gateway, mc-llm-providers   (as in mc-agent-loop-demo)
-+- mc-agent-loop-tools         -> mc-agent-loop-api, mc-agent-tool-spi (PluginToolResolver)
++- mc-agent-loop-tools         -> mc-agent-loop-api, mc-agent-tool-spi (AgentLoopPluginToolResolver)
 +- mc-agent-tools              -> mc-agent-tool-spi -> mc-agent-domain, mc-schema
 +- mc-agent-tools-web          -> mc-agent-tools-document -> jsoup, tika-core,
 |                                 tika-parsers-standard-package, pdfbox, poi-ooxml, ...
