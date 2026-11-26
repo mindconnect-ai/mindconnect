@@ -41,29 +41,29 @@ mvn -f agents/demo/mc-library-demo/pom.xml compile exec:java -Dexec.mainClass=ai
 | Class | What it is | Lines |
 |-------|------------|-------|
 | `LibraryAgentDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
-| `LlmChatProvider` | the loop's `LlmProvider` on the gateway's `LlmChat`: history to messages, answer to turn messages, streaming, cancel | ~100 |
 | `JavaTools` | the loop's `AgentRoundToolExecutor` for plain Java functions | ~50 |
 | `InMemoryJournal` | the loop's `TurnJournal` in a list | ~30 |
 
-Only the first belongs to the user. The other three are the same in every program.
+Only the first belongs to the user. The other two are the same in every program. The bridge from the
+loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatProvider` on an `LlmChat`, either the
+routing gateway by config name or `LlmGatewayChat` for one provider with the config in hand.
 
 ## What it pulls in
 
 ```
 mc-library-demo
 +- mc-agent-loop-core          -> slf4j-api
++- mc-agent-loop-llm           -> mc-agent-loop-core, mc-llm-runtime-api, mc-llm-provider-spi
 +- mc-llm-gateway              -> mc-llm-provider-spi -> mc-llm-management-api -> mc-llm-runtime-api
 |                              -> mc-common
 +- mc-llm-providers
 +- okhttp 4.12                 -> okio, kotlin-stdlib (4 jars), jetbrains annotations
-+- jackson-databind 2.16.1     -> jackson-annotations 2.21, jackson-core 2.21.2
++- mc-jackson                  -> jackson-databind 2.16.1 (-> annotations 2.21, core 2.21.2), mc-plugin
 \- slf4j-simple (runtime)
 ```
 
 ## What is in the way
 
-- **No bridge from the loop to the gateway.** `LlmChatProvider` is the user's to write. The
-  engine has one (`GatewayLlmProvider`), but it hangs on the runtime API.
 - **No in-memory journal, no function tools.** Every library user writes `InMemoryJournal` and
   `JavaTools` again.
 - **The loop has no tool definition.** The tools on offer travel past the loop, from
@@ -71,5 +71,7 @@ mc-library-demo
 - **okhttp and Jackson show in the user's code.** `StandardProviders` asks for an
   `OkHttpClient` and an `ObjectMapper`; okhttp brings Kotlin with it.
 - **`mc-common` comes with the gateway.**
+- **`mc-jackson` for one `ObjectMapper`.** The repository's rule that every mapper comes from
+  `JsonMapperFactory` reaches into the demo; a real library user would write `new ObjectMapper()`.
 - **Text only.** `LlmChatProvider` passes text, tool calls and tool results; images, documents
   and thinking blocks are dropped.

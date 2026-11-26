@@ -1,4 +1,4 @@
-package ai.mindconnect.demo.library;
+package ai.mindconnect.agent.loop.adapter.llm;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,13 +23,15 @@ import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 
 /**
- * The loop's model on the LLM gateway. The loop hands over only the history, so
- * the instructions and the tools on offer are fixed here, once per program.
+ * The loop's model on an {@link LlmChat}. The loop hands over only the history,
+ * so the instructions and the tools on offer are fixed when the provider is
+ * made. The chat is the routing gateway, which finds the config by name, or
+ * {@link LlmGatewayChat} for one provider with the config in hand.
  *
- * <p>This is the bridge a library user writes today: neither the loop nor the
- * gateway ships it, because the gateway knows nothing of the loop.
+ * <p>Passes text, tool calls and tool results; images, documents and thinking
+ * blocks of earlier answers are not sent again.
  */
-final class LlmChatProvider implements LlmProvider {
+public final class LlmChatProvider implements LlmProvider {
 
     private final LlmChat chat;
     private final String configName;
@@ -37,7 +39,7 @@ final class LlmChatProvider implements LlmProvider {
     private final List<ToolDefinition> tools;
     private final Map<String, Cancellation> inFlight = new ConcurrentHashMap<>();
 
-    LlmChatProvider(LlmChat chat, String configName, String instructions, List<ToolDefinition> tools) {
+    public LlmChatProvider(LlmChat chat, String configName, String instructions, List<ToolDefinition> tools) {
         this.chat = chat;
         this.configName = configName;
         this.instructions = instructions;
@@ -53,9 +55,7 @@ final class LlmChatProvider implements LlmProvider {
         try {
             chat.chatStreaming(request, chunk -> {
                 collector.accept(chunk);
-                if (chunk instanceof LlmStreamChunk.TextDelta delta) {
-                    events.onEvent(new TurnStreamEvent.TextDelta(delta.text()));
-                }
+                report(chunk, events);
             }, cancellation, collector::onCall);
         } finally {
             inFlight.remove(requestId);
@@ -73,7 +73,9 @@ final class LlmChatProvider implements LlmProvider {
 
     private List<LlmMessage> messages(List<TurnMessage> history) {
         List<LlmMessage> messages = new ArrayList<>();
-        messages.add(LlmMessage.system(instructions));
+        if (instructions != null && !instructions.isBlank()) {
+            messages.add(LlmMessage.system(instructions));
+        }
         for (TurnMessage message : history) {
             switch (message.type()) {
                 case USER -> messages.add(LlmMessage.user(message.text()));
@@ -87,6 +89,15 @@ final class LlmChatProvider implements LlmProvider {
             }
         }
         return messages;
+    }
+
+    private static void report(LlmStreamChunk chunk, TurnEventListener events) {
+        switch (chunk) {
+            case LlmStreamChunk.TextDelta delta -> events.onEvent(new TurnStreamEvent.TextDelta(delta.text()));
+            case LlmStreamChunk.ThinkingDelta thinking when thinking.textFragment() != null ->
+                    events.onEvent(new TurnStreamEvent.Thinking(thinking.textFragment()));
+            default -> { }
+        }
     }
 
     private static LlmAnswer answer(LlmResponse response) {

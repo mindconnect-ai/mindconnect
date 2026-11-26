@@ -1,0 +1,1 @@
+- **agents:** `mc-agent-loop-llm` runs the agent loop on the LLM gateway: `LlmChatProvider` is the loop's model on an `LlmChat`, either the routing gateway by config name or `LlmGatewayChat` for one provider with the config in hand.

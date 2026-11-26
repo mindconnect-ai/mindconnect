@@ -134,6 +134,7 @@
 
         <!-- The runtime on the plugin kernel. -->
         <module>agents/core/mc-agent-loop-core</module>
+        <module>agents/core/mc-agent-loop-llm</module>
         <module>agents/core/mc-agent-runtime-api</module>
         <module>agents/core/mc-agent-runtime-capabilities</module>
         <module>agents/engine/mc-agent-runtime-adapters</module>

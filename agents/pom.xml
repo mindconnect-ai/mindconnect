@@ -66,6 +66,7 @@
 
         <!-- The runtime on the plugin kernel: the loop, the API, what sits on it. -->
         <module>core/mc-agent-loop-core</module>
+        <module>core/mc-agent-loop-llm</module>
         <module>core/mc-agent-runtime-api</module>
         <module>core/mc-agent-runtime-capabilities</module>
         <module>engine/mc-agent-runtime-adapters</module>

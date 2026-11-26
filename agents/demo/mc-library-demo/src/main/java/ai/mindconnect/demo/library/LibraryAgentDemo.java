@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -20,9 +19,10 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.StandardProviders;
@@ -45,7 +45,7 @@ public final class LibraryAgentDemo {
     public static void main(String[] args) {
         OkHttpClient http = new OkHttpClient();
         LlmChat chat = LlmRuntime.builder()
-                .providers(new StandardProviders(http, new ObjectMapper()).chat())
+                .providers(new StandardProviders(http, new JsonMapperFactory(List.of()).create()).chat())
                 .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", openAiKey()))
                 .build()
                 .chat();

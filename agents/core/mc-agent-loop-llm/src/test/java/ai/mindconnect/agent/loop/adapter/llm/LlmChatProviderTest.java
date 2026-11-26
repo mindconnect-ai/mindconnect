@@ -1,0 +1,150 @@
+package ai.mindconnect.agent.loop.adapter.llm;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.Test;
+
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.llm.runtime.api.domain.FinishReason;
+import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
+import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
+import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
+import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
+import ai.mindconnect.llm.runtime.api.domain.MessageRole;
+import ai.mindconnect.llm.runtime.api.domain.ToolCall;
+import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+
+class LlmChatProviderTest {
+
+    private static final ToolDefinition CLOCK = ToolDefinition.of("current_time", "The time.", Map.of("type", "object"));
+
+    @Test
+    void asksTheChatWithInstructionsHistoryAndTools() {
+        AtomicReference<LlmRequest> asked = new AtomicReference<>();
+        LlmChat chat = (request, handler, cancellation, listener) -> {
+            asked.set(request);
+            handler.accept(new LlmStreamChunk.Done(FinishReason.STOP, 1, 1));
+        };
+        List<TurnMessage> history = List.of(
+                TurnMessage.user(List.of(new ContentPart.Text("What time is it?"))),
+                TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", "current_time", Map.of("zone", "UTC")))),
+                TurnMessage.dispatched("c1"),
+                TurnMessage.toolResult("c1", "current_time", "12:00", false));
+
+        new LlmChatProvider(chat, "mini", "Be brief.", List.of(CLOCK)).ask("r1", "s1", history, event -> { });
+
+        LlmRequest request = asked.get();
+        assertThat(request.configName()).isEqualTo("mini");
+        assertThat(request.stream()).isTrue();
+        assertThat(request.tools()).containsExactly(CLOCK);
+        assertThat(request.messages()).extracting(LlmMessage::role).containsExactly(
+                MessageRole.SYSTEM, MessageRole.USER, MessageRole.ASSISTANT, MessageRole.TOOL);
+        assertThat(request.messages().get(0).content()).isEqualTo("Be brief.");
+        assertThat(request.messages().get(2).toolCalls())
+                .containsExactly(new ToolCall("c1", "current_time", Map.of("zone", "UTC")));
+        assertThat(request.messages().get(3).toolCallId()).isEqualTo("c1");
+        assertThat(request.messages().get(3).content()).isEqualTo("12:00");
+    }
+
+    @Test
+    void sendsNoSystemMessageWithoutInstructions() {
+        AtomicReference<LlmRequest> asked = new AtomicReference<>();
+        LlmChat chat = (request, handler, cancellation, listener) -> asked.set(request);
+
+        new LlmChatProvider(chat, "mini", null, List.of())
+                .ask("r1", "s1", List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi")))), event -> { });
+
+        assertThat(asked.get().messages()).extracting(LlmMessage::role).containsExactly(MessageRole.USER);
+    }
+
+    @Test
+    void answersWithTheStreamedTextAndReportsItAsItArrives() {
+        LlmChat chat = (request, handler, cancellation, listener) -> {
+            handler.accept(new LlmStreamChunk.TextDelta("Twelve "));
+            handler.accept(new LlmStreamChunk.TextDelta("o'clock."));
+            handler.accept(new LlmStreamChunk.Done(FinishReason.STOP, 10, 3));
+        };
+        List<TurnStreamEvent> events = new ArrayList<>();
+
+        LlmAnswer answer = new LlmChatProvider(chat, "mini", "", List.of()).ask("r1", "s1", List.of(), events::add);
+
+        assertThat(answer.messages()).extracting(TurnMessage::type, TurnMessage::text)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(TurnMessage.Type.ASSISTANT, "Twelve o'clock."));
+        assertThat(answer.usage()).isEqualTo(new Usage(10, 3));
+        assertThat(answer.truncated()).isFalse();
+        assertThat(events).containsExactly(
+                new TurnStreamEvent.TextDelta("Twelve "), new TurnStreamEvent.TextDelta("o'clock."));
+    }
+
+    @Test
+    void answersWithTheToolCallsTheModelAskedFor() {
+        ToolCall call = new ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo"));
+        LlmChat chat = (request, handler, cancellation, listener) -> {
+            handler.accept(new LlmStreamChunk.Done(FinishReason.TOOL_CALLS, 5, 2));
+            listener.onCall(new LlmCallEvent(Instant.now(), 1, "mini", "gpt", 5, 2, "tool_calls", "{}",
+                    List.of(), new LlmCallEvent.ResponseSummary("", List.of(call)), null, null));
+        };
+
+        LlmAnswer answer = new LlmChatProvider(chat, "mini", "", List.of(CLOCK)).ask("r1", "s1", List.of(), e -> { });
+
+        assertThat(answer.messages()).hasSize(1);
+        assertThat(answer.messages().get(0).type()).isEqualTo(TurnMessage.Type.TOOL_CALL);
+        assertThat(answer.messages().get(0).toolCalls())
+                .containsExactly(new TurnMessage.ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo")));
+    }
+
+    @Test
+    void anAnswerCutOffByTheTokenLimitIsTruncated() {
+        LlmChat chat = (request, handler, cancellation, listener) -> {
+            handler.accept(new LlmStreamChunk.TextDelta("Once upon"));
+            handler.accept(new LlmStreamChunk.Done(FinishReason.LENGTH, 4, 100));
+        };
+
+        LlmAnswer answer = new LlmChatProvider(chat, "mini", "", List.of()).ask("r1", "s1", List.of(), e -> { });
+
+        assertThat(answer.truncated()).isTrue();
+    }
+
+    @Test
+    void cancelAbortsTheCallInFlight() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch aborted = new CountDownLatch(1);
+        LlmChat chat = (request, handler, cancellation, listener) -> {
+            cancellation.registerAbort(aborted::countDown);
+            started.countDown();
+            try {
+                aborted.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        LlmChatProvider provider = new LlmChatProvider(chat, "mini", "", List.of());
+
+        CompletableFuture<LlmAnswer> answer = CompletableFuture.supplyAsync(
+                () -> provider.ask("r1", "s1", List.of(), e -> { }));
+        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+        provider.cancel("r1");
+
+        assertThat(aborted.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(answer.get(5, TimeUnit.SECONDS).messages()).isEmpty();
+    }
+
+    @Test
+    void cancelOfARequestNotInFlightDoesNothing() {
+        new LlmChatProvider((request, handler, cancellation, listener) -> { }, "mini", "", List.of()).cancel("r9");
+    }
+}

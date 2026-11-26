@@ -24,6 +24,12 @@
             <artifactId>mc-agent-loop-core</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The loop's model on the LLM gateway: LlmChatProvider. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-llm</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Calling a model by the name of its config: LlmRuntime, LlmChat. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -41,9 +47,11 @@
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
         </dependency>
+        <!-- Every ObjectMapper in this repository comes from JsonMapperFactory (an ArchUnit rule). -->
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jackson</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
