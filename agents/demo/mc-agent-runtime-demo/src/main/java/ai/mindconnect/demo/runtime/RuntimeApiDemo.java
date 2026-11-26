@@ -49,19 +49,19 @@ public final class RuntimeApiDemo {
                      .configRepository(InMemoryLlmConfigRepository.of(
                              LlmConfig.openAi("openai-mini", "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", ""))))
                      .build();
-             LocalRuntime runtime = new LocalRuntime(llm.chat(), List.of(currentTime()))) {
+             LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chat(), List.of(currentTime()))) {
 
-            Session session = runtime.sessions().open(new SessionSpec(UserId.of("demo"), null, assistant, Map.of()));
+            Session session = runtime.sessionService().open(new SessionSpec(UserId.of("demo"), null, assistant, Map.of()));
             ask(runtime, session, "What time is it in Tokyo and in New York?");
             ask(runtime, session, "And in Berlin?");
         }
     }
 
     /** Submits one turn and waits for it on the session's stream, printing what it reports. */
-    private static void ask(LocalRuntime runtime, Session session, String question) {
+    private static void ask(LocalAgentRuntime runtime, Session session, String question) {
         System.out.println("> " + question);
         CompletableFuture<SessionStreamEvent.Done> done = new CompletableFuture<>();
-        try (Subscription following = runtime.sessions().stream(session.id(), false, event -> {
+        try (Subscription following = runtime.sessionService().stream(session.id(), false, event -> {
             switch (event.known()) {
                 case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
                 case TurnStreamEvent.ToolCallStarted call ->

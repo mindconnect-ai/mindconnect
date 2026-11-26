@@ -29,12 +29,12 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
  * LLM gateway, the given tools, and instructions taken as they are. No capability
  * on top — that is what the SDK adds.
  */
-final class LocalRuntime implements AutoCloseable {
+final class LocalAgentRuntime implements AutoCloseable {
 
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
 
-    LocalRuntime(LlmChat chat, List<Tool> tools) {
+    LocalAgentRuntime(LlmChat chat, List<Tool> tools) {
         registry.install(plugin("host", into -> {
             into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("demo")));
             into.provide(TaskQueue.class, () -> queue);
@@ -48,7 +48,7 @@ final class LocalRuntime implements AutoCloseable {
         registry.start();
     }
 
-    SessionService sessions() {
+    SessionService sessionService() {
         return registry.get(SessionService.class);
     }
 

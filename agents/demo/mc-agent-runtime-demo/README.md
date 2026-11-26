@@ -32,9 +32,9 @@ mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainCl
 | Class | What it is |
 |-------|------------|
 | `RuntimeApiDemo` | the program: an `AgentDefinition`, `SessionService.open`, `TurnService.submit`, the session's stream |
-| `LocalRuntime` | the runtime put together on the plugin kernel: scope, task queue, prompt renderer and tools as a host plugin, then the mappers, the session store, the model and the engine |
+| `LocalAgentRuntime` | the runtime put together on the plugin kernel: scope, task queue, prompt renderer and tools as a host plugin, then the mappers, the session store, the model and the engine |
 
-`LocalRuntime` is what the SDK does for its user; here it is the user's.
+`LocalAgentRuntime` is what the SDK does for its user; here it is the user's.
 
 ## What it pulls in
 

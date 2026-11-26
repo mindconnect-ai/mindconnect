@@ -1,4 +1,4 @@
-package ai.mindconnect.demo.library;
+package ai.mindconnect.demo.loop.simple;
 
 import java.awt.BasicStroke;
 import java.awt.Color;

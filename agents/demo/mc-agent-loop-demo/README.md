@@ -9,7 +9,7 @@ Every dependency in `pom.xml` is one this user has to take; the demo shows the s
 
 ## What it shows
 
-[`SimpleAgentLoopDemo`](src/main/java/ai/mindconnect/demo/library/SimpleAgentLoopDemo.java) asks two
+[`SimpleAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/SimpleAgentLoopDemo.java) asks two
 questions in one conversation. The model calls a Java function, `current_time`, the loop runs it
 and asks the model again until there is an answer:
 
@@ -33,10 +33,10 @@ Berlin: Thu, 26 Nov 2026, 21:46:33
 Run it (a paid call to OpenAI; the key comes from `OPENAI_API_KEY` or the repository's `mc.env`):
 
 ```bash
-mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.library.SimpleAgentLoopDemo
+mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.SimpleAgentLoopDemo
 ```
 
-[`ImageQuestionDemo`](src/main/java/ai/mindconnect/demo/library/ImageQuestionDemo.java) asks
+[`ImageQuestionDemo`](src/main/java/ai/mindconnect/demo/loop/simple/ImageQuestionDemo.java) asks
 about a picture: the user message carries the image inline, next to the text. Without an argument it
 draws a green triangle with "73" on it, so the answer can be checked; with a path it sends that file:
 
@@ -47,7 +47,7 @@ It is a green triangle with the number 73 written on it.
 ```
 
 ```bash
-mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.library.ImageQuestionDemo
+mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.ImageQuestionDemo
 ```
 
 ## What the user writes today
