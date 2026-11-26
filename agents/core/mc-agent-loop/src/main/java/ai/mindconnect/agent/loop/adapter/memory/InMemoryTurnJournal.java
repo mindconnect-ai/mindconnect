@@ -1,4 +1,4 @@
-package ai.mindconnect.demo.library;
+package ai.mindconnect.agent.loop.adapter.memory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -7,14 +7,15 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
 
 /**
- * The conversation in a list. One journal holds every turn of the conversation,
- * so the second question is asked with the first one's answer in view.
+ * A conversation kept in a list, for a program that needs no storage. One
+ * journal can hold every turn of a conversation, so a later question is asked
+ * with the earlier answers in view. Ids are the position in the list, from 1.
  */
-final class InMemoryJournal implements TurnJournal {
+public final class InMemoryTurnJournal implements TurnJournal {
 
     private final List<TurnMessage> messages = new ArrayList<>();
 
-    InMemoryJournal() {
+    public InMemoryTurnJournal() {
     }
 
     @Override

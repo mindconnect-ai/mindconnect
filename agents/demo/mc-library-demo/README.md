@@ -42,9 +42,9 @@ mvn -f agents/demo/mc-library-demo/pom.xml compile exec:java -Dexec.mainClass=ai
 |-------|------------|-------|
 | `LibraryAgentDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
 | `JavaTools` | the loop's `AgentRoundToolExecutor` for plain Java functions | ~50 |
-| `InMemoryJournal` | the loop's `TurnJournal` in a list | ~30 |
 
-Only the first belongs to the user. The other two are the same in every program. The bridge from the
+Only the first belongs to the user; `JavaTools` is the same in every program. `InMemoryTurnJournal`
+comes from `mc-agent-loop`. The bridge from the
 loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatProvider` on an `LlmChat`, either the
 routing gateway by config name or `LlmGatewayChat` for one provider with the config in hand.
 
@@ -64,8 +64,7 @@ mc-library-demo
 
 ## What is in the way
 
-- **No in-memory journal, no function tools.** Every library user writes `InMemoryJournal` and
-  `JavaTools` again.
+- **No function tools.** Every library user writes `JavaTools` again.
 - **The loop has no tool definition.** The tools on offer travel past the loop, from
   `JavaTools.definitions()` into the provider, typed with the gateway's `ToolDefinition`.
 - **okhttp and Jackson show in the user's code.** `StandardProviders` asks for an

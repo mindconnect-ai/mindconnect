@@ -20,6 +20,7 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -55,7 +56,7 @@ public final class LibraryAgentDemo {
                 "You are a helpful assistant. Use the tools for anything you cannot know.", tools.definitions());
         AgentLoop loop = new DefaultAgentLoop(new DefaultAgentRound(model, tools), 10);
 
-        InMemoryJournal conversation = new InMemoryJournal();
+        InMemoryTurnJournal conversation = new InMemoryTurnJournal();
         ask(loop, conversation, args.length > 0 ? String.join(" ", args)
                 : "What time is it in Tokyo and in New York?");
         ask(loop, conversation, "And in Berlin?");
@@ -64,7 +65,7 @@ public final class LibraryAgentDemo {
         http.connectionPool().evictAll();
     }
 
-    private static void ask(AgentLoop loop, InMemoryJournal conversation, String question) {
+    private static void ask(AgentLoop loop, InMemoryTurnJournal conversation, String question) {
         System.out.println("> " + question);
         TurnContext turn = new TurnContext(UUID.randomUUID().toString(), "demo", conversation,
                 LibraryAgentDemo::print, List::of, List.of());
