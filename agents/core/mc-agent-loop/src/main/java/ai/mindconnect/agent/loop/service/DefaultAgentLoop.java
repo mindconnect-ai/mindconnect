@@ -19,6 +19,7 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.AgentRound;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
+import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.loop.port.out.LlmProvider;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
@@ -72,6 +73,15 @@ public final class DefaultAgentLoop implements AgentLoop {
      */
     public static DefaultAgentLoop of(LlmProvider model, ToolResolver tools) {
         return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(tools)), DEFAULT_MAX_ROUNDS);
+    }
+
+    /**
+     * The loop with a tool executor of the caller's choosing, such as a
+     * {@link GatedToolExecutor} that holds calls back for approval; at most
+     * {@value #DEFAULT_MAX_ROUNDS} model rounds a turn.
+     */
+    public static DefaultAgentLoop of(LlmProvider model, AgentRoundToolExecutor executor) {
+        return new DefaultAgentLoop(new DefaultAgentRound(model, executor), DEFAULT_MAX_ROUNDS);
     }
 
     @Override

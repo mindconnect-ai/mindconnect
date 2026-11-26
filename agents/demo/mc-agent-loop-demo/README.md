@@ -50,12 +50,53 @@ It is a green triangle with the number 73 written on it.
 mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.ImageQuestionDemo
 ```
 
+[`ApprovalAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/ApprovalAgentLoopDemo.java)
+stops a turn for a person: the agent may list files freely, but each deletion waits until someone
+allows it. `GatedToolExecutor` holds those calls back, the turn ends `WAITING_FOR_TOOLS`, the program
+asks at the console and resumes the same turn with the answers:
+
+```
+> Clean up the .tmp files in your directory, then tell me what you did.
+  calls list_files {}
+  list_files -> a.tmp b.tmp notes.md
+  calls delete_file {path=a.tmp}
+  calls delete_file {path=b.tmp}
+Allow delete_file {path=a.tmp}? [y/n] y
+Allow delete_file {path=b.tmp}? [y/n] n
+  delete_file -> deleted a.tmp
+  delete_file failed: Denied by the user: the user said no
+I successfully deleted `a.tmp`, but the deletion of `b.tmp` was denied, so it remains in the directory.
+[COMPLETED after 3 round(s)]
+```
+
+```java
+GatedToolExecutor gate = new GatedToolExecutor(new SynchronousToolExecutor(tools),
+        call -> call.name().equals("delete_file"));
+AgentLoop loop = DefaultAgentLoop.of(model, gate);
+
+TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
+while (outcome.waitsForTools()) {                       // the turn stopped for a person
+    for (ToolCalls.Call call : gate.pending()) {
+        if (allowed(call)) gate.approve(call.callId());
+        else gate.deny(call.callId(), "the user said no");
+    }
+    outcome = loop.resume(turn);                        // the same turn goes on
+}
+```
+
+Answers can be given as arguments, `y` or `n` in order, to run it without a keyboard:
+
+```bash
+mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.ApprovalAgentLoopDemo -Dexec.args="y n"
+```
+
 ## What the user writes today
 
 | Class | What it is | Lines |
 |-------|------------|-------|
 | `SimpleAgentLoopDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
 | `ImageQuestionDemo` | a question with an image attached | ~50 without drawing the picture |
+| `ApprovalAgentLoopDemo` | a turn that waits for a person to allow each deletion | ~60 without the two tools |
 
 The programs are all the user writes. `Tool` and `ToolResolver` come from `mc-agent-loop-api`,
 `SynchronousToolExecutor` and `InMemoryTurnJournal` from `mc-agent-loop`. The bridge from the
