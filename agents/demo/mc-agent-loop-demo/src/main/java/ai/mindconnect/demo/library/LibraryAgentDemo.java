@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import okhttp3.OkHttpClient;
-
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -22,7 +20,6 @@ import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.StandardProviders;
@@ -41,13 +38,17 @@ public final class LibraryAgentDemo {
     }
 
     public static void main(String[] args) {
-        OkHttpClient http = new OkHttpClient();
-        LlmChat chat = LlmRuntime.builder()
-                .providers(new StandardProviders(http, new JsonMapperFactory(List.of()).create()).chat())
+        StandardProviders providers = StandardProviders.create();
+        try (LlmRuntime llm = LlmRuntime.builder()
+                .providers(providers.chat())
+                .owns(providers)
                 .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find()))
-                .build()
-                .chat();
+                .build()) {
+            converse(llm.chat(), args);
+        }
+    }
 
+    private static void converse(LlmChat chat, String[] args) {
         FunctionToolExecutor tools = new FunctionToolExecutor(List.of(currentTime()));
         LlmChatProvider model = new LlmChatProvider(chat, "openai-mini",
                 "You are a helpful assistant. Use the tools for anything you cannot know.", tools.definitions());
@@ -57,9 +58,6 @@ public final class LibraryAgentDemo {
         ask(loop, conversation, args.length > 0 ? String.join(" ", args)
                 : "What time is it in Tokyo and in New York?");
         ask(loop, conversation, "And in Berlin?");
-
-        http.dispatcher().executorService().shutdown();
-        http.connectionPool().evictAll();
     }
 
     private static void ask(AgentLoop loop, InMemoryTurnJournal conversation, String question) {

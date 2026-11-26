@@ -11,6 +11,7 @@ import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -87,5 +88,33 @@ class LlmRuntimeTest {
 
         assertThatThrownBy(llm::embedding).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("embedding gateway");
+    }
+
+    @Test
+    void closingClosesWhatItOwnsLastGivenFirst() {
+        List<String> closed = new ArrayList<>();
+        LlmRuntime llm = LlmRuntime.builder()
+                .owns(() -> closed.add("providers"))
+                .owns(() -> closed.add("store"))
+                .build();
+
+        llm.close();
+
+        assertThat(closed).containsExactly("store", "providers");
+    }
+
+    @Test
+    void aFailingCloseStillClosesTheRestAndIsReported() {
+        List<String> closed = new ArrayList<>();
+        LlmRuntime llm = LlmRuntime.builder()
+                .owns(() -> closed.add("providers"))
+                .owns(() -> {
+                    throw new IllegalStateException("broken");
+                })
+                .build();
+
+        assertThatThrownBy(llm::close).isInstanceOf(IllegalStateException.class)
+                .hasRootCauseMessage("broken");
+        assertThat(closed).containsExactly("providers");
     }
 }

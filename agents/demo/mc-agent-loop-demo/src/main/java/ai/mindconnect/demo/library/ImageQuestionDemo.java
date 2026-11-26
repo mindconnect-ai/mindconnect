@@ -17,8 +17,6 @@ import java.util.UUID;
 
 import javax.imageio.ImageIO;
 
-import okhttp3.OkHttpClient;
-
 import ai.mindconnect.agent.loop.adapter.function.FunctionToolExecutor;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
@@ -30,7 +28,6 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.StandardProviders;
@@ -51,12 +48,17 @@ public final class ImageQuestionDemo {
     public static void main(String[] args) throws IOException {
         ContentPart.Image image = args.length > 0 ? fromFile(Path.of(args[0])) : drawn();
 
-        OkHttpClient http = new OkHttpClient();
-        LlmChat chat = LlmRuntime.builder()
-                .providers(new StandardProviders(http, new JsonMapperFactory(List.of()).create()).chat())
+        StandardProviders providers = StandardProviders.create();
+        try (LlmRuntime llm = LlmRuntime.builder()
+                .providers(providers.chat())
+                .owns(providers)
                 .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find()))
-                .build()
-                .chat();
+                .build()) {
+            ask(llm.chat(), image);
+        }
+    }
+
+    private static void ask(LlmChat chat, ContentPart.Image image) {
         FunctionToolExecutor noTools = new FunctionToolExecutor(List.of());
         AgentLoop loop = new DefaultAgentLoop(new DefaultAgentRound(
                 new LlmChatProvider(chat, "openai-mini", "Answer briefly.", noTools.definitions()), noTools), 5);
@@ -70,9 +72,6 @@ public final class ImageQuestionDemo {
         TurnOutcome outcome = loop.start(turn, TurnMessage.user(List.of(new ContentPart.Text(question), image)));
         System.out.printf("%n[%s, %d tokens in, %d out]%n", outcome,
                 outcome.usage().inputTokens(), outcome.usage().outputTokens());
-
-        http.dispatcher().executorService().shutdown();
-        http.connectionPool().evictAll();
     }
 
     private static ContentPart.Image fromFile(Path file) throws IOException {

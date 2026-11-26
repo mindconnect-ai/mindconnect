@@ -27,12 +27,15 @@ class LlmArchitectureTest {
                             "ai.mindconnect.jackson.."))))
             .as("The LLM gateway depends on no area but common/");
 
-    /** Whoever takes our providers gets okhttp and Jackson with them, nothing of mindconnect beyond llm/. */
+    /**
+     * Whoever takes our providers gets okhttp and Jackson with them, nothing of mindconnect beyond llm/
+     * but the mapper factory, which every mapper comes from.
+     */
     @ArchTest
     static final ArchRule providersKnowNothingButLlm = noClasses().that().resideInAPackage("ai.mindconnect.llm.providers..")
             .should().dependOnClassesThat(resideInAPackage("ai.mindconnect..")
-                    .and(not(resideInAPackage("ai.mindconnect.llm.."))))
-            .as("The LLM providers depend on nothing of mindconnect outside llm/");
+                    .and(not(resideInAnyPackage("ai.mindconnect.llm..", "ai.mindconnect.jackson.."))))
+            .as("The LLM providers depend on nothing of mindconnect outside llm/ but the mapper factory");
 
     /** Whoever only calls a model takes the runtime API and nothing but a logging facade with it. */
     @ArchTest

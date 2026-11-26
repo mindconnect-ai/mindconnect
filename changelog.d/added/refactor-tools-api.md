@@ -1,1 +1,2 @@
 - **agents:** `mc-agent-loop-llm` runs the agent loop on the LLM gateway: `LlmChatProvider` is the loop's model on an `LlmChat`, either the routing gateway by config name or `LlmGatewayChat` for one provider with the config in hand.
+- **llm:** `StandardProviders.create()` brings its own HTTP client and mapper, and `close()` shuts the client down. `LlmRuntime` is `AutoCloseable`: `owns(...)` hands it what it closes, so a library program ends without stopping okhttp by hand.

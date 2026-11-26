@@ -31,6 +31,12 @@
             <artifactId>mc-llm-provider-spi</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- StandardProviders.create() builds its mapper where every mapper comes from. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jackson</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>

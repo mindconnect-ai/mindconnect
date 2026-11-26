@@ -64,27 +64,27 @@ routing gateway by config name or `LlmGatewayChat` for one provider with the con
 
 ## What it pulls in
 
+Four dependencies in `pom.xml`, and a logger to see the output; the rest comes with them:
+
 ```
 mc-agent-loop-demo
 +- mc-agent-loop               -> mc-agent-loop-api, slf4j-api
-+- mc-agent-loop-llm           -> mc-agent-loop-api, mc-llm-runtime-api, mc-llm-provider-spi
-+- mc-llm-gateway              -> mc-llm-provider-spi -> mc-llm-management-api -> mc-llm-runtime-api
-|                              -> mc-common
-+- mc-llm-providers
-+- okhttp 4.12                 -> okio, kotlin-stdlib (4 jars), jetbrains annotations
-+- mc-jackson                  -> jackson-databind 2.16.1 (-> annotations 2.21, core 2.21.2)
++- mc-agent-loop-llm           -> mc-llm-runtime-api, mc-llm-provider-spi -> mc-llm-management-api
++- mc-llm-gateway              -> mc-common
++- mc-llm-providers            -> mc-jackson, okhttp 4.12 (-> okio, kotlin-stdlib, 4 jars),
+|                                 jackson-databind 2.16.1 (-> annotations 2.21, core 2.21.2)
 \- slf4j-simple (runtime)
 ```
+
+The user's code touches neither okhttp nor Jackson: `StandardProviders.create()` brings its own HTTP
+client and mapper, and the `LlmRuntime` that owns them closes them at the end of the `try` block.
 
 ## What is in the way
 
 - **The tools on offer travel past the loop.** They are described in the loop's own
   `ToolDefinition`, but handed from `FunctionToolExecutor.definitions()` straight to `LlmChatProvider`.
-- **okhttp and Jackson show in the user's code.** `StandardProviders` asks for an
-  `OkHttpClient` and an `ObjectMapper`; okhttp brings Kotlin with it.
+- **okhttp brings Kotlin.** The providers run on okhttp, which brings four Kotlin jars.
 - **`mc-common` comes with the gateway.**
-- **`mc-jackson` for one `ObjectMapper`.** The repository's rule that every mapper comes from
-  `JsonMapperFactory` reaches into the demo; a real library user would write `new ObjectMapper()`.
 - **Media only inline.** `LlmChatProvider` sends images and documents the user message carries
   inline; media named by URL or file id, audio and thinking blocks of earlier answers are not
   sent.

@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.providers.standard;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
 import ai.mindconnect.llm.provider.spi.port.out.EmbeddingGateway;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGateway;
@@ -15,14 +16,20 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Our providers, one per provider family, so that whoever assembles a gateway
  * does not pick the gateway class for each of them. All share one HTTP client
- * and one mapper.
+ * and one mapper: okhttp wants one client per program, for its connection pool
+ * and its dispatcher threads.
+ *
+ * <p>{@link #close()} shuts the HTTP client down, so its threads do not keep a
+ * finished program alive. Close only providers that own their client, as those
+ * from {@link #create()} do; a client shared with others is closed by its owner.
  */
-public final class StandardProviders {
+public final class StandardProviders implements AutoCloseable {
 
     private final OkHttpClient http;
     private final ObjectMapper json;
@@ -30,6 +37,11 @@ public final class StandardProviders {
     public StandardProviders(OkHttpClient http, ObjectMapper json) {
         this.http = http;
         this.json = json;
+    }
+
+    /** Our providers on an HTTP client and a mapper of their own, for a program that has neither. */
+    public static StandardProviders create() {
+        return new StandardProviders(new OkHttpClient(), new JsonMapperFactory(List.of()).create());
     }
 
     /**
@@ -58,5 +70,12 @@ public final class StandardProviders {
     /** Transcription over the OpenAI-compatible endpoint, whatever the config's provider. */
     public TranscriptionGateway transcription() {
         return new OpenAiTranscriptionGateway(http, json);
+    }
+
+    /** Stops the HTTP client's dispatcher threads and drops its idle connections. */
+    @Override
+    public void close() {
+        http.dispatcher().executorService().shutdown();
+        http.connectionPool().evictAll();
     }
 }

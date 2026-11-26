@@ -25,4 +25,21 @@ class StandardProvidersTest {
         assertThat(standard.chat().get(LlmProvider.ANTHROPIC)).isInstanceOf(ClaudeGateway.class);
         assertThat(standard.chat().get(LlmProvider.LM_STUDIO)).isInstanceOf(OpenAiCompatibleGateway.class);
     }
+
+    @Test
+    void closeShutsTheClientDown() {
+        OkHttpClient http = new OkHttpClient();
+        StandardProviders own = new StandardProviders(http, TestJson.MAPPER);
+
+        own.close();
+
+        assertThat(http.dispatcher().executorService().isShutdown()).isTrue();
+    }
+
+    @Test
+    void createNeedsNothingFromTheCaller() {
+        try (StandardProviders created = StandardProviders.create()) {
+            assertThat(created.chat()).containsOnlyKeys(LlmProvider.values());
+        }
+    }
 }
