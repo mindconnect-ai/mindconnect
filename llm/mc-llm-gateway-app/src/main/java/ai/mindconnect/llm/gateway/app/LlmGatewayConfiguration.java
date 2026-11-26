@@ -12,7 +12,7 @@ import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
@@ -94,7 +94,7 @@ class LlmGatewayConfiguration {
 
     /** Our standard providers, as the harness's LLM plugin takes them. */
     @Bean
-    LlmChat llmChat(LlmConfigRepository configs, ObjectMapper json) {
+    LlmChatService llmChat(LlmConfigRepository configs, ObjectMapper json) {
         OkHttpClient http = new OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(120, TimeUnit.SECONDS)

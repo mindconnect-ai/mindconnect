@@ -16,7 +16,7 @@ import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.env.EnvVarSource;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.llm.provider.spi.port.out.EmbeddingGateway;
 import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
 import ai.mindconnect.llm.gateway.service.RoutingLlmEmbeddingService;
@@ -82,7 +82,7 @@ public final class LlmPlugin implements Plugin {
         registry.provide(RoutingLlmChatService.class, () -> new RoutingLlmChatService(
                 registry.get(LlmConfigRepository.class), registry.get(LlmGatewayRegistry.class),
                 registry.get(LlmConfigResolver.class)));
-        registry.provide(LlmChat.class, () -> registry.get(RoutingLlmChatService.class));
+        registry.provide(LlmChatService.class, () -> registry.get(RoutingLlmChatService.class));
         registry.provide(EmbeddingGateway.class, () -> registry.get(LlmStandardProviders.class).embedding());
         registry.provide(LlmEmbedding.class, () -> new RoutingLlmEmbeddingService(
                 registry.get(LlmConfigRepository.class), registry.get(EmbeddingGateway.class),
@@ -95,7 +95,7 @@ public final class LlmPlugin implements Plugin {
         registry.provide(LlmCallTraceListener.class, () -> new RepositoryLlmCallTraceListener(
                 registry.get(LlmCallTraceRepository.class), registry.supplier(TurnService.class)));
         // Resolved: an alias carries neither a context window nor what the model reads.
-        registry.provide(ModelGateway.class, () -> new LlmChatModelGateway(registry.get(LlmChat.class),
+        registry.provide(ModelGateway.class, () -> new LlmChatModelGateway(registry.get(LlmChatService.class),
                 registry.get(JsonMapperFactory.class).create(), registry.get(LlmCallTraceListener.class),
                 model -> registry.get(LlmConfigRepository.class).findResolvedByName(model),
                 registry.find(MediaReader.class).orElseGet(MediaReader::none)));

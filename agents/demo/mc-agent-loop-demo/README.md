@@ -59,8 +59,8 @@ mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass
 
 The programs are all the user writes. `Tool` and `ToolResolver` come from `mc-agent-loop-api`,
 `SynchronousToolExecutor` and `InMemoryTurnJournal` from `mc-agent-loop`. The bridge from the
-loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatProvider` on an `LlmChat`, either the
-routing gateway by config name or `LlmGatewayChat` for one provider with the config in hand.
+loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatProvider` on an `LlmChatService`, either the
+routing gateway by config name or `LlmGatewayChatService` for one provider with the config in hand.
 
 ## What it pulls in
 

@@ -20,7 +20,7 @@ import ai.mindconnect.agent.tool.Tool;
 import ai.mindconnect.agent.tool.ToolCallScope;
 import ai.mindconnect.agent.tool.ToolRegistry;
 
-class PluginToolResolverTest {
+class AgentLoopPluginToolResolverTest {
 
     private static final ToolCallScope SCOPE = ToolCallScope.ofSession(UserId.of("u"), SessionId.of("s"), "/work");
 
@@ -42,7 +42,7 @@ class PluginToolResolverTest {
 
     @Test
     void offersTheToolsTheFilterLetsThrough() {
-        PluginToolResolver resolver = new PluginToolResolver(plugins, SCOPE, List.of("echo", "missing")::contains);
+        AgentLoopPluginToolResolver resolver = new AgentLoopPluginToolResolver(plugins, SCOPE, List.of("echo", "missing")::contains);
 
         assertThat(resolver.tools()).containsExactly(
                 new ToolDefinition("echo", "The echo tool.", Map.of("type", "object")));
@@ -53,7 +53,7 @@ class PluginToolResolverTest {
     @Test
     void theFilterIsAskedOnEveryCall() {
         AtomicBoolean shoutAllowed = new AtomicBoolean(false);
-        PluginToolResolver resolver = new PluginToolResolver(plugins, SCOPE,
+        AgentLoopPluginToolResolver resolver = new AgentLoopPluginToolResolver(plugins, SCOPE,
                 name -> name.equals("echo") || shoutAllowed.get());
 
         assertThat(resolver.tools()).extracting(ToolDefinition::name).containsExactly("echo");
@@ -63,7 +63,7 @@ class PluginToolResolverTest {
 
     @Test
     void aResolvedToolRunsThePluginForTheScopeGiven() {
-        PluginToolResolver resolver = new PluginToolResolver(plugins, SCOPE, name -> true);
+        AgentLoopPluginToolResolver resolver = new AgentLoopPluginToolResolver(plugins, SCOPE, name -> true);
 
         assertThat(resolver.resolve("echo"))
                 .hasValueSatisfying(tool -> assertThat(tool.execute(Map.of("text", "hi"))).isEqualTo("echo: hi"));
@@ -74,14 +74,14 @@ class PluginToolResolverTest {
     void closingClosesARegistryThatCanBeClosed() {
         AtomicBoolean closed = new AtomicBoolean(false);
 
-        new PluginToolResolver(new ClosableRegistry(() -> closed.set(true)), SCOPE, name -> true).close();
+        new AgentLoopPluginToolResolver(new ClosableRegistry(() -> closed.set(true)), SCOPE, name -> true).close();
 
         assertThat(closed).isTrue();
     }
 
     @Test
     void loadFindsThePluginsOnTheClasspathAndOffersWhatTheFilterAllows() {
-        try (PluginToolResolver resolver = PluginToolResolver.load(Path.of("/work"), Map.of("someKey", ""),
+        try (AgentLoopPluginToolResolver resolver = AgentLoopPluginToolResolver.load(Path.of("/work"), Map.of("someKey", ""),
                 List.of("no_such_tool")::contains)) {
             assertThat(resolver.tools()).isEmpty();
         }

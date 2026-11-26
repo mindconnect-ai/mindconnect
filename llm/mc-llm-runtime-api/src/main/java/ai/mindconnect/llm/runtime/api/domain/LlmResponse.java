@@ -1,10 +1,12 @@
 package ai.mindconnect.llm.runtime.api.domain;
 
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
+
 import java.util.List;
 
 /**
  * The result of a blocking chat call: the stream folded into one text plus the
- * complete tool calls (see {@link ai.mindconnect.llm.runtime.api.port.in.LlmChat#chat}).
+ * complete tool calls (see {@link LlmChatService#chat}).
  *
  * @param text         the assistant's full reply text (may be empty if the
  *                     model only emitted tool calls)

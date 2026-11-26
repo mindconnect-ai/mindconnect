@@ -39,11 +39,7 @@ import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.taskqueue.TaskQueue;
-import ai.mindconnect.taskqueue.local.LocalTaskQueue;
-import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
 /** The beans an application brings, and a turn through the services the starter hands out. */
 class RuntimeEngineAutoConfigurationTest {
@@ -57,7 +53,7 @@ class RuntimeEngineAutoConfigurationTest {
 
     @Test
     void a_turn_runs_through_the_services_the_starter_hands_out() {
-        LlmChat chat = (request, handler, cancellation, listener) ->
+        LlmChatService chat = (request, handler, cancellation, listener) ->
                 handler.accept(new LlmStreamChunk.TextDelta("Hello."));
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(RuntimeEngineAutoConfiguration.class))
@@ -73,7 +69,7 @@ class RuntimeEngineAutoConfigurationTest {
 
                     @Override
                     public void install(PluginRegistry registry) {
-                        registry.provide(LlmChat.class, () -> chat);
+                        registry.provide(LlmChatService.class, () -> chat);
                     }
                 })
                 .run(context -> {
@@ -126,7 +122,7 @@ class RuntimeEngineAutoConfigurationTest {
 
                     @Override
                     public void install(PluginRegistry registry) {
-                        registry.provide(LlmChat.class, () -> (request, handler, cancellation, listener) -> { });
+                        registry.provide(LlmChatService.class, () -> (request, handler, cancellation, listener) -> { });
                     }
                 })
                 .run(context -> {

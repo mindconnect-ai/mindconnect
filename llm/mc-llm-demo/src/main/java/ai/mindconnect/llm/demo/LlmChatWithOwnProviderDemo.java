@@ -10,14 +10,14 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 
 import java.util.List;
 import java.util.Map;
 
 /**
- * A chat through the gateway service's {@link LlmChat}, with a provider of one's own
+ * A chat through the gateway service's {@link LlmChatService}, with a provider of one's own
  * behind it: the SDK-based {@link OpenAiSdkGateway} takes the place of our OpenAI
  * provider, and the caller notices nothing. The configs live in an
  * {@link LlmConfigRepository} in memory; the caller names a config, nothing else.
@@ -37,7 +37,7 @@ public final class LlmChatWithOwnProviderDemo {
         configs.save(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"));
         configs.save(LlmConfig.alias("agent-default", "openai-mini"));
 
-        LlmChat chat = new RoutingLlmChatService(configs,
+        LlmChatService chat = new RoutingLlmChatService(configs,
                 new DefaultLlmGatewayRegistry(Map.of(StandardLlmProvider.OPENAI, new OpenAiSdkGateway())),
                 config -> LlmConfigResolver.resolved(config, DemoConsole.environment()));
 

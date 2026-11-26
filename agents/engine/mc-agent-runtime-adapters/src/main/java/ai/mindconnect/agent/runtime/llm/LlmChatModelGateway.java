@@ -20,7 +20,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -33,14 +32,13 @@ import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
 import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
 import ai.mindconnect.llm.runtime.api.domain.FinishReason;
-import ai.mindconnect.llm.runtime.api.domain.LlmContent;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.domain.ThinkingBlock;
 import ai.mindconnect.llm.runtime.api.domain.ToolCall;
 import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
 /**
  * {@link ModelGateway} over the LLM gateway's streaming chat. The request's
@@ -61,7 +59,7 @@ public final class LlmChatModelGateway implements ModelGateway {
     private static final String THOUGHT_SIGNATURES = "llm.thoughtSignatures";
     private static final TypeReference<Map<String, Object>> ARGUMENTS = new TypeReference<>() { };
 
-    private final LlmChat chat;
+    private final LlmChatService chat;
     private final ObjectMapper json;
     private final LlmCallTraceListener traces;
     private final Function<String, Optional<LlmConfig>> configurations;
@@ -69,7 +67,7 @@ public final class LlmChatModelGateway implements ModelGateway {
     /** The calls underway, each with the handle that closes its connection. */
     private final Map<TurnId, Cancellation> inFlight = new ConcurrentHashMap<>();
 
-    public LlmChatModelGateway(LlmChat chat, ObjectMapper json, LlmCallTraceListener traces,
+    public LlmChatModelGateway(LlmChatService chat, ObjectMapper json, LlmCallTraceListener traces,
                                Function<String, Optional<LlmConfig>> configurations, MediaReader media) {
         this.chat = chat;
         this.json = json;

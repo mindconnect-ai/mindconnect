@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Session;
@@ -22,35 +23,41 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 
 /**
  * The runtime's tools from our tool plugins: an agent is offered the plugin tools
- * its {@link ToolBinding}s name, each resolved for the session's user and one
- * working directory. A name no plugin answers, or a plugin that is not
- * available, is not offered. What a tool throws is a failed result.
+ * its {@link ToolBinding}s name and a filter lets through, each resolved for the
+ * session's user and one working directory. The filter is asked on every call,
+ * by tool name, so it can follow settings that change while the program runs. A
+ * name no plugin answers, or a plugin that is not available, is not offered.
+ * What a tool throws is a failed result.
  *
  * <p>Closing the resolver closes the registry when it can be closed, as the one
  * {@link #load} makes; give the constructor only a registry it may close.
  */
-public final class PluginToolResolver implements ToolResolver, AutoCloseable {
+public final class AgentRuntimePluginToolResolver implements ToolResolver, AutoCloseable {
 
     private final ToolRegistry plugins;
     private final Path workingDir;
+    private final Predicate<String> offered;
 
-    public PluginToolResolver(ToolRegistry plugins, Path workingDir) {
+    public AgentRuntimePluginToolResolver(ToolRegistry plugins, Path workingDir, Predicate<String> offered) {
         this.plugins = plugins;
         this.workingDir = workingDir;
+        this.offered = offered;
     }
 
     /**
-     * Every plugin on the classpath, working below {@code workingDir}.
-     * {@code settings} are what the plugins read by key, such as
+     * Every plugin on the classpath that {@code offered} lets through, working
+     * below {@code workingDir} — {@code List.of("bash", "web_search")::contains}
+     * for a fixed set. {@code settings} are what the plugins read by key, such as
      * {@code tavilyApiKey} for {@code web_search}; a blank one counts as not set.
      */
-    public static PluginToolResolver load(Path workingDir, Map<String, String> settings) {
+    public static AgentRuntimePluginToolResolver load(Path workingDir, Map<String, String> settings,
+                                                      Predicate<String> offered) {
         MapToolEnvironment.Builder environment = MapToolEnvironment.builder()
                 .service(JsonMapperFactory.class, new JsonMapperFactory(List.of()));
         settings.forEach((key, value) -> {
             if (value != null && !value.isBlank()) environment.string(key, value);
         });
-        return new PluginToolResolver(new SpiToolRegistry(environment.build()), workingDir);
+        return new AgentRuntimePluginToolResolver(new SpiToolRegistry(environment.build()), workingDir, offered);
     }
 
     @Override
@@ -64,8 +71,9 @@ public final class PluginToolResolver implements ToolResolver, AutoCloseable {
 
     @Override
     public Optional<Tool> resolve(String toolName, AgentDefinition agent, Session session) {
+        if (!offered.test(toolName)) return Optional.empty();
         ToolCallScope scope = ToolCallScope.ofSession(session.userId(), session.id(), workingDir.toString());
-        return plugins.resolve(AgentTool.of(toolName), scope).map(PluginToolResolver::runtimeTool);
+        return plugins.resolve(AgentTool.of(toolName), scope).map(AgentRuntimePluginToolResolver::runtimeTool);
     }
 
     @Override

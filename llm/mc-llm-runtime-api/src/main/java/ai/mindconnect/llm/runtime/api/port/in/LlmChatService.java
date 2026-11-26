@@ -10,7 +10,7 @@ import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 
 import java.util.function.Consumer;
 
-public interface LlmChat {
+public interface LlmChatService {
 
     /**
      * Streams a chat completion. The handler receives chunks in arrival order

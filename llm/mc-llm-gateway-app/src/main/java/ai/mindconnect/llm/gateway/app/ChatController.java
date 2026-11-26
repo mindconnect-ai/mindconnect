@@ -4,7 +4,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
 import ai.mindconnect.llm.runtime.api.domain.LlmResponse;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,10 +28,10 @@ class ChatController {
 
     private static final Logger log = LoggerFactory.getLogger(ChatController.class);
 
-    private final LlmChat chat;
+    private final LlmChatService chat;
     private final ThreadBoundScopeSupplier scope;
 
-    ChatController(LlmChat chat, ThreadBoundScopeSupplier scope) {
+    ChatController(LlmChatService chat, ThreadBoundScopeSupplier scope) {
         this.chat = chat;
         this.scope = scope;
     }

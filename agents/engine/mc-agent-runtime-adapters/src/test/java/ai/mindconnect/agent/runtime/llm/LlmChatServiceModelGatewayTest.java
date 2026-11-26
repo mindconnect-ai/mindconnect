@@ -19,16 +19,16 @@ import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
-class LlmChatModelGatewayTest {
+class LlmChatServiceModelGatewayTest {
 
     private static final LlmCallEvent REPORTED = new LlmCallEvent(Instant.EPOCH, 12, "config", "model", 10, 1,
             "stop", "{\"input\":\"Hi\"}", List.of("event: done"), null, null, null);
 
     @Test
     void what_the_gateway_reports_about_a_provider_call_is_heard_with_the_turn_it_was_made_for() {
-        LlmChat chat = (request, handler, cancellation, listener) -> {
+        LlmChatService chat = (request, handler, cancellation, listener) -> {
             handler.accept(new LlmStreamChunk.TextDelta("Hello."));
             listener.onCall(REPORTED);
         };

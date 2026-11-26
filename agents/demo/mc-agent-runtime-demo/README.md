@@ -28,7 +28,7 @@ mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainCl
 ```
 
 [`ToolPluginsRuntimeDemo`](src/main/java/ai/mindconnect/demo/runtime/ToolPluginsRuntimeDemo.java) gives
-the agent our real tools — files, bash, web search — through `PluginToolResolver` from
+the agent our real tools — files, bash, web search — through `AgentRuntimePluginToolResolver` from
 `mc-agent-runtime-tools`, and asks for a note from the web, shown with bash:
 
 ```

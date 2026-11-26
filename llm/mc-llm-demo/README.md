@@ -5,10 +5,10 @@ provider. One program for each:
 
 | | our providers (`mc-llm-providers`) | a provider of your own (OpenAI Java SDK) |
 |---|---|---|
-| **`LlmChat`**, the gateway service | [`LlmChatWithOurProvidersDemo`](src/main/java/ai/mindconnect/llm/demo/LlmChatWithOurProvidersDemo.java) | [`LlmChatWithOwnProviderDemo`](src/main/java/ai/mindconnect/llm/demo/LlmChatWithOwnProviderDemo.java) |
+| **`LlmChatService`**, the gateway service | [`LlmChatWithOurProvidersDemo`](src/main/java/ai/mindconnect/llm/demo/LlmChatWithOurProvidersDemo.java) | [`LlmChatWithOwnProviderDemo`](src/main/java/ai/mindconnect/llm/demo/LlmChatWithOwnProviderDemo.java) |
 | **`LlmGateway`**, one provider directly | [`LlmGatewayWithOurProviderDemo`](src/main/java/ai/mindconnect/llm/demo/LlmGatewayWithOurProviderDemo.java) | [`LlmGatewayWithOwnProviderDemo`](src/main/java/ai/mindconnect/llm/demo/LlmGatewayWithOwnProviderDemo.java) |
 
-- **Through `LlmChat`** the caller only names a config. The service finds it in an
+- **Through `LlmChatService`** the caller only names a config. The service finds it in an
   `LlmConfigRepository`, follows aliases and fallbacks, resolves the secrets, picks the
   provider and retries rate limits.
 - **Through `LlmGateway`** the caller holds the config itself, with model and key, and
@@ -21,7 +21,7 @@ as for the other demos (`McEnv`), unless `OPENAI_API_KEY` is set in the environm
 mvn -f llm/mc-llm-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.llm.demo.LlmChatWithOurProvidersDemo -Dexec.args="Name three rivers in Germany."
 ```
 
-## 1. Through LlmChat, with our providers
+## 1. Through LlmChatService, with our providers
 
 ```xml
 <dependency>
@@ -94,7 +94,7 @@ config. `LlmChatWithOwnProviderDemo` wires it with the configs in memory:
 LlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("demo"));
 configs.save(config);                                   // model, endpoint, key: ${VAR} placeholders allowed
 
-LlmChat chat = new RoutingLlmChatService(configs,
+LlmChatService chat = new RoutingLlmChatService(configs,
         new DefaultLlmGatewayRegistry(Map.of(LlmProvider.OPENAI, new OpenAiSdkGateway())),
         LlmConfigResolver::resolved);                   // placeholders from the process environment
 
@@ -103,8 +103,8 @@ chat.chatStreaming(LlmRequest.streaming("agent-default", messages), chunk -> ...
 
 `OpenAiSdkGatewayTest` runs the provider against a local server that answers like
 OpenAI: text, tool calls, a tool round trip and a rate limit, without network or cost.
-[`LlmChatWithConfigInMemoryTest`](src/test/java/ai/mindconnect/llm/demo/LlmChatWithConfigInMemoryTest.java)
-does the same through `LlmChat`.
+[`LlmChatServiceWithConfigInMemoryTest`](src/test/java/ai/mindconnect/llm/demo/LlmChatWithConfigInMemoryTest.java)
+does the same through `LlmChatService`.
 
 ## What this demo shows about the API
 

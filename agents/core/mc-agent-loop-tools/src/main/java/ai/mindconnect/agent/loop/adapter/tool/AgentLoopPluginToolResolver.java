@@ -28,13 +28,13 @@ import ai.mindconnect.jackson.JsonMapperFactory;
  * <p>Closing the resolver closes the registry when it can be closed, as the
  * one {@link #load} makes; give the constructor only a registry it may close.
  */
-public final class PluginToolResolver implements ToolResolver, AutoCloseable {
+public final class AgentLoopPluginToolResolver implements ToolResolver, AutoCloseable {
 
     private final ToolRegistry plugins;
     private final ToolCallScope scope;
     private final Predicate<String> offered;
 
-    public PluginToolResolver(ToolRegistry plugins, ToolCallScope scope, Predicate<String> offered) {
+    public AgentLoopPluginToolResolver(ToolRegistry plugins, ToolCallScope scope, Predicate<String> offered) {
         this.plugins = plugins;
         this.scope = scope;
         this.offered = offered;
@@ -46,14 +46,14 @@ public final class PluginToolResolver implements ToolResolver, AutoCloseable {
      * for a fixed set. {@code settings} are what the plugins read by key, such
      * as {@code tavilyApiKey} for {@code web_search}; a blank one counts as not set.
      */
-    public static PluginToolResolver load(Path workingDir, Map<String, String> settings, Predicate<String> offered) {
+    public static AgentLoopPluginToolResolver load(Path workingDir, Map<String, String> settings, Predicate<String> offered) {
         MapToolEnvironment.Builder environment = MapToolEnvironment.builder()
                 .service(JsonMapperFactory.class, new JsonMapperFactory(List.of()));
         settings.forEach((key, value) -> {
             if (value != null && !value.isBlank()) environment.string(key, value);
         });
         ToolCallScope scope = ToolCallScope.ofSession(UserId.of("local"), SessionId.random(), workingDir.toString());
-        return new PluginToolResolver(new SpiToolRegistry(environment.build()), scope, offered);
+        return new AgentLoopPluginToolResolver(new SpiToolRegistry(environment.build()), scope, offered);
     }
 
     @Override
@@ -68,7 +68,7 @@ public final class PluginToolResolver implements ToolResolver, AutoCloseable {
     @Override
     public Optional<Tool> resolve(String name) {
         if (!offered.test(name)) return Optional.empty();
-        return plugins.resolve(AgentTool.of(name), scope).map(PluginToolResolver::loopTool);
+        return plugins.resolve(AgentTool.of(name), scope).map(AgentLoopPluginToolResolver::loopTool);
     }
 
     @Override

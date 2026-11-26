@@ -23,13 +23,13 @@ import ai.mindconnect.llm.runtime.api.domain.LlmResponse;
 import ai.mindconnect.llm.runtime.api.domain.LlmResponseCollector;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.domain.ToolCall;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
 /**
- * The loop's model on an {@link LlmChat}. The loop hands over only the history,
+ * The loop's model on an {@link LlmChatService}. The loop hands over only the history,
  * so the instructions are fixed when the provider is made, and the tools on
  * offer come from the turn's {@link ToolResolver}, asked anew for every call. The chat is the routing gateway, which finds the config by name, or
- * {@link LlmGatewayChat} for one provider with the config in hand.
+ * {@link LlmGatewayChatService} for one provider with the config in hand.
  *
  * <p>Passes text, tool calls and tool results, and images and documents the
  * user message carries inline. A part the gateway cannot take — audio, or media
@@ -38,13 +38,13 @@ import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
  */
 public final class LlmChatProvider implements LlmProvider {
 
-    private final LlmChat chat;
+    private final LlmChatService chat;
     private final String configName;
     private final String instructions;
     private final ToolResolver tools;
     private final Map<String, Cancellation> inFlight = new ConcurrentHashMap<>();
 
-    public LlmChatProvider(LlmChat chat, String configName, String instructions, ToolResolver tools) {
+    public LlmChatProvider(LlmChatService chat, String configName, String instructions, ToolResolver tools) {
         this.chat = chat;
         this.configName = configName;
         this.instructions = instructions;

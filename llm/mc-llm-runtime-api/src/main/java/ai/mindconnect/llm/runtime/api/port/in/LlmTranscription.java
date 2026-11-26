@@ -6,7 +6,7 @@ import ai.mindconnect.llm.runtime.api.domain.TranscriptionResult;
 import java.util.function.Consumer;
 
 /**
- * Turns recorded speech into text. The counterpart of {@link LlmChat} for
+ * Turns recorded speech into text. The counterpart of {@link LlmChatService} for
  * audio: the caller names a config of type
  * {@link ai.mindconnect.llm.management.api.domain.LlmConfigType#SPEECH_TO_TEXT} and gets one
  * transcript back — no streaming, no conversation. Routing by name means an

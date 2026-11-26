@@ -30,7 +30,7 @@ import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
 /**
  * A question about a picture: the user message carries the image inline, next
@@ -55,7 +55,7 @@ public final class ImageQuestionDemo {
         }
     }
 
-    private static void ask(LlmChat chat, ContentPart.Image image) {
+    private static void ask(LlmChatService chat, ContentPart.Image image) {
         ToolResolver noTools = ToolResolver.of(List.of());
         AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(chat, "openai-mini", "Answer briefly.", noTools), noTools);
 

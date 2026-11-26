@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.adapter.tool.PluginToolResolver;
+import ai.mindconnect.agent.runtime.adapter.tool.AgentRuntimePluginToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
@@ -19,7 +19,7 @@ import ai.mindconnect.llm.gateway.LlmRuntime;
 /**
  * An agent with our real tools on the runtime: it searches the web, writes what
  * it found to a file and shows the file with bash. Its {@link ToolBinding}s name
- * the tools; {@link PluginToolResolver} brings them from the plugins on the classpath.
+ * the tools; {@link AgentRuntimePluginToolResolver} brings them from the plugins on the classpath.
  * Files and bash work in a fresh temporary directory, which stays for a look.
  *
  * <p>Makes paid calls to OpenAI and Tavily ({@code OPENAI_API_KEY}, {@code TAVILY_API_KEY}).
@@ -43,8 +43,9 @@ public final class ToolPluginsRuntimeDemo {
                 15, Map.of());
 
         try (LlmRuntime llm = OpenAi.llmRuntime();
-             PluginToolResolver tools = PluginToolResolver.load(workspace,
-                     Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")));
+             AgentRuntimePluginToolResolver tools = AgentRuntimePluginToolResolver.load(workspace,
+                     Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
+                     List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains);
              LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chat(), tools, List.of(), List.of())) {
 
             Session session = runtime.sessionService().open(new SessionSpec(UserId.of("demo"), null, assistant, Map.of()));

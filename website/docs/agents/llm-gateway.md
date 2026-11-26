@@ -15,7 +15,7 @@ configuration.
 
 It is a **library** (a plain `jar`), not a server. The main ports:
 
-- **`LlmChat`** (in-port) — what callers use to stream a chat completion.
+- **`LlmChatService`** (in-port) — what callers use to stream a chat completion.
 - **`LlmEmbeddings`** (in-port) — embeddings, used by the vector store.
 - **`LlmTranscription`** (in-port) — speech to text, since 0.5.3: name a
   config, hand over one recording, get one transcript. Routing works as it
@@ -31,7 +31,7 @@ It is a **library** (a plain `jar`), not a server. The main ports:
 Between them sits the routing layer:
 
 ```
-caller → LlmChat (RoutingLlmChatService) → LlmGatewayRegistry → LlmGateway adapter → provider
+caller → LlmChatService (RoutingLlmChatService) → LlmGatewayRegistry → LlmGateway adapter → provider
 caller → LlmTranscription (RoutingLlmTranscriptionService) → TranscriptionGateway adapter → provider
 ```
 

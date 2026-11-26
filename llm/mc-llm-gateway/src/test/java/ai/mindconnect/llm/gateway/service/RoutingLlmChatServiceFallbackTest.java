@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * The rate-limit fallback chain: a config that names fallback models is
  * re-routed at the next one when its provider answers 429/529.
  */
-class RoutingLlmChatFallbackTest {
+class RoutingLlmChatServiceFallbackTest {
 
     private final Map<LlmConfigId, LlmConfig> store = new ConcurrentHashMap<>();
     private final Map<String, LlmGateway> gateways = new HashMap<>();

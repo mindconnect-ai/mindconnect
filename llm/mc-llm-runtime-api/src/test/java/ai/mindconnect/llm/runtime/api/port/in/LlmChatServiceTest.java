@@ -17,12 +17,12 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class LlmChatTest {
+class LlmChatServiceTest {
 
     private static final ToolCall WEATHER = new ToolCall("call_1", "weather", Map.of("city", "Berlin"));
 
     /** A chat that streams two text deltas, a tool call fragment and the end, then reports the call. */
-    private static final LlmChat STREAMING = (request, handler, cancellation, listener) -> {
+    private static final LlmChatService STREAMING = (request, handler, cancellation, listener) -> {
         handler.accept(new LlmStreamChunk.TextDelta("Hello, "));
         handler.accept(new LlmStreamChunk.TextDelta("world"));
         handler.accept(new LlmStreamChunk.ToolCallDelta(0, "call_1", "weather", "{\"ci", null));

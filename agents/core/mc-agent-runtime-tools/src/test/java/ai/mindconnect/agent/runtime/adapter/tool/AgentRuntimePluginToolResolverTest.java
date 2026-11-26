@@ -26,7 +26,7 @@ import ai.mindconnect.agent.tool.Tool;
 import ai.mindconnect.agent.tool.ToolCallScope;
 import ai.mindconnect.agent.tool.ToolRegistry;
 
-class PluginToolResolverTest {
+class AgentRuntimePluginToolResolverTest {
 
     private final AtomicReference<ToolCallScope> resolvedFor = new AtomicReference<>();
 
@@ -45,13 +45,26 @@ class PluginToolResolverTest {
         }
     };
 
-    private final PluginToolResolver resolver = new PluginToolResolver(plugins, Path.of("/work"));
+    private final AgentRuntimePluginToolResolver resolver = new AgentRuntimePluginToolResolver(plugins, Path.of("/work"), name -> true);
 
     @Test
     void offersThePluginToolsTheAgentsBindingsName() {
         AgentDefinition agent = agent(ToolBinding.allOf("echo", "missing"));
 
         assertThat(resolver.tools(agent, session())).extracting(ToolDefinition::name).containsExactly("echo");
+    }
+
+    @Test
+    void aToolTheFilterHoldsBackIsNeitherOfferedNorResolved() {
+        AtomicBoolean echoAllowed = new AtomicBoolean(false);
+        AgentRuntimePluginToolResolver filtered = new AgentRuntimePluginToolResolver(plugins, Path.of("/work"),
+                name -> !name.equals("echo") || echoAllowed.get());
+        AgentDefinition agent = agent(ToolBinding.allOf("echo"));
+
+        assertThat(filtered.tools(agent, session())).isEmpty();
+        assertThat(filtered.resolve("echo", agent, session())).isEmpty();
+        echoAllowed.set(true);
+        assertThat(filtered.tools(agent, session())).extracting(ToolDefinition::name).containsExactly("echo");
     }
 
     @Test
@@ -78,14 +91,15 @@ class PluginToolResolverTest {
     void closingClosesARegistryThatCanBeClosed() {
         AtomicBoolean closed = new AtomicBoolean();
 
-        new PluginToolResolver(new ClosableRegistry(() -> closed.set(true)), Path.of("/work")).close();
+        new AgentRuntimePluginToolResolver(new ClosableRegistry(() -> closed.set(true)), Path.of("/work"), name -> true).close();
 
         assertThat(closed).isTrue();
     }
 
     @Test
     void loadFindsThePluginsOnTheClasspath() {
-        try (PluginToolResolver loaded = PluginToolResolver.load(Path.of("/work"), Map.of("someKey", ""))) {
+        try (AgentRuntimePluginToolResolver loaded = AgentRuntimePluginToolResolver.load(Path.of("/work"), Map.of("someKey", ""),
+                name -> true)) {
             assertThat(loaded.tools(agent(ToolBinding.allOf("no_such_tool")), session())).isEmpty();
         }
     }

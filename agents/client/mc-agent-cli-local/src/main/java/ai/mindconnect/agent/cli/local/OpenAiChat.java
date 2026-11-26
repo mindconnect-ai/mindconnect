@@ -16,7 +16,7 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
 import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
 import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -41,7 +41,7 @@ final class OpenAiChat {
         this.json = json;
     }
 
-    LlmChat chat() {
+    LlmChatService chat() {
         InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
         configs.save(new LlmConfig(LlmConfigId.random(), model, StandardLlmProvider.OPENAI, model, null, apiKey, 0.0,
                 MAX_OUTPUT_TOKENS, Map.of(), null, false, null, null, null, LlmConfigType.CHAT, null));

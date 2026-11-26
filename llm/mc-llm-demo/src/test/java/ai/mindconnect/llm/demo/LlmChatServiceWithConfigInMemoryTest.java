@@ -14,7 +14,7 @@ import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.domain.UnknownLlmConfigException;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -34,18 +34,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The caller's view: an {@link LlmChat} whose configs live in memory, with the
+ * The caller's view: an {@link LlmChatService} whose configs live in memory, with the
  * provider of one's own behind it. The caller names a config, nothing else; model,
  * endpoint and key come from the stored config. A local server answers like OpenAI.
  */
-class LlmChatWithConfigInMemoryTest {
+class LlmChatServiceWithConfigInMemoryTest {
 
     private HttpServer server;
     private final AtomicReference<String> requestBody = new AtomicReference<>();
     private final AtomicReference<String> authorization = new AtomicReference<>();
 
     private LlmConfigRepository configs;
-    private LlmChat chat;
+    private LlmChatService chat;
 
     @BeforeEach
     void wire() throws IOException {

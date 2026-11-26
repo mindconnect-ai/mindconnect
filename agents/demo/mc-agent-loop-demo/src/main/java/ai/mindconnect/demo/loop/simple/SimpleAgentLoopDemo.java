@@ -21,7 +21,7 @@ import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
 /**
  * An agent in a plain Java program: the loop asks the model, runs the tool the
@@ -45,7 +45,7 @@ public final class SimpleAgentLoopDemo {
         }
     }
 
-    private static void converse(LlmChat chat, String[] args) {
+    private static void converse(LlmChatService chat, String[] args) {
         ToolResolver tools = ToolResolver.of(List.of(currentTime()));
         LlmChatProvider model = new LlmChatProvider(chat, "openai-mini",
                 "You are a helpful assistant. Use the tools for anything you cannot know.", tools);

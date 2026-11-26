@@ -30,16 +30,16 @@ import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.domain.MessageRole;
 import ai.mindconnect.llm.runtime.api.domain.ToolCall;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
-class LlmChatProviderTest {
+class LlmChatServiceProviderTest {
 
     private static final ToolDefinition CLOCK = new ToolDefinition("current_time", "The time.", Map.of("type", "object"));
 
     @Test
     void asksTheChatWithInstructionsHistoryAndTools() {
         AtomicReference<LlmRequest> asked = new AtomicReference<>();
-        LlmChat chat = (request, handler, cancellation, listener) -> {
+        LlmChatService chat = (request, handler, cancellation, listener) -> {
             asked.set(request);
             handler.accept(new LlmStreamChunk.Done(FinishReason.STOP, 1, 1));
         };
@@ -68,7 +68,7 @@ class LlmChatProviderTest {
     @Test
     void sendsImagesAndDocumentsTheUserMessageCarriesInline() {
         AtomicReference<LlmRequest> asked = new AtomicReference<>();
-        LlmChat chat = (request, handler, cancellation, listener) -> asked.set(request);
+        LlmChatService chat = (request, handler, cancellation, listener) -> asked.set(request);
         TurnMessage withMedia = TurnMessage.user(List.of(
                 new ContentPart.Text("What is in these?"),
                 ContentPart.Image.of(new ContentPart.MediaSource.Inline("aW1n", "image/png")),
@@ -84,7 +84,7 @@ class LlmChatProviderTest {
 
     @Test
     void aPartTheGatewayCannotTakeFailsTheCall() {
-        LlmChat chat = (request, handler, cancellation, listener) -> { };
+        LlmChatService chat = (request, handler, cancellation, listener) -> { };
         TurnMessage byUrl = TurnMessage.user(List.of(
                 ContentPart.Image.of(new ContentPart.MediaSource.Url("https://example.com/cat.png"))));
         LlmChatProvider provider = new LlmChatProvider(chat, "mini", null, ToolResolver.of(List.of()));
@@ -97,7 +97,7 @@ class LlmChatProviderTest {
     @Test
     void sendsNoSystemMessageWithoutInstructions() {
         AtomicReference<LlmRequest> asked = new AtomicReference<>();
-        LlmChat chat = (request, handler, cancellation, listener) -> asked.set(request);
+        LlmChatService chat = (request, handler, cancellation, listener) -> asked.set(request);
 
         new LlmChatProvider(chat, "mini", null, ToolResolver.of(List.of()))
                 .ask("r1", "s1", List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi")))), event -> { });
@@ -107,7 +107,7 @@ class LlmChatProviderTest {
 
     @Test
     void answersWithTheStreamedTextAndReportsItAsItArrives() {
-        LlmChat chat = (request, handler, cancellation, listener) -> {
+        LlmChatService chat = (request, handler, cancellation, listener) -> {
             handler.accept(new LlmStreamChunk.TextDelta("Twelve "));
             handler.accept(new LlmStreamChunk.TextDelta("o'clock."));
             handler.accept(new LlmStreamChunk.Done(FinishReason.STOP, 10, 3));
@@ -127,7 +127,7 @@ class LlmChatProviderTest {
     @Test
     void answersWithTheToolCallsTheModelAskedFor() {
         ToolCall call = new ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo"));
-        LlmChat chat = (request, handler, cancellation, listener) -> {
+        LlmChatService chat = (request, handler, cancellation, listener) -> {
             handler.accept(new LlmStreamChunk.Done(FinishReason.TOOL_CALLS, 5, 2));
             listener.onCall(new LlmCallEvent(Instant.now(), 1, "mini", "gpt", 5, 2, "tool_calls", "{}",
                     List.of(), new LlmCallEvent.ResponseSummary("", List.of(call)), null, null));
@@ -143,7 +143,7 @@ class LlmChatProviderTest {
 
     @Test
     void anAnswerCutOffByTheTokenLimitIsTruncated() {
-        LlmChat chat = (request, handler, cancellation, listener) -> {
+        LlmChatService chat = (request, handler, cancellation, listener) -> {
             handler.accept(new LlmStreamChunk.TextDelta("Once upon"));
             handler.accept(new LlmStreamChunk.Done(FinishReason.LENGTH, 4, 100));
         };
@@ -157,7 +157,7 @@ class LlmChatProviderTest {
     void cancelAbortsTheCallInFlight() throws Exception {
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch aborted = new CountDownLatch(1);
-        LlmChat chat = (request, handler, cancellation, listener) -> {
+        LlmChatService chat = (request, handler, cancellation, listener) -> {
             cancellation.registerAbort(aborted::countDown);
             started.countDown();
             try {

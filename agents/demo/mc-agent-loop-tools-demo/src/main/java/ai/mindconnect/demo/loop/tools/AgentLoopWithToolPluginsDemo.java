@@ -8,7 +8,7 @@ import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
-import ai.mindconnect.agent.loop.adapter.tool.PluginToolResolver;
+import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
@@ -42,7 +42,7 @@ public final class AgentLoopWithToolPluginsDemo {
         System.out.println("workspace: " + workspace);
 
         try (LlmRuntime llm = openAi();
-             PluginToolResolver tools = PluginToolResolver.load(workspace,
+             AgentLoopPluginToolResolver tools = AgentLoopPluginToolResolver.load(workspace,
                      Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
                      List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)) {
 

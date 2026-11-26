@@ -11,7 +11,7 @@ import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import java.util.List;
 
 /**
- * A chat through the gateway's {@code LlmChat}, assembled by {@link LlmRuntime}'s builder
+ * A chat through the gateway's {@code LlmChatService}, assembled by {@link LlmRuntime}'s builder
  * with our providers behind it: the configs live in memory, and the caller names a
  * config, nothing else. Which
  * provider, model and key that means is the store's business; here an alias

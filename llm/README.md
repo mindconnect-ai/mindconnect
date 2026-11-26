@@ -8,7 +8,7 @@ stores `mc-file-repo` or `mc-jdbc`), as the conversation area does.
 
 | Module | Depends on | What it is |
 |--------|------------|------------|
-| `mc-llm-runtime-api` | the JDK, SLF4J | calling a model: request, streamed answer, tool definitions and calls on the wire; `LlmChat`, `LlmEmbedding`, `LlmTranscription` (`port.in`), `LlmCallListener` (`port.out`) |
+| `mc-llm-runtime-api` | the JDK, SLF4J | calling a model: request, streamed answer, tool definitions and calls on the wire; `LlmChatService`, `LlmEmbedding`, `LlmTranscription` (`port.in`), `LlmCallListener` (`port.out`) |
 | `mc-llm-management-api` | the runtime API, SLF4J | managing models: `LlmConfig`, prices, the stores they are kept in and how a stored config's secrets are resolved (`port.out`: `LlmConfigRepository`, `LlmPriceRepository`, `LlmRepositoryFactory`, `SecretResolver`) |
 | `mc-llm-provider-spi` | the management API | what a provider implements, called with the config itself: `LlmGateway`, `EmbeddingGateway`, `TranscriptionGateway`, and `LlmGatewayProvider`, which hands out the chat gateway of each provider it serves (`port.out`) |
 | `mc-llm-providers` | the provider SPI, `mc-jackson`, okhttp, Jackson, SLF4J | our providers: OpenAI (Chat Completions and Responses), Azure OpenAI, the OpenAI-compatible servers, Claude, Gemini, embeddings, transcription and the model catalogs; each receives a resolved config; `LlmStandardProviders` hands out one per provider family, and `LlmStandardProviders.create()` brings its own HTTP client and mapper |

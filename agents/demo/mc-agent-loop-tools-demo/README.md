@@ -51,7 +51,7 @@ try (LlmRuntime llm = openAi();
 }
 ```
 
-- `PluginToolResolver.load` finds every tool plugin on the classpath through the tool SPI, gives
+- `AgentLoopPluginToolResolver.load` finds every tool plugin on the classpath through the tool SPI, gives
   them the settings they read by key and offers those the filter lets through, resolved for the
   workspace; files and bash stay below it. The filter is asked on every call, so it may follow settings. Closing it closes the plugins.
 - `DefaultAgentLoop.of` puts the loop together: each round asks the model and runs the tools the

@@ -31,7 +31,7 @@ class LlmGatewayChatTest {
         LlmRequest request = LlmRequest.streaming("any-name", List.of(LlmMessage.user("Hello")));
         List<LlmStreamChunk> chunks = new ArrayList<>();
 
-        new LlmGatewayChat(gateway, config).chatStreaming(request, chunks::add);
+        new LlmGatewayChatService(gateway, config).chatStreaming(request, chunks::add);
 
         assertThat(sentConfig.get()).isSameAs(config);
         assertThat(sentRequest.get()).isSameAs(request);

@@ -8,7 +8,7 @@ import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.domain.LlmTransientException;
 import ai.mindconnect.llm.runtime.api.port.out.LlmCallListener;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  * streamed, since switching mid-answer would duplicate what the caller saw;
  * gateways report 429 and 529 before any content, so that is the normal case.
  */
-public class RoutingLlmChatService implements LlmChat {
+public class RoutingLlmChatService implements LlmChatService {
 
     private static final Logger log = LoggerFactory.getLogger(RoutingLlmChatService.class);
 

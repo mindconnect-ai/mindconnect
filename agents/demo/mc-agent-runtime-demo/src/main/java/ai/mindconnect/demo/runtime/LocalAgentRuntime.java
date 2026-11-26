@@ -15,7 +15,7 @@ import ai.mindconnect.agent.runtime.store.InMemorySessionStorePlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JacksonPlugin;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -39,7 +39,7 @@ final class LocalAgentRuntime implements AutoCloseable {
      * @param agents       the agents a session's agent may hand a task to by name
      * @param capabilities plugins of {@code mc-agent-runtime-capabilities} to install, such as sub-agents
      */
-    LocalAgentRuntime(LlmChat chat, ToolResolver tools, List<AgentDefinition> agents, List<Plugin> capabilities) {
+    LocalAgentRuntime(LlmChatService chat, ToolResolver tools, List<AgentDefinition> agents, List<Plugin> capabilities) {
         registry.install(plugin("host", into -> {
             into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("demo")));
             into.provide(TaskQueue.class, () -> queue);

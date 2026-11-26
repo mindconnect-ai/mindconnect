@@ -18,7 +18,7 @@ import ai.mindconnect.llm.provider.spi.port.out.EmbeddingGateway;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGateway;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGatewayProvider;
 import ai.mindconnect.llm.provider.spi.port.out.TranscriptionGateway;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
 import ai.mindconnect.llm.runtime.api.port.in.LlmTranscription;
 
@@ -49,7 +49,7 @@ import java.util.Map;
  */
 public final class LlmRuntime implements AutoCloseable {
 
-    private final LlmChat chat;
+    private final LlmChatService chat;
     private final LlmEmbedding embedding;
     private final LlmTranscription transcription;
     private final LlmConfigService configService;
@@ -77,7 +77,7 @@ public final class LlmRuntime implements AutoCloseable {
         return new Builder();
     }
 
-    public LlmChat chat() {
+    public LlmChatService chat() {
         return chat;
     }
 

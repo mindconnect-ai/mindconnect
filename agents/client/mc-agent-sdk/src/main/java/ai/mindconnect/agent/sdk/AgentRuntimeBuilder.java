@@ -45,7 +45,7 @@ import ai.mindconnect.agent.runtime.llm.LlmGatewayModelPlugin;
 import ai.mindconnect.agent.runtime.store.InMemorySessionStorePlugin;
 import ai.mindconnect.agent.runtime.prompt.PebblePromptPlugin;
 import ai.mindconnect.agent.runtime.engine.service.EnginePlugin;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -82,7 +82,7 @@ public final class AgentRuntimeBuilder {
     }
 
     /** The model, through the LLM gateway. */
-    public AgentRuntimeBuilder model(LlmChat chat) {
+    public AgentRuntimeBuilder model(LlmChatService chat) {
         this.model = new LlmGatewayModelPlugin(chat, LlmCallTraceListener.NONE, model -> java.util.Optional.empty());
         return this;
     }

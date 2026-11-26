@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * Folds one streamed chat call into an {@link LlmResponse}, for the blocking
- * {@code chat} of both {@code LlmChat} and {@code LlmGateway}. Feed it every
+ * {@code chat} of both {@code LlmChatService} and {@code LlmGateway}. Feed it every
  * chunk and the call event. The tool calls come from the event, because the
  * adapter has already reassembled and parsed them there; the deltas are only
  * fragments. Thinking is dropped: only the streaming tool loop replays it.

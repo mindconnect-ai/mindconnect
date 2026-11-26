@@ -21,7 +21,7 @@ import static ai.mindconnect.llm.management.api.domain.StandardLlmProvider.LM_ST
 
 import static org.assertj.core.api.Assertions.*;
 
-class RoutingLlmChatServiceTest {
+class RoutingLlmChatServiceServiceTest {
 
     private RoutingLlmChatService service;
     private LlmConfigRepository repo;

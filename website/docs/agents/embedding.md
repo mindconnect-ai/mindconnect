@@ -14,7 +14,7 @@ AgentDefinition assistant = new AgentDefinition("assistant", "Helps.", "You help
         ModelSettings.ofModel("gpt"), ToolBinding.allOf("get_weather"), 10, Map.of());
 
 try (AgentRuntime runtime = AgentRuntime.builder()
-        .model(chat)                     // an LlmChat, or a ModelGateway of your own
+        .model(chat)                     // an LlmChatService, or a ModelGateway of your own
         .agent(assistant)
         .tool(new WeatherTool())
         .build()) {
@@ -34,7 +34,7 @@ else is asked of the runtime — `runtime.sessions()`, `runtime.turns()`, and
 
 | Call | What it sets |
 |---|---|
-| `model(LlmChat)` / `model(ModelGateway)` | the model the turns ask; needed unless a plugin provides one |
+| `model(LlmChatService)` / `model(ModelGateway)` | the model the turns ask; needed unless a plugin provides one |
 | `agent(…)`, `tool(…)`, `skill(…)` | agents another agent may call by name, tools and skills, handed over in code |
 | `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves |
 | `permission(tool, effect)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`ALLOW`, `ASK`, `DENY`); tools no rule names are allowed by default |
