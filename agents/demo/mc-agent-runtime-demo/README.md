@@ -54,9 +54,25 @@ The latest stable OpenJDK release is OpenJDK 21.0.13.1, published on 2026-11-17.
 [COMPLETED]
 ```
 
+[`ApprovalRuntimeDemo`](src/main/java/ai/mindconnect/demo/runtime/ApprovalRuntimeDemo.java) lets the
+agent write files freely but makes every bash command wait for the console: `y` allows it once, `a`
+for the rest of the session, anything else refuses it and goes to the model as the reason. The
+permission capability stops the turn; `TurnService.resume` carries the answer back:
+
+```
+  calls file_write {path=hello.txt, content=hello}
+  calls bash {command=pwd && ls -la && echo '--- hello.txt ---' && cat hello.txt}
+  allow bash {command=pwd && ls -la && ...}? [y/a/n] no shell today
+  bash failed: The user did not approve this call: no shell today
+I wrote `hello.txt` containing `hello`.
+I couldn’t run the bash listing/content command because shell execution isn’t approved in this session.
+[COMPLETED]
+```
+
 ```bash
 mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.runtime.ToolPluginsRuntimeDemo
 mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.runtime.SubAgentRuntimeDemo
+mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.runtime.ApprovalRuntimeDemo
 ```
 
 ## What the user writes
@@ -64,9 +80,9 @@ mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainCl
 | Class | What it is |
 |-------|------------|
 | `RuntimeApiDemo` | the program: an `AgentDefinition`, `SessionService.open`, `TurnService.submit`, the session's stream |
-| `ToolPluginsRuntimeDemo`, `SubAgentRuntimeDemo` | the programs with the tool plugins, and with a sub-agent |
+| `ToolPluginsRuntimeDemo`, `SubAgentRuntimeDemo`, `ApprovalRuntimeDemo` | the programs with the tool plugins, with a sub-agent, and with a tool that waits for approval |
 | `LocalAgentRuntime` | the runtime put together on the plugin kernel: scope, task queue, prompt renderer, tools and agents as a host plugin, then the mappers, the session store, the model, the engine and the capabilities given |
-| `OpenAi`, `TurnConsole` | the model the demos ask, and following a turn on the session's stream |
+| `OpenAi`, `TurnConsole` | the model the demos ask, and following a turn on the session's stream — answering its approval requests and resuming it |
 
 `LocalAgentRuntime` is what the SDK does for its user; here it is the user's.
 
@@ -87,7 +103,12 @@ Without the web tools it would be about 40: `mc-agent-tools-web` brings the docu
   `ToolBinding`s, the tools themselves contributed as a `ToolResolver` elsewhere.
 - **Sub-agents take a capability and a second resolver.** The sub-agent is contributed as an
   `AgentResolver`, the grant is metadata on the caller (`SubAgentPlugin.withSubAgents`).
-- **Waiting for a turn takes a stream and a future.** `TurnService.submit` returns at once; the
-  answer comes as a `Done` event on the session's stream.
+- **Waiting for a turn takes a stream and a queue.** `TurnService.submit` returns at once; the
+  answer comes as a `Done` event on the session's stream. A turn that asks for approval sends one
+  `ApprovalRequested` per call and then `Waiting`; the caller collects them, answers each by its
+  request id and calls `resume` — a small state machine every caller writes again.
+- **Approval is metadata on a binding.** Whether a tool waits for a person is
+  `ToolBinding("bash", false, Map.of(PermissionPlugin.NEEDS_APPROVAL, true))`, a key of the
+  capability inside the runtime API's type.
 - **okhttp after the end.** Under `exec:java` an HTTP/2 thread of okhttp still shuts its connection
   down after the program's class loader is gone and logs a `NoClassDefFoundError`; the turns are done.
