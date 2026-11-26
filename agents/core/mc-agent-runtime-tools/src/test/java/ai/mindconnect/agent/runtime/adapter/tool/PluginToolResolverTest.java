@@ -1,0 +1,126 @@
+package ai.mindconnect.agent.runtime.adapter.tool;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.Test;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
+import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.runtime.api.domain.ToolCall;
+import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
+import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
+import ai.mindconnect.agent.tool.AgentTool;
+import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.ToolRegistry;
+
+class PluginToolResolverTest {
+
+    private final AtomicReference<ToolCallScope> resolvedFor = new AtomicReference<>();
+
+    /** Knows "echo" and "broken", and remembers the scope it resolved for. */
+    private final ToolRegistry plugins = new ToolRegistry() {
+        @Override
+        public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
+            resolvedFor.set(scope);
+            return switch (agentTool.name()) {
+                case "echo" -> Optional.of(tool("echo", arguments -> "echo: " + arguments.get("text")));
+                case "broken" -> Optional.of(tool("broken", arguments -> {
+                    throw new IllegalStateException("out of order");
+                }));
+                default -> Optional.empty();
+            };
+        }
+    };
+
+    private final PluginToolResolver resolver = new PluginToolResolver(plugins, Path.of("/work"));
+
+    @Test
+    void offersThePluginToolsTheAgentsBindingsName() {
+        AgentDefinition agent = agent(ToolBinding.allOf("echo", "missing"));
+
+        assertThat(resolver.tools(agent, session())).extracting(ToolDefinition::name).containsExactly("echo");
+    }
+
+    @Test
+    void aToolIsResolvedForTheSessionsUserAndTheWorkingDirectory() {
+        resolver.resolve("echo", agent(List.of()), session());
+
+        assertThat(resolvedFor.get().userId()).isEqualTo(UserId.of("u1"));
+        assertThat(resolvedFor.get().sessionId()).isEqualTo(SessionId.of("s1"));
+        assertThat(resolvedFor.get().workingDir()).isEqualTo("/work");
+    }
+
+    @Test
+    void whatThePluginAnswersIsTheResultAndWhatItThrowsAFailedOne() {
+        Session session = session();
+        AgentDefinition agent = agent(List.of());
+
+        assertThat(resolver.resolve("echo", agent, session).orElseThrow().execute(call("echo"), session))
+                .isEqualTo(ToolOutput.ok("echo: hi"));
+        assertThat(resolver.resolve("broken", agent, session).orElseThrow().execute(call("broken"), session))
+                .isEqualTo(ToolOutput.failed("out of order"));
+    }
+
+    @Test
+    void closingClosesARegistryThatCanBeClosed() {
+        AtomicBoolean closed = new AtomicBoolean();
+
+        new PluginToolResolver(new ClosableRegistry(() -> closed.set(true)), Path.of("/work")).close();
+
+        assertThat(closed).isTrue();
+    }
+
+    @Test
+    void loadFindsThePluginsOnTheClasspath() {
+        try (PluginToolResolver loaded = PluginToolResolver.load(Path.of("/work"), Map.of("someKey", ""))) {
+            assertThat(loaded.tools(agent(ToolBinding.allOf("no_such_tool")), session())).isEmpty();
+        }
+    }
+
+    private static AgentDefinition agent(List<ToolBinding> tools) {
+        return new AgentDefinition("assistant", "", "", ModelSettings.NONE, tools, 10, Map.of());
+    }
+
+    private static Session session() {
+        return new Session(SessionId.of("s1"), UserId.of("u1"), null, agent(List.of()), Map.of(), Instant.now());
+    }
+
+    private static ToolCall call(String name) {
+        return new ToolCall("c1", name, Map.of("text", "hi"), null, SessionId.of("s1"));
+    }
+
+    private static Tool tool(String name, java.util.function.Function<Map<String, Object>, String> answer) {
+        return new Tool() {
+            @Override public String name() { return name; }
+            @Override public String description() { return "The " + name + " tool."; }
+            @Override public Map<String, Object> parametersSchema() { return Map.of("type", "object"); }
+            @Override public String execute(Map<String, Object> arguments) { return answer.apply(arguments); }
+        };
+    }
+
+    /** A registry that knows no tool and says when it is closed. */
+    private record ClosableRegistry(Runnable onClose) implements ToolRegistry, AutoCloseable {
+        @Override
+        public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void close() {
+            onClose.run();
+        }
+    }
+}
