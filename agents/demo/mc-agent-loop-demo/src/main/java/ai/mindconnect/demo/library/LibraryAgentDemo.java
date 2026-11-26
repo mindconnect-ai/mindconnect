@@ -1,14 +1,10 @@
 package ai.mindconnect.demo.library;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 import okhttp3.OkHttpClient;
@@ -37,8 +33,7 @@ import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
  * model asks for and asks again until there is an answer. Two questions in one
  * conversation, the second one leaning on the first.
  *
- * <p>Makes paid calls to OpenAI. The key comes from {@code OPENAI_API_KEY} in the
- * environment, or else from the repository's {@code mc.env}.
+ * <p>Makes paid calls to OpenAI; the key comes from {@link OpenAiKey}.
  */
 public final class LibraryAgentDemo {
 
@@ -49,7 +44,7 @@ public final class LibraryAgentDemo {
         OkHttpClient http = new OkHttpClient();
         LlmChat chat = LlmRuntime.builder()
                 .providers(new StandardProviders(http, new JsonMapperFactory(List.of()).create()).chat())
-                .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", openAiKey()))
+                .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find()))
                 .build()
                 .chat();
 
@@ -94,33 +89,6 @@ public final class LibraryAgentDemo {
             case TurnStreamEvent.ToolCallResult result ->
                     System.out.println("  " + result.toolName() + " -> " + result.result());
             default -> { }
-        }
-    }
-
-    /** The key from the environment, or else from {@code mc.env} in a directory above this one. */
-    private static String openAiKey() {
-        String key = System.getenv("OPENAI_API_KEY");
-        if (key != null && !key.isBlank()) return key;
-        for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
-            Optional<String> fromFile = keyIn(dir.resolve("mc.env"));
-            if (fromFile.isPresent()) return fromFile.get();
-        }
-        System.err.println("Put OPENAI_API_KEY into mc.env or the environment to run this demo.");
-        System.exit(1);
-        return null;
-    }
-
-    private static Optional<String> keyIn(Path file) {
-        if (!Files.isRegularFile(file)) return Optional.empty();
-        try {
-            return Files.readAllLines(file).stream()
-                    .map(String::strip)
-                    .filter(line -> line.startsWith("OPENAI_API_KEY="))
-                    .map(line -> line.substring("OPENAI_API_KEY=".length()).replaceAll("^\"|\"$", ""))
-                    .filter(value -> !value.isBlank())
-                    .findFirst();
-        } catch (IOException e) {
-            return Optional.empty();
         }
     }
 }

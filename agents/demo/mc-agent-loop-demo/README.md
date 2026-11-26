@@ -36,13 +36,28 @@ Run it (a paid call to OpenAI; the key comes from `OPENAI_API_KEY` or the reposi
 mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.library.LibraryAgentDemo
 ```
 
+[`ImageQuestionDemo`](src/main/java/ai/mindconnect/demo/library/ImageQuestionDemo.java) asks
+about a picture: the user message carries the image inline, next to the text. Without an argument it
+draws a green triangle with "73" on it, so the answer can be checked; with a path it sends that file:
+
+```
+> Describe the shape, its colour and any number written on it. [image attached]
+It is a green triangle with the number 73 written on it.
+[COMPLETED after 1 round(s), 183 tokens in, 18 out]
+```
+
+```bash
+mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.library.ImageQuestionDemo
+```
+
 ## What the user writes today
 
 | Class | What it is | Lines |
 |-------|------------|-------|
 | `LibraryAgentDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
+| `ImageQuestionDemo` | a question with an image attached | ~50 without drawing the picture |
 
-The program is all the user writes. `FunctionTool`, `FunctionToolExecutor` and `InMemoryTurnJournal`
+The programs are all the user writes. `FunctionTool`, `FunctionToolExecutor` and `InMemoryTurnJournal`
 come from `mc-agent-loop`. The bridge from the
 loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatProvider` on an `LlmChat`, either the
 routing gateway by config name or `LlmGatewayChat` for one provider with the config in hand.
