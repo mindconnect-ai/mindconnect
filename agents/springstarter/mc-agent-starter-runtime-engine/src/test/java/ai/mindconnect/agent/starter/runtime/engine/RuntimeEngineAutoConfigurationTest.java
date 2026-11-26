@@ -75,7 +75,7 @@ class RuntimeEngineAutoConfigurationTest {
                 .run(context -> {
                     SessionService sessions = context.getBean(SessionService.class);
                     TurnService turns = context.getBean(TurnService.class);
-                    Session session = sessions.open(new SessionSpec(UserId.of("ada"), null, HELPER, Map.of()));
+                    Session session = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER));
 
                     TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
                     Turn ended = awaitEnd(turns, turnId);
@@ -127,7 +127,7 @@ class RuntimeEngineAutoConfigurationTest {
                 })
                 .run(context -> {
                     Session session = context.getBean(SessionService.class)
-                            .open(new SessionSpec(UserId.of("ada"), null, HELPER, Map.of()));
+                            .open(SessionSpec.of(UserId.of("ada"), HELPER));
                     directory[0] = context.getBean(AgentRuntime.class).service(UserHome.class)
                             .sessionDirOf("ada", session.id().value()).orElseThrow();
                     java.nio.file.Files.createDirectories(directory[0]);

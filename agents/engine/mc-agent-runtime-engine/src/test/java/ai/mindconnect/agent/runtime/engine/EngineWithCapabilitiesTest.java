@@ -167,7 +167,7 @@ class EngineWithCapabilitiesTest {
         registry.start();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
-        session = sessions.open(new SessionSpec(UserId.of("ada"), null, LEAD, Map.of()));
+        session = sessions.open(SessionSpec.of(UserId.of("ada"), LEAD));
     }
 
     @AfterEach
