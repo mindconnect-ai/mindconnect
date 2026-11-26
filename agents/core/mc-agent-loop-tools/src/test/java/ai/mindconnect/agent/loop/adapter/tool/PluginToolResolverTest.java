@@ -6,6 +6,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
@@ -24,53 +26,63 @@ class PluginToolResolverTest {
 
     private final AtomicReference<ToolCallScope> resolvedFor = new AtomicReference<>();
 
-    /** Knows "echo" only, and remembers the scope it resolved for. */
+    /** Knows "echo" and "shout", and remembers the scope it resolved for. */
     private final ToolRegistry plugins = new ToolRegistry() {
         @Override
         public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
             resolvedFor.set(scope);
-            return agentTool.name().equals("echo") ? Optional.of(echo()) : Optional.empty();
+            return knownToolNames().contains(agentTool.name()) ? Optional.of(tool(agentTool.name())) : Optional.empty();
+        }
+
+        @Override
+        public Set<String> knownToolNames() {
+            return new java.util.LinkedHashSet<>(List.of("echo", "shout"));
         }
     };
 
     @Test
-    void offersTheNamedToolsThePluginsHave() {
-        PluginToolResolver resolver = new PluginToolResolver(plugins, SCOPE, List.of("echo", "missing"));
+    void offersTheToolsTheFilterLetsThrough() {
+        PluginToolResolver resolver = new PluginToolResolver(plugins, SCOPE, List.of("echo", "missing")::contains);
 
         assertThat(resolver.tools()).containsExactly(
-                new ToolDefinition("echo", "Says it back.", Map.of("type", "object")));
+                new ToolDefinition("echo", "The echo tool.", Map.of("type", "object")));
+        assertThat(resolver.resolve("shout")).isEmpty();
         assertThat(resolver.resolve("missing")).isEmpty();
     }
 
     @Test
-    void aResolvedToolRunsThePlugin() {
-        PluginToolResolver resolver = new PluginToolResolver(plugins, SCOPE, List.of("echo"));
+    void theFilterIsAskedOnEveryCall() {
+        AtomicBoolean shoutAllowed = new AtomicBoolean(false);
+        PluginToolResolver resolver = new PluginToolResolver(plugins, SCOPE,
+                name -> name.equals("echo") || shoutAllowed.get());
 
-        assertThat(resolver.resolve("echo"))
-                .hasValueSatisfying(tool -> assertThat(tool.execute(Map.of("text", "hi"))).isEqualTo("you said hi"));
+        assertThat(resolver.tools()).extracting(ToolDefinition::name).containsExactly("echo");
+        shoutAllowed.set(true);
+        assertThat(resolver.tools()).extracting(ToolDefinition::name).containsExactly("echo", "shout");
     }
 
     @Test
-    void thePluginsAreResolvedForTheScopeGiven() {
-        new PluginToolResolver(plugins, SCOPE, List.of("echo"));
+    void aResolvedToolRunsThePluginForTheScopeGiven() {
+        PluginToolResolver resolver = new PluginToolResolver(plugins, SCOPE, name -> true);
 
+        assertThat(resolver.resolve("echo"))
+                .hasValueSatisfying(tool -> assertThat(tool.execute(Map.of("text", "hi"))).isEqualTo("echo: hi"));
         assertThat(resolvedFor.get()).isSameAs(SCOPE);
     }
 
     @Test
     void closingClosesARegistryThatCanBeClosed() {
-        AtomicReference<Boolean> closed = new AtomicReference<>(false);
-        ClosableRegistry closable = new ClosableRegistry(() -> closed.set(true));
+        AtomicBoolean closed = new AtomicBoolean(false);
 
-        new PluginToolResolver(closable, SCOPE, List.of("echo")).close();
+        new PluginToolResolver(new ClosableRegistry(() -> closed.set(true)), SCOPE, name -> true).close();
 
-        assertThat(closed.get()).isTrue();
+        assertThat(closed).isTrue();
     }
 
     @Test
-    void loadFindsThePluginsOnTheClasspathAndLeavesOutWhatIsNotThere() {
+    void loadFindsThePluginsOnTheClasspathAndOffersWhatTheFilterAllows() {
         try (PluginToolResolver resolver = PluginToolResolver.load(Path.of("/work"), Map.of("someKey", ""),
-                List.of("no_such_tool"))) {
+                List.of("no_such_tool")::contains)) {
             assertThat(resolver.tools()).isEmpty();
         }
     }
@@ -88,12 +100,12 @@ class PluginToolResolverTest {
         }
     }
 
-    private static Tool echo() {
+    private static Tool tool(String name) {
         return new Tool() {
-            @Override public String name() { return "echo"; }
-            @Override public String description() { return "Says it back."; }
+            @Override public String name() { return name; }
+            @Override public String description() { return "The " + name + " tool."; }
             @Override public Map<String, Object> parametersSchema() { return Map.of("type", "object"); }
-            @Override public String execute(Map<String, Object> arguments) { return "you said " + arguments.get("text"); }
+            @Override public String execute(Map<String, Object> arguments) { return name + ": " + arguments.get("text"); }
         };
     }
 }

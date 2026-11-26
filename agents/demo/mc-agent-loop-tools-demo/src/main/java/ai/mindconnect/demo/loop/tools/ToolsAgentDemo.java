@@ -44,7 +44,7 @@ public final class ToolsAgentDemo {
         try (LlmRuntime llm = openAi();
              PluginToolResolver tools = PluginToolResolver.load(workspace,
                      Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
-                     List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read"))) {
+                     List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)) {
 
             LlmChatProvider model = new LlmChatProvider(llm.chat(), "openai-mini",
                     "You are a helpful assistant working in a directory of your own. Use the tools.", tools);

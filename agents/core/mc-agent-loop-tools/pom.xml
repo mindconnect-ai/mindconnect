@@ -15,8 +15,8 @@
     <name>mc-agent-loop-tools</name>
     <packaging>jar</packaging>
     <description>
-        The agent loop with our tool plugins: PluginToolResolver offers the loop the named tools
-        of a tool registry, resolved for one scope. Depends on the loop's API and the tool SPI
+        The agent loop with our tool plugins: PluginToolResolver offers the loop the tools of a
+        tool registry that a filter lets through, resolved for one scope. Depends on the loop's API and the tool SPI
         only; which plugins there are is the caller's classpath.
     </description>
 

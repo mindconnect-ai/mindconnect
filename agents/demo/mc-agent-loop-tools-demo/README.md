@@ -40,7 +40,7 @@ mvn -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mai
 try (LlmRuntime llm = openAi();
      PluginToolResolver tools = PluginToolResolver.load(workspace,
              Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
-             List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read"))) {
+             List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)) {
 
     LlmChatProvider model = new LlmChatProvider(llm.chat(), "openai-mini", "...", tools);
     AgentLoop loop = DefaultAgentLoop.of(model, tools);
@@ -52,8 +52,8 @@ try (LlmRuntime llm = openAi();
 ```
 
 - `PluginToolResolver.load` finds every tool plugin on the classpath through the tool SPI, gives
-  them the settings they read by key and resolves the named ones for the workspace; files and bash
-  stay below it. Closing it closes the plugins.
+  them the settings they read by key and offers those the filter lets through, resolved for the
+  workspace; files and bash stay below it. The filter is asked on every call, so it may follow settings. Closing it closes the plugins.
 - `DefaultAgentLoop.of` puts the loop together: each round asks the model and runs the tools the
   resolver names on the loop's thread.
 - `TurnContext.of` is a turn with a fresh request id and no steering; `Console` prints what the
