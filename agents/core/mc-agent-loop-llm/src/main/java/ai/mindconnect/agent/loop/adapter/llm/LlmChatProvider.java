@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -19,13 +20,12 @@ import ai.mindconnect.llm.runtime.api.domain.LlmResponse;
 import ai.mindconnect.llm.runtime.api.domain.LlmResponseCollector;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.domain.ToolCall;
-import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 
 /**
  * The loop's model on an {@link LlmChat}. The loop hands over only the history,
  * so the instructions and the tools on offer are fixed when the provider is
- * made. The chat is the routing gateway, which finds the config by name, or
+ * made, described in the loop's own {@link ToolDefinition}. The chat is the routing gateway, which finds the config by name, or
  * {@link LlmGatewayChat} for one provider with the config in hand.
  *
  * <p>Passes text, tool calls and tool results; images, documents and thinking
@@ -36,14 +36,17 @@ public final class LlmChatProvider implements LlmProvider {
     private final LlmChat chat;
     private final String configName;
     private final String instructions;
-    private final List<ToolDefinition> tools;
+    private final List<ai.mindconnect.llm.runtime.api.domain.ToolDefinition> tools;
     private final Map<String, Cancellation> inFlight = new ConcurrentHashMap<>();
 
     public LlmChatProvider(LlmChat chat, String configName, String instructions, List<ToolDefinition> tools) {
         this.chat = chat;
         this.configName = configName;
         this.instructions = instructions;
-        this.tools = List.copyOf(tools);
+        this.tools = tools.stream()
+                .map(tool -> ai.mindconnect.llm.runtime.api.domain.ToolDefinition.of(
+                        tool.name(), tool.description(), tool.parametersSchema()))
+                .toList();
     }
 
     @Override

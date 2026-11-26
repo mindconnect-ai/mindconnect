@@ -65,8 +65,8 @@ mc-library-demo
 ## What is in the way
 
 - **No function tools.** Every library user writes `JavaTools` again.
-- **The loop has no tool definition.** The tools on offer travel past the loop, from
-  `JavaTools.definitions()` into the provider, typed with the gateway's `ToolDefinition`.
+- **The tools on offer travel past the loop.** They are described in the loop's own
+  `ToolDefinition`, but handed from `JavaTools.definitions()` straight to `LlmChatProvider`.
 - **okhttp and Jackson show in the user's code.** `StandardProviders` asks for an
   `OkHttpClient` and an `ObjectMapper`; okhttp brings Kotlin with it.
 - **`mc-common` comes with the gateway.**

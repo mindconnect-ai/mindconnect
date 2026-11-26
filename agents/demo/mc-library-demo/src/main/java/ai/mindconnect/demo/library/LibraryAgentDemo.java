@@ -14,6 +14,7 @@ import java.util.UUID;
 import okhttp3.OkHttpClient;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -27,7 +28,6 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.StandardProviders;
-import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 
 /**
@@ -75,7 +75,7 @@ public final class LibraryAgentDemo {
     }
 
     private static JavaTools.Tool currentTime() {
-        ToolDefinition definition = ToolDefinition.of("current_time", "The current local time in a time zone.",
+        ToolDefinition definition = new ToolDefinition("current_time", "The current local time in a time zone.",
                 Map.of("type", "object",
                         "properties", Map.of("zone", Map.of("type", "string",
                                 "description", "IANA time zone, such as Europe/Paris")),

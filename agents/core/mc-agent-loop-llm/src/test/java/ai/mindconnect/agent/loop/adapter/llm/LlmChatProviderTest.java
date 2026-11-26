@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -25,12 +26,11 @@ import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.domain.MessageRole;
 import ai.mindconnect.llm.runtime.api.domain.ToolCall;
-import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 
 class LlmChatProviderTest {
 
-    private static final ToolDefinition CLOCK = ToolDefinition.of("current_time", "The time.", Map.of("type", "object"));
+    private static final ToolDefinition CLOCK = new ToolDefinition("current_time", "The time.", Map.of("type", "object"));
 
     @Test
     void asksTheChatWithInstructionsHistoryAndTools() {
@@ -50,7 +50,8 @@ class LlmChatProviderTest {
         LlmRequest request = asked.get();
         assertThat(request.configName()).isEqualTo("mini");
         assertThat(request.stream()).isTrue();
-        assertThat(request.tools()).containsExactly(CLOCK);
+        assertThat(request.tools()).containsExactly(ai.mindconnect.llm.runtime.api.domain.ToolDefinition.of(
+                "current_time", "The time.", Map.of("type", "object")));
         assertThat(request.messages()).extracting(LlmMessage::role).containsExactly(
                 MessageRole.SYSTEM, MessageRole.USER, MessageRole.ASSISTANT, MessageRole.TOOL);
         assertThat(request.messages().get(0).content()).isEqualTo("Be brief.");

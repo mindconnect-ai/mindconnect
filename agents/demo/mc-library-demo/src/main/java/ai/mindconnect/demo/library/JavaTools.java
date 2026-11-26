@@ -9,7 +9,7 @@ import java.util.function.Function;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
-import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 
 /**
  * Tools as plain Java functions, run on the loop's thread. The loop asks for a
