@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -14,6 +16,7 @@ import ai.mindconnect.agent.loop.port.out.LlmProvider;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
 import ai.mindconnect.llm.runtime.api.domain.FinishReason;
+import ai.mindconnect.llm.runtime.api.domain.LlmContent;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmResponse;
@@ -28,8 +31,10 @@ import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
  * made, described in the loop's own {@link ToolDefinition}. The chat is the routing gateway, which finds the config by name, or
  * {@link LlmGatewayChat} for one provider with the config in hand.
  *
- * <p>Passes text, tool calls and tool results; images, documents and thinking
- * blocks of earlier answers are not sent again.
+ * <p>Passes text, tool calls and tool results, and images and documents the
+ * user message carries inline. A part the gateway cannot take — audio, or media
+ * named by URL or file id — fails the call instead of going missing unnoticed.
+ * Thinking blocks of earlier answers are not sent again.
  */
 public final class LlmChatProvider implements LlmProvider {
 
@@ -81,7 +86,8 @@ public final class LlmChatProvider implements LlmProvider {
         }
         for (TurnMessage message : history) {
             switch (message.type()) {
-                case USER -> messages.add(LlmMessage.user(message.text()));
+                case USER -> messages.add(LlmMessage.user(message.content().stream()
+                        .map(LlmChatProvider::llmContent).toList()));
                 case ASSISTANT -> messages.add(LlmMessage.assistant(message.text()));
                 case TOOL_CALL -> messages.add(LlmMessage.assistantWithToolCalls(message.toolCalls().stream()
                         .map(call -> new ToolCall(call.callId(), call.name(), call.arguments()))
@@ -92,6 +98,28 @@ public final class LlmChatProvider implements LlmProvider {
             }
         }
         return messages;
+    }
+
+    private static LlmContent llmContent(ContentPart part) {
+        return switch (part) {
+            case ContentPart.Text text -> new LlmContent.Text(text.text());
+            case ContentPart.Image image when image.source() instanceof MediaSource.Inline inline ->
+                    new LlmContent.Image(inline.base64Data(), inline.mediaType());
+            case ContentPart.Document document when document.source() instanceof MediaSource.Inline inline ->
+                    new LlmContent.Document(inline.base64Data(), inline.mediaType(), document.name());
+            default -> throw new IllegalArgumentException("The LLM gateway takes text, and images and documents "
+                    + "inline; it cannot take " + part.getClass().getSimpleName() + sourceOf(part));
+        };
+    }
+
+    private static String sourceOf(ContentPart part) {
+        MediaSource source = switch (part) {
+            case ContentPart.Image image -> image.source();
+            case ContentPart.Document document -> document.source();
+            case ContentPart.Audio audio -> audio.source();
+            case ContentPart.Text ignored -> null;
+        };
+        return source == null ? "" : " from " + source.getClass().getSimpleName();
     }
 
     private static void report(LlmStreamChunk chunk, TurnEventListener events) {

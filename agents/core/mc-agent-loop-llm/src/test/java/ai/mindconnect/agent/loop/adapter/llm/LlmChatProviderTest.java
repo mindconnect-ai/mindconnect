@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.loop.adapter.llm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.llm.runtime.api.domain.FinishReason;
 import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
+import ai.mindconnect.llm.runtime.api.domain.LlmContent;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
@@ -59,6 +61,35 @@ class LlmChatProviderTest {
                 .containsExactly(new ToolCall("c1", "current_time", Map.of("zone", "UTC")));
         assertThat(request.messages().get(3).toolCallId()).isEqualTo("c1");
         assertThat(request.messages().get(3).content()).isEqualTo("12:00");
+    }
+
+    @Test
+    void sendsImagesAndDocumentsTheUserMessageCarriesInline() {
+        AtomicReference<LlmRequest> asked = new AtomicReference<>();
+        LlmChat chat = (request, handler, cancellation, listener) -> asked.set(request);
+        TurnMessage withMedia = TurnMessage.user(List.of(
+                new ContentPart.Text("What is in these?"),
+                ContentPart.Image.of(new ContentPart.MediaSource.Inline("aW1n", "image/png")),
+                new ContentPart.Document(new ContentPart.MediaSource.Inline("cGRm", "application/pdf"), "a.pdf")));
+
+        new LlmChatProvider(chat, "mini", null, List.of()).ask("r1", "s1", List.of(withMedia), event -> { });
+
+        assertThat(asked.get().messages().get(0).parts()).containsExactly(
+                new LlmContent.Text("What is in these?"),
+                new LlmContent.Image("aW1n", "image/png"),
+                new LlmContent.Document("cGRm", "application/pdf", "a.pdf"));
+    }
+
+    @Test
+    void aPartTheGatewayCannotTakeFailsTheCall() {
+        LlmChat chat = (request, handler, cancellation, listener) -> { };
+        TurnMessage byUrl = TurnMessage.user(List.of(
+                ContentPart.Image.of(new ContentPart.MediaSource.Url("https://example.com/cat.png"))));
+        LlmChatProvider provider = new LlmChatProvider(chat, "mini", null, List.of());
+
+        assertThatThrownBy(() -> provider.ask("r1", "s1", List.of(byUrl), event -> { }))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Image from Url");
     }
 
     @Test

@@ -70,5 +70,6 @@ mc-agent-loop-demo
 - **`mc-common` comes with the gateway.**
 - **`mc-jackson` for one `ObjectMapper`.** The repository's rule that every mapper comes from
   `JsonMapperFactory` reaches into the demo; a real library user would write `new ObjectMapper()`.
-- **Text only.** `LlmChatProvider` passes text, tool calls and tool results; images, documents
-  and thinking blocks are dropped.
+- **Media only inline.** `LlmChatProvider` sends images and documents the user message carries
+  inline; media named by URL or file id, audio and thinking blocks of earlier answers are not
+  sent.
