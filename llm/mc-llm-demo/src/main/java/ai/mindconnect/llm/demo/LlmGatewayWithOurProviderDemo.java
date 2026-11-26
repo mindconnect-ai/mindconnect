@@ -1,16 +1,13 @@
 package ai.mindconnect.llm.demo;
 
-import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.LlmProvider;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGateway;
-import ai.mindconnect.llm.providers.openai.OpenAiResponsesGateway;
+import ai.mindconnect.llm.providers.standard.StandardProviders;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.port.out.LlmCallListener;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import okhttp3.OkHttpClient;
 
 import java.util.List;
 
@@ -30,15 +27,13 @@ public final class LlmGatewayWithOurProviderDemo {
 
     public static void main(String[] args) {
         LlmConfig config = LlmConfig.openAi("demo", "gpt-5.4-mini", DemoConsole.openAiKey());
-        OkHttpClient http = new OkHttpClient();
-        LlmGateway gateway = new OpenAiResponsesGateway(http,
-                new JsonMapperFactory(List.of(new LlmJsonModule(), new JavaTimeModule())).create());
-
         LlmRequest request = LlmRequest.streaming(config.name(), List.of(
                 LlmMessage.system("Answer in one short paragraph."),
                 LlmMessage.user(DemoConsole.question(args))));
-        gateway.chatStreaming(config, request, DemoConsole::print, Cancellation.none(), LlmCallListener.NOOP);
-        http.dispatcher().executorService().shutdown();
-        http.connectionPool().evictAll();
+        // Our providers with an HTTP client of their own, closed at the end of the block.
+        try (StandardProviders providers = StandardProviders.create()) {
+            LlmGateway gateway = providers.chat().get(LlmProvider.OPENAI);
+            gateway.chatStreaming(config, request, DemoConsole::print, Cancellation.none(), LlmCallListener.NOOP);
+        }
     }
 }

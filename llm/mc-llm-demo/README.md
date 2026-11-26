@@ -32,33 +32,20 @@ mvn -f llm/mc-llm-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect
     <groupId>ai.mindconnect</groupId>
     <artifactId>mc-llm-providers</artifactId>
 </dependency>
-<dependency>
-    <groupId>ai.mindconnect</groupId>
-    <artifactId>mc-jackson</artifactId>
-</dependency>
-<dependency>
-    <groupId>ai.mindconnect</groupId>
-    <artifactId>mc-llm-jackson</artifactId>
-</dependency>
-<dependency>
-    <groupId>com.fasterxml.jackson.datatype</groupId>
-    <artifactId>jackson-datatype-jsr310</artifactId>
-</dependency>
 ```
 
 ```java
-OkHttpClient http = new OkHttpClient();
-ObjectMapper json = new JsonMapperFactory(List.of(new LlmJsonModule(), new JavaTimeModule())).create();
+StandardProviders providers = StandardProviders.create();  // one gateway per provider family, own HTTP client
 
-LlmChat chat = LlmRuntime.builder()
-        .providers(new StandardProviders(http, json).chat())   // one gateway per provider family
+try (LlmRuntime llm = LlmRuntime.builder()
+        .providers(providers.chat())
+        .owns(providers)                                       // closed with the runtime
         .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"))
         .config(LlmConfig.alias("agent-default", "openai-mini"))   // callers keep the name, the model may change
-        .build()                                               // configs in memory, ${VAR} from the environment
-        .chat();
-
-chat.chatStreaming(LlmRequest.streaming("agent-default",
-        List.of(LlmMessage.user("Name three rivers in Germany."))), chunk -> ...);
+        .build()) {                                            // configs in memory, ${VAR} from the environment
+    llm.chat().chatStreaming(LlmRequest.streaming("agent-default",
+            List.of(LlmMessage.user("Name three rivers in Germany."))), chunk -> ...);
+}
 ```
 
 The caller knows the name of a config, nothing else: no provider, no model, no key.
@@ -71,7 +58,7 @@ another provider fails at the call.
 wires the same for the REST server.
 
 `LlmChatWithOurProvidersDemo` is this code as a program; `LlmGatewayWithOurProviderDemo`
-calls `OpenAiResponsesGateway` alone, without the service.
+calls OpenAI's gateway from `StandardProviders` alone, without the service.
 
 ## 2. Through LlmGateway, with a provider of your own
 
@@ -126,5 +113,6 @@ does the same through `LlmChat`.
 - A provider needs `mc-llm-provider-spi` only; the SDK brings okhttp, Jackson and
   Kotlin, and only to whoever picks it. (This module carries both ways, so it has both
   sets of dependencies; `OpenAiSdkGateway` itself imports nothing beyond the SPI and the SDK.)
-- Our providers leave the JSON mapper to the caller: `mc-llm-jackson` and
-  `jackson-datatype-jsr310` are dependencies of whoever wires them.
+- Our providers bring their HTTP client and mapper: `StandardProviders.create()` needs nothing
+  from the caller, and the `LlmRuntime` that owns them closes the client, so a program ends
+  without stopping okhttp by hand.

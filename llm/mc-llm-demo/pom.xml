@@ -50,27 +50,11 @@
             <artifactId>mc-llm-gateway</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- Our providers, for the two demos that use them. -->
+        <!-- Our providers, for the two demos that use them; they bring their HTTP client and mapper. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-providers</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <!-- The providers expect a mapper that knows the LLM types; they leave the choice to the caller,
-             and every mapper comes from JsonMapperFactory. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jackson</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-jackson</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
