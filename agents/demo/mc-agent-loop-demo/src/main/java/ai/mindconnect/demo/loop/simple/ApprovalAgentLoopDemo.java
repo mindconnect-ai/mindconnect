@@ -1,14 +1,13 @@
 package ai.mindconnect.demo.loop.simple;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
 import java.util.Map;
-import java.util.Scanner;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
@@ -33,11 +32,10 @@ import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
 /**
  * A turn that stops for a person: the agent may list files freely, but every
  * deletion waits until someone allows it. The turn ends waiting for tools, the
- * program asks at the console, and the same turn resumes with the answers.
+ * program waits for an answer on {@code System.in}, and the same turn resumes
+ * with it.
  *
- * <p>The answers can also come as arguments, {@code y} or {@code n} in order, so
- * the demo runs without a keyboard. Makes paid calls to OpenAI; the key comes
- * from {@link OpenAiKey}.
+ * <p>Makes paid calls to OpenAI; the key comes from {@link OpenAiKey}.
  */
 public final class ApprovalAgentLoopDemo {
 
@@ -63,13 +61,13 @@ public final class ApprovalAgentLoopDemo {
             AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini",
                     "You work in a directory of your own. Use the tools.", tools), gate);
 
-            Deque<String> answers = new ArrayDeque<>(List.of(args));
+            BufferedReader console = new BufferedReader(new InputStreamReader(System.in));
             System.out.println("> " + TASK);
             TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), ApprovalAgentLoopDemo::print);
             TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
             while (outcome.waitsForTools()) {
                 for (ToolCalls.Call call : gate.pending()) {
-                    if (allowed(call, answers)) gate.approve(call.callId());
+                    if (allowed(call, console)) gate.approve(call.callId());
                     else gate.deny(call.callId(), "the user said no");
                 }
                 outcome = loop.resume(turn);
@@ -78,12 +76,12 @@ public final class ApprovalAgentLoopDemo {
         }
     }
 
-    private static boolean allowed(ToolCalls.Call call, Deque<String> answers) {
+    /** Waits for a line on {@code System.in}; only {@code y} allows the call, and no more input refuses it. */
+    private static boolean allowed(ToolCalls.Call call, BufferedReader console) throws IOException {
         System.out.print("Allow " + call.name() + " " + call.arguments() + "? [y/n] ");
-        if (answers.isEmpty()) return new Scanner(System.in).nextLine().strip().equalsIgnoreCase("y");
-        String given = answers.removeFirst();
-        System.out.println(given);
-        return given.strip().equalsIgnoreCase("y");
+        System.out.flush();
+        String answer = console.readLine();
+        return answer != null && answer.strip().equalsIgnoreCase("y");
     }
 
     private static Tool listFiles(Path workspace) {
