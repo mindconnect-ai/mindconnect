@@ -11,8 +11,8 @@
         <relativePath>../../mc-agents-parent/pom.xml</relativePath>
     </parent>
 
-    <artifactId>mc-library-demo</artifactId>
-    <name>mc-library-demo</name>
+    <artifactId>mc-agent-loop-demo</artifactId>
+    <name>mc-agent-loop-demo</name>
     <packaging>jar</packaging>
     <description>The agent loop as a plain library: a Java program that calls a model with tools and keeps the conversation itself. No harness, no server, no storage.</description>
 

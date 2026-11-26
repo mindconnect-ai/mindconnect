@@ -1,4 +1,4 @@
-# mc-library-demo
+# mc-agent-loop-demo
 
 **Library user:** A Java developer who wants an agent loop inside their own program and nothing else.
 
@@ -33,7 +33,7 @@ Berlin: Thu, 26 Nov 2026, 21:46:33
 Run it (a paid call to OpenAI; the key comes from `OPENAI_API_KEY` or the repository's `mc.env`):
 
 ```bash
-mvn -f agents/demo/mc-library-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.library.LibraryAgentDemo
+mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.library.LibraryAgentDemo
 ```
 
 ## What the user writes today
@@ -50,7 +50,7 @@ routing gateway by config name or `LlmGatewayChat` for one provider with the con
 ## What it pulls in
 
 ```
-mc-library-demo
+mc-agent-loop-demo
 +- mc-agent-loop               -> mc-agent-loop-api, slf4j-api
 +- mc-agent-loop-llm           -> mc-agent-loop-api, mc-llm-runtime-api, mc-llm-provider-spi
 +- mc-llm-gateway              -> mc-llm-provider-spi -> mc-llm-management-api -> mc-llm-runtime-api
