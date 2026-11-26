@@ -20,6 +20,8 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
+import ai.mindconnect.agent.loop.adapter.function.FunctionTool;
+import ai.mindconnect.agent.loop.adapter.function.FunctionToolExecutor;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
@@ -51,7 +53,7 @@ public final class LibraryAgentDemo {
                 .build()
                 .chat();
 
-        JavaTools tools = new JavaTools(List.of(currentTime()));
+        FunctionToolExecutor tools = new FunctionToolExecutor(List.of(currentTime()));
         LlmChatProvider model = new LlmChatProvider(chat, "openai-mini",
                 "You are a helpful assistant. Use the tools for anything you cannot know.", tools.definitions());
         AgentLoop loop = new DefaultAgentLoop(new DefaultAgentRound(model, tools), 10);
@@ -74,13 +76,13 @@ public final class LibraryAgentDemo {
                 outcome.usage().inputTokens(), outcome.usage().outputTokens());
     }
 
-    private static JavaTools.Tool currentTime() {
+    private static FunctionTool currentTime() {
         ToolDefinition definition = new ToolDefinition("current_time", "The current local time in a time zone.",
                 Map.of("type", "object",
                         "properties", Map.of("zone", Map.of("type", "string",
                                 "description", "IANA time zone, such as Europe/Paris")),
                         "required", List.of("zone")));
-        return new JavaTools.Tool(definition, arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
+        return new FunctionTool(definition, arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
                 .format(DateTimeFormatter.RFC_1123_DATE_TIME));
     }
 

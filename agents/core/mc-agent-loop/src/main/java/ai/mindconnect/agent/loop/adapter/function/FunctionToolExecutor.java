@@ -1,40 +1,38 @@
-package ai.mindconnect.demo.library;
+package ai.mindconnect.agent.loop.adapter.function;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.ToolCalls;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
 
 /**
- * Tools as plain Java functions, run on the loop's thread. The loop asks for a
- * result in the round after it dispatched the call, so a function that has
- * returned is simply kept until then.
+ * Runs {@link FunctionTool}s on the loop's thread. The loop asks for a result in
+ * the round after it dispatched the call, so a function that has returned is
+ * simply kept until then; nothing runs in the background, so there is nothing
+ * to cancel.
  */
-final class JavaTools implements AgentRoundToolExecutor {
+public final class FunctionToolExecutor implements AgentRoundToolExecutor {
 
-    /** One tool: what the model reads about it, and the function that answers. */
-    record Tool(ToolDefinition definition, Function<Map<String, Object>, String> function) { }
-
-    private final Map<String, Tool> tools = new LinkedHashMap<>();
+    private final Map<String, FunctionTool> tools = new LinkedHashMap<>();
     private final Map<String, ToolResult> results = new ConcurrentHashMap<>();
 
-    JavaTools(List<Tool> tools) {
+    public FunctionToolExecutor(List<FunctionTool> tools) {
         tools.forEach(tool -> this.tools.put(tool.definition().name(), tool));
     }
 
-    List<ToolDefinition> definitions() {
-        return tools.values().stream().map(Tool::definition).toList();
+    /** What to offer the model: the definitions of every tool, in the order given. */
+    public List<ToolDefinition> definitions() {
+        return tools.values().stream().map(FunctionTool::definition).toList();
     }
 
     @Override
     public void execute(String requestId, String sessionId, ToolCalls.Call call) {
-        Tool tool = tools.get(call.name());
+        FunctionTool tool = tools.get(call.name());
         results.put(call.callId(), tool == null
                 ? ToolResult.failed("No tool named " + call.name())
                 : run(tool, call.arguments()));
@@ -48,10 +46,10 @@ final class JavaTools implements AgentRoundToolExecutor {
 
     @Override
     public void cancel(String requestId) {
-        // Nothing runs in the background: a call is over when execute returns.
+        // A call is over when execute returns.
     }
 
-    private static ToolResult run(Tool tool, Map<String, Object> arguments) {
+    private static ToolResult run(FunctionTool tool, Map<String, Object> arguments) {
         try {
             return ToolResult.ok(tool.function().apply(arguments));
         } catch (RuntimeException e) {
