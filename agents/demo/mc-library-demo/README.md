@@ -2,6 +2,74 @@
 
 **Library user:** A Java developer who wants an agent loop inside their own program and nothing else.
 
-The agent loop as a plain library: a Java program that calls a model with tools and keeps the conversation itself. No harness, no server, no storage.
+The agent loop as a plain library: a Java program that calls a model with tools and keeps the
+conversation itself. No harness, no server, no storage.
 
 Every dependency in `pom.xml` is one this user has to take; the demo shows the smallest set.
+
+## What it shows
+
+[`LibraryAgentDemo`](src/main/java/ai/mindconnect/demo/library/LibraryAgentDemo.java) asks two
+questions in one conversation. The model calls a Java function, `current_time`, the loop runs it
+and asks the model again until there is an answer:
+
+```
+> What time is it in Tokyo and in New York?
+  calls current_time {zone=Asia/Tokyo}
+  calls current_time {zone=America/New_York}
+  current_time -> Fri, 27 Nov 2026 05:46:31 +0900
+  current_time -> Thu, 26 Nov 2026 15:46:31 -0500
+Tokyo: Fri, 27 Nov 2026, 05:46:31
+New York: Thu, 26 Nov 2026, 15:46:31
+[COMPLETED after 2 round(s), 282 tokens in, 94 out]
+
+> And in Berlin?
+  calls current_time {zone=Europe/Berlin}
+  current_time -> Thu, 26 Nov 2026 21:46:33 +0100
+Berlin: Thu, 26 Nov 2026, 21:46:33
+[COMPLETED after 2 round(s), 539 tokens in, 42 out]
+```
+
+Run it (a paid call to OpenAI; the key comes from `OPENAI_API_KEY` or the repository's `mc.env`):
+
+```bash
+mvn -f agents/demo/mc-library-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.library.LibraryAgentDemo
+```
+
+## What the user writes today
+
+| Class | What it is | Lines |
+|-------|------------|-------|
+| `LibraryAgentDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
+| `LlmChatProvider` | the loop's `LlmProvider` on the gateway's `LlmChat`: history to messages, answer to turn messages, streaming, cancel | ~100 |
+| `JavaTools` | the loop's `AgentRoundToolExecutor` for plain Java functions | ~50 |
+| `InMemoryJournal` | the loop's `TurnJournal` in a list | ~30 |
+
+Only the first belongs to the user. The other three are the same in every program.
+
+## What it pulls in
+
+```
+mc-library-demo
++- mc-agent-loop-core          -> slf4j-api
++- mc-llm-gateway              -> mc-llm-provider-spi -> mc-llm-management-api -> mc-llm-runtime-api
+|                              -> mc-common
++- mc-llm-providers
++- okhttp 4.12                 -> okio, kotlin-stdlib (4 jars), jetbrains annotations
++- jackson-databind 2.16.1     -> jackson-annotations 2.21, jackson-core 2.21.2
+\- slf4j-simple (runtime)
+```
+
+## What is in the way
+
+- **No bridge from the loop to the gateway.** `LlmChatProvider` is the user's to write. The
+  engine has one (`GatewayLlmProvider`), but it hangs on the runtime API.
+- **No in-memory journal, no function tools.** Every library user writes `InMemoryJournal` and
+  `JavaTools` again.
+- **The loop has no tool definition.** The tools on offer travel past the loop, from
+  `JavaTools.definitions()` into the provider, typed with the gateway's `ToolDefinition`.
+- **okhttp and Jackson show in the user's code.** `StandardProviders` asks for an
+  `OkHttpClient` and an `ObjectMapper`; okhttp brings Kotlin with it.
+- **`mc-common` comes with the gateway.**
+- **Text only.** `LlmChatProvider` passes text, tool calls and tool results; images, documents
+  and thinking blocks are dropped.

@@ -18,5 +18,37 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
+        <!-- The loop: the JDK and SLF4J only. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Calling a model by the name of its config: LlmRuntime, LlmChat. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-gateway</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Our providers. StandardProviders asks for an OkHttpClient and an ObjectMapper,
+             so both show up in the user's own code and are declared here. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-providers</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <scope>runtime</scope>
+        </dependency>
     </dependencies>
 </project>
