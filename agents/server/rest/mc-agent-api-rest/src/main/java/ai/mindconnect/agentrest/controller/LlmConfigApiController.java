@@ -1,6 +1,7 @@
 package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agentrest.service.LlmConfigTestService;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import io.swagger.v3.oas.annotations.Operation;
@@ -59,7 +60,7 @@ public class LlmConfigApiController {
                     + "values, config type they apply to).")
     @GetMapping("/providers")
     public List<ProviderInfo> providers() {
-        return java.util.Arrays.stream(ai.mindconnect.llm.management.api.domain.LlmProvider.values())
+        return java.util.Arrays.stream(ai.mindconnect.llm.management.api.domain.StandardLlmProvider.values())
                 .map(p -> new ProviderInfo(p.name(), p.additionalParams()))
                 .toList();
     }

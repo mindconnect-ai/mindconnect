@@ -2,7 +2,7 @@ package ai.mindconnect.llm.providers.lmstudio;
 
 import ai.mindconnect.llm.providers.ModelListing;
 import ai.mindconnect.llm.providers.ModelListingReader;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
@@ -35,7 +35,7 @@ public class LmStudioModelCatalog {
     private static final Logger log = LoggerFactory.getLogger(LmStudioModelCatalog.class);
 
     /** Where LM Studio serves by default. */
-    public static final String DEFAULT_BASE_URL = LlmProvider.LM_STUDIO.defaultBaseUrl();
+    public static final String DEFAULT_BASE_URL = StandardLlmProvider.LM_STUDIO.defaultBaseUrl();
 
     private final ModelListingReader reader;
 

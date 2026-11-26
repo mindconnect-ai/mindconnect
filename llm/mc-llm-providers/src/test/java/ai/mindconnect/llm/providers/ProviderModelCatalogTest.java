@@ -2,7 +2,7 @@ package ai.mindconnect.llm.providers;
 
 import ai.mindconnect.llm.providers.TestJson;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 import org.junit.jupiter.api.Test;
@@ -110,12 +110,12 @@ class ProviderModelCatalogTest {
 
     @Test
     void everyProviderButLmStudioAndAzureCanBeAsked() {
-        assertThat(ProviderModelCatalog.supports(LlmProvider.MISTRAL)).isTrue();
-        assertThat(ProviderModelCatalog.supports(LlmProvider.GROQ)).isTrue();
-        assertThat(ProviderModelCatalog.supports(LlmProvider.ANTHROPIC)).isTrue();
-        assertThat(ProviderModelCatalog.supports(LlmProvider.LM_STUDIO))
+        assertThat(ProviderModelCatalog.supports(StandardLlmProvider.MISTRAL)).isTrue();
+        assertThat(ProviderModelCatalog.supports(StandardLlmProvider.GROQ)).isTrue();
+        assertThat(ProviderModelCatalog.supports(StandardLlmProvider.ANTHROPIC)).isTrue();
+        assertThat(ProviderModelCatalog.supports(StandardLlmProvider.LM_STUDIO))
                 .as("LM Studio has a richer catalog of its own").isFalse();
-        assertThat(ProviderModelCatalog.supports(LlmProvider.AZURE_OPENAI))
+        assertThat(ProviderModelCatalog.supports(StandardLlmProvider.AZURE_OPENAI))
                 .as("Azure configs name deployments, not models").isFalse();
         assertThat(ProviderModelCatalog.supports(null)).isFalse();
     }
@@ -143,7 +143,7 @@ class ProviderModelCatalogTest {
         try {
             String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
             var config = new ai.mindconnect.llm.management.api.domain.LlmConfig(
-                    ai.mindconnect.llm.management.api.domain.LlmConfigId.random(), "g", LlmProvider.GOOGLE_GEMINI,
+                    ai.mindconnect.llm.management.api.domain.LlmConfigId.random(), "g", StandardLlmProvider.GOOGLE_GEMINI,
                     "gemini-2.5-flash", baseUrl, "AIzaSECRET", 0.7, 8192, java.util.Map.of(), null,
                     false, null, null, null, null, null);
 
@@ -184,10 +184,10 @@ class ProviderModelCatalogTest {
 
     @Test
     void openRouterAndLocalServersAreAskedWithoutAKey() {
-        assertThat(ProviderModelCatalog.needsApiKey(LlmProvider.OPENROUTER))
+        assertThat(ProviderModelCatalog.needsApiKey(StandardLlmProvider.OPENROUTER))
                 .as("OpenRouter's catalog is public").isFalse();
-        assertThat(ProviderModelCatalog.needsApiKey(LlmProvider.OLLAMA)).isFalse();
-        assertThat(ProviderModelCatalog.needsApiKey(LlmProvider.TOGETHER)).isTrue();
+        assertThat(ProviderModelCatalog.needsApiKey(StandardLlmProvider.OLLAMA)).isFalse();
+        assertThat(ProviderModelCatalog.needsApiKey(StandardLlmProvider.TOGETHER)).isTrue();
     }
 
     @Test

@@ -17,6 +17,7 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
@@ -143,7 +144,7 @@ public class LlmConfigUiController {
         boolean modelPicked = "model".equals(reason);
         boolean contextEmpty = body.numOrNull("contextWindowTokens") == null;
         String pickedId = null;
-        if (!isAlias && provider == LlmProvider.LM_STUDIO) {
+        if (!isAlias && provider == StandardLlmProvider.LM_STUDIO) {
             ModelListing<LmStudioModel> catalog = lmStudio.fetch(baseUrl);
             choices = ModelChoices.ofLmStudio(catalog);
             LmStudioModel picked = catalog.find(m -> m.id().equals(model));
@@ -184,7 +185,7 @@ public class LlmConfigUiController {
                 .patch(UiPatch.Operation.replace("llm-base-cfg",
                         LlmConfigFormComponent.baseGroup(isAlias,
                                 type.name(),
-                                provider == null ? null : provider.name(),
+                                provider == null ? null : provider.id(),
                                 model,
                                 baseUrl,
                                 apiKey,
@@ -218,7 +219,7 @@ public class LlmConfigUiController {
     static String baseUrlFor(LlmProvider provider, String baseUrl, boolean providerSwitched) {
         if (provider == null) return baseUrl;
         boolean empty = baseUrl == null || baseUrl.isBlank();
-        if (empty || (providerSwitched && LlmProvider.isADefaultBaseUrl(baseUrl))) {
+        if (empty || (providerSwitched && StandardLlmProvider.isADefaultBaseUrl(baseUrl))) {
             return provider.defaultBaseUrl();
         }
         return baseUrl;
@@ -266,7 +267,7 @@ public class LlmConfigUiController {
      */
     private ModelChoices modelChoicesFor(LlmConfig config) {
         if (config.isAlias()) return ModelChoices.none();
-        if (config.provider() == LlmProvider.LM_STUDIO) {
+        if (config.provider() == StandardLlmProvider.LM_STUDIO) {
             return ModelChoices.ofLmStudio(lmStudio.fetch(config.baseUrl()));
         }
         if (!ProviderModelCatalog.supports(config.provider())) return ModelChoices.none();

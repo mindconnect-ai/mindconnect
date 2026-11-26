@@ -15,7 +15,7 @@ import ai.mindconnect.llm.providers.openai.OpenAiResponsesGateway;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
 import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
@@ -43,14 +43,14 @@ final class OpenAiChat {
 
     LlmChat chat() {
         InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
-        configs.save(new LlmConfig(LlmConfigId.random(), model, LlmProvider.OPENAI, model, null, apiKey, 0.0,
+        configs.save(new LlmConfig(LlmConfigId.random(), model, StandardLlmProvider.OPENAI, model, null, apiKey, 0.0,
                 MAX_OUTPUT_TOKENS, Map.of(), null, false, null, null, null, LlmConfigType.CHAT, null));
         // No read timeout: a reasoning model sends its first byte after it has thought.
         OkHttpClient http = new OkHttpClient.Builder()
                 .readTimeout(Duration.ZERO).callTimeout(Duration.ofMinutes(10)).build();
         ObjectMapper json = this.json.create().registerModule(new JavaTimeModule());
         return new RoutingLlmChatService(configs, new DefaultLlmGatewayRegistry(Map.of(
-                LlmProvider.OPENAI, new OpenAiResponsesGateway(http, json))),
+                StandardLlmProvider.OPENAI, new OpenAiResponsesGateway(http, json))),
                 new LlmConfigResolver(EnvVarResolver.system(), EncryptionHelper.noEncryption()));
     }
 }

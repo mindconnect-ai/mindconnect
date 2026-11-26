@@ -6,7 +6,7 @@ import ai.mindconnect.llm.demo.adapter.openaisdk.OpenAiSdkGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
 import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
@@ -38,7 +38,7 @@ public final class LlmChatWithOwnProviderDemo {
         configs.save(LlmConfig.alias("agent-default", "openai-mini"));
 
         LlmChat chat = new RoutingLlmChatService(configs,
-                new DefaultLlmGatewayRegistry(Map.of(LlmProvider.OPENAI, new OpenAiSdkGateway())),
+                new DefaultLlmGatewayRegistry(Map.of(StandardLlmProvider.OPENAI, new OpenAiSdkGateway())),
                 config -> LlmConfigResolver.resolved(config, DemoConsole.environment()));
 
         chat.chatStreaming(LlmRequest.streaming("agent-default", List.of(

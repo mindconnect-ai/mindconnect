@@ -48,7 +48,7 @@ public class ClaudeGateway extends SseStreamingGateway {
     @Override
     protected Request httpRequest(LlmConfig config, String body) {
         return new Request.Builder()
-                .url(LlmProvider.ANTHROPIC.baseUrlOr(config.baseUrl()) + "/v1/messages")
+                .url(StandardLlmProvider.ANTHROPIC.baseUrlOr(config.baseUrl()) + "/v1/messages")
                 .header("x-api-key", config.apiKey())
                 .header("anthropic-version", ANTHROPIC_VERSION)
                 .header("content-type", "application/json")

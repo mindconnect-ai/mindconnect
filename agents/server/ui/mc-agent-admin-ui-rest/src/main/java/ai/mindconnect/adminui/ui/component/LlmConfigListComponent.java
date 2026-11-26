@@ -35,7 +35,7 @@ public final class LlmConfigListComponent implements UiComponent {
         for (LlmConfig c : configs) {
             String description = c.isAlias()
                     ? "alias → " + c.delegatesTo()
-                    : (c.provider() != null ? c.provider().name() : "?") + " · " + c.model();
+                    : (c.provider() != null ? c.provider().id() : "?") + " · " + c.model();
             list.item(
                 UiList.Item.of(c.id().value(), c.name())
                     .description(description)

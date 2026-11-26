@@ -9,7 +9,7 @@ import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.runtime.api.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.runtime.api.domain.TranscriptionRequest;
 import ai.mindconnect.llm.runtime.api.domain.TranscriptionResult;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
@@ -40,7 +40,7 @@ class RoutingLlmTranscriptionServiceTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
-        repository.save(LlmConfig.speechToText("whisper", LlmProvider.OPENAI, "whisper-1",
+        repository.save(LlmConfig.speechToText("whisper", StandardLlmProvider.OPENAI, "whisper-1",
                 "https://api.openai.com", "key"));
 
         TranscriptionGateway gateway = (config, request) -> {

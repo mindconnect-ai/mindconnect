@@ -7,7 +7,7 @@ import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
@@ -58,7 +58,7 @@ class PgLlmConfigRepositoryTest {
 
     @Test
     void aConfigSurvivesTheRoundTripUnchanged() {
-        LlmConfig config = new LlmConfig(LlmConfigId.random(), "claude", LlmProvider.ANTHROPIC,
+        LlmConfig config = new LlmConfig(LlmConfigId.random(), "claude", StandardLlmProvider.ANTHROPIC,
                 "claude-sonnet-5", "https://api.anthropic.com", "sk-secret", 0.3, 8192,
                 Map.of("top_p", 0.9, "stop", List.of("END")), 200_000, false, null, null, null,
                 LlmConfigType.CHAT,

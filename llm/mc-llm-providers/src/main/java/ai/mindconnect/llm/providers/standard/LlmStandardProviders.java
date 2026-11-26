@@ -2,6 +2,7 @@ package ai.mindconnect.llm.providers.standard;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.provider.spi.port.out.EmbeddingGateway;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGateway;
 import ai.mindconnect.llm.provider.spi.port.out.TranscriptionGateway;
@@ -15,7 +16,7 @@ import ai.mindconnect.llm.providers.openai.OpenAiTranscriptionGateway;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -51,14 +52,14 @@ public final class LlmStandardProviders implements AutoCloseable {
      */
     public Map<LlmProvider, LlmGateway> chat() {
         LlmGateway compatible = new OpenAiCompatibleGateway(http, json);
-        Map<LlmProvider, LlmGateway> gateways = new EnumMap<>(LlmProvider.class);
-        for (LlmProvider provider : LlmProvider.values()) {
+        Map<LlmProvider, LlmGateway> gateways = new LinkedHashMap<>();
+        for (StandardLlmProvider provider : StandardLlmProvider.values()) {
             gateways.put(provider, compatible);
         }
-        gateways.put(LlmProvider.OPENAI, new OpenAiResponsesGateway(http, json));
-        gateways.put(LlmProvider.ANTHROPIC, new ClaudeGateway(http, json));
-        gateways.put(LlmProvider.AZURE_OPENAI, new AzureOpenAiGateway(http, json));
-        gateways.put(LlmProvider.GOOGLE_GEMINI, new GeminiGateway(http, json));
+        gateways.put(StandardLlmProvider.OPENAI, new OpenAiResponsesGateway(http, json));
+        gateways.put(StandardLlmProvider.ANTHROPIC, new ClaudeGateway(http, json));
+        gateways.put(StandardLlmProvider.AZURE_OPENAI, new AzureOpenAiGateway(http, json));
+        gateways.put(StandardLlmProvider.GOOGLE_GEMINI, new GeminiGateway(http, json));
         return gateways;
     }
 

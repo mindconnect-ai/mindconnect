@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiFieldGroup;
 import ai.mindconnect.ui.model.UiNode;
@@ -81,7 +81,7 @@ class LlmConfigFallbackFieldTest {
 
     @Test
     void onlyConfigsThatEndAtAChatModelAreChoices() {
-        LlmConfig transcribe = LlmConfig.speechToText("speech-to-text", LlmProvider.OPENAI,
+        LlmConfig transcribe = LlmConfig.speechToText("speech-to-text", StandardLlmProvider.OPENAI,
                 "whisper-1", null, "k");
         LlmConfig toOpenAi = LlmConfig.alias("agent-default", "openai-default");
         LlmConfig toSpeech = LlmConfig.alias("stt-default", "speech-to-text");
@@ -102,7 +102,7 @@ class LlmConfigFallbackFieldTest {
 
     @Test
     void aStoredFallbackThatNoLongerQualifiesStaysVisibleAndMarked() {
-        LlmConfig transcribe = LlmConfig.speechToText("speech-to-text", LlmProvider.OPENAI,
+        LlmConfig transcribe = LlmConfig.speechToText("speech-to-text", StandardLlmProvider.OPENAI,
                 "whisper-1", null, "k");
         LlmConfig config = CLAUDE.withFallbackModels(List.of("speech-to-text"));
 

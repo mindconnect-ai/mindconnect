@@ -16,7 +16,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -323,7 +322,7 @@ abstract class AbstractOpenAiGateway extends SseStreamingGateway {
 
     /** OpenAI's own API, whichever way a config reaches it. */
     private static final Set<LlmProvider> OPENAI_ITSELF =
-            EnumSet.of(LlmProvider.OPENAI, LlmProvider.OPENAI_CHAT_COMPLETIONS);
+            Set.of(StandardLlmProvider.OPENAI, StandardLlmProvider.OPENAI_CHAT_COMPLETIONS);
 
     /**
      * The endpoints that take a {@code file} content block. It is OpenAI's
@@ -332,8 +331,8 @@ abstract class AbstractOpenAiGateway extends SseStreamingGateway {
      * Groq, Mistral, …) rejects the request with a 400 for an unknown type.
      */
     private static final Set<LlmProvider> FILE_BLOCK_PROVIDERS =
-            EnumSet.of(LlmProvider.OPENAI, LlmProvider.OPENAI_CHAT_COMPLETIONS,
-                    LlmProvider.AZURE_OPENAI, LlmProvider.OPENROUTER);
+            Set.of(StandardLlmProvider.OPENAI, StandardLlmProvider.OPENAI_CHAT_COMPLETIONS,
+                    StandardLlmProvider.AZURE_OPENAI, StandardLlmProvider.OPENROUTER);
 
     /**
      * A user message with media as the Chat Completions content array: text

@@ -3,7 +3,7 @@ package ai.mindconnect.llm.gateway.service;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.management.api.domain.RateLimitConfig;
@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ThrottlingLlmGatewayTest {
 
     private static LlmConfig config(String name, RateLimitConfig rateLimit) {
-        return new LlmConfig(LlmConfigId.random(), name, LlmProvider.OPENAI,
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.OPENAI,
                 "model", "http://x", "key", 0.7, 4096, Map.of(), null,
                 false, null, null, rateLimit, null, null);
     }

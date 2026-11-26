@@ -2,7 +2,7 @@ package ai.mindconnect.llm.gateway;
 
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGateway;
 import ai.mindconnect.llm.runtime.api.domain.FinishReason;
@@ -36,7 +36,7 @@ class LlmRuntimeTest {
     @Test
     void aConfigGivenToTheBuilderAnswersThroughItsProvider() {
         LlmRuntime llm = LlmRuntime.builder()
-                .provider(LlmProvider.OPENAI, echo)
+                .provider(StandardLlmProvider.OPENAI, echo)
                 .configRepository(InMemoryLlmConfigRepository.of(
                         LlmConfig.openAi("mini", "gpt-5.4-mini", "key"), LlmConfig.alias("default", "mini")))
                 .build();
@@ -47,7 +47,7 @@ class LlmRuntimeTest {
     @Test
     void secretsResolveFromTheProcessEnvironmentByDefault() {
         LlmRuntime llm = LlmRuntime.builder()
-                .provider(LlmProvider.OPENAI, echo)
+                .provider(StandardLlmProvider.OPENAI, echo)
                 .configRepository(InMemoryLlmConfigRepository.of(
                         LlmConfig.openAi("mini", "gpt-5.4-mini", "${MC_LLM_RUNTIME_TEST_UNSET_KEY:from-default}")))
                 .build();
@@ -60,7 +60,7 @@ class LlmRuntimeTest {
     @Test
     void anOwnSecretResolverTakesOver() {
         LlmRuntime llm = LlmRuntime.builder()
-                .provider(LlmProvider.OPENAI, echo)
+                .provider(StandardLlmProvider.OPENAI, echo)
                 .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.openAi("mini", "gpt-5.4-mini", "${KEY}")))
                 .secrets(config -> config.withApiKey("from-vault"))
                 .build();

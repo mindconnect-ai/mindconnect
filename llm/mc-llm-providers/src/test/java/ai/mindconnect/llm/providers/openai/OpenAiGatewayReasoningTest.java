@@ -6,7 +6,7 @@ import ai.mindconnect.llm.providers.ToolCallBuilder;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
@@ -39,7 +39,7 @@ class OpenAiGatewayReasoningTest {
             new OpenAiCompatibleGateway(new OkHttpClient(), TestJson.MAPPER);
 
     private LlmConfig config(Map<String, Object> additionalParams) {
-        return new LlmConfig(LlmConfigId.random(), "local", LlmProvider.LM_STUDIO,
+        return new LlmConfig(LlmConfigId.random(), "local", StandardLlmProvider.LM_STUDIO,
                 "qwen3-8b", "http://localhost:1234", "lm-studio", 0.7, 4096, additionalParams, 32_000,
                 false, null, null, null, null, null);
     }
@@ -70,13 +70,13 @@ class OpenAiGatewayReasoningTest {
 
     @Test
     void openAiGetsTheFieldOnlyWithAReasoningModel() throws Exception {
-        LlmConfig nonReasoning = new LlmConfig(LlmConfigId.random(), "openai", LlmProvider.OPENAI,
+        LlmConfig nonReasoning = new LlmConfig(LlmConfigId.random(), "openai", StandardLlmProvider.OPENAI,
                 "gpt-4o", "https://api.openai.com", "sk-test", 0.7, 4096,
                 Map.of("reasoning_effort", "high"), 128_000, false, null, null, null, null, null);
         assertThat(gateway.buildRequestNode(nonReasoning, request)
                 .has("reasoning_effort")).isFalse();
 
-        LlmConfig reasoning = new LlmConfig(LlmConfigId.random(), "openai", LlmProvider.OPENAI,
+        LlmConfig reasoning = new LlmConfig(LlmConfigId.random(), "openai", StandardLlmProvider.OPENAI,
                 "gpt-5", "https://api.openai.com", "sk-test", 0.7, 4096,
                 Map.of("reasoning_effort", "high"), 128_000, false, null, null, null, null, null);
         assertThat(gateway.buildRequestNode(reasoning, request)
@@ -85,7 +85,7 @@ class OpenAiGatewayReasoningTest {
 
     @Test
     void fromGpt56OnChatCompletionsToolsForceTheEffortToNone() throws Exception {
-        LlmConfig gpt56 = new LlmConfig(LlmConfigId.random(), "openai", LlmProvider.OPENAI_CHAT_COMPLETIONS,
+        LlmConfig gpt56 = new LlmConfig(LlmConfigId.random(), "openai", StandardLlmProvider.OPENAI_CHAT_COMPLETIONS,
                 "gpt-5.6-luna", "https://api.openai.com", "sk-test", 0.7, 4096,
                 Map.of("reasoning_effort", "high"), 128_000, false, null, null, null, null, null);
         LlmRequest withTools = new LlmRequest("openai", List.of(LlmMessage.user("hi")),
@@ -110,17 +110,17 @@ class OpenAiGatewayReasoningTest {
 
     @Test
     void openAiThroughChatCompletionsIsStillOpenAi() throws Exception {
-        LlmConfig nonReasoning = new LlmConfig(LlmConfigId.random(), "openai", LlmProvider.OPENAI_CHAT_COMPLETIONS,
+        LlmConfig nonReasoning = new LlmConfig(LlmConfigId.random(), "openai", StandardLlmProvider.OPENAI_CHAT_COMPLETIONS,
                 "gpt-4o", null, "sk-test", 0.7, 4096,
                 Map.of("reasoning_effort", "high"), 128_000, false, null, null, null, null, null);
         assertThat(gateway.buildRequestNode(nonReasoning, request)
                 .has("reasoning_effort")).isFalse();
         assertThat(gateway.endpointUrl(nonReasoning)).isEqualTo("https://api.openai.com/v1/chat/completions");
         // the summary is a Responses API setting — nothing to offer here
-        assertThat(LlmProvider.OPENAI_CHAT_COMPLETIONS.additionalParams())
+        assertThat(StandardLlmProvider.OPENAI_CHAT_COMPLETIONS.additionalParams())
                 .extracting(ai.mindconnect.llm.management.api.domain.AdditionalParamSpec::key)
                 .contains("reasoning_effort").doesNotContain("reasoning_summary");
-        assertThat(LlmProvider.OPENAI.additionalParams())
+        assertThat(StandardLlmProvider.OPENAI.additionalParams())
                 .extracting(ai.mindconnect.llm.management.api.domain.AdditionalParamSpec::key)
                 .contains("reasoning_effort", "reasoning_summary");
     }
@@ -199,7 +199,7 @@ class OpenAiGatewayReasoningTest {
     }
 
     private static LlmConfig miniWithTools(HttpServer server) {
-        return new LlmConfig(LlmConfigId.random(), "openai", LlmProvider.OPENAI_CHAT_COMPLETIONS,
+        return new LlmConfig(LlmConfigId.random(), "openai", StandardLlmProvider.OPENAI_CHAT_COMPLETIONS,
                 "gpt-5.4-mini", "http://127.0.0.1:" + server.getAddress().getPort(), "sk-test", 0.7, 4096,
                 Map.of("reasoning_effort", "medium"), 128_000, false, null, null, null, null, null);
     }

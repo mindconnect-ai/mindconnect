@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.providers.standard;
 
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.providers.TestJson;
 import ai.mindconnect.llm.providers.anthropic.ClaudeGateway;
 import ai.mindconnect.llm.providers.openai.OpenAiCompatibleGateway;
@@ -16,14 +16,14 @@ class LlmStandardProvidersTest {
 
     @Test
     void everyProviderHasAChatGateway() {
-        assertThat(standard.chat()).containsOnlyKeys(LlmProvider.values());
+        assertThat(standard.chat()).containsOnlyKeys(StandardLlmProvider.values());
     }
 
     @Test
     void openAiSpeaksTheResponsesApiAndAProviderWithoutItsOwnProtocolTheCompatibleOne() {
-        assertThat(standard.chat().get(LlmProvider.OPENAI)).isInstanceOf(OpenAiResponsesGateway.class);
-        assertThat(standard.chat().get(LlmProvider.ANTHROPIC)).isInstanceOf(ClaudeGateway.class);
-        assertThat(standard.chat().get(LlmProvider.LM_STUDIO)).isInstanceOf(OpenAiCompatibleGateway.class);
+        assertThat(standard.chat().get(StandardLlmProvider.OPENAI)).isInstanceOf(OpenAiResponsesGateway.class);
+        assertThat(standard.chat().get(StandardLlmProvider.ANTHROPIC)).isInstanceOf(ClaudeGateway.class);
+        assertThat(standard.chat().get(StandardLlmProvider.LM_STUDIO)).isInstanceOf(OpenAiCompatibleGateway.class);
     }
 
     @Test
@@ -39,7 +39,7 @@ class LlmStandardProvidersTest {
     @Test
     void createNeedsNothingFromTheCaller() {
         try (LlmStandardProviders created = LlmStandardProviders.create()) {
-            assertThat(created.chat()).containsOnlyKeys(LlmProvider.values());
+            assertThat(created.chat()).containsOnlyKeys(StandardLlmProvider.values());
         }
     }
 }

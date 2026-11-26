@@ -48,7 +48,7 @@ public class GeminiGateway extends SseStreamingGateway {
 
     @Override
     protected Request httpRequest(LlmConfig config, String body) {
-        String url = LlmProvider.GOOGLE_GEMINI.baseUrlOr(config.baseUrl()) + "/v1beta/models/" + config.model()
+        String url = StandardLlmProvider.GOOGLE_GEMINI.baseUrlOr(config.baseUrl()) + "/v1beta/models/" + config.model()
                 + ":streamGenerateContent?alt=sse&key=" + config.apiKey();
         return new Request.Builder().url(url).post(RequestBody.create(body, JSON)).build();
     }

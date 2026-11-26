@@ -166,7 +166,7 @@ public final class ChatSettingsComponent implements UiComponent {
         }
         var detail = new ArrayList<String>();
         if (config.provider() != null) {
-            detail.add(config.provider().toString());
+            detail.add(config.provider().id());
         }
         if (config.model() != null && !config.model().isBlank()) {
             detail.add(config.model());

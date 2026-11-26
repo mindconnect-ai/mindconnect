@@ -6,7 +6,7 @@ import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.*;
 class LlmConfigResolvedTest {
 
     private static LlmConfig config(String model, String baseUrl, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), "test", LlmProvider.OPENAI,
+        return new LlmConfig(LlmConfigId.random(), "test", StandardLlmProvider.OPENAI,
                 model, baseUrl, apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
     }
 
@@ -90,7 +90,7 @@ class LlmConfigResolvedTest {
         var cfg = config("gpt-4o", "https://api.openai.com", "key");
         var r = LlmConfigResolver.resolved(cfg);
         assertThat(r.id()).isEqualTo(cfg.id());
-        assertThat(r.provider()).isEqualTo(LlmProvider.OPENAI);
+        assertThat(r.provider()).isEqualTo(StandardLlmProvider.OPENAI);
         assertThat(r.defaultTemperature()).isEqualTo(0.7);
         assertThat(r.maxOutputTokens()).isEqualTo(4096);
     }

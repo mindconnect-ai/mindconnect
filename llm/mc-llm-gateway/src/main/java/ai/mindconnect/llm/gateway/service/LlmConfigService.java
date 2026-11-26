@@ -3,6 +3,7 @@ package ai.mindconnect.llm.gateway.service;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 
 import java.util.Objects;
@@ -81,10 +82,10 @@ public class LlmConfigService {
      * @param existing the config as stored; {@code null} for a new one
      */
     public static String storedKey(LlmConfig existing, LlmProvider provider, String given) {
-        if (provider != LlmProvider.LM_STUDIO || (given != null && !given.isBlank())) {
+        if (provider != StandardLlmProvider.LM_STUDIO || (given != null && !given.isBlank())) {
             return given;
         }
-        String kept = existing != null && existing.provider() == LlmProvider.LM_STUDIO ? existing.apiKey() : null;
+        String kept = existing != null && existing.provider() == StandardLlmProvider.LM_STUDIO ? existing.apiKey() : null;
         return kept == null || kept.isBlank() ? LM_STUDIO_KEY : kept;
     }
 }

@@ -7,6 +7,7 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.domain.RateLimitConfig;
 import ai.mindconnect.llm.management.api.domain.RetryConfig;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
@@ -72,7 +73,7 @@ final class LlmConfigForm {
         if (existing == null) {
             return LlmConfigService.storedKey(null, provider, MASKED_KEY.equals(formKey) ? null : formKey);
         }
-        if (provider == LlmProvider.LM_STUDIO) {
+        if (provider == StandardLlmProvider.LM_STUDIO) {
             return LlmConfigService.storedKey(existing, provider, null);
         }
         return MASKED_KEY.equals(formKey) ? existing.apiKey() : formKey;
@@ -84,14 +85,14 @@ final class LlmConfigForm {
         if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException("Provider is required — pick one before saving");
         }
-        return LlmProvider.valueOf(raw);
+        return LlmProvider.of(raw);
     }
     /** The form's provider select, tolerant of missing/unknown values. */
     static LlmProvider providerFrom(FormBody body) {
         String raw = body.str("provider");
         if (raw == null || raw.isBlank()) return null;
         try {
-            return LlmProvider.valueOf(raw);
+            return LlmProvider.of(raw);
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -137,7 +138,7 @@ final class LlmConfigForm {
                 : provider.additionalParams().stream()
                         .map(ai.mindconnect.llm.management.api.domain.AdditionalParamSpec::key)
                         .collect(java.util.stream.Collectors.toSet());
-        for (LlmProvider p : LlmProvider.values()) {
+        for (LlmProvider p : StandardLlmProvider.values()) {
             for (var spec : p.additionalParams()) {
                 if (mine.contains(spec.key())) {
                     applyParam(body, params, spec.key());

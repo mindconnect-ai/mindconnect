@@ -6,7 +6,7 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.runtime.api.domain.LlmContent;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.domain.ThinkingBlock;
@@ -35,7 +35,7 @@ class OpenAiResponsesGatewayTest {
             new OpenAiResponsesGateway(new OkHttpClient(), TestJson.MAPPER);
 
     private LlmConfig config(String model, Map<String, Object> params) {
-        return new LlmConfig(LlmConfigId.random(), "openai", LlmProvider.OPENAI,
+        return new LlmConfig(LlmConfigId.random(), "openai", StandardLlmProvider.OPENAI,
                 model, "https://api.openai.com", "sk-test", 0.7, 4096, params, 128_000,
                 false, null, null, null, null, null);
     }
@@ -325,7 +325,7 @@ class OpenAiResponsesGatewayTest {
         }
 
         LlmConfig config(String model, Map<String, Object> params) {
-            return new LlmConfig(LlmConfigId.random(), "openai", LlmProvider.OPENAI,
+            return new LlmConfig(LlmConfigId.random(), "openai", StandardLlmProvider.OPENAI,
                     model, "http://127.0.0.1:" + server.getAddress().getPort(), "sk-test", 0.7, 4096, params, 128_000,
                     false, null, null, null, null, null);
         }

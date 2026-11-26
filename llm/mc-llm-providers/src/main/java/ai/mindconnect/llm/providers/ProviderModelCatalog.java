@@ -3,6 +3,7 @@ package ai.mindconnect.llm.providers;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.HttpUrl;
@@ -73,8 +74,8 @@ public class ProviderModelCatalog {
      */
     public static boolean supports(LlmProvider provider) {
         return provider != null
-                && provider != LlmProvider.LM_STUDIO
-                && provider != LlmProvider.AZURE_OPENAI;
+                && provider != StandardLlmProvider.LM_STUDIO
+                && provider != StandardLlmProvider.AZURE_OPENAI;
     }
 
     /**
@@ -82,7 +83,7 @@ public class ProviderModelCatalog {
      * do not, and OpenRouter publishes its catalog to anyone.
      */
     public static boolean needsApiKey(LlmProvider provider) {
-        return provider != LlmProvider.OLLAMA && provider != LlmProvider.OPENROUTER;
+        return provider != StandardLlmProvider.OLLAMA && provider != StandardLlmProvider.OPENROUTER;
     }
 
     /**
@@ -105,7 +106,7 @@ public class ProviderModelCatalog {
             return ModelListing.unavailable(baseUrl, "no API key yet");
         }
 
-        String cacheKey = provider.name() + "|" + baseUrl + "|"
+        String cacheKey = provider.id() + "|" + baseUrl + "|"
                 + Integer.toHexString(Objects.hashCode(apiKey));
         Cached cached = cache.get(cacheKey);
         if (cached != null && !cached.isExpired()) return cached.catalog();
@@ -117,14 +118,13 @@ public class ProviderModelCatalog {
 
     private ModelListing<Model> ask(LlmProvider provider, String baseUrl, String apiKey) {
         try {
-            return switch (provider) {
-                case ANTHROPIC -> new ModelListing<>(baseUrl,
-                        parseAnthropic(reader.read(anthropicRequest(baseUrl, apiKey))), null);
-                case GOOGLE_GEMINI -> new ModelListing<>(baseUrl,
-                        parseGemini(reader.read(geminiRequest(baseUrl, apiKey))), null);
-                default -> new ModelListing<>(baseUrl,
-                        parseOpenAi(reader.read(openAiRequest(baseUrl, apiKey))), null);
-            };
+            if (provider == StandardLlmProvider.ANTHROPIC) {
+                return new ModelListing<>(baseUrl, parseAnthropic(reader.read(anthropicRequest(baseUrl, apiKey))), null);
+            }
+            if (provider == StandardLlmProvider.GOOGLE_GEMINI) {
+                return new ModelListing<>(baseUrl, parseGemini(reader.read(geminiRequest(baseUrl, apiKey))), null);
+            }
+            return new ModelListing<>(baseUrl, parseOpenAi(reader.read(openAiRequest(baseUrl, apiKey))), null);
         } catch (IOException e) {
             String reason = redact(e.getMessage(), apiKey);
             log.debug("Model listing for {} at {} failed: {}", provider, baseUrl, reason);

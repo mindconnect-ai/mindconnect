@@ -9,7 +9,7 @@ import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
 import ai.mindconnect.llm.management.api.domain.LlmPrice;
 import ai.mindconnect.llm.management.api.domain.LlmPriceId;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.domain.RateLimitConfig;
 import ai.mindconnect.llm.management.api.domain.RetryConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,7 +40,7 @@ class LlmJsonModuleTest {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("reasoning_effort", "low");
         params.put("top_p", 0.9);
-        LlmConfig config = new LlmConfig(LlmConfigId.of("cfg-1"), "agent-default", LlmProvider.OPENAI,
+        LlmConfig config = new LlmConfig(LlmConfigId.of("cfg-1"), "agent-default", StandardLlmProvider.OPENAI,
                 "gpt-5.4-mini", "https://api.openai.com/v1", "enc:abc", 0.3, 4096, params, 128000, false, null,
                 new RetryConfig(true, 3, 1000, 20000), new RateLimitConfig(2), LlmConfigType.CHAT,
                 new LinkedHashSet<>(List.of(LlmCapability.TOOL_CALLING, LlmCapability.VISION)),

@@ -4,7 +4,7 @@ import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.providers.TestJson;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.ThinkingBlock;
 import ai.mindconnect.llm.runtime.api.domain.ToolCall;
@@ -31,7 +31,7 @@ class ClaudeGatewayThinkingTest {
             new ClaudeGateway(new OkHttpClient(), mapper);
 
     private LlmConfig config(Map<String, Object> additionalParams) {
-        return new LlmConfig(LlmConfigId.random(), "claude", LlmProvider.ANTHROPIC,
+        return new LlmConfig(LlmConfigId.random(), "claude", StandardLlmProvider.ANTHROPIC,
                 "claude-opus-4-8", "https://api.anthropic.com", "sk-test",
                 0.7, 8192, additionalParams, 200_000, false, null, null, null, null, null);
     }

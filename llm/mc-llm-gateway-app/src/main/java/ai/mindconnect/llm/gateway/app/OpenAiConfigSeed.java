@@ -5,7 +5,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
 import org.slf4j.Logger;
@@ -56,13 +56,13 @@ class OpenAiConfigSeed implements ApplicationRunner {
     }
 
     private static List<LlmConfig> seeds() {
-        String baseUrl = LlmProvider.OPENAI.defaultBaseUrl();
+        String baseUrl = StandardLlmProvider.OPENAI.defaultBaseUrl();
         return List.of(
                 LlmConfig.openAi("openai-chat", "gpt-5.4-mini", KEY),
-                new LlmConfig(LlmConfigId.random(), "openai-embedding", LlmProvider.OPENAI,
+                new LlmConfig(LlmConfigId.random(), "openai-embedding", StandardLlmProvider.OPENAI,
                         "text-embedding-3-small", baseUrl, KEY, 0.0, 0, Map.of(), null, false, null,
                         null, null, LlmConfigType.EMBEDDING, null),
-                LlmConfig.speechToText("openai-transcription", LlmProvider.OPENAI,
+                LlmConfig.speechToText("openai-transcription", StandardLlmProvider.OPENAI,
                         "gpt-4o-mini-transcribe", baseUrl, KEY));
     }
 }

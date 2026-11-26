@@ -8,6 +8,7 @@ import ai.mindconnect.llm.management.api.domain.LlmCapability;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiTrigger;
@@ -317,7 +318,7 @@ public final class LlmConfigFormComponent implements UiComponent {
                 ? List.<ai.mindconnect.llm.management.api.domain.AdditionalParamSpec>of()
                 : provider.additionalParams(type);
         var group = ai.mindconnect.ui.model.UiFieldGroup.of("llm-provider-params",
-                specs.isEmpty() ? null : provider.name() + " parameters");
+                specs.isEmpty() ? null : provider.label() + " parameters");
         if (specs.isEmpty()) group.hidden();
         for (var spec : specs) {
             String value = param(config, spec.key());
@@ -380,7 +381,7 @@ public final class LlmConfigFormComponent implements UiComponent {
         var group = ai.mindconnect.ui.model.UiFieldGroup.of("llm-base-cfg", null);
         if (isAlias) group.hidden();
         LlmProvider picked = parseProvider(provider);
-        boolean isLmStudio = picked == LlmProvider.LM_STUDIO;
+        boolean isLmStudio = picked == StandardLlmProvider.LM_STUDIO;
         baseUrl = baseUrlOrDefault(picked, baseUrl);
         LlmConfigType configType = parseType(type);
         // A new config starts with no provider: the picker must not appear for
@@ -388,7 +389,7 @@ public final class LlmConfigFormComponent implements UiComponent {
         // has to move off before saving.
         List<UiField.Option> providerOptions = new ArrayList<>();
         if (provider == null) providerOptions.add(UiField.Option.of("", "— pick a provider —"));
-        Arrays.stream(LlmProvider.values())
+        Arrays.stream(StandardLlmProvider.values())
                 // The stored value is the enum name; the label may also carry
                 // the name the models go by (Grok, Kimi), so they are findable.
                 .map(p -> UiField.Option.of(p.name(), p.label()))
@@ -560,7 +561,7 @@ public final class LlmConfigFormComponent implements UiComponent {
     static LlmProvider parseProvider(String provider) {
         if (provider == null || provider.isBlank()) return null;
         try {
-            return LlmProvider.valueOf(provider);
+            return LlmProvider.of(provider);
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -625,7 +626,7 @@ public final class LlmConfigFormComponent implements UiComponent {
                 .content(aliasGroup(isAlias, isNew ? null : config.delegatesTo(), configId, allConfigs))
                 .content(baseGroup(isAlias,
                         isNew ? null : config.type().name(),
-                        isNew || config.provider() == null ? null : config.provider().name(),
+                        isNew || config.provider() == null ? null : config.provider().id(),
                         isNew ? null : config.model(),
                         isNew ? null : config.baseUrl(),
                         isNew ? null : config.apiKey(),

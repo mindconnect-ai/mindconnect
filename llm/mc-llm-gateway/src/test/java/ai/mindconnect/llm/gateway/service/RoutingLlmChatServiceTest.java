@@ -2,6 +2,7 @@ package ai.mindconnect.llm.gateway.service;
 
 
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.runtime.api.domain.*;
 import ai.mindconnect.llm.management.api.domain.*;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
@@ -16,7 +17,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
-import static ai.mindconnect.llm.management.api.domain.LlmProvider.LM_STUDIO;
+import static ai.mindconnect.llm.management.api.domain.StandardLlmProvider.LM_STUDIO;
 
 import static org.assertj.core.api.Assertions.*;
 

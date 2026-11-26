@@ -22,7 +22,7 @@ import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
 import ai.mindconnect.llm.runtime.api.port.in.LlmTranscription;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -127,7 +127,7 @@ public final class LlmRuntime implements AutoCloseable {
     /** Collects what differs from the defaults; {@link #build} assembles it. */
     public static final class Builder {
 
-        private final Map<LlmProvider, LlmGateway> providers = new EnumMap<>(LlmProvider.class);
+        private final Map<LlmProvider, LlmGateway> providers = new LinkedHashMap<>();
         private final List<AutoCloseable> owned = new ArrayList<>();
         private EmbeddingGateway embedding;
         private TranscriptionGateway transcription;

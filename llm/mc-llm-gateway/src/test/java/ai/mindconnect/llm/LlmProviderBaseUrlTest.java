@@ -2,6 +2,7 @@ package ai.mindconnect.llm;
 
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -11,8 +12,8 @@ class LlmProviderBaseUrlTest {
 
     @Test
     void everyProviderButAzureHasAnEndpointOfItsOwn() {
-        for (LlmProvider provider : LlmProvider.values()) {
-            if (provider == LlmProvider.AZURE_OPENAI) {
+        for (LlmProvider provider : StandardLlmProvider.values()) {
+            if (provider == StandardLlmProvider.AZURE_OPENAI) {
                 assertThat(provider.defaultBaseUrl())
                         .as("an Azure endpoint is the customer's own resource")
                         .isNull();
@@ -29,33 +30,33 @@ class LlmProviderBaseUrlTest {
 
     @Test
     void theEndpointsAreTheOnesTheProvidersPublish() {
-        assertThat(LlmProvider.OPENAI.defaultBaseUrl()).isEqualTo("https://api.openai.com");
-        assertThat(LlmProvider.OPENAI_CHAT_COMPLETIONS.defaultBaseUrl()).isEqualTo("https://api.openai.com");
-        assertThat(LlmProvider.ANTHROPIC.defaultBaseUrl()).isEqualTo("https://api.anthropic.com");
-        assertThat(LlmProvider.MISTRAL.defaultBaseUrl()).isEqualTo("https://api.mistral.ai");
-        assertThat(LlmProvider.GROQ.defaultBaseUrl()).isEqualTo("https://api.groq.com/openai");
-        assertThat(LlmProvider.DEEPSEEK.defaultBaseUrl()).isEqualTo("https://api.deepseek.com");
-        assertThat(LlmProvider.TOGETHER.defaultBaseUrl()).isEqualTo("https://api.together.xyz");
-        assertThat(LlmProvider.OPENROUTER.defaultBaseUrl()).isEqualTo("https://openrouter.ai/api");
-        assertThat(LlmProvider.PERPLEXITY.defaultBaseUrl()).isEqualTo("https://api.perplexity.ai");
-        assertThat(LlmProvider.FIREWORKS.defaultBaseUrl()).isEqualTo("https://api.fireworks.ai/inference");
-        assertThat(LlmProvider.OLLAMA.defaultBaseUrl()).isEqualTo("http://localhost:11434");
-        assertThat(LlmProvider.LM_STUDIO.defaultBaseUrl()).isEqualTo("http://localhost:1234");
-        assertThat(LlmProvider.XAI.defaultBaseUrl()).isEqualTo("https://api.x.ai");
-        assertThat(LlmProvider.MOONSHOT.defaultBaseUrl()).isEqualTo("https://api.moonshot.ai");
-        assertThat(LlmProvider.GOOGLE_GEMINI.defaultBaseUrl())
+        assertThat(StandardLlmProvider.OPENAI.defaultBaseUrl()).isEqualTo("https://api.openai.com");
+        assertThat(StandardLlmProvider.OPENAI_CHAT_COMPLETIONS.defaultBaseUrl()).isEqualTo("https://api.openai.com");
+        assertThat(StandardLlmProvider.ANTHROPIC.defaultBaseUrl()).isEqualTo("https://api.anthropic.com");
+        assertThat(StandardLlmProvider.MISTRAL.defaultBaseUrl()).isEqualTo("https://api.mistral.ai");
+        assertThat(StandardLlmProvider.GROQ.defaultBaseUrl()).isEqualTo("https://api.groq.com/openai");
+        assertThat(StandardLlmProvider.DEEPSEEK.defaultBaseUrl()).isEqualTo("https://api.deepseek.com");
+        assertThat(StandardLlmProvider.TOGETHER.defaultBaseUrl()).isEqualTo("https://api.together.xyz");
+        assertThat(StandardLlmProvider.OPENROUTER.defaultBaseUrl()).isEqualTo("https://openrouter.ai/api");
+        assertThat(StandardLlmProvider.PERPLEXITY.defaultBaseUrl()).isEqualTo("https://api.perplexity.ai");
+        assertThat(StandardLlmProvider.FIREWORKS.defaultBaseUrl()).isEqualTo("https://api.fireworks.ai/inference");
+        assertThat(StandardLlmProvider.OLLAMA.defaultBaseUrl()).isEqualTo("http://localhost:11434");
+        assertThat(StandardLlmProvider.LM_STUDIO.defaultBaseUrl()).isEqualTo("http://localhost:1234");
+        assertThat(StandardLlmProvider.XAI.defaultBaseUrl()).isEqualTo("https://api.x.ai");
+        assertThat(StandardLlmProvider.MOONSHOT.defaultBaseUrl()).isEqualTo("https://api.moonshot.ai");
+        assertThat(StandardLlmProvider.GOOGLE_GEMINI.defaultBaseUrl())
                 .isEqualTo("https://generativelanguage.googleapis.com");
     }
 
     @Test
     void aVendorWhoseModelsGoByAnotherNameSaysBoth() {
-        assertThat(LlmProvider.XAI.label()).isEqualTo("XAI (Grok)");
-        assertThat(LlmProvider.MOONSHOT.label()).isEqualTo("MOONSHOT (Kimi)");
-        assertThat(LlmProvider.MISTRAL.label())
+        assertThat(StandardLlmProvider.XAI.label()).isEqualTo("XAI (Grok)");
+        assertThat(StandardLlmProvider.MOONSHOT.label()).isEqualTo("MOONSHOT (Kimi)");
+        assertThat(StandardLlmProvider.MISTRAL.label())
                 .as("a vendor named after its models needs no second name")
                 .isEqualTo("MISTRAL");
-        for (LlmProvider provider : LlmProvider.values()) {
-            assertThat(provider.label()).as("%s", provider).isNotBlank().contains(provider.name());
+        for (LlmProvider provider : StandardLlmProvider.values()) {
+            assertThat(provider.label()).as("%s", provider).isNotBlank().contains(provider.id());
         }
     }
 
@@ -64,36 +65,36 @@ class LlmProviderBaseUrlTest {
         assertThat(LlmConfig.xai("grok", "grok-4", "k").baseUrl()).isEqualTo("https://api.x.ai");
         assertThat(LlmConfig.moonshot("kimi", "kimi-k2-turbo-preview", "k").baseUrl())
                 .isEqualTo("https://api.moonshot.ai");
-        assertThat(ai.mindconnect.llm.providers.ProviderModelCatalog.supports(LlmProvider.XAI))
+        assertThat(ai.mindconnect.llm.providers.ProviderModelCatalog.supports(StandardLlmProvider.XAI))
                 .as("their model lists are OpenAI-compatible too").isTrue();
-        assertThat(ai.mindconnect.llm.providers.ProviderModelCatalog.supports(LlmProvider.MOONSHOT))
+        assertThat(ai.mindconnect.llm.providers.ProviderModelCatalog.supports(StandardLlmProvider.MOONSHOT))
                 .isTrue();
     }
 
     @Test
     void aConfigWithoutABaseUrlFallsBackToTheProvidersOwn() {
-        assertThat(LlmProvider.MISTRAL.baseUrlOr(null)).isEqualTo("https://api.mistral.ai");
-        assertThat(LlmProvider.MISTRAL.baseUrlOr("  ")).isEqualTo("https://api.mistral.ai");
-        assertThat(LlmProvider.MISTRAL.baseUrlOr("http://my-proxy:8080"))
+        assertThat(StandardLlmProvider.MISTRAL.baseUrlOr(null)).isEqualTo("https://api.mistral.ai");
+        assertThat(StandardLlmProvider.MISTRAL.baseUrlOr("  ")).isEqualTo("https://api.mistral.ai");
+        assertThat(StandardLlmProvider.MISTRAL.baseUrlOr("http://my-proxy:8080"))
                 .as("an endpoint someone chose is never replaced")
                 .isEqualTo("http://my-proxy:8080");
     }
 
     @Test
     void aDefaultUrlIsRecognisedAsOneSoSwitchingProviderMayReplaceIt() {
-        assertThat(LlmProvider.isADefaultBaseUrl("https://api.openai.com")).isTrue();
-        assertThat(LlmProvider.isADefaultBaseUrl(null)).isTrue();
-        assertThat(LlmProvider.isADefaultBaseUrl("")).isTrue();
-        assertThat(LlmProvider.isADefaultBaseUrl("https://my-gateway.internal")).isFalse();
+        assertThat(StandardLlmProvider.isADefaultBaseUrl("https://api.openai.com")).isTrue();
+        assertThat(StandardLlmProvider.isADefaultBaseUrl(null)).isTrue();
+        assertThat(StandardLlmProvider.isADefaultBaseUrl("")).isTrue();
+        assertThat(StandardLlmProvider.isADefaultBaseUrl("https://my-gateway.internal")).isFalse();
     }
 
     @Test
     void theFactoriesUseTheSameEndpointsRatherThanTheirOwnCopies() {
         assertThat(LlmConfig.claude("c", "m", "k").baseUrl())
-                .isEqualTo(LlmProvider.ANTHROPIC.defaultBaseUrl());
+                .isEqualTo(StandardLlmProvider.ANTHROPIC.defaultBaseUrl());
         assertThat(LlmConfig.mistral("m", "m", "k").baseUrl())
-                .isEqualTo(LlmProvider.MISTRAL.defaultBaseUrl());
+                .isEqualTo(StandardLlmProvider.MISTRAL.defaultBaseUrl());
         assertThat(LlmConfig.googleGemini("g", "m", "k").baseUrl())
-                .isEqualTo(LlmProvider.GOOGLE_GEMINI.defaultBaseUrl());
+                .isEqualTo(StandardLlmProvider.GOOGLE_GEMINI.defaultBaseUrl());
     }
 }

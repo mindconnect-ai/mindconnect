@@ -7,7 +7,7 @@ import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
 import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.runtime.api.domain.FinishReason;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
@@ -68,7 +68,7 @@ class LlmChatWithConfigInMemoryTest {
         // The configs of one namespace, in memory.
         configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("demo"));
         chat = new RoutingLlmChatService(configs,
-                new DefaultLlmGatewayRegistry(Map.of(LlmProvider.OPENAI, new OpenAiSdkGateway())),
+                new DefaultLlmGatewayRegistry(Map.of(StandardLlmProvider.OPENAI, new OpenAiSdkGateway())),
                 // Placeholders such as ${DEMO_OPENAI_KEY:sk-test} resolve from the process environment.
                 LlmConfigResolver::resolved);
     }
@@ -80,7 +80,7 @@ class LlmChatWithConfigInMemoryTest {
 
     @Test
     void the_caller_names_only_the_config_and_the_stored_config_supplies_model_endpoint_and_key() {
-        configs.save(new LlmConfig(LlmConfigId.random(), "agent-default", LlmProvider.OPENAI, "gpt-test",
+        configs.save(new LlmConfig(LlmConfigId.random(), "agent-default", StandardLlmProvider.OPENAI, "gpt-test",
                 "http://127.0.0.1:" + server.getAddress().getPort(), "${DEMO_OPENAI_KEY:sk-test}", 0.2, 256,
                 Map.of(), null, false, null, null, null, null, null));
         List<LlmStreamChunk> chunks = new ArrayList<>();

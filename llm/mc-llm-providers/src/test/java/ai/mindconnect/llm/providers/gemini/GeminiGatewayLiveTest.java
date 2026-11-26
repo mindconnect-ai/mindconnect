@@ -4,7 +4,7 @@ import ai.mindconnect.llm.providers.TestJson;
 import ai.mindconnect.llm.providers.LiveChatGatewayContract;
 import ai.mindconnect.llm.providers.LiveTestEnvironment;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGateway;
 import org.junit.jupiter.api.condition.EnabledIf;
 
@@ -25,7 +25,7 @@ class GeminiGatewayLiveTest extends LiveChatGatewayContract {
 
     @Override
     protected LlmConfig config() {
-        return config(LlmProvider.GOOGLE_GEMINI, LiveTestEnvironment.geminiModel(), LiveTestEnvironment.apiKey("GEMINI_API_KEY"),
+        return config(StandardLlmProvider.GOOGLE_GEMINI, LiveTestEnvironment.geminiModel(), LiveTestEnvironment.apiKey("GEMINI_API_KEY"),
                 Map.of());
     }
 }

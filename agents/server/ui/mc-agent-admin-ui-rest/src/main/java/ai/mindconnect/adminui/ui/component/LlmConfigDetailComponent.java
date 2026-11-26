@@ -31,7 +31,7 @@ public final class LlmConfigDetailComponent implements UiComponent {
                 .field(UiField.bool("isAlias", "Is Alias", config.isAlias()))
                 .field(UiField.text("delegatesTo", "Delegates To", config.delegatesTo()))
                 .field(UiField.text("provider", "Provider",
-                        config.provider() != null ? config.provider().name() : null))
+                        config.provider() != null ? config.provider().id() : null))
                 .field(UiField.text("type", "Type", typeLabel(config)));
         // Capabilities and the sampling knobs belong to a chat model; a
         // transcription call has neither, so its detail view does not pretend

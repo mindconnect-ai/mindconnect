@@ -5,7 +5,7 @@ import ai.mindconnect.llm.providers.TestJson;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.runtime.api.domain.LlmContent;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import com.fasterxml.jackson.databind.JsonNode;
 import okhttp3.OkHttpClient;
@@ -22,7 +22,7 @@ class ClaudeGatewayContentBlocksTest {
     private final ClaudeGateway gateway =
             new ClaudeGateway(new OkHttpClient(), TestJson.MAPPER);
 
-    private final LlmConfig config = new LlmConfig(LlmConfigId.random(), "claude", LlmProvider.ANTHROPIC,
+    private final LlmConfig config = new LlmConfig(LlmConfigId.random(), "claude", StandardLlmProvider.ANTHROPIC,
             "claude-sonnet-4-6", "https://api.anthropic.com", "sk-test", 0.7, 8192, Map.of(), 200_000,
             false, null, null, null, null, null);
 

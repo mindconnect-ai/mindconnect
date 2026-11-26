@@ -2,7 +2,7 @@ package ai.mindconnect.llm.providers.openai;
 
 import ai.mindconnect.llm.providers.TestJson;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.runtime.api.domain.TranscriptionRequest;
 import ai.mindconnect.llm.runtime.api.domain.TranscriptionResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -69,7 +69,7 @@ class OpenAiTranscriptionGatewayTest {
     }
 
     private LlmConfig config() {
-        return LlmConfig.speechToText("whisper", LlmProvider.OPENAI, "whisper-1",
+        return LlmConfig.speechToText("whisper", StandardLlmProvider.OPENAI, "whisper-1",
                 "http://localhost:" + server.getAddress().getPort(), "test-key");
     }
 
@@ -96,7 +96,7 @@ class OpenAiTranscriptionGatewayTest {
 
     @Test
     void aRequestLanguageWinsOverTheConfigsDefault() {
-        LlmConfig withDefaults = new LlmConfig(config().id(), "whisper", LlmProvider.OPENAI,
+        LlmConfig withDefaults = new LlmConfig(config().id(), "whisper", StandardLlmProvider.OPENAI,
                 "whisper-1", config().baseUrl(), "test-key", 0.0, 0,
                 Map.of("language", "en", "prompt", "Mindconnect", "temperature", "0.2"),
                 null, false, null, null, null,
@@ -134,7 +134,7 @@ class OpenAiTranscriptionGatewayTest {
     @Test
     void aTextResponseFormatIsTakenAsTheTranscriptItself() {
         responseBody = "  Plain spoken words.\n";
-        LlmConfig asText = new LlmConfig(config().id(), "whisper", LlmProvider.OPENAI, "whisper-1",
+        LlmConfig asText = new LlmConfig(config().id(), "whisper", StandardLlmProvider.OPENAI, "whisper-1",
                 config().baseUrl(), "test-key", 0.0, 0, Map.of("response_format", "text"),
                 null, false, null, null, null,
                 ai.mindconnect.llm.management.api.domain.LlmConfigType.SPEECH_TO_TEXT, null);
@@ -158,7 +158,7 @@ class OpenAiTranscriptionGatewayTest {
 
     @Test
     void aKeylessLocalServerGetsNoAuthorizationHeader() {
-        LlmConfig local = LlmConfig.speechToText("local", LlmProvider.OPENAI, "whisper-large-v3",
+        LlmConfig local = LlmConfig.speechToText("local", StandardLlmProvider.OPENAI, "whisper-large-v3",
                 config().baseUrl(), null);
 
         gateway().transcribe(local, recording());

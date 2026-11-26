@@ -2,7 +2,7 @@ package ai.mindconnect.llm.demo.adapter.openaisdk;
 
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
 import ai.mindconnect.llm.runtime.api.domain.FinishReason;
 import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
@@ -59,7 +59,7 @@ class OpenAiSdkGatewayTest {
     }
 
     private LlmConfig config() {
-        return new LlmConfig(LlmConfigId.random(), "demo", LlmProvider.OPENAI, "gpt-test",
+        return new LlmConfig(LlmConfigId.random(), "demo", StandardLlmProvider.OPENAI, "gpt-test",
                 "http://127.0.0.1:" + server.getAddress().getPort(), "sk-test", 1.0, 256,
                 Map.of(), null, false, null, null, null, null, null);
     }

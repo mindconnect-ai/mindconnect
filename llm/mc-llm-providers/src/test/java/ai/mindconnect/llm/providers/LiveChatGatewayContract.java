@@ -54,7 +54,7 @@ public abstract class LiveChatGatewayContract {
     /** A config for a hosted model: deterministic where the model takes a temperature, room for reasoning. */
     protected static LlmConfig config(LlmProvider provider, String model, String apiKey,
                                       Map<String, Object> additionalParams) {
-        return new LlmConfig(LlmConfigId.random(), "live-" + provider.name().toLowerCase(), provider, model,
+        return new LlmConfig(LlmConfigId.random(), "live-" + provider.id().toLowerCase(), provider, model,
                 null, apiKey, 0.0, 2048, additionalParams, null, false, null, null, null,
                 LlmConfigType.CHAT, null);
     }
