@@ -37,11 +37,13 @@ public final class SubAgentRuntimeDemo {
                 "You are a web researcher. Use web_search, then web_read on the most promising result. "
                         + "Be brief and cite the URLs you used.",
                 ModelSettings.ofModel(OpenAi.CONFIG), ToolBinding.allOf("web_search", "web_read"), 10, Map.of());
-        AgentDefinition assistant = SubAgentPlugin.withSubAgents(new AgentDefinition("assistant",
-                "Delegates what it cannot do itself.",
-                "You have no web access yourself. For anything on the web, call run_agent with name "
-                        + "\"web-researcher\" and a precise, self-contained task, then answer from its findings.",
-                ModelSettings.ofModel(OpenAi.CONFIG), List.of(), 10, Map.of()), List.of("web-researcher"));
+        AgentDefinition mainAssistant = new AgentDefinition("assistant",
+            "Delegates what it cannot do itself.",
+            "You have no web access yourself. For anything on the web, call run_agent with name "
+                + "\"web-researcher\" and a precise, self-contained task, then answer from its findings.",
+            ModelSettings.ofModel(OpenAi.CONFIG), List.of(), 10, Map.of());
+
+        AgentDefinition assistant = SubAgentPlugin.withSubAgents(mainAssistant, List.of("web-researcher"));
 
         try (LlmRuntime llm = OpenAi.llmRuntime();
              AgentRuntimePluginToolResolver tools = AgentRuntimePluginToolResolver.load(Files.createTempDirectory("runtime-subagent-demo"),
