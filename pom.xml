@@ -154,6 +154,7 @@
         <module>agents/demo/mc-agent-simple-demo</module>
         <module>agents/demo/mc-extension-demo</module>
         <module>agents/demo/mc-agent-loop-demo</module>
+        <module>agents/demo/mc-agent-loop-tools-demo</module>
         <module>agents/demo/mc-harness-demo</module>
         <module>agents/demo/mc-harness-extension-demo</module>
         <module>agents/engine/mc-agent-runtime-infrastructure</module>
