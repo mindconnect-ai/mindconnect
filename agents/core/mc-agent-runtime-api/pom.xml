@@ -32,7 +32,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-core</artifactId>
+            <artifactId>mc-agent-loop-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

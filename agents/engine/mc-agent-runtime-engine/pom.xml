@@ -16,7 +16,7 @@
     <packaging>jar</packaging>
     <description>
         Runs turns: the runtime API's services on the task queue, with the
-        agent loop of mc-agent-loop-core turning inside each turn task. A
+        agent loop of mc-agent-loop turning inside each turn task. A
         turn is a task, each tool call a child task, a turn a tool hands its
         call to a child of that. Its one foreign dependency is the task queue;
         where sessions are kept, which model answers and how a prompt is
@@ -29,6 +29,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

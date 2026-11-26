@@ -13,7 +13,9 @@ carry the implementations.
 
 | Module | Purpose |
 |--------|---------|
-| `mc-agent-loop-core` | The agent loop on its own: one turn as rounds of asking the model and advancing tool calls. Storage, the model and tool execution sit behind three ports; nothing but the JDK and SLF4J. |
+| `mc-agent-loop-api` | The agent loop's API: the message type a turn is made of, the loop and round it runs, and the ports storage, the model and tool execution sit behind; nothing but the JDK. |
+| `mc-agent-loop` | The agent loop on its own: one turn as rounds of asking the model and advancing tool calls, over `mc-agent-loop-api`; nothing but the JDK and SLF4J. |
+| `mc-agent-loop-llm` | The loop's model on the LLM gateway: `LlmChatProvider` on an `LlmChat`, either the routing gateway by config name or `LlmGatewayChat` for one provider with the config in hand. |
 | `mc-agent-runtime-api` | The runtime's API and nothing else: the services a program opens sessions and submits turns with (`SessionService`, `TurnService`), the ports agents, tools, the model and the session store sit behind, and the hook points capabilities attach to. |
 | `mc-agent-runtime-capabilities` | What a runtime has by default, each a plugin of its own: skills, tool search, sub-agents, permissions, [memory](./memory.md), attachments, tool results, traces, guards, reviewers, session titles, the prompt. None knows the engine, so each can be left out or replaced. |
 | `mc-agent-management-api` | What a user interface or an operator does beside running turns: agents (`AgentManagement`) and sessions (`SessionManagement`) — list, rename, move, delete, read what was said. Interfaces and values only. |

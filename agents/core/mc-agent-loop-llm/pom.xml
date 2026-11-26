@@ -17,13 +17,13 @@
     <description>
         The agent loop's model on the LLM gateway: an LlmProvider that asks an LlmChat,
         either the routing gateway by config name or a single provider's LlmGateway with
-        a config in hand. Depends on the loop and the LLM APIs only, never on a provider.
+        a config in hand. Depends on the loop's API and the LLM APIs only, never on a provider.
     </description>
 
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-core</artifactId>
+            <artifactId>mc-agent-loop-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

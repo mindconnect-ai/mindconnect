@@ -11,17 +11,22 @@
         <relativePath>../../mc-agents-parent/pom.xml</relativePath>
     </parent>
 
-    <artifactId>mc-agent-loop-core</artifactId>
-    <name>mc-agent-loop-core</name>
+    <artifactId>mc-agent-loop</artifactId>
+    <name>mc-agent-loop</name>
     <packaging>jar</packaging>
     <description>
         The agent loop on its own: one turn as rounds of asking the model and
-        advancing tool calls, over a single message type. Storage, the model
-        and tool execution sit behind three ports the caller implements; the
-        module depends on nothing but the JDK and the SLF4J API.
+        advancing tool calls, over the API of mc-agent-loop-api. Storage, the
+        model and tool execution sit behind its ports, which the caller
+        implements; the module depends on nothing but the JDK and the SLF4J API.
     </description>
 
     <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>

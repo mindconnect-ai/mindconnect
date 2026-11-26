@@ -52,8 +52,8 @@ routing gateway by config name or `LlmGatewayChat` for one provider with the con
 
 ```
 mc-library-demo
-+- mc-agent-loop-core          -> slf4j-api
-+- mc-agent-loop-llm           -> mc-agent-loop-core, mc-llm-runtime-api, mc-llm-provider-spi
++- mc-agent-loop               -> mc-agent-loop-api, slf4j-api
++- mc-agent-loop-llm           -> mc-agent-loop-api, mc-llm-runtime-api, mc-llm-provider-spi
 +- mc-llm-gateway              -> mc-llm-provider-spi -> mc-llm-management-api -> mc-llm-runtime-api
 |                              -> mc-common
 +- mc-llm-providers
