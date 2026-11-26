@@ -34,7 +34,7 @@ import java.util.Map;
  * the process environment.
  *
  * <pre>{@code
- * StandardProviders standard = StandardProviders.create();
+ * LlmStandardProviders standard = LlmStandardProviders.create();
  * try (LlmRuntime llm = LlmRuntime.builder()
  *         .providers(standard.chat())
  *         .owns(standard)
@@ -146,7 +146,7 @@ public final class LlmRuntime implements AutoCloseable {
             return this;
         }
 
-        /** Several chat gateways at once, such as {@code StandardProviders.chat()}. */
+        /** Several chat gateways at once, such as {@code LlmStandardProviders.chat()}. */
         public Builder providers(Map<LlmProvider, LlmGateway> gateways) {
             providers.putAll(gateways);
             return this;

@@ -29,19 +29,19 @@ import java.util.Map;
  * finished program alive. Close only providers that own their client, as those
  * from {@link #create()} do; a client shared with others is closed by its owner.
  */
-public final class StandardProviders implements AutoCloseable {
+public final class LlmStandardProviders implements AutoCloseable {
 
     private final OkHttpClient http;
     private final ObjectMapper json;
 
-    public StandardProviders(OkHttpClient http, ObjectMapper json) {
+    public LlmStandardProviders(OkHttpClient http, ObjectMapper json) {
         this.http = http;
         this.json = json;
     }
 
     /** Our providers on an HTTP client and a mapper of their own, for a program that has neither. */
-    public static StandardProviders create() {
-        return new StandardProviders(new OkHttpClient(), new JsonMapperFactory(List.of()).create());
+    public static LlmStandardProviders create() {
+        return new LlmStandardProviders(new OkHttpClient(), new JsonMapperFactory(List.of()).create());
     }
 
     /**

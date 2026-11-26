@@ -3,7 +3,7 @@ package ai.mindconnect.llm.demo;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGateway;
-import ai.mindconnect.llm.providers.standard.StandardProviders;
+import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
@@ -31,7 +31,7 @@ public final class LlmGatewayWithOurProviderDemo {
                 LlmMessage.system("Answer in one short paragraph."),
                 LlmMessage.user(DemoConsole.question(args))));
         // Our providers with an HTTP client of their own, closed at the end of the block.
-        try (StandardProviders providers = StandardProviders.create()) {
+        try (LlmStandardProviders providers = LlmStandardProviders.create()) {
             LlmGateway gateway = providers.chat().get(LlmProvider.OPENAI);
             gateway.chatStreaming(config, request, DemoConsole::print, Cancellation.none(), LlmCallListener.NOOP);
         }

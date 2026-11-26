@@ -35,7 +35,7 @@ mvn -f llm/mc-llm-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect
 ```
 
 ```java
-StandardProviders providers = StandardProviders.create();  // one gateway per provider family, own HTTP client
+LlmStandardProviders providers = LlmStandardProviders.create();  // one gateway per provider family, own HTTP client
 
 try (LlmRuntime llm = LlmRuntime.builder()
         .providers(providers.chat())
@@ -58,7 +58,7 @@ another provider fails at the call.
 wires the same for the REST server.
 
 `LlmChatWithOurProvidersDemo` is this code as a program; `LlmGatewayWithOurProviderDemo`
-calls OpenAI's gateway from `StandardProviders` alone, without the service.
+calls OpenAI's gateway from `LlmStandardProviders` alone, without the service.
 
 ## 2. Through LlmGateway, with a provider of your own
 
@@ -113,6 +113,6 @@ does the same through `LlmChat`.
 - A provider needs `mc-llm-provider-spi` only; the SDK brings okhttp, Jackson and
   Kotlin, and only to whoever picks it. (This module carries both ways, so it has both
   sets of dependencies; `OpenAiSdkGateway` itself imports nothing beyond the SPI and the SDK.)
-- Our providers bring their HTTP client and mapper: `StandardProviders.create()` needs nothing
+- Our providers bring their HTTP client and mapper: `LlmStandardProviders.create()` needs nothing
   from the caller, and the `LlmRuntime` that owns them closes the client, so a program ends
   without stopping okhttp by hand.

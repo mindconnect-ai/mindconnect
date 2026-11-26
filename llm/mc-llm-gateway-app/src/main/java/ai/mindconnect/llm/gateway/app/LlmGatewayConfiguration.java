@@ -11,7 +11,7 @@ import ai.mindconnect.llm.adapter.pg.PgLlmRepositoryFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
-import ai.mindconnect.llm.providers.standard.StandardProviders;
+import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
@@ -102,7 +102,7 @@ class LlmGatewayConfiguration {
                 .build();
         LlmConfigResolver resolver = new LlmConfigResolver(EnvVarResolver.system(), EncryptionHelper.noEncryption());
         return new RoutingLlmChatService(configs,
-                new DefaultLlmGatewayRegistry(new StandardProviders(http, json).chat()), resolver);
+                new DefaultLlmGatewayRegistry(new LlmStandardProviders(http, json).chat()), resolver);
     }
 
     @Bean

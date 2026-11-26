@@ -31,7 +31,7 @@ import ai.mindconnect.agent.loop.service.DefaultAgentRound;
 import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.providers.standard.StandardProviders;
+import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 
 /**
@@ -49,7 +49,7 @@ public final class ImageQuestionDemo {
     public static void main(String[] args) throws IOException {
         ContentPart.Image image = args.length > 0 ? fromFile(Path.of(args[0])) : drawn();
 
-        StandardProviders providers = StandardProviders.create();
+        LlmStandardProviders providers = LlmStandardProviders.create();
         try (LlmRuntime llm = LlmRuntime.builder()
                 .providers(providers.chat())
                 .owns(providers)

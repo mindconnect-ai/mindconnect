@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class StandardProvidersTest {
+class LlmStandardProvidersTest {
 
-    private final StandardProviders standard = new StandardProviders(new OkHttpClient(), TestJson.MAPPER);
+    private final LlmStandardProviders standard = new LlmStandardProviders(new OkHttpClient(), TestJson.MAPPER);
 
     @Test
     void everyProviderHasAChatGateway() {
@@ -29,7 +29,7 @@ class StandardProvidersTest {
     @Test
     void closeShutsTheClientDown() {
         OkHttpClient http = new OkHttpClient();
-        StandardProviders own = new StandardProviders(http, TestJson.MAPPER);
+        LlmStandardProviders own = new LlmStandardProviders(http, TestJson.MAPPER);
 
         own.close();
 
@@ -38,7 +38,7 @@ class StandardProvidersTest {
 
     @Test
     void createNeedsNothingFromTheCaller() {
-        try (StandardProviders created = StandardProviders.create()) {
+        try (LlmStandardProviders created = LlmStandardProviders.create()) {
             assertThat(created.chat()).containsOnlyKeys(LlmProvider.values());
         }
     }

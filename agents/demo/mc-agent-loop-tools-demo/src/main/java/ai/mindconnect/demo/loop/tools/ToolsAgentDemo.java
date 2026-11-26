@@ -22,7 +22,7 @@ import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 import ai.mindconnect.common.util.McEnv;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.providers.standard.StandardProviders;
+import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 
 /**
@@ -46,7 +46,7 @@ public final class ToolsAgentDemo {
 
     public static void main(String[] args) throws IOException {
         Path workspace = Files.createTempDirectory("mc-agent-loop-tools-demo");
-        StandardProviders providers = StandardProviders.create();
+        LlmStandardProviders providers = LlmStandardProviders.create();
         try (ToolPlugins plugins = new ToolPlugins(McEnv.get("TAVILY_API_KEY", ""));
              LlmRuntime llm = LlmRuntime.builder()
                      .providers(providers.chat())

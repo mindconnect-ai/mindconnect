@@ -15,7 +15,7 @@ import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.env.EnvVarSource;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.llm.providers.standard.StandardProviders;
+import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 import ai.mindconnect.llm.provider.spi.port.out.EmbeddingGateway;
 import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
@@ -75,19 +75,19 @@ public final class LlmPlugin implements Plugin {
                 .build());
         registry.provide(LlmConfigResolver.class, () -> new LlmConfigResolver(registry.get(EnvVarResolver.class),
                 encryption));
-        registry.provide(StandardProviders.class, () -> new StandardProviders(registry.get(OkHttpClient.class),
+        registry.provide(LlmStandardProviders.class, () -> new LlmStandardProviders(registry.get(OkHttpClient.class),
                 registry.get(ObjectMapper.class)));
         registry.provide(LlmGatewayRegistry.class,
-                () -> new DefaultLlmGatewayRegistry(registry.get(StandardProviders.class).chat()));
+                () -> new DefaultLlmGatewayRegistry(registry.get(LlmStandardProviders.class).chat()));
         registry.provide(RoutingLlmChatService.class, () -> new RoutingLlmChatService(
                 registry.get(LlmConfigRepository.class), registry.get(LlmGatewayRegistry.class),
                 registry.get(LlmConfigResolver.class)));
         registry.provide(LlmChat.class, () -> registry.get(RoutingLlmChatService.class));
-        registry.provide(EmbeddingGateway.class, () -> registry.get(StandardProviders.class).embedding());
+        registry.provide(EmbeddingGateway.class, () -> registry.get(LlmStandardProviders.class).embedding());
         registry.provide(LlmEmbedding.class, () -> new RoutingLlmEmbeddingService(
                 registry.get(LlmConfigRepository.class), registry.get(EmbeddingGateway.class),
                 registry.get(LlmConfigResolver.class)));
-        registry.provide(TranscriptionGateway.class, () -> registry.get(StandardProviders.class).transcription());
+        registry.provide(TranscriptionGateway.class, () -> registry.get(LlmStandardProviders.class).transcription());
         registry.provide(LlmTranscription.class, () -> new RoutingLlmTranscriptionService(
                 registry.get(LlmConfigRepository.class), registry.get(TranscriptionGateway.class),
                 registry.get(LlmConfigResolver.class)));

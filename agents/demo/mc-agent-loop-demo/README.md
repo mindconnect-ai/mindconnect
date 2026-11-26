@@ -76,7 +76,7 @@ mc-agent-loop-demo
 \- slf4j-simple (runtime)
 ```
 
-The user's code touches neither okhttp nor Jackson: `StandardProviders.create()` brings its own HTTP
+The user's code touches neither okhttp nor Jackson: `LlmStandardProviders.create()` brings its own HTTP
 client and mapper, and the `LlmRuntime` that owns them closes them at the end of the `try` block.
 
 ## What is in the way
