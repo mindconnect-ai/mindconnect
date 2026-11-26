@@ -9,7 +9,6 @@ import ai.mindconnect.llm.gateway.service.LlmPriceService;
 import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
 import ai.mindconnect.llm.gateway.service.RoutingLlmEmbeddingService;
 import ai.mindconnect.llm.gateway.service.RoutingLlmTranscriptionService;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
@@ -28,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The gateway assembled for a library user, who names providers and configs
+ * The gateway assembled for a library user, who names providers and the store of configs
  * and leaves the rest to defaults instead of wiring the services by hand: the
  * stores in memory for the {@code local} namespace, and secrets resolved from
  * the process environment.
@@ -38,7 +37,8 @@ import java.util.Map;
  * try (LlmRuntime llm = LlmRuntime.builder()
  *         .providers(standard.chat())
  *         .owns(standard)
- *         .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"))
+ *         .configRepository(InMemoryLlmConfigRepository.of(
+ *                 LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}")))
  *         .build()) {
  *     llm.chat().chatStreaming(request, handler);
  * }
@@ -53,20 +53,19 @@ public final class LlmRuntime implements AutoCloseable {
     private final LlmChat chat;
     private final LlmEmbedding embedding;
     private final LlmTranscription transcription;
-    private final LlmConfigService configs;
-    private final LlmPriceService prices;
+    private final LlmConfigService configService;
+    private final LlmPriceService priceService;
     private final List<AutoCloseable> owned;
 
     private LlmRuntime(Builder builder) {
-        LlmConfigRepository configRepository = builder.configs != null
-                ? builder.configs : new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
-        LlmPriceRepository priceRepository = builder.prices != null
-                ? builder.prices : new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
+        LlmConfigRepository configRepository = builder.configRepository != null
+                ? builder.configRepository : new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+        LlmPriceRepository priceRepository = builder.priceRepository != null
+                ? builder.priceRepository : new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
         SecretResolver secrets = builder.secrets != null ? builder.secrets : LlmConfigResolver::resolved;
         this.owned = List.copyOf(builder.owned);
-        this.prices = new LlmPriceService(priceRepository, configRepository);
-        this.configs = new LlmConfigService(configRepository, prices);
-        builder.initialConfigs.forEach(configs::save);
+        this.priceService = new LlmPriceService(priceRepository, configRepository);
+        this.configService = new LlmConfigService(configRepository, priceService);
         this.chat = new RoutingLlmChatService(configRepository, new DefaultLlmGatewayRegistry(builder.providers),
                 secrets);
         this.embedding = builder.embedding == null ? null
@@ -96,12 +95,12 @@ public final class LlmRuntime implements AutoCloseable {
     }
 
     /** Saving and deleting configs, with their prices following their names. */
-    public LlmConfigService configs() {
-        return configs;
+    public LlmConfigService configService() {
+        return configService;
     }
 
-    public LlmPriceService prices() {
-        return prices;
+    public LlmPriceService priceService() {
+        return priceService;
     }
 
     /**
@@ -129,12 +128,11 @@ public final class LlmRuntime implements AutoCloseable {
     public static final class Builder {
 
         private final Map<LlmProvider, LlmGateway> providers = new EnumMap<>(LlmProvider.class);
-        private final List<LlmConfig> initialConfigs = new ArrayList<>();
         private final List<AutoCloseable> owned = new ArrayList<>();
         private EmbeddingGateway embedding;
         private TranscriptionGateway transcription;
-        private LlmConfigRepository configs;
-        private LlmPriceRepository prices;
+        private LlmConfigRepository configRepository;
+        private LlmPriceRepository priceRepository;
         private SecretResolver secrets;
 
         private Builder() {
@@ -162,21 +160,15 @@ public final class LlmRuntime implements AutoCloseable {
             return this;
         }
 
-        /** A config saved on {@link #build}, the way {@link LlmRuntime#configs()} saves it. */
-        public Builder config(LlmConfig config) {
-            initialConfigs.add(config);
-            return this;
-        }
-
-        /** Where configs are kept, in place of memory. */
-        public Builder configs(LlmConfigRepository repository) {
-            this.configs = repository;
+        /** Where configs are kept, such as {@code InMemoryLlmConfigRepository.of(config, ...)}; empty memory by default. */
+        public Builder configRepository(LlmConfigRepository repository) {
+            this.configRepository = repository;
             return this;
         }
 
         /** Where prices are kept, in place of memory. */
-        public Builder prices(LlmPriceRepository repository) {
-            this.prices = repository;
+        public Builder priceRepository(LlmPriceRepository repository) {
+            this.priceRepository = repository;
             return this;
         }
 

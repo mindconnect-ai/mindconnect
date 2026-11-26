@@ -15,6 +15,7 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.common.util.McEnv;
+import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
@@ -63,7 +64,8 @@ public final class ToolsAgentDemo {
         return LlmRuntime.builder()
                 .providers(providers.chat())
                 .owns(providers)
-                .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", "")))
+                .configRepository(InMemoryLlmConfigRepository.of(
+                        LlmConfig.openAi("openai-mini", "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", ""))))
                 .build();
     }
 }

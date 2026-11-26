@@ -22,6 +22,15 @@ public class InMemoryLlmConfigRepository implements LlmConfigRepository {
         this.store = new ConcurrentHashMap<>();
     }
 
+    /** A store for a program of its own, the {@code local} namespace, holding these configs. */
+    public static InMemoryLlmConfigRepository of(LlmConfig... configs) {
+        InMemoryLlmConfigRepository repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+        for (LlmConfig config : configs) {
+            repository.save(config);
+        }
+        return repository;
+    }
+
     @Override
     public void save(LlmConfig config) {
         namespace().compute(config.id(), (id, current) -> config.withVersion(Versions.next(

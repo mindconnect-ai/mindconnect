@@ -37,8 +37,8 @@ class LlmRuntimeTest {
     void aConfigGivenToTheBuilderAnswersThroughItsProvider() {
         LlmRuntime llm = LlmRuntime.builder()
                 .provider(LlmProvider.OPENAI, echo)
-                .config(LlmConfig.openAi("mini", "gpt-5.4-mini", "key"))
-                .config(LlmConfig.alias("default", "mini"))
+                .configRepository(InMemoryLlmConfigRepository.of(
+                        LlmConfig.openAi("mini", "gpt-5.4-mini", "key"), LlmConfig.alias("default", "mini")))
                 .build();
 
         assertThat(llm.chat().chat(ask("default")).text()).isEqualTo("gpt-5.4-mini");
@@ -48,7 +48,8 @@ class LlmRuntimeTest {
     void secretsResolveFromTheProcessEnvironmentByDefault() {
         LlmRuntime llm = LlmRuntime.builder()
                 .provider(LlmProvider.OPENAI, echo)
-                .config(LlmConfig.openAi("mini", "gpt-5.4-mini", "${MC_LLM_RUNTIME_TEST_UNSET_KEY:from-default}"))
+                .configRepository(InMemoryLlmConfigRepository.of(
+                        LlmConfig.openAi("mini", "gpt-5.4-mini", "${MC_LLM_RUNTIME_TEST_UNSET_KEY:from-default}")))
                 .build();
 
         llm.chat().chat(ask("mini"));
@@ -60,7 +61,7 @@ class LlmRuntimeTest {
     void anOwnSecretResolverTakesOver() {
         LlmRuntime llm = LlmRuntime.builder()
                 .provider(LlmProvider.OPENAI, echo)
-                .config(LlmConfig.openAi("mini", "gpt-5.4-mini", "${KEY}"))
+                .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.openAi("mini", "gpt-5.4-mini", "${KEY}")))
                 .secrets(config -> config.withApiKey("from-vault"))
                 .build();
 
@@ -70,13 +71,13 @@ class LlmRuntimeTest {
     }
 
     @Test
-    void configsLandInTheRepositoryGivenAndKeepTheirPlaceholder() {
+    void configsSavedThroughTheRuntimeLandInTheRepositoryGivenAndKeepTheirPlaceholder() {
         InMemoryLlmConfigRepository repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("tenant"));
 
         LlmRuntime.builder()
-                .configs(repository)
-                .config(LlmConfig.openAi("mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"))
-                .build();
+                .configRepository(repository)
+                .build()
+                .configService().save(LlmConfig.openAi("mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"));
 
         assertThat(repository.findByName("mini")).get()
                 .extracting(LlmConfig::apiKey).isEqualTo("${OPENAI_API_KEY}");

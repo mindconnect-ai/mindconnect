@@ -1,6 +1,7 @@
 package ai.mindconnect.llm.demo;
 
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
+import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
@@ -36,8 +37,9 @@ public final class LlmChatWithOurProvidersDemo {
         try (LlmRuntime llm = LlmRuntime.builder()
                 .providers(providers.chat())
                 .owns(providers)
-                .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"))
-                .config(LlmConfig.alias("agent-default", "openai-mini"))
+                .configRepository(InMemoryLlmConfigRepository.of(
+                        LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"),
+                        LlmConfig.alias("agent-default", "openai-mini")))
                 .secrets(config -> LlmConfigResolver.resolved(config, DemoConsole.environment()))
                 .build()) {
             llm.chat().chatStreaming(request, DemoConsole::print);

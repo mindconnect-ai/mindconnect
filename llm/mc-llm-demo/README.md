@@ -40,8 +40,9 @@ LlmStandardProviders providers = LlmStandardProviders.create();  // one gateway 
 try (LlmRuntime llm = LlmRuntime.builder()
         .providers(providers.chat())
         .owns(providers)                                       // closed with the runtime
-        .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"))
-        .config(LlmConfig.alias("agent-default", "openai-mini"))   // callers keep the name, the model may change
+        .configRepository(InMemoryLlmConfigRepository.of(
+                LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"),
+                LlmConfig.alias("agent-default", "openai-mini")))   // callers keep the name, the model may change
         .build()) {                                            // configs in memory, ${VAR} from the environment
     llm.chat().chatStreaming(LlmRequest.streaming("agent-default",
             List.of(LlmMessage.user("Name three rivers in Germany."))), chunk -> ...);

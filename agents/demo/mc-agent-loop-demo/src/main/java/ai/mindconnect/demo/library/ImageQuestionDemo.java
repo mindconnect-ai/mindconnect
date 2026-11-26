@@ -26,6 +26,7 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
+import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
@@ -50,7 +51,8 @@ public final class ImageQuestionDemo {
         try (LlmRuntime llm = LlmRuntime.builder()
                 .providers(providers.chat())
                 .owns(providers)
-                .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find()))
+                .configRepository(InMemoryLlmConfigRepository.of(
+                        LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
                 .build()) {
             ask(llm.chat(), image);
         }
