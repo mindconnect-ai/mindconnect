@@ -9,7 +9,7 @@ Every dependency in `pom.xml` is one this user has to take; the demo shows the s
 
 ## What it shows
 
-[`LibraryAgentDemo`](src/main/java/ai/mindconnect/demo/library/LibraryAgentDemo.java) asks two
+[`SimpleAgentLoopDemo`](src/main/java/ai/mindconnect/demo/library/SimpleAgentLoopDemo.java) asks two
 questions in one conversation. The model calls a Java function, `current_time`, the loop runs it
 and asks the model again until there is an answer:
 
@@ -33,7 +33,7 @@ Berlin: Thu, 26 Nov 2026, 21:46:33
 Run it (a paid call to OpenAI; the key comes from `OPENAI_API_KEY` or the repository's `mc.env`):
 
 ```bash
-mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.library.LibraryAgentDemo
+mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.library.SimpleAgentLoopDemo
 ```
 
 [`ImageQuestionDemo`](src/main/java/ai/mindconnect/demo/library/ImageQuestionDemo.java) asks
@@ -54,7 +54,7 @@ mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass
 
 | Class | What it is | Lines |
 |-------|------------|-------|
-| `LibraryAgentDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
+| `SimpleAgentLoopDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
 | `ImageQuestionDemo` | a question with an image attached | ~50 without drawing the picture |
 
 The programs are all the user writes. `Tool` and `ToolResolver` come from `mc-agent-loop-api`,

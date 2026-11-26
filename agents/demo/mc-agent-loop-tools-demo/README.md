@@ -9,7 +9,7 @@ server, no storage.
 
 ## What it shows
 
-[`ToolsAgentDemo`](src/main/java/ai/mindconnect/demo/loop/tools/ToolsAgentDemo.java) asks for a web
+[`AgentLoopWithToolPluginsDemo`](src/main/java/ai/mindconnect/demo/loop/tools/AgentLoopWithToolPluginsDemo.java) asks for a web
 search, a note written to a file and the file shown with bash. Files and bash work in a fresh
 temporary directory, which stays for a look:
 
@@ -31,7 +31,7 @@ Run it (paid calls to OpenAI and Tavily; the keys come from `OPENAI_API_KEY` and
 in the environment or the repository's `mc.env`; without a Tavily key there is no `web_search`):
 
 ```bash
-mvn -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.ToolsAgentDemo
+mvn -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.AgentLoopWithToolPluginsDemo
 ```
 
 ## How it reads
@@ -47,7 +47,7 @@ try (LlmRuntime llm = openAi();
 
     TurnOutcome outcome = loop.start(
             TurnContext.of(new InMemoryTurnJournal(), Console::print),
-            TurnMessage.user(TASK));
+            TurnMessage.user(DEFAULT_TASK));
 }
 ```
 

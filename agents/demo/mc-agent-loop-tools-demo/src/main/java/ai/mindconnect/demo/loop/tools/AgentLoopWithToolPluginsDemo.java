@@ -28,13 +28,13 @@ import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
  * <p>Makes paid calls to OpenAI and Tavily; the keys come from the environment
  * or the repository's {@code mc.env} ({@code OPENAI_API_KEY}, {@code TAVILY_API_KEY}).
  */
-public final class ToolsAgentDemo {
+public final class AgentLoopWithToolPluginsDemo {
 
-    private static final String TASK = "Search the web for the current Java LTS release and its release date. "
+    private static final String DEFAULT_TASK = "Search the web for the current Java LTS release and its release date. "
             + "Write a short note with what you found and the source URL to notes.md, then show the file "
             + "and its line count with bash.";
 
-    private ToolsAgentDemo() {
+    private AgentLoopWithToolPluginsDemo() {
     }
 
     public static void main(String[] args) throws IOException {
@@ -52,7 +52,7 @@ public final class ToolsAgentDemo {
 
             TurnOutcome outcome = loop.start(
                     TurnContext.of(new InMemoryTurnJournal(), Console::print),
-                    TurnMessage.user(args.length > 0 ? String.join(" ", args) : TASK));
+                    TurnMessage.user(args.length > 0 ? String.join(" ", args) : DEFAULT_TASK));
 
             System.out.println("\n[" + outcome + "]");
         }
@@ -62,8 +62,11 @@ public final class ToolsAgentDemo {
     private static LlmRuntime openAi() {
         return LlmRuntime.builder()
                 .gatewayProvider(LlmStandardProviders.create())
-                .configRepository(InMemoryLlmConfigRepository.of(
-                        LlmConfig.openAi("openai-mini", "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", ""))))
+                .configRepository(
+                    InMemoryLlmConfigRepository.of(
+                        LlmConfig.openAi("openai-mini", "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", ""))
+                    )
+                )
                 .build();
     }
 }

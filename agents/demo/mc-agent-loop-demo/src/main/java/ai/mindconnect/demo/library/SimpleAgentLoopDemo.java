@@ -30,9 +30,9 @@ import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
  *
  * <p>Makes paid calls to OpenAI; the key comes from {@link OpenAiKey}.
  */
-public final class LibraryAgentDemo {
+public final class SimpleAgentLoopDemo {
 
-    private LibraryAgentDemo() {
+    private SimpleAgentLoopDemo() {
     }
 
     public static void main(String[] args) {
@@ -59,7 +59,7 @@ public final class LibraryAgentDemo {
 
     private static void ask(AgentLoop loop, InMemoryTurnJournal conversation, String question) {
         System.out.println("> " + question);
-        TurnOutcome outcome = loop.start(TurnContext.of(conversation, LibraryAgentDemo::print), TurnMessage.user(question));
+        TurnOutcome outcome = loop.start(TurnContext.of(conversation, SimpleAgentLoopDemo::print), TurnMessage.user(question));
         System.out.printf("%n[%s, %d tokens in, %d out]%n%n", outcome,
                 outcome.usage().inputTokens(), outcome.usage().outputTokens());
     }
