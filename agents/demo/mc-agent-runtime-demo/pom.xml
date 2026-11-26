@@ -47,7 +47,12 @@
             <artifactId>mc-agent-runtime-capabilities</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- Our tool plugins: files and bash, and the web. -->
+        <!-- Our tool plugins, and their resolver for the runtime: PluginToolResolver. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-runtime-tools</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools</artifactId>

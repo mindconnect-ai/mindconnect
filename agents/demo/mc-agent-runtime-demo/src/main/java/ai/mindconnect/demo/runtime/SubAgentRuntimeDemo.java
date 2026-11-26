@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.runtime.adapter.tool.PluginToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
@@ -43,7 +44,7 @@ public final class SubAgentRuntimeDemo {
                 ModelSettings.ofModel(OpenAi.CONFIG), List.of(), 10, Map.of()), List.of("web-researcher"));
 
         try (LlmRuntime llm = OpenAi.llmRuntime();
-             PluginTools tools = new PluginTools(Files.createTempDirectory("runtime-subagent-demo"),
+             PluginToolResolver tools = PluginToolResolver.load(Files.createTempDirectory("runtime-subagent-demo"),
                      Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")));
              LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chat(), tools, List.of(researcher),
                      List.of(new SubAgentPlugin(key -> true, SubAgentPlugin.DEFAULT_MAX_DEPTH)))) {

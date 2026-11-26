@@ -28,7 +28,8 @@ mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainCl
 ```
 
 [`ToolPluginsRuntimeDemo`](src/main/java/ai/mindconnect/demo/runtime/ToolPluginsRuntimeDemo.java) gives
-the agent our real tools — files, bash, web search — and asks for a note from the web, shown with bash:
+the agent our real tools — files, bash, web search — through `PluginToolResolver` from
+`mc-agent-runtime-tools`, and asks for a note from the web, shown with bash:
 
 ```
   calls web_search {query=current Java LTS release release date official, ...}
@@ -65,14 +66,13 @@ mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainCl
 | `RuntimeApiDemo` | the program: an `AgentDefinition`, `SessionService.open`, `TurnService.submit`, the session's stream |
 | `ToolPluginsRuntimeDemo`, `SubAgentRuntimeDemo` | the programs with the tool plugins, and with a sub-agent |
 | `LocalAgentRuntime` | the runtime put together on the plugin kernel: scope, task queue, prompt renderer, tools and agents as a host plugin, then the mappers, the session store, the model, the engine and the capabilities given |
-| `PluginTools` | our tool plugins as the runtime's `ToolResolver`, for the tools an agent's bindings name, below one directory |
 | `OpenAi`, `TurnConsole` | the model the demos ask, and following a turn on the session's stream |
 
 `LocalAgentRuntime` is what the SDK does for its user; here it is the user's.
 
 ## What it pulls in
 
-Nine dependencies in `pom.xml` and a logger; 126 jars at run time, 26 of them mindconnect modules.
+Ten dependencies in `pom.xml` and a logger; 126 jars at run time, 26 of them mindconnect modules.
 Without the web tools it would be about 40: `mc-agent-tools-web` brings the document converter
 (Tika, PDFBox, POI) for `web_read`. The SDK demo takes 41, the capabilities all installed.
 
@@ -85,9 +85,6 @@ Without the web tools it would be about 40: `mc-agent-tools-web` brings the docu
   program of its own has one namespace.
 - **The agent is given twice in spirit.** The tools the agent may use are named in its
   `ToolBinding`s, the tools themselves contributed as a `ToolResolver` elsewhere.
-- **No runtime resolver for our tool plugins.** The one the server uses lives in
-  `mc-agent-runtime-infrastructure`, with management, workflows and vector stores around it; the
-  demo writes `PluginTools`, as the loop has `PluginToolResolver`.
 - **Sub-agents take a capability and a second resolver.** The sub-agent is contributed as an
   `AgentResolver`, the grant is metadata on the caller (`SubAgentPlugin.withSubAgents`).
 - **Waiting for a turn takes a stream and a future.** `TurnService.submit` returns at once; the
