@@ -78,7 +78,7 @@ public final class LlmPlugin implements Plugin {
         registry.provide(LlmStandardProviders.class, () -> new LlmStandardProviders(registry.get(OkHttpClient.class),
                 registry.get(ObjectMapper.class)));
         registry.provide(LlmGatewayRegistry.class,
-                () -> new DefaultLlmGatewayRegistry(registry.get(LlmStandardProviders.class).chat()));
+                () -> new DefaultLlmGatewayRegistry(registry.get(LlmStandardProviders.class).chatGateway()));
         registry.provide(RoutingLlmChatService.class, () -> new RoutingLlmChatService(
                 registry.get(LlmConfigRepository.class), registry.get(LlmGatewayRegistry.class),
                 registry.get(LlmConfigResolver.class)));

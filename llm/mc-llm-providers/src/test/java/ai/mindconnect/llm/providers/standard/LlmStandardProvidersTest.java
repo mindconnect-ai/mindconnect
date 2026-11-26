@@ -16,14 +16,14 @@ class LlmStandardProvidersTest {
 
     @Test
     void everyProviderHasAChatGateway() {
-        assertThat(standard.chat()).containsOnlyKeys(StandardLlmProvider.values());
+        assertThat(standard.chatGateway()).containsOnlyKeys(StandardLlmProvider.values());
     }
 
     @Test
     void openAiSpeaksTheResponsesApiAndAProviderWithoutItsOwnProtocolTheCompatibleOne() {
-        assertThat(standard.chat().get(StandardLlmProvider.OPENAI)).isInstanceOf(OpenAiResponsesGateway.class);
-        assertThat(standard.chat().get(StandardLlmProvider.ANTHROPIC)).isInstanceOf(ClaudeGateway.class);
-        assertThat(standard.chat().get(StandardLlmProvider.LM_STUDIO)).isInstanceOf(OpenAiCompatibleGateway.class);
+        assertThat(standard.chatGateway().get(StandardLlmProvider.OPENAI)).isInstanceOf(OpenAiResponsesGateway.class);
+        assertThat(standard.chatGateway().get(StandardLlmProvider.ANTHROPIC)).isInstanceOf(ClaudeGateway.class);
+        assertThat(standard.chatGateway().get(StandardLlmProvider.LM_STUDIO)).isInstanceOf(OpenAiCompatibleGateway.class);
     }
 
     @Test
@@ -39,7 +39,7 @@ class LlmStandardProvidersTest {
     @Test
     void createNeedsNothingFromTheCaller() {
         try (LlmStandardProviders created = LlmStandardProviders.create()) {
-            assertThat(created.chat()).containsOnlyKeys(StandardLlmProvider.values());
+            assertThat(created.chatGateway()).containsOnlyKeys(StandardLlmProvider.values());
         }
     }
 }

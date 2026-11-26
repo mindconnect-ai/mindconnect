@@ -60,10 +60,8 @@ public final class ToolsAgentDemo {
 
     /** The LLM gateway with our providers and one OpenAI model, which it closes when it is closed. */
     private static LlmRuntime openAi() {
-        LlmStandardProviders providers = LlmStandardProviders.create();
         return LlmRuntime.builder()
-                .providers(providers.chat())
-                .owns(providers)
+                .gatewayProvider(LlmStandardProviders.create())
                 .configRepository(InMemoryLlmConfigRepository.of(
                         LlmConfig.openAi("openai-mini", "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", ""))))
                 .build();

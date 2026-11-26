@@ -5,6 +5,8 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGateway;
+import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.provider.spi.port.out.LlmGatewayProvider;
 import ai.mindconnect.llm.runtime.api.domain.FinishReason;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +39,7 @@ class LlmRuntimeTest {
     @Test
     void aConfigGivenToTheBuilderAnswersThroughItsProvider() {
         LlmRuntime llm = LlmRuntime.builder()
-                .provider(StandardLlmProvider.OPENAI, echo)
+                .chatGateway(StandardLlmProvider.OPENAI, echo)
                 .configRepository(InMemoryLlmConfigRepository.of(
                         LlmConfig.openAi("mini", "gpt-5.4-mini", "key"), LlmConfig.alias("default", "mini")))
                 .build();
@@ -47,7 +50,7 @@ class LlmRuntimeTest {
     @Test
     void secretsResolveFromTheProcessEnvironmentByDefault() {
         LlmRuntime llm = LlmRuntime.builder()
-                .provider(StandardLlmProvider.OPENAI, echo)
+                .chatGateway(StandardLlmProvider.OPENAI, echo)
                 .configRepository(InMemoryLlmConfigRepository.of(
                         LlmConfig.openAi("mini", "gpt-5.4-mini", "${MC_LLM_RUNTIME_TEST_UNSET_KEY:from-default}")))
                 .build();
@@ -60,9 +63,9 @@ class LlmRuntimeTest {
     @Test
     void anOwnSecretResolverTakesOver() {
         LlmRuntime llm = LlmRuntime.builder()
-                .provider(StandardLlmProvider.OPENAI, echo)
+                .chatGateway(StandardLlmProvider.OPENAI, echo)
                 .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.openAi("mini", "gpt-5.4-mini", "${KEY}")))
-                .secrets(config -> config.withApiKey("from-vault"))
+                .secretResolver(config -> config.withApiKey("from-vault"))
                 .build();
 
         llm.chat().chat(ask("mini"));
@@ -92,30 +95,65 @@ class LlmRuntimeTest {
     }
 
     @Test
-    void closingClosesWhatItOwnsLastGivenFirst() {
+    void theGatewaysOfAGatewayProviderAnswerAndItIsClosedWithTheRuntime() {
         List<String> closed = new ArrayList<>();
         LlmRuntime llm = LlmRuntime.builder()
-                .owns(() -> closed.add("providers"))
-                .owns(() -> closed.add("store"))
+                .gatewayProvider(gatewayProvider("standard", closed))
+                .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.openAi("mini", "gpt-5.4-mini", "key")))
+                .build();
+
+        assertThat(llm.chat().chat(ask("mini")).text()).isEqualTo("gpt-5.4-mini");
+        llm.close();
+
+        assertThat(closed).containsExactly("standard");
+    }
+
+    @Test
+    void closingClosesTheGatewayProvidersLastGivenFirst() {
+        List<String> closed = new ArrayList<>();
+        LlmRuntime llm = LlmRuntime.builder()
+                .gatewayProvider(gatewayProvider("standard", closed), gatewayProvider("own", closed))
                 .build();
 
         llm.close();
 
-        assertThat(closed).containsExactly("store", "providers");
+        assertThat(closed).containsExactly("own", "standard");
     }
 
     @Test
     void aFailingCloseStillClosesTheRestAndIsReported() {
         List<String> closed = new ArrayList<>();
         LlmRuntime llm = LlmRuntime.builder()
-                .owns(() -> closed.add("providers"))
-                .owns(() -> {
-                    throw new IllegalStateException("broken");
+                .gatewayProvider(gatewayProvider("standard", closed), new LlmGatewayProvider() {
+                    @Override
+                    public Map<LlmProvider, LlmGateway> chatGateway() {
+                        return Map.of();
+                    }
+
+                    @Override
+                    public void close() {
+                        throw new IllegalStateException("broken");
+                    }
                 })
                 .build();
 
         assertThatThrownBy(llm::close).isInstanceOf(IllegalStateException.class)
                 .hasRootCauseMessage("broken");
-        assertThat(closed).containsExactly("providers");
+        assertThat(closed).containsExactly("standard");
+    }
+
+    /** Serves OpenAI with the echo gateway and notes its name when it is closed. */
+    private LlmGatewayProvider gatewayProvider(String name, List<String> closed) {
+        return new LlmGatewayProvider() {
+            @Override
+            public Map<LlmProvider, LlmGateway> chatGateway() {
+                return Map.of(StandardLlmProvider.OPENAI, echo);
+            }
+
+            @Override
+            public void close() {
+                closed.add(name);
+            }
+        };
     }
 }

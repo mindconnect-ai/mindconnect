@@ -30,17 +30,15 @@ public final class LlmChatWithOurProvidersDemo {
         // Our providers, one per provider family, with an HTTP client of their own that the runtime
         // closes; the configs live in memory. The key stays a placeholder in the store and resolves
         // on every call, here from mc.env.
-        LlmStandardProviders providers = LlmStandardProviders.create();
         LlmRequest request = LlmRequest.streaming("agent-default", List.of(
                 LlmMessage.system("Answer in one short paragraph."),
                 LlmMessage.user(DemoConsole.question(args))));
         try (LlmRuntime llm = LlmRuntime.builder()
-                .providers(providers.chat())
-                .owns(providers)
+                .gatewayProvider(LlmStandardProviders.create())
                 .configRepository(InMemoryLlmConfigRepository.of(
                         LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"),
                         LlmConfig.alias("agent-default", "openai-mini")))
-                .secrets(config -> LlmConfigResolver.resolved(config, DemoConsole.environment()))
+                .secretResolver(config -> LlmConfigResolver.resolved(config, DemoConsole.environment()))
                 .build()) {
             llm.chat().chatStreaming(request, DemoConsole::print);
         }

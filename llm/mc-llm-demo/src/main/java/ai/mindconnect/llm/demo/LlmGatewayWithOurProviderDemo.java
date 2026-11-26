@@ -32,7 +32,7 @@ public final class LlmGatewayWithOurProviderDemo {
                 LlmMessage.user(DemoConsole.question(args))));
         // Our providers with an HTTP client of their own, closed at the end of the block.
         try (LlmStandardProviders providers = LlmStandardProviders.create()) {
-            LlmGateway gateway = providers.chat().get(StandardLlmProvider.OPENAI);
+            LlmGateway gateway = providers.chatGateway().get(StandardLlmProvider.OPENAI);
             gateway.chatStreaming(config, request, DemoConsole::print, Cancellation.none(), LlmCallListener.NOOP);
         }
     }

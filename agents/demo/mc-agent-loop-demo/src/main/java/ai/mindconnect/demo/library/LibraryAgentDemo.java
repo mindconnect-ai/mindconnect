@@ -36,10 +36,8 @@ public final class LibraryAgentDemo {
     }
 
     public static void main(String[] args) {
-        LlmStandardProviders providers = LlmStandardProviders.create();
         try (LlmRuntime llm = LlmRuntime.builder()
-                .providers(providers.chat())
-                .owns(providers)
+                .gatewayProvider(LlmStandardProviders.create())
                 .configRepository(InMemoryLlmConfigRepository.of(
                         LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
                 .build()) {

@@ -5,6 +5,7 @@ import ai.mindconnect.llm.management.api.domain.LlmProvider;
 import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.provider.spi.port.out.EmbeddingGateway;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGateway;
+import ai.mindconnect.llm.provider.spi.port.out.LlmGatewayProvider;
 import ai.mindconnect.llm.provider.spi.port.out.TranscriptionGateway;
 import ai.mindconnect.llm.providers.anthropic.ClaudeGateway;
 import ai.mindconnect.llm.providers.gemini.GeminiGateway;
@@ -30,7 +31,7 @@ import java.util.Map;
  * finished program alive. Close only providers that own their client, as those
  * from {@link #create()} do; a client shared with others is closed by its owner.
  */
-public final class LlmStandardProviders implements AutoCloseable {
+public final class LlmStandardProviders implements LlmGatewayProvider {
 
     private final OkHttpClient http;
     private final ObjectMapper json;
@@ -50,7 +51,8 @@ public final class LlmStandardProviders implements AutoCloseable {
      * speaks the OpenAI-compatible one; OpenAI itself speaks the Responses API,
      * the only one where tools and reasoning go together.
      */
-    public Map<LlmProvider, LlmGateway> chat() {
+    @Override
+    public Map<LlmProvider, LlmGateway> chatGateway() {
         LlmGateway compatible = new OpenAiCompatibleGateway(http, json);
         Map<LlmProvider, LlmGateway> gateways = new LinkedHashMap<>();
         for (StandardLlmProvider provider : StandardLlmProvider.values()) {

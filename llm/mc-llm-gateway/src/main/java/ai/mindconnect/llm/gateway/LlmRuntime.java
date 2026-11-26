@@ -16,6 +16,7 @@ import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.management.api.port.out.SecretResolver;
 import ai.mindconnect.llm.provider.spi.port.out.EmbeddingGateway;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGateway;
+import ai.mindconnect.llm.provider.spi.port.out.LlmGatewayProvider;
 import ai.mindconnect.llm.provider.spi.port.out.TranscriptionGateway;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
@@ -33,10 +34,8 @@ import java.util.Map;
  * the process environment.
  *
  * <pre>{@code
- * LlmStandardProviders standard = LlmStandardProviders.create();
  * try (LlmRuntime llm = LlmRuntime.builder()
- *         .providers(standard.chat())
- *         .owns(standard)
+ *         .gatewayProvider(LlmStandardProviders.create())
  *         .configRepository(InMemoryLlmConfigRepository.of(
  *                 LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}")))
  *         .build()) {
@@ -44,8 +43,8 @@ import java.util.Map;
  * }
  * }</pre>
  *
- * <p>Closing the runtime closes what it was given to own, last given first: the
- * providers' HTTP client, typically, whose threads would otherwise keep a
+ * <p>Closing the runtime closes the gateway providers it was given, last given
+ * first: their HTTP client, typically, whose threads would otherwise keep a
  * finished program alive.
  */
 public final class LlmRuntime implements AutoCloseable {
@@ -55,18 +54,18 @@ public final class LlmRuntime implements AutoCloseable {
     private final LlmTranscription transcription;
     private final LlmConfigService configService;
     private final LlmPriceService priceService;
-    private final List<AutoCloseable> owned;
+    private final List<LlmGatewayProvider> toClose;
 
     private LlmRuntime(Builder builder) {
         LlmConfigRepository configRepository = builder.configRepository != null
                 ? builder.configRepository : new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
         LlmPriceRepository priceRepository = builder.priceRepository != null
                 ? builder.priceRepository : new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
-        SecretResolver secrets = builder.secrets != null ? builder.secrets : LlmConfigResolver::resolved;
-        this.owned = List.copyOf(builder.owned);
+        SecretResolver secrets = builder.secretResolver != null ? builder.secretResolver : LlmConfigResolver::resolved;
+        this.toClose = List.copyOf(builder.gatewayProvider);
         this.priceService = new LlmPriceService(priceRepository, configRepository);
         this.configService = new LlmConfigService(configRepository, priceService);
-        this.chat = new RoutingLlmChatService(configRepository, new DefaultLlmGatewayRegistry(builder.providers),
+        this.chat = new RoutingLlmChatService(configRepository, new DefaultLlmGatewayRegistry(builder.chatGateway),
                 secrets);
         this.embedding = builder.embedding == null ? null
                 : new RoutingLlmEmbeddingService(configRepository, builder.embedding, secrets);
@@ -104,16 +103,16 @@ public final class LlmRuntime implements AutoCloseable {
     }
 
     /**
-     * Closes everything the runtime owns, last given first, each even when an
-     * earlier one failed; the first failure is thrown, the others are added to it.
+     * Closes the gateway providers, last given first, each even when an earlier
+     * one failed; the first failure is thrown, the others are added to it.
      */
     @Override
     public void close() {
         RuntimeException failure = null;
-        for (int i = owned.size() - 1; i >= 0; i--) {
+        for (int i = toClose.size() - 1; i >= 0; i--) {
             try {
-                owned.get(i).close();
-            } catch (Exception e) {
+                toClose.get(i).close();
+            } catch (RuntimeException e) {
                 if (failure == null) {
                     failure = new IllegalStateException("Closing the LLM runtime failed", e);
                 } else {
@@ -127,26 +126,33 @@ public final class LlmRuntime implements AutoCloseable {
     /** Collects what differs from the defaults; {@link #build} assembles it. */
     public static final class Builder {
 
-        private final Map<LlmProvider, LlmGateway> providers = new LinkedHashMap<>();
-        private final List<AutoCloseable> owned = new ArrayList<>();
+        private final Map<LlmProvider, LlmGateway> chatGateway = new LinkedHashMap<>();
+        private final List<LlmGatewayProvider> gatewayProvider = new ArrayList<>();
         private EmbeddingGateway embedding;
         private TranscriptionGateway transcription;
         private LlmConfigRepository configRepository;
         private LlmPriceRepository priceRepository;
-        private SecretResolver secrets;
+        private SecretResolver secretResolver;
 
         private Builder() {
         }
 
-        /** The chat gateway for one provider; a config whose provider has none fails on call. */
-        public Builder provider(LlmProvider provider, LlmGateway gateway) {
-            providers.put(provider, gateway);
+        /**
+         * Where the chat gateways come from, such as {@code LlmStandardProviders.create()};
+         * the runtime closes each when it is closed. A later one wins for a provider an
+         * earlier one also serves.
+         */
+        public Builder gatewayProvider(LlmGatewayProvider... providers) {
+            for (LlmGatewayProvider provider : providers) {
+                chatGateway.putAll(provider.chatGateway());
+                gatewayProvider.add(provider);
+            }
             return this;
         }
 
-        /** Several chat gateways at once, such as {@code LlmStandardProviders.chat()}. */
-        public Builder providers(Map<LlmProvider, LlmGateway> gateways) {
-            providers.putAll(gateways);
+        /** The chat gateway for one provider, with nothing to close; a config whose provider has none fails on call. */
+        public Builder chatGateway(LlmProvider provider, LlmGateway gateway) {
+            chatGateway.put(provider, gateway);
             return this;
         }
 
@@ -173,14 +179,8 @@ public final class LlmRuntime implements AutoCloseable {
         }
 
         /** How a config's placeholders and keys resolve, in place of the process environment. */
-        public Builder secrets(SecretResolver resolver) {
-            this.secrets = resolver;
-            return this;
-        }
-
-        /** Something the runtime closes when it is closed, such as the providers it was given. */
-        public Builder owns(AutoCloseable resource) {
-            owned.add(resource);
+        public Builder secretResolver(SecretResolver resolver) {
+            this.secretResolver = resolver;
             return this;
         }
 

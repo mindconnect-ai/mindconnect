@@ -35,11 +35,8 @@ mvn -f llm/mc-llm-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect
 ```
 
 ```java
-LlmStandardProviders providers = LlmStandardProviders.create();  // one gateway per provider family, own HTTP client
-
 try (LlmRuntime llm = LlmRuntime.builder()
-        .providers(providers.chat())
-        .owns(providers)                                       // closed with the runtime
+        .gatewayProvider(LlmStandardProviders.create())       // one gateway per provider family, closed with the runtime
         .configRepository(InMemoryLlmConfigRepository.of(
                 LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"),
                 LlmConfig.alias("agent-default", "openai-mini")))   // callers keep the name, the model may change
@@ -115,5 +112,5 @@ does the same through `LlmChat`.
   Kotlin, and only to whoever picks it. (This module carries both ways, so it has both
   sets of dependencies; `OpenAiSdkGateway` itself imports nothing beyond the SPI and the SDK.)
 - Our providers bring their HTTP client and mapper: `LlmStandardProviders.create()` needs nothing
-  from the caller, and the `LlmRuntime` that owns them closes the client, so a program ends
-  without stopping okhttp by hand.
+  from the caller, and the `LlmRuntime` it is given to through `gatewayProvider(...)` closes the
+  client, so a program ends without stopping okhttp by hand.

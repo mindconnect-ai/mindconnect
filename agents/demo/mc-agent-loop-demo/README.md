@@ -77,7 +77,7 @@ mc-agent-loop-demo
 ```
 
 The user's code touches neither okhttp nor Jackson: `LlmStandardProviders.create()` brings its own HTTP
-client and mapper, and the `LlmRuntime` that owns them closes them at the end of the `try` block.
+client and mapper, and the `LlmRuntime` it is given to closes them at the end of the `try` block.
 
 ## What is in the way
 

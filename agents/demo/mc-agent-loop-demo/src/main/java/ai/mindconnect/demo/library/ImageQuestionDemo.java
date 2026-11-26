@@ -46,11 +46,8 @@ public final class ImageQuestionDemo {
 
     public static void main(String[] args) throws IOException {
         ContentPart.Image image = args.length > 0 ? fromFile(Path.of(args[0])) : drawn();
-
-        LlmStandardProviders providers = LlmStandardProviders.create();
         try (LlmRuntime llm = LlmRuntime.builder()
-                .providers(providers.chat())
-                .owns(providers)
+                .gatewayProvider(LlmStandardProviders.create())
                 .configRepository(InMemoryLlmConfigRepository.of(
                         LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
                 .build()) {

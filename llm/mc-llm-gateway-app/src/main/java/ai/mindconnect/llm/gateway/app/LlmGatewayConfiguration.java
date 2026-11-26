@@ -102,7 +102,7 @@ class LlmGatewayConfiguration {
                 .build();
         LlmConfigResolver resolver = new LlmConfigResolver(EnvVarResolver.system(), EncryptionHelper.noEncryption());
         return new RoutingLlmChatService(configs,
-                new DefaultLlmGatewayRegistry(new LlmStandardProviders(http, json).chat()), resolver);
+                new DefaultLlmGatewayRegistry(new LlmStandardProviders(http, json).chatGateway()), resolver);
     }
 
     @Bean
