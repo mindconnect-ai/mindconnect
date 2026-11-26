@@ -87,6 +87,7 @@
         <module>demo/mc-extension-demo</module>
         <module>demo/mc-agent-loop-demo</module>
         <module>demo/mc-agent-loop-tools-demo</module>
+        <module>demo/mc-agent-runtime-demo</module>
         <module>demo/mc-harness-demo</module>
         <module>demo/mc-harness-extension-demo</module>
         <module>engine/mc-agent-runtime-infrastructure</module>
