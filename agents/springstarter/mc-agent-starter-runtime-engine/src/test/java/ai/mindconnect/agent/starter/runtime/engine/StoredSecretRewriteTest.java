@@ -60,7 +60,7 @@ class StoredSecretRewriteTest {
     @Test
     void an_api_key_of_the_earlier_scheme_is_rewritten_in_every_namespace() {
         ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
-        LlmConfigRepository configs = new InMemoryLlmConfigRepository(scope);
+        LlmConfigRepository configs = new InMemoryLlmConfigRepository(() -> scope.namespace().value());
         String current = ENCRYPTION.encryptTagged("sk-current");
         scope.runIn(Scope.of(ACME), () -> {
             configs.save(LlmConfig.claude("earlier", "claude-sonnet-4-6", writtenByTheEarlierScheme("sk-acme")));
@@ -93,7 +93,7 @@ class StoredSecretRewriteTest {
                 index("placeholder", "${KB_PASSWORD}"), index("none", null));
         ScopeSupplier scope = ScopeSupplier.fixed(ACME);
 
-        new StoredSecretRewrite(ENCRYPTION, new InMemoryLlmConfigRepository(scope), stores, scope).rewriteIn(List.of(GLOBEX));
+        new StoredSecretRewrite(ENCRYPTION, new InMemoryLlmConfigRepository(() -> scope.namespace().value()), stores, scope).rewriteIn(List.of(GLOBEX));
 
         var saved = org.mockito.ArgumentCaptor.forClass(IndexDefinition.class);
         verify(stores).saveIndex(saved.capture());
@@ -105,7 +105,7 @@ class StoredSecretRewriteTest {
     @Test
     void a_namespace_whose_store_cannot_be_read_does_not_stop_the_others() {
         ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
-        LlmConfigRepository configs = new InMemoryLlmConfigRepository(scope);
+        LlmConfigRepository configs = new InMemoryLlmConfigRepository(() -> scope.namespace().value());
         scope.runIn(Scope.of(GLOBEX), () -> {
             configs.save(LlmConfig.claude("earlier", "claude-sonnet-4-6", writtenByTheEarlierScheme("sk-globex")));
             return null;
