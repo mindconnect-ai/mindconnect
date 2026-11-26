@@ -41,6 +41,23 @@
             <artifactId>mc-jackson-plugin</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The capabilities to pick from: here the sub-agents. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-runtime-capabilities</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Our tool plugins: files and bash, and the web. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools-web</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- The model: the gateway with our providers. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

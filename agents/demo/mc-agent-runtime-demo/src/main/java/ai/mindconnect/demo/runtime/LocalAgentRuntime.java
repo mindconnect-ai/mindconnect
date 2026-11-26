@@ -5,7 +5,8 @@ import java.util.List;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
 import ai.mindconnect.agent.runtime.api.port.out.PromptRenderer;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
+import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.engine.service.EnginePlugin;
 import ai.mindconnect.agent.runtime.llm.LlmCallTraceListener;
@@ -26,25 +27,31 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 /**
  * The agent runtime put together by hand on the plugin kernel, with as little as
  * it runs on: sessions in memory, turns on a local task queue, the model from the
- * LLM gateway, the given tools, and instructions taken as they are. No capability
- * on top — that is what the SDK adds.
+ * LLM gateway, the given tools and agents, and instructions taken as they are.
+ * Capabilities only as given — the SDK adds all of them.
  */
 final class LocalAgentRuntime implements AutoCloseable {
 
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
 
-    LocalAgentRuntime(LlmChat chat, List<Tool> tools) {
+    /**
+     * @param agents       the agents a session's agent may hand a task to by name
+     * @param capabilities plugins of {@code mc-agent-runtime-capabilities} to install, such as sub-agents
+     */
+    LocalAgentRuntime(LlmChat chat, ToolResolver tools, List<AgentDefinition> agents, List<Plugin> capabilities) {
         registry.install(plugin("host", into -> {
             into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("demo")));
             into.provide(TaskQueue.class, () -> queue);
             into.provide(PromptRenderer.class, () -> (template, variables) -> template);
-            into.contribute(ToolResolver.class, ToolResolver.of(tools));
+            into.contribute(ToolResolver.class, tools);
+            into.contribute(AgentResolver.class, AgentResolver.of(agents));
         }));
         registry.install(new JacksonPlugin(List.of()));
         registry.install(new InMemorySessionStorePlugin());
         registry.install(new LlmGatewayModelPlugin(chat, LlmCallTraceListener.NONE, name -> java.util.Optional.empty()));
         registry.install(new EnginePlugin(registry.supplier(TaskQueue.class), new InMemorySharedStateStore()));
+        capabilities.forEach(registry::install);
         registry.start();
     }
 
