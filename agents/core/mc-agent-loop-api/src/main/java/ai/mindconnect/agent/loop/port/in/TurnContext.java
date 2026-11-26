@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.loop.port.in;
 
 import java.util.List;
+import java.util.UUID;
 
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
 import ai.mindconnect.agent.loop.port.out.SteeringInbox;
@@ -39,5 +40,13 @@ public record TurnContext(
 
     public TurnContext {
         advisors = List.copyOf(advisors);
+    }
+
+    /**
+     * A turn of a program that only keeps a conversation: a fresh request id, the
+     * session {@code local}, no steering and no advisors.
+     */
+    public static TurnContext of(TurnJournal journal, TurnEventListener events) {
+        return new TurnContext(UUID.randomUUID().toString(), "local", journal, events, List::of, List.of());
     }
 }

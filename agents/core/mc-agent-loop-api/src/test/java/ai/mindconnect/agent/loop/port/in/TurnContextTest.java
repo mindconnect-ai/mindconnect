@@ -1,0 +1,31 @@
+package ai.mindconnect.agent.loop.port.in;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.TurnJournal;
+
+class TurnContextTest {
+
+    private final TurnJournal journal = new TurnJournal() {
+        @Override public List<TurnMessage> load() { return List.of(); }
+        @Override public List<TurnMessage> append(List<TurnMessage> messages) { return messages; }
+        @Override public boolean cancelRequested() { return false; }
+    };
+
+    @Test
+    void ofGivesEveryTurnARequestIdOfItsOwnAndNothingToSteerOrAdvise() {
+        TurnContext first = TurnContext.of(journal, event -> { });
+        TurnContext second = TurnContext.of(journal, event -> { });
+
+        assertThat(first.requestId()).isNotBlank().isNotEqualTo(second.requestId());
+        assertThat(first.sessionId()).isEqualTo("local");
+        assertThat(first.journal()).isSameAs(journal);
+        assertThat(first.steering().drain()).isEmpty();
+        assertThat(first.advisors()).isEmpty();
+    }
+}

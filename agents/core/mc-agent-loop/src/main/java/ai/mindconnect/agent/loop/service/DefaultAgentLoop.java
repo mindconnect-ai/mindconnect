@@ -19,6 +19,8 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.AgentRound;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
+import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
 /**
@@ -40,6 +42,9 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  */
 public final class DefaultAgentLoop implements AgentLoop {
 
+    /** The model rounds a turn may take when the caller names no limit. */
+    public static final int DEFAULT_MAX_ROUNDS = 20;
+
     private static final Logger log = LoggerFactory.getLogger(DefaultAgentLoop.class);
 
     private final AgentRound round;
@@ -58,6 +63,15 @@ public final class DefaultAgentLoop implements AgentLoop {
     public DefaultAgentLoop(AgentRound round, int maxRounds) {
         this.round = round;
         this.maxRounds = maxRounds;
+    }
+
+    /**
+     * The loop with its usual parts: each round asks {@code model}, whose tools
+     * {@code tools} also names, and runs the calls on the loop's thread; at most
+     * {@value #DEFAULT_MAX_ROUNDS} model rounds a turn.
+     */
+    public static DefaultAgentLoop of(LlmProvider model, ToolResolver tools) {
+        return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(tools)), DEFAULT_MAX_ROUNDS);
     }
 
     @Override

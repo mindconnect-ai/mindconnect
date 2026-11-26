@@ -13,7 +13,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
-import java.util.UUID;
 
 import javax.imageio.ImageIO;
 
@@ -27,8 +26,6 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
-import ai.mindconnect.agent.loop.service.DefaultAgentRound;
-import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
@@ -61,15 +58,13 @@ public final class ImageQuestionDemo {
 
     private static void ask(LlmChat chat, ContentPart.Image image) {
         ToolResolver noTools = ToolResolver.of(List.of());
-        AgentLoop loop = new DefaultAgentLoop(new DefaultAgentRound(
-                new LlmChatProvider(chat, "openai-mini", "Answer briefly.", noTools), new SynchronousToolExecutor(noTools)), 5);
+        AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(chat, "openai-mini", "Answer briefly.", noTools), noTools);
 
         String question = "Describe the shape, its colour and any number written on it.";
         System.out.println("> " + question + " [image attached]");
-        TurnContext turn = new TurnContext(UUID.randomUUID().toString(), "demo", new InMemoryTurnJournal(),
-                event -> {
-                    if (event instanceof TurnStreamEvent.TextDelta delta) System.out.print(delta.text());
-                }, List::of, List.of());
+        TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), event -> {
+            if (event instanceof TurnStreamEvent.TextDelta delta) System.out.print(delta.text());
+        });
         TurnOutcome outcome = loop.start(turn, TurnMessage.user(List.of(new ContentPart.Text(question), image)));
         System.out.printf("%n[%s, %d tokens in, %d out]%n", outcome,
                 outcome.usage().inputTokens(), outcome.usage().outputTokens());

@@ -5,9 +5,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
-import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -19,8 +17,6 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
-import ai.mindconnect.agent.loop.service.DefaultAgentRound;
-import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
@@ -53,7 +49,7 @@ public final class LibraryAgentDemo {
         ToolResolver tools = ToolResolver.of(List.of(currentTime()));
         LlmChatProvider model = new LlmChatProvider(chat, "openai-mini",
                 "You are a helpful assistant. Use the tools for anything you cannot know.", tools);
-        AgentLoop loop = new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(tools)), 10);
+        AgentLoop loop = DefaultAgentLoop.of(model, tools);
 
         InMemoryTurnJournal conversation = new InMemoryTurnJournal();
         ask(loop, conversation, args.length > 0 ? String.join(" ", args)
@@ -63,9 +59,7 @@ public final class LibraryAgentDemo {
 
     private static void ask(AgentLoop loop, InMemoryTurnJournal conversation, String question) {
         System.out.println("> " + question);
-        TurnContext turn = new TurnContext(UUID.randomUUID().toString(), "demo", conversation,
-                LibraryAgentDemo::print, List::of, List.of());
-        TurnOutcome outcome = loop.start(turn, TurnMessage.user(List.of(new ContentPart.Text(question))));
+        TurnOutcome outcome = loop.start(TurnContext.of(conversation, LibraryAgentDemo::print), TurnMessage.user(question));
         System.out.printf("%n[%s, %d tokens in, %d out]%n%n", outcome,
                 outcome.usage().inputTokens(), outcome.usage().outputTokens());
     }

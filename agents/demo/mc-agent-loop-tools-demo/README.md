@@ -34,14 +34,30 @@ in the environment or the repository's `mc.env`; without a Tavily key there is n
 mvn -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.ToolsAgentDemo
 ```
 
-## How the plugins reach the loop
+## How it reads
 
-1. `SpiToolRegistry` loads every `ToolFactory` on the classpath and binds it to a
-   `MapToolEnvironment`: `web_search` needs a `JsonMapperFactory` and the Tavily key there.
-2. Each offered tool is resolved for a `ToolCallScope` whose working directory is the workspace;
-   files and bash stay below it.
-3. `PluginToolResolver` from `mc-agent-loop-tools` offers the loop the resolved tools; the loop's
-   `SynchronousToolExecutor` runs them, as it runs the plain functions of the first demo.
+```java
+try (LlmRuntime llm = openAi();
+     PluginToolResolver tools = PluginToolResolver.load(workspace,
+             Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
+             List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read"))) {
+
+    LlmChatProvider model = new LlmChatProvider(llm.chat(), "openai-mini", "...", tools);
+    AgentLoop loop = DefaultAgentLoop.of(model, tools);
+
+    TurnOutcome outcome = loop.start(
+            TurnContext.of(new InMemoryTurnJournal(), Console::print),
+            TurnMessage.user(TASK));
+}
+```
+
+- `PluginToolResolver.load` finds every tool plugin on the classpath through the tool SPI, gives
+  them the settings they read by key and resolves the named ones for the workspace; files and bash
+  stay below it. Closing it closes the plugins.
+- `DefaultAgentLoop.of` puts the loop together: each round asks the model and runs the tools the
+  resolver names on the loop's thread.
+- `TurnContext.of` is a turn with a fresh request id and no steering; `Console` prints what the
+  turn reports.
 
 ## What it pulls in
 
@@ -61,13 +77,8 @@ mc-agent-loop-tools-demo
 
 ## What is in the way
 
-- **Finding the plugins is the user's.** `ToolPlugins` builds the environment, loads the plugins and
-  makes the scope for the workspace, the same in every program.
-- **The tool SPI asks for the harness's words.** Resolving a tool takes an `AgentTool` and a
-  `ToolCallScope` with a `UserId` and a `SessionId`, though the demo only means "this tool, in this
-  directory".
-- **The environment is found by trial.** That `web_search` wants a `JsonMapperFactory` service and
-  the string `tavilyApiKey` shows only in its factory's code.
+- **A setting is found by trial.** That `web_search` reads `tavilyApiKey` shows only in its
+  factory's code.
 - **The web tools bring a document converter.** 87 jars for `web_read`; a program that only
   searches takes them too.
 - **Log4j complains.** Something in the document converter's tree logs through the Log4j API and

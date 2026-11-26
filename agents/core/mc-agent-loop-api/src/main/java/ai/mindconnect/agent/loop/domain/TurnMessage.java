@@ -92,6 +92,11 @@ public record TurnMessage(
         return new TurnMessage(null, null, Type.USER, content, List.of(), Map.of());
     }
 
+    /** A user message that is plain text. */
+    public static TurnMessage user(String text) {
+        return user(textPart(text));
+    }
+
     /** The agent's (final) answer text. */
     public static TurnMessage assistant(String text) {
         return new TurnMessage(null, null, Type.ASSISTANT, textPart(text), List.of(), Map.of());

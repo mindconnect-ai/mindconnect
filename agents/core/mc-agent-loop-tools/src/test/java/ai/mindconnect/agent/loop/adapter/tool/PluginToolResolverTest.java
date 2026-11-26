@@ -2,6 +2,7 @@ package ai.mindconnect.agent.loop.adapter.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,6 +55,37 @@ class PluginToolResolverTest {
         new PluginToolResolver(plugins, SCOPE, List.of("echo"));
 
         assertThat(resolvedFor.get()).isSameAs(SCOPE);
+    }
+
+    @Test
+    void closingClosesARegistryThatCanBeClosed() {
+        AtomicReference<Boolean> closed = new AtomicReference<>(false);
+        ClosableRegistry closable = new ClosableRegistry(() -> closed.set(true));
+
+        new PluginToolResolver(closable, SCOPE, List.of("echo")).close();
+
+        assertThat(closed.get()).isTrue();
+    }
+
+    @Test
+    void loadFindsThePluginsOnTheClasspathAndLeavesOutWhatIsNotThere() {
+        try (PluginToolResolver resolver = PluginToolResolver.load(Path.of("/work"), Map.of("someKey", ""),
+                List.of("no_such_tool"))) {
+            assertThat(resolver.tools()).isEmpty();
+        }
+    }
+
+    /** A registry that knows no tool and says when it is closed. */
+    private record ClosableRegistry(Runnable onClose) implements ToolRegistry, AutoCloseable {
+        @Override
+        public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void close() {
+            onClose.run();
+        }
     }
 
     private static Tool echo() {
