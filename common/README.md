@@ -24,6 +24,8 @@ used on its own — pull in just the one you need.
 | `mc-file-repo` | The file counterpart: JSON documents read without locks, written atomically, one writer per file across the JVM |
 | `mc-scope` | Which namespace, and for whom, the current call works in — `Tenant`, `TenantScope`, `TenantMap`; no dependencies |
 | `mc-plugin` | Plugin kernel: plugins, the services and contributions they share, hook points any module declares — JDK and SLF4J only |
+| `mc-jackson` | Where every Jackson `ObjectMapper` comes from: `JsonMapperFactory`, with the modules it is given — Jackson databind only |
+| `mc-jackson-plugin` | `JacksonPlugin`: a host built from plugins gets the factory with every contributed module, and its shared mapper |
 
 ## Build
 

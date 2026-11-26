@@ -1,1 +1,2 @@
 - **agents:** `mc-agent-loop-core` is split in two: `mc-agent-loop-api` holds the message type and the ports and depends on the JDK alone, `mc-agent-loop` holds `DefaultAgentLoop` and `DefaultAgentRound`. A caller that runs the loop depends on `mc-agent-loop`, one that only implements its ports on `mc-agent-loop-api`.
+- **common:** `JacksonPlugin` and `JsonMapperCustomizer` move from `mc-jackson` to the new `mc-jackson-plugin`; `mc-jackson` holds `JsonMapperFactory` alone and depends on Jackson databind only. A host built from plugins adds `mc-jackson-plugin`.

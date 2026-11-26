@@ -72,7 +72,7 @@ mc-agent-loop-demo
 |                              -> mc-common
 +- mc-llm-providers
 +- okhttp 4.12                 -> okio, kotlin-stdlib (4 jars), jetbrains annotations
-+- mc-jackson                  -> jackson-databind 2.16.1 (-> annotations 2.21, core 2.21.2), mc-plugin
++- mc-jackson                  -> jackson-databind 2.16.1 (-> annotations 2.21, core 2.21.2)
 \- slf4j-simple (runtime)
 ```
 

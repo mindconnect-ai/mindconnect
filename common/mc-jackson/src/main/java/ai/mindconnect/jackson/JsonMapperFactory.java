@@ -14,7 +14,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
  * then written as an object, and nothing fails.
  *
  * <p>The modules are given, not looked up: inside a runtime they are what its
- * plugins contribute ({@link JacksonPlugin}). Nothing else is set: each caller
+ * plugins contribute ({@code JacksonPlugin} in mc-jackson-plugin). Nothing else is set: each caller
  * keeps the features it chose, because mappers that differ today write
  * different JSON, and that JSON is stored.
  */
