@@ -25,4 +25,9 @@ public record SessionSpec(
         Objects.requireNonNull(agent, "a session needs an agent");
         metadata = Map.copyOf(metadata);
     }
+
+    /** A session of its own for the user, with no parent and no metadata. */
+    public static SessionSpec of(UserId userId, AgentDefinition agent) {
+        return new SessionSpec(userId, null, agent, Map.of());
+    }
 }

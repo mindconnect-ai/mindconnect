@@ -40,7 +40,7 @@ public final class RuntimeApiDemo {
              LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chat(), ToolResolver.of(List.of(currentTime())),
                      List.of(), List.of())) {
 
-            Session session = runtime.sessionService().open(new SessionSpec(UserId.of("demo"), null, assistant, Map.of()));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
             TurnConsole.ask(runtime, session, "What time is it in Tokyo and in New York?");
             TurnConsole.ask(runtime, session, "And in Berlin?");
         }

@@ -48,7 +48,7 @@ public final class ToolPluginsRuntimeDemo {
                      List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains);
              LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chat(), tools, List.of(), List.of())) {
 
-            Session session = runtime.sessionService().open(new SessionSpec(UserId.of("demo"), null, assistant, Map.of()));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
             TurnConsole.ask(runtime, session, args.length > 0 ? String.join(" ", args) : DEFAULT_TASK);
         }
     }

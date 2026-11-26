@@ -14,7 +14,7 @@ try (AgentRuntime runtime = AgentRuntime.builder()
         .agent(assistant)
         .tool(currentTime())
         .build()) {
-    Session session = runtime.sessions().open(new SessionSpec(UserId.of("demo"), null, assistant, Map.of()));
+    Session session = runtime.sessions().open(SessionSpec.of(UserId.of("demo"), assistant));
     runtime.turns().submit(TurnRequest.text(session.id(), "What time is it in Tokyo?"));
 }
 ```

@@ -50,7 +50,7 @@ public final class SubAgentRuntimeDemo {
              LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chat(), tools, List.of(researcher),
                      List.of(new SubAgentPlugin(key -> true, SubAgentPlugin.DEFAULT_MAX_DEPTH)))) {
 
-            Session session = runtime.sessionService().open(new SessionSpec(UserId.of("demo"), null, assistant, Map.of()));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
             TurnConsole.ask(runtime, session, args.length > 0 ? String.join(" ", args) : DEFAULT_QUESTION);
         }
     }
