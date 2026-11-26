@@ -6,8 +6,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
-import ai.mindconnect.agent.loop.adapter.function.FunctionTool;
-import ai.mindconnect.agent.loop.adapter.function.FunctionToolExecutor;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -16,8 +14,11 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
+import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 import ai.mindconnect.common.util.McEnv;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
@@ -27,8 +28,8 @@ import ai.mindconnect.llm.runtime.api.port.in.LlmChat;
 /**
  * An agent with our real tools: it searches the web, writes what it found to a
  * file and shows the file with bash. The tools are the plugins on the classpath,
- * found through the tool SPI ({@link PluginTools}); each becomes a
- * {@link FunctionTool} the loop runs.
+ * found through the tool SPI ({@link ToolPlugins}) and offered to the loop by
+ * {@code PluginToolResolver}; {@link SynchronousToolExecutor} runs them.
  * Files and bash work in a fresh temporary directory, which stays for a look.
  *
  * <p>Makes paid calls to OpenAI and Tavily; the keys come from the environment
@@ -46,15 +47,15 @@ public final class ToolsAgentDemo {
     public static void main(String[] args) throws IOException {
         Path workspace = Files.createTempDirectory("mc-agent-loop-tools-demo");
         StandardProviders providers = StandardProviders.create();
-        try (PluginTools plugins = new PluginTools(McEnv.get("TAVILY_API_KEY", ""));
+        try (ToolPlugins plugins = new ToolPlugins(McEnv.get("TAVILY_API_KEY", ""));
              LlmRuntime llm = LlmRuntime.builder()
                      .providers(providers.chat())
                      .owns(providers)
                      .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", openAiKey()))
                      .build()) {
-            List<FunctionTool> tools = plugins.resolve(OFFERED, workspace);
+            ToolResolver tools = plugins.resolve(OFFERED, workspace);
             System.out.println("workspace: " + workspace);
-            System.out.println("tools: " + tools.stream().map(tool -> tool.definition().name()).toList());
+            System.out.println("tools: " + tools.tools().stream().map(ToolDefinition::name).toList());
             run(llm.chat(), tools, args.length > 0 ? String.join(" ", args)
                     : "Search the web for the current Java LTS release and its release date. Write a short "
                     + "note with what you found and the source URL to notes.md, then show the file and its "
@@ -62,11 +63,10 @@ public final class ToolsAgentDemo {
         }
     }
 
-    private static void run(LlmChat chat, List<FunctionTool> tools, String task) {
-        FunctionToolExecutor executor = new FunctionToolExecutor(tools);
+    private static void run(LlmChat chat, ToolResolver tools, String task) {
         AgentLoop loop = new DefaultAgentLoop(new DefaultAgentRound(new LlmChatProvider(chat, "openai-mini",
                 "You are a helpful assistant working in a directory of your own. Use the tools.",
-                executor.definitions()), executor), 15);
+                tools), new SynchronousToolExecutor(tools)), 15);
 
         System.out.println("> " + task);
         TurnContext turn = new TurnContext(UUID.randomUUID().toString(), "demo", new InMemoryTurnJournal(),

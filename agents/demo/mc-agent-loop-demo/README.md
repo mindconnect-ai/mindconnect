@@ -57,8 +57,8 @@ mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass
 | `LibraryAgentDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
 | `ImageQuestionDemo` | a question with an image attached | ~50 without drawing the picture |
 
-The programs are all the user writes. `FunctionTool`, `FunctionToolExecutor` and `InMemoryTurnJournal`
-come from `mc-agent-loop`. The bridge from the
+The programs are all the user writes. `Tool` and `ToolResolver` come from `mc-agent-loop-api`,
+`SynchronousToolExecutor` and `InMemoryTurnJournal` from `mc-agent-loop`. The bridge from the
 loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatProvider` on an `LlmChat`, either the
 routing gateway by config name or `LlmGatewayChat` for one provider with the config in hand.
 
@@ -81,8 +81,8 @@ client and mapper, and the `LlmRuntime` that owns them closes them at the end of
 
 ## What is in the way
 
-- **The tools on offer travel past the loop.** They are described in the loop's own
-  `ToolDefinition`, but handed from `FunctionToolExecutor.definitions()` straight to `LlmChatProvider`.
+- **The tools are handed over twice.** The same `ToolResolver` goes to `LlmChatProvider`, which offers
+  the tools, and to `SynchronousToolExecutor`, which runs them; the loop itself never sees it.
 - **okhttp brings Kotlin.** The providers run on okhttp, which brings four Kotlin jars.
 - **`mc-common` comes with the gateway.**
 - **Media only inline.** `LlmChatProvider` sends images and documents the user message carries

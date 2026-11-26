@@ -17,7 +17,6 @@ import java.util.UUID;
 
 import javax.imageio.ImageIO;
 
-import ai.mindconnect.agent.loop.adapter.function.FunctionToolExecutor;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -26,8 +25,10 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
+import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.StandardProviders;
@@ -59,9 +60,9 @@ public final class ImageQuestionDemo {
     }
 
     private static void ask(LlmChat chat, ContentPart.Image image) {
-        FunctionToolExecutor noTools = new FunctionToolExecutor(List.of());
+        ToolResolver noTools = ToolResolver.of(List.of());
         AgentLoop loop = new DefaultAgentLoop(new DefaultAgentRound(
-                new LlmChatProvider(chat, "openai-mini", "Answer briefly.", noTools.definitions()), noTools), 5);
+                new LlmChatProvider(chat, "openai-mini", "Answer briefly.", noTools), new SynchronousToolExecutor(noTools)), 5);
 
         String question = "Describe the shape, its colour and any number written on it.";
         System.out.println("> " + question + " [image attached]");

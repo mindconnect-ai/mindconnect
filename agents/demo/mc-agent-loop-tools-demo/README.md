@@ -40,18 +40,19 @@ mvn -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mai
    `MapToolEnvironment`: `web_search` needs a `JsonMapperFactory` and the Tavily key there.
 2. Each offered tool is resolved for a `ToolCallScope` whose working directory is the workspace;
    files and bash stay below it.
-3. Each plugin `Tool` becomes a `FunctionTool` — its name, description and schema for the model,
-   its `execute` for the call — and `FunctionToolExecutor` runs them, as in the first demo.
+3. `PluginToolResolver` from `mc-agent-loop-tools` offers the loop the resolved tools; the loop's
+   `SynchronousToolExecutor` runs them, as it runs the plain functions of the first demo.
 
 ## What it pulls in
 
-Six dependencies in `pom.xml` and a logger; 115 jars at run time. 87 of them come with
+Seven dependencies in `pom.xml` and a logger; 115 jars at run time. 87 of them come with
 `mc-agent-tools-web` through `mc-agent-tools-document`: Tika with its standard parsers, PDFBox and
 POI, which `web_read` uses to turn pages and documents into text.
 
 ```
 mc-agent-loop-tools-demo
 +- mc-agent-loop, mc-agent-loop-llm, mc-llm-gateway, mc-llm-providers   (as in mc-agent-loop-demo)
++- mc-agent-loop-tools         -> mc-agent-loop-api, mc-agent-tool-spi (PluginToolResolver)
 +- mc-agent-tools              -> mc-agent-tool-spi -> mc-agent-domain, mc-schema
 +- mc-agent-tools-web          -> mc-agent-tools-document -> jsoup, tika-core,
 |                                 tika-parsers-standard-package, pdfbox, poi-ooxml, ...
@@ -60,8 +61,8 @@ mc-agent-loop-tools-demo
 
 ## What is in the way
 
-- **The bridge from a plugin to the loop is the user's.** `PluginTools` loads, resolves and turns them
-  into `FunctionTool`s, the same in every program.
+- **Finding the plugins is the user's.** `ToolPlugins` builds the environment, loads the plugins and
+  makes the scope for the workspace, the same in every program.
 - **The tool SPI asks for the harness's words.** Resolving a tool takes an `AgentTool` and a
   `ToolCallScope` with a `UserId` and a `SessionId`, though the demo only means "this tool, in this
   directory".

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.loop.adapter.function;
+package ai.mindconnect.agent.loop.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -10,47 +10,38 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 
-class FunctionToolExecutorTest {
+class SynchronousToolExecutorTest {
 
-    private static final FunctionTool ECHO = new FunctionTool(
+    private static final Tool ECHO = Tool.of(
             new ToolDefinition("echo", "Says it back.", Map.of("type", "object")),
             arguments -> "you said " + arguments.get("text"));
-    private static final FunctionTool BROKEN = new FunctionTool(
+    private static final Tool BROKEN = Tool.of(
             new ToolDefinition("broken", "Always fails.", Map.of("type", "object")),
             arguments -> {
                 throw new IllegalStateException("out of order");
             });
 
-    @Test
-    void offersTheDefinitionsInTheOrderGiven() {
-        FunctionToolExecutor executor = new FunctionToolExecutor(List.of(ECHO, BROKEN));
-
-        assertThat(executor.definitions()).extracting(ToolDefinition::name).containsExactly("echo", "broken");
-    }
+    private final SynchronousToolExecutor executor = new SynchronousToolExecutor(ToolResolver.of(List.of(ECHO, BROKEN)));
 
     @Test
-    void theFunctionsAnswerIsTheResult() {
-        FunctionToolExecutor executor = new FunctionToolExecutor(List.of(ECHO));
-
+    void theToolsAnswerIsTheResult() {
         executor.execute("r1", "s1", call("c1", "echo", Map.of("text", "hi")));
 
         assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("you said hi"));
     }
 
     @Test
-    void whatTheFunctionThrowsIsAFailedResult() {
-        FunctionToolExecutor executor = new FunctionToolExecutor(List.of(BROKEN));
-
+    void whatTheToolThrowsIsAFailedResult() {
         executor.execute("r1", "s1", call("c1", "broken", Map.of()));
 
         assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.failed("out of order"));
     }
 
     @Test
-    void aToolNobodyGaveFails() {
-        FunctionToolExecutor executor = new FunctionToolExecutor(List.of(ECHO));
-
+    void aToolTheResolverDoesNotKnowFails() {
         executor.execute("r1", "s1", call("c1", "missing", Map.of()));
 
         assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.failed("No tool named missing"));
@@ -58,7 +49,6 @@ class FunctionToolExecutorTest {
 
     @Test
     void aResultIsHandedOutOnce() {
-        FunctionToolExecutor executor = new FunctionToolExecutor(List.of(ECHO));
         executor.execute("r1", "s1", call("c1", "echo", Map.of("text", "hi")));
         executor.result("s1", "c1");
 

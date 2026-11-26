@@ -40,6 +40,12 @@
             <artifactId>mc-llm-providers</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The loop's tools from the tool SPI: PluginToolExecutor. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-tools</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- The tool plugins: files and bash, and the web. Each brings the tool SPI along. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

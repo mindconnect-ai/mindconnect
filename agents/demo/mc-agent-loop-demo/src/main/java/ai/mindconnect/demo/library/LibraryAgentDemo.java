@@ -14,12 +14,13 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
-import ai.mindconnect.agent.loop.adapter.function.FunctionTool;
-import ai.mindconnect.agent.loop.adapter.function.FunctionToolExecutor;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
+import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.StandardProviders;
@@ -49,10 +50,10 @@ public final class LibraryAgentDemo {
     }
 
     private static void converse(LlmChat chat, String[] args) {
-        FunctionToolExecutor tools = new FunctionToolExecutor(List.of(currentTime()));
+        ToolResolver tools = ToolResolver.of(List.of(currentTime()));
         LlmChatProvider model = new LlmChatProvider(chat, "openai-mini",
-                "You are a helpful assistant. Use the tools for anything you cannot know.", tools.definitions());
-        AgentLoop loop = new DefaultAgentLoop(new DefaultAgentRound(model, tools), 10);
+                "You are a helpful assistant. Use the tools for anything you cannot know.", tools);
+        AgentLoop loop = new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(tools)), 10);
 
         InMemoryTurnJournal conversation = new InMemoryTurnJournal();
         ask(loop, conversation, args.length > 0 ? String.join(" ", args)
@@ -69,13 +70,13 @@ public final class LibraryAgentDemo {
                 outcome.usage().inputTokens(), outcome.usage().outputTokens());
     }
 
-    private static FunctionTool currentTime() {
+    private static Tool currentTime() {
         ToolDefinition definition = new ToolDefinition("current_time", "The current local time in a time zone.",
                 Map.of("type", "object",
                         "properties", Map.of("zone", Map.of("type", "string",
                                 "description", "IANA time zone, such as Europe/Paris")),
                         "required", List.of("zone")));
-        return new FunctionTool(definition, arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
+        return Tool.of(definition, arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
                 .format(DateTimeFormatter.RFC_1123_DATE_TIME));
     }
 
