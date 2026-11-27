@@ -6,3 +6,4 @@
 - **agents:** `SessionSpec.of(user, agent)` opens a session of its own, without parent or metadata.
 - **agents:** `GatedToolExecutor` in `mc-agent-loop` holds back the tool calls a person has to allow: the turn ends waiting for tools, the caller approves or denies each pending call and resumes the turn; a denied call reaches the model as a failed result that says why. `DefaultAgentLoop.of(model, executor)` takes any executor.
 - **agents:** `SkillResolver.of(skills)` offers a fixed set of skills, as `ToolResolver.of` and `AgentResolver.of` do for tools and agents.
+- **agents:** `AgentRuntimeBuilder.toolResolver(...)` takes any number of `ToolResolver`s besides the single tools of `tool(...)` — our tool plugins through `AgentRuntimePluginToolResolver` among them — and the runtime closes each that can be closed when it is closed.
