@@ -93,3 +93,38 @@ What is still in the way:
 - **Answering approvals is the caller's state machine.** Collect the `ApprovalRequested` events,
   answer them by request id when the turn reports `Waiting`, call `TurnService.resume` — the same
   loop as in the runtime demo, written again.
+
+## An agent that hands a task to a sub-agent
+
+[`SdkSubAgentDemo`](src/main/java/ai/mindconnect/demo/sdk/SdkSubAgentDemo.java) is the runtime demo's
+sub-agent example through the SDK. The assistant has no web access and names a researcher as its
+sub-agent; the SDK installs the sub-agent capability, `agent(...)` makes the researcher known by
+name, and the researcher's web tools come from our plugins:
+
+```java
+AgentRuntime runtime = AgentRuntime.builder()
+        .model(llm.chat())
+        .agent(assistant)                              // SubAgentPlugin.withSubAgents(..., List.of("web-researcher"))
+        .agent(researcher)
+        .toolResolver(AgentRuntimePluginToolResolver.load(workspace,
+                Map.of("tavilyApiKey", tavilyKey), List.of("web_search", "web_read")::contains))
+        .build();
+```
+
+```
+  hands over to web-researcher
+    (sub-agent)   calls web_search {query=site:jdk.java.net latest stable OpenJDK release 2026 ...}
+    (sub-agent)   calls web_read {url=https://jdk.java.net/27/release-notes, ...}
+  run_agent -> As of 2026-11-27, the latest stable OpenJDK release is JDK 27.0.1.1 ...
+The latest stable OpenJDK release I found is JDK 27.0.1.1, published on 2026-11-17.
+[COMPLETED]
+```
+
+```bash
+mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.sdk.SdkSubAgentDemo
+```
+
+Compared with the runtime by hand, the SDK spares the capability and the `AgentResolver`: the
+sub-agent is one more `agent(...)`. The grant is still metadata on the caller
+(`SubAgentPlugin.withSubAgents`), a key of the capability inside the runtime API's type. The web
+tools bring the document converter for `web_read` into this module (Tika, PDFBox, POI).

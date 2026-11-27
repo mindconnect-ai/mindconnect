@@ -17,8 +17,9 @@ import ai.mindconnect.agent.sdk.AgentRuntime;
 
 /**
  * Asks a question in a session and waits for the answer on the session's stream,
- * printing what the turn reports on the way. When the turn stops to ask for an
- * approval, the approver answers once the turn waits, and the turn resumes.
+ * printing what the turn reports on the way — and what its sub-agents do, marked
+ * as theirs. When the turn stops to ask for an approval, the approver answers once
+ * the turn waits, and the turn resumes.
  */
 final class SdkTurnConsole {
 
@@ -40,7 +41,8 @@ final class SdkTurnConsole {
         System.out.println("> " + question);
         LinkedBlockingQueue<SessionEvent> stops = new LinkedBlockingQueue<>();
         List<TurnInterruptionEvent.ApprovalRequested> asked = new ArrayList<>();
-        try (Subscription following = runtime.sessions().stream(session.id(), false, event -> print(event, stops))) {
+        try (Subscription following = runtime.sessions().stream(session.id(), true,
+                event -> print(event, session, stops))) {
             TurnId turn = runtime.turns().submit(TurnRequest.text(session.id(), question));
             while (true) {
                 SessionEvent stop = take(stops);
@@ -61,17 +63,26 @@ final class SdkTurnConsole {
         }
     }
 
-    private static void print(SessionEvent event, LinkedBlockingQueue<SessionEvent> stops) {
+    private static void print(SessionEvent event, Session session, LinkedBlockingQueue<SessionEvent> stops) {
+        boolean own = event.sessionId().equals(session.id()) && !event.ofSubAgent();
+        String who = own ? "" : "    (sub-agent) ";
         switch (event.known()) {
-            case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
-            case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName() + " " + call.arguments());
-            case TurnStreamEvent.ToolCallFailed failed -> System.out.println("  " + failed.toolName() + " failed: " + failed.error());
-            case TurnInterruptionEvent.ApprovalRequested ignored -> stops.add(event);
-            case SessionStreamEvent.Waiting ignored -> stops.add(event);
-            case SessionStreamEvent.Done ignored -> stops.add(event);
-            case SessionStreamEvent.Error ignored -> stops.add(event);
+            case TurnStreamEvent.TextDelta delta when own -> System.out.print(delta.text());
+            case TurnStreamEvent.ToolCallStarted call -> System.out.println(who + "  calls " + call.toolName() + " " + shortened(call.arguments().toString()));
+            case TurnStreamEvent.ToolCallResult result -> System.out.println(who + "  " + result.toolName() + " -> " + shortened(result.result()));
+            case TurnStreamEvent.ToolCallFailed failed -> System.out.println(who + "  " + failed.toolName() + " failed: " + shortened(failed.error()));
+            case SessionStreamEvent.SubAgentStarted started -> System.out.println("  hands over to " + started.agentName());
+            case TurnInterruptionEvent.ApprovalRequested ignored when own -> stops.add(event);
+            case SessionStreamEvent.Waiting ignored when own -> stops.add(event);
+            case SessionStreamEvent.Done ignored when own -> stops.add(event);
+            case SessionStreamEvent.Error ignored when own -> stops.add(event);
             default -> { }
         }
+    }
+
+    private static String shortened(String text) {
+        String line = text.replaceAll("\\s+", " ").strip();
+        return line.length() <= 140 ? line : line.substring(0, 140) + " …";
     }
 
     private static SessionEvent take(LinkedBlockingQueue<SessionEvent> stops) {
