@@ -17,7 +17,6 @@ import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionEffect;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.common.util.McEnv;
@@ -25,15 +24,14 @@ import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
-import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The approval demo through the SDK: the agent may write files freely, but every
  * bash command waits until someone at the console allows it — once ({@code y}),
  * for the rest of the session ({@code a}), or not at all (anything else, sent to
  * the model as the reason). The SDK installs the permission capability; one
- * {@code permission("bash", ASK)} makes bash ask.
+ * {@code permission("bash", ASK)} makes bash ask. Our tool plugins come in through
+ * {@code toolResolver(...)}, and the runtime closes them with itself.
  *
  * <p>Makes paid calls to OpenAI ({@code OPENAI_API_KEY}).
  */
@@ -58,12 +56,11 @@ public final class SdkApprovalDemo {
                      .configRepository(InMemoryLlmConfigRepository.of(
                              LlmConfig.openAi("openai-mini", "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", ""))))
                      .build();
-             AgentRuntimePluginToolResolver tools = AgentRuntimePluginToolResolver.load(workspace, Map.of(),
-                     List.of("file_write", "bash")::contains);
              AgentRuntime runtime = AgentRuntime.builder()
                      .model(llm.chat())
                      .agent(assistant)
-                     .plugin(toolSource(tools))
+                     .toolResolver(AgentRuntimePluginToolResolver.load(workspace, Map.of(),
+                             List.of("file_write", "bash")::contains))
                      .permission("bash", PermissionEffect.ASK)
                      .build()) {
 
@@ -71,21 +68,6 @@ public final class SdkApprovalDemo {
             SdkTurnConsole.ask(runtime, session, args.length > 0 ? String.join(" ", args) : DEFAULT_TASK,
                     request -> answerAt(console, request));
         }
-    }
-
-    /** The SDK takes single tools; a resolver of many comes in as a plugin that contributes it. */
-    private static Plugin toolSource(ToolResolver tools) {
-        return new Plugin() {
-            @Override
-            public String name() {
-                return "plugin-tools";
-            }
-
-            @Override
-            public void install(PluginRegistry registry) {
-                registry.contribute(ToolResolver.class, tools);
-            }
-        };
     }
 
     /** y: this once, a: for the rest of the session, anything else: no, with the line as the reason. */

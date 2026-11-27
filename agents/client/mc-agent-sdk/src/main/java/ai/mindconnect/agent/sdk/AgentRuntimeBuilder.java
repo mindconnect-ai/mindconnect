@@ -14,6 +14,7 @@ import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.runtime.api.port.out.Tool;
+import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.guard.InputGuard;
 import ai.mindconnect.agent.runtime.capabilities.guard.InputGuardPlugin;
 import ai.mindconnect.agent.runtime.capabilities.guard.OutputGuard;
@@ -65,6 +66,7 @@ public final class AgentRuntimeBuilder {
 
     private final List<AgentDefinition> agents = new ArrayList<>();
     private final List<Tool> tools = new ArrayList<>();
+    private final List<ToolResolver> toolResolver = new ArrayList<>();
     private final List<SkillDefinition> skills = new ArrayList<>();
     private final List<InputGuard> inputGuards = new ArrayList<>();
     private final List<OutputGuard> outputGuards = new ArrayList<>();
@@ -100,6 +102,17 @@ public final class AgentRuntimeBuilder {
 
     public AgentRuntimeBuilder tool(Tool tool) {
         tools.add(tool);
+        return this;
+    }
+
+    /**
+     * Where tools come from besides the ones given one by one, such as our tool
+     * plugins through {@code AgentRuntimePluginToolResolver}. The runtime asks
+     * each for the tools an agent may use, and closes each that can be closed
+     * when it is closed.
+     */
+    public AgentRuntimeBuilder toolResolver(ToolResolver... resolvers) {
+        toolResolver.addAll(List.of(resolvers));
         return this;
     }
 
@@ -241,6 +254,8 @@ public final class AgentRuntimeBuilder {
 
         List<PermissionRule> given = List.copyOf(rules);
         registry.contribute(PermissionRuleSource.class, session -> given);
+        List<ToolResolver> resolvers = List.copyOf(toolResolver);
+        resolvers.forEach(resolver -> registry.contribute(ToolResolver.class, resolver));
         try {
             registry.start();
         } catch (IllegalStateException e) {
@@ -251,8 +266,26 @@ public final class AgentRuntimeBuilder {
             }
             throw e;
         }
-        // A queue the host brought is the host's to close.
-        return new AgentRuntime(registry, local == null ? () -> { } : local::close);
+        // A queue the host brought is the host's to close; the resolvers it gave are the runtime's.
+        return new AgentRuntime(registry, () -> {
+            if (local != null) local.close();
+            closeAll(resolvers);
+        });
+    }
+
+    /** Closes every resolver that can be closed, each even when an earlier one failed; the first failure is thrown. */
+    private static void closeAll(List<ToolResolver> resolvers) {
+        RuntimeException failure = null;
+        for (ToolResolver resolver : resolvers) {
+            if (!(resolver instanceof AutoCloseable closeable)) continue;
+            try {
+                closeable.close();
+            } catch (Exception e) {
+                if (failure == null) failure = new IllegalStateException("Closing a tool resolver failed", e);
+                else failure.addSuppressed(e);
+            }
+        }
+        if (failure != null) throw failure;
     }
 
     private static Plugin provides(String name, Consumer<PluginRegistry> install) {

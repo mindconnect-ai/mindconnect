@@ -7,6 +7,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -28,6 +29,7 @@ import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.Tool;
+import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.title.SessionTitlePlugin;
 import org.junit.jupiter.api.Test;
 
@@ -77,9 +79,57 @@ class AgentRuntimeTest {
     }
 
     @Test
+    void a_tool_resolver_given_to_the_builder_brings_its_tools_and_is_closed_with_the_runtime() throws InterruptedException {
+        script.add(TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.assistant("It is sunny."));
+        ClosableResolver resolver = new ClosableResolver(ToolResolver.of(List.of(weather())), new AtomicBoolean());
+
+        try (AgentRuntime runtime = AgentRuntime.builder()
+                .model(model)
+                .agent(ASSISTANT)
+                .toolResolver(resolver)
+                .without(SessionTitlePlugin.class)
+                .build()) {
+            Session session = runtime.sessions().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            TurnId turnId = runtime.turns().submit(TurnRequest.text(session.id(), "Weather?"));
+
+            Turn turn = runtime.turns().find(turnId).orElseThrow();
+            long deadline = System.currentTimeMillis() + 5_000;
+            while (!turn.status().isFinal() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10);
+                turn = runtime.turns().find(turnId).orElseThrow();
+            }
+
+            assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(runtime.turns().messages(turnId)).anySatisfy(message ->
+                    assertThat(message.text()).isEqualTo("sunny"));
+            assertThat(resolver.closed()).isFalse();
+        }
+        assertThat(resolver.closed()).isTrue();
+    }
+
+    @Test
     void a_runtime_without_a_model_is_not_built() {
         assertThatThrownBy(() -> AgentRuntime.builder().agent(ASSISTANT).build())
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("model");
+    }
+
+    /** A resolver of fixed tools that says when it is closed. */
+    private record ClosableResolver(ToolResolver tools, AtomicBoolean closed) implements ToolResolver, AutoCloseable {
+        @Override
+        public List<ToolDefinition> tools(AgentDefinition agent, Session session) {
+            return tools.tools(agent, session);
+        }
+
+        @Override
+        public java.util.Optional<Tool> resolve(String toolName, AgentDefinition agent, Session session) {
+            return tools.resolve(toolName, agent, session);
+        }
+
+        @Override
+        public void close() {
+            closed.set(true);
+        }
     }
 
     private static Tool weather() {
