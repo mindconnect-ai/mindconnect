@@ -16,4 +16,20 @@ public interface SkillResolver {
     List<SkillSummary> skills(Session session);
 
     Optional<SkillDefinition> resolve(String skillName, Session session);
+
+    /** A fixed set of skills, the same for every session. */
+    static SkillResolver of(List<SkillDefinition> skills) {
+        List<SkillDefinition> fixed = List.copyOf(skills);
+        return new SkillResolver() {
+            @Override
+            public List<SkillSummary> skills(Session session) {
+                return fixed.stream().map(skill -> new SkillSummary(skill.name(), skill.description())).toList();
+            }
+
+            @Override
+            public Optional<SkillDefinition> resolve(String skillName, Session session) {
+                return fixed.stream().filter(skill -> skill.name().equals(skillName)).findFirst();
+            }
+        };
+    }
 }

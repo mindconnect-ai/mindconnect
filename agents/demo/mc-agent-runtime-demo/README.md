@@ -69,9 +69,27 @@ I couldn’t run the bash listing/content command because shell execution isn’
 [COMPLETED]
 ```
 
+[`SkillRuntimeDemo`](src/main/java/ai/mindconnect/demo/runtime/SkillRuntimeDemo.java) gives the agent
+two skills, our commit-message style and our release-notes style. The skill capability lists them in the
+agent's instructions and offers the `skill` tool; asked for a commit message, the agent loads the one it
+needs and writes in that style. The skills come from `SkillResolver.of(...)`, contributed by a small
+plugin beside `SkillPlugin`:
+
+```
+  calls skill {name=commit-message}
+  skill -> Write the commit message in our house style: - The subject says what the change makes true, ...
+Config loader falls back to the environment for OPENAI_API_KEY
+
+The loader no longer throws a NullPointerException when mc.env does not
+contain an OPENAI_API_KEY entry. It now uses the process environment as
+a fallback, which makes missing config files safer to handle.
+[COMPLETED]
+```
+
 ```bash
 mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.runtime.ToolPluginsRuntimeDemo
 mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.runtime.SubAgentRuntimeDemo
+mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.runtime.SkillRuntimeDemo
 mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.runtime.ApprovalRuntimeDemo
 ```
 

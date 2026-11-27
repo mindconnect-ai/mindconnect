@@ -23,6 +23,38 @@ try (AgentRuntime runtime = AgentRuntime.builder()
 mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.sdk.SdkDemo
 ```
 
+## An agent with skills
+
+[`SdkSkillDemo`](src/main/java/ai/mindconnect/demo/sdk/SdkSkillDemo.java) is the runtime demo's skill
+example through the SDK. The builder takes each skill with `skill(...)` and installs the skill
+capability itself; the agent loads `commit-message` when it is asked for a commit message:
+
+```java
+AgentRuntime runtime = AgentRuntime.builder()
+        .model(llm.chat())
+        .agent(assistant)
+        .skill(COMMIT_MESSAGE)
+        .skill(RELEASE_NOTES)
+        .build();
+```
+
+```
+  calls skill {name=commit-message}
+Config loader falls back to the environment variable
+
+The loader no longer throws when `mc.env` does not include an `OPENAI_API_KEY`
+entry. It now uses the environment variable as a fallback so configuration still
+loads cleanly in that case.
+[COMPLETED]
+```
+
+```bash
+mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.sdk.SdkSkillDemo
+```
+
+What the SDK makes easier than the runtime by hand: no plugin to write, the skills go straight to the
+builder.
+
 ## A tool that waits for approval
 
 [`SdkApprovalDemo`](src/main/java/ai/mindconnect/demo/sdk/SdkApprovalDemo.java) is the runtime demo's
@@ -33,7 +65,8 @@ console — `y` once, `a` for the session, anything else refuses it and goes to 
 AgentRuntime runtime = AgentRuntime.builder()
         .model(llm.chat())
         .agent(assistant)
-        .plugin(toolSource(tools))                     // our tool plugins, see below
+        .toolResolver(AgentRuntimePluginToolResolver.load(workspace, Map.of(),
+                List.of("file_write", "bash")::contains))   // our tool plugins, closed with the runtime
         .permission("bash", PermissionEffect.ASK)
         .build();
 ```
@@ -51,13 +84,12 @@ I wrote `hello.txt` with `hello`, but I couldn’t run the bash command because 
 mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.sdk.SdkApprovalDemo
 ```
 
-What the SDK makes easier than the runtime by hand: the permission capability is installed, and
-`permission(tool, ASK)` asks without touching the agent's bindings.
+What the SDK makes easier than the runtime by hand: the permission capability is installed,
+`permission(tool, ASK)` asks without touching the agent's bindings, and `toolResolver(...)` takes our
+tool plugins and closes them with the runtime.
 
 What is still in the way:
 
-- **No way in for a resolver.** The builder takes single tools (`tool(...)`); our tool plugins, an
-  `AgentRuntimePluginToolResolver`, come in through a hand-made `Plugin` that contributes it.
 - **Answering approvals is the caller's state machine.** Collect the `ApprovalRequested` events,
   answer them by request id when the turn reports `Waiting`, call `TurnService.resume` — the same
   loop as in the runtime demo, written again.
