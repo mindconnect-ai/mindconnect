@@ -25,6 +25,17 @@
             <artifactId>mc-agent-sdk</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Our tool plugins and their resolver for the runtime, for the approval demo. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-runtime-tools</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- The model: the gateway with our providers. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

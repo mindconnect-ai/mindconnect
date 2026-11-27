@@ -5,20 +5,15 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
-import ai.mindconnect.agent.runtime.api.port.in.Subscription;
 import ai.mindconnect.agent.runtime.api.port.out.Tool;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.common.util.McEnv;
@@ -58,27 +53,8 @@ public final class SdkDemo {
                      .build()) {
 
             Session session = runtime.sessions().open(SessionSpec.of(UserId.of("demo"), assistant));
-            ask(runtime, session, "What time is it in Tokyo and in New York?");
-            ask(runtime, session, "And in Berlin?");
-        }
-    }
-
-    /** Submits one turn and waits for it on the session's stream, printing what it reports. */
-    private static void ask(AgentRuntime runtime, Session session, String question) {
-        System.out.println("> " + question);
-        CompletableFuture<SessionStreamEvent.Done> done = new CompletableFuture<>();
-        try (Subscription following = runtime.sessions().stream(session.id(), false, event -> {
-            switch (event.known()) {
-                case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
-                case TurnStreamEvent.ToolCallStarted call ->
-                        System.out.println("  calls " + call.toolName() + " " + call.arguments());
-                case SessionStreamEvent.Done end -> done.complete(end);
-                case SessionStreamEvent.Error error -> done.completeExceptionally(new IllegalStateException(error.message()));
-                default -> { }
-            }
-        })) {
-            runtime.turns().submit(TurnRequest.text(session.id(), question));
-            System.out.println("\n[" + done.join().status() + "]\n");
+            SdkTurnConsole.ask(runtime, session, "What time is it in Tokyo and in New York?");
+            SdkTurnConsole.ask(runtime, session, "And in Berlin?");
         }
     }
 
