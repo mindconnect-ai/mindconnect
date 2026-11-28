@@ -243,14 +243,29 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     /**
-     * Stops the warm-up. Virtual threads never hold a JVM open, so this is for
-     * a registry that outlives its usefulness before the process does — a test,
-     * or an application context that closes.
+     * Stops the warm-up and closes the factories and providers that hold
+     * something — the MCP provider's connections of tools made for nobody in
+     * particular. Virtual threads never hold a JVM open, so this is for a
+     * registry that outlives its usefulness before the process does — a bare
+     * agent loop's tool resolver, a test, or an application context that
+     * closes. One that fails to close is logged and does not keep the others
+     * from closing.
      */
     @Override
     public void close() {
         for (Thread thread : warmUpThreads) {
             thread.interrupt();
+        }
+        List<Object> sources = new ArrayList<>(factoriesByName.values());
+        sources.addAll(providers);
+        for (Object source : sources) {
+            if (source instanceof AutoCloseable closeable) {
+                try {
+                    closeable.close();
+                } catch (Exception e) {
+                    log.warn("{} failed to close: {}", source.getClass().getSimpleName(), e.toString());
+                }
+            }
         }
     }
 

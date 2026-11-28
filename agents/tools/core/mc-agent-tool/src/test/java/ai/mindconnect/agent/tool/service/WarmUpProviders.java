@@ -36,6 +36,8 @@ public final class WarmUpProviders {
     /** Sessions {@link Fast} was asked to release, in order. */
     static final java.util.List<ai.mindconnect.agent.SessionId> fastReleases =
             new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** How often {@link Fast} was closed. */
+    static final AtomicInteger fastCloses = new AtomicInteger();
 
     static void reset() {
         slowBindMillis = 300;
@@ -44,6 +46,7 @@ public final class WarmUpProviders {
         slowBinds.set(0);
         flakyBinds.set(0);
         fastReleases.clear();
+        fastCloses.set(0);
     }
 
     /** Ready, but not at once — like an MCP server that has to be spawned. */
@@ -75,7 +78,7 @@ public final class WarmUpProviders {
     }
 
     /** Ready the moment it is asked — like every in-process provider. */
-    public static final class Fast implements MultiToolProvider {
+    public static final class Fast implements MultiToolProvider, AutoCloseable {
         private volatile boolean bound;
 
         @Override public Set<String> toolNames() { return bound ? Set.of("fast_tool") : Set.of(); }
@@ -89,6 +92,8 @@ public final class WarmUpProviders {
         @Override public void bind(ToolEnvironment env) { bound = true; }
 
         @Override public boolean isAvailable() { return bound; }
+
+        @Override public void close() { fastCloses.incrementAndGet(); }
 
         @Override
         public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {

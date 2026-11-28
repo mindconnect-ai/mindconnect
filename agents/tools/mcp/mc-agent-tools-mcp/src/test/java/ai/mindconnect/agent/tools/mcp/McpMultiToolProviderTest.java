@@ -89,7 +89,7 @@ class McpMultiToolProviderTest {
                 .orElseThrow(), Map.of("query", "from:someone"));
 
         assertThat(gateway.calls).singleElement().satisfies(call -> {
-            assertThat(call.caller()).isEqualTo(new McpCaller(UserId.of("alice"), SCOPE.sessionId()));
+            assertThat(call.caller()).isEqualTo(McpCaller.inSession(UserId.of("alice"), SCOPE.sessionId()));
             assertThat(call.serverId()).isEqualTo(McpServerId.of("gmail"));
             assertThat(call.toolName()).isEqualTo("search_emails");
             assertThat(call.arguments()).containsEntry("query", "from:someone");
@@ -120,6 +120,37 @@ class McpMultiToolProviderTest {
         // failure — a workflow started from the admin has no session either.
         assertThat(answer).startsWith("Error:").contains("agent session");
         assertThat(gateway.calls).isEmpty();
+    }
+
+    @Test
+    void a_tool_made_for_nobody_in_particular_calls_on_the_providers_own_connection_key() {
+        // The bare agent loop has no caller: its tools still reach the server.
+        FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
+        McpMultiToolProvider provider = boundTo(gateway);
+
+        String first = answer(provider.create("gmail_search_emails", AgentTool.of("gmail_search_emails"),
+                Optional.empty()).orElseThrow(), Map.of());
+        answer(provider.create("gmail_search_emails", AgentTool.of("gmail_search_emails"),
+                Optional.empty()).orElseThrow(), Map.of());
+
+        assertThat(first).isEqualTo("called gmail/search_emails");
+        assertThat(gateway.calls).hasSize(2);
+        assertThat(gateway.calls.get(0).caller().userId()).isNull();
+        assertThat(gateway.calls.get(0).caller().connectionKey())
+                .as("one key for the provider's lifetime")
+                .isEqualTo(gateway.calls.get(1).caller().connectionKey());
+    }
+
+    @Test
+    void closing_the_provider_releases_the_connections_of_its_own_key_and_no_session() {
+        FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
+        McpMultiToolProvider provider = boundTo(gateway);
+        answer(provider.create("gmail_search_emails", AgentTool.of("gmail_search_emails"),
+                Optional.empty()).orElseThrow(), Map.of());
+
+        provider.close();
+
+        assertThat(gateway.released).containsExactly(gateway.calls.get(0).caller().connectionKey());
     }
 
     @Test
@@ -212,7 +243,7 @@ class McpMultiToolProviderTest {
 
         boundTo(gateway).releaseSession(SCOPE.sessionId());
 
-        assertThat(gateway.released).containsExactly(SCOPE.sessionId());
+        assertThat(gateway.released).containsExactly(SCOPE.sessionId().value());
     }
 
     @Test
@@ -288,10 +319,10 @@ class McpMultiToolProviderTest {
             return answer != null ? answer : new McpResult(false, List.of("called " + serverId.value() + "/" + toolName));
         }
 
-        final List<SessionId> released = new ArrayList<>();
+        final List<String> released = new ArrayList<>();
 
         @Override public void release(McpCaller caller) {
-            released.add(caller.sessionId());
+            released.add(caller.connectionKey());
         }
     }
 

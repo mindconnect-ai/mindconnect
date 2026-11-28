@@ -75,9 +75,9 @@ public interface McpGateway {
     McpResult call(McpCaller caller, McpServerId server, String toolName, Map<String, Object> arguments);
 
     /**
-     * Releases everything held for this caller's session — connections,
-     * containers. Idempotent, and safe to call for a session that never used
-     * a tool.
+     * Releases everything held for this caller's connection key — connections,
+     * containers. Idempotent, and safe to call for a key that never used a
+     * tool.
      *
      * <p>Reached through {@code ToolRegistry.releaseSession} — today from the
      * tool test bench, whose sessions last one call. A chat has no "session

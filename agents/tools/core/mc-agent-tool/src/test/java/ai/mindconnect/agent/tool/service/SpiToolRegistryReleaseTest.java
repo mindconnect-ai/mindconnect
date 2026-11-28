@@ -43,4 +43,13 @@ class SpiToolRegistryReleaseTest {
 
         assertThat(WarmUpProviders.fastReleases).containsExactly(session);
     }
+
+    @Test
+    void closing_the_registry_closes_the_providers_that_hold_something() {
+        registry = new SpiToolRegistry(EMPTY, getClass().getClassLoader(), new long[0]);
+
+        registry.close();
+
+        assertThat(WarmUpProviders.fastCloses).hasValue(1);
+    }
 }

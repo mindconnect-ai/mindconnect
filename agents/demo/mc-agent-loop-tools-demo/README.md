@@ -61,7 +61,7 @@ try (LlmRuntime llm = openAi();
 
 ## What it pulls in
 
-Seven dependencies in `pom.xml` and a logger; 116 jars at run time. 87 of them come with
+Nine dependencies in `pom.xml` and a logger; 138 jars at run time, 22 of them for the MCP demo. 87 of them come with
 `mc-agent-tools-web` through `mc-agent-tools-document`: Tika with its standard parsers, PDFBox and
 POI, which `web_read` uses to turn pages and documents into text.
 
@@ -72,6 +72,7 @@ mc-agent-loop-tools-demo
 +- mc-agent-tools              -> mc-agent-tool -> mc-agent-tool-api -> mc-agent-domain, mc-schema
 +- mc-agent-tools-web          -> mc-agent-tools-document -> jsoup, tika-core,
 |                                 tika-parsers-standard-package, pdfbox, poi-ooxml, ...
++- mc-agent-tools-mcp, mc-mcp-gateway-local -> mc-mcp-proxy -> the MCP SDK, reactor-core   (McpAgentLoopDemo)
 \- slf4j-simple (runtime)
 ```
 
@@ -99,3 +100,29 @@ every approval is given.
 mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.ToolboxAgentLoopDemo -Dexec.args="the Java team"
 ```
 
+
+## Tools from an MCP server
+
+[`McpAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/tools/McpAgentLoopDemo.java) gives the loop the
+tools of the reference filesystem MCP server, started on this machine through `npx` and working in a fresh
+temporary directory. The demo registers the server with a `LocalMcpGateway`, hands the gateway to the tool
+environment, and the MCP plugin offers the server's tools as `fs_*`. The loop has no session, so the MCP tools
+run on a connection that lasts as long as the tool resolver; closing it ends the connection.
+
+```
+tools: [fs_list_directory, fs_list_allowed_directories, fs_read_media_file, fs_write_file, ...]
+  calls fs_list_directory {path=/private/var/folders/.../mcp-loop-demo1180428075813995024}
+  calls fs_read_text_file {path=/private/var/folders/.../todo.txt}
+  fs_list_directory -> [FILE] todo.txt
+  fs_read_text_file -> water the plants answer the mail
+  calls fs_write_file {path=/private/var/folders/.../done.txt, content=water the plants}
+  fs_write_file -> Successfully wrote to /private/var/folders/.../done.txt
+  ...
+[COMPLETED after 4 round(s)]
+```
+
+Run it (needs `npx`; a paid call to OpenAI, the key from `OPENAI_API_KEY` in the environment or `mc.env`):
+
+```bash
+mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.McpAgentLoopDemo
+```

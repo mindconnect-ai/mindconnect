@@ -25,7 +25,9 @@ import ai.mindconnect.jackson.JsonMapperFactory;
  * is not offered.
  *
  * <p>Closing the resolver closes the registry when it can be closed, as the
- * one {@link #load} makes; give the constructor only a registry it may close.
+ * one {@link #load} makes, and with it what the plugins hold for the
+ * resolver's lifetime, such as the connections of MCP tools; give the
+ * constructor only a registry it may close.
  */
 public final class AgentLoopPluginToolResolver implements ToolResolver, AutoCloseable {
 

@@ -4,7 +4,6 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.mcp.gateway.domain.McpCaller;
 import ai.mindconnect.mcp.gateway.port.out.McpGateway;
 import ai.mindconnect.mcp.gateway.domain.McpResult;
@@ -22,10 +21,11 @@ import java.util.Map;
  * <p>Grown out of the gmail module's adapter; the connection handling that
  * used to sit here now lives behind {@link McpGateway}.
  *
- * <p>Built without demanding a session: the tool catalog resolves a tool
+ * <p>Built without demanding a caller: the tool catalog resolves a tool
  * with no user and no session just to read its description and schema, and
- * a metadata question must not require the means to make a call. The caller
- * identity is assembled when there is actually something to call.
+ * a metadata question must not require the means to make a call. The
+ * provider hands over the {@link McpCaller} the calls go out as, or none when
+ * there is nothing to call through.
  *
  * <p>Every failure comes back as text starting with {@code Error:}. That is
  * the prefix the tool-call worker, the chat's call history and the workflow
@@ -38,7 +38,7 @@ final class McpToolAdapter implements Tool {
     private static final Logger log = LoggerFactory.getLogger(McpToolAdapter.class);
 
     private final McpGateway gateway;
-    private final ToolCallScope scope;
+    private final McpCaller caller;
     private final McpServerId serverId;
     private final String agentToolName;
     private final String subToolName;
@@ -46,14 +46,14 @@ final class McpToolAdapter implements Tool {
     private final Map<String, Object> inputSchema;
 
     McpToolAdapter(McpGateway gateway,
-                   ToolCallScope scope,
+                   McpCaller caller,
                    McpServerId serverId,
                    String agentToolName,
                    String subToolName,
                    String description,
                    Map<String, Object> inputSchema) {
         this.gateway = gateway;
-        this.scope = scope;
+        this.caller = caller;
         this.serverId = serverId;
         this.agentToolName = agentToolName;
         this.subToolName = subToolName;
@@ -72,15 +72,14 @@ final class McpToolAdapter implements Tool {
     }
 
     public String execute(Map<String, Object> arguments) {
-        if (scope == null || scope.sessionId() == null) {
-            // Resolved outside an agent session. The catalog does that and never
-            // calls — but so does a workflow started from the workflow admin or
-            // the REST API, and that one does. Connections are held per session,
-            // so there is nothing to call through.
-            return "Error: " + agentToolName + " needs an agent session — an MCP tool runs in a chat "
-                    + "or in a workflow started from one, not in a run started for nobody in particular.";
+        if (caller == null) {
+            // Resolved for a caller outside any agent session: a workflow started
+            // from the workflow admin or the REST API. Its connections would have
+            // no lifetime anybody ends, so there is nothing to call through.
+            return "Error: " + agentToolName + " needs an agent session — an MCP tool runs in a chat, "
+                    + "in a workflow started from one or in an agent loop, not in a run started for "
+                    + "somebody outside a session.";
         }
-        McpCaller caller = new McpCaller(scope.userId(), scope.sessionId());
         try {
             McpResult result = gateway.call(caller, serverId, subToolName, arguments);
             if (result.isError()) {

@@ -119,7 +119,7 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
         String key = providerKey(server);
         try {
             pooled.add(key);
-            McpConnection connection = sessions.getOrOpen(caller.sessionId().value(), key, endpoint);
+            McpConnection connection = sessions.getOrOpen(caller.connectionKey(), key, endpoint);
             return connection.callTool(toolName, arguments);
         } catch (McpGatewayException e) {
             throw e;
@@ -131,7 +131,7 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
 
     @Override
     public void release(McpCaller caller) {
-        sessions.closeSession(caller.sessionId().value());
+        sessions.closeSession(caller.connectionKey());
     }
 
     /**

@@ -78,7 +78,7 @@ class LocalMcpGatewayForgetTest {
     @Test
     void forgetting_a_server_closes_its_connections_and_only_its() {
         LocalMcpGateway gateway = gateway(new InMemoryRepository().with(GMAIL, true).with(FILES, true));
-        McpCaller caller = new McpCaller(UserId.of("alice"), SessionId.random());
+        McpCaller caller = McpCaller.inSession(UserId.of("alice"), SessionId.random());
 
         gateway.call(caller, GMAIL, "search_emails", Map.of());
         gateway.call(caller, FILES, "read_file", Map.of());
@@ -96,7 +96,7 @@ class LocalMcpGatewayForgetTest {
     @Test
     void a_disabled_or_unknown_server_is_refused_before_anything_starts() {
         LocalMcpGateway gateway = gateway(new InMemoryRepository().with(GMAIL, false));
-        McpCaller caller = new McpCaller(UserId.of("alice"), SessionId.random());
+        McpCaller caller = McpCaller.inSession(UserId.of("alice"), SessionId.random());
 
         assertThatThrownBy(() -> gateway.call(caller, GMAIL, "search_emails", Map.of()))
                 .isInstanceOf(McpGatewayException.class)

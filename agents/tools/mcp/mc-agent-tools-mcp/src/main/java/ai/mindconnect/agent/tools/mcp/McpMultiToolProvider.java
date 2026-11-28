@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -37,8 +38,15 @@ import java.util.concurrent.ConcurrentHashMap;
  * and rebuilds only when that moved. A server registered while the
  * application runs therefore shows up on the next lookup, without a restart
  * and without a container start per keystroke.
+ *
+ * <p><b>How long a connection lives.</b> In a session the gateway keeps a
+ * server's connection for that session, until {@link #releaseSession}. A tool
+ * made for nobody in particular — in a bare agent loop — runs on this
+ * provider's own connection key instead, so its connections live as long as
+ * the provider: until {@link #close}, which the tool registry calls when it
+ * is closed. A caller without a session keeps the refusal it always had.
  */
-public final class McpMultiToolProvider implements MultiToolProvider {
+public final class McpMultiToolProvider implements MultiToolProvider, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(McpMultiToolProvider.class);
 
@@ -58,6 +66,8 @@ public final class McpMultiToolProvider implements MultiToolProvider {
     /** One catalog per namespace: the routed gateway answers for the namespace of the call. */
     private final Map<Namespace, Catalog> catalogs = new ConcurrentHashMap<>();
     private volatile ScopeSupplier scope = ScopeSupplier.local();
+    /** The connection key of the tools made for nobody in particular. */
+    private final String connectionKey = "provider-" + UUID.randomUUID();
 
     @Override
     public Set<String> toolNames() {
@@ -103,7 +113,7 @@ public final class McpMultiToolProvider implements MultiToolProvider {
         }
         return Optional.of(new McpToolAdapter(
                 current,
-                caller.orElse(null),
+                mcpCaller(caller),
                 binding.serverId(),
                 toolName,
                 binding.tool().name(),
@@ -111,12 +121,34 @@ public final class McpMultiToolProvider implements MultiToolProvider {
                 binding.tool().inputSchema()));
     }
 
+    /**
+     * Who the calls of a tool go out as: the session's key for a caller in a
+     * session, this provider's own for no caller at all, nobody — so the tool
+     * refuses — for a caller outside any session.
+     */
+    private McpCaller mcpCaller(Optional<ToolCallScope> caller) {
+        if (caller.isEmpty()) {
+            return new McpCaller(null, connectionKey);
+        }
+        ToolCallScope scope = caller.get();
+        return scope.sessionId() == null ? null : McpCaller.inSession(scope.userId(), scope.sessionId());
+    }
+
+    /** Releases the connections of the tools made for nobody in particular. */
+    @Override
+    public void close() {
+        McpGateway current = gateway;
+        if (current != null) {
+            current.release(new McpCaller(null, connectionKey));
+        }
+    }
+
     /** The gateway's connections for this session, and the containers behind them. */
     @Override
     public void releaseSession(SessionId sessionId) {
         McpGateway current = gateway;
         if (current != null && sessionId != null) {
-            current.release(new McpCaller(null, sessionId));
+            current.release(McpCaller.inSession(null, sessionId));
         }
     }
 
