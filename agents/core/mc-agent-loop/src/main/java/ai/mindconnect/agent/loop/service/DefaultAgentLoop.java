@@ -9,6 +9,7 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
@@ -21,7 +22,6 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.AgentRound;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
-import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.loop.port.out.LlmProvider;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
@@ -88,17 +88,6 @@ public final class DefaultAgentLoop implements AgentLoop {
                 instructions, toolResolver), DEFAULT_MAX_ROUNDS);
     }
 
-    /**
-     * The loop with a tool executor of the caller's choosing, such as a
-     * {@link GatedToolExecutor} that holds calls back for approval; at most
-     * {@value #DEFAULT_MAX_ROUNDS} model rounds a turn.
-     */
-    public static DefaultAgentLoop of(LlmProvider model, String instructions, ToolResolver toolResolver,
-                                      AgentRoundToolExecutor executor) {
-        return new DefaultAgentLoop(new DefaultAgentRound(model, executor, () -> instructions, toolResolver),
-                DEFAULT_MAX_ROUNDS);
-    }
-
     @Override
     public TurnOutcome start(TurnContext turn, TurnMessage userMessage) {
         TurnContext watched = withGuardedListener(turn);
@@ -114,7 +103,10 @@ public final class DefaultAgentLoop implements AgentLoop {
     }
 
     @Override
-    public TurnOutcome resume(TurnContext turn) {
+    public TurnOutcome resume(TurnContext turn, InterruptionAnswer... answer) {
+        for (InterruptionAnswer given : answer) {
+            round.answer(given);
+        }
         TurnContext watched = withGuardedListener(turn);
         return turnToItsEnd(watched, new ArrayList<>(turn.journal().load()));
     }
@@ -251,8 +243,8 @@ public final class DefaultAgentLoop implements AgentLoop {
                 }
                 case TOOLS_ADVANCED -> { }
                 case WAITING_FOR_TOOLS -> {
-                    return TurnOutcome.waitingForTools(
-                            Set.copyOf(outcome.waitingFor()), total, modelRounds);
+                    return TurnOutcome.waitingForTools(Set.copyOf(outcome.waitingFor()),
+                            round.waitingInterruption(requestId), total, modelRounds);
                 }
             }
         }

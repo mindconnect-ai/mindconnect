@@ -2,6 +2,7 @@ package ai.mindconnect.agent.runtime.capabilities.permission;
 
 import java.util.List;
 
+import ai.mindconnect.agent.capabilities.domain.PermissionRule;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 
 /**

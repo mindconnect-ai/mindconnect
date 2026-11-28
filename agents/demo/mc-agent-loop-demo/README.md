@@ -52,7 +52,7 @@ mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass
 
 [`ApprovalAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/ApprovalAgentLoopDemo.java)
 stops a turn for a person: the agent may list files freely, but each deletion waits until someone
-allows it. `GatedToolExecutor` holds those calls back, the turn ends `WAITING_FOR_TOOLS`, the program
+allows it. A `PermissionRule.ask` holds those calls back as interruptions, the turn ends `WAITING_FOR_TOOLS`, the program
 waits for an answer on `System.in` and resumes the same turn with it:
 
 ```
@@ -70,18 +70,16 @@ I successfully deleted `a.tmp`, but the deletion of `b.tmp` was denied, so it re
 ```
 
 ```java
-GatedToolExecutor gate = new GatedToolExecutor(new SynchronousToolExecutor(tools),
-        call -> call.name().equals("delete_file"));
-AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(chat, "openai-mini"),
-        "You work in a directory of your own. Use the tools.", tools, gate);
+AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini"),
+        "You work in a directory of your own. Use the tools.",
+        new PermissionToolResolver(ToolResolver.of(List.of(listFiles(workspace), deleteFile(workspace))),
+                PermissionRule.ask("delete_file")));
 
 TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
 while (outcome.waitsForTools()) {                       // the turn stopped for a person
-    for (ToolCalls.Call call : gate.pending()) {
-        if (allowed(call)) gate.approve(call.callId());
-        else gate.deny(call.callId(), "the user said no");
-    }
-    outcome = loop.resume(turn);                        // the same turn goes on
+    InterruptionAnswer[] answer = outcome.interruption().stream()
+            .map(waiting -> decision(waiting, console)).toArray(InterruptionAnswer[]::new);
+    outcome = loop.resume(turn, answer);                // the same turn goes on
 }
 ```
 
@@ -117,6 +115,16 @@ Reviewed-by-skill: commit-message
 mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.SkillAgentLoopDemo
 ```
 
+[`AskUserAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/AskUserAgentLoopDemo.java) lets the
+agent ask the person: `AskUserTool` holds its call open as an interruption of kind `user_input`, the turn
+ends waiting, the program reads the answer — from the console, or from the first program argument when
+nobody types — and resumes the same turn with it. A question and an approval are listed and answered the
+same way: `outcome.interruption()` and `loop.resume(turn, answer)`.
+
+```bash
+mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.AskUserAgentLoopDemo -Dexec.args=Porto
+```
+
 ## What the user writes today
 
 | Class | What it is | Lines |
@@ -124,6 +132,7 @@ mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass
 | `SimpleAgentLoopDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
 | `ImageQuestionDemo` | a question with an image attached | ~50 without drawing the picture |
 | `ApprovalAgentLoopDemo` | a turn that waits for a person to allow each deletion | ~60 without the two tools |
+| `AskUserAgentLoopDemo` | the agent asks the person a question and the turn goes on with the answer | ~50 |
 | `SkillAgentLoopDemo` | skills from a directory of `SKILL.md` files, loaded when the task needs one | ~45 |
 
 The programs are all the user writes. `Tool` and `ToolResolver` come from `mc-agent-loop-api`,
@@ -152,8 +161,6 @@ client and mapper, and the `LlmRuntime` it is given to closes them at the end of
 
 ## What is in the way
 
-- **A gate takes the tools a second time.** `DefaultAgentLoop.of` takes the tools once, but a
-  `GatedToolExecutor` wraps an executor that needs them too, so the approval demo names them twice.
 - **okhttp brings Kotlin.** The providers run on okhttp, which brings four Kotlin jars.
 - **`mc-common` comes with the gateway.**
 - **Media only inline.** `LlmChatProvider` sends images and documents the user message carries

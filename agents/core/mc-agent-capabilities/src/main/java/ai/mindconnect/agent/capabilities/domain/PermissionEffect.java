@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.runtime.capabilities.permission;
+package ai.mindconnect.agent.capabilities.domain;
 
 /** What a rule says about a tool. */
 public enum PermissionEffect {

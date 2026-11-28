@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 
 /**
@@ -31,6 +32,17 @@ public interface ToolResolver {
         return "";
     }
 
+    /**
+     * Whether this call has to wait for a person to allow it before it runs.
+     * Here because which tools a turn may use without asking is a policy over
+     * the tools it is given, and so travels with them; the executor asks it
+     * before it runs a call and holds the call back as an interruption of
+     * kind {@code tool_approval}.
+     */
+    default boolean needsApproval(ToolCall call) {
+        return false;
+    }
+
     /** A fixed set of tools. */
     static ToolResolver of(List<Tool> tools) {
         List<Tool> fixed = List.copyOf(tools);
@@ -47,7 +59,11 @@ public interface ToolResolver {
         };
     }
 
-    /** Several resolvers as one: every tool of each, by name the first that knows it, and the instructions of all. */
+    /**
+     * Several resolvers as one: every tool of each, by name the first that
+     * knows it — which also decides whether a call of it needs approval — and
+     * the instructions of all.
+     */
     static ToolResolver firstOf(List<ToolResolver> resolver) {
         List<ToolResolver> fixed = List.copyOf(resolver);
         return new ToolResolver() {
@@ -59,6 +75,12 @@ public interface ToolResolver {
             @Override
             public Optional<Tool> resolve(String name) {
                 return fixed.stream().map(each -> each.resolve(name)).flatMap(Optional::stream).findFirst();
+            }
+
+            @Override
+            public boolean needsApproval(ToolCall call) {
+                return fixed.stream().filter(each -> each.resolve(call.toolName()).isPresent()).findFirst()
+                        .map(each -> each.needsApproval(call)).orElse(false);
             }
 
             @Override

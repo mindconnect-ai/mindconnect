@@ -12,10 +12,10 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.management.api.SessionManagement;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
-import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
@@ -37,16 +37,16 @@ class SessionTurnsTest {
 
     @Test
     void an_approval_is_answered_on_the_interruption_of_its_tool_call() {
-        when(turns.runningTurn(SESSION)).thenReturn(Optional.of(waitingFor("i1", "c1")));
+        when(turns.runningTurn(SESSION)).thenReturn(Optional.of(waitingFor("c1")));
 
         assertThat(sessionTurns.answerApproval(SESSION, "c1", true, false)).contains(TURN);
 
-        verify(turns).resume(TURN, List.of(InterruptionAnswer.approve("i1")));
+        verify(turns).resume(TURN, List.of(InterruptionAnswer.approve("c1")));
     }
 
     @Test
     void a_card_nothing_waits_for_is_stale() {
-        when(turns.runningTurn(SESSION)).thenReturn(Optional.of(waitingFor("i1", "c1")));
+        when(turns.runningTurn(SESSION)).thenReturn(Optional.of(waitingFor("c1")));
 
         assertThat(sessionTurns.answerApproval(SESSION, "unknown", true, false)).isEmpty();
 
@@ -61,8 +61,8 @@ class SessionTurnsTest {
         assertThat(sessionTurns.open(SESSION)).isEmpty();
     }
 
-    private static Turn waitingFor(String interruptionId, String callId) {
-        Interruption interruption = new Interruption(interruptionId, TURN, SESSION, Interruption.TOOL_APPROVAL,
+    private static Turn waitingFor(String callId) {
+        Interruption interruption = new Interruption(TURN.value(), SESSION.value(), Interruption.TOOL_APPROVAL,
                 new ToolCall(callId, "bash", Map.of()), Map.of());
         return new Turn(TURN, null, SESSION, null, TurnStatus.INTERRUPTED, List.of(interruption), null, null);
     }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.port.in;
 
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 
@@ -35,12 +36,16 @@ public interface AgentLoop {
     TurnOutcome start(TurnContext turn, TurnMessage userMessage);
 
     /**
-     * Continues a turn that returned waiting. Nothing is appended first and
-     * nothing is handed in: the user's message, everything the turn did, its
-     * rounds and their cost are in the journal, which is why resuming twice
-     * is harmless.
+     * Continues a turn that returned waiting, with the answers to what it
+     * listed in {@link TurnOutcome#interruption()} — an approval, a reply to a
+     * question; none when it waited only for tools to finish. Nothing is
+     * appended first: the user's message, everything the turn did, its rounds
+     * and their cost are in the journal, which is why resuming twice is
+     * harmless.
+     *
+     * @throws IllegalArgumentException for an answer to a call that does not wait
      */
-    TurnOutcome resume(TurnContext turn);
+    TurnOutcome resume(TurnContext turn, InterruptionAnswer... answer);
 
     /**
      * Cancels the turn of {@code requestId} that is underway in this loop;

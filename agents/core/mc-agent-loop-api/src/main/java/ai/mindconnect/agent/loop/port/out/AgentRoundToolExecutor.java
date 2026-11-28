@@ -1,5 +1,9 @@
 package ai.mindconnect.agent.loop.port.out;
 
+import java.util.List;
+
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 
@@ -35,4 +39,23 @@ public interface AgentRoundToolExecutor {
      * stay open in the conversation; the turn that asked for them is over.
      */
     void cancel(String requestId);
+
+    /**
+     * The calls started for {@code requestId} that wait for someone outside —
+     * a tool that asked instead of answering, a call that needs approval
+     * first. They read as running until answered.
+     */
+    default List<Interruption> waitingInterruption(String requestId) {
+        return List.of();
+    }
+
+    /**
+     * The answer to a call that waits: an approval runs it or refuses it, any
+     * other answer is its result.
+     *
+     * @throws IllegalArgumentException when no call waits under the answer's id
+     */
+    default void answer(InterruptionAnswer answer) {
+        throw new IllegalArgumentException("No call " + answer.interruptionId() + " is waiting for an answer");
+    }
 }

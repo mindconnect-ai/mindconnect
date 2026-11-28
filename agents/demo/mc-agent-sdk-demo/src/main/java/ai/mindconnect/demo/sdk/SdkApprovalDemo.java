@@ -9,15 +9,15 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.runtime.adapter.tool.AgentRuntimePluginToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.capabilities.permission.PermissionEffect;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.common.util.McEnv;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;

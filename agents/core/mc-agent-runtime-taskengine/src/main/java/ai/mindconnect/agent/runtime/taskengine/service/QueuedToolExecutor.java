@@ -6,11 +6,12 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
-import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
@@ -119,6 +120,11 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
                 .toList();
         return tasks.stream().filter(task -> task.payload().containsKey(ToolCallWorker.ANSWER)).findFirst()
                 .or(() -> tasks.stream().findFirst());
+    }
+
+    @Override
+    public List<Interruption> waitingInterruption(String requestId) {
+        return decisions.interruptions(turn.id(), session.id());
     }
 
     @Override

@@ -4,6 +4,7 @@ import ai.mindconnect.agent.SessionId;
 
 import java.util.List;
 
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 
 /**

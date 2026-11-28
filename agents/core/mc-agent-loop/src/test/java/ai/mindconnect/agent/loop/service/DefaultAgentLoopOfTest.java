@@ -11,13 +11,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.LlmProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -97,5 +101,49 @@ class DefaultAgentLoopOfTest {
                 .start(TurnContext.of(new InMemoryTurnJournal(), event -> { }), TurnMessage.user("Hi"));
 
         assertThat(rendered).containsExactly("Be brief.\n\nAsk the clock before you answer.");
+    }
+
+    @Test
+    void a_turn_whose_tool_asks_lists_the_question_and_goes_on_with_the_answer() {
+        Tool ask = new Tool() {
+            @Override
+            public ToolDefinition definition() {
+                return new ToolDefinition("ask_user", "Asks the user.", Map.of("type", "object"));
+            }
+
+            @Override
+            public ToolOutput execute(ToolCall call) {
+                return ToolOutput.interrupt(Interruption.USER_INPUT, Map.of("question", "Which city?"));
+            }
+        };
+        LlmProvider model = new LlmProvider() {
+            @Override
+            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+                TurnMessage last = prompt.history().getLast();
+                return last.type() == TurnMessage.Type.TOOL_RESULT
+                        ? LlmAnswer.of(List.of(TurnMessage.assistant("Weather in " + last.text())), new Usage(1, 1))
+                        : LlmAnswer.of(List.of(TurnMessage.toolCalls(List.of(new ToolCall("c1", "ask_user", Map.of())))),
+                                new Usage(1, 1));
+            }
+
+            @Override
+            public void cancel(String requestId) {
+            }
+        };
+        AgentLoop loop = DefaultAgentLoop.of(model, "Ask when unsure.", ToolResolver.of(List.of(ask)));
+        TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), event -> { });
+
+        TurnOutcome waiting = loop.start(turn, TurnMessage.user("Weather?"));
+
+        assertThat(waiting.waitsForTools()).isTrue();
+        assertThat(waiting.interruption()).singleElement().satisfies(question -> {
+            assertThat(question.kind()).isEqualTo(Interruption.USER_INPUT);
+            assertThat(question.details()).containsEntry("question", "Which city?");
+        });
+
+        TurnOutcome answered = loop.resume(turn, InterruptionAnswer.text(waiting.interruption().get(0).id(), "Berlin"));
+
+        assertThat(answered.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
+        assertThat(answered.text()).isEqualTo("Weather in Berlin");
     }
 }

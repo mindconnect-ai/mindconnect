@@ -10,9 +10,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import ai.mindconnect.agent.capabilities.domain.PermissionRule;
+import ai.mindconnect.agent.capabilities.service.PermissionToolResolver;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
-import ai.mindconnect.agent.loop.domain.ToolCalls;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -22,8 +25,6 @@ import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
-import ai.mindconnect.agent.loop.service.GatedToolExecutor;
-import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
@@ -55,33 +56,36 @@ public final class ApprovalAgentLoopDemo {
                         LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
                 .build()) {
 
-            ToolResolver tools = ToolResolver.of(List.of(listFiles(workspace), deleteFile(workspace)));
-            GatedToolExecutor gate = new GatedToolExecutor(new SynchronousToolExecutor(tools),
-                    call -> call.name().equals("delete_file"));
             AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini"),
-                    "You work in a directory of your own. Use the tools.", tools, gate);
+                    "You work in a directory of your own. Use the tools.",
+                    new PermissionToolResolver(ToolResolver.of(List.of(listFiles(workspace), deleteFile(workspace))),
+                            PermissionRule.ask("delete_file")));
 
             BufferedReader console = new BufferedReader(new InputStreamReader(System.in));
             System.out.println("> " + TASK);
             TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), ApprovalAgentLoopDemo::print);
             TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
             while (outcome.waitsForTools()) {
-                for (ToolCalls.Call call : gate.pending()) {
-                    if (allowed(call, console)) gate.approve(call.callId());
-                    else gate.deny(call.callId(), "the user said no");
-                }
-                outcome = loop.resume(turn);
+                InterruptionAnswer[] answer = outcome.interruption().stream()
+                        .map(waiting -> decision(waiting, console)).toArray(InterruptionAnswer[]::new);
+                outcome = loop.resume(turn, answer);
             }
             System.out.println("\n[" + outcome + "]");
         }
     }
 
     /** Waits for a line on {@code System.in}; only {@code y} allows the call, and no more input refuses it. */
-    private static boolean allowed(ToolCalls.Call call, BufferedReader console) throws IOException {
-        System.out.print("Allow " + call.name() + " " + call.arguments() + "? [y/n] ");
+    private static InterruptionAnswer decision(Interruption waiting, BufferedReader console) {
+        System.out.print("Allow " + waiting.call().toolName() + " " + waiting.call().arguments() + "? [y/n] ");
         System.out.flush();
-        String answer = console.readLine();
-        return answer != null && answer.strip().equalsIgnoreCase("y");
+        try {
+            String said = console.readLine();
+            return said != null && said.strip().equalsIgnoreCase("y")
+                    ? InterruptionAnswer.approve(waiting.id())
+                    : InterruptionAnswer.reject(waiting.id(), "the user said no");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static Tool listFiles(Path workspace) {

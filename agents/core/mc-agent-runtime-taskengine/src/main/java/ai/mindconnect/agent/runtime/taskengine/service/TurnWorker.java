@@ -5,13 +5,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
-import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
@@ -186,7 +187,8 @@ final class TurnWorker implements TaskWorker {
                 continue;       // answered twice, or never asked: nothing waits under this id
             }
             if (Interruption.TOOL_APPROVAL.equals(interruption.kind())) {
-                QueuedToolExecutor.startTool(ctx, interruption.turnId(), interruption.sessionId(), interruption.call(),
+                QueuedToolExecutor.startTool(ctx, TurnId.of(interruption.turnId()), SessionId.of(interruption.sessionId()),
+                        interruption.call(),
                         Optional.of(new InterruptionAnswer(interruptionId, answer)));
             } else {
                 decisions.resultFromAnswer(interruptionId,

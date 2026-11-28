@@ -7,6 +7,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
+import ai.mindconnect.agent.capabilities.domain.PermissionRule;
 import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
 import ai.mindconnect.agent.jackson.IdJsonPlugin;
 import ai.mindconnect.agent.jackson.LlmJsonPlugin;
@@ -22,9 +24,7 @@ import ai.mindconnect.agent.runtime.capabilities.memory.InMemorySummaryStore;
 import ai.mindconnect.agent.runtime.capabilities.memory.MemoryPlugin;
 import ai.mindconnect.agent.runtime.capabilities.permission.ApprovalMemory;
 import ai.mindconnect.agent.runtime.capabilities.permission.InMemoryApprovalMemory;
-import ai.mindconnect.agent.runtime.capabilities.permission.PermissionEffect;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
-import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRule;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
 import ai.mindconnect.agent.runtime.capabilities.prompt.PromptPlugin;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;

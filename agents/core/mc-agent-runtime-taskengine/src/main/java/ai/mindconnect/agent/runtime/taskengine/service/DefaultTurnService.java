@@ -6,10 +6,10 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
-import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
@@ -126,7 +126,7 @@ public final class DefaultTurnService implements TurnService {
         for (int i = 0; i < answers.size(); i++) {
             // To the task of the turn that asked — a sub-agent's when the
             // call is one of its; the turns above it are woken as it ends.
-            queue.notify(answered.get(i).turnId().value(), TurnWorker.interruptionAnswer(answers.get(i)));
+            queue.notify(answered.get(i).turnId(), TurnWorker.interruptionAnswer(answers.get(i)));
         }
         // Told here: what was answered runs now, and no worker of the turn is awake to say so.
         if (!answered.isEmpty()) {

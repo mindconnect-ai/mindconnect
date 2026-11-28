@@ -8,12 +8,12 @@ import java.util.Optional;
 import java.util.Set;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinitionConverter;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
@@ -233,6 +233,6 @@ final class TurnTaskMapper {
                 json.get("incompleteReason") == null ? null
                         : TurnOutcome.IncompleteReason.valueOf((String) json.get("incompleteReason")),
                 new Usage(((Number) json.get("inputTokens")).longValue(), ((Number) json.get("outputTokens")).longValue()),
-                ((Number) json.get("rounds")).intValue(), Set.of(), (String) json.get("text"));
+                ((Number) json.get("rounds")).intValue(), Set.of(), List.of(), (String) json.get("text"));
     }
 }

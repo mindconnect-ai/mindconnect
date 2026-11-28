@@ -1,7 +1,9 @@
 package ai.mindconnect.agentrest.controller;
 
-import ai.mindconnect.agentrest.dto.WorkingMemoryResponse;
-import ai.mindconnect.agent.runtime.capabilities.memory.MemoryInspection;
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.management.api.AgentManagement;
 import ai.mindconnect.agent.management.api.ManagedAgent;
 import ai.mindconnect.agent.management.api.ManagedSession;
@@ -9,27 +11,25 @@ import ai.mindconnect.agent.management.api.SessionDirectories;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.runtime.capabilities.memory.MemoryInspection;
 import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
-import ai.mindconnect.agentrest.dto.SessionMessageResponse;
-import ai.mindconnect.agentrest.dto.SessionResponse;
-import ai.mindconnect.agentrest.dto.ToolApproval;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.agentrest.auth.SessionAccess;
-import ai.mindconnect.agentrest.dto.CreateAgentRequest;
-import ai.mindconnect.agentrest.dto.StartSessionRequest;
 import ai.mindconnect.agentrest.dto.AttachedFrame;
-import ai.mindconnect.agentrest.dto.UserEventFrame;
+import ai.mindconnect.agentrest.dto.CreateAgentRequest;
 import ai.mindconnect.agentrest.dto.IncompleteFrame;
-import ai.mindconnect.agentrest.stream.TurnFrame;
+import ai.mindconnect.agentrest.dto.SessionMessageResponse;
+import ai.mindconnect.agentrest.dto.SessionResponse;
+import ai.mindconnect.agentrest.dto.StartSessionRequest;
+import ai.mindconnect.agentrest.dto.ToolApproval;
 import ai.mindconnect.agentrest.dto.UpdateToolsRequest;
-import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agentrest.dto.UserEventFrame;
+import ai.mindconnect.agentrest.dto.WorkingMemoryResponse;
+import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.filestore.FileId;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -695,7 +695,7 @@ public class AgentApiController {
         return sessionTurns.open(sessionId).stream()
                 .filter(open -> Interruption.TOOL_APPROVAL.equals(open.kind()) && open.call() != null)
                 .map(open -> new ToolApproval(open.id(), open.call().callId(), open.call().toolName(),
-                        callJson(open), open.sessionId(), sessionId, null, null))
+                        callJson(open), SessionId.of(open.sessionId()), sessionId, null, null))
                 .toList();
     }
 

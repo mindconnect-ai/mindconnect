@@ -3,10 +3,10 @@ package ai.mindconnect.agent.runtime.service;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import java.util.List;
 
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
 import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
@@ -84,7 +84,7 @@ public final class SessionEventTranslator {
             if (Interruption.TOOL_APPROVAL.equals(asked.kind()) && forCall) {
                 publish(new TurnInterruptionEvent.ApprovalRequested(asked.id(),
                         asked.call().callId(), asked.call().toolName(), asked.call().arguments(),
-                        asked.sessionId().value()));
+                        asked.sessionId()));
             } else {
                 publish(new TurnInterruptionEvent.InputRequested(asked.id(), asked.kind(),
                         forCall ? asked.call().callId() : null, forCall ? asked.call().toolName() : null,

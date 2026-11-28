@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -88,19 +89,18 @@ class SynchronousToolExecutorTest {
         executor.execute("r1", "s1", call("c1", "ask", Map.of("question", "Which year?")));
 
         assertThat(executor.result("s1", "c1")).isInstanceOf(ToolResult.Running.class);
-        assertThat(executor.waitingInterruption()).containsExactly(new Interruption(
-                new ToolCall("c1", "ask", Map.of("question", "Which year?")), "user_input",
-                Map.of("question", "Which year?")));
+        assertThat(executor.waitingInterruption("r1")).containsExactly(new Interruption("r1", "s1", "user_input",
+                new ToolCall("c1", "ask", Map.of("question", "Which year?")), Map.of("question", "Which year?")));
 
-        executor.answer("c1", "2026");
+        executor.answer(InterruptionAnswer.text("c1", "2026"));
 
-        assertThat(executor.waitingInterruption()).isEmpty();
+        assertThat(executor.waitingInterruption("r1")).isEmpty();
         assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("2026"));
     }
 
     @Test
     void answering_a_call_that_does_not_wait_is_refused() {
-        assertThatThrownBy(() -> executor.answer("c9", "yes")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> executor.answer(InterruptionAnswer.text("c9", "yes"))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

@@ -2,6 +2,8 @@ package ai.mindconnect.agent.loop.port.in;
 
 import java.util.List;
 
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -44,4 +46,19 @@ public interface AgentRound {
      * one's.
      */
     void cancel(String requestId);
+
+    /** The calls of the turn that wait for someone outside; none when every open call waits for a tool. */
+    default List<Interruption> waitingInterruption(String requestId) {
+        return List.of();
+    }
+
+    /**
+     * Hands the answer to the call that waits for it, so the next round finds
+     * its result.
+     *
+     * @throws IllegalArgumentException when no call waits under the answer's id
+     */
+    default void answer(InterruptionAnswer answer) {
+        throw new IllegalArgumentException("No call " + answer.interruptionId() + " is waiting for an answer");
+    }
 }

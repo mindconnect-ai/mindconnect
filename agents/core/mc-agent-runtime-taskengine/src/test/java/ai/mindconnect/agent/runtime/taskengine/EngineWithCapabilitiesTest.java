@@ -10,9 +10,13 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
+import ai.mindconnect.agent.capabilities.domain.PermissionRule;
 import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
 import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.domain.AgentTask;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -25,8 +29,6 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.EventType;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
-import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
@@ -52,9 +54,7 @@ import ai.mindconnect.agent.runtime.capabilities.guard.InputGuardPlugin;
 import ai.mindconnect.agent.runtime.capabilities.guard.OutputGuard;
 import ai.mindconnect.agent.runtime.capabilities.guard.OutputGuardPlugin;
 import ai.mindconnect.agent.runtime.capabilities.permission.InMemoryApprovalMemory;
-import ai.mindconnect.agent.runtime.capabilities.permission.PermissionEffect;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
-import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRule;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
 import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
@@ -245,7 +245,7 @@ class EngineWithCapabilitiesTest {
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Capital of France?"));
         Turn interrupted = awaitRest(turnId);
-        TurnId subAgent = interrupted.interruptions().get(0).turnId();
+        TurnId subAgent = TurnId.of(interrupted.interruptions().get(0).turnId());
 
         assertThat(interrupted.parent()).isNull();
         assertThat(turns.find(subAgent)).map(Turn::parent).contains(turnId);
@@ -464,7 +464,7 @@ class EngineWithCapabilitiesTest {
         Turn interrupted = awaitRest(turnId);
         assertThat(interrupted.status()).isEqualTo(TurnStatus.INTERRUPTED);
         Interruption interruption = interrupted.interruptions().get(0);
-        assertThat(interruption.turnId()).isNotEqualTo(turnId);
+        assertThat(interruption.turnId()).isNotEqualTo(turnId.value());
 
         turns.resume(turnId, List.of(InterruptionAnswer.approve(interruption.id())));
         Turn ended = awaitRest(turnId);

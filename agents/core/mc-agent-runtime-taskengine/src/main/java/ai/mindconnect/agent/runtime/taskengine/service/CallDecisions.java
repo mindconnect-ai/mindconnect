@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 
 /**
@@ -99,7 +99,7 @@ final class CallDecisions {
                                              SessionId sessionId) {
         ToolCall call = new ToolCall(callId, (String) decision.get("toolName"),
                 (Map<String, Object>) decision.get("arguments"));
-        return new Interruption(callId, turnId, sessionId, (String) decision.get("interruptionKind"), call,
+        return new Interruption(turnId.value(), sessionId.value(), (String) decision.get("interruptionKind"), call,
                 (Map<String, Object>) decision.get("details"));
     }
 }

@@ -3,10 +3,13 @@ package ai.mindconnect.agent.runtime.capabilities.permission;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
+import ai.mindconnect.agent.capabilities.domain.PermissionRule;
+import ai.mindconnect.agent.capabilities.service.AskUserTool;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
-import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
@@ -53,7 +56,8 @@ public final class PermissionPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(new AskUserTool()))));
+        registry.contribute(SessionToolResolver.class,
+                SessionToolResolver.of(ToolResolver.of(List.of(new AskUserTool()))));
 
         registry.after(RuntimeHook.TOOL_OFFER, (context, tools) -> tools.stream()
                 .filter(tool -> effect(registry, tool.name(), context) != PermissionEffect.DENY)
@@ -91,12 +95,9 @@ public final class PermissionPlugin implements Plugin {
     }
 
     private PermissionEffect effect(PluginRegistry registry, String toolName, AgentContext context) {
-        PermissionEffect ruled = registry.all(PermissionRuleSource.class).stream()
+        PermissionEffect ruled = PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(context.session()).stream())
-                .filter(rule -> rule.covers(toolName))
-                .map(PermissionRule::effect)
-                .findFirst()
-                .orElse(unruled);
+                .toList(), toolName, unruled);
         boolean agentAsks = context.agent().binding(toolName)
                 .map(binding -> Boolean.TRUE.equals(binding.metadata().get(NEEDS_APPROVAL)))
                 .orElse(false);

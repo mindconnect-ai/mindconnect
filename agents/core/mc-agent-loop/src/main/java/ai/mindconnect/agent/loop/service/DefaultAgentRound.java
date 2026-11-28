@@ -6,6 +6,8 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
@@ -73,6 +75,16 @@ public final class DefaultAgentRound implements AgentRound {
     public void cancel(String requestId) {
         llm.cancel(requestId);
         agentRoundToolExecutor.cancel(requestId);
+    }
+
+    @Override
+    public List<Interruption> waitingInterruption(String requestId) {
+        return agentRoundToolExecutor.waitingInterruption(requestId);
+    }
+
+    @Override
+    public void answer(InterruptionAnswer answer) {
+        agentRoundToolExecutor.answer(answer);
     }
 
     private RoundOutcome askModel(String requestId, String sessionId, List<TurnMessage> history,

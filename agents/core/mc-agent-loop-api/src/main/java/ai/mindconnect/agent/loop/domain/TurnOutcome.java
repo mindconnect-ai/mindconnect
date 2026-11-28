@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -13,31 +14,41 @@ import java.util.Set;
  *
  * @param rounds     how many model rounds were turned; log and task-manager food
  * @param waitingFor the callIds being waited for — only for {@link Status#WAITING_FOR_TOOLS}
+ * @param interruption of those, the ones that wait for someone outside — a
+ *                   question, an approval — to be answered when the turn is
+ *                   resumed; the others wait for a tool to finish
  * @param text       the final answer as persisted (reviewers applied) — only
  *                   for {@link Status#COMPLETED}, empty otherwise
  */
 public record TurnOutcome(Status status, IncompleteReason incompleteReason,
-                          Usage usage, int rounds, Set<String> waitingFor, String text) {
+                          Usage usage, int rounds, Set<String> waitingFor, List<Interruption> interruption,
+                          String text) {
+
+    public TurnOutcome {
+        waitingFor = Set.copyOf(waitingFor);
+        interruption = List.copyOf(interruption);
+    }
 
     public enum Status { COMPLETED, INCOMPLETE, CANCELLED, WAITING_FOR_TOOLS }
 
     public enum IncompleteReason { MAX_ROUNDS, MAX_OUTPUT_TOKENS }
 
     public static TurnOutcome completed(Usage usage, int rounds, String text) {
-        return new TurnOutcome(Status.COMPLETED, null, usage, rounds, Set.of(), text);
+        return new TurnOutcome(Status.COMPLETED, null, usage, rounds, Set.of(), List.of(), text);
     }
 
     public static TurnOutcome incomplete(IncompleteReason reason, Usage usage, int rounds) {
-        return new TurnOutcome(Status.INCOMPLETE, reason, usage, rounds, Set.of(), "");
+        return new TurnOutcome(Status.INCOMPLETE, reason, usage, rounds, Set.of(), List.of(), "");
     }
 
     public static TurnOutcome cancelled(Usage usage, int rounds) {
-        return new TurnOutcome(Status.CANCELLED, null, usage, rounds, Set.of(), "");
+        return new TurnOutcome(Status.CANCELLED, null, usage, rounds, Set.of(), List.of(), "");
     }
 
     /** Not the end — the turn resumes when these calls are done. */
-    public static TurnOutcome waitingForTools(Set<String> callIds, Usage usage, int rounds) {
-        return new TurnOutcome(Status.WAITING_FOR_TOOLS, null, usage, rounds, Set.copyOf(callIds), "");
+    public static TurnOutcome waitingForTools(Set<String> callIds, List<Interruption> interruption, Usage usage,
+                                              int rounds) {
+        return new TurnOutcome(Status.WAITING_FOR_TOOLS, null, usage, rounds, callIds, interruption, "");
     }
 
     public boolean waitsForTools() {
