@@ -1,14 +1,12 @@
 package ai.mindconnect.agent.tools.web;
 
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
-
 /**
- * What {@code web_read} answers with for a page: the URL, for an HTML page its title and its
- * body as Markdown, cut down to size — by relevance when a query is given, by position
- * otherwise. The query path has the smaller budget on purpose: selected passages carry far
- * more answer per character than a prefix does, and a head-truncated page drops whatever sits
- * in its last third — often exactly the figure the caller asked for.
+ * What {@code web_read} answers with for a page, whatever its type: the URL and the page's
+ * Markdown, cut down to size — by relevance when a query is given, by position otherwise. The
+ * query path has the smaller budget on purpose: selected passages carry far more answer per
+ * character than a prefix does, and a head-truncated page drops whatever sits in its last third
+ * — often exactly the figure the caller asked for. A link list a reader appended (after
+ * {@link HtmlLinkExtractor#HEADING}) is kept out of the cut and shown only when asked for.
  */
 public final class WebPageText {
 
@@ -17,23 +15,12 @@ public final class WebPageText {
     private WebPageText() {
     }
 
-    /**
-     * An HTML page. Inline {@code [text](url)} links in the body already give the agent
-     * everything it needs to drill into specifics, so a trailing block of raw URLs
-     * ({@link HtmlLinkExtractor}) is added only with {@code createLinkList} — for a caller that
-     * needs a verbatim list, to cite or to follow links mechanically.
-     */
-    public static String ofHtml(String url, String html, boolean createLinkList, String query) {
-        Document doc = Jsoup.parse(html, url);
-        String head = "URL: " + url + "\nTitle: " + doc.title() + "\n\n" + reduce(HtmlToMarkdown.convert(doc), query);
-        if (!createLinkList) return head;
-        String linkBlock = HtmlLinkExtractor.extract(doc);
-        return linkBlock.isEmpty() ? head : head + linkBlock;
-    }
-
-    /** A page that is not HTML, already turned into text. */
-    public static String ofText(String url, String text, String query) {
-        return "URL: " + url + "\n\n" + reduce(text, query);
+    /** The answer for the page at {@code url} that a reader turned into {@code markdown}. */
+    public static String of(String url, String markdown, boolean createLinkList, String query) {
+        int links = markdown.indexOf(HtmlLinkExtractor.HEADING);
+        String body = links < 0 ? markdown : markdown.substring(0, links);
+        String answer = "URL: " + url + "\n\n" + reduce(body, query);
+        return createLinkList && links >= 0 ? answer + markdown.substring(links) : answer;
     }
 
     public static String truncate(String text) {

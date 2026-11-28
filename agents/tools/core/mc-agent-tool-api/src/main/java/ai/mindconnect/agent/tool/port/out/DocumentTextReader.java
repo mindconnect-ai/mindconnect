@@ -5,17 +5,28 @@ import java.io.InputStream;
 import java.util.Optional;
 
 /**
- * Turns a document — a PDF, a Word file, a spreadsheet — into text, for a tool that fetched one
- * and does not parse such formats itself, as {@code web_read} does with everything that is not
- * HTML. A tool asks its {@link ToolEnvironment} for one and, where the host put none there, the
- * {@link java.util.ServiceLoader}: the module that reads documents registers its reader, so the
- * tool reads documents exactly where that module is on the classpath and never depends on it.
+ * Turns content fetched from somewhere — an HTML page, a PDF, a Word file — into Markdown, for a
+ * tool that fetched it, as {@code web_read} does with every page it reads. A reader says which
+ * content types it {@linkplain #reads serves}; whoever holds several asks the first that serves
+ * the type. Shortening the text to what a caller asked for is the caller's business, not the
+ * reader's, so it applies to every type alike.
+ *
+ * <p>A tool takes readers from its {@link ToolEnvironment} and from the
+ * {@link java.util.ServiceLoader}: a module that reads documents registers its reader, so the
+ * tool reads those documents exactly where that module is on the classpath and never depends
+ * on it.
  */
 public interface DocumentTextReader {
 
     /**
-     * The text of the document {@code body}, which came from {@code url} as {@code contentType};
-     * empty when this reader cannot read documents of that type.
+     * Whether this reader turns content of {@code contentType} into text — a media type as an HTTP
+     * response names it, parameters such as {@code charset} included; empty when none was named.
+     */
+    boolean reads(String contentType);
+
+    /**
+     * The content {@code body}, which came from {@code url} as {@code contentType}, as Markdown;
+     * empty when it turns out unreadable after all.
      */
     Optional<String> read(String url, String contentType, InputStream body) throws IOException;
 }

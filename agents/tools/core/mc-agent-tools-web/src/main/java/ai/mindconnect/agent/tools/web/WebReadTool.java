@@ -11,15 +11,11 @@ import okhttp3.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.Map;
-import java.util.Optional;
 
 /**
- * Reads one URL as text. HTML and other text it reads itself; a document — a PDF, a Word file —
- * it hands to the {@link DocumentTextReader} it was given, and says what is missing when there
- * is none.
+ * Reads one URL as text: the body goes to the {@link DocumentTextReader} it was given — HTML and
+ * text always, documents where a module reads them — and what comes back is cut to the query.
  */
 public class WebReadTool implements Tool {
 
@@ -27,12 +23,12 @@ public class WebReadTool implements Tool {
     private static final int TIMEOUT_MS = 15_000;
 
     private final OkHttpClient httpClient;
-    private final Optional<DocumentTextReader> documents;
+    private final DocumentTextReader reader;
 
-    /** @param documents reads documents that are neither HTML nor text; empty where no module does */
-    public WebReadTool(OkHttpClient httpClient, Optional<DocumentTextReader> documents) {
+    /** @param reader turns what a URL answers with into Markdown; see {@link ChainedDocumentTextReader} */
+    public WebReadTool(OkHttpClient httpClient, DocumentTextReader reader) {
         this.httpClient = httpClient;
-        this.documents = documents;
+        this.reader = reader;
     }
 
     @Override
@@ -105,18 +101,16 @@ public class WebReadTool implements Tool {
                     return httpError(response.code(), url);
                 }
                 String contentType = response.header("Content-Type", "");
-                if (contentType != null && contentType.contains("text/html")) {
-                    // HTML path: let OkHttp decode bytes → String using the
-                    // charset declared in Content-Type, then hand it to Jsoup
-                    // (which wants a String for relative-link resolution).
-                    return WebPageText.ofHtml(url, response.body().string(), createLinkList, query);
+                if (!reader.reads(contentType)) {
+                    return "Error: " + url + " is " + contentType + ", which no installed reader turns into text; "
+                            + "documents such as PDF and Word need mc-agent-tools-document. Use a different source.";
                 }
-                if (contentType != null && contentType.startsWith("text/")) {
-                    return WebPageText.ofText(url, response.body().string(), query);
-                }
-                // A document (PDF, DOCX, …): the raw byte stream goes to the reader, so the
-                // document is actually extracted rather than mojibake-decoded as text.
-                return document(url, contentType, response.body().byteStream(), query);
+                // The raw byte stream goes to the reader, so a document is actually extracted
+                // rather than mojibake-decoded as text.
+                return reader.read(url, contentType, response.body().byteStream())
+                        .map(markdown -> WebPageText.of(url, markdown, createLinkList, query))
+                        .orElse("Error: " + url + " (" + contentType + ") could not be read as text. "
+                                + "Use a different source.");
             }
         } catch (Exception e) {
             log.warn("WebReadTool failed for {}: {}", url, e.getMessage());
@@ -124,27 +118,6 @@ public class WebReadTool implements Tool {
                     + "\nThe fetch itself failed — the URL was not read. Retrying the identical "
                     + "request will fail the same way. Use a different source.";
         }
-    }
-
-    private String document(String url, String contentType, InputStream body, String query) throws IOException {
-        if (documents.isEmpty()) {
-            return "Error: " + url + " is " + kindOf(contentType) + "; reading it needs mc-agent-tools-document, "
-                    + "which this installation does not have. Use a source that is an HTML page.";
-        }
-        Optional<String> text = documents.get().read(url, contentType, body);
-        return text.map(read -> WebPageText.ofText(url, read, query))
-                .orElse("Error: " + url + " is " + kindOf(contentType) + ", which cannot be read as text. "
-                        + "Use a different source.");
-    }
-
-    /** "a PDF document", "a Word document" — or the content type as it came. */
-    private static String kindOf(String contentType) {
-        String type = contentType == null || contentType.isBlank() ? "" : contentType.toLowerCase();
-        if (type.contains("pdf")) return "a PDF document";
-        if (type.contains("word") || type.contains("msword")) return "a Word document";
-        if (type.contains("spreadsheet") || type.contains("excel")) return "a spreadsheet";
-        if (type.contains("presentation") || type.contains("powerpoint")) return "a presentation";
-        return type.isEmpty() ? "a document of unknown type" : "a document of type " + type;
     }
 
     /**

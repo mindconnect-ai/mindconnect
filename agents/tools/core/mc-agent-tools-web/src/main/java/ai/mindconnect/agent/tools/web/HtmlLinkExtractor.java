@@ -32,6 +32,8 @@ import java.util.Map;
 public final class HtmlLinkExtractor {
 
     public static final int MAX_LINKS = 50;
+    /** The heading the link block starts with, which is where a reader of the text finds it. */
+    public static final String HEADING = "\n\n## Links found on this page\n";
     private static final int MAX_TEXT_CHARS = 120;
 
     private HtmlLinkExtractor() {}
@@ -72,7 +74,7 @@ public final class HtmlLinkExtractor {
         if (linkLines.isEmpty()) return "";
 
         StringBuilder sb = new StringBuilder();
-        sb.append("\n\n## Links found on this page\n");
+        sb.append(HEADING);
         sb.append("(Verbatim `<a href>` values from the page body. Use these directly when citing links — do not modify them.)\n");
         for (String line : linkLines.values()) {
             sb.append(line).append('\n');

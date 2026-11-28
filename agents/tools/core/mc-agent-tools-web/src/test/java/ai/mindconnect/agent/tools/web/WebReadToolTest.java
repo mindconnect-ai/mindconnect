@@ -1,9 +1,11 @@
 package ai.mindconnect.agent.tools.web;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -16,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** web_read reads HTML and text itself and hands documents to a reader — or says that none is there. */
+/** web_read hands every body to its reader chain — jsoup last — and cuts what comes back to the query. */
 class WebReadToolTest {
 
     private HttpServer server;
@@ -52,47 +54,80 @@ class WebReadToolTest {
         return "http://127.0.0.1:" + server.getAddress().getPort() + path;
     }
 
-    private static String read(WebReadTool tool, String url) {
-        return tool.execute(Map.of("url", url));
+    /** web_read with {@code before} ahead of the HTML reader, as the factory builds it. */
+    private static WebReadTool tool(DocumentTextReader... before) {
+        List<DocumentTextReader> chain = new java.util.ArrayList<>(List.of(before));
+        chain.add(new HtmlTextReader());
+        return new WebReadTool(new OkHttpClient(), new ChainedDocumentTextReader(chain));
+    }
+
+    /** A reader that claims one type and answers with {@code text}. */
+    private static DocumentTextReader claiming(String type, String text) {
+        return new DocumentTextReader() {
+            @Override public boolean reads(String contentType) {
+                return HtmlTextReader.mediaType(contentType).equals(type);
+            }
+
+            @Override public Optional<String> read(String url, String contentType, InputStream body) {
+                return Optional.of(text);
+            }
+        };
     }
 
     @Test
-    void an_html_page_is_read_as_markdown_without_a_document_reader() {
-        String text = read(new WebReadTool(new OkHttpClient(), Optional.empty()), url("/page.html"));
+    void an_html_page_is_read_as_markdown_without_any_other_reader() {
+        String text = tool().execute(Map.of("url", url("/page.html")));
 
-        assertThat(text).contains("Title: Prices").contains("# Plans").contains("[CHF 249](" + url("/pro") + ")");
+        assertThat(text).contains("# Prices").contains("# Plans").contains("[CHF 249](" + url("/pro") + ")")
+                .doesNotContain("Links found on this page");
     }
 
     @Test
-    void plain_text_is_read_without_a_document_reader() {
-        String text = read(new WebReadTool(new OkHttpClient(), Optional.empty()), url("/notes.txt"));
+    void the_link_list_is_shown_only_when_asked_for() {
+        String text = tool().execute(Map.of("url", url("/page.html"), "createLinkList", true));
 
-        assertThat(text).contains("Plain notes, read as they are.");
+        assertThat(text).contains("## Links found on this page").contains("- [CHF 249](" + url("/pro") + ")");
     }
 
     @Test
-    void a_document_without_a_reader_says_what_is_missing() {
-        String text = read(new WebReadTool(new OkHttpClient(), Optional.empty()), url("/report.pdf"));
-
-        assertThat(text).startsWith("Error:").contains("a PDF document").contains("mc-agent-tools-document");
+    void plain_text_is_read_without_any_other_reader() {
+        assertThat(tool().execute(Map.of("url", url("/notes.txt")))).contains("Plain notes, read as they are.");
     }
 
     @Test
-    void a_document_goes_to_the_reader_and_what_it_reads_is_the_answer() {
-        DocumentTextReader reader = (url, contentType, body) ->
-                Optional.of("read " + contentType + " of " + body.readAllBytes().length + " bytes");
+    void a_type_nobody_reads_says_what_is_missing() {
+        String text = tool().execute(Map.of("url", url("/report.pdf")));
 
-        String text = read(new WebReadTool(new OkHttpClient(), Optional.of(reader)), url("/report.pdf"));
-
-        assertThat(text).contains("URL: " + url("/report.pdf")).contains("read application/pdf of 19 bytes");
+        assertThat(text).startsWith("Error:").contains("application/pdf").contains("mc-agent-tools-document");
     }
 
     @Test
-    void a_document_the_reader_cannot_read_is_said_so() {
-        DocumentTextReader reader = (url, contentType, body) -> Optional.empty();
+    void a_pdf_goes_to_the_reader_that_claims_it_and_html_stays_with_jsoup() {
+        WebReadTool tool = tool(claiming("application/pdf", "The quarterly report."));
 
-        String text = read(new WebReadTool(new OkHttpClient(), Optional.of(reader)), url("/report.pdf"));
+        assertThat(tool.execute(Map.of("url", url("/report.pdf")))).contains("The quarterly report.");
+        assertThat(tool.execute(Map.of("url", url("/page.html")))).contains("# Plans");
+    }
 
-        assertThat(text).startsWith("Error:").contains("cannot be read as text");
+    @Test
+    void a_reader_that_claims_html_reads_html_in_jsoups_place() {
+        WebReadTool tool = tool(claiming("text/html", "Read by another reader."));
+
+        assertThat(tool.execute(Map.of("url", url("/page.html")))).contains("Read by another reader.")
+                .doesNotContain("# Plans");
+    }
+
+    @Test
+    void the_cut_to_the_query_applies_to_a_pdf_too() {
+        StringBuilder long_ = new StringBuilder();
+        for (int i = 0; i < 400; i++) {
+            long_.append("Paragraph ").append(i).append(" talks about the weather and the harbour.\n\n");
+        }
+        long_.append("The licence fee is CHF 249 per seat and year.\n\n");
+        WebReadTool tool = tool(claiming("application/pdf", long_.toString()));
+
+        String text = tool.execute(Map.of("url", url("/report.pdf"), "query", "licence fee per seat"));
+
+        assertThat(text).contains("CHF 249 per seat").hasSizeLessThan(long_.length());
     }
 }

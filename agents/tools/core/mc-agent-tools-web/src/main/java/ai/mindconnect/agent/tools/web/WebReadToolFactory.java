@@ -8,6 +8,8 @@ import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import okhttp3.OkHttpClient;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.ServiceLoader;
 
@@ -22,20 +24,26 @@ public final class WebReadToolFactory implements ToolFactory {
      */
     private final OkHttpClient httpClient = WebToolsHttpClient.get();
 
+    /** Turns what a URL answers with into Markdown; HTML and text only until {@link #bind}. */
+    private DocumentTextReader reader = new HtmlTextReader();
+
     @Override public String name() { return "web_read"; }
 
     @Override public String group() { return "web"; }
 
-    /** Reads what is neither HTML nor text; empty where no module that reads documents is installed. */
-    private Optional<DocumentTextReader> documents = Optional.empty();
-
-    /** The host's document reader, else the one registered on the classpath (with mc-agent-tools-document). */
+    /**
+     * The chain {@code web_read} reads with: the host's reader, the readers registered on the classpath
+     * (with mc-agent-tools-document, Tika's for documents), and jsoup's for HTML and text last.
+     */
     @Override public void bind(ToolEnvironment env) {
-        documents = env.get(DocumentTextReader.class)
-                .or(() -> ServiceLoader.load(DocumentTextReader.class).findFirst());
+        List<DocumentTextReader> chain = new ArrayList<>();
+        env.get(DocumentTextReader.class).ifPresent(chain::add);
+        ServiceLoader.load(DocumentTextReader.class).forEach(chain::add);
+        chain.add(new HtmlTextReader());
+        reader = new ChainedDocumentTextReader(chain);
     }
 
     @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
-        return new WebReadTool(httpClient, documents);
+        return new WebReadTool(httpClient, reader);
     }
 }

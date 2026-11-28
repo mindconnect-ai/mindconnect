@@ -54,6 +54,20 @@ class TikaDocumentTextReaderTest {
     }
 
     @Test
+    void it_claims_documents_and_never_html_or_plain_text() {
+        TikaDocumentTextReader reader = new TikaDocumentTextReader();
+
+        assertThat(reader.reads("application/pdf")).isTrue();
+        assertThat(reader.reads("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).isTrue();
+        assertThat(reader.reads("application/vnd.oasis.opendocument.text")).isTrue();
+        assertThat(reader.reads("application/msword; charset=binary")).isTrue();
+        assertThat(reader.reads("application/octet-stream")).as("told from the bytes").isTrue();
+        assertThat(reader.reads("text/html; charset=utf-8")).isFalse();
+        assertThat(reader.reads("text/plain")).isFalse();
+        assertThat(reader.reads("application/xhtml+xml")).isFalse();
+    }
+
+    @Test
     void the_service_loader_finds_the_reader_where_this_module_is_on_the_classpath() {
         assertThat(ServiceLoader.load(DocumentTextReader.class).findFirst())
                 .hasValueSatisfying(reader -> assertThat(reader).isInstanceOf(TikaDocumentTextReader.class));
