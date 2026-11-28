@@ -15,7 +15,7 @@ import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
 import ai.mindconnect.agent.runtime.api.port.out.MediaReader;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;

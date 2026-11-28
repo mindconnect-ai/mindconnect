@@ -6,8 +6,8 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.plugin.Plugin;

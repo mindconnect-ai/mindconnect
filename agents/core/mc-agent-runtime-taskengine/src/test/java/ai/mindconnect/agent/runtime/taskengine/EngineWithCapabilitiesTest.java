@@ -27,15 +27,15 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.EventType;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
@@ -43,7 +43,8 @@ import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
 import ai.mindconnect.agent.runtime.api.hook.TurnAdmission;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
@@ -152,7 +153,7 @@ class EngineWithCapabilitiesTest {
             }
         });
         registry.install(new EnginePlugin(() -> queue, new InMemorySharedStateStore()));
-        registry.contribute(AgentResolver.class, AgentResolver.of(List.of(LEAD, RESEARCHER)));
+        registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(LEAD, RESEARCHER)));
         registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
                 SkillDefinition.of("citations", "How to cite sources.", "Cite like this."))));
         registry.contribute(SessionToolResolver.class,
@@ -449,10 +450,9 @@ class EngineWithCapabilitiesTest {
 
     @Test
     void an_approval_a_sub_agent_needs_comes_back_on_the_callers_turn() throws InterruptedException {
-        registry.contribute(AgentResolver.class, (name, in) ->
-                "operator".equals(name) ? Optional.of(new AgentDefinition("operator", "Runs commands.",
-                        "You operate.", ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of()))
-                        : Optional.empty());
+        registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(
+                new AgentDefinition("operator", "Runs commands.",
+                        "You operate.", ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of()))));
         AgentDefinition boss = new AgentDefinition("boss", "Delegates.", "You delegate.", ModelSettings.NONE,
                 List.of(), 5, Map.of(SubAgentPlugin.SUB_AGENTS, List.of("operator")));
         model.script.add(call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
@@ -553,7 +553,7 @@ class EngineWithCapabilitiesTest {
         AgentDefinition advisor = new AgentDefinition("advisor", "Advises.", "You advise.",
                 ModelSettings.ofModel("big"), List.of(), 5,
                 Map.of(ResponseReviewPlugin.REVIEWERS, List.of("lenient", "missing", "editor")));
-        registry.contribute(AgentResolver.class, AgentResolver.of(List.of(
+        registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(
                 new AgentDefinition("lenient", "Lets things pass.", "Pass what is fine.",
                         ModelSettings.ofModel("small"), List.of(), 1, Map.of()),
                 new AgentDefinition("editor", "Adds the disclaimer.",

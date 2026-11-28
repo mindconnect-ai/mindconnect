@@ -4,6 +4,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+
 
 /**
  * An {@link AgentDefinition} as a JSON object and back: how a turn's task

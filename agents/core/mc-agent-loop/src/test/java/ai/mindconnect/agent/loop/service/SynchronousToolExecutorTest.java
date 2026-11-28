@@ -48,12 +48,17 @@ class SynchronousToolExecutorTest {
 
         @Override
         public ToolOutput execute(ToolCall call) {
-            return ToolOutput.delegate(new AgentTask("reviewer", "review it"));
+            return call.arguments().containsKey("both")
+                    ? ToolOutput.delegate(new AgentTask("reviewer", "review it"), new AgentTask("nobody", "help"))
+                    : ToolOutput.delegate(new AgentTask("reviewer", "review it"));
         }
     };
 
     private final SynchronousToolExecutor executor =
-            new SynchronousToolExecutor(ToolResolver.of(List.of(ECHO, BROKEN, ASK, DELEGATE)));
+            new SynchronousToolExecutor(ToolResolver.of(List.of(ECHO, BROKEN, ASK, DELEGATE)), task -> {
+                if (!task.agentName().equals("reviewer")) throw new IllegalArgumentException("no agent " + task.agentName());
+                return "reviewed: " + task.task();
+            });
 
     @Test
     void theToolsAnswerIsTheResult() {
@@ -105,10 +110,28 @@ class SynchronousToolExecutorTest {
 
     @Test
     void a_call_handed_to_other_agents_fails_while_the_loop_cannot_run_them() {
+        SynchronousToolExecutor withoutAgent = new SynchronousToolExecutor(ToolResolver.of(List.of(DELEGATE)), task -> {
+            throw new IllegalArgumentException("this loop cannot hand a task to other agents");
+        });
+        withoutAgent.execute("r1", "s1", call("c1", "delegate", Map.of()));
+
+        assertThat(withoutAgent.result("s1", "c1")).isInstanceOfSatisfying(ToolResult.Finished.class,
+                finished -> assertThat(finished.failed()).isTrue());
+    }
+
+    @Test
+    void the_answer_of_the_agent_a_call_is_handed_to_is_its_result() {
         executor.execute("r1", "s1", call("c1", "delegate", Map.of()));
 
-        assertThat(executor.result("s1", "c1")).isInstanceOfSatisfying(ToolResult.Finished.class,
-                finished -> assertThat(finished.failed()).isTrue());
+        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("reviewed: review it"));
+    }
+
+    @Test
+    void several_agents_answer_together_and_one_that_fails_does_not_fail_the_call() {
+        executor.execute("r1", "s1", call("c1", "delegate", Map.of("both", true)));
+
+        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok(
+                "## 1. reviewer\nreviewed: review it\n\n## 2. nobody\nError: no agent nobody"));
     }
 
     private static ToolCalls.Call call(String callId, String name, Map<String, Object> arguments) {

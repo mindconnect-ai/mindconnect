@@ -120,7 +120,7 @@ Without the web tools it would be about 40: `mc-agent-tools-web` brings the docu
 - **The agent is given twice in spirit.** The tools the agent may use are named in its
   `ToolBinding`s, the tools themselves contributed as a `SessionToolResolver` elsewhere.
 - **Sub-agents take a capability and a second resolver.** The sub-agent is contributed as an
-  `AgentResolver`, the grant is metadata on the caller (`SubAgentPlugin.withSubAgents`).
+  `SessionAgentResolver`, the grant is metadata on the caller (`SubAgentPlugin.withSubAgents`).
 - **Waiting for a turn takes a stream and a queue.** `TurnService.submit` returns at once; the
   answer comes as a `Done` event on the session's stream. A turn that asks for approval sends one
   `ApprovalRequested` per call and then `Waiting`; the caller collects them, answers each by its

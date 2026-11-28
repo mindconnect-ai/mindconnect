@@ -6,7 +6,7 @@ import java.util.Set;
 
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;

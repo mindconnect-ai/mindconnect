@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.runtime.api.port.out;
 
 import ai.mindconnect.agent.loop.domain.AgentTask;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 
 /**

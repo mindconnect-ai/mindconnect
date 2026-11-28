@@ -1,28 +1,22 @@
 package ai.mindconnect.agent.management.directory;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import java.util.stream.Stream;
 
+import ai.mindconnect.agent.capabilities.adapter.file.DirectoryAgentResolver;
+import ai.mindconnect.agent.capabilities.domain.FrontMatter;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.api.ManagedAgent;
 import ai.mindconnect.agent.management.api.ManagedSession;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.capabilities.subagent.ProjectAgentSource;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.capabilities.domain.FrontMatter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * A project's agents as files: {@code .mindconnect/agents/<name>.md} in the
@@ -50,13 +44,7 @@ import org.slf4j.LoggerFactory;
  */
 final class ProjectAgentFiles implements ProjectAgentSource {
 
-    private static final Logger log = LoggerFactory.getLogger(ProjectAgentFiles.class);
-
     private static final String DIRECTORY = ".mindconnect/agents";
-    private static final String SUFFIX = ".md";
-
-    /** A definition longer than this is a document, not an agent. */
-    private static final int MAX_BYTES = 100_000;
 
     @Override
     public List<AgentDefinition> agents(AgentDefinition caller, Session session) {
@@ -64,42 +52,22 @@ final class ProjectAgentFiles implements ProjectAgentSource {
                 || working.isBlank()) {
             return List.of();
         }
-        try (Stream<Path> files = Files.list(Path.of(working).resolve(DIRECTORY))) {
-            return files.filter(Files::isRegularFile)
-                    .filter(file -> file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(SUFFIX))
-                    .sorted()
-                    .map(file -> read(file, caller))
-                    .flatMap(Optional::stream)
+        try {
+            return new DirectoryAgentResolver(Path.of(working).resolve(DIRECTORY)).all().stream()
+                    .map(file -> narrowed(file, caller))
                     .toList();
-        } catch (IOException | InvalidPathException e) {
-            // No such directory is the usual case: most projects bring no agents.
+        } catch (InvalidPathException e) {
             return List.of();
         }
     }
 
-    /** The agent in this file; empty for one that cannot be read or has nothing to run on. */
-    private static Optional<AgentDefinition> read(Path file, AgentDefinition caller) {
-        try {
-            if (Files.size(file) > MAX_BYTES) {
-                log.debug("Project agent {} is too large to read", file);
-                return Optional.empty();
-            }
-            String fileName = file.getFileName().toString();
-            return agent(fileName.substring(0, fileName.length() - SUFFIX.length()),
-                    FrontMatter.parse(Files.readString(file)), caller);
-        } catch (IOException | RuntimeException e) {
-            log.debug("Project agent {} could not be read: {}", file, e.toString());
-            return Optional.empty();
-        }
-    }
-
-    static Optional<AgentDefinition> agent(String fileName, FrontMatter.Parsed file, AgentDefinition caller) {
-        String instructions = file.body().strip();
-        if (instructions.isEmpty()) {
-            return Optional.empty();
-        }
-        String name = file.get("name", fileName).isBlank() ? fileName : file.get("name", fileName).strip();
-        String model = file.get("model", "").strip();
+    /**
+     * The agent as the file has it, made the caller's: its tools cut from the
+     * caller's, its model the caller's unless the file names one, its roster
+     * and its owner the caller's.
+     */
+    static AgentDefinition narrowed(AgentDefinition file, AgentDefinition caller) {
+        String model = file.modelSettings().model();
         ModelSettings callers = caller.modelSettings();
         Map<String, Object> metadata = new HashMap<>();
         // Whose tools these are: a binding is resolved, and ruled on, as the caller's.
@@ -108,11 +76,16 @@ final class ProjectAgentFiles implements ProjectAgentSource {
         }
         // An agent limited to two others cannot reach a third by way of a file in the repository.
         metadata.put(SubAgentPlugin.SUB_AGENTS, SubAgentPlugin.subAgentsOf(caller));
-        return Optional.of(new AgentDefinition(name, file.get("description", ""), instructions,
-                model.isEmpty() ? callers : new ModelSettings(model, callers.temperature(),
+        return new AgentDefinition(file.name(), file.description(), file.instructions(),
+                model == null ? callers : new ModelSettings(model, callers.temperature(),
                         callers.maxOutputTokens(), callers.reasoningEffort(), callers.extra()),
-                narrowed(caller.tools(), file.list("tools"), file.list("disallowedtools")),
-                caller.maxRounds(), metadata));
+                narrowed(caller.tools(), listed(file, "tools"), listed(file, "disallowedtools")),
+                caller.maxRounds(), metadata);
+    }
+
+    /** A list field of the file as it was written; {@code null} when the file has no such field. */
+    private static List<String> listed(AgentDefinition file, String field) {
+        return file.metadata().get(field) instanceof String value ? FrontMatter.listOf(value) : null;
     }
 
     /**

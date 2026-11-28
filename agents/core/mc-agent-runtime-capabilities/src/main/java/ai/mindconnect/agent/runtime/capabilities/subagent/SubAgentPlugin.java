@@ -6,14 +6,14 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.capabilities.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;
@@ -37,7 +37,7 @@ public final class SubAgentPlugin implements Plugin {
      * hand a task to: a list of agent names. Here and not a field of the
      * agent, because only this plugin reads it.
      */
-    public static final String SUB_AGENTS = "subAgents";
+    public static final String SUB_AGENTS = SubAgentToolResolver.SUB_AGENTS;
 
     /**
      * The key in an agent's metadata saying whether other agents may call
@@ -87,7 +87,7 @@ public final class SubAgentPlugin implements Plugin {
      * nobody binds them by hand, so no registry of bindable tools knows them.
      */
     public static List<ToolDefinition> delegationTools() {
-        return List.of(RunAgentTool.CATALOGUED, RunAgentsTool.DEFINITION, ListAgentsTool.DEFINITION);
+        return SubAgentToolResolver.catalogued();
     }
 
     /**
@@ -111,18 +111,14 @@ public final class SubAgentPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        AgentResolver agents = AgentResolver.firstOf(() -> registry.all(AgentResolver.class));
+        SessionAgentResolver agents = SessionAgentResolver.firstOf(() -> registry.all(SessionAgentResolver.class));
         Supplier<List<ProjectAgentSource>> projects = () -> registry.all(ProjectAgentSource.class);
         Supplier<TurnService> turns = registry.supplier(TurnService.class);
 
         registry.contribute(SessionToolResolver.class, (caller, session) -> {
-            List<Tool> tools = new ArrayList<>(List.of(new SendToParentTool(turns, session)));
-            if (!subAgentsOf(caller).isEmpty()) {
-                Roster roster = new Roster(caller, agents, projects);
-                RunAgentTool single = new RunAgentTool(roster, session);
-                tools.addAll(List.of(single, new RunAgentsTool(single), new ListAgentsTool(roster, session)));
-            }
-            return unlisted(tools);
+            ToolResolver sendToParent = ToolResolver.of(List.of(new SendToParentTool(turns, session)));
+            return unlisted(subAgentsOf(caller).isEmpty() ? sendToParent : ToolResolver.firstOf(List.of(sendToParent,
+                    new SubAgentToolResolver(new Roster(caller, agents, projects).forSession(session)))));
         });
         registry.provide(ChildSessionFactory.class, () -> new SubAgentSessionFactory(agents, projects,
                 registry.supplier(SessionService.class), inherited, maxDepth));
@@ -130,10 +126,8 @@ public final class SubAgentPlugin implements Plugin {
         registry.after(RuntimeHook.TOOL_OFFER, (context, tools) -> {
             List<ToolDefinition> offered = new ArrayList<>(tools);
             if (!subAgentsOf(context.agent()).isEmpty()) {
-                offered.add(RunAgentTool.definition(new Roster(context.agent(), agents, projects)
-                        .names(context.session())));
-                offered.add(RunAgentsTool.DEFINITION);
-                offered.add(ListAgentsTool.DEFINITION);
+                offered.addAll(new SubAgentToolResolver(
+                        new Roster(context.agent(), agents, projects).forSession(context.session())).tools());
             }
             if (context.session().parentId() != null) {
                 offered.add(SendToParentTool.DEFINITION);
@@ -147,8 +141,7 @@ public final class SubAgentPlugin implements Plugin {
      * {@code TOOL_OFFER} hook, where the names a caller may call are known
      * for its session, and only to an agent that names sub-agents.
      */
-    private static ToolResolver unlisted(List<Tool> tools) {
-        ToolResolver named = ToolResolver.of(tools);
+    private static ToolResolver unlisted(ToolResolver named) {
         return new ToolResolver() {
             @Override
             public List<ToolDefinition> tools() {

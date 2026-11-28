@@ -22,9 +22,9 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.AgentManagement;
 import ai.mindconnect.agent.management.api.ManagedAgent;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 
@@ -123,10 +123,11 @@ class RepositoryAgentManagementTest {
         agents.create(ManagedAgent.of(definition("draft")).withStatus(ManagedAgent.Status.DRAFT));
         ManagedAgentResolver resolver = new ManagedAgentResolver(agents);
 
-        assertThat(resolver.resolve("researcher", null))
+        assertThat(resolver.resolve("researcher"))
                 .contains(identified(definition("researcher"), agents.findByName("researcher").orElseThrow().id()));
-        assertThat(resolver.resolve("draft", null)).isEmpty();
-        assertThat(resolver.resolve("nobody", null)).isEmpty();
+        assertThat(resolver.resolve("draft")).isEmpty();
+        assertThat(resolver.resolve("nobody")).isEmpty();
+        assertThat(resolver.all()).extracting(AgentDefinition::name).containsExactly("researcher");
     }
 
     /** The definition as it is stored: with its agent's id in its metadata. */

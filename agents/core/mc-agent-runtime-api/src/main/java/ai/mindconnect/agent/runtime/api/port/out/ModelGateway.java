@@ -5,7 +5,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import java.util.OptionalInt;
 
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 
 /**

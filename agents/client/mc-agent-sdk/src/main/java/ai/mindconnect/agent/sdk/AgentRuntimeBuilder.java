@@ -13,7 +13,7 @@ import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
 import ai.mindconnect.agent.jackson.IdJsonPlugin;
 import ai.mindconnect.agent.jackson.LlmJsonPlugin;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.guard.InputGuard;

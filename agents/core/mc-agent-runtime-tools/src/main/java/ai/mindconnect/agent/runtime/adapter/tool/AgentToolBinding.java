@@ -3,7 +3,7 @@ package ai.mindconnect.agent.runtime.adapter.tool;
 import java.util.HashMap;
 import java.util.Map;
 
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
 import ai.mindconnect.agent.tool.AgentTool;
 import ai.mindconnect.agent.tool.AgentToolId;

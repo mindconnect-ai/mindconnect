@@ -17,7 +17,7 @@ import ai.mindconnect.agent.management.api.SessionManagement;
 import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
 import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.runtime.capabilities.memory.WorkingMemory;
 import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
@@ -283,7 +283,7 @@ public class ChatUiController {
 
     /** The chat runs on this definition from now on, and on no stored agent's. */
     private void own(ManagedSession chat, ManagedAgent effective,
-                     ai.mindconnect.agent.runtime.api.domain.AgentDefinition changed) {
+                     ai.mindconnect.agent.loop.domain.AgentDefinition changed) {
         // Written without the copy of what the earlier runtime wrote: it describes the definition before.
         sessionManagement.changeAgent(chat.id(), effective.id() == null ? changed
                 : ChatAgent.identified(effective.withDefinition(changed)).definition());
@@ -701,12 +701,12 @@ public class ChatUiController {
     private static final int FALLBACK_MAX_ROUNDS = 10;
 
     /** The fallback chat agent: the standard model, the standard tools, nobody to delegate to. */
-    private ai.mindconnect.agent.runtime.api.domain.AgentDefinition fallbackChatAgent() {
+    private ai.mindconnect.agent.loop.domain.AgentDefinition fallbackChatAgent() {
         var known = allToolNames();
         String model = defaultLlmConfigName();
-        return new ai.mindconnect.agent.runtime.api.domain.AgentDefinition("Chat", "", CHAT_SYSTEM_PROMPT,
-                model == null ? ai.mindconnect.agent.runtime.api.domain.ModelSettings.NONE
-                        : ai.mindconnect.agent.runtime.api.domain.ModelSettings.ofModel(model),
+        return new ai.mindconnect.agent.loop.domain.AgentDefinition("Chat", "", CHAT_SYSTEM_PROMPT,
+                model == null ? ai.mindconnect.agent.loop.domain.ModelSettings.NONE
+                        : ai.mindconnect.agent.loop.domain.ModelSettings.ofModel(model),
                 DEFAULT_TOOLS.stream().filter(known::contains)
                         .map(name -> AgentToolBinding.of(ai.mindconnect.agent.tool.AgentTool.of(name)))
                         .toList(),

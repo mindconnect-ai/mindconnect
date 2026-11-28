@@ -91,8 +91,8 @@ class NamespaceWriteGuardTest {
     }
 
     private static ManagedAgent agent() {
-        return ManagedAgent.of(new ai.mindconnect.agent.runtime.api.domain.AgentDefinition("helper", "Helps",
-                "Be helpful.", ai.mindconnect.agent.runtime.api.domain.ModelSettings.NONE, List.of(), 10,
+        return ManagedAgent.of(new ai.mindconnect.agent.loop.domain.AgentDefinition("helper", "Helps",
+                "Be helpful.", ai.mindconnect.agent.loop.domain.ModelSettings.NONE, List.of(), 10,
                 java.util.Map.of()));
     }
 

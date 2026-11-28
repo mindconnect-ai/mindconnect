@@ -24,8 +24,8 @@ import ai.mindconnect.agent.management.api.AgentManagement;
 import ai.mindconnect.agent.management.api.ManagedAgent;
 import ai.mindconnect.agent.management.api.SessionManagement;
 import ai.mindconnect.agent.management.directory.UserHome;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
@@ -35,7 +35,8 @@ import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
@@ -88,8 +89,8 @@ class RuntimeEngineAutoConfigurationTest {
                             .extracting(managed -> managed.message().text()).containsExactly("Hi", "Hello.");
                     // An agent kept in the management is one the runtime finds by name.
                     context.getBean(AgentManagement.class).create(ManagedAgent.of(HELPER));
-                    assertThat(context.getBean(AgentRuntime.class).all(AgentResolver.class).stream()
-                            .flatMap(resolver -> resolver.resolve("helper", session).stream())
+                    assertThat(context.getBean(AgentRuntime.class).all(SessionAgentResolver.class).stream()
+                            .flatMap(resolver -> resolver.forSession(session).resolve("helper").stream())
                             .map(AgentDefinition::name)).contains("helper");
                     // The same session, as the management API lists it.
                     assertThat(context.getBean(SessionManagement.class).list(UserId.of("ada")))

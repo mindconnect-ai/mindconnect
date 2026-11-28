@@ -167,9 +167,9 @@ class UserStreamTest {
         stream.attach(alice, "alice");
         stream.attach(bob, "bob");
 
-        ai.mindconnect.agent.runtime.api.domain.AgentDefinition helper =
-                new ai.mindconnect.agent.runtime.api.domain.AgentDefinition("helper", "Helps.", "You help.",
-                        ai.mindconnect.agent.runtime.api.domain.ModelSettings.NONE, List.of(), 5, Map.of());
+        ai.mindconnect.agent.loop.domain.AgentDefinition helper =
+                new ai.mindconnect.agent.loop.domain.AgentDefinition("helper", "Helps.", "You help.",
+                        ai.mindconnect.agent.loop.domain.ModelSettings.NONE, List.of(), 5, Map.of());
         SessionId opened = sessions.open(UserId.of("alice"), null,
                 new ai.mindconnect.agent.management.api.SessionAgent.Own(helper, null), null,
                 ai.mindconnect.agent.management.api.SessionDirectories.NONE).id();

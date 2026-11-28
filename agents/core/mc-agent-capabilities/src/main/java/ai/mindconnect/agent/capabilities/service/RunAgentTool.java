@@ -1,19 +1,20 @@
-package ai.mindconnect.agent.runtime.capabilities.subagent;
+package ai.mindconnect.agent.capabilities.service;
 
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.domain.Session;
 
 /**
- * Hands one task to one of the agents the caller names as its sub-agents.
- * The engine runs the task as a turn in a session of its own, and that
- * turn's answer is the call's result.
+ * Hands one task to one of the agents there are. The tool only names agent
+ * and task; whoever executes the call lets the agent do it — a loop of its
+ * own, a turn in a session of its own — and that answer is the call's result.
  */
 final class RunAgentTool implements Tool {
 
@@ -35,26 +36,20 @@ final class RunAgentTool implements Tool {
                             "description", "The task or question to send to the agent")),
             "required", List.of(AGENT, MESSAGE));
 
-    private final Roster roster;
-    private final Session session;
-
-    RunAgentTool(Roster roster, Session session) {
-        this.roster = roster;
-        this.session = session;
-    }
-
     /** As a catalog shows it: for no caller, so without names. */
     static final ToolDefinition CATALOGUED = new ToolDefinition(NAME, DESCRIPTION, PARAMETERS);
 
-    /** With the names in it: a model reads a tool's description far more reliably than it calls list_agents. */
-    static ToolDefinition definition(List<String> names) {
-        return new ToolDefinition(NAME, DESCRIPTION + " Available to you: " + String.join(", ", names) + ".",
-                PARAMETERS);
+    private final AgentResolver agentResolver;
+
+    RunAgentTool(AgentResolver agentResolver) {
+        this.agentResolver = agentResolver;
     }
 
+    /** With the names in it: a model reads a tool's description far more reliably than it calls list_agents. */
     @Override
     public ToolDefinition definition() {
-        return definition(roster.namedByCaller());
+        return new ToolDefinition(NAME, DESCRIPTION + " Available to you: " + String.join(", ", names()) + ".",
+                PARAMETERS);
     }
 
     @Override
@@ -67,21 +62,24 @@ final class RunAgentTool implements Tool {
     }
 
     /**
-     * The task as the model put it, checked against whom the caller may call
-     * before the engine opens a session for it: a wrong name is the model's
-     * to correct, so it reads who there is.
+     * The task as the model put it, checked against whom it may call before
+     * anyone runs it: a wrong name is the model's to correct, so it reads who
+     * there is.
      *
      * @throws IllegalArgumentException for a task without an agent or a
-     *         message, and for an agent the caller may not call
+     *         message, and for an agent there is none of
      */
     AgentTask agentTask(Map<?, ?> task) {
         if (!(task.get(AGENT) instanceof String name) || name.isBlank()
                 || !(task.get(MESSAGE) instanceof String message) || message.isBlank()) {
             throw new IllegalArgumentException("a task needs the agent's \"name\" and a \"message\"");
         }
-        if (roster.find(name, session).isEmpty()) {
-            throw new IllegalArgumentException(Roster.unknown(name, roster.names(session)));
-        }
-        return new AgentTask(name, message);
+        AgentDefinition agent = agentResolver.resolve(name).orElseThrow(() -> new IllegalArgumentException(
+                "there is no agent named " + name + " you can call. Available to you: " + String.join(", ", names())));
+        return new AgentTask(agent.name(), message);
+    }
+
+    private List<String> names() {
+        return agentResolver.all().stream().map(AgentDefinition::name).toList();
     }
 }

@@ -1,12 +1,12 @@
 package ai.mindconnect.agent.management;
 
+import java.util.List;
 import java.util.Optional;
 
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.api.AgentManagement;
 import ai.mindconnect.agent.management.api.ManagedAgent;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
 
 /**
  * The managed agents as the runtime finds them by name: how an agent that
@@ -22,7 +22,15 @@ public final class ManagedAgentResolver implements AgentResolver {
     }
 
     @Override
-    public Optional<AgentDefinition> resolve(String agentName, Session session) {
+    public List<AgentDefinition> all() {
+        return agents.list().stream()
+                .filter(agent -> agent.status() == ManagedAgent.Status.ACTIVE)
+                .map(ManagedAgent::definition)
+                .toList();
+    }
+
+    @Override
+    public Optional<AgentDefinition> resolve(String agentName) {
         return agents.findByName(agentName)
                 .filter(agent -> agent.status() == ManagedAgent.Status.ACTIVE)
                 .map(ManagedAgent::definition);

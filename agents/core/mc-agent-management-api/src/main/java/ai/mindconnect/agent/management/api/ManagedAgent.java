@@ -4,7 +4,7 @@ import ai.mindconnect.agent.AgentId;
 
 import java.time.Instant;
 
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 
 /**
  * An agent as it is kept and edited: the definition the runtime runs, and

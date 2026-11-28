@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.runtime.api.domain;
+package ai.mindconnect.agent.loop.domain;
 
 import java.util.HashMap;
 import java.util.List;

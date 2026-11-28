@@ -2,7 +2,7 @@ package ai.mindconnect.agent.management.api;
 
 import ai.mindconnect.agent.AgentId;
 
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 
 /**
  * The agent a session runs on: a managed agent it refers to, or a

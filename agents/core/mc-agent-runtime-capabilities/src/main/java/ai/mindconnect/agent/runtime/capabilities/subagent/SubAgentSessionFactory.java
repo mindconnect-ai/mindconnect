@@ -6,12 +6,12 @@ import java.util.Map;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.domain.AgentTask;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.ChildSessionFactory;
 
 /**
@@ -22,13 +22,13 @@ import ai.mindconnect.agent.runtime.api.port.out.ChildSessionFactory;
  */
 final class SubAgentSessionFactory implements ChildSessionFactory {
 
-    private final AgentResolver agents;
+    private final SessionAgentResolver agents;
     private final Supplier<List<ProjectAgentSource>> projects;
     private final Supplier<SessionService> sessions;
     private final Predicate<String> inherited;
     private final int maxDepth;
 
-    SubAgentSessionFactory(AgentResolver agents, Supplier<List<ProjectAgentSource>> projects,
+    SubAgentSessionFactory(SessionAgentResolver agents, Supplier<List<ProjectAgentSource>> projects,
                            Supplier<SessionService> sessions, Predicate<String> inherited, int maxDepth) {
         this.agents = agents;
         this.projects = projects;
@@ -39,9 +39,9 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
 
     @Override
     public Session open(AgentTask agentTask, AgentDefinition caller, Session callerSession, String callId) {
-        Roster roster = new Roster(caller, agents, projects);
-        AgentDefinition agent = roster.find(agentTask.agentName(), callerSession).orElseThrow(() ->
-                new IllegalArgumentException(Roster.unknown(agentTask.agentName(), roster.names(callerSession))));
+        AgentResolver callable = new Roster(caller, agents, projects).forSession(callerSession);
+        AgentDefinition agent = callable.resolve(agentTask.agentName()).orElseThrow(() ->
+                new IllegalArgumentException("there is no agent named " + agentTask.agentName() + " you can call"));
         if (depthOf(callerSession) + 1 > maxDepth) {
             throw new IllegalArgumentException("Sub-agent depth limit (" + maxDepth + ") exceeded");
         }

@@ -23,8 +23,8 @@ class AgentListActionUrlsTest {
 
     private static ManagedAgent agent() {
         return new ManagedAgent(AGENT_ID,
-                new ai.mindconnect.agent.runtime.api.domain.AgentDefinition("Scout", "A test agent", "prompt",
-                        ai.mindconnect.agent.runtime.api.domain.ModelSettings.ofModel("cfg"), List.of(), 5,
+                new ai.mindconnect.agent.loop.domain.AgentDefinition("Scout", "A test agent", "prompt",
+                        ai.mindconnect.agent.loop.domain.ModelSettings.ofModel("cfg"), List.of(), 5,
                         java.util.Map.of()),
                 "assistants", "bot", null, ManagedAgent.Status.ACTIVE, null, null, 0);
     }

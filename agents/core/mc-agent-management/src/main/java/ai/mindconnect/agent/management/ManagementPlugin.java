@@ -7,8 +7,8 @@ import ai.mindconnect.agent.management.api.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.runtime.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
 import ai.mindconnect.agent.runtime.store.SessionMessageRepository;
 import ai.mindconnect.agent.runtime.store.SessionRepository;
@@ -46,7 +46,7 @@ public final class ManagementPlugin implements Plugin {
         // Hears every session, of whatever namespace: what a user is told is about their sessions everywhere.
         registry.contribute(SessionEventListener.class,
                 event -> registry.get(SessionLifecycle.class).onEvent(event));
-        registry.contribute(AgentResolver.class, (agentName, session) ->
-                new ManagedAgentResolver(registry.get(AgentManagement.class)).resolve(agentName, session));
+        registry.contribute(SessionAgentResolver.class,
+                session -> new ManagedAgentResolver(registry.get(AgentManagement.class)));
     }
 }

@@ -14,14 +14,15 @@ import org.slf4j.LoggerFactory;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 import ai.mindconnect.agent.runtime.capabilities.guard.GuardResolver;
@@ -113,11 +114,12 @@ public final class ResponseReviewPlugin implements Plugin {
                         "role", message.type() == TurnMessage.Type.USER ? "user" : "agent",
                         "content", message.text()))
                 .toList();
-        AgentResolver agents = AgentResolver.firstOf(() -> registry.all(AgentResolver.class));
+        AgentResolver agents = SessionAgentResolver.firstOf(() -> registry.all(SessionAgentResolver.class))
+                .forSession(context.session());
         String response = answer.text();
         for (String name : reviewers) {
             try {
-                Optional<AgentDefinition> reviewer = agents.resolve(name, context.session());
+                Optional<AgentDefinition> reviewer = agents.resolve(name);
                 if (reviewer.isEmpty()) {
                     LOG.warn("There is no reviewer '{}'; the answer goes on without its review", name);
                     continue;

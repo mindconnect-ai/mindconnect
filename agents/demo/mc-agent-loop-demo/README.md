@@ -125,6 +125,24 @@ same way: `outcome.interruption()` and `loop.resume(turn, answer)`.
 mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.AskUserAgentLoopDemo -Dexec.args=Porto
 ```
 
+[`SubAgentAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/SubAgentAgentLoopDemo.java) hands a
+task to a sub-agent read from a Markdown file ([`src/main/resources/agents`](src/main/resources/agents)). The
+main agent gets `run_agent`, `run_agents` and `list_agents`; each sub-agent runs as a loop of its own, made
+from its file in one line — its instructions, and the tools its file names:
+
+```java
+AgentResolver agents = new DirectoryAgentResolver(agentDirectory);
+AgentRunner runner = new LoopAgentRunner(agents, agent -> DefaultAgentLoop.of(model, agent.instructions(),
+        ToolResolver.of(tools.stream().filter(tool -> agent.uses(tool.definition().name())).toList())),
+        InMemoryTurnJournal::new);
+AgentLoop loop = DefaultAgentLoop.of(model, "You are a helpful assistant. Hand what an agent knows "
+        + "better to that agent.", new SubAgentToolResolver(agents), runner);
+```
+
+```bash
+mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.SubAgentAgentLoopDemo
+```
+
 ## What the user writes today
 
 | Class | What it is | Lines |
@@ -133,6 +151,7 @@ mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainCl
 | `ImageQuestionDemo` | a question with an image attached | ~50 without drawing the picture |
 | `ApprovalAgentLoopDemo` | a turn that waits for a person to allow each deletion | ~60 without the two tools |
 | `AskUserAgentLoopDemo` | the agent asks the person a question and the turn goes on with the answer | ~50 |
+| `SubAgentAgentLoopDemo` | a sub-agent from an agent file, run as a loop of its own | ~55 without the tool |
 | `SkillAgentLoopDemo` | skills from a directory of `SKILL.md` files, loaded when the task needs one | ~45 |
 
 The programs are all the user writes. `Tool` and `ToolResolver` come from `mc-agent-loop-api`,

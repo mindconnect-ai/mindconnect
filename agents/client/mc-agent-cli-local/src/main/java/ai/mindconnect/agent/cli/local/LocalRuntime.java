@@ -10,16 +10,17 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
 import ai.mindconnect.agent.cli.local.file.FileAgentResolver;
 import ai.mindconnect.agent.cli.local.file.FileApprovalMemory;
 import ai.mindconnect.agent.cli.local.file.FileSourcePlugin;
 import ai.mindconnect.agent.cli.local.file.HarnessDirectories;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
 import ai.mindconnect.agent.runtime.store.FileSessionMessageRepository;
 import ai.mindconnect.agent.runtime.store.FileSessionRepository;
@@ -78,8 +79,8 @@ public final class LocalRuntime {
                 .permission("write_file", PermissionEffect.ASK)
                 .plugin(new FileSourcePlugin(directories, json))
                 // After the files: an agent of this name in a .mc folder replaces the built-in one.
-                .plugin(provides("agent-built-in", registry -> registry.contribute(AgentResolver.class,
-                        (name, session) -> DEFAULT_AGENT.equals(name) ? Optional.of(BUILT_IN) : Optional.empty())));
+                .plugin(provides("agent-built-in", registry -> registry.contribute(SessionAgentResolver.class,
+                        SessionAgentResolver.of(AgentResolver.of(BUILT_IN)))));
     }
 
     /**
@@ -90,8 +91,8 @@ public final class LocalRuntime {
     public SessionSpec sessionIn(Path workingDirectory, UserId userId, String agentName) {
         Path directory = workingDirectory.toAbsolutePath();
         HarnessDirectories directories = new HarnessDirectories(home);
-        AgentDefinition agent = new FileAgentResolver(directories)
-                .resolve(agentName, directories.configDirectories(directory))
+        AgentDefinition agent = FileAgentResolver.in(directories.configDirectories(directory))
+                .resolve(agentName)
                 .or(() -> DEFAULT_AGENT.equals(agentName) ? Optional.of(BUILT_IN) : Optional.empty())
                 .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentName));
         return new SessionSpec(userId, null, agent,

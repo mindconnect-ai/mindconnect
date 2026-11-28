@@ -42,6 +42,23 @@ public sealed interface ToolOutput {
         public Delegated {
             agentTask = List.copyOf(agentTask);
         }
+
+        /**
+         * The answers as the call's one result: the one answer as it is,
+         * several each under its number and the name of its agent, in the
+         * order of the tasks — the same text whoever ran them.
+         */
+        public static String together(List<String> agentName, List<String> answer) {
+            if (answer.size() == 1) {
+                return answer.get(0);
+            }
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < answer.size(); i++) {
+                text.append(i == 0 ? "" : "\n\n").append("## ").append(i + 1).append(". ")
+                        .append(i < agentName.size() ? agentName.get(i) : "agent").append("\n").append(answer.get(i));
+            }
+            return text.toString();
+        }
     }
 
     static ToolOutput ok(String text) {

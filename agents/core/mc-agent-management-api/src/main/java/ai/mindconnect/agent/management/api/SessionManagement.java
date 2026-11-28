@@ -5,7 +5,7 @@ import ai.mindconnect.agent.AgentId;
 import java.util.List;
 import java.util.Optional;
 
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.runtime.api.port.in.Subscription;

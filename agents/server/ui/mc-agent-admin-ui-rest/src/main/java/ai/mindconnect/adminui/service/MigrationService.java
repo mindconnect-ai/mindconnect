@@ -401,7 +401,7 @@ public class MigrationService {
         definition.set("metadata", metadata);
         try {
             return new ManagedAgent(stored.id(),
-                    objectMapper.treeToValue(definition, ai.mindconnect.agent.runtime.api.domain.AgentDefinition.class),
+                    objectMapper.treeToValue(definition, ai.mindconnect.agent.loop.domain.AgentDefinition.class),
                     text(fields, "group"), text(fields, "icon"), text(fields, "welcomeMessage"),
                     ManagedAgent.Status.valueOf(fields.get("status").asText()),
                     stored.createdAt(), stored.updatedAt(), stored.version());

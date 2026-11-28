@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.runtime.api.domain;
 
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+
 /**
  * The model the runtime's own small tasks run on — naming a session,
  * summarising a history — where an assembly names one: such a task needs no

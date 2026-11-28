@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.runtime.capabilities.subagent;
+package ai.mindconnect.agent.capabilities.service;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,9 +11,9 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 
 /**
- * Hands several independent tasks to sub-agents at once. The engine runs
- * them side by side and the call's result is all their answers together —
- * without depending on the model asking for several tools in one round.
+ * Hands several independent tasks to agents at once, and the call's result is
+ * all their answers together — without depending on the model asking for
+ * several tools in one round.
  */
 final class RunAgentsTool implements Tool {
 
@@ -58,7 +58,7 @@ final class RunAgentsTool implements Tool {
         if (!(call.arguments().get(TASKS) instanceof List<?> tasks) || tasks.isEmpty()) {
             return ToolOutput.failed("Error: " + NAME + " needs at least one task");
         }
-        // Every task is checked before any session is opened for one: a batch runs whole or not at all.
+        // Every task is checked before any runs: a batch runs whole or not at all.
         try {
             List<AgentTask> agentTask = new ArrayList<>();
             for (Object task : tasks) {

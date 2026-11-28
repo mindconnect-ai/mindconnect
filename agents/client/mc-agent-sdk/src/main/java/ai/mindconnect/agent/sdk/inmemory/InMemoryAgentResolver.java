@@ -1,23 +1,23 @@
 package ai.mindconnect.agent.sdk.inmemory;
 
 import java.util.List;
-import java.util.Optional;
 
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 
 /** Agents built in code and handed over as a list: what a program embedding the runtime starts with. */
-public final class InMemoryAgentResolver implements AgentResolver {
+public final class InMemoryAgentResolver implements SessionAgentResolver {
 
-    private final List<AgentDefinition> agents;
+    private final AgentResolver agents;
 
     public InMemoryAgentResolver(List<AgentDefinition> agents) {
-        this.agents = List.copyOf(agents);
+        this.agents = AgentResolver.of(agents.toArray(AgentDefinition[]::new));
     }
 
     @Override
-    public Optional<AgentDefinition> resolve(String agentName, Session session) {
-        return agents.stream().filter(agent -> agent.name().equals(agentName)).findFirst();
+    public AgentResolver forSession(Session session) {
+        return agents;
     }
 }

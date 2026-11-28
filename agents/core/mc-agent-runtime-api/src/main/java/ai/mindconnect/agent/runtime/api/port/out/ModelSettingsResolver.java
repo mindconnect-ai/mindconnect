@@ -2,7 +2,7 @@ package ai.mindconnect.agent.runtime.api.port.out;
 
 import java.util.List;
 
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 
 /**

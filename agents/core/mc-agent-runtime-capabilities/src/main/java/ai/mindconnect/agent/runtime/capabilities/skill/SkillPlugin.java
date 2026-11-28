@@ -7,7 +7,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
 import ai.mindconnect.agent.capabilities.service.SkillToolResolver;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;

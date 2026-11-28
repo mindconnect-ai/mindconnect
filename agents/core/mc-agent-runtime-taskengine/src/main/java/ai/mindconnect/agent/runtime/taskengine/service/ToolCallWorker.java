@@ -135,16 +135,9 @@ final class ToolCallWorker implements TaskWorker {
         if (children.stream().noneMatch(ToolCallWorker::answered)) {
             ctx.updateState(Map.of(FAILED, true));
         }
-        if (children.size() == 1) {
-            return TaskOutcome.done(answers.get(0));
-        }
-        List<?> names = ctx.task().state().get(DELEGATED_TO) instanceof List<?> kept ? kept : List.of();
-        StringBuilder together = new StringBuilder();
-        for (int i = 0; i < answers.size(); i++) {
-            together.append(i == 0 ? "" : "\n\n").append("## ").append(i + 1).append(". ")
-                    .append(i < names.size() ? names.get(i) : "agent").append("\n").append(answers.get(i));
-        }
-        return TaskOutcome.done(together.toString());
+        List<String> names = ctx.task().state().get(DELEGATED_TO) instanceof List<?> kept
+                ? kept.stream().map(String::valueOf).toList() : List.of();
+        return TaskOutcome.done(ToolOutput.Delegated.together(names, answers));
     }
 
     private static boolean answered(TaskRecord child) {

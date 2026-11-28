@@ -1,10 +1,12 @@
 package ai.mindconnect.agent.loop.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -12,6 +14,7 @@ import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
+import ai.mindconnect.agent.loop.port.out.AgentRunner;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 
@@ -27,17 +30,23 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
  * running, so the turn ends waiting for tools; the caller answers each and
  * resumes the turn. An approval runs the call or refuses it, every other
  * answer is the call's result.
+ *
+ * <p>A call whose tool hands its work to other agents runs each of them
+ * through the {@link AgentRunner}, one after the other, and their answers are
+ * the call's one result; it failed when every agent did.
  */
 public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
 
     private final ToolResolver toolResolver;
+    private final AgentRunner agentRunner;
     private final Map<String, ToolResult> results = new ConcurrentHashMap<>();
     private final Map<String, Interruption> waiting = new ConcurrentHashMap<>();
     /** The tools a person allowed for good: theirs is asked about no more while this executor lives. */
     private final Set<String> alwaysApproved = ConcurrentHashMap.newKeySet();
 
-    public SynchronousToolExecutor(ToolResolver toolResolver) {
+    public SynchronousToolExecutor(ToolResolver toolResolver, AgentRunner agentRunner) {
         this.toolResolver = toolResolver;
+        this.agentRunner = agentRunner;
     }
 
     @Override
@@ -101,9 +110,24 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
                     new ToolResult.Finished(completed.text(), completed.failed(), 0));
             case ToolOutput.Interrupted interrupted -> waiting.put(call.callId(),
                     new Interruption(requestId, sessionId, interrupted.kind(), call, interrupted.details()));
-            case ToolOutput.Delegated delegated -> results.put(call.callId(),
-                    ToolResult.failed("This loop cannot hand a call to other agents"));
+            case ToolOutput.Delegated delegated -> results.put(call.callId(), handedOn(delegated));
         }
+    }
+
+    private ToolResult handedOn(ToolOutput.Delegated delegated) {
+        List<String> answer = new ArrayList<>();
+        int failed = 0;
+        for (AgentTask task : delegated.agentTask()) {
+            try {
+                answer.add(agentRunner.run(task));
+            } catch (RuntimeException e) {
+                failed++;
+                answer.add("Error: " + e.getMessage());
+            }
+        }
+        String text = ToolOutput.Delegated.together(
+                delegated.agentTask().stream().map(AgentTask::agentName).toList(), answer);
+        return new ToolResult.Finished(text, failed == delegated.agentTask().size(), 0);
     }
 
     private static ToolOutput outputOf(Tool tool, ToolCall call) {

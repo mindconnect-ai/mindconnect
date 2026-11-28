@@ -124,7 +124,7 @@ The latest stable OpenJDK release I found is JDK 27.0.1.1, published on 2026-11-
 mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.sdk.SdkSubAgentDemo
 ```
 
-Compared with the runtime by hand, the SDK spares the capability and the `AgentResolver`: the
+Compared with the runtime by hand, the SDK spares the capability and the `SessionAgentResolver`: the
 sub-agent is one more `agent(...)`. The grant is still metadata on the caller
 (`SubAgentPlugin.withSubAgents`), a key of the capability inside the runtime API's type. The web
 tools bring the document converter for `web_read` into this module (Tika, PDFBox, POI).

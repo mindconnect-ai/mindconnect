@@ -45,7 +45,9 @@ class SynchronousToolExecutorApprovalTest {
             return call.toolName().equals("delete_file");
         }
     };
-    private final SynchronousToolExecutor executor = new SynchronousToolExecutor(gated);
+    private final SynchronousToolExecutor executor = new SynchronousToolExecutor(gated, task -> {
+        throw new IllegalArgumentException("no agents here");
+    });
 
     @Test
     void aCallThatNeedsNoApprovalRunsAtOnce() {

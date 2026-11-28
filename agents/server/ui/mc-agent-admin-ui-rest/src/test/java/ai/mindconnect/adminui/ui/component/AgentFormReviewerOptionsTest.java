@@ -30,8 +30,8 @@ class AgentFormReviewerOptionsTest {
     private static ManagedAgent agent(String name, String group, List<String> reviewers,
                                       ManagedAgent.Status status) {
         return new ManagedAgent(AgentId.random(),
-                new ai.mindconnect.agent.runtime.api.domain.AgentDefinition(name, "d", "prompt",
-                        ai.mindconnect.agent.runtime.api.domain.ModelSettings.ofModel("cfg"), List.of(), 5,
+                new ai.mindconnect.agent.loop.domain.AgentDefinition(name, "d", "prompt",
+                        ai.mindconnect.agent.loop.domain.ModelSettings.ofModel("cfg"), List.of(), 5,
                         java.util.Map.of(ResponseReviewPlugin.REVIEWERS, reviewers)),
                 group, null, null, status, null, null, 0);
     }

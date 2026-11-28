@@ -2,8 +2,8 @@ package ai.mindconnect.agent.responses;
 
 import ai.mindconnect.agent.management.api.AgentManagement;
 import ai.mindconnect.agent.management.api.SessionManagement;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.protocol.Session;
 import ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend;

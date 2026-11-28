@@ -2,6 +2,7 @@ package ai.mindconnect.agent.runtime.api.domain;
 
 import java.util.List;
 
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 

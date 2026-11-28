@@ -2,7 +2,7 @@ package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.api.ManagedAgent;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.chatui.ChatFixture;
 import ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.ToolState;
 import com.fasterxml.jackson.databind.ObjectMapper;

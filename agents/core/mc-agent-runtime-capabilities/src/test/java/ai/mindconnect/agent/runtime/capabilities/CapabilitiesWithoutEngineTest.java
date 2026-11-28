@@ -20,15 +20,16 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.hook.ToolInvocation;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.permission.InMemoryApprovalMemory;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
@@ -66,7 +67,7 @@ class CapabilitiesWithoutEngineTest {
     @BeforeEach
     void install_the_capabilities() {
         registry = new DefaultPluginRegistry();
-        registry.contribute(AgentResolver.class, AgentResolver.of(List.of(LEAD, RESEARCHER)));
+        registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(LEAD, RESEARCHER)));
         registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
                 SkillDefinition.of("citations", "How to cite sources.", "Cite like this."))));
         registry.contribute(SessionToolResolver.class,
@@ -172,7 +173,7 @@ class CapabilitiesWithoutEngineTest {
                 List.of(), 5, Map.of(SubAgentPlugin.CALLABLE, false));
         AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.NONE, List.of(), 10,
                 Map.of(SubAgentPlugin.SUB_AGENTS, List.of("researcher", "titles")));
-        registry.contribute(AgentResolver.class, AgentResolver.of(List.of(titles)));
+        registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(titles)));
         SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(lead, SESSION).resolve("list_agents").orElseThrow()

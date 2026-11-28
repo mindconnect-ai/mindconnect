@@ -15,7 +15,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.sdk.AgentRuntime;
@@ -51,7 +52,7 @@ class RuntimeOnThePluginKernelWiringTest {
         assertThat(context.getBeansOfType(TurnService.class)).hasSize(1);
         AgentRuntime registry = context.getBean(AgentRuntime.class);
         // The application's agents and tools, next to what the capabilities contribute.
-        assertThat(registry.all(AgentResolver.class)).isNotEmpty();
+        assertThat(registry.all(SessionAgentResolver.class)).isNotEmpty();
         assertThat(registry.all(SessionToolResolver.class)).hasSizeGreaterThan(1);
         // Every provider call is kept as a trace: the runtime's own listener, not nobody.
         assertThat(registry.service(LlmCallTraceListener.class)).isNotSameAs(LlmCallTraceListener.NONE);

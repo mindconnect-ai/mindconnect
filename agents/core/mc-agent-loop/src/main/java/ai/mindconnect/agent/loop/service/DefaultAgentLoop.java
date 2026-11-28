@@ -22,6 +22,7 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.AgentRound;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
+import ai.mindconnect.agent.loop.port.out.AgentRunner;
 import ai.mindconnect.agent.loop.port.out.LlmProvider;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
@@ -57,6 +58,11 @@ public final class DefaultAgentLoop implements AgentLoop {
     /** Those of them told to stop — set from any thread, read by the one that runs the turn. */
     private final Set<String> cancelled = ConcurrentHashMap.newKeySet();
 
+    /** What a loop given no runner answers a call that hands its work to other agents. */
+    private static final AgentRunner NO_AGENT = agentTask -> {
+        throw new IllegalArgumentException("this loop cannot hand a task to other agents");
+    };
+
     /**
      * @param maxRounds the model rounds a turn may turn before its tool calls
      *                  are refused: the request after that many rounds gets
@@ -84,8 +90,19 @@ public final class DefaultAgentLoop implements AgentLoop {
      * {@code PromptRenderer}, for instance, with what holds at that moment.
      */
     public static DefaultAgentLoop of(LlmProvider model, Supplier<String> instructions, ToolResolver toolResolver) {
-        return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(toolResolver),
+        return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(toolResolver, NO_AGENT),
                 instructions, toolResolver), DEFAULT_MAX_ROUNDS);
+    }
+
+    /**
+     * As {@link #of(LlmProvider, String, ToolResolver)}, for tools that hand
+     * tasks to other agents: {@code agentRunner} lets each of them do its
+     * task, and their answers are the call's result.
+     */
+    public static DefaultAgentLoop of(LlmProvider model, String instructions, ToolResolver toolResolver,
+                                      AgentRunner agentRunner) {
+        return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(toolResolver, agentRunner),
+                () -> instructions, toolResolver), DEFAULT_MAX_ROUNDS);
     }
 
     @Override

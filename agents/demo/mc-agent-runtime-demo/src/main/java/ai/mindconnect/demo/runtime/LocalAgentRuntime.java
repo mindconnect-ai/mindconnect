@@ -2,12 +2,13 @@ package ai.mindconnect.demo.runtime;
 
 import java.util.List;
 
+import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.runtime.llm.LlmGatewayModelPlugin;
 import ai.mindconnect.agent.runtime.store.InMemorySessionStorePlugin;
@@ -45,7 +46,8 @@ final class LocalAgentRuntime implements AutoCloseable {
             into.provide(TaskQueue.class, () -> queue);
             into.provide(PromptRenderer.class, () -> (template, variables) -> template);
             into.contribute(SessionToolResolver.class, tools);
-            into.contribute(AgentResolver.class, AgentResolver.of(agents));
+            into.contribute(SessionAgentResolver.class,
+                    SessionAgentResolver.of(AgentResolver.of(agents.toArray(AgentDefinition[]::new))));
         }));
         registry.install(new JacksonPlugin(List.of()));
         registry.install(new InMemorySessionStorePlugin());

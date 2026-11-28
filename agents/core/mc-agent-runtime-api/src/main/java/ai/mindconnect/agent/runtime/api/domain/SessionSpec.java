@@ -3,6 +3,7 @@ package ai.mindconnect.agent.runtime.api.domain;
 import ai.mindconnect.agent.UserId;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 
 import java.util.Map;
 import java.util.Objects;
