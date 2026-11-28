@@ -85,6 +85,13 @@ class McpToolResolverTest {
         assertThatThrownBy(() -> server.withEnvironment("A", "b")).isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void a_server_as_a_string_hides_its_token() {
+        McpServer server = McpServer.http("docs", "https://mcp.example.com/mcp").withHeader("Authorization", "Bearer s3cret");
+
+        assertThat(server.toString()).contains("headers={Authorization=***}").doesNotContain("s3cret");
+    }
+
     /** One server, {@code fs}, with one tool; remembers who called and what was released. */
     private static final class FakeGateway implements McpGateway {
         final List<McpCaller> caller = new ArrayList<>();

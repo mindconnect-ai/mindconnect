@@ -4,10 +4,9 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.mcp.gateway.local.FileMcpServerRepository;
-import ai.mindconnect.mcp.gateway.local.McpDiscoveryStore;
-import ai.mindconnect.mcp.gateway.local.McpServerRepository;
-import ai.mindconnect.mcp.gateway.local.McpStoreFactory;
+import ai.mindconnect.mcp.gateway.local.port.out.McpDiscoveryStore;
+import ai.mindconnect.mcp.gateway.local.port.out.McpServerRepository;
+import ai.mindconnect.mcp.gateway.local.port.out.McpStoreFactory;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -29,15 +28,18 @@ public class PgMcpStoreFactory implements McpStoreFactory {
 
     private final Sql sql;
     private final Path dataDir;
+    private final McpStoreFactory files;
     private final JsonMapperFactory json;
 
     /**
      * @param dataDir where the file stores kept their data ({@code mindconnect.data.base-dir}) —
      *                read for the one-time import, never written
+     * @param files   the file stores under {@code dataDir}, which the import reads
      */
-    public PgMcpStoreFactory(Sql sql, Path dataDir, JsonMapperFactory json) {
+    public PgMcpStoreFactory(Sql sql, Path dataDir, McpStoreFactory files, JsonMapperFactory json) {
         this.sql = Objects.requireNonNull(sql, "sql");
         this.dataDir = Objects.requireNonNull(dataDir, "dataDir");
+        this.files = Objects.requireNonNull(files, "files");
         this.json = json;
     }
 
@@ -46,7 +48,7 @@ public class PgMcpStoreFactory implements McpStoreFactory {
         PgMcpServerRepository repository = new PgMcpServerRepository(sql, scope).initSchema();
         for (Namespace namespace : namespacesWithFiles()) {
             ScopeSupplier only = ScopeSupplier.fixed(namespace);
-            new PgMcpServerRepository(sql, only).importOnce(new FileMcpServerRepository(dataDir, only, json));
+            new PgMcpServerRepository(sql, only).importOnce(files.serverRepository(only));
         }
         return repository;
     }

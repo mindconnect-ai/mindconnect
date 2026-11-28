@@ -1,1 +1,1 @@
-Method <ai.mindconnect.mcp.gateway.local.McpTargetEndpoints.processSpawn(ai.mindconnect.mcp.gateway.domain.McpTarget$Process)> has name matching '(process|handle|do)[A-Z].*' in (McpTargetEndpoints.java:89)
+Method <ai.mindconnect.mcp.gateway.local.service.McpTargetEndpoints.processSpawn(ai.mindconnect.mcp.gateway.domain.McpTarget$Process)> has name matching '(process|handle|do)[A-Z].*' in (McpTargetEndpoints.java:89)

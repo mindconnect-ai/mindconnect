@@ -102,7 +102,7 @@ server of its own without the tool side noticing.
 | Module | Purpose |
 |--------|---------|
 | `mc-mcp-gateway-core` | Ports and types: `McpGateway`, `McpRegistryAdmin`, `McpCatalog`, `McpServerRegistration`, `McpTarget` |
-| `mc-mcp-gateway-local` | The in-process gateway — registrations on disk, discovery cache, Docker catalog |
+| `mc-mcp-gateway-local` | The in-process gateway — registrations and discovery cache on disk or in memory, Docker catalog |
 | `mc-mcp-proxy` | Talks to one server over stdio or streamable HTTP, on the official MCP Java SDK |
 | `mc-agent-tools-mcp` | The `MultiToolProvider` that turns every registered server's tools into agent tools |
 

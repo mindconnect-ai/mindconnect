@@ -59,7 +59,7 @@ carry the implementations.
 | Module | Purpose |
 |--------|---------|
 | `mc-mcp-gateway-core` | Ports and types: `McpGateway`, `McpRegistryAdmin`, `McpCatalog`, `McpServerRegistration`, `McpTarget`, `McpServerId`. |
-| `mc-mcp-gateway-local` | The in-process gateway: registrations on disk, discovery cache, Docker MCP catalog. |
+| `mc-mcp-gateway-local` | The in-process gateway: registrations and discovery cache on disk or in memory, Docker MCP catalog. |
 | `mc-mcp-proxy` | One server over stdio or streamable HTTP, on the official MCP Java SDK. |
 | `mc-agent-tools-mcp` | The `MultiToolProvider` that exposes every registered server's tools as agent tools. |
 

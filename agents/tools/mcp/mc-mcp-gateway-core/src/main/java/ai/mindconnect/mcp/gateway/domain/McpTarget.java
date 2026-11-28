@@ -44,6 +44,13 @@ public sealed interface McpTarget {
             runFlags = runFlags == null ? List.of() : List.copyOf(runFlags);
             command = command == null ? List.of() : List.copyOf(command);
         }
+
+        /** The env values masked: they may carry a secret, and a string ends up in logs and messages. */
+        @Override
+        public String toString() {
+            return "Docker[image=" + image + ", mounts=" + mounts + ", env=" + masked(env)
+                    + ", runFlags=" + runFlags + ", command=" + command + "]";
+        }
     }
 
     /**
@@ -67,6 +74,12 @@ public sealed interface McpTarget {
             }
             command = List.copyOf(command);
             env = env == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(env));
+        }
+
+        /** The env values masked: they may carry a secret, and a string ends up in logs and messages. */
+        @Override
+        public String toString() {
+            return "Process[command=" + command + ", env=" + masked(env) + "]";
         }
     }
 
@@ -97,6 +110,17 @@ public sealed interface McpTarget {
                     : Collections.unmodifiableMap(new LinkedHashMap<>(headers));
         }
 
+        /**
+         * The header values masked, and of the url neither user info nor query: a token sits
+         * in either, and a string ends up in logs and messages.
+         */
+        @Override
+        public String toString() {
+            String shown = url.getScheme() + "://" + url.getHost() + (url.getPort() < 0 ? "" : ":" + url.getPort())
+                    + (url.getRawPath() == null ? "" : url.getRawPath()) + (url.getRawQuery() == null ? "" : "?***");
+            return "Http[url=" + shown + ", headers=" + masked(headers) + "]";
+        }
+
         private static boolean isLocal(String host) {
             return host != null && (host.equals("localhost") || host.equals("127.0.0.1")
                     || host.equals("::1") || host.equals("[::1]") || host.endsWith(".localhost"));
@@ -113,5 +137,12 @@ public sealed interface McpTarget {
                 throw new IllegalArgumentException("containerPath required");
             }
         }
+    }
+
+    /** The names of {@code entries} with every value as {@code ***}: what a string may show of env and headers. */
+    private static String masked(Map<String, String> entries) {
+        StringBuilder text = new StringBuilder("{");
+        entries.keySet().forEach(name -> text.append(text.length() > 1 ? ", " : "").append(name).append("=***"));
+        return text.append('}').toString();
     }
 }

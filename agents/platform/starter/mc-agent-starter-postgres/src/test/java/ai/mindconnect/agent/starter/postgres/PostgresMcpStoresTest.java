@@ -2,9 +2,9 @@ package ai.mindconnect.agent.starter.postgres;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.adapter.pg.PgMcpServerRepository;
-import ai.mindconnect.mcp.gateway.local.McpGatewayAutoConfiguration;
-import ai.mindconnect.mcp.gateway.local.McpServerRepository;
-import ai.mindconnect.mcp.gateway.local.McpStoreFactory;
+import ai.mindconnect.mcp.gateway.local.config.McpGatewayAutoConfiguration;
+import ai.mindconnect.mcp.gateway.local.port.out.McpServerRepository;
+import ai.mindconnect.mcp.gateway.local.port.out.McpStoreFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

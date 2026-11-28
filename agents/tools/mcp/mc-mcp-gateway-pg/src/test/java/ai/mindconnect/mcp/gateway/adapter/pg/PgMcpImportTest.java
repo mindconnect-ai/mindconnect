@@ -6,9 +6,10 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
-import ai.mindconnect.mcp.gateway.local.BundledMcpRegistrations;
-import ai.mindconnect.mcp.gateway.local.FileMcpServerRepository;
-import ai.mindconnect.mcp.gateway.local.McpServerRepository;
+import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpStoreFactory;
+import ai.mindconnect.mcp.gateway.local.config.BundledMcpRegistrations;
+import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpServerRepository;
+import ai.mindconnect.mcp.gateway.local.port.out.McpServerRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,7 +41,7 @@ class PgMcpImportTest {
     @BeforeEach
     void setUp() {
         sql = TestDb.freshMcpTables();
-        stores = new PgMcpStoreFactory(sql, dataDir, new JsonMapperFactory(List.of()));
+        stores = new PgMcpStoreFactory(sql, dataDir, new FileMcpStoreFactory(dataDir, new JsonMapperFactory(List.of())), new JsonMapperFactory(List.of()));
     }
 
     @Test
@@ -66,7 +67,7 @@ class PgMcpImportTest {
         first.deleteById(McpServerId.of("gmail"));
         files.save(registration("later", "Later"));
 
-        assertThat(new PgMcpStoreFactory(sql, dataDir, new JsonMapperFactory(List.of())).serverRepository(ScopeSupplier.fixed(ACME)).findAll()).isEmpty();
+        assertThat(new PgMcpStoreFactory(sql, dataDir, new FileMcpStoreFactory(dataDir, new JsonMapperFactory(List.of())), new JsonMapperFactory(List.of())).serverRepository(ScopeSupplier.fixed(ACME)).findAll()).isEmpty();
     }
 
     @Test

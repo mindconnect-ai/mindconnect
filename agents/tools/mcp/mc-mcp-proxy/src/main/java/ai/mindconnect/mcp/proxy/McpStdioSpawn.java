@@ -35,4 +35,14 @@ public record McpStdioSpawn(
         if (startupTimeout == null) startupTimeout = Duration.ofSeconds(30);
         if (callTimeout == null) callTimeout = Duration.ofSeconds(60);
     }
+
+    /** The env values masked: an OAuth token may sit there, and a string ends up in logs and messages. */
+    @Override
+    public String toString() {
+        StringBuilder names = new StringBuilder();
+        env.keySet().stream().sorted()
+                .forEach(name -> names.append(names.isEmpty() ? "" : ", ").append(name).append("=***"));
+        return "McpStdioSpawn[command=" + command + ", args=" + args + ", env={" + names + "}, startupTimeout="
+                + startupTimeout + ", callTimeout=" + callTimeout + "]";
+    }
 }

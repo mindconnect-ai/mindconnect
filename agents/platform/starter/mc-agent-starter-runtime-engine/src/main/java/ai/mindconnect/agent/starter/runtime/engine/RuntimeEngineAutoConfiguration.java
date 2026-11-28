@@ -140,7 +140,7 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
                 "ai.mindconnect.agent.starter.registry.RegistryAutoConfiguration",
                 "ai.mindconnect.agent.starter.workflow.NamespacedWorkflowStoresAutoConfiguration",
                 "ai.mindconnect.agent.starter.workflow.McAgentWorkflowStepsAutoConfiguration",
-                "ai.mindconnect.mcp.gateway.local.McpGatewayAutoConfiguration"})
+                "ai.mindconnect.mcp.gateway.local.config.McpGatewayAutoConfiguration"})
 public class RuntimeEngineAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(RuntimeEngineAutoConfiguration.class);

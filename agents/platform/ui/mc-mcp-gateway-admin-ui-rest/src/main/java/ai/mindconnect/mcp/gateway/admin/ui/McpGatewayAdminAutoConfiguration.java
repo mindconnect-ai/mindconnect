@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Bean;
  * depend on any particular implementation to say so.
  */
 @AutoConfiguration
-@AutoConfigureAfter(name = "ai.mindconnect.mcp.gateway.local.McpGatewayAutoConfiguration")
+@AutoConfigureAfter(name = "ai.mindconnect.mcp.gateway.local.config.McpGatewayAutoConfiguration")
 public class McpGatewayAdminAutoConfiguration {
 
     @Bean

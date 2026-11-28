@@ -145,12 +145,13 @@ public class PostgresPersistenceConfig {
     @ConditionalOnProperty(prefix = "mindconnect.mcp", name = "enabled", havingValue = "true", matchIfMissing = true)
     static class Mcp {
         @Bean
-        @ConditionalOnMissingBean(ai.mindconnect.mcp.gateway.local.McpStoreFactory.class)
-        ai.mindconnect.mcp.gateway.local.McpStoreFactory mcpStoreFactory(
+        @ConditionalOnMissingBean(ai.mindconnect.mcp.gateway.local.port.out.McpStoreFactory.class)
+        ai.mindconnect.mcp.gateway.local.port.out.McpStoreFactory mcpStoreFactory(
                 Sql mindconnectSql, @Value("${mindconnect.data.base-dir:data}") String baseDir,
                 JsonMapperFactory json) {
-            return new ai.mindconnect.mcp.gateway.adapter.pg.PgMcpStoreFactory(mindconnectSql,
-                    java.nio.file.Path.of(baseDir), json);
+            java.nio.file.Path dataDir = java.nio.file.Path.of(baseDir);
+            return new ai.mindconnect.mcp.gateway.adapter.pg.PgMcpStoreFactory(mindconnectSql, dataDir,
+                    new ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpStoreFactory(dataDir, json), json);
         }
     }
 }
