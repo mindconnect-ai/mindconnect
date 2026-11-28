@@ -92,7 +92,8 @@ public final class DefaultAgentLoop implements AgentLoop {
      * {@code PromptRenderer}, for instance, with what holds at that moment.
      */
     public static DefaultAgentLoop of(LlmProvider model, Supplier<String> instructions, ToolResolver toolResolver) {
-        return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(toolResolver, NO_AGENT),
+        return new DefaultAgentLoop(new DefaultAgentRound(model,
+                new SynchronousToolExecutor(toolResolver, NO_AGENT, List.of()),
                 instructions, toolResolver, ModelSettings.NONE), DEFAULT_MAX_ROUNDS);
     }
 

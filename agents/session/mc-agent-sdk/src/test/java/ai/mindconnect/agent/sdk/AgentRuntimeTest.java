@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
-import ai.mindconnect.agent.loop.service.PermissionToolResolver;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
@@ -149,13 +148,14 @@ class AgentRuntimeTest {
 
     @Test
     @Timeout(20)
-    void a_tool_its_resolver_asks_about_waits_for_the_answer_and_runs_once_approved() {
+    void a_tool_a_rule_asks_about_waits_for_the_answer_and_runs_once_approved() {
         script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
         script.add(TurnMessage.assistant("It is sunny."));
 
         try (AgentRuntime runtime = AgentRuntime.builder()
                 .model(model)
-                .toolResolver(new PermissionToolResolver(ToolResolver.of(weather()), PermissionRule.ask("get_weather")))
+                .toolResolver(ToolResolver.of(weather()))
+                .permissionRule(PermissionRule.ask("get_weather"))
                 .without(SessionTitlePlugin.class)
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
@@ -186,7 +186,8 @@ class AgentRuntimeTest {
 
         try (AgentRuntime runtime = AgentRuntime.builder()
                 .model(model)
-                .toolResolver(new PermissionToolResolver(ToolResolver.of(weather()), PermissionRule.ask("bash")))
+                .toolResolver(ToolResolver.of(weather()))
+                .permissionRule(PermissionRule.ask("bash"))
                 .agentResolver(AgentResolver.of(researcher))
                 .without(SessionTitlePlugin.class)
                 .build()) {

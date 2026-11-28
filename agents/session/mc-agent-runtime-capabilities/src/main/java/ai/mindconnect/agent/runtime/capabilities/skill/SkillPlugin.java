@@ -32,9 +32,13 @@ public final class SkillPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         SessionSkillResolver every = SessionSkillResolver.firstOf(() -> registry.all(SessionSkillResolver.class));
-        // The listing reaches the instructions through the resolver; the tool is offered below.
         registry.contribute(SessionToolResolver.class,
                 (agent, session) -> new SkillToolResolver(picked(agent, every.forSession(session))));
+        registry.after(RuntimeHook.INSTRUCTIONS, (context, instructions) -> {
+            String listing = new SkillToolResolver(picked(context.agent(), every.forSession(context.session())))
+                    .listing();
+            return listing.isBlank() ? instructions : instructions + "\n\n" + listing;
+        });
         // Offered without the agent naming it: an agent that has skills must be able to load them.
         registry.after(RuntimeHook.TOOL_OFFER, (context, tools) -> {
             List<ToolDefinition> skillTool = new SkillToolResolver(

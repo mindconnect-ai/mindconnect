@@ -70,10 +70,15 @@ I successfully deleted `a.tmp`, but the deletion of `b.tmp` was denied, so it re
 ```
 
 ```java
-AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini"),
-        "You work in a directory of your own. Use the tools.",
-        new PermissionToolResolver(ToolResolver.of(List.of(listFiles(workspace), deleteFile(workspace))),
-                PermissionRule.ask("delete_file")));
+AgentLoop loop = InMemoryAgentLoop.builder()
+        .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+        .agent(AgentDefinition.of("cleaner", "Cleans up a directory.",
+                "You work in a directory of your own. Use the tools.")
+                .withTool("list_files", "delete_file"))
+        .tool(listFiles(workspace))
+        .tool(deleteFile(workspace))
+        .permissionRule(PermissionRule.ask("delete_file"))   // deleting waits for a person
+        .build();
 
 TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
 while (outcome.waitsForAnswer()) {              // the turn stopped for a person
@@ -91,13 +96,16 @@ mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainCl
 
 [`SkillAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/SkillAgentLoopDemo.java) gives the
 agent skills from a directory of `SKILL.md` files ([`src/main/resources/skills`](src/main/resources/skills)).
-The instructions list them, the agent loads the one the task needs and follows it. A skill is a tool
-plus a line in the instructions, so it is handed over once, like any other tools:
+The builder offers the agent the tool that loads a skill and lists the skills in its instructions; the
+agent loads the one the task needs and follows it:
 
 ```java
-AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini"),
-        "You are a helpful assistant for a software team.",
-        new SkillToolResolver(new DirectorySkillResolver(skillDirectory)));
+AgentLoop loop = InMemoryAgentLoop.builder()
+        .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+        .agent(AgentDefinition.of("assistant", "Helps a software team.",
+                "You are a helpful assistant for a software team."))
+        .skillResolver(new DirectorySkillResolver(skillDirectory))
+        .build();
 ```
 
 ```

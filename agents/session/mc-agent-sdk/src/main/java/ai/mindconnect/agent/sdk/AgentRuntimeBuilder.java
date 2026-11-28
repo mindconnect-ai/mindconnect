@@ -141,9 +141,9 @@ public final class AgentRuntimeBuilder {
 
     /**
      * Tools that are the same in every session: the very resolver a bare loop
-     * is given — our tool plugins through {@code AgentLoopPluginToolResolver},
-     * tools under rules through {@code PermissionToolResolver}. An agent is
-     * offered the ones its definition names.
+     * is given, such as our tool plugins through {@code AgentLoopPluginToolResolver}.
+     * An agent is offered the ones its definition names; which calls ask first
+     * is said with {@link #permissionRule}.
      */
     public AgentRuntimeBuilder toolResolver(ToolResolver resolver) {
         toolResolver.add(SessionToolResolver.of(resolver));

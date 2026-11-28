@@ -3,8 +3,6 @@ package ai.mindconnect.agent.loop.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -100,10 +98,8 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     private LlmPrompt prompt(List<TurnMessage> history) {
-        String text = Stream.of(instructions.get(), toolResolver.instructions())
-                .filter(part -> part != null && !part.isBlank())
-                .collect(Collectors.joining("\n\n"));
-        return new LlmPrompt(modelSettings, text, toolResolver.toolDefinition(), history);
+        String text = instructions.get();
+        return new LlmPrompt(modelSettings, text == null ? "" : text, toolResolver.toolDefinition(), history);
     }
 
     private static RoundOutcome.Outcome outcomeOf(LlmAnswer answer) {

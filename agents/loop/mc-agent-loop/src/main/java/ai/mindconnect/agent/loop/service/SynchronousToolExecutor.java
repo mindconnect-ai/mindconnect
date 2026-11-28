@@ -9,6 +9,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -24,8 +26,8 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
  * dispatched the call, so a tool that has returned is kept until then; nothing
  * runs in the background, so there is nothing to cancel.
  *
- * <p>A call that waits for a person is held as an {@link Interruption}: one the
- * resolver says needs approval waits before it runs ({@link Interruption#TOOL_APPROVAL}),
+ * <p>A call that waits for a person is held as an {@link Interruption}: one a
+ * {@link PermissionRule} says to ask about waits before it runs ({@link Interruption#TOOL_APPROVAL}),
  * one whose tool asked instead of answering waits after. Either reads as
  * running, so the turn ends waiting for tools; the caller answers each and
  * resumes the turn. An approval runs the call or refuses it, every other
@@ -39,20 +41,24 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
 
     private final ToolResolver toolResolver;
     private final AgentRunner agentRunner;
+    private final List<PermissionRule> permissionRule;
     private final Map<String, ToolResult> results = new ConcurrentHashMap<>();
     private final Map<String, Interruption> waiting = new ConcurrentHashMap<>();
     /** The tools a person allowed for good: theirs is asked about no more while this executor lives. */
     private final Set<String> alwaysApproved = ConcurrentHashMap.newKeySet();
 
-    public SynchronousToolExecutor(ToolResolver toolResolver, AgentRunner agentRunner) {
+    /** @param permissionRule which calls wait for a person to allow them; a tool no rule names runs */
+    public SynchronousToolExecutor(ToolResolver toolResolver, AgentRunner agentRunner,
+                                   List<PermissionRule> permissionRule) {
         this.toolResolver = toolResolver;
         this.agentRunner = agentRunner;
+        this.permissionRule = List.copyOf(permissionRule);
     }
 
     @Override
     public void execute(String requestId, String sessionId, ToolCallFold.Call call) {
         ToolCall toolCall = new ToolCall(call.callId(), call.name(), call.arguments());
-        if (toolResolver.needsApproval(toolCall) && !alwaysApproved.contains(toolCall.toolName())) {
+        if (asks(toolCall.toolName()) && !alwaysApproved.contains(toolCall.toolName())) {
             waiting.put(call.callId(), new Interruption(requestId, sessionId, Interruption.TOOL_APPROVAL, toolCall,
                     Map.of("tool", toolCall.toolName(), "arguments", toolCall.arguments())));
             return;
@@ -128,6 +134,10 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         String text = ToolOutput.Delegated.together(
                 delegated.agentTask().stream().map(AgentTask::agentName).toList(), answer);
         return new ToolResult.Finished(text, failed == delegated.agentTask().size(), 0);
+    }
+
+    private boolean asks(String toolName) {
+        return PermissionRule.effectOf(permissionRule, toolName, PermissionEffect.ALLOW) == PermissionEffect.ASK;
     }
 
     private static ToolOutput outputOf(Tool tool, ToolCall call) {

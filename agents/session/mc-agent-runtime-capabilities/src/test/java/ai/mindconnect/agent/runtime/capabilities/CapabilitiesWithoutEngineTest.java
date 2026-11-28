@@ -83,9 +83,7 @@ class CapabilitiesWithoutEngineTest {
 
     @Test
     void the_instructions_list_the_skills() {
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
-
-        assertThat(tools.forSession(LEAD, SESSION).instructions()).contains("citations: How to cite sources.");
+        assertThat(instructions(CONTEXT)).contains("citations: How to cite sources.");
     }
 
     @Test
@@ -95,8 +93,7 @@ class CapabilitiesWithoutEngineTest {
         AgentContext context = new AgentContext(SESSION, picky, CONTEXT.turnId());
         ToolCall load = new ToolCall("c1", "skill", Map.of("name", "citations"));
 
-        assertThat(SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class))
-                .forSession(picky, SESSION).instructions()).isEmpty();
+        assertThat(instructions(context)).isEqualTo("You pick.");
         assertThat(run(new ToolInvocation(context, load, Optional.empty())))
                 .isEqualTo(ToolOutput.failed("Error: there is no skill named citations"));
         assertThat(run(new ToolInvocation(CONTEXT, load, Optional.empty()))).isEqualTo(ToolOutput.ok("Cite like this."));
@@ -216,6 +213,10 @@ class CapabilitiesWithoutEngineTest {
                         .filter(tool -> context.agent().uses(tool.name()))
                         .toList())
                 .stream().map(ToolDefinition::name).toList();
+    }
+
+    private String instructions(AgentContext context) {
+        return registry.run(RuntimeHook.INSTRUCTIONS, context, asked -> asked.agent().instructions());
     }
 
     private ToolOutput run(ToolInvocation invocation) {

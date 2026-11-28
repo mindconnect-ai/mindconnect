@@ -11,9 +11,10 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.loop.domain.PermissionRule;
-import ai.mindconnect.agent.loop.service.PermissionToolResolver;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.memory.InMemoryAgentLoop;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -23,8 +24,6 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
@@ -56,10 +55,15 @@ public final class ApprovalAgentLoopDemo {
                         LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
                 .build()) {
 
-            AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini"),
-                    "You work in a directory of your own. Use the tools.",
-                    new PermissionToolResolver(ToolResolver.of(List.of(listFiles(workspace), deleteFile(workspace))),
-                            PermissionRule.ask("delete_file")));
+            AgentLoop loop = InMemoryAgentLoop.builder()
+                    .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+                    .agent(AgentDefinition.of("cleaner", "Cleans up a directory.",
+                            "You work in a directory of your own. Use the tools.")
+                            .withTool("list_files", "delete_file"))
+                    .tool(listFiles(workspace))
+                    .tool(deleteFile(workspace))
+                    .permissionRule(PermissionRule.ask("delete_file"))
+                    .build();
 
             BufferedReader console = new BufferedReader(new InputStreamReader(System.in));
             System.out.println("> " + TASK);

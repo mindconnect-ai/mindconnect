@@ -43,9 +43,10 @@ class LoopAgentRunnerTest {
         }
     };
 
-    private final ToolResolver tools = ToolResolver.of(tool("search"), tool("bash"));
+    private final List<Tool> tools = List.of(tool("search"), tool("bash"));
     private final LoopAgentRunner runner = new LoopAgentRunner(AgentResolver.of(RESEARCHER),
-            agent -> DefaultAgentLoop.of(ECHO, agent.instructions(), tools.narrowedTo(agent)));
+            agent -> DefaultAgentLoop.of(ECHO, agent.instructions(), ToolResolver.of(tools.stream()
+                    .filter(tool -> agent.uses(tool.definition().name())).toList())));
 
     @Test
     void the_agent_runs_in_a_loop_of_its_own_from_the_task_alone_with_the_tools_it_names() {

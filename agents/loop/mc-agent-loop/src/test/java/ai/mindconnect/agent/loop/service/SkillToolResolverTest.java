@@ -22,7 +22,7 @@ class SkillToolResolverTest {
     void lists_every_skill_in_the_instructions_and_offers_the_tool_that_loads_one() {
         SkillToolResolver skills = new SkillToolResolver(SkillResolver.of(CITATIONS));
 
-        assertThat(skills.instructions()).contains("## Skills").contains("- citations: Use when citing sources.");
+        assertThat(skills.listing()).contains("## Skills").contains("- citations: Use when citing sources.");
         assertThat(skills.toolDefinition()).extracting(ToolDefinition::name).containsExactly(SkillToolResolver.TOOL);
         assertThat(skills.resolve(SkillToolResolver.TOOL).orElseThrow()
                 .execute(new ToolCall("c1", SkillToolResolver.TOOL, Map.of("name", "citations"))))
@@ -43,7 +43,7 @@ class SkillToolResolverTest {
         SkillToolResolver skills = new SkillToolResolver(SkillResolver.of());
 
         assertThat(skills.toolDefinition()).isEmpty();
-        assertThat(skills.instructions()).isEmpty();
+        assertThat(skills.listing()).isEmpty();
     }
 
     @Test

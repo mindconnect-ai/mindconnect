@@ -10,9 +10,10 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 
 /**
- * Skills as a capability: the tool that loads a skill, and in the
- * instructions a line for each skill there is, so the model knows when to
- * load one. Neither is offered while there is no skill to load.
+ * Skills as a capability: the tool that loads a skill, and the listing of the
+ * skills there are, which whoever puts the instructions together adds to them
+ * so the model knows when to load one. Neither is there while there is no
+ * skill to load.
  */
 public final class SkillToolResolver implements ToolResolver {
 
@@ -37,8 +38,8 @@ public final class SkillToolResolver implements ToolResolver {
         return TOOL.equals(name) ? Optional.of(loadSkill) : Optional.empty();
     }
 
-    @Override
-    public String instructions() {
+    /** A line for each skill there is, under a heading, for the instructions; empty while there is none. */
+    public String listing() {
         List<SkillDefinition> listed = skillResolver.all();
         if (listed.isEmpty()) {
             return "";

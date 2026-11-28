@@ -3,10 +3,13 @@ package ai.mindconnect.agent.loop.adapter.memory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.LlmProvider;
@@ -15,7 +18,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
-import ai.mindconnect.agent.loop.service.PermissionToolResolver;
 import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
@@ -97,17 +99,37 @@ public final class InMemoryAgentLoop {
         if (agent == null) throw new IllegalStateException("A loop needs an agent: call agent(...) before build()");
         List<ToolResolver> every = new ArrayList<>(toolResolver);
         every.add(ToolResolver.of(tool));
-        ToolResolver ruled = new PermissionToolResolver(ToolResolver.firstOf(every),
-                permissionRule.toArray(PermissionRule[]::new));
         AgentResolver callable = callable();
-        ToolResolver offered = ToolResolver.firstOf(ruled.narrowedTo(agent), new SkillToolResolver(picked()),
+        SkillToolResolver skills = new SkillToolResolver(picked());
+        ToolResolver offered = ToolResolver.firstOf(named(ToolResolver.firstOf(every)), skills,
                 new SubAgentToolResolver(callable));
         LoopAgentRunner runner = new LoopAgentRunner(callable, subAgent -> sameFor(subAgent).build());
-        return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(offered, runner),
-                agent::instructions, offered, agent.modelSettings()), agent.maxRounds());
+        return new DefaultAgentLoop(new DefaultAgentRound(model,
+                new SynchronousToolExecutor(offered, runner, permissionRule),
+                () -> instructionsWith(skills.listing()), offered, agent.modelSettings()), agent.maxRounds());
     }
 
-    /** The skills there are that the agent picks; every one when it picks none. */
+    /** The program's tools as far as the agent names them and no rule forbids them. */
+    private ToolResolver named(ToolResolver all) {
+        Predicate<String> offered = name -> agent.uses(name)
+                && PermissionRule.effectOf(permissionRule, name, PermissionEffect.ALLOW) != PermissionEffect.DENY;
+        return new ToolResolver() {
+            @Override
+            public List<ToolDefinition> toolDefinition() {
+                return all.toolDefinition().stream().filter(tool -> offered.test(tool.name())).toList();
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                return offered.test(name) ? all.resolve(name) : Optional.empty();
+            }
+        };
+    }
+
+    private String instructionsWith(String skillListing) {
+        return skillListing.isBlank() ? agent.instructions() : agent.instructions() + "\n\n" + skillListing;
+    }
+
     private SkillResolver picked() {
         List<SkillResolver> every = new ArrayList<>(skillResolver);
         every.add(SkillResolver.of(skill.toArray(SkillDefinition[]::new)));

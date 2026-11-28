@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -66,24 +65,8 @@ class DefaultAgentLoopOfTest {
     }
 
     @Test
-    void what_the_tool_resolver_adds_to_the_instructions_follows_the_instructions_in_every_model_call() {
+    void the_instructions_are_what_the_loop_is_given_whatever_tools_it_has() {
         Tool clock = Tool.of(new ToolDefinition("clock", "The time.", Map.of("type", "object")), arguments -> "12:00");
-        ToolResolver withGuidance = new ToolResolver() {
-            @Override
-            public List<ToolDefinition> toolDefinition() {
-                return List.of(clock.definition());
-            }
-
-            @Override
-            public Optional<Tool> resolve(String name) {
-                return Optional.of(clock).filter(tool -> tool.definition().name().equals(name));
-            }
-
-            @Override
-            public String instructions() {
-                return "Ask the clock before you answer.";
-            }
-        };
         List<String> rendered = new ArrayList<>();
         LlmProvider model = new LlmProvider() {
             @Override
@@ -97,10 +80,10 @@ class DefaultAgentLoopOfTest {
             }
         };
 
-        DefaultAgentLoop.of(model, () -> "Be brief.", ToolResolver.firstOf(List.of(withGuidance)))
+        DefaultAgentLoop.of(model, () -> "Be brief.", ToolResolver.of(clock))
                 .start(TurnContext.of(new InMemoryTurnJournal(), event -> { }), TurnMessage.user("Hi"));
 
-        assertThat(rendered).containsExactly("Be brief.\n\nAsk the clock before you answer.");
+        assertThat(rendered).containsExactly("Be brief.");
     }
 
     @Test

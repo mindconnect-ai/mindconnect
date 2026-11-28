@@ -5,14 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolResult;
@@ -29,25 +28,9 @@ class SynchronousToolExecutorApprovalTest {
                 deletions.incrementAndGet();
                 return "deleted " + arguments.get("path");
             })));
-    private final ToolResolver gated = new ToolResolver() {
-        @Override
-        public List<ToolDefinition> toolDefinition() {
-            return plain.toolDefinition();
-        }
-
-        @Override
-        public Optional<Tool> resolve(String name) {
-            return plain.resolve(name);
-        }
-
-        @Override
-        public boolean needsApproval(ToolCall call) {
-            return call.toolName().equals("delete_file");
-        }
-    };
-    private final SynchronousToolExecutor executor = new SynchronousToolExecutor(gated, task -> {
+    private final SynchronousToolExecutor executor = new SynchronousToolExecutor(plain, task -> {
         throw new IllegalArgumentException("no agents here");
-    });
+    }, List.of(PermissionRule.ask("delete_file")));
 
     @Test
     void aCallThatNeedsNoApprovalRunsAtOnce() {

@@ -63,9 +63,8 @@ public final class PermissionPlugin implements Plugin {
                 .filter(tool -> effect(registry, tool.name(), context) != PermissionEffect.DENY)
                 .toList());
 
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
         registry.before(RuntimeHook.TOOL_CALL, invocation ->
-                switch (callEffect(registry, tools, invocation)) {
+                switch (effect(registry, invocation.call().toolName(), invocation.context())) {
                     case ALLOW -> BeforeOutcome.proceed(invocation);
                     case DENY -> BeforeOutcome.stop(ToolOutput.failed(
                             "Error: " + invocation.call().toolName() + " is not permitted here"));
@@ -96,16 +95,9 @@ public final class PermissionPlugin implements Plugin {
     }
 
     /**
-     * What holds for this call: the rules, and — for a tool they allow — what
-     * the session's tools say about it, so a {@code PermissionToolResolver}
-     * asks in a session as it does in a bare loop.
+     * What holds for a tool: the rules, the same a bare loop is given, and —
+     * for a tool they allow — whether the agent's own binding asks.
      */
-    private PermissionEffect callEffect(PluginRegistry registry, SessionToolResolver tools, ToolInvocation invocation) {
-        PermissionEffect ruled = effect(registry, invocation.call().toolName(), invocation.context());
-        return ruled == PermissionEffect.ALLOW && tools.forSession(invocation.context().agent(),
-                invocation.context().session()).needsApproval(invocation.call()) ? PermissionEffect.ASK : ruled;
-    }
-
     private PermissionEffect effect(PluginRegistry registry, String toolName, AgentContext context) {
         PermissionEffect ruled = PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(context.session()).stream())
