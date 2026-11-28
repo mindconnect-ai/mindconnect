@@ -11,6 +11,6 @@
   choice), changeable under **Account → Time zone** on the profile page;
   until then `mindconnect.time-zone` (`MC_TIME_ZONE`) applies, else the JVM's
   zone. Tools reach it through the new `TimeZones` port in
-  `mc-agent-tool-spi` (`TimeZones.of(env).zoneOf(scope.userId())`); an
+  `mc-agent-tool-api` (`TimeZones.of(env).zoneOf(scope.userId())`); an
   embedding sets one with `AgentRuntimeBuilder.timeZones(…)`. The container's
   `TZ` no longer has to be set to the users' zone.

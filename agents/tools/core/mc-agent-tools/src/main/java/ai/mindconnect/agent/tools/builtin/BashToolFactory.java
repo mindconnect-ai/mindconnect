@@ -3,7 +3,7 @@ package ai.mindconnect.agent.tools.builtin;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.workspace.CommandRunner;
+import ai.mindconnect.agent.tool.port.out.CommandRunner;
 
 import java.util.Optional;
 

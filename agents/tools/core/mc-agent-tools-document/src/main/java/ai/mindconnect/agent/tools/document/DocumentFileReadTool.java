@@ -1,8 +1,9 @@
 package ai.mindconnect.agent.tools.document;
 
 import ai.mindconnect.agent.tool.domain.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,7 +26,7 @@ public class DocumentFileReadTool implements Tool {
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
     public DocumentFileReadTool(FileRoots roots) {
-        this(WorkspaceFiles.local(roots));
+        this(new LocalWorkspaceFiles(roots));
     }
 
     /** Working on {@code files}: this machine's, or a workspace that lives elsewhere. */
@@ -73,7 +74,7 @@ public class DocumentFileReadTool implements Tool {
         if (target == null) {
             return roots.outsideError(relative);
         }
-        java.util.Optional<ai.mindconnect.agent.tool.workspace.WorkspaceEntry> entry;
+        java.util.Optional<ai.mindconnect.agent.tool.domain.WorkspaceEntry> entry;
         try {
             entry = files.stat(target);
         } catch (java.io.IOException e) {

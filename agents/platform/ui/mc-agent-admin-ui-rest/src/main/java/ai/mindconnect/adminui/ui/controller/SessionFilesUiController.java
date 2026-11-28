@@ -5,7 +5,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.workspace.WorkspaceProvider;
+import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;

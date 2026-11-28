@@ -1,8 +1,9 @@
 package ai.mindconnect.agent.management.directory;
 
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.tool.workspace.WorkspaceEntry;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
+import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -247,7 +248,7 @@ public class SessionFileBrowser {
                     || !Files.exists(candidate, LinkOption.NOFOLLOW_LINKS)) {
                 return false;
             }
-            WorkspaceFiles.local(ai.mindconnect.agent.tool.domain.FileRoots.of(realRoot)).delete(candidate);
+            new LocalWorkspaceFiles(ai.mindconnect.agent.tool.domain.FileRoots.of(realRoot)).delete(candidate);
             return true;
         } catch (InvalidPathException | java.nio.file.NoSuchFileException e) {
             return false;

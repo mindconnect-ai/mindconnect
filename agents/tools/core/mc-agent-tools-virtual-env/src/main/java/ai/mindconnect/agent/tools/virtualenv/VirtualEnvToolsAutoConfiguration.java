@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.virtualenv;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.workspace.WorkspaceProvider;
+import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

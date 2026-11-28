@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.code;
 
 import ai.mindconnect.agent.tool.port.out.Tool;
-import ai.mindconnect.agent.tool.workspace.CommandRunner;
+import ai.mindconnect.agent.tool.port.out.CommandRunner;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;

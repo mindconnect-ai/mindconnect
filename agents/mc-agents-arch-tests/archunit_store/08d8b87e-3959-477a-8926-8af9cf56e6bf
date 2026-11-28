@@ -49,7 +49,7 @@ ai.mindconnect.agent.tool.domain.ConnectionTest has 2 constructors
 ai.mindconnect.agent.tool.domain.FileRoots has 2 constructors
 ai.mindconnect.agent.tool.service.SpiToolRegistry has 4 constructors
 ai.mindconnect.agent.tool.domain.ToolCallScope has 4 constructors
-ai.mindconnect.agent.tool.workspace.CommandRunner$CommandException has 2 constructors
+ai.mindconnect.agent.tool.port.out.CommandRunner$CommandException has 2 constructors
 ai.mindconnect.agent.tools.builtin.BashTool has 3 constructors
 ai.mindconnect.agent.tools.builtin.CurrentDateTimeTool has 2 constructors
 ai.mindconnect.agent.tools.builtin.FileEditTool has 3 constructors

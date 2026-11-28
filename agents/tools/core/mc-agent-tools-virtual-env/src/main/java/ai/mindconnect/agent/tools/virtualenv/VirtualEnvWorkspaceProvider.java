@@ -3,9 +3,9 @@ package ai.mindconnect.agent.tools.virtualenv;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.workspace.CommandRunner;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
-import ai.mindconnect.agent.tool.workspace.WorkspaceProvider;
+import ai.mindconnect.agent.tool.port.out.CommandRunner;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

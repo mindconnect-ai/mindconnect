@@ -84,7 +84,7 @@ class SessionFilesUiControllerTest {
         registry.start();
         var beans = new StaticListableBeanFactory();
         controller = new SessionFilesUiController(new AgentRuntime(registry, () -> { }), currentUsers(), UserHome.none(),
-                beans.getBeanProvider(ai.mindconnect.agent.tool.workspace.WorkspaceProvider.class));
+                beans.getBeanProvider(ai.mindconnect.agent.tool.port.out.WorkspaceProvider.class));
     }
 
     @Test

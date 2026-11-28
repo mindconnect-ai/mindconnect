@@ -1,10 +1,11 @@
 package ai.mindconnect.agent.tools.document;
 
 import ai.mindconnect.agent.tool.domain.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tools.document.DocumentModel;
 import ai.mindconnect.agent.tools.document.DocumentReader;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,7 +39,7 @@ public class DocumentOutlineTool implements Tool {
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
     public DocumentOutlineTool(FileRoots roots, DocumentReader reader) {
-        this(WorkspaceFiles.local(roots), reader);
+        this(new LocalWorkspaceFiles(roots), reader);
     }
 
     /** Working on {@code files}: this machine's, or a workspace that lives elsewhere. */

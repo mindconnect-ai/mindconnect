@@ -116,7 +116,7 @@ class SessionFileBrowserTest {
         Files.createDirectories(remote.resolve(".home"));
         Files.createDirectories(remote.resolve("deck"));
         Files.writeString(remote.resolve("deck/sales.pptx"), "pptx-bytes");
-        var workspace = ai.mindconnect.agent.tool.workspace.WorkspaceFiles.local(
+        var workspace = new ai.mindconnect.agent.tool.service.LocalWorkspaceFiles(
                 ai.mindconnect.agent.tool.domain.FileRoots.of(remote));
         SessionFileBrowser dirs = new SessionFileBrowser(List.of(work), java.util.Map.of("/workspace", workspace));
 
@@ -192,7 +192,7 @@ class SessionFileBrowserTest {
         Files.writeString(remote.resolve(".home/.bashrc"), "internal");
         Files.createDirectories(remote.resolve("deck"));
         Files.writeString(remote.resolve("deck/sales.pptx"), "pptx-bytes");
-        var workspace = ai.mindconnect.agent.tool.workspace.WorkspaceFiles.local(
+        var workspace = new ai.mindconnect.agent.tool.service.LocalWorkspaceFiles(
                 ai.mindconnect.agent.tool.domain.FileRoots.of(remote));
         SessionFileBrowser dirs = new SessionFileBrowser(List.of(), java.util.Map.of("/workspace", workspace));
 
@@ -287,7 +287,7 @@ class SessionFileBrowserTest {
         Files.writeString(remote.resolve(".home/.bashrc"), "internal");
         Files.createDirectories(remote.resolve("deck"));
         Files.writeString(remote.resolve("deck/notes.md"), "draft");
-        var workspace = ai.mindconnect.agent.tool.workspace.WorkspaceFiles.local(
+        var workspace = new ai.mindconnect.agent.tool.service.LocalWorkspaceFiles(
                 ai.mindconnect.agent.tool.domain.FileRoots.of(remote));
         SessionFileBrowser dirs = new SessionFileBrowser(List.of(), java.util.Map.of("/workspace", workspace));
 
@@ -315,7 +315,7 @@ class SessionFileBrowserTest {
         Files.writeString(remote.resolve(".mc/state.json"), "{}");
         Files.createDirectories(remote.resolve("deck/.home"));
         Files.writeString(remote.resolve("deck/.home/notes.md"), "the session's own");
-        var workspace = ai.mindconnect.agent.tool.workspace.WorkspaceFiles.local(
+        var workspace = new ai.mindconnect.agent.tool.service.LocalWorkspaceFiles(
                 ai.mindconnect.agent.tool.domain.FileRoots.of(remote));
         SessionFileBrowser dirs = new SessionFileBrowser(List.of(), java.util.Map.of("/workspace", workspace));
 

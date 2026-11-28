@@ -1,9 +1,10 @@
 package ai.mindconnect.agent.tools.builtin;
 
 import ai.mindconnect.agent.tool.domain.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceEntry;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
+import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -38,7 +39,7 @@ public class FileReadTool implements Tool {
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
     public FileReadTool(FileRoots roots) {
-        this(WorkspaceFiles.local(roots));
+        this(new LocalWorkspaceFiles(roots));
     }
 
     /** Working on {@code files}: this machine's, or a workspace that lives elsewhere. */

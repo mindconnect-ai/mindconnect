@@ -1,8 +1,9 @@
 package ai.mindconnect.agent.tools.document;
 
 import ai.mindconnect.agent.tool.domain.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
@@ -34,7 +35,7 @@ public final class DocumentWriteTool implements Tool {
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
     public DocumentWriteTool(FileRoots roots) {
-        this(WorkspaceFiles.local(roots));
+        this(new LocalWorkspaceFiles(roots));
     }
 
     /** Working on {@code files}: this machine's, or a workspace that lives elsewhere. */

@@ -175,7 +175,7 @@ Where the zone comes from:
 3. else `mindconnect.time-zone` (`MC_TIME_ZONE`), the installation's default;
 4. else the JVM's zone.
 
-It is a `TimeZones` port in `mc-agent-tool-spi` — `ZoneId zoneOf(UserId)` —
+It is a `TimeZones` port in `mc-agent-tool-api` — `ZoneId zoneOf(UserId)` —
 which the Admin UI and the agent server fill from the user records. An
 embedding hands the builder a `new PromptPlugin(clock, user -> zone)` in place
 of the builder's own; without one, the JVM's zone applies, as before. A tool reaches it with

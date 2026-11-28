@@ -1,10 +1,11 @@
 package ai.mindconnect.agent.tools.builtin;
 
 import ai.mindconnect.agent.tool.domain.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceEntry;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
-import ai.mindconnect.agent.tool.workspace.WorkspaceWalker;
+import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.tool.port.out.WorkspaceWalker;
 import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,7 +59,7 @@ public class GrepTool implements Tool {
 
     /** With a time budget of its own — for tests that should not wait a minute. */
     GrepTool(FileRoots roots, long timeoutMs) {
-        this(WorkspaceFiles.local(roots), timeoutMs);
+        this(new LocalWorkspaceFiles(roots), timeoutMs);
     }
 
     /** Working on {@code files}: this machine's, or a workspace that lives elsewhere. */

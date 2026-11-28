@@ -132,7 +132,8 @@
         <module>agents/platform/responses-api/mc-agent-protocol</module>
         <module>agents/platform/responses-api/mc-agent-protocol-openai</module>
         <module>agents/platform/responses-api/mc-agent-protocol-runtime</module>
-        <module>agents/tools/core/mc-agent-tool-spi</module>
+        <module>agents/tools/core/mc-agent-tool-api</module>
+        <module>agents/tools/core/mc-agent-tool</module>
         <module>agents/management/mc-agent-tool-file</module>
 
         <!-- The runtime on the plugin kernel. -->

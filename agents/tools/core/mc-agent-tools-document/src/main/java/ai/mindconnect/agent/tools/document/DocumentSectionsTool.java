@@ -1,11 +1,12 @@
 package ai.mindconnect.agent.tools.document;
 
 import ai.mindconnect.agent.tool.domain.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tools.document.DocumentModel;
 import ai.mindconnect.agent.tools.document.DocumentReader;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -37,7 +38,7 @@ public final class DocumentSectionsTool implements Tool {
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
     public DocumentSectionsTool(FileRoots roots, DocumentReader reader, JsonMapperFactory json) {
-        this(WorkspaceFiles.local(roots), reader, json);
+        this(new LocalWorkspaceFiles(roots), reader, json);
     }
 
     /** Working on {@code files}: this machine's, or a workspace that lives elsewhere. */

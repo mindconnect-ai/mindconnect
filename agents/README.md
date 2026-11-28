@@ -49,11 +49,12 @@ the finished report:
 | `mc-agent-runtime` | Execution engine: sessions, memory, tool dispatch, sub-agent calls |
 | `mc-llm-gateway` | LLM abstraction — streaming chat, model routing |
 | `mc-file-store-core` / `mc-file-store` | The runtime's uploads, id-addressed: ports / filesystem backend |
-| `mc-agent-tool-spi` | What a tool is: `Tool`, `ToolFactory`, `MultiToolProvider`, the registry, and where file tools read and write |
+| `mc-agent-tool-api` | What a tool is: `Tool`, `ToolFactory`, `MultiToolProvider`, `ToolRegistry`, and where file tools read and write (`WorkspaceFiles`); interfaces and values only |
+| `mc-agent-tool` | The implementation of those ports: the ServiceLoader registry `SpiToolRegistry`, the configured and overlay registries, the tool decorators, `LocalWorkspaceFiles` |
 
 ### `tools/core/` — the built-in tool providers
 
-Each module is a provider against `mc-agent-tool-spi`; a distribution takes the
+Each module is a provider against `mc-agent-tool-api`; a distribution takes the
 ones it wants.
 
 | Module | Purpose |

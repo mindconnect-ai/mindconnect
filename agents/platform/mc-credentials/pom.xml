@@ -38,7 +38,7 @@
         <!-- ToolConnection and the Connections port: a connection exists so that tools can run on it. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tool-spi</artifactId>
+            <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
         <!-- Documents: the file adapter, same store the other file repositories use. -->
         <dependency>

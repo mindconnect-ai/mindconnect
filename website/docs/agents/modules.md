@@ -26,7 +26,8 @@ carry the implementations.
 | `mc-llm-gateway-core` | The [gateway's](./llm-gateway.md) core: chat/streaming types and the ports (`LlmChatService`, `LlmGateway`, `LlmConfigRepository`) — light enough to be a compile dependency of anything. |
 | `mc-llm-gateway` | The gateway implementation: provider adapters, routing, retry/throttle decorators. |
 | `mc-file-store` | The filesystem backend of the file store. |
-| `mc-agent-tool-spi` | What a tool *is*: `Tool`, `ToolFactory`, `MultiToolProvider`, `ToolRegistry`, `ToolEnvironment` + the ServiceLoader registry — see [creating a tool](./creating-a-tool.md). |
+| `mc-agent-tool-api` | What a tool *is*: `Tool`, `ToolFactory`, `MultiToolProvider`, `ToolRegistry`, `ToolEnvironment` — the module a tool depends on; see [creating a tool](./creating-a-tool.md). |
+| `mc-agent-tool` | The implementation of those ports: the ServiceLoader registry `SpiToolRegistry`, the configured and overlay registries, `MapToolEnvironment`, `LocalWorkspaceFiles`. |
 
 ## `platform/responses-api/` — the protocol a client talks to an agent with
 

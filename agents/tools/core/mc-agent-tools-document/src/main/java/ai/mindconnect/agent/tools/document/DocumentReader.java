@@ -1,8 +1,9 @@
 package ai.mindconnect.agent.tools.document;
 
 import ai.mindconnect.agent.tool.domain.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceEntry;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
+import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -49,7 +50,7 @@ public class DocumentReader {
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
     public DocumentModel load(Path baseDir, Path absoluteFile) throws IOException {
-        return load(WorkspaceFiles.local(FileRoots.of(baseDir)), baseDir, absoluteFile);
+        return load(new LocalWorkspaceFiles(FileRoots.of(baseDir)), baseDir, absoluteFile);
     }
 
     /**

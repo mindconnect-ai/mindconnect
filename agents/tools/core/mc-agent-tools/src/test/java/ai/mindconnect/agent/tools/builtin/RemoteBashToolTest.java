@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.workspace.CommandRunner;
+import ai.mindconnect.agent.tool.port.out.CommandRunner;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

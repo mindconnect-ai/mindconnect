@@ -64,7 +64,8 @@
         <module>platform/starter/mc-agent-starter-extension</module>
         <module>platform/starter/mc-agent-starter-workflow</module>
         <module>platform/mc-credentials</module>
-        <module>tools/core/mc-agent-tool-spi</module>
+        <module>tools/core/mc-agent-tool-api</module>
+        <module>tools/core/mc-agent-tool</module>
         <module>management/mc-agent-tool-file</module>
 
         <!-- The runtime on the plugin kernel: the loop, the API, what sits on it. -->

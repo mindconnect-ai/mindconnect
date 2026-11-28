@@ -66,6 +66,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-user-core</artifactId>
         </dependency>
+        <!-- The tool catalog and the bundle forms read OverlayToolRegistry and ToolBundles. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tool</artifactId>
+        </dependency>
         <!-- namespaces: the switcher in the header, the namespaces screen, the session selection -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

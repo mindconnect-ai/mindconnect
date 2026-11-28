@@ -60,15 +60,15 @@ try (LlmRuntime llm = openAi();
 
 ## What it pulls in
 
-Seven dependencies in `pom.xml` and a logger; 115 jars at run time. 87 of them come with
+Seven dependencies in `pom.xml` and a logger; 116 jars at run time. 87 of them come with
 `mc-agent-tools-web` through `mc-agent-tools-document`: Tika with its standard parsers, PDFBox and
 POI, which `web_read` uses to turn pages and documents into text.
 
 ```
 mc-agent-loop-tools-demo
 +- mc-agent-loop, mc-agent-loop-llm, mc-llm-gateway, mc-llm-providers   (as in mc-agent-loop-demo)
-+- mc-agent-loop-tools         -> mc-agent-loop-api, mc-agent-tool-spi (AgentLoopPluginToolResolver)
-+- mc-agent-tools              -> mc-agent-tool-spi -> mc-agent-domain, mc-schema
++- mc-agent-loop-tools         -> mc-agent-loop-api, mc-agent-tool (AgentLoopPluginToolResolver)
++- mc-agent-tools              -> mc-agent-tool -> mc-agent-tool-api -> mc-agent-domain, mc-schema
 +- mc-agent-tools-web          -> mc-agent-tools-document -> jsoup, tika-core,
 |                                 tika-parsers-standard-package, pdfbox, poi-ooxml, ...
 \- slf4j-simple (runtime)

@@ -32,7 +32,7 @@
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tool-spi</artifactId>
+            <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
         <!--
             Reused for HtmlToMarkdown + HtmlLinkExtractor so the browser

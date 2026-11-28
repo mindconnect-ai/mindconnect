@@ -5,8 +5,8 @@ import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
-import ai.mindconnect.agent.tool.workspace.CommandRunner;
-import ai.mindconnect.agent.tool.workspace.WorkspaceProvider;
+import ai.mindconnect.agent.tool.port.out.CommandRunner;
+import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 
 import java.util.Optional;
 

@@ -3,8 +3,9 @@ package ai.mindconnect.agent.tools.document;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
-import ai.mindconnect.agent.tool.workspace.WorkspaceProvider;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
 /**
  * Base-dir lookup for document tools. Mirrors the equivalent helper in the
@@ -53,7 +54,8 @@ final class DocBaseDirs {
 
         /** The provider's workspace when one is bound, the session's roots here otherwise. */
         protected WorkspaceFiles files(AgentTool agentTool, ai.mindconnect.agent.tool.domain.ToolCallScope scope) {
-            return WorkspaceProvider.localOrProvided(workspaces, scope, agentTool, roots(scope, agentTool, defaultBaseDir));
+            ai.mindconnect.agent.tool.domain.FileRoots roots = roots(scope, agentTool, defaultBaseDir);
+            return workspaces.map(p -> p.files(scope, agentTool, roots)).orElseGet(() -> new LocalWorkspaceFiles(roots));
         }
 
         @Override public java.util.Map<String, Object> overridesSchema() {
@@ -74,7 +76,7 @@ final class DocBaseDirs {
      * exist", which would send the model off to write the file anew.
      */
     static String fileError(WorkspaceFiles files, java.nio.file.Path target, String relative) {
-        java.util.Optional<ai.mindconnect.agent.tool.workspace.WorkspaceEntry> entry;
+        java.util.Optional<ai.mindconnect.agent.tool.domain.WorkspaceEntry> entry;
         try {
             entry = files.stat(target);
         } catch (java.io.IOException e) {

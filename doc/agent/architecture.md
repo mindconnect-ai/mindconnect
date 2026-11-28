@@ -90,9 +90,11 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     - `mc-llm-gateway-core` / `mc-llm-gateway`: LLM abstraction ports / provider adapters + routing
     - `mc-file-store-core` / `mc-file-store`: the runtime's uploads, id-addressed — the ports the
       runtime core depends on / the filesystem backend (Postgres: `filestore/mc-file-store-pg`)
-    - `mc-agent-tool-spi`: what a tool is — `Tool`, `ToolFactory`, `MultiToolProvider`, registry;
+    - `mc-agent-tool-api`: what a tool is — `Tool`, `ToolFactory`, `MultiToolProvider`, `ToolRegistry`;
       `WorkspaceFiles` / `WorkspaceProvider`: where file tools read and write and where `bash` runs
-  - `tools/core/` — the built-in tool providers, each a module against `mc-agent-tool-spi`
+    - `mc-agent-tool`: the implementation of those ports — `SpiToolRegistry` (ServiceLoader), the
+      configured and overlay registries, the tool decorators, `LocalWorkspaceFiles`
+  - `tools/core/` — the built-in tool providers, each a module against `mc-agent-tool-api`
     - `mc-agent-tools*`: filesystem/bash, code, document, web, web-browser, workflow
     - `mc-agent-tools-virtual-env`: binds those tools to a virtual environment server over its REST API
       (workspace per chat, commands in its container, calls signed per user) when
