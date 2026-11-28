@@ -242,9 +242,12 @@ with prefix `gmail` turns its `search_emails` into `gmail_search_emails`.
   variables; anything else it needs goes into its registration's `env`.
 - **How long a connection lives.** In a chat a server's connection belongs to the
   session; in a bare agent loop, whose tools are made for nobody in particular, it
-  lasts as long as the loop's tool resolver and closing the resolver ends it
-  (`McpAgentLoopDemo` in `agents/demo/mc-agent-loop-tools-demo`). A workflow started
-  for a user outside any chat still gets no MCP call.
+  lasts as long as the loop's tool resolver and closing the resolver ends it. A workflow
+  started for a user outside any chat still gets no MCP call.
+- **In a bare agent loop** a server is named in code, without registering it anywhere:
+  `McpToolResolver.of(McpServer.process("fs", "npx", "-y", "@modelcontextprotocol/server-filesystem", dir))`
+  (or `McpServer.http(id, url)`), combined with other tools by `ToolResolver.firstOf(…)`
+  into one resolver that closes them all (`agents/demo/mc-agent-mcp-demo`).
 - **The prefix is fixed** once a server is registered: agents bind the tool names it
   produces. Register a new server to use a different one.
 - **Storage:** one JSON file per server under

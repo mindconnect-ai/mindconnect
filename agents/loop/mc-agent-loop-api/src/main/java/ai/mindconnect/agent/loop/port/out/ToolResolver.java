@@ -40,24 +40,16 @@ public interface ToolResolver {
         };
     }
 
-    /** Several resolvers as one: every tool of each, by name the first that knows it. */
-    static ToolResolver firstOf(ToolResolver... resolver) {
+    /**
+     * Several resolvers as one: every tool of each, by name the first that
+     * knows it. Closing it closes the parts that can be closed.
+     */
+    static CompositeToolResolver firstOf(ToolResolver... resolver) {
         return firstOf(List.of(resolver));
     }
 
     /** As {@link #firstOf(ToolResolver...)}, for resolvers gathered at run time. */
-    static ToolResolver firstOf(List<ToolResolver> resolver) {
-        List<ToolResolver> fixed = List.copyOf(resolver);
-        return new ToolResolver() {
-            @Override
-            public List<ToolDefinition> toolDefinition() {
-                return fixed.stream().flatMap(each -> each.toolDefinition().stream()).toList();
-            }
-
-            @Override
-            public Optional<Tool> resolve(String name) {
-                return fixed.stream().map(each -> each.resolve(name)).flatMap(Optional::stream).findFirst();
-            }
-        };
+    static CompositeToolResolver firstOf(List<ToolResolver> resolver) {
+        return new CompositeToolResolver(resolver);
     }
 }

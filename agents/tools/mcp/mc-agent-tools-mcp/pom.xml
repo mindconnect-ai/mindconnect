@@ -17,9 +17,10 @@
     <description>
         Turns the MCP servers behind the gateway into agent tools: one
         MultiToolProvider for all of them, names and schemas taken from the
-        servers themselves. Depends on the gateway PORT only — which
-        implementation answers (in-process or a remote server) is the host's
-        choice and invisible here.
+        servers themselves. The tool provider depends on the gateway port only —
+        which implementation answers (in-process or a remote server) is the
+        host's choice; McpToolResolver, for a bare agent loop, builds the local
+        gateway itself.
     </description>
 
     <dependencies>
@@ -40,6 +41,20 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mcp-gateway-core</artifactId>
+        </dependency>
+        <!-- McpToolResolver: the in-process gateway a bare agent loop starts its servers with.
+             Without mc-initial-data, which only the gateway's Spring auto-configuration uses to seed
+             the bundled registrations and which brings spring-core; a Spring host declares the
+             gateway itself and gets it from there. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-gateway-local</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>ai.mindconnect</groupId>
+                    <artifactId>mc-initial-data</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

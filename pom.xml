@@ -165,6 +165,7 @@
         <module>agents/demo/mc-extension-demo</module>
         <module>agents/demo/mc-agent-loop-demo</module>
         <module>agents/demo/mc-agent-loop-tools-demo</module>
+        <module>agents/demo/mc-agent-mcp-demo</module>
         <module>agents/demo/mc-agent-runtime-demo</module>
         <module>agents/demo/mc-agent-sdk-demo</module>
         <module>agents/demo/mc-harness-demo</module>
