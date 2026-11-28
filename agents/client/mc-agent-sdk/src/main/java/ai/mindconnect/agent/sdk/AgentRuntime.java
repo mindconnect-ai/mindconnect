@@ -32,11 +32,11 @@ public final class AgentRuntime implements AutoCloseable {
         return new AgentRuntimeBuilder();
     }
 
-    public SessionService sessions() {
+    public SessionService sessionService() {
         return registry.get(SessionService.class);
     }
 
-    public TurnService turns() {
+    public TurnService turnService() {
         return registry.get(TurnService.class);
     }
 

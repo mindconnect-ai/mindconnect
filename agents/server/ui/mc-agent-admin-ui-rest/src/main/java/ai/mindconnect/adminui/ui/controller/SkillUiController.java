@@ -6,7 +6,7 @@ import ai.mindconnect.adminui.ui.page.SkillListPage;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.domain.SkillId;
-import ai.mindconnect.agent.runtime.infrastructure.UserSkillDirectory;
+import ai.mindconnect.agent.management.directory.UserSkillDirectory;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.common.StaleVersionException;

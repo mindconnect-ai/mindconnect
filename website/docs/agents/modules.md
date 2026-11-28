@@ -78,7 +78,6 @@ See [vector store & file store](./vector-store.md).
 | `postgres/mc-llm-gateway-pg` | `LlmConfigRepository` on Postgres. |
 | `postgres/mc-agent-runtime-engine-pg`, `postgres/mc-agent-management-pg` | The session repository and the agent repository on Postgres — a JSONB document per session and per agent. |
 | `postgres/mc-agent-skill-pg`, `postgres/mc-agent-trace-pg`, `postgres/mc-agent-tools-todo-pg`, `postgres/mc-agent-tools-usermemory-pg` | Skills, LLM call traces, todo lists and the users' memory on Postgres. |
-| `postgres/mc-agent-runtime-infrastructure-pg` | `PostgresStorePlugin`: every store of an installation from one database, as a plugin for the runtime's builder. |
 | `postgres/mc-file-store-pg` | `FileStore` on Postgres — uploads as `bytea` rows; also the `postgres` backend of the SPI. |
 
 All of them build on `common/mc-jdbc`, a tiny JDBC helper (JSONB document
@@ -97,14 +96,15 @@ tables, typed rows, transactions — no ORM). See [Persistence](./persistence.md
 
 An app has both persistence starters on the classpath; the property picks.
 
-## `engine/`, `client/` & `demo/` — the runtime, assembled
+## `core/`, `client/` & `demo/` — the runtime, assembled
 
 | Module | Purpose |
 |--------|---------|
-| `engine/mc-agent-runtime-engine` | Runs turns: the runtime API's services on the task queue, with the agent loop turning inside each turn task. A turn is a task, each tool call a child task. Installed as `EnginePlugin`; its one foreign dependency is the task queue. |
-| `engine/mc-agent-runtime-adapters` | What the runtime API's ports are answered with by default, each a plugin: sessions in a session repository and the message repository (`RepositorySessionStore`), a model through the LLM gateway (`LlmGatewayModelPlugin`), prompts rendered with Pebble (`PebblePromptPlugin`). No engine. |
-| `engine/mc-agent-management` | The management API on stores — sessions on the session repository of `mc-agent-runtime-adapters`, agents on a repository of their own — as `ManagementPlugin`; `DirectoryPlugin` for where sessions work; `AgentJson` for an agent as a file. |
-| `engine/mc-agent-runtime-infrastructure` | What a runtime that serves an installation is assembled from, as plugins: the stores on files or in memory, the LLM gateway, the tool registry, the file and vector stores, the skill sources, the tokenizer. |
+| `core/mc-agent-runtime` | What the runtime API does whatever runs the turns: sessions opened, changed and forked over the session store, their events handed to whoever listens, a turn accepted before it runs, and the parts one turn's agent loop is put together from. Runs no turn itself. |
+| `core/mc-agent-runtime-taskengine` | Runs turns: the runtime API's services on the task queue, with the agent loop turning inside each turn task. A turn is a task, each tool call a child task. Installed as `EnginePlugin`; its one foreign dependency is the task queue. |
+| `core/mc-agent-runtime-adapters` | What the runtime API's ports are answered with by default, each a plugin: sessions in a session repository and the message repository (`RepositorySessionStore`), a model through the LLM gateway (`LlmGatewayModelPlugin`), prompts rendered with Pebble (`PebblePromptPlugin`). No engine. |
+| `core/mc-agent-management` | The management API on stores — sessions on the session repository of `mc-agent-runtime-adapters`, agents on a repository of their own — as `ManagementPlugin`; `DirectoryPlugin` for where sessions work; what a session finds in the user's and the project's directories — `SkillSourcePlugin` for skills, `ProjectAgentPlugin` for agents; `AgentJson` for an agent as a file. |
+| `core/mc-agent-runtime-infrastructure` | What a runtime that serves an installation is assembled from, as plugins: the stores on files or in memory, the LLM gateway, the tool registry, the file and vector stores, the tokenizer. |
 | `client/mc-agent-sdk` | The runtime for a Java program: one dependency and one builder, `AgentRuntime.builder()`, that put the engine and the default capabilities together — see [Embedding](./embedding.md). |
 | `client/mc-agent-cli-local` | A coding harness on the command line that runs wholly on this machine, on the SDK alone: no server and no Spring. |
 | `demo/mc-agent-simple-demo` | Runnable embedding examples: a minimal chat and agents delegating to agents, on a runtime built from the SDK's builder and the infrastructure plugins (`DemoRuntime`). |

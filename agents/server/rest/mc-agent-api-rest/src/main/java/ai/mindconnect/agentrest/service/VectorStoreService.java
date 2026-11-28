@@ -295,7 +295,7 @@ public class VectorStoreService {
                                UserId uploader) throws IOException {
         FileStore fs = fileStoreProvider.getIfAvailable();
         if (fs != null) {
-            StoredFile stored = fs.save(fileName == null ? "upload.bin" : fileName, contentType, content, uploader);
+            StoredFile stored = fs.save(fileName == null ? "upload.bin" : fileName, contentType, content, uploader == null ? null : uploader.value());
             return ingestStoredFile(storeName, stored.id().value(), uploader);
         }
         String safeName = Path.of(fileName == null ? "upload.bin" : fileName)
@@ -318,7 +318,7 @@ public class VectorStoreService {
     private String ingest(String storeName, String safeName, Path target, StoredFile stored) throws IOException {
         VectorStores vs = stores();
         VectorStore store = vs.open(storeName, null, VectorStoreInstance.Scope.GLOBAL, null);
-        EntityRef ref = stored != null ? EntityRef.file(stored.id()) : store.documentRef(safeName);
+        EntityRef ref = stored != null ? EntityRef.file(stored.id().value()) : store.documentRef(safeName);
         if (stored != null && store.indexed(ref)) {
             store.add(ref);
             return safeName + ": already indexed, now listed in '" + storeName + "'.";
@@ -353,7 +353,7 @@ public class VectorStoreService {
     public String ingestStoredFile(String storeName, String fileId, UserId reader) throws IOException {
         FileStore fs = fileStoreProvider.getIfAvailable();
         if (fs == null) throw new NotConfiguredException("File store");
-        StoredFile stored = fs.find(FileId.of(fileId)).filter(file -> file.readableBy(reader)).orElseThrow(() ->
+        StoredFile stored = fs.find(FileId.of(fileId)).filter(file -> file.readableBy(reader == null ? null : reader.value())).orElseThrow(() ->
                 new IllegalArgumentException("No such file: " + fileId));
         String safeName = Path.of(stored.name() == null ? "upload.bin" : stored.name())
                 .getFileName().toString().replaceAll("[^A-Za-z0-9._ -]", "_");

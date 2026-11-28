@@ -41,15 +41,15 @@ final class SdkTurnConsole {
         System.out.println("> " + question);
         LinkedBlockingQueue<SessionEvent> stops = new LinkedBlockingQueue<>();
         List<TurnInterruptionEvent.ApprovalRequested> asked = new ArrayList<>();
-        try (Subscription following = runtime.sessions().stream(session.id(), true,
+        try (Subscription following = runtime.sessionService().stream(session.id(), true,
                 event -> print(event, session, stops))) {
-            TurnId turn = runtime.turns().submit(TurnRequest.text(session.id(), question));
+            TurnId turn = runtime.turnService().submit(TurnRequest.text(session.id(), question));
             while (true) {
                 SessionEvent stop = take(stops);
                 switch (stop.known()) {
                     case TurnInterruptionEvent.ApprovalRequested request -> asked.add(request);
                     case SessionStreamEvent.Waiting waiting -> {
-                        runtime.turns().resume(turn, asked.stream().map(approver::answer).toList());
+                        runtime.turnService().resume(turn, asked.stream().map(approver::answer).toList());
                         asked.clear();
                     }
                     case SessionStreamEvent.Done done -> {

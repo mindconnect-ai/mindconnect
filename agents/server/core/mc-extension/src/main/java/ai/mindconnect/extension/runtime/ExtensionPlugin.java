@@ -1,6 +1,6 @@
 package ai.mindconnect.extension.runtime;
 
-import ai.mindconnect.agent.runtime.infrastructure.ToolRegistryPlugin;
+import ai.mindconnect.agent.runtime.adapter.tool.ToolRegistryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.extension.adapter.classpath.ClasspathManifests;

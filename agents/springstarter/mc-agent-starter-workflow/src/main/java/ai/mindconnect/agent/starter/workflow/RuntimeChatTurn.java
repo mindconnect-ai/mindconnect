@@ -30,10 +30,10 @@ final class RuntimeChatTurn implements WorkflowAgentCalls.PendingAnswer {
     /** Submits the message as a turn of the session and follows it. */
     RuntimeChatTurn(AgentRuntime runtime, SessionId session, String message) {
         this.runtime = runtime;
-        this.turnId = runtime.turns().submit(TurnRequest.text(session, message));
+        this.turnId = runtime.turnService().submit(TurnRequest.text(session, message));
         // The tools the turn, or a turn it started, asks an approval for at this stop.
         List<String> toolsWaiting = new CopyOnWriteArrayList<>();
-        Subscription following = runtime.turns().subscribe(turnId, event -> {
+        Subscription following = runtime.turnService().subscribe(turnId, event -> {
             boolean own = turnId.equals(event.turnId());
             switch (event.known()) {
                 case TurnInterruptionEvent asked -> {
@@ -67,6 +67,6 @@ final class RuntimeChatTurn implements WorkflowAgentCalls.PendingAnswer {
 
     @Override
     public void cancel() {
-        runtime.turns().cancel(turnId);
+        runtime.turnService().cancel(turnId);
     }
 }

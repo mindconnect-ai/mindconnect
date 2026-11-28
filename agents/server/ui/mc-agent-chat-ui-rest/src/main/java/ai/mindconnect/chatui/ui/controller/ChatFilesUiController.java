@@ -132,7 +132,7 @@ public class ChatFilesUiController {
         for (MultipartFile file : files) {
             StoredFile stored;
             try (InputStream content = file.getInputStream()) {
-                stored = fileStore.save(file.getOriginalFilename(), file.getContentType(), content, owner);
+                stored = fileStore.save(file.getOriginalFilename(), file.getContentType(), content, owner.value());
             }
             SessionFileService.AttachResult result = sessionFiles.attach(sessionId, stored);
             patch.toast(result.success()

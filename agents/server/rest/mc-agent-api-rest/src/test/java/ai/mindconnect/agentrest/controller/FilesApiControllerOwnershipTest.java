@@ -3,10 +3,9 @@ package ai.mindconnect.agentrest.controller;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.filestore.FileStore;
 import ai.mindconnect.filestore.StoredFile;
-import ai.mindconnect.filestore.filesystem.FilesystemFileStore;
+import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,7 +64,7 @@ class FilesApiControllerOwnershipTest {
                         new MockMultipartFile("file", "a.txt", "text/plain", bytes("a"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.creator").value("alice"));
-        StoredFile bobs = store.save("b.txt", "text/plain", in("b"), UserId.of("bob"));
+        StoredFile bobs = store.save("b.txt", "text/plain", in("b"), "bob");
         store.save("old.txt", "text/plain", in("old"));
 
         mvc.perform(get("/api/files"))
@@ -81,7 +80,7 @@ class FilesApiControllerOwnershipTest {
 
     @Test
     void someoneElsesFileIsNotFound() throws Exception {
-        StoredFile bobs = store.save("b.txt", "text/plain", in("b"), UserId.of("bob"));
+        StoredFile bobs = store.save("b.txt", "text/plain", in("b"), "bob");
         String id = bobs.id().value();
 
         callers.actAs("alice");
@@ -132,6 +131,6 @@ class FilesApiControllerOwnershipTest {
     }
 
     static StoredFile saved(FileStore store, String name, String owner) throws IOException {
-        return store.save(name, "text/plain", in(name), UserId.of(owner));
+        return store.save(name, "text/plain", in(name), owner);
     }
 }

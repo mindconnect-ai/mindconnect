@@ -16,7 +16,6 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.management.api.AgentManagement;
 import ai.mindconnect.agent.management.api.ManagedAgent;
 import ai.mindconnect.agent.management.api.ManagedMessage;
@@ -48,7 +47,6 @@ import ai.mindconnect.agent.runtime.api.domain.EventType;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
-import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.filestore.FileStore;
@@ -208,7 +206,7 @@ public final class AgentRuntimeBackend {
             // Followed before the turn goes on, and from now: a turn that is continued has said things
             // before, and those are in the response that was answered then.
             ai.mindconnect.agent.runtime.api.port.in.Subscription following =
-                    runtime.sessions().stream(session.id(), true, event -> {
+                    runtime.sessionService().stream(session.id(), true, event -> {
                         TurnId own = turn.join();
                         if (own != null && !settled.isDone()) {
                             heard(assembler, own, event, asked, settled);
@@ -244,19 +242,19 @@ public final class AgentRuntimeBackend {
             // A stored agent the session refers to holds as edited since.
             AgentDefinition agent = sessionManagement().agentOf(session.id()).orElseThrow(() ->
                     new RuntimeBackendException("Session " + session.id().value() + " has no agent"));
-            runtime.sessions().changeAgent(session.id(), agent);
-            return runtime.turns().submit(new TurnRequest(session.id(), input, Map.of()));
+            runtime.sessionService().changeAgent(session.id(), agent);
+            return runtime.turnService().submit(new TurnRequest(session.id(), input, Map.of()));
         }
 
         /** The turn that waits for this answer, going on with it. */
         private TurnId answered(ManagedSession session, ConversationItem.ApprovalResponse answer) {
-            Turn waiting = runtime.turns().runningTurn(session.id()).orElse(null);
+            Turn waiting = runtime.turnService().runningTurn(session.id()).orElse(null);
             Optional<String> asked = waiting == null ? Optional.empty() : waiting.interruptions().stream()
                     .filter(open -> open.call() != null && open.call().callId().equals(answer.requestId()))
                     .map(Interruption::id).findFirst();
             String interruption = asked.orElseThrow(() -> new RuntimeBackendException("No open approval request "
                     + answer.requestId() + " in session " + session.id().value()));
-            runtime.turns().resume(waiting.id(), List.of(answer.approved()
+            runtime.turnService().resume(waiting.id(), List.of(answer.approved()
                     ? InterruptionAnswer.approve(interruption) : InterruptionAnswer.reject(interruption, "")));
             return waiting.id();
         }
@@ -302,11 +300,11 @@ public final class AgentRuntimeBackend {
                 return false;
             }
             TurnId turnId = turnOf.get(responseId);
-            Optional<Turn> turn = turnId == null ? Optional.empty() : runtime.turns().find(turnId);
+            Optional<Turn> turn = turnId == null ? Optional.empty() : runtime.turnService().find(turnId);
             if (turn.isEmpty() || turn.get().status().isFinal()) {
                 return false;
             }
-            runtime.turns().cancel(turnId);
+            runtime.turnService().cancel(turnId);
             return true;
         }
 
@@ -387,7 +385,7 @@ public final class AgentRuntimeBackend {
             UserId user = caller.get();
             return switch (source) {
                 case ContentPart.MediaSource.FileId f -> fileStore.find(ai.mindconnect.filestore.FileId.of(f.fileId()))
-                        .filter(stored -> stored.readableBy(user))
+                        .filter(stored -> stored.readableBy(user == null ? null : user.value()))
                         .orElseThrow(() -> new RuntimeBackendException(
                                 "Unknown file id " + f.fileId() + " — upload via files() first"));
                 case ContentPart.MediaSource.Inline in -> storeInline(name, in, user);
@@ -401,7 +399,7 @@ public final class AgentRuntimeBackend {
                                                                 UserId user) {
             try {
                 byte[] bytes = java.util.Base64.getDecoder().decode(in.base64Data());
-                return fileStore.save(name, in.mediaType(), new ByteArrayInputStream(bytes), user);
+                return fileStore.save(name, in.mediaType(), new ByteArrayInputStream(bytes), user == null ? null : user.value());
             } catch (Exception e) {
                 throw new RuntimeBackendException("Failed to store inline document: " + e.getMessage(), e);
             }
@@ -424,7 +422,7 @@ public final class AgentRuntimeBackend {
             requireFiles();
             UserId user = caller.get();
             try {
-                var stored = fileStore.save(filename, mediaType, new ByteArrayInputStream(content), user);
+                var stored = fileStore.save(filename, mediaType, new ByteArrayInputStream(content), user == null ? null : user.value());
                 return toProtocolFile(stored);
             } catch (Exception e) {
                 throw new RuntimeBackendException("Upload failed: " + e.getMessage(), e);
@@ -437,7 +435,7 @@ public final class AgentRuntimeBackend {
             requireFiles();
             UserId user = caller.get();
             return fileStore.find(ai.mindconnect.filestore.FileId.of(fileId))
-                    .filter(stored -> stored.readableBy(user))
+                    .filter(stored -> stored.readableBy(user == null ? null : user.value()))
                     .map(AgentRuntimeBackend::toProtocolFile);
         }
     };

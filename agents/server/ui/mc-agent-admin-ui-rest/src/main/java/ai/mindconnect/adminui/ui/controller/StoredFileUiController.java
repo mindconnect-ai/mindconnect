@@ -52,7 +52,7 @@ public class StoredFileUiController {
         UserId creator = currentUsers.require();
         for (var upload : uploads) {
             try (var content = upload.getInputStream()) {
-                fileStore.save(upload.getOriginalFilename(), upload.getContentType(), content, creator);
+                fileStore.save(upload.getOriginalFilename(), upload.getContentType(), content, creator.value());
             } catch (IOException e) {
                 throw new IllegalStateException("Upload failed: " + e.getMessage(), e);
             }
@@ -70,7 +70,7 @@ public class StoredFileUiController {
     public ResponseEntity<InputStreamResource> downloadStoredFile(@PathVariable String id) throws IOException {
         UserId caller = currentUsers.require();
         var file = fileStore.find(FileId.of(id))
-                .filter(f -> f.readableBy(caller)).orElse(null);
+                .filter(f -> f.readableBy(caller.value())).orElse(null);
         if (file == null) {
             return ResponseEntity.notFound().build();
         }
@@ -87,7 +87,7 @@ public class StoredFileUiController {
     public UiPatch fileUsage(@PathVariable String id) {
         UserId caller = currentUsers.require();
         var file = fileStore.find(FileId.of(id))
-                .filter(f -> f.readableBy(caller)).orElse(null);
+                .filter(f -> f.readableBy(caller.value())).orElse(null);
         if (file == null) {
             return UiPatch.of().toast(UiToast.error("There is no file '" + id + "'."));
         }
@@ -101,7 +101,7 @@ public class StoredFileUiController {
     @DeleteMapping("/{id}")
     public UiPage deleteStoredFile(@PathVariable String id) throws IOException {
         var fileId = FileId.of(id);
-        if (fileStore.find(fileId).filter(f -> f.createdBy(currentUsers.require())).isEmpty()) {
+        if (fileStore.find(fileId).filter(f -> f.createdBy(currentUsers.require().value())).isEmpty()) {
             return overview.page("files").toast(UiToast.error("Only the user who uploaded a file can delete it."));
         }
         fileStore.delete(fileId);

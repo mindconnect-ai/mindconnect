@@ -174,17 +174,17 @@ public class DungeonController {
      * nobody to answer it on this page, so it is given up.
      */
     private String ask(String sessionId, String message) {
-        TurnId turnId = runtime.turns().submit(TurnRequest.text(
+        TurnId turnId = runtime.turnService().submit(TurnRequest.text(
                 ai.mindconnect.agent.SessionId.of(sessionId), message));
         java.util.concurrent.CompletableFuture<Turn> ended = new java.util.concurrent.CompletableFuture<>();
         try {
             long deadline = System.nanoTime() + ANSWER_WAIT.toNanos();
             while (!ended.isDone()) {
-                Turn now = runtime.turns().find(turnId).orElseThrow();
+                Turn now = runtime.turnService().find(turnId).orElseThrow();
                 if (now.status().isFinal()) {
                     ended.complete(now);
                 } else if (!now.interruptions().isEmpty() || System.nanoTime() > deadline) {
-                    runtime.turns().cancel(turnId);
+                    runtime.turnService().cancel(turnId);
                     throw new IllegalStateException(now.interruptions().isEmpty()
                             ? "no answer within " + ANSWER_WAIT.toMinutes() + " min"
                             : "the game master asked for an approval nobody can give here");
@@ -200,7 +200,7 @@ public class DungeonController {
             return turn.outcome().text() == null ? "" : turn.outcome().text();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            runtime.turns().cancel(turnId);
+            runtime.turnService().cancel(turnId);
             throw new IllegalStateException("interrupted", e);
         }
     }

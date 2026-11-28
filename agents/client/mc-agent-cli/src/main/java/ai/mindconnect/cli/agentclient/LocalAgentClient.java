@@ -1,6 +1,5 @@
 package ai.mindconnect.cli.agentclient;
 
-import ai.mindconnect.cli.agentclient.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.AgentManagement;
@@ -123,14 +122,14 @@ public class LocalAgentClient implements AgentClient {
         // A stored agent the session refers to holds as edited since.
         AgentDefinition agent = sessions().agentOf(sessionId).orElseThrow(() ->
                 new IllegalStateException("Session " + sessionId.value() + " has no agent"));
-        runtime.sessions().changeAgent(sessionId, agent);
+        runtime.sessionService().changeAgent(sessionId, agent);
 
-        TurnId turnId = runtime.turns().submit(TurnRequest.text(sessionId, userMessage));
+        TurnId turnId = runtime.turnService().submit(TurnRequest.text(sessionId, userMessage));
         CompletableFuture<String> answer = new CompletableFuture<>();
         TurnStreamEvents translator = new TurnStreamEvents(turnId);
         // The turn's own stream tells all of it: what it and its sub-agents do, that it asks, how it ends.
         // A turn that asks waits: whoever draws the question answers it through answerApproval.
-        var following = runtime.turns().subscribe(turnId, event -> {
+        var following = runtime.turnService().subscribe(turnId, event -> {
             if (answer.isDone()) {
                 return;
             }
@@ -166,12 +165,12 @@ public class LocalAgentClient implements AgentClient {
 
     @Override
     public boolean answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        Optional<Turn> running = runtime.turns().runningTurn(sessionId);
+        Optional<Turn> running = runtime.turnService().runningTurn(sessionId);
         Optional<String> asked = running.map(Turn::interruptions).orElse(List.of()).stream()
                 .filter(open -> open.call() != null && callId.equals(open.call().callId()))
                 .map(Interruption::id)
                 .findFirst();
-        asked.ifPresent(id -> runtime.turns().resume(running.orElseThrow().id(), List.of(
+        asked.ifPresent(id -> runtime.turnService().resume(running.orElseThrow().id(), List.of(
                 !approved ? InterruptionAnswer.reject(id, "")
                         : forSession ? InterruptionAnswer.approveAlways(id) : InterruptionAnswer.approve(id))));
         return asked.isPresent();
@@ -179,8 +178,8 @@ public class LocalAgentClient implements AgentClient {
 
     @Override
     public boolean cancelChat(SessionId sessionId) {
-        Optional<Turn> running = runtime.turns().runningTurn(sessionId);
-        running.ifPresent(turn -> runtime.turns().cancel(turn.id()));
+        Optional<Turn> running = runtime.turnService().runningTurn(sessionId);
+        running.ifPresent(turn -> runtime.turnService().cancel(turn.id()));
         return running.isPresent();
     }
 

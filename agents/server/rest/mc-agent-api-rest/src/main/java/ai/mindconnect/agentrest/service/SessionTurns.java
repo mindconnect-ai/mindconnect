@@ -36,20 +36,20 @@ public class SessionTurns {
         // A stored agent the session refers to holds as edited since.
         AgentDefinition agent = runtime.service(SessionManagement.class).agentOf(sessionId).orElseThrow(() ->
                 new IllegalStateException("Session " + sessionId.value() + " has no agent"));
-        runtime.sessions().changeAgent(sessionId, agent);
-        return runtime.turns().submit(new TurnRequest(sessionId, input, Map.of()));
+        runtime.sessionService().changeAgent(sessionId, agent);
+        return runtime.turnService().submit(new TurnRequest(sessionId, input, Map.of()));
     }
 
     /** Whether there was a turn to cancel. */
     public boolean cancel(SessionId sessionId) {
-        Optional<Turn> running = runtime.turns().runningTurn(sessionId);
-        running.ifPresent(turn -> runtime.turns().cancel(turn.id()));
+        Optional<Turn> running = runtime.turnService().runningTurn(sessionId);
+        running.ifPresent(turn -> runtime.turnService().cancel(turn.id()));
         return running.isPresent();
     }
 
     /** What the session's turn waits for: its own questions and those of the sub-agents under it. */
     public List<Interruption> open(SessionId sessionId) {
-        return runtime.turns().runningTurn(sessionId).map(Turn::interruptions).orElse(List.of());
+        return runtime.turnService().runningTurn(sessionId).map(Turn::interruptions).orElse(List.of());
     }
 
     /**
@@ -59,12 +59,12 @@ public class SessionTurns {
      * @return the turn that goes on; empty for a card that is stale
      */
     public Optional<TurnId> answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        Optional<Turn> running = runtime.turns().runningTurn(sessionId);
+        Optional<Turn> running = runtime.turnService().runningTurn(sessionId);
         Optional<String> asked = running.map(Turn::interruptions).orElse(List.of()).stream()
                 .filter(interruption -> interruption.call() != null && callId.equals(interruption.call().callId()))
                 .map(Interruption::id)
                 .findFirst();
-        asked.ifPresent(id -> runtime.turns().resume(running.orElseThrow().id(), List.of(
+        asked.ifPresent(id -> runtime.turnService().resume(running.orElseThrow().id(), List.of(
                 !approved ? InterruptionAnswer.reject(id, "")
                         : forSession ? InterruptionAnswer.approveAlways(id) : InterruptionAnswer.approve(id))));
         return asked.map(id -> running.orElseThrow().id());

@@ -28,7 +28,7 @@
         <!-- What runs the turns, and the plugins it is put together from. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-runtime-engine</artifactId>
+            <artifactId>mc-agent-runtime-taskengine</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

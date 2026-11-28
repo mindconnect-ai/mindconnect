@@ -18,11 +18,14 @@ The runtime starter (`mc-agent-starter-runtime-engine`) builds every store of th
 by `mindconnect.persistence` — the persistence starters themselves keep only what is
 installation-wide: the users, their API tokens and credentials.
 
-The stores of one place come as one **store plugin** for the runtime's builder —
-`FileStorePlugin`, `InMemoryStorePlugin`, `PostgresStorePlugin` — which provides every
-repository below as a service, each built once, on first use. Whoever assembles a runtime
-picks the plugin for the backend it wants; everything else asks the runtime for the
-repository (`runtime.service(LlmConfigRepository.class)`). The domain modules with several
+Each area brings one **repository plugin** per place for the runtime's builder —
+`FileSessionRepositoryPlugin`, `InMemoryAgentRepositoryPlugin`, `PgSkillRepositoryPlugin`
+and so on — which provides its repositories as services, each built once, on first use.
+Whoever assembles a runtime installs the plugins of the backend it wants (the starter's
+`PersistenceStores` does it by `mindconnect.persistence`); everything else asks the runtime
+for the repository (`runtime.service(LlmConfigRepository.class)`). The LLM configurations
+come from a store plugin (`FileLlmStorePlugin`, …) together with `LlmRepositoryPlugin`,
+which keeps their credentials encrypted when the host has a key. The domain modules with several
 repositories keep a **repository factory** per backend the plugins use —
 `LlmRepositoryFactory` (LLM configs and their prices),
 `WorkflowRepositoryFactory`.
@@ -59,7 +62,7 @@ public interface SessionRepository {
 
 ## The default: file persistence
 
-In the Spring apps the file adapters come from `FileStorePlugin`, which the
+In the Spring apps the file adapters come from the `File…RepositoryPlugin`s, which the
 runtime starter installs for `mindconnect.persistence=file`, all rooted at one directory
 (`mindconnect.data.base-dir`, default `data/`) and, below it, one directory per
 namespace — so the data of a default install lives under `data/local/`, and a
@@ -87,8 +90,8 @@ single-node deployments.
 
 Besides the file adapters there is a full **in-memory** family
 (`InMemorySessionRepository`, `InMemorySessionMessageRepository`, …) behind
-`InMemoryStorePlugin` — `mindconnect.persistence=memory` in a Spring app, the
-plugin itself in a Spring-free embedding — and in tests. Like the others they
+the `InMemory…RepositoryPlugin`s — `mindconnect.persistence=memory` in a Spring app, the
+plugins themselves in a Spring-free embedding — and in tests. Like the others they
 ask the scope on every call and keep a store per namespace. The trace store is
 bounded so that a long-lived embedded runtime does not grow with every turn: it
 keeps as many LLM call traces per session as the plugin is told (the starter
@@ -184,10 +187,13 @@ stores move into the database on first use — see
 
 ### Embedding without Spring
 
-`new PostgresStorePlugin(sql, dataDir, maxTracesPerSession, files)` — module
-`mc-agent-runtime-infrastructure-pg` — brings the same adapters to the builder
-of a plain-Java host; `dataDir` roots the file-based side channels as before,
-and `files` says whether uploads are kept in the database too.
+Each area brings a repository plugin per place it can keep things in, for the
+builder of a plain-Java host: `PgSessionRepositoryPlugin`, `PgAgentRepositoryPlugin`,
+`PgSkillRepositoryPlugin`, `PgLlmCallTraceRepositoryPlugin`, `PgTodoListRepositoryPlugin`,
+`PgUserMemoryRepositoryPlugin`, `PgLlmStorePlugin` (with `LlmRepositoryPlugin`) and
+`PgWorkflowRepositoryPlugin`, beside their `File…` and `InMemory…` counterparts.
+The Postgres ones work on the `Sql` the host provides. The starter picks the set
+`mindconnect.persistence` names.
 
 ### Moving an installation
 
@@ -217,7 +223,7 @@ Override with `MC_JDBC_TEST_URL`, `MC_JDBC_TEST_USER`, `MC_JDBC_TEST_PASSWORD`.
 ## Migrations
 
 What a new version needs changed in stored data is a **migration**: a Java
-class in `agents/engine/mc-agent-migration` that implements `Migration` — an
+class in `agents/core/mc-agent-migration` that implements `Migration` — an
 id, the version of mindconnect it came with, and `migrate()`. The runner
 applies the migrations a namespace has not had yet, ordered by version, and
 logs each one with that namespace's data: the table `mc_migration` in Postgres,

@@ -15,10 +15,10 @@
     <name>mc-agent-runtime-tools</name>
     <packaging>jar</packaging>
     <description>
-        The agent runtime with our tool plugins: PluginToolResolver is the runtime's ToolResolver over
-        the tool SPI, offering an agent the plugin tools its bindings name, below one working directory.
-        Depends on the runtime's API and the tool SPI only; which plugins there are is the caller's
-        classpath.
+        The agent runtime with our tool plugins: AgentRuntimePluginToolResolver offers an agent the
+        plugin tools its bindings name, below one working directory; ToolRegistryPlugin brings an
+        installation's tool registry into the runtime, with the operator's settings and the user's
+        own tools laid over an agent's. Which plugins there are is the caller's classpath.
     </description>
 
     <dependencies>
@@ -30,6 +30,18 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-spi</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- A binding that needs approval asks through the permission capability. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-runtime-capabilities</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The id of a managed agent, which a tool call's scope carries. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- load(...) gives the plugins the mapper factory they ask the environment for. -->

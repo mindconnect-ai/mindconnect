@@ -3,7 +3,6 @@ package ai.mindconnect.agent.starter.workflow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -13,7 +12,6 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -40,7 +38,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.Tool;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionEffect;
-import ai.mindconnect.agent.runtime.infrastructure.InMemoryStorePlugin;
+import ai.mindconnect.agent.management.adapter.InMemoryAgentRepositoryPlugin;
+import ai.mindconnect.agent.runtime.store.InMemorySessionRepositoryPlugin;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.plugin.Plugin;
@@ -48,9 +47,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /** An agent-call step against the runtime: a turn of a stored agent, in a session of the run's own. */
 class RuntimeAgentInvokerTest {
-
-    @TempDir
-    Path side;
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final ModelGateway model = new ModelGateway() {
@@ -86,7 +82,8 @@ class RuntimeAgentInvokerTest {
                         registry.provide(ScopeSupplier.class, () -> scope);
                     }
                 })
-                .plugin(new InMemoryStorePlugin(side, 10))
+                .plugin(new InMemorySessionRepositoryPlugin())
+                .plugin(new InMemoryAgentRepositoryPlugin())
                 .plugin(new ManagementPlugin())
                 .build();
         invoker = new RuntimeAgentInvoker(runtime, Duration.ofSeconds(10));

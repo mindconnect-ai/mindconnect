@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,9 +33,16 @@ import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
 import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.runtime.api.port.in.Subscription;
-import ai.mindconnect.agent.runtime.infrastructure.InMemoryStorePlugin;
-import ai.mindconnect.agent.runtime.infrastructure.LlmPlugin;
-import ai.mindconnect.agent.runtime.infrastructure.ToolRegistryPlugin;
+import ai.mindconnect.agent.management.adapter.InMemoryAgentRepositoryPlugin;
+import ai.mindconnect.agent.runtime.store.InMemorySessionRepositoryPlugin;
+import ai.mindconnect.agent.tools.todo.adapter.InMemoryTodoListRepositoryPlugin;
+import ai.mindconnect.agent.tools.usermemory.adapter.InMemoryUserMemoryRepositoryPlugin;
+import ai.mindconnect.agent.trace.adapter.InMemoryLlmCallTraceRepositoryPlugin;
+import ai.mindconnect.llm.adapter.memory.InMemoryLlmStorePlugin;
+import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
+import ai.mindconnect.agent.runtime.llm.plugin.LlmPlugin;
+import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
+import ai.mindconnect.agent.runtime.adapter.tool.ToolRegistryPlugin;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.tools.todo.TodoPlugin;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryPlugin;
@@ -62,38 +68,41 @@ final class DemoRuntime {
     /** @param toolSettings what a tool reads by key, e.g. {@code tavilyApiKey} */
     static AgentRuntime build(Map<String, String> toolSettings) {
         ScopeSupplier scope = ScopeSupplier.fixed(Scope.of(new Namespace("demo")));
-        try {
-            AgentRuntime runtime = AgentRuntime.builder()
-                    .plugin(new Plugin() {
-                        @Override
-                        public String name() {
-                            return "scope";
-                        }
+        AgentRuntime runtime = AgentRuntime.builder()
+                .plugin(new Plugin() {
+                    @Override
+                    public String name() {
+                        return "scope";
+                    }
 
-                        @Override
-                        public void install(PluginRegistry registry) {
-                            registry.provide(ScopeSupplier.class, () -> scope);
-                        }
-                    })
-                    // The runtime's mapper as the demos always had it.
-                    .plugin(new JacksonPlugin(List.of(mapper -> mapper.addModule(new JavaTimeModule())
-                            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES))))
-                    .plugin(new InMemoryStorePlugin(Files.createTempDirectory("mc-agent-demo"), 50))
-                    // The model of the runtime: the stored LLM configuration an agent names.
-                    .plugin(new LlmPlugin(null, EnvVarResolver.system()))
-                    .plugin(new ToolRegistryPlugin(toolSettings, null, type -> Optional.empty()))
-                    .plugin(new ManagementPlugin())
-                    // The todo and memory tools on the classpath work on these two.
-                    .plugin(new TodoPlugin())
-                    .plugin(new UserMemoryPlugin())
-                    .build();
-            // The tools bind their providers once the runtime's services are there.
-            runtime.service(ToolRegistryPlugin.class).warmUp();
-            return runtime;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+                    @Override
+                    public void install(PluginRegistry registry) {
+                        registry.provide(ScopeSupplier.class, () -> scope);
+                    }
+                })
+                // The runtime's mapper as the demos always had it.
+                .plugin(new JacksonPlugin(List.of(mapper -> mapper.addModule(new JavaTimeModule())
+                        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES))))
+                // Everything kept in memory, gone with the demo; the LLM configurations in the demo's namespace.
+                .plugin(new LlmRepositoryPlugin())
+                .plugin(new InMemoryLlmStorePlugin(() -> scope.namespace().value()))
+                .plugin(new InMemorySessionRepositoryPlugin())
+                .plugin(new InMemoryAgentRepositoryPlugin())
+                .plugin(new InMemoryLlmCallTraceRepositoryPlugin(50))
+                .plugin(new InMemoryTodoListRepositoryPlugin())
+                .plugin(new InMemoryUserMemoryRepositoryPlugin())
+                // The model of the runtime: the stored LLM configuration an agent names.
+                .plugin(new LlmPlugin(null, EnvVarResolver.system(), LlmStandardProviders.create()))
+                .plugin(new ToolRegistryPlugin(toolSettings, null, type -> Optional.empty()))
+                .plugin(new ManagementPlugin())
+                // The todo and memory tools on the classpath work on these two.
+                .plugin(new TodoPlugin())
+                .plugin(new UserMemoryPlugin())
+                .build();
+        // The tools bind their providers once the runtime's services are there.
+        runtime.service(ToolRegistryPlugin.class).warmUp();
+        return runtime;
     }
 
     static void llmConfigFromClasspath(AgentRuntime runtime, String resource) {
@@ -127,7 +136,7 @@ final class DemoRuntime {
                 new SessionAgent.Ref(agent.id()), null, SessionDirectories.NONE).id();
         CompletableFuture<String> answer = new CompletableFuture<>();
         // The session's one stream tells all of it: what the turn and its sub-agents do, and how the turn ends.
-        Subscription following = runtime.sessions().stream(session, true, event -> {
+        Subscription following = runtime.sessionService().stream(session, true, event -> {
             events.accept(event);
             if (!event.sessionId().equals(session) || event.ofSubAgent()) {
                 return;
@@ -140,7 +149,7 @@ final class DemoRuntime {
                 default -> { }
             }
         });
-        runtime.turns().submit(TurnRequest.text(session, question));
+        runtime.turnService().submit(TurnRequest.text(session, question));
         try {
             return answer.join();
         } catch (java.util.concurrent.CompletionException e) {

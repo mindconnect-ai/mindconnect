@@ -52,7 +52,7 @@ public final class SdkDemo {
                      .tool(currentTime())
                      .build()) {
 
-            Session session = runtime.sessions().open(SessionSpec.of(UserId.of("demo"), assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
             SdkTurnConsole.ask(runtime, session, "What time is it in Tokyo and in New York?");
             SdkTurnConsole.ask(runtime, session, "And in Berlin?");
         }

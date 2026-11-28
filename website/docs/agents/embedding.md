@@ -58,12 +58,12 @@ of adding a second set — and every other plugin comes after the defaults.
 
 A runtime that keeps its agents, sessions and LLM configurations, reads the
 tools from the classpath and serves several users is the same builder with
-more plugins. They live in `mc-agent-runtime-infrastructure` (and its `-pg`
-sibling) and in `mc-agent-management`:
+more plugins. They live in `mc-agent-runtime-infrastructure`, in the areas' store modules
+and in `mc-agent-management`:
 
 | Plugin | Brings |
 |---|---|
-| `FileStorePlugin`, `InMemoryStorePlugin`, `PostgresStorePlugin` | every repository the others ask for — LLM configs and prices, messages, sessions, agents, skills, traces, todo lists, the users' memory, workflows — on files under a data directory, in memory, or in one Postgres database |
+| `File…`, `InMemory…`, `Pg…RepositoryPlugin` of each area, `LlmRepositoryPlugin` | the repositories the others ask for — LLM configs and prices, messages, sessions, agents, skills, traces, todo lists, the users' memory, workflows — on files under a data directory, in memory, or in one Postgres database; one plugin per area and place, each from the area's own module |
 | `LlmPlugin` | the stored LLM configurations as models: a gateway per provider family behind one chat that routes by the configuration's name, embeddings, transcription, credentials encrypted with a key, a trace of every provider call — and the runtime's model on top |
 | `ToolRegistryPlugin` | the tool registry over the `mc-agent-tools-*` modules on the classpath, less the tools switched off, with the operator's settings laid over them; a tool asks its environment for a service of the runtime, a service of the host, or a setting |
 | `FilePlugin` | the file store uploads go into, the vector stores, and the reader that hands a model the bytes of a file |
@@ -81,7 +81,13 @@ in-memory stores, stored LLM configurations and the tools on the classpath is
 ```java
 AgentRuntime runtime = AgentRuntime.builder()
         .plugin(scope)                                       // provides the ScopeSupplier
-        .plugin(new InMemoryStorePlugin(tempDir, 50))
+        .plugin(new LlmRepositoryPlugin())
+        .plugin(new InMemoryLlmStorePlugin(() -> "demo"))
+        .plugin(new InMemorySessionRepositoryPlugin())
+        .plugin(new InMemoryAgentRepositoryPlugin())
+        .plugin(new InMemoryLlmCallTraceRepositoryPlugin(50))
+        .plugin(new InMemoryTodoListRepositoryPlugin())
+        .plugin(new InMemoryUserMemoryRepositoryPlugin())
         .plugin(new LlmPlugin(null, EnvVarResolver.system(), json))
         .plugin(new ToolRegistryPlugin(toolSettings, null, type -> Optional.empty()))
         .plugin(new ManagementPlugin())

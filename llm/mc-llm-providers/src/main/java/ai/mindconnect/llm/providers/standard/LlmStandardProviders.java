@@ -20,6 +20,8 @@ import okhttp3.OkHttpClient;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Our providers, one per provider family, so that whoever assembles a gateway
@@ -41,9 +43,18 @@ public final class LlmStandardProviders implements LlmGatewayProvider {
         this.json = json;
     }
 
-    /** Our providers on an HTTP client and a mapper of their own, for a program that has neither. */
+    /**
+     * Our providers on an HTTP client and a mapper of their own, for a program that has neither.
+     * The read timeout is long: a model that thinks before it streams its first token is silent
+     * for a while, and okhttp's default of ten seconds would cut it off.
+     */
     public static LlmStandardProviders create() {
-        return new LlmStandardProviders(new OkHttpClient(), new JsonMapperFactory(List.of()).create());
+        OkHttpClient http = new OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(120, TimeUnit.SECONDS)
+                .writeTimeout(30, TimeUnit.SECONDS)
+                .build();
+        return new LlmStandardProviders(http, new JsonMapperFactory(List.of()).create());
     }
 
     /**
@@ -66,13 +77,15 @@ public final class LlmStandardProviders implements LlmGatewayProvider {
     }
 
     /** Embeddings over the OpenAI-compatible endpoint, whatever the config's provider. */
-    public EmbeddingGateway embedding() {
-        return new OpenAiEmbeddingsGateway(http, json);
+    @Override
+    public Optional<EmbeddingGateway> embedding() {
+        return Optional.of(new OpenAiEmbeddingsGateway(http, json));
     }
 
     /** Transcription over the OpenAI-compatible endpoint, whatever the config's provider. */
-    public TranscriptionGateway transcription() {
-        return new OpenAiTranscriptionGateway(http, json);
+    @Override
+    public Optional<TranscriptionGateway> transcription() {
+        return Optional.of(new OpenAiTranscriptionGateway(http, json));
     }
 
     /** Stops the HTTP client's dispatcher threads and drops its idle connections. */

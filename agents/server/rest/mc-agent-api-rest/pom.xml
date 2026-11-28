@@ -24,11 +24,6 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-runtime-infrastructure</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-runtime-engine</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -73,7 +68,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-file-store</artifactId>
+            <artifactId>mc-file-store-file</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -9,7 +9,7 @@ import ai.mindconnect.agent.management.api.ManagedAgent;
 import ai.mindconnect.agent.management.api.SessionAgent;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.management.tool.AgentToolBinding;
+import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.component.ChatAgent;
 import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
@@ -105,7 +105,7 @@ public class ChatUiController {
         this.sessionFiles = sessionFiles;
         this.sessionTurns = sessionTurns;
         this.runtime = runtime;
-        this.runtimeSessions = runtime.sessions();
+        this.runtimeSessions = runtime.sessionService();
         this.chatOpener = chatOpener;
         this.agents = runtime.service(AgentManagement.class);
         this.sessionManagement = sessionManagement;

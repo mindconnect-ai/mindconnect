@@ -31,7 +31,7 @@ import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.filestore.FileStore;
-import ai.mindconnect.filestore.filesystem.FilesystemFileStore;
+import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.jackson.JsonMapperFactory;
 

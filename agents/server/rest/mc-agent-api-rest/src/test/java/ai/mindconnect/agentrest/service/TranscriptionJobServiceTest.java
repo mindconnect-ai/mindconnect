@@ -200,7 +200,7 @@ class TranscriptionJobServiceTest {
         assertThat(TranscriptionJobService.requesterOf(queue.get(job.taskId()).orElseThrow()))
                 .contains(UserId.of("alice"));
         assertThat(files.find(FileId.of(job.fileId()))).get()
-                .extracting(StoredFile::creator).isEqualTo(UserId.of("alice"));
+                .extracting(StoredFile::creator).isEqualTo("alice");
     }
 
     @Test
@@ -219,7 +219,7 @@ class TranscriptionJobServiceTest {
         private final Map<FileId, StoredFile> meta = new LinkedHashMap<>();
 
         @Override
-        public StoredFile save(String name, String contentType, InputStream content, UserId creator)
+        public StoredFile save(String name, String contentType, InputStream content, String creator)
                 throws IOException {
             FileId id = FileId.of("file-" + UUID.randomUUID());
             byte[] bytes = content.readAllBytes();

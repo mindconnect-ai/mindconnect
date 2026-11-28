@@ -13,7 +13,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.runtime.api.domain.EventType;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.port.in.Subscription;
-import ai.mindconnect.agent.runtime.engine.service.SessionEventHub;
+import ai.mindconnect.agent.runtime.service.SessionEventHub;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import org.springframework.stereotype.Service;
 
@@ -56,7 +56,7 @@ public class TurnFrameStream {
         CompletableFuture<Void> over = new CompletableFuture<>();
         // Followed before the turn goes on, and from now: a turn that is continued has said things
         // before, and those were streamed to whoever asked then.
-        Subscription following = runtime.sessions().stream(sessionId, true, event -> {
+        Subscription following = runtime.sessionService().stream(sessionId, true, event -> {
             TurnId turnId = turn.join();
             if (over.isDone() || turnId == null) {
                 return;
@@ -103,7 +103,7 @@ public class TurnFrameStream {
         SessionEventHub events = runtime.service(SessionEventHub.class);
         long firstBuffered = events.earliestBufferedSeq(sessionId);
         long latest = events.lastSeq(sessionId);
-        String liveTurnId = runtime.turns().runningTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
+        String liveTurnId = runtime.turnService().runningTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
         Subscription attached = events.replay(sessionId, afterSeq, numbered -> {
             TurnId turnId = numbered.submittedTurn();
             if (turnId != null) {

@@ -47,8 +47,8 @@ public record EntityRef(EntityType type, String source, String container, String
     }
 
     /** A stored file — the same ref wherever the file is listed, so it is embedded once. */
-    public static EntityRef file(EntityId fileId) {
-        return of(EntityType.FILE, FILE_STORE, fileId);
+    public static EntityRef file(String fileId) {
+        return new EntityRef(EntityType.FILE, FILE_STORE, "", fileId);
     }
 
     /** The same kind of entity from the same source, lying in {@code container} under {@code id}. */

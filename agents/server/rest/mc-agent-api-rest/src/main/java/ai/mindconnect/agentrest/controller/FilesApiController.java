@@ -63,14 +63,14 @@ public class FilesApiController {
     public StoredFile upload(@RequestParam("file") MultipartFile file, @CurrentUser UserId caller)
             throws IOException {
         try (var content = file.getInputStream()) {
-            return fileStore.save(file.getOriginalFilename(), file.getContentType(), content, caller);
+            return fileStore.save(file.getOriginalFilename(), file.getContentType(), content, caller.value());
         }
     }
 
     @Operation(summary = "List the caller's files")
     @GetMapping
     public List<StoredFile> list(@CurrentUser UserId caller) {
-        return fileStore.list().stream().filter(file -> file.createdBy(caller)).toList();
+        return fileStore.list().stream().filter(file -> file.createdBy(caller.value())).toList();
     }
 
     @Operation(summary = "Get file metadata")
@@ -102,7 +102,7 @@ public class FilesApiController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id, @CurrentUser UserId caller) throws IOException {
         FileId fileId = FileId.of(id);
-        if (fileStore.find(fileId).filter(file -> file.createdBy(caller)).isEmpty()) {
+        if (fileStore.find(fileId).filter(file -> file.createdBy(caller.value())).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         fileStore.delete(fileId);
@@ -110,6 +110,6 @@ public class FilesApiController {
     }
 
     private Optional<StoredFile> readable(String id, UserId caller) {
-        return fileStore.find(FileId.of(id)).filter(file -> file.readableBy(caller));
+        return fileStore.find(FileId.of(id)).filter(file -> file.readableBy(caller.value()));
     }
 }

@@ -48,8 +48,11 @@ import ai.mindconnect.agent.management.api.ManagedSession;
 import ai.mindconnect.agent.management.api.SessionManagement;
 import ai.mindconnect.agent.management.api.SessionCleanup;
 import ai.mindconnect.agent.management.directory.DirectoryPlugin;
+import ai.mindconnect.agent.management.directory.ProjectAgentPlugin;
 import ai.mindconnect.agent.management.directory.SessionDirectoryCleanup;
+import ai.mindconnect.agent.management.directory.SkillSourcePlugin;
 import ai.mindconnect.agent.management.directory.UserHome;
+import ai.mindconnect.agent.management.directory.UserSkillDirectory;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.runtime.api.domain.BackgroundModel;
@@ -69,17 +72,11 @@ import ai.mindconnect.agent.runtime.capabilities.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.SessionToolActivation;
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.ToolActivation;
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.ToolSearchPlugin;
-import ai.mindconnect.agent.runtime.infrastructure.FilePlugin;
-import ai.mindconnect.agent.runtime.infrastructure.FileStorePlugin;
-import ai.mindconnect.agent.runtime.infrastructure.InMemoryStorePlugin;
-import ai.mindconnect.agent.runtime.infrastructure.LlmPlugin;
-import ai.mindconnect.agent.runtime.infrastructure.ProjectAgentPlugin;
-import ai.mindconnect.agent.runtime.infrastructure.SkillSourcePlugin;
-import ai.mindconnect.agent.runtime.infrastructure.StorePlugin;
-import ai.mindconnect.agent.runtime.infrastructure.UserSkillDirectory;
-import ai.mindconnect.agent.runtime.infrastructure.TokenizerPlugin;
-import ai.mindconnect.agent.runtime.infrastructure.ToolRegistryPlugin;
-import ai.mindconnect.agent.runtime.infrastructure.pg.PostgresStorePlugin;
+import ai.mindconnect.agent.runtime.adapter.file.FilePlugin;
+import ai.mindconnect.agent.runtime.llm.plugin.LlmPlugin;
+import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
+import ai.mindconnect.agent.runtime.adapter.jtokkit.TokenizerPlugin;
+import ai.mindconnect.agent.runtime.adapter.tool.ToolRegistryPlugin;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.tool.TimeZones;
@@ -165,12 +162,8 @@ public class RuntimeEngineAutoConfiguration {
         Path dataDir = Path.of(env.getProperty("mindconnect.data.base-dir", "data"));
         String persistence = env.getProperty("mindconnect.persistence", "file");
         int maxTraces = env.getProperty("mindconnect.agent.trace.max-per-session", Integer.class, 50);
-        StorePlugin stores = switch (persistence) {
-            case "postgres" -> new PostgresStorePlugin(dataSource.getObject(), dataDir, maxTraces,
-                    "postgres".equals(env.getProperty("mindconnect.file-store.backend", "postgres")));
-            case "memory" -> new InMemoryStorePlugin(dataDir, maxTraces);
-            default -> new FileStorePlugin(dataDir, maxTraces);
-        };
+        Plugin stores = new PersistenceStores(persistence, dataDir, maxTraces, scope, dataSource::getObject,
+                "postgres".equals(env.getProperty("mindconnect.file-store.backend", "postgres")));
         // A plugin's setting is the application's property of that name under mindconnect.
         SettingSource settings = key -> Optional.ofNullable(env.getProperty("mindconnect." + key));
         // What a capability keeps with the session asks the runtime's session store, once the runtime is built.
@@ -203,7 +196,8 @@ public class RuntimeEngineAutoConfiguration {
                 .plugin(migrationPlace(persistence, dataDir))
                 // A resolver of the application's own wins; else the sources the plugins contribute.
                 .plugin(new LlmPlugin(blankToNull(env.getProperty("mindconnect.encryption.secret-key")),
-                        (EnvVarResolver) hostBean(context, EnvVarResolver.class).orElse(null)))
+                        (EnvVarResolver) hostBean(context, EnvVarResolver.class).orElse(null),
+                        LlmStandardProviders.create()))
                 .plugin(new ToolRegistryPlugin(toolSettings(env, dataDir, persistence),
                         blankToNull(env.getProperty("mindconnect.tools.disabled")), type -> hostBean(context, type)))
                 .plugin(new DirectoryPlugin(dataDir, blankToNull(env.getProperty("mindconnect.users.home")),
@@ -427,8 +421,8 @@ public class RuntimeEngineAutoConfiguration {
     /** The database every Postgres store works on, around the runtime's mapper. */
     @Bean @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "postgres")
     Sql mindconnectSql(AgentRuntime r) { return r.service(Sql.class); }
-    @Bean SessionService runtimeSessionService(AgentRuntime r) { return r.sessions(); }
-    @Bean TurnService runtimeTurnService(AgentRuntime r) { return r.turns(); }
+    @Bean SessionService runtimeSessionService(AgentRuntime r) { return r.sessionService(); }
+    @Bean TurnService runtimeTurnService(AgentRuntime r) { return r.turnService(); }
     @Bean MemoryCompaction memoryCompaction(AgentRuntime r) { return r.service(MemoryCompaction.class); }
     @Bean AgentManagement agentManagement(AgentRuntime r) { return r.service(AgentManagement.class); }
     @Bean SessionManagement sessionManagement(AgentRuntime r) { return r.service(SessionManagement.class); }

@@ -71,7 +71,7 @@ public class SessionFilesApiController {
         SessionId id = owned(sessionId, caller);
         StoredFile stored;
         try (InputStream content = file.getInputStream()) {
-            stored = fileStore.save(file.getOriginalFilename(), file.getContentType(), content, caller);
+            stored = fileStore.save(file.getOriginalFilename(), file.getContentType(), content, caller.value());
         }
         return ResponseEntity.ok(toResponse(sessionFiles.attach(id, stored)));
     }
@@ -87,7 +87,7 @@ public class SessionFilesApiController {
         SessionId id = owned(sessionId, caller);
         String fileId = body.get("fileId");
         StoredFile stored = fileId == null ? null
-                : fileStore.find(FileId.of(fileId)).filter(file -> file.readableBy(caller)).orElse(null);
+                : fileStore.find(FileId.of(fileId)).filter(file -> file.readableBy(caller.value())).orElse(null);
         if (stored == null) {
             return ResponseEntity.badRequest().body(Map.of("error",
                     "Unknown fileId '" + fileId + "' — upload via POST /api/files first."));

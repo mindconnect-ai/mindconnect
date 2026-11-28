@@ -45,7 +45,7 @@ import ai.mindconnect.agent.runtime.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.runtime.llm.LlmGatewayModelPlugin;
 import ai.mindconnect.agent.runtime.store.InMemorySessionStorePlugin;
 import ai.mindconnect.agent.runtime.prompt.PebblePromptPlugin;
-import ai.mindconnect.agent.runtime.engine.service.EnginePlugin;
+import ai.mindconnect.agent.runtime.taskengine.service.EnginePlugin;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;

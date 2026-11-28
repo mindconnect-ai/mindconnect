@@ -205,12 +205,15 @@ public final class McArchRules {
      * tool SPI, the runtime API and the loop are what a library user builds on,
      * and they are to bring no foreign jar along; how an id stands in JSON is
      * mc-agent-jackson's. Named by package, so it holds when modules merge.
+     * An adapter beside a contract, such as the tool settings on files, is
+     * not one: it lives in a module of its own, which a library user leaves out.
      */
     @ArchTest
     static final ArchRule contractsKnowNoJackson = FreezingArchRule.freeze(
         noClasses().that().resideInAPackage("ai.mindconnect.agent")
             .or().resideInAnyPackage("ai.mindconnect.agent.scope..", "ai.mindconnect.agent.tool..",
                 "ai.mindconnect.agent.runtime.api..", "ai.mindconnect.agent.loop..")
+            .and().resideOutsideOfPackage("..adapter..")
             .should().dependOnClassesThat().resideInAPackage("com.fasterxml..")
             .as("Contracts: the agents' contracts know no Jackson"));
 

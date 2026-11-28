@@ -51,7 +51,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-runtime-infrastructure</artifactId>
+            <artifactId>mc-agent-runtime-tools</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

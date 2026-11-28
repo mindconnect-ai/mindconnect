@@ -55,9 +55,9 @@ public final class LocalCli {
 
     /** One turn, from the user's line to the agent's answer, with every question in between. */
     public void ask(String text) {
-        TurnId turnId = runtime.turns().submit(TurnRequest.text(session.id(), text));
+        TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), text));
         AtomicBoolean streamed = new AtomicBoolean();
-        try (Subscription following = runtime.turns().subscribe(turnId, event -> {
+        try (Subscription following = runtime.turnService().subscribe(turnId, event -> {
             // The turn's own answer as it is written; what a sub-agent writes is not the answer.
             if (turnId.equals(event.turnId())) {
                 event.as(EventType.TEXT_DELTA).ifPresent(token -> {
@@ -69,7 +69,7 @@ public final class LocalCli {
         })) {
             Turn turn = awaitRest(turnId);
             while (turn.status() == TurnStatus.INTERRUPTED) {
-                runtime.turns().resume(turnId, answers(turn.interruptions()));
+                runtime.turnService().resume(turnId, answers(turn.interruptions()));
                 turn = awaitResumed(turnId, turn.interruptions());
             }
             report(turn, streamed.get());
@@ -117,10 +117,10 @@ public final class LocalCli {
 
     /** Waits until the turn stands still: ended, or interrupted and waiting for an answer. */
     private Turn awaitRest(TurnId turnId) {
-        Turn turn = runtime.turns().find(turnId).orElseThrow();
+        Turn turn = runtime.turnService().find(turnId).orElseThrow();
         while (!turn.status().isFinal() && turn.status() != TurnStatus.INTERRUPTED) {
             pause();
-            turn = runtime.turns().find(turnId).orElseThrow();
+            turn = runtime.turnService().find(turnId).orElseThrow();
         }
         return turn;
     }

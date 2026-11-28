@@ -47,7 +47,7 @@
              store and is attached to the session the way a chat upload is. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-file-store-core</artifactId>
+            <artifactId>mc-file-store-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

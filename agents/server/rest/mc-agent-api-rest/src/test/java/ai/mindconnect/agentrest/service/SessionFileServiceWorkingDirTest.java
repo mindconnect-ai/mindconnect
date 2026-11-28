@@ -3,7 +3,6 @@ package ai.mindconnect.agentrest.service;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.api.ManagedSession;
 import ai.mindconnect.agent.management.api.SessionAttachment;
 import ai.mindconnect.agent.management.api.SessionDirectories;
@@ -159,7 +158,7 @@ class SessionFileServiceWorkingDirTest {
 
         @Override
         public StoredFile save(String name, String contentType, InputStream content,
-                               UserId creator) throws IOException {
+                               String creator) throws IOException {
             return save(name, contentType, content);
         }
 

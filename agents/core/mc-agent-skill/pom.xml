@@ -21,6 +21,11 @@
     </description>
 
     <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Only the Postgres store needs it: whoever keeps skills in a database brings mc-jdbc and a driver. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

@@ -51,7 +51,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-file-store</artifactId>
+            <artifactId>mc-file-store-file</artifactId>
         </dependency>
         <!-- The profile page: the signed-in user and their personal API tokens -->
         <!-- Who a request runs as, however it authenticated: session, JWT or API

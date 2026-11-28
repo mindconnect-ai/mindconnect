@@ -5,7 +5,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.filestore.FileStore;
 import ai.mindconnect.filestore.StoredFile;
-import ai.mindconnect.filestore.filesystem.FilesystemFileStore;
+import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.vectorstore.tools.VectorStores;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.agent.jackson.IdJsonModule;
@@ -35,7 +35,7 @@ class VectorStoreServiceIngestTest {
         FileStore files = new FilesystemFileStore(dir.resolve("data"), ScopeSupplier.fixed(new Namespace("test")),
                 new JsonMapperFactory(List.of(new IdJsonModule())));
         StoredFile alices = files.save("notes.txt", "text/plain",
-                new ByteArrayInputStream("secret".getBytes(StandardCharsets.UTF_8)), UserId.of("alice"));
+                new ByteArrayInputStream("secret".getBytes(StandardCharsets.UTF_8)), "alice");
         var beans = new StaticListableBeanFactory();
         beans.addBean("files", files);
         VectorStoreService service = new VectorStoreService(beans.getBeanProvider(VectorStores.class),

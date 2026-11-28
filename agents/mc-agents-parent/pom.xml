@@ -139,7 +139,7 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-file-store-core</artifactId>
+                <artifactId>mc-file-store-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -305,6 +305,11 @@
             <dependency>
                 <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-file-store</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-file-store-file</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

@@ -4,7 +4,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.api.ManagedSession;
 import ai.mindconnect.agent.management.api.SessionManagement;
-import ai.mindconnect.agent.runtime.engine.service.RuntimeTask;
+import ai.mindconnect.agent.runtime.taskengine.service.RuntimeTask;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.channel.Channel;

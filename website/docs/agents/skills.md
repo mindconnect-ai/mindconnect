@@ -160,7 +160,7 @@ AgentRuntime runtime = AgentRuntime.builder()          // mc-agent-sdk
 A skill handed to the builder is one every agent may load, unless the agent's
 metadata names its skills (`skills`, a list of names). Skills from a store,
 the user's directory and the project come with `SkillSourcePlugin`
-(`mc-agent-runtime-infrastructure`), on top of a store plugin — see
+(`mc-agent-management`), on top of a store plugin — see
 [Embedding](./embedding.md#what-an-installation-adds).
 
 ## Skills, tools and sub-agents

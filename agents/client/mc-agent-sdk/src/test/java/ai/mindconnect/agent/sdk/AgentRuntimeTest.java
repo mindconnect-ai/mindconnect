@@ -62,15 +62,15 @@ class AgentRuntimeTest {
                 .tool(weather())
                 .without(SessionTitlePlugin.class)
                 .build()) {
-            Session session = runtime.sessions().open(
+            Session session = runtime.sessionService().open(
                     SessionSpec.of(UserId.of("ada"), ASSISTANT));
-            TurnId turnId = runtime.turns().submit(TurnRequest.text(session.id(), "Weather?"));
+            TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"));
 
-            Turn turn = runtime.turns().find(turnId).orElseThrow();
+            Turn turn = runtime.turnService().find(turnId).orElseThrow();
             long deadline = System.currentTimeMillis() + 5_000;
             while (!turn.status().isFinal() && System.currentTimeMillis() < deadline) {
                 Thread.sleep(10);
-                turn = runtime.turns().find(turnId).orElseThrow();
+                turn = runtime.turnService().find(turnId).orElseThrow();
             }
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -90,18 +90,18 @@ class AgentRuntimeTest {
                 .toolResolver(resolver)
                 .without(SessionTitlePlugin.class)
                 .build()) {
-            Session session = runtime.sessions().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
-            TurnId turnId = runtime.turns().submit(TurnRequest.text(session.id(), "Weather?"));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"));
 
-            Turn turn = runtime.turns().find(turnId).orElseThrow();
+            Turn turn = runtime.turnService().find(turnId).orElseThrow();
             long deadline = System.currentTimeMillis() + 5_000;
             while (!turn.status().isFinal() && System.currentTimeMillis() < deadline) {
                 Thread.sleep(10);
-                turn = runtime.turns().find(turnId).orElseThrow();
+                turn = runtime.turnService().find(turnId).orElseThrow();
             }
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(runtime.turns().messages(turnId)).anySatisfy(message ->
+            assertThat(runtime.turnService().messages(turnId)).anySatisfy(message ->
                     assertThat(message.text()).isEqualTo("sunny"));
             assertThat(resolver.closed()).isFalse();
         }

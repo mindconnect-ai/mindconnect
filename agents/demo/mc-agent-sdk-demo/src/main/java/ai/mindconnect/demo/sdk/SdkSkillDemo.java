@@ -64,7 +64,7 @@ public final class SdkSkillDemo {
                      .skill(COMMIT_MESSAGE)
                      .skill(RELEASE_NOTES)
                      .build()) {
-            Session session = runtime.sessions().open(SessionSpec.of(UserId.of("demo"), assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
             SdkTurnConsole.ask(runtime, session, args.length > 0 ? String.join(" ", args) : DEFAULT_TASK);
         }
     }

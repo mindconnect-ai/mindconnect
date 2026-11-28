@@ -327,7 +327,7 @@ public class SessionFileService {
         VectorStoreInstance instance = store.settings();
         // The stored file is one entity, whichever chats it is attached to: indexed
         // once, then only listed in the next chat's store.
-        EntityRef ref = EntityRef.file(stored.id());
+        EntityRef ref = EntityRef.file(stored.id().value());
 
         try {
             // A copy in the session's own directory: the file tools read it

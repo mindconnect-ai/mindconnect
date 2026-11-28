@@ -49,7 +49,7 @@ class VectorStoreOverview {
         // What the Files API gives the caller by id: their own files and those
         // stored before creators were recorded — nobody else's names and ids.
         var usages = fileUsage.of(caller);
-        var files = fileStore.list().stream().filter(file -> file.readableBy(caller)).toList();
+        var files = fileStore.list().stream().filter(file -> file.readableBy(caller.value())).toList();
         List<IndexInfo> indexes = List.of();
         String indexesUnavailable = null;
         try {

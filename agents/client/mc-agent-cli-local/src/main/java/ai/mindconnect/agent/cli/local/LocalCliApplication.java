@@ -52,7 +52,7 @@ public final class LocalCliApplication {
                 .model(new OpenAiChat(apiKey, model, json).chat())
                 .plugin(modelOfLastResort(model))
                 .build()) {
-            Session session = runtime.sessions().open(local.sessionIn(
+            Session session = runtime.sessionService().open(local.sessionIn(
                     Path.of(""), UserId.of(System.getProperty("user.name")), agent));
             LocalCli cli = new LocalCli(runtime, session,
                     new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)), System.out);

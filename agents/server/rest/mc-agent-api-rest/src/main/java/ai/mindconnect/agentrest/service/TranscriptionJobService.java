@@ -108,7 +108,7 @@ public class TranscriptionJobService {
             throws IOException {
         StoredFile stored;
         try (InputStream content = new java.io.ByteArrayInputStream(audio)) {
-            stored = fileStore.save(filename, contentType, content, requester);
+            stored = fileStore.save(filename, contentType, content, requester == null ? null : requester.value());
         }
 
         Map<String, Object> payload = new LinkedHashMap<>();

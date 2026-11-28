@@ -6,7 +6,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.auth.CurrentUserResolver;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.filestore.StoredFile;
-import ai.mindconnect.filestore.filesystem.FilesystemFileStore;
+import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import java.util.List;
@@ -43,7 +43,7 @@ class VectorStoreFileDownloadTest {
     void theSignedInUserDownloadsTheirOwnFilesButNotSomebodyElses() throws Exception {
         FilesystemFileStore store = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
         StoredFileUiController controller = new StoredFileUiController(store, currentUsers(), null, null);
-        StoredFile alices = store.save("notes.txt", "text/plain", text("hello"), UserId.of("alice"));
+        StoredFile alices = store.save("notes.txt", "text/plain", text("hello"), "alice");
         StoredFile legacy = store.save("old.txt", "text/plain", text("before creators"), null);
 
         actAs("alice");

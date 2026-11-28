@@ -7,7 +7,7 @@ import ai.mindconnect.agent.management.api.ManagedAgent;
 import ai.mindconnect.agent.management.api.ManagedSession;
 import ai.mindconnect.agent.management.api.SessionDirectories;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.agent.management.tool.AgentToolBinding;
+import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Interruption;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
@@ -393,7 +393,7 @@ public class AgentApiController {
             throw new IllegalArgumentException("A part needs a fileId — upload via POST /api/files first");
         }
         ai.mindconnect.filestore.StoredFile stored = fileStore.find(FileId.of(part.fileId()))
-                .filter(file -> file.readableBy(caller))
+                .filter(file -> file.readableBy(caller.value()))
                 .orElseThrow(() -> new IllegalArgumentException("Unknown fileId '" + part.fileId()
                         + "' — upload via POST /api/files first"));
         String kind = part.kind() == null ? "" : part.kind().toLowerCase(java.util.Locale.ROOT);

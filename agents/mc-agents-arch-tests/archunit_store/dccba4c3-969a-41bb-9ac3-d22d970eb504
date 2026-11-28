@@ -2,9 +2,9 @@ ai.mindconnect.adminui.ui.controller.LlmConfigUiController depends on more than 
 ai.mindconnect.adminui.ui.controller.ProfileUiController depends on more than 25 other classes of the project
 ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend$2 depends on more than 25 other classes of the project
 ai.mindconnect.agent.runtime.capabilities.memory.MemoryPlugin depends on more than 25 other classes of the project
-ai.mindconnect.agent.runtime.engine.service.EnginePlugin depends on more than 25 other classes of the project
-ai.mindconnect.agent.runtime.engine.service.TurnWorker depends on more than 25 other classes of the project
-ai.mindconnect.agent.runtime.infrastructure.LlmPlugin depends on more than 25 other classes of the project
+ai.mindconnect.agent.runtime.taskengine.service.EnginePlugin depends on more than 25 other classes of the project
+ai.mindconnect.agent.runtime.taskengine.service.TurnWorker depends on more than 25 other classes of the project
+ai.mindconnect.agent.runtime.llm.plugin.LlmPlugin depends on more than 25 other classes of the project
 ai.mindconnect.agent.sdk.AgentRuntimeBuilder depends on more than 25 other classes of the project
 ai.mindconnect.agent.security.MindconnectSecurityAutoConfiguration depends on more than 25 other classes of the project
 ai.mindconnect.agent.starter.runtime.engine.RuntimeEngineAutoConfiguration depends on more than 25 other classes of the project

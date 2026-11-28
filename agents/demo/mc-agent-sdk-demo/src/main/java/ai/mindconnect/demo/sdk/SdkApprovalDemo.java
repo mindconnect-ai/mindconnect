@@ -64,7 +64,7 @@ public final class SdkApprovalDemo {
                      .permission("bash", PermissionEffect.ASK)
                      .build()) {
 
-            Session session = runtime.sessions().open(SessionSpec.of(UserId.of("demo"), assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
             SdkTurnConsole.ask(runtime, session, args.length > 0 ? String.join(" ", args) : DEFAULT_TASK,
                     request -> answerAt(console, request));
         }

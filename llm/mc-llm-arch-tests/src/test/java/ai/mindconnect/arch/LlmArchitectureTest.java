@@ -24,7 +24,7 @@ class LlmArchitectureTest {
             .should().dependOnClassesThat(resideInAPackage("ai.mindconnect..")
                     .and(not(resideInAnyPackage("ai.mindconnect.llm..", "ai.mindconnect.common..",
                             "ai.mindconnect.filerepo..", "ai.mindconnect.jdbc..",
-                            "ai.mindconnect.jackson.."))))
+                            "ai.mindconnect.jackson..", "ai.mindconnect.plugin.."))))
             .as("The LLM gateway depends on no area but common/");
 
     /**
