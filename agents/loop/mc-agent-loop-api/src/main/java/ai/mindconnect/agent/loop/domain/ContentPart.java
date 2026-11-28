@@ -3,7 +3,7 @@ package ai.mindconnect.agent.loop.domain;
 /**
  * One typed part of a {@link TurnMessage}'s content: a run of text, or media
  * a multimodal model reads next to it. The loop never looks inside a part —
- * it carries them from the {@code TurnJournal} to the {@code LlmProvider},
+ * it carries them from the {@code TurnJournal} to the {@code ModelGateway},
  * which renders each for its model or replaces it with a placeholder when
  * the model cannot read that kind.
  *

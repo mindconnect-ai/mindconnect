@@ -12,7 +12,7 @@ import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
@@ -32,7 +32,7 @@ import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
  */
 public final class InMemoryAgentLoop {
 
-    private LlmProvider model;
+    private ModelGateway model;
     private AgentDefinition agent;
     private final List<ToolResolver> toolResolver = new ArrayList<>();
     private final List<Tool> tool = new ArrayList<>();
@@ -49,7 +49,7 @@ public final class InMemoryAgentLoop {
     }
 
     /** The model every agent of the loop asks; an agent's own model settings travel with each call. */
-    public InMemoryAgentLoop model(LlmProvider model) {
+    public InMemoryAgentLoop model(ModelGateway model) {
         this.model = model;
         return this;
     }

@@ -4,12 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
 import ai.mindconnect.agent.runtime.api.hook.ModelCall;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
@@ -80,10 +80,10 @@ public final class ToolResultPlugin implements Plugin {
         registry.before(RuntimeHook.MODEL_CALL, call -> BeforeOutcome.proceed(call.with(paged(call))));
     }
 
-    private static ModelRequest paged(ModelCall call) {
-        ModelRequest request = call.request();
+    private static LlmPrompt paged(ModelCall call) {
+        LlmPrompt prompt = call.prompt();
         AgentDefinition agent = call.context().agent();
-        List<TurnMessage> shown = new ArrayList<>(request.messages());
+        List<TurnMessage> shown = new ArrayList<>(prompt.history());
         for (int i = 0; i < shown.size(); i++) {
             TurnMessage message = shown.get(i);
             Object tool = message.metadata().get("toolName");
@@ -100,7 +100,7 @@ public final class ToolResultPlugin implements Plugin {
                         message.toolCalls(), message.metadata()));
             }
         }
-        return new ModelRequest(request.turnId(), request.settings(), request.instructions(), shown, request.tools());
+        return new LlmPrompt(prompt.modelSettings(), prompt.instructions(), prompt.tool(), shown);
     }
 
     /** The line under a page: how much there is, and how the rest is read. */

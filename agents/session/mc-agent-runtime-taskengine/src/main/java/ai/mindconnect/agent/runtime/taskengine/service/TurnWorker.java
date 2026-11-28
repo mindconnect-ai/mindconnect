@@ -19,11 +19,11 @@ import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.service.AnswerHookAdvisor;
-import ai.mindconnect.agent.runtime.service.GatewayLlmProvider;
+import ai.mindconnect.agent.runtime.service.HookedModelGateway;
 import ai.mindconnect.agent.runtime.service.HookRunner;
 import ai.mindconnect.agent.runtime.service.InstructionRenderer;
 import ai.mindconnect.agent.runtime.service.SessionEventHub;
@@ -98,7 +98,7 @@ final class TurnWorker implements TaskWorker {
         AgentContext agentContext = new AgentContext(session, turn.agent(), turnId);
         AgentLoop loop = new DefaultAgentLoop(
                 new DefaultAgentRound(
-                        new GatewayLlmProvider(gateway, hooks, agentContext),
+                        new HookedModelGateway(gateway, hooks, agentContext),
                         new QueuedToolExecutor(ctx, decisions, turn, session),
                         () -> instructions.render(agentContext), tools.forSession(turn.agent(), session),
                         turn.agent().modelSettings()),

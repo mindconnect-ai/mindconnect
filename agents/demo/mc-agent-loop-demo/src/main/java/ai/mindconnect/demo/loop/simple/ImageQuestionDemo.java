@@ -16,7 +16,7 @@ import java.util.List;
 
 import javax.imageio.ImageIO;
 
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -56,7 +56,7 @@ public final class ImageQuestionDemo {
     }
 
     private static void ask(LlmChatService chat, ContentPart.Image image) {
-        AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(chat, "openai-mini"), "Answer briefly.",
+        AgentLoop loop = DefaultAgentLoop.of(LlmChatModelGateway.of(chat, "openai-mini"), "Answer briefly.",
                 ToolResolver.of(List.of()));
 
         String question = "Describe the shape, its colour and any number written on it.";

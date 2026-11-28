@@ -138,7 +138,8 @@ Memory is a plugin like any other (`MemoryPlugin`): it changes the request of
 a model call in the `RuntimeHook.MODEL_CALL` hook. That hook is the
 extension point for whatever else has to shape the request — a plugin
 registers `registry.before(RuntimeHook.MODEL_CALL, …)` and returns the call
-with another request (see
+with another prompt — the loop's `LlmPrompt`: model settings, instructions,
+tools, history (see
 [Writing a plugin](./embedding.md#writing-a-plugin)). The working-memory view
 in the Admin UI counts tokens with the same counter memory uses. It makes no
 model call, so it does not run that hook: a plugin that adds to a message on

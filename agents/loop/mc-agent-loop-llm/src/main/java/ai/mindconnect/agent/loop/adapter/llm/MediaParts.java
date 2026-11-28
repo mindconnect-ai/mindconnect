@@ -1,12 +1,14 @@
-package ai.mindconnect.agent.runtime.llm;
+package ai.mindconnect.agent.loop.adapter.llm;
 
 import java.util.Base64;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
-import ai.mindconnect.agent.runtime.api.port.out.MediaReader;
+import java.util.List;
+
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.llm.management.api.domain.LlmCapability;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.runtime.api.domain.LlmContent;
@@ -34,11 +36,12 @@ final class MediaParts {
     private final boolean viewerOffered;
 
     /** @param model the configuration of the model asked; {@code null} where nothing is known of it */
-    MediaParts(MediaReader media, LlmConfig model, ModelRequest request) {
+    /** @param turnId the request id of the call, which in a session is the turn's id */
+    MediaParts(MediaReader media, LlmConfig model, String turnId, List<ToolDefinition> tool) {
         this.media = media;
         this.model = model;
-        this.turnId = request.turnId().value();
-        this.viewerOffered = request.tools().stream().anyMatch(tool -> VIEWER_TOOL.equals(tool.name()));
+        this.turnId = turnId;
+        this.viewerOffered = tool.stream().anyMatch(offered -> VIEWER_TOOL.equals(offered.name()));
     }
 
     LlmContent llmContent(ContentPart part, TurnMessage message) {
@@ -54,7 +57,7 @@ final class MediaParts {
                     stored(file, "document", document.name(), LlmCapability.DOCUMENTS, message);
             default -> throw new IllegalArgumentException(
                     "This gateway sends text, images and documents, inline or from the file store; it cannot send "
-                            + part.getClass().getSimpleName());
+                            + part.getClass().getSimpleName() + sourceOf(part));
         };
     }
 
@@ -84,5 +87,16 @@ final class MediaParts {
     /** What stands in for media the model does not get, marked so it is not taken for something the user typed. */
     private static LlmContent.Text note(String what, String reason) {
         return new LlmContent.Text("[System note — " + what + " — " + reason + ".]");
+    }
+
+    /** Where a part that cannot be sent comes from, for the message that says so. */
+    private static String sourceOf(ContentPart part) {
+        MediaSource source = switch (part) {
+            case ContentPart.Image image -> image.source();
+            case ContentPart.Document document -> document.source();
+            case ContentPart.Audio audio -> audio.source();
+            case ContentPart.Text ignored -> null;
+        };
+        return source == null ? "" : " from " + source.getClass().getSimpleName();
     }
 }

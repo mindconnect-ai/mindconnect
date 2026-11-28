@@ -4,7 +4,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.runtime.api.port.out.MediaReader;
+import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.filestore.FileStore;
 import ai.mindconnect.filestore.SpiFileStoreFactory;

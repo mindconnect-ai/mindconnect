@@ -9,7 +9,7 @@ import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
-import ai.mindconnect.agent.runtime.llm.LlmCallTraceListener;
+import ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.runtime.llm.LlmGatewayModelPlugin;
 import ai.mindconnect.agent.runtime.store.InMemorySessionStorePlugin;
 import ai.mindconnect.agent.runtime.taskengine.service.EnginePlugin;

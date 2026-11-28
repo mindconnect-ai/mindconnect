@@ -20,7 +20,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -109,8 +109,7 @@ class ToolResultPluginTest {
 
     @Test
     void what_the_fetch_tool_returned_is_a_page_already() {
-        ModelRequest request = new ModelRequest(TurnId.of("t1"), ModelSettings.NONE, "You analyse.",
-                List.of(result("m9", ToolResultPlugin.FETCH_TOOL, LONG)), List.of());
+        LlmPrompt request = new LlmPrompt(ModelSettings.NONE, "You analyse.", List.of(), List.of(result("m9", ToolResultPlugin.FETCH_TOOL, LONG)));
 
         assertThat(shownToTheModel(request)).containsExactly(LONG);
     }
@@ -149,19 +148,18 @@ class ToolResultPluginTest {
     }
 
     private List<String> shownToTheModel() {
-        return shownToTheModel(new ModelRequest(TurnId.of("t1"), ModelSettings.NONE, "You analyse.", HISTORY,
-                List.of()));
+        return shownToTheModel(new LlmPrompt(ModelSettings.NONE, "You analyse.", List.of(), HISTORY));
     }
 
     /** The texts of the messages the model call goes out with. */
-    private List<String> shownToTheModel(ModelRequest request) {
-        List<ModelRequest> sent = new ArrayList<>();
+    private List<String> shownToTheModel(LlmPrompt request) {
+        List<LlmPrompt> sent = new ArrayList<>();
         registry.run(RuntimeHook.MODEL_CALL, new ModelCall(new AgentContext(SESSION, AGENT, TurnId.of("t1")), request),
                 call -> {
-                    sent.add(call.request());
+                    sent.add(call.prompt());
                     return LlmAnswer.of(List.of(), new Usage(0, 0));
                 });
-        return sent.get(0).messages().stream().map(TurnMessage::text).toList();
+        return sent.get(0).history().stream().map(TurnMessage::text).toList();
     }
 
     private List<ToolDefinition> offered(AgentDefinition agent) {

@@ -19,7 +19,7 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
@@ -29,7 +29,7 @@ class InMemoryAgentLoopTest {
     private final List<LlmPrompt> asked = new ArrayList<>();
 
     /** Hands a task to the researcher on its first call, answers with what it got on every other. */
-    private final LlmProvider model = new LlmProvider() {
+    private final ModelGateway model = new ModelGateway() {
         @Override
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             asked.add(prompt);

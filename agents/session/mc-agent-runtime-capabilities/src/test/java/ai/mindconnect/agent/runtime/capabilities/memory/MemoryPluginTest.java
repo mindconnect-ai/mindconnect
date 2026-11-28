@@ -26,14 +26,14 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.BackgroundModel;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.ModelCall;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 import ai.mindconnect.agent.runtime.api.port.out.TokenCounter;
 import ai.mindconnect.agent.scope.Namespace;
@@ -53,7 +53,7 @@ class MemoryPluginTest {
             said("m4", TurnMessage.Type.ASSISTANT, "second answer ......"),
             said("m5", TurnMessage.Type.USER, "third question ....."));
 
-    private final List<ModelRequest> summaryRequests = new ArrayList<>();
+    private final List<LlmPrompt> summaryRequests = new ArrayList<>();
     /** The notes the plugin asked the store to keep, by message id. */
     private final Map<String, String> remembered = new HashMap<>();
     /** The session the store finds; none until a test puts one there. */
@@ -67,7 +67,7 @@ class MemoryPluginTest {
         registry.provide(PromptRenderer.class, () -> (template, variables) -> template);
         registry.provide(ModelGateway.class, () -> new ModelGateway() {
             @Override
-            public LlmAnswer ask(ModelRequest request, TurnEventListener events) {
+            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                 summaryRequests.add(request);
                 return LlmAnswer.of(List.of(TurnMessage.assistant("SUMMARY " + summaryRequests.size())), new Usage(1, 1));
             }
@@ -78,7 +78,7 @@ class MemoryPluginTest {
             }
 
             @Override
-            public void cancel(TurnId turnId) {
+            public void cancel(String requestId) {
             }
         });
         registry.provide(SessionStore.class, () -> new SessionStore() {
@@ -179,7 +179,7 @@ class MemoryPluginTest {
 
     @Test
     void a_window_leaves_out_the_oldest_turns_whole() {
-        ModelRequest sent = sent(Map.of("strategy", "window"), 0.7);
+        LlmPrompt sent = sent(Map.of("strategy", "window"), 0.7);
 
         assertThat(texts(sent)).containsExactly("second question ...", "second answer ......", "third question .....");
         assertThat(summaryRequests).isEmpty();
@@ -188,25 +188,25 @@ class MemoryPluginTest {
     @Test
     void a_summary_is_made_by_the_model_the_assembly_names_for_such_tasks() {
         sent(Map.of("strategy", "compact"), 0.9);
-        assertThat(summaryRequests.get(0).settings()).as("without one: the agent's own").isEqualTo(ModelSettings.NONE);
+        assertThat(summaryRequests.get(0).modelSettings()).as("without one: the agent's own").isEqualTo(ModelSettings.NONE);
 
         install_memory();
         registry.provide(BackgroundModel.class, () -> BackgroundModel.named("small"));
         summaryRequests.clear();
         sent(Map.of("strategy", "compact"), 0.9);
-        assertThat(summaryRequests.get(0).settings().model()).isEqualTo("small");
+        assertThat(summaryRequests.get(0).modelSettings().model()).isEqualTo("small");
     }
 
     @Test
     void compact_summarises_what_it_leaves_out_and_does_so_once() {
-        ModelRequest first = sent(Map.of("strategy", "compact"), 0.9);
-        ModelRequest second = sent(Map.of("strategy", "compact"), 0.9);
+        LlmPrompt first = sent(Map.of("strategy", "compact"), 0.9);
+        LlmPrompt second = sent(Map.of("strategy", "compact"), 0.9);
 
         assertThat(summaryRequests).hasSize(1);
         // Half the budget stays as said, and that is the turn underway; the two before it are summarised.
-        assertThat(summaryRequests.get(0).messages().get(0).text()).contains("first question", "second answer")
+        assertThat(summaryRequests.get(0).history().get(0).text()).contains("first question", "second answer")
                 .doesNotContain("third question");
-        for (ModelRequest sent : List.of(first, second)) {
+        for (LlmPrompt sent : List.of(first, second)) {
             assertThat(sent.instructions()).startsWith("You help.").endsWith("SUMMARY 1");
             assertThat(texts(sent)).containsExactly("third question .....");
         }
@@ -220,7 +220,7 @@ class MemoryPluginTest {
                 Map.of(MemoryPlugin.MEMORY, Map.of("strategy", "compact"))), Map.of(), Instant.EPOCH);
 
         assertThat(compaction.compact(SESSION.id())).isEqualTo(4);
-        assertThat(summaryRequests.get(0).messages().get(0).text()).contains("first question", "second answer")
+        assertThat(summaryRequests.get(0).history().get(0).text()).contains("first question", "second answer")
                 .doesNotContain("third question");
         assertThat(compaction.compact(SESSION.id())).as("nothing new to cover").isZero();
         // The next model call starts from that summary and does not make another.
@@ -234,13 +234,13 @@ class MemoryPluginTest {
 
     @Test
     void the_summary_can_be_placed_as_a_message_of_the_user() {
-        ModelRequest sent = sent(Map.of("strategy", "compact", "summaryPlacement", "user_message"), 0.9);
+        LlmPrompt sent = sent(Map.of("strategy", "compact", "summaryPlacement", "user_message"), 0.9);
 
         assertThat(sent.instructions()).isEqualTo("You help.");
-        assertThat(sent.messages().get(0).type()).isEqualTo(TurnMessage.Type.USER);
-        assertThat(sent.messages().get(0).text()).endsWith("SUMMARY 1");
+        assertThat(sent.history().get(0).type()).isEqualTo(TurnMessage.Type.USER);
+        assertThat(sent.history().get(0).text()).endsWith("SUMMARY 1");
         assertThat(texts(sent).subList(1, 2)).containsExactly("third question .....");
-        assertThat(sent.messages()).hasSize(2);
+        assertThat(sent.history()).hasSize(2);
     }
 
     @Test
@@ -251,9 +251,9 @@ class MemoryPluginTest {
                         List.of(new ContentPart.Text("x".repeat(200))), List.of(), Map.of("callId", "c1")),
                 said("m3", TurnMessage.Type.USER, "and now?"));
 
-        ModelRequest overBudget = sent(Map.of("strategy", "window", "keepRecentToolResults", 0), 0.9, withResult);
+        LlmPrompt overBudget = sent(Map.of("strategy", "window", "keepRecentToolResults", 0), 0.9, withResult);
 
-        assertThat(overBudget.messages().get(1).text()).startsWith("[Tool result removed")
+        assertThat(overBudget.history().get(1).text()).startsWith("[Tool result removed")
                 .as("the note names the result, for whoever reads it again").contains("id=m2");
         assertThat(remembered).containsOnlyKeys("m2");
 
@@ -262,7 +262,7 @@ class MemoryPluginTest {
                 new TurnMessage("m2", "t", TurnMessage.Type.TOOL_RESULT, List.of(new ContentPart.Text("short")),
                         List.of(), Map.of(SessionStore.COMPRESSED, remembered.get("m2"))),
                 withResult.get(2));
-        assertThat(sent(Map.of("strategy", "window"), 1.0, marked).messages().get(1).text())
+        assertThat(sent(Map.of("strategy", "window"), 1.0, marked).history().get(1).text())
                 .isEqualTo(remembered.get("m2"));
     }
 
@@ -278,20 +278,20 @@ class MemoryPluginTest {
 
     @Test
     void pruning_after_the_turn_notes_old_results_although_the_history_fits() {
-        ModelRequest sent = sent(Map.of("strategy", "window", "toolResultPruning", "after_turn",
+        LlmPrompt sent = sent(Map.of("strategy", "window", "toolResultPruning", "after_turn",
                 "keepRecentToolTokens", 1_000), 100_000, WITH_OLD_RESULTS);
 
-        assertThat(sent.messages().get(1).text()).startsWith("[Tool result removed").contains("id=m2");
-        assertThat(sent.messages().get(2).text()).startsWith("[Tool result removed").contains("id=m3");
-        assertThat(sent.messages().get(3).text()).as("a skill is instructions, not a result").startsWith("sss");
-        assertThat(sent.messages().get(5).text()).as("the turn before the one underway is left alone")
+        assertThat(sent.history().get(1).text()).startsWith("[Tool result removed").contains("id=m2");
+        assertThat(sent.history().get(2).text()).startsWith("[Tool result removed").contains("id=m3");
+        assertThat(sent.history().get(3).text()).as("a skill is instructions, not a result").startsWith("sss");
+        assertThat(sent.history().get(5).text()).as("the turn before the one underway is left alone")
                 .startsWith("ccc");
         assertThat(remembered).containsOnlyKeys("m2", "m3");
     }
 
     @Test
     void pruning_after_the_turn_keeps_the_newest_results_within_its_budget_and_what_is_not_worth_it() {
-        ModelRequest oneKept = sent(Map.of("strategy", "window", "toolResultPruning", "after_turn",
+        LlmPrompt oneKept = sent(Map.of("strategy", "window", "toolResultPruning", "after_turn",
                 "keepRecentToolTokens", 15_000), 100_000, WITH_OLD_RESULTS);
 
         // The newer of the two fits the budget; the older alone frees too little to change the history for.
@@ -302,15 +302,15 @@ class MemoryPluginTest {
     @Test
     void pruning_when_full_and_off_leave_results_of_a_history_that_fits() {
         for (String pruning : List.of("when_full", "off")) {
-            ModelRequest sent = sent(Map.of("strategy", "window", "toolResultPruning", pruning),
+            LlmPrompt sent = sent(Map.of("strategy", "window", "toolResultPruning", pruning),
                     100_000, WITH_OLD_RESULTS);
-            assertThat(sent.messages()).as(pruning).isEqualTo(WITH_OLD_RESULTS);
+            assertThat(sent.history()).as(pruning).isEqualTo(WITH_OLD_RESULTS);
         }
     }
 
     @Test
     void pruning_off_notes_nothing_also_when_the_history_does_not_fit() {
-        ModelRequest sent = sent(Map.of("strategy", "window", "toolResultPruning", "off"), 500, WITH_OLD_RESULTS);
+        LlmPrompt sent = sent(Map.of("strategy", "window", "toolResultPruning", "off"), 500, WITH_OLD_RESULTS);
 
         assertThat(texts(sent)).noneMatch(text -> text.startsWith("[Tool result removed"));
         assertThat(remembered).isEmpty();
@@ -327,33 +327,33 @@ class MemoryPluginTest {
 
     @Test
     void a_history_that_fits_is_sent_as_it_is() {
-        assertThat(sent(Map.of("strategy", "compact"), 1.0).messages()).isEqualTo(HISTORY);
+        assertThat(sent(Map.of("strategy", "compact"), 1.0).history()).isEqualTo(HISTORY);
         assertThat(summaryRequests).isEmpty();
     }
 
     /** What the model is sent when an agent with these memory settings asks with the history. */
-    private ModelRequest sent(Map<String, Object> memory, double ratio) {
+    private LlmPrompt sent(Map<String, Object> memory, double ratio) {
         return sent(memory, ratio, HISTORY);
     }
 
-    private ModelRequest sent(Map<String, Object> memory, double ratio, List<TurnMessage> history) {
+    private LlmPrompt sent(Map<String, Object> memory, double ratio, List<TurnMessage> history) {
         Map<String, Object> settings = new HashMap<>(memory);
         settings.put("maxConversationRatio", ratio);
         AgentDefinition agent = new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE,
                 List.of(), 5, Map.of(MemoryPlugin.MEMORY, settings));
-        List<ModelRequest> sent = new ArrayList<>();
+        List<LlmPrompt> sent = new ArrayList<>();
         registry.run(RuntimeHook.MODEL_CALL,
                 new ModelCall(new AgentContext(SESSION, agent, TurnId.of("t3")),
-                        new ModelRequest(TurnId.of("t3"), ModelSettings.NONE, "You help.", history, List.of())),
+                        new LlmPrompt(ModelSettings.NONE, "You help.", List.of(), history)),
                 call -> {
-                    sent.add(call.request());
+                    sent.add(call.prompt());
                     return LlmAnswer.of(List.of(), new Usage(0, 0));
                 });
         return sent.get(0);
     }
 
-    private static List<String> texts(ModelRequest request) {
-        return request.messages().stream().map(TurnMessage::text).toList();
+    private static List<String> texts(LlmPrompt request) {
+        return request.history().stream().map(TurnMessage::text).toList();
     }
 
     private static TurnMessage result(String id, String toolName, String text) {

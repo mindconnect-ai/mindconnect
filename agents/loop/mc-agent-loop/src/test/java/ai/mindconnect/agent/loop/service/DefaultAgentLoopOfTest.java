@@ -22,7 +22,7 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
-import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
@@ -34,7 +34,7 @@ class DefaultAgentLoopOfTest {
         ToolResolver tools = ToolResolver.of(List.of(Tool.of(
                 new ToolDefinition("clock", "The time.", Map.of("type", "object")), arguments -> "12:00")));
         List<LlmPrompt> asked = new ArrayList<>();
-        LlmProvider model = new LlmProvider() {
+        ModelGateway model = new ModelGateway() {
             private final AtomicInteger calls = new AtomicInteger();
 
             @Override
@@ -68,7 +68,7 @@ class DefaultAgentLoopOfTest {
     void the_instructions_are_what_the_loop_is_given_whatever_tools_it_has() {
         Tool clock = Tool.of(new ToolDefinition("clock", "The time.", Map.of("type", "object")), arguments -> "12:00");
         List<String> rendered = new ArrayList<>();
-        LlmProvider model = new LlmProvider() {
+        ModelGateway model = new ModelGateway() {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
                 rendered.add(prompt.instructions());
@@ -99,7 +99,7 @@ class DefaultAgentLoopOfTest {
                 return ToolOutput.interrupt(Interruption.USER_INPUT, Map.of("question", "Which city?"));
             }
         };
-        LlmProvider model = new LlmProvider() {
+        ModelGateway model = new ModelGateway() {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
                 TurnMessage last = prompt.history().getLast();

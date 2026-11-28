@@ -42,7 +42,7 @@ try (LlmRuntime llm = openAi();
              Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
              List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)) {
 
-    AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini"), "...", tools);
+    AgentLoop loop = DefaultAgentLoop.of(LlmChatModelGateway.of(llm.chat(), "openai-mini"), "...", tools);
 
     TurnOutcome outcome = loop.start(
             TurnContext.of(new InMemoryTurnJournal(), Console::print),

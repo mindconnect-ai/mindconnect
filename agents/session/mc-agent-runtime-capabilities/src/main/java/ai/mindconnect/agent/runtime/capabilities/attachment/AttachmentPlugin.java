@@ -11,10 +11,10 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
 import ai.mindconnect.agent.runtime.api.hook.ModelCall;
@@ -215,14 +215,14 @@ public final class AttachmentPlugin implements Plugin {
      * file each one asked for. Only the request changes; the session keeps
      * what was said.
      */
-    private static ModelRequest forModel(ModelCall call) {
+    private static LlmPrompt forModel(ModelCall call) {
         Session session = call.context().session();
         List<Attachment> attached = Attachment.of(session);
         String turnId = call.context().turnId().value();
         List<TurnMessage> messages = new ArrayList<>();
         List<TurnMessage> shownAgain = new ArrayList<>();
         Map<String, String> askedFor = new LinkedHashMap<>();
-        for (TurnMessage message : call.request().messages()) {
+        for (TurnMessage message : call.prompt().history()) {
             boolean ofATool = message.type() == TurnMessage.Type.TOOL_RESULT
                     || message.type() == TurnMessage.Type.TOOL_DISPATCHED;
             if (!ofATool) {
@@ -246,9 +246,8 @@ public final class AttachmentPlugin implements Plugin {
             messages.add(message.type() == TurnMessage.Type.USER ? withNotice(message, attached) : message);
         }
         messages.addAll(shownAgain);
-        ModelRequest request = call.request();
-        return new ModelRequest(request.turnId(), request.settings(), request.instructions(), messages,
-                request.tools());
+        LlmPrompt prompt = call.prompt();
+        return new LlmPrompt(prompt.modelSettings(), prompt.instructions(), prompt.tool(), messages);
     }
 
     private static TurnMessage withNotice(TurnMessage message, List<Attachment> attached) {

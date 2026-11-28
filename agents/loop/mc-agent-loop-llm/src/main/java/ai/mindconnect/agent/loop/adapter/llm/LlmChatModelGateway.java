@@ -1,10 +1,7 @@
-package ai.mindconnect.agent.runtime.llm;
+package ai.mindconnect.agent.loop.adapter.llm;
 
-import ai.mindconnect.agent.runtime.api.port.out.MediaReader;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,22 +11,19 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import ai.mindconnect.agent.loop.adapter.llm.LlmRequestMapper;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.MediaReader;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
 import ai.mindconnect.llm.runtime.api.domain.FinishReason;
 import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
@@ -42,51 +36,77 @@ import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
 /**
- * {@link ModelGateway} over the LLM gateway's streaming chat. The request's
- * model name is the name of an LLM config there — which provider, key and
- * endpoint stand behind it is the gateway's knowledge.
+ * The one {@link ModelGateway} on the LLM gateway, for the bare loop and the
+ * session alike. The chat is the routing gateway, which finds the LLM config
+ * by the model name the agent's settings carry — which provider, key and
+ * endpoint stand behind it is the gateway's knowledge — or
+ * {@link LlmGatewayChatService} for one provider with the config in hand. An
+ * agent whose settings name no model runs on the default config.
  *
  * <p>The stream is reassembled here: text and reasoning go out as events
  * while they arrive, tool calls and reasoning blocks are put together by
- * their index and come back as one message. What a provider wants replayed
- * on the next call — signed or encrypted reasoning, a call's thought
- * signature — rides in that message's metadata and is put back when the
- * message is sent again.
+ * their index and come back as one message. A tool call's arguments are taken
+ * from the gateway's report of the call, where the provider adapter has
+ * already parsed them, so this module needs no JSON library of its own. What
+ * a provider wants replayed on the next call — signed or encrypted reasoning,
+ * a call's thought signature — rides in that message's metadata and is put
+ * back when the message is sent again.
+ *
+ * <p>Images and documents go inline; ones the session keeps in its file store
+ * are read through the {@link MediaReader}, and only for a model whose config
+ * says it reads them. Every provider call is reported to the
+ * {@link LlmCallTraceListener} with the request id.
  */
 public final class LlmChatModelGateway implements ModelGateway {
 
     private static final Logger log = LoggerFactory.getLogger(LlmChatModelGateway.class);
     private static final String THINKING_BLOCKS = "llm.thinkingBlocks";
     private static final String THOUGHT_SIGNATURES = "llm.thoughtSignatures";
-    private static final TypeReference<Map<String, Object>> ARGUMENTS = new TypeReference<>() { };
 
     private final LlmChatService chat;
-    private final ObjectMapper json;
+    private final String defaultConfig;
     private final LlmCallTraceListener traces;
     private final Function<String, Optional<LlmConfig>> configurations;
     private final MediaReader media;
     /** The calls underway, each with the handle that closes its connection. */
-    private final Map<TurnId, Cancellation> inFlight = new ConcurrentHashMap<>();
+    private final Map<String, Cancellation> inFlight = new ConcurrentHashMap<>();
 
-    public LlmChatModelGateway(LlmChatService chat, ObjectMapper json, LlmCallTraceListener traces,
+    /**
+     * @param defaultConfig  the config an agent runs on when its model settings name none; {@code null} where
+     *                       every agent names one
+     * @param traces         who hears every provider call; {@link LlmCallTraceListener#NONE} for nobody
+     * @param configurations what the LLM configuration says of a model by its name — its context window,
+     *                       the kinds of media it reads; empty where the model is not known
+     * @param media          where images and documents kept in a file store are read
+     */
+    public LlmChatModelGateway(LlmChatService chat, String defaultConfig, LlmCallTraceListener traces,
                                Function<String, Optional<LlmConfig>> configurations, MediaReader media) {
         this.chat = chat;
-        this.json = json;
+        this.defaultConfig = defaultConfig;
         this.traces = traces;
         this.configurations = configurations;
         this.media = media;
     }
 
+    /**
+     * The model for a bare loop: the chat and the config an agent without a
+     * model runs on; no traces, no file store, no configs to ask about media.
+     */
+    public static LlmChatModelGateway of(LlmChatService chat, String defaultConfig) {
+        return new LlmChatModelGateway(chat, defaultConfig, LlmCallTraceListener.NONE, model -> Optional.empty(),
+                MediaReader.none());
+    }
+
     @Override
-    public LlmAnswer ask(ModelRequest request, TurnEventListener events) {
+    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
         Cancellation cancellation = new Cancellation();
-        inFlight.put(request.turnId(), cancellation);
+        inFlight.put(requestId, cancellation);
         StreamedAnswer answer = new StreamedAnswer(events);
         // The gateway reports on a thread of its own; what it reports is handed on
         // from this one, where the turn's namespace is bound.
         List<LlmCallEvent> reported = new CopyOnWriteArrayList<>();
         try {
-            chat.chatStreaming(llmRequest(request), answer::accept, cancellation, reported::add);
+            chat.chatStreaming(llmRequest(requestId, prompt), answer::accept, cancellation, reported::add);
         } catch (RuntimeException e) {
             // A closed connection surfaces as a failed call; for a call that
             // was told to stop it is the expected end, and what arrived
@@ -96,10 +116,10 @@ public final class LlmChatModelGateway implements ModelGateway {
             }
             return answer.interrupted();
         } finally {
-            inFlight.remove(request.turnId());
-            reported.forEach(event -> traces.onCall(request.turnId(), event));
+            inFlight.remove(requestId);
+            reported.forEach(event -> traces.onCall(requestId, event));
         }
-        return cancellation.isCancelled() ? answer.interrupted() : answer.complete();
+        return cancellation.isCancelled() ? answer.interrupted() : answer.complete(reported);
     }
 
     @Override
@@ -109,8 +129,8 @@ public final class LlmChatModelGateway implements ModelGateway {
     }
 
     @Override
-    public void cancel(TurnId turnId) {
-        Cancellation cancellation = inFlight.get(turnId);
+    public void cancel(String requestId) {
+        Cancellation cancellation = inFlight.get(requestId);
         if (cancellation != null) {
             cancellation.cancel();
         }
@@ -119,17 +139,20 @@ public final class LlmChatModelGateway implements ModelGateway {
     // ── request ─────────────────────────────────────────────────────────────
 
     private Optional<LlmConfig> configuration(ModelSettings settings) {
-        return settings.model() == null ? Optional.empty() : configurations.apply(settings.model());
+        String model = settings.model() != null ? settings.model() : defaultConfig;
+        return model == null ? Optional.empty() : configurations.apply(model);
     }
 
-    private LlmRequest llmRequest(ModelRequest request) {
-        ModelSettings settings = request.settings();
+    private LlmRequest llmRequest(String requestId, LlmPrompt prompt) {
+        ModelSettings settings = prompt.modelSettings();
         List<LlmMessage> messages = new ArrayList<>();
-        messages.add(LlmMessage.system(request.instructions()));
-        MediaParts mediaParts = new MediaParts(media, configuration(settings).orElse(null), request);
-        request.messages().forEach(message -> llmMessage(message, mediaParts).ifPresent(messages::add));
+        if (!prompt.instructions().isBlank()) {
+            messages.add(LlmMessage.system(prompt.instructions()));
+        }
+        MediaParts mediaParts = new MediaParts(media, configuration(settings).orElse(null), requestId, prompt.tool());
+        prompt.history().forEach(message -> llmMessage(message, mediaParts).ifPresent(messages::add));
 
-        return LlmRequestMapper.streaming(settings, null, messages, request.tools().stream()
+        return LlmRequestMapper.streaming(settings, defaultConfig, messages, prompt.tool().stream()
                 .map(tool -> ToolDefinition.of(tool.name(), tool.description(), tool.parametersSchema()))
                 .toList());
     }
@@ -204,9 +227,19 @@ public final class LlmChatModelGateway implements ModelGateway {
             }
         }
 
-        LlmAnswer complete() {
-            List<ToolCall> calls = toolCalls.values().stream()
+        /**
+         * @param reported the gateway's report of the call. Its tool calls, parsed by the provider adapter,
+         *                 are the answer's; the stream adds what only it carries, a call's thought
+         *                 signature. A gateway that reports none leaves the calls the stream put together.
+         */
+        LlmAnswer complete(List<LlmCallEvent> reported) {
+            List<ToolCall> streamed = toolCalls.values().stream()
                     .map(PartialToolCall::build).flatMap(Optional::stream).toList();
+            List<ToolCall> parsed = reported.stream()
+                    .filter(event -> event.response() != null && event.response().toolCalls() != null)
+                    .flatMap(event -> event.response().toolCalls().stream())
+                    .toList();
+            List<ToolCall> calls = parsed.isEmpty() ? streamed : withSignatures(parsed, streamed);
             if (calls.isEmpty()) {
                 return new LlmAnswer(List.of(TurnMessage.assistant(text.toString().trim())), usage, truncated);
             }
@@ -227,6 +260,16 @@ public final class LlmChatModelGateway implements ModelGateway {
             return new LlmAnswer(List.of(message), usage, truncated);
         }
 
+        private static List<ToolCall> withSignatures(List<ToolCall> parsed, List<ToolCall> streamed) {
+            Map<String, String> signatures = new HashMap<>();
+            streamed.stream().filter(call -> call.thoughtSignature() != null)
+                    .forEach(call -> signatures.put(call.id(), call.thoughtSignature()));
+            return parsed.stream()
+                    .map(call -> call.thoughtSignature() != null || !signatures.containsKey(call.id()) ? call
+                            : new ToolCall(call.id(), call.name(), call.arguments(), signatures.get(call.id())))
+                    .toList();
+        }
+
         /** What a call that was told to stop had said — text only: a tool call cut off must not run. */
         LlmAnswer interrupted() {
             return text.isEmpty()
@@ -235,41 +278,29 @@ public final class LlmChatModelGateway implements ModelGateway {
         }
     }
 
-    private final class PartialToolCall {
+    private static final class PartialToolCall {
         private String id;
         private String name;
         private String thoughtSignature;
-        private final StringBuilder argumentsJson = new StringBuilder();
 
         void feed(LlmStreamChunk.ToolCallDelta delta) {
             if (delta.id() != null) id = delta.id();
             if (delta.name() != null) name = delta.name();
             if (delta.thoughtSignature() != null) thoughtSignature = delta.thoughtSignature();
-            if (delta.argumentsFragment() != null) argumentsJson.append(delta.argumentsFragment());
         }
 
-        /** Empty for a call that never got its id or name: there is nothing to run and nothing to answer. */
+        /**
+         * Empty for a call that never got its id or name: there is nothing to run and nothing to answer.
+         * Without arguments: those come parsed in the gateway's report. Where a gateway reports none, the
+         * call still runs, with none — the tool's error tells the model what was missing, a dropped call
+         * would leave it without any answer.
+         */
         Optional<ToolCall> build() {
             if (id == null || name == null) {
                 log.warn("Discarding an incomplete tool call (id={}, name={})", id, name);
                 return Optional.empty();
             }
-            return Optional.of(new ToolCall(id, name, arguments(), thoughtSignature));
-        }
-
-        private Map<String, Object> arguments() {
-            if (argumentsJson.isEmpty()) {
-                return Map.of();
-            }
-            try {
-                return json.readValue(argumentsJson.toString(), ARGUMENTS);
-            } catch (JsonProcessingException e) {
-                // The call still runs, with no arguments: the tool's error
-                // tells the model what was missing, a dropped call would
-                // leave it without any answer.
-                log.warn("Tool call {} came with arguments that are no JSON object: {}", name, argumentsJson);
-                return Map.of();
-            }
+            return Optional.of(new ToolCall(id, name, Map.of(), thoughtSignature));
         }
     }
 

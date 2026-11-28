@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryAgentLoop;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -49,7 +49,7 @@ public final class SubAgentAgentLoopDemo {
                 .build()) {
             // The lead names no tools of its own, only the sub-agent it may call; the time-keeper's file names its tool.
             AgentLoop loop = InMemoryAgentLoop.builder()
-                    .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+                    .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
                     .agent(AgentDefinition.of("assistant", "Hands tasks on.", "You are a helpful assistant. "
                             + "Hand what an agent knows better to that agent.").withSubAgent("time-keeper"))
                     .tool(currentTime())

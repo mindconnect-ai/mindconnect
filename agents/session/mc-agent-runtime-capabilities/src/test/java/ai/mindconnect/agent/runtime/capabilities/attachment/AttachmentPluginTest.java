@@ -20,7 +20,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
@@ -99,10 +99,10 @@ class AttachmentPluginTest {
 
     private List<TurnMessage> asked(Session session, String turnId, List<ToolDefinition> tools) {
         ModelCall call = new ModelCall(new AgentContext(session, HELPER, TurnId.of(turnId)),
-                new ModelRequest(TurnId.of(turnId), ModelSettings.NONE, "You help.", history, tools));
+                new LlmPrompt(ModelSettings.NONE, "You help.", tools, history));
         List<TurnMessage> sent = new ArrayList<>();
         registry.run(RuntimeHook.MODEL_CALL, call, reached -> {
-            sent.addAll(reached.request().messages());
+            sent.addAll(reached.prompt().history());
             return null;
         });
         return sent;

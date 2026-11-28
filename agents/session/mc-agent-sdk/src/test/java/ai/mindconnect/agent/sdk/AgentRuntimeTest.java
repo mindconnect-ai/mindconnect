@@ -24,7 +24,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
@@ -33,7 +33,7 @@ import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
 import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.title.SessionTitlePlugin;
 import org.junit.jupiter.api.Timeout;
@@ -48,12 +48,12 @@ class AgentRuntimeTest {
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public synchronized LlmAnswer ask(ModelRequest request, TurnEventListener events) {
+        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
             return LlmAnswer.of(List.of(script.pop()), new Usage(10, 1));
         }
 
         @Override
-        public void cancel(TurnId turnId) {
+        public void cancel(String requestId) {
         }
     };
 

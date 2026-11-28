@@ -26,7 +26,7 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
-import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
@@ -85,7 +85,7 @@ class AgentLoopTest {
     }
 
     /** Answers from a script, one entry per model call. */
-    private static final class ScriptedLlm implements LlmProvider {
+    private static final class ScriptedLlm implements ModelGateway {
         private final Deque<LlmAnswer> script = new ArrayDeque<>();
         private final List<List<TurnMessage>> askedWith = new ArrayList<>();
         /** Runs while the model "answers" — where a test lets the user interrupt. */

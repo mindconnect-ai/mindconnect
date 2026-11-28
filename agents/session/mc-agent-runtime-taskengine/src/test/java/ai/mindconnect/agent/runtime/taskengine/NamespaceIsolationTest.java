@@ -22,7 +22,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
@@ -31,7 +31,7 @@ import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
 import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 import ai.mindconnect.agent.runtime.capabilities.permission.InMemoryApprovalMemory;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
@@ -69,7 +69,7 @@ class NamespaceIsolationTest {
             ModelSettings.NONE, List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
-    private final List<ModelRequest> requests = new CopyOnWriteArrayList<>();
+    private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();
     /** The organisation in the scope of each model call, in order. */
     private final List<String> organisations = new CopyOnWriteArrayList<>();
     private final ScopeSupplier namespaces = new ThreadBoundScope();
@@ -83,14 +83,14 @@ class NamespaceIsolationTest {
             into.provide(ScopeSupplier.class, () -> namespaces);
             into.provide(ModelGateway.class, () -> new ModelGateway() {
                 @Override
-                public synchronized LlmAnswer ask(ModelRequest request, TurnEventListener events) {
+                public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                     requests.add(request);
                     organisations.add(namespaces.get().attribute("organisation").orElse("none"));
                     return LlmAnswer.of(List.of(script.pop()), new Usage(10, 1));
                 }
 
                 @Override
-                public void cancel(TurnId turnId) {
+                public void cancel(String requestId) {
                 }
             });
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(LEAD, RESEARCHER)));
@@ -135,7 +135,7 @@ class NamespaceIsolationTest {
         assertThat(inA.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(inB.status()).isEqualTo(TurnStatus.COMPLETED);
         // What the model was sent for B is B's conversation alone, though A's session has the same id.
-        assertThat(requests.getLast().messages()).extracting(TurnMessage::text).containsExactly("Question of B");
+        assertThat(requests.getLast().history()).extracting(TurnMessage::text).containsExactly("Question of B");
         assertThat(in("a", () -> conversation())).contains("Question of A", "Found.", "Answer for A.")
                 .doesNotContain("Question of B", "Answer for B.");
         assertThat(in("b", () -> conversation())).containsExactly("Question of B", "Answer for B.");

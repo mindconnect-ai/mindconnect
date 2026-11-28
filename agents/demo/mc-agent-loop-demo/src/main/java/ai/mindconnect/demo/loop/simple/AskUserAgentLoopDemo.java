@@ -7,7 +7,7 @@ import java.io.UncheckedIOException;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.service.AskUserTool;
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -47,7 +47,7 @@ public final class AskUserAgentLoopDemo {
                 .configRepository(InMemoryLlmConfigRepository.of(
                         LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
                 .build()) {
-            AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini"),
+            AgentLoop loop = DefaultAgentLoop.of(LlmChatModelGateway.of(llm.chat(), "openai-mini"),
                     "You are a helpful assistant. When you need to know something only the user knows, "
                             + "ask with the ask_user tool, never in your answer.",
                     ToolResolver.of(List.of(new AskUserTool())));

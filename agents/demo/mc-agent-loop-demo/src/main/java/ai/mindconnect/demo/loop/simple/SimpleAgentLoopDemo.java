@@ -14,7 +14,7 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
@@ -46,7 +46,7 @@ public final class SimpleAgentLoopDemo {
     }
 
     private static void converse(LlmChatService chat, String[] args) {
-        AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(chat, "openai-mini"),
+        AgentLoop loop = DefaultAgentLoop.of(LlmChatModelGateway.of(chat, "openai-mini"),
                 "You are a helpful assistant. Use the tools for anything you cannot know.",
                 ToolResolver.of(List.of(currentTime())));
 

@@ -71,7 +71,7 @@ I successfully deleted `a.tmp`, but the deletion of `b.tmp` was denied, so it re
 
 ```java
 AgentLoop loop = InMemoryAgentLoop.builder()
-        .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+        .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
         .agent(AgentDefinition.of("cleaner", "Cleans up a directory.",
                 "You work in a directory of your own. Use the tools.")
                 .withTool("list_files", "delete_file"))
@@ -101,7 +101,7 @@ agent loads the one the task needs and follows it:
 
 ```java
 AgentLoop loop = InMemoryAgentLoop.builder()
-        .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+        .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
         .agent(AgentDefinition.of("assistant", "Helps a software team.",
                 "You are a helpful assistant for a software team."))
         .skillResolver(new DirectorySkillResolver(skillDirectory))
@@ -141,7 +141,7 @@ as a loop of its own, on the instructions, the model and the tools of the progra
 
 ```java
 AgentLoop loop = InMemoryAgentLoop.builder()
-        .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+        .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
         .agent(AgentDefinition.of("assistant", "Hands tasks on.", "You are a helpful assistant. "
                 + "Hand what an agent knows better to that agent.").withSubAgent("time-keeper"))
         .tool(currentTime())
@@ -167,7 +167,8 @@ mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainCl
 The programs are all the user writes. `Tool` and `ToolResolver` come from `mc-agent-loop-api`,
 `SynchronousToolExecutor`, `InMemoryTurnJournal`, `InMemoryAgentLoop`, `SkillToolResolver` and
 `DirectorySkillResolver` from `mc-agent-loop`. The bridge from the
-loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatProvider` on an `LlmChatService`, either the
+loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatModelGateway`, the one `ModelGateway` on the LLM
+gateway that the session uses too, on an `LlmChatService`, either the
 routing gateway by config name or `LlmGatewayChatService` for one provider with the config in hand.
 
 ## What it pulls in
@@ -191,6 +192,7 @@ client and mapper, and the `LlmRuntime` it is given to closes them at the end of
 
 - **okhttp brings Kotlin.** The providers run on okhttp, which brings four Kotlin jars.
 - **`mc-common` comes with the gateway.**
-- **Media only inline.** `LlmChatProvider` sends images and documents the user message carries
-  inline; media named by URL or file id, audio and thinking blocks of earlier answers are not
-  sent.
+- **Media inline in the bare loop.** `LlmChatModelGateway.of(chat, config)` sends images and documents
+  the user message carries inline. Media in a file store is read only where a `MediaReader` and the
+  model's LLM config are given, as the session gives them; otherwise a note stands in for it. Audio
+  and media named by URL fail the call.

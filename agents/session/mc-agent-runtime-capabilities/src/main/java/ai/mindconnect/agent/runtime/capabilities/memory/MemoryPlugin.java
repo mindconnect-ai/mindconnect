@@ -13,17 +13,17 @@ import java.util.function.BiConsumer;
 import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.BackgroundModel;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.PromptRenderer;
+import ai.mindconnect.agent.runtime.api.domain.BackgroundModel;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.ModelCall;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 import ai.mindconnect.agent.runtime.api.port.out.TokenCounter;
@@ -108,7 +108,7 @@ public final class MemoryPlugin implements Plugin {
             return 0;
         }
         summaries.save(sessionId, new ConversationSummary(
-                summarizer.summarize(TurnId.of("compaction-" + UUID.randomUUID()), session.agent().modelSettings(),
+                summarizer.summarize(TurnId.of("compaction-" + UUID.randomUUID()), sessionId, session.agent().modelSettings(),
                         summary, left),
                 left.get(left.size() - 1).id()));
         return left.size();
@@ -121,24 +121,24 @@ public final class MemoryPlugin implements Plugin {
      */
     private record Fit(Optional<ConversationSummary> summary, List<TurnMessage> sent, List<TurnMessage> toSummarise) { }
 
-    private ModelRequest fitted(ModelCall call, TokenCounter counter, ModelGateway model,
+    private LlmPrompt fitted(ModelCall call, TokenCounter counter, ModelGateway model,
                                 ConversationSummarizer summarizer, BiConsumer<TurnMessage, String> remember) {
-        ModelRequest request = call.request();
+        LlmPrompt prompt = call.prompt();
         MemoryConfig config = MemoryConfig.of(call.context().agent());
         if (config.strategy() == MemoryConfig.Strategy.FULL) {
-            return request;
+            return prompt;
         }
-        Fit fit = fit(config, call.context().session().id(), request.messages(), request.settings(), counter, model,
+        Fit fit = fit(config, call.context().session().id(), prompt.history(), prompt.modelSettings(), counter, model,
                 remember);
         Optional<ConversationSummary> summary = fit.summary();
         if (!fit.toSummarise().isEmpty()) {
             List<TurnMessage> left = fit.toSummarise();
             summary = Optional.of(new ConversationSummary(
-                    summarizer.summarize(request.turnId(), request.settings(), summary, left),
+                    summarizer.summarize(call.context().turnId(), call.context().session().id(), prompt.modelSettings(), summary, left),
                     left.get(left.size() - 1).id()));
             summaries.save(call.context().session().id(), summary.get());
         }
-        return placed(request, fit.sent(), summary, config.summaryPlacement());
+        return placed(prompt, fit.sent(), summary, config.summaryPlacement());
     }
 
     /** Decides and changes nothing, except through {@code remember}: summarising is the caller's. */
@@ -258,9 +258,9 @@ public final class MemoryPlugin implements Plugin {
         return Math.max(kept, 0);
     }
 
-    private static ModelRequest placed(ModelRequest request, List<TurnMessage> messages,
+    private static LlmPrompt placed(LlmPrompt prompt, List<TurnMessage> messages,
                                        Optional<ConversationSummary> summary, MemoryConfig.SummaryPlacement placement) {
-        String instructions = request.instructions();
+        String instructions = prompt.instructions();
         List<TurnMessage> sent = new ArrayList<>(messages);
         if (summary.isPresent() && placement == MemoryConfig.SummaryPlacement.SYSTEM_PROMPT) {
             instructions += "\n\n## Earlier conversation (summarized)\n\n" + summary.get().text();
@@ -270,6 +270,6 @@ public final class MemoryPlugin implements Plugin {
                             + "The summary below covers the earlier portion of the conversation.\n\nSummary:\n"
                             + summary.get().text()))));
         }
-        return new ModelRequest(request.turnId(), request.settings(), instructions, sent, request.tools());
+        return new LlmPrompt(prompt.modelSettings(), instructions, prompt.tool(), sent);
     }
 }

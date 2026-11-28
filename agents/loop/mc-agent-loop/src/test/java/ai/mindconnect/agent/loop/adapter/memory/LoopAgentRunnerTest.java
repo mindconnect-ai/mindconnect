@@ -18,7 +18,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
@@ -30,7 +30,7 @@ class LoopAgentRunnerTest {
             "You research.", ModelSettings.NONE, ToolBinding.allOf("search"), 5, Map.of());
 
     /** Answers with what it was told, which tools it got and what it was asked, so the test sees all three. */
-    private static final LlmProvider ECHO = new LlmProvider() {
+    private static final ModelGateway ECHO = new ModelGateway() {
         @Override
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             return LlmAnswer.of(List.of(TurnMessage.assistant(prompt.instructions() + " / "

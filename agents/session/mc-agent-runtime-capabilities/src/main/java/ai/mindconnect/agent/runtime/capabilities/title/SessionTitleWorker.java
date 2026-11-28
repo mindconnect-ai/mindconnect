@@ -7,18 +7,17 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
-import ai.mindconnect.agent.runtime.api.domain.BackgroundModel;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.runtime.api.domain.BackgroundModel;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.port.out.BackgroundWorker;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 
@@ -69,11 +68,11 @@ final class SessionTitleWorker implements BackgroundWorker {
                 .limit(2)
                 .map(message -> message.type().name().toLowerCase(Locale.ROOT) + ": " + message.text())
                 .collect(Collectors.joining("\n\n", "The conversation starts like this:\n\n", ""));
-        LlmAnswer answer = model.get().ask(new ModelRequest(TurnId.of(NAME + "-" + sessionId.value()),
+        LlmAnswer answer = model.get().ask(NAME + "-" + sessionId.value(), sessionId.value(), new LlmPrompt(
                 background.get().map(BackgroundModel::settings).orElseGet(() ->
                         session.agent() == null ? ModelSettings.NONE : session.agent().modelSettings()),
-                INSTRUCTIONS,
-                List.of(TurnMessage.user(List.of(new ContentPart.Text(exchange)))), List.of()), event -> { });
+                INSTRUCTIONS, List.of(),
+                List.of(TurnMessage.user(List.of(new ContentPart.Text(exchange))))), event -> { });
         String found = answer.message().stream().map(TurnMessage::text).findFirst().orElse("").strip();
         String title = found.length() <= LONGEST_TITLE ? found : found.substring(0, LONGEST_TITLE).strip() + "…";
         if (title.isEmpty()) {

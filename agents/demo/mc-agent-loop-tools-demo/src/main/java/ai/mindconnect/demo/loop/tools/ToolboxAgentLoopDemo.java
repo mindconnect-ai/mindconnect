@@ -9,7 +9,7 @@ import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryAgentLoop;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
@@ -70,7 +70,7 @@ public final class ToolboxAgentLoopDemo {
         try (LlmRuntime llm = OpenAi.llmRuntime()) {
             // How it runs: a loop with the model, the agent, its tools, skills and sub-agents — bash asks first.
             AgentLoop loop = InMemoryAgentLoop.builder()
-                    .model(new LlmChatProvider(llm.chat(), OpenAi.CONFIG))
+                    .model(LlmChatModelGateway.of(llm.chat(), OpenAi.CONFIG))
                     .agent(assistant)
                     .toolResolver(tools)
                     .skillResolver(skills)

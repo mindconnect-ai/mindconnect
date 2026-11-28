@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.loop.domain.PermissionRule;
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryAgentLoop;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -56,7 +56,7 @@ public final class ApprovalAgentLoopDemo {
                 .build()) {
 
             AgentLoop loop = InMemoryAgentLoop.builder()
-                    .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+                    .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
                     .agent(AgentDefinition.of("cleaner", "Cleans up a directory.",
                             "You work in a directory of your own. Use the tools.")
                             .withTool("list_files", "delete_file"))

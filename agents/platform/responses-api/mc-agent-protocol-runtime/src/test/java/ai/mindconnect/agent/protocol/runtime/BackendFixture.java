@@ -17,9 +17,9 @@ import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.port.out.AgentRepository;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.capabilities.title.SessionTitlePlugin;
 import ai.mindconnect.agent.runtime.store.InMemorySessionMessageRepository;
 import ai.mindconnect.agent.runtime.store.InMemorySessionRepository;
@@ -49,14 +49,14 @@ final class BackendFixture implements AutoCloseable {
                 .scope(namespaces)
                 .model(new ModelGateway() {
                     @Override
-                    public LlmAnswer ask(ModelRequest request, TurnEventListener events) {
+                    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                         synchronized (script) {
                             return LlmAnswer.of(List.of(script.pop()), new Usage(10, 1));
                         }
                     }
 
                     @Override
-                    public void cancel(TurnId turnId) {
+                    public void cancel(String requestId) {
                     }
                 })
                 .plugin(new Plugin() {

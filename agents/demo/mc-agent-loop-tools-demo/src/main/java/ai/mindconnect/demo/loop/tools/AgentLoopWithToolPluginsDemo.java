@@ -6,7 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -43,7 +43,7 @@ public final class AgentLoopWithToolPluginsDemo {
                      Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
                      List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)) {
 
-            AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini"),
+            AgentLoop loop = DefaultAgentLoop.of(LlmChatModelGateway.of(llm.chat(), "openai-mini"),
                     "You are a helpful assistant working in a directory of your own. Use the tools.", tools);
 
             TurnOutcome outcome = loop.start(

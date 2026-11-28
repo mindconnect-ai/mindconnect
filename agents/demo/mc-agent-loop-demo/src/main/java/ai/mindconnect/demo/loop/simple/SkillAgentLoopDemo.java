@@ -4,7 +4,7 @@ import java.net.URISyntaxException;
 import java.nio.file.Path;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryAgentLoop;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -43,7 +43,7 @@ public final class SkillAgentLoopDemo {
                         LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
                 .build()) {
             AgentLoop loop = InMemoryAgentLoop.builder()
-                    .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+                    .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
                     .agent(AgentDefinition.of("assistant", "Helps a software team.",
                             "You are a helpful assistant for a software team."))
                     .skillResolver(new DirectorySkillResolver(skillDirectory))

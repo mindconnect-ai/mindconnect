@@ -3,10 +3,11 @@ package ai.mindconnect.agent.runtime.llm;
 import java.util.Optional;
 import java.util.function.Function;
 
-import ai.mindconnect.agent.runtime.api.port.out.MediaReader;
+import ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
+import ai.mindconnect.agent.loop.port.out.MediaReader;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -37,8 +38,7 @@ public final class LlmGatewayModelPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(ModelGateway.class, () -> new LlmChatModelGateway(chat,
-                registry.get(JsonMapperFactory.class).create(), traces,
+        registry.provide(ModelGateway.class, () -> new LlmChatModelGateway(chat, null, traces,
                 configurations, registry.find(MediaReader.class).orElseGet(MediaReader::none)));
     }
 }

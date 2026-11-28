@@ -17,13 +17,13 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.in.AgentRound;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
-import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
 /**
  * {@link AgentRound} over the two ports a round needs: either it asks the
- * {@link LlmProvider}, or it advances the open tool calls through the
+ * {@link ModelGateway}, or it advances the open tool calls through the
  * {@link AgentRoundToolExecutor}. Never both — that keeps every round a step
  * the caller can persist, stream and resume.
  *
@@ -38,11 +38,11 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * capability is a resolver, so it reaches both by being handed over once.
  *
  * <p>Cancellation needs nothing here: it is checked between rounds, and into
- * the one long model call the {@link LlmProvider} implementation carries it.
+ * the one long model call the {@link ModelGateway} implementation carries it.
  */
 public final class DefaultAgentRound implements AgentRound {
 
-    private final LlmProvider llm;
+    private final ModelGateway llm;
     private final AgentRoundToolExecutor agentRoundToolExecutor;
     private final Supplier<String> instructions;
     private final ToolResolver toolResolver;
@@ -56,7 +56,7 @@ public final class DefaultAgentRound implements AgentRound {
      * @param modelSettings the agent's model settings, handed to the model with
      *                      every call
      */
-    public DefaultAgentRound(LlmProvider llm, AgentRoundToolExecutor agentRoundToolExecutor,
+    public DefaultAgentRound(ModelGateway llm, AgentRoundToolExecutor agentRoundToolExecutor,
                              Supplier<String> instructions, ToolResolver toolResolver, ModelSettings modelSettings) {
         this.llm = llm;
         this.agentRoundToolExecutor = agentRoundToolExecutor;

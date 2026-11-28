@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.runtime.llm;
+package ai.mindconnect.agent.loop.adapter.llm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,15 +8,12 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
-import ai.mindconnect.agent.runtime.api.port.out.MediaReader;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
@@ -33,12 +30,12 @@ class LlmChatServiceModelGatewayTest {
             listener.onCall(REPORTED);
         };
         List<String> heard = new ArrayList<>();
-        LlmChatModelGateway gateway = new LlmChatModelGateway(chat, new ObjectMapper(),
-                (turnId, event) -> heard.add(turnId.value() + " " + event.requestJson()),
+        LlmChatModelGateway gateway = new LlmChatModelGateway(chat, null,
+                (requestId, event) -> heard.add(requestId + " " + event.requestJson()),
                 model -> java.util.Optional.empty(), MediaReader.none());
 
-        LlmAnswer answer = gateway.ask(new ModelRequest(TurnId.of("t1"), ModelSettings.ofModel("model"),
-                "You help.", List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi")))), List.of()), event -> { });
+        LlmAnswer answer = gateway.ask("t1", "s1", new LlmPrompt(ModelSettings.ofModel("model"),
+                "You help.", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
 
         assertThat(answer.message()).extracting(TurnMessage::text).containsExactly("Hello.");
         assertThat(heard).containsExactly("t1 {\"input\":\"Hi\"}");

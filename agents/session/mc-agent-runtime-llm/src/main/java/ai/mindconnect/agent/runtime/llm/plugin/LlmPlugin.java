@@ -4,31 +4,30 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import ai.mindconnect.agent.runtime.api.port.out.MediaReader;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
-import ai.mindconnect.agent.runtime.llm.LlmCallTraceListener;
-import ai.mindconnect.agent.runtime.llm.LlmChatModelGateway;
+import ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener;
+import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
+import ai.mindconnect.agent.loop.port.out.MediaReader;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.runtime.api.port.in.TurnService;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.env.EnvVarSource;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
+import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
+import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
+import ai.mindconnect.llm.gateway.service.LlmGatewayRegistry;
+import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
+import ai.mindconnect.llm.gateway.service.RoutingLlmEmbeddingService;
+import ai.mindconnect.llm.gateway.service.RoutingLlmTranscriptionService;
+import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.provider.spi.port.out.EmbeddingGateway;
 import ai.mindconnect.llm.provider.spi.port.out.LlmGatewayProvider;
-import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
-import ai.mindconnect.llm.gateway.service.RoutingLlmEmbeddingService;
-import ai.mindconnect.llm.runtime.api.port.in.LlmTranscription;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.gateway.service.LlmGatewayRegistry;
 import ai.mindconnect.llm.provider.spi.port.out.TranscriptionGateway;
-import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
-import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
-import ai.mindconnect.llm.gateway.service.RoutingLlmTranscriptionService;
+import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
+import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
+import ai.mindconnect.llm.runtime.api.port.in.LlmTranscription;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.jackson.JsonMapperFactory;
 
 /**
  * The models of an installation: the stored LLM configurations, a gateway
@@ -93,8 +92,8 @@ public final class LlmPlugin implements Plugin {
         registry.provide(LlmCallTraceListener.class, () -> new RepositoryLlmCallTraceListener(
                 registry.get(LlmCallTraceRepository.class), registry.supplier(TurnService.class)));
         // Resolved: an alias carries neither a context window nor what the model reads.
-        registry.provide(ModelGateway.class, () -> new LlmChatModelGateway(registry.get(LlmChatService.class),
-                registry.get(JsonMapperFactory.class).create(), registry.get(LlmCallTraceListener.class),
+        registry.provide(ModelGateway.class, () -> new LlmChatModelGateway(registry.get(LlmChatService.class), null,
+                registry.get(LlmCallTraceListener.class),
                 model -> registry.get(LlmConfigRepository.class).findResolvedByName(model),
                 registry.find(MediaReader.class).orElseGet(MediaReader::none)));
     }

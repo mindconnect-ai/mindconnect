@@ -25,11 +25,11 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
 /**
- * {@link LlmProvider} over the real OpenAI Responses API, as small as a test
+ * {@link ModelGateway} over the real OpenAI Responses API, as small as a test
  * needs it: one blocking call per round and therefore no deltas, nothing stored at OpenAI — the
  * loop's history is the only memory, rendered into input items every time.
  *
@@ -38,7 +38,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * item replayed in front of the function call it led to, and only this
  * adapter knows that shape.
  */
-final class OpenAiResponsesLlmProvider implements LlmProvider {
+final class OpenAiResponsesModelGateway implements ModelGateway {
 
     private static final String REPLAY_ITEMS = "openai.items";
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() { };
@@ -53,7 +53,7 @@ final class OpenAiResponsesLlmProvider implements LlmProvider {
     private final Set<String> aborted = ConcurrentHashMap.newKeySet();
 
     /** @param tools function tools in the Responses wire shape ({@code type: function, name, parameters}) */
-    OpenAiResponsesLlmProvider(String apiKey, String model, String instructions, List<Map<String, Object>> tools) {
+    OpenAiResponsesModelGateway(String apiKey, String model, String instructions, List<Map<String, Object>> tools) {
         this.apiKey = apiKey;
         this.model = model;
         this.instructions = instructions;

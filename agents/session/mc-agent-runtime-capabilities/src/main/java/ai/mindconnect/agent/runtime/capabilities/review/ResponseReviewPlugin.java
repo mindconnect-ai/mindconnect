@@ -13,14 +13,14 @@ import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.runtime.api.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
@@ -175,9 +175,9 @@ public final class ResponseReviewPlugin implements Plugin {
         variables.put("last_messages", new ArrayList<>(before));
         String instructions = registry.get(PromptRenderer.class).render(reviewer.instructions(), variables);
         // In the turn the answer belongs to: a cancel of the turn ends the review too.
-        return registry.get(ModelGateway.class).ask(new ModelRequest(context.turnId(), reviewer.modelSettings(),
-                        instructions, List.of(TurnMessage.user(List.of(new ContentPart.Text(task(question, draft))))),
-                        List.of()), event -> { })
+        return registry.get(ModelGateway.class).ask(context.turnId().value(),
+                        context.session().id().value(), new LlmPrompt(reviewer.modelSettings(), instructions, List.of(),
+                        List.of(TurnMessage.user(List.of(new ContentPart.Text(task(question, draft)))))), event -> { })
                 .message().stream().map(TurnMessage::text).collect(Collectors.joining("\n"));
     }
 

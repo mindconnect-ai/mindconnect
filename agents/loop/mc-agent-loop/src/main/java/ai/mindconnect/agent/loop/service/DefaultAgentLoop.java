@@ -25,7 +25,7 @@ import ai.mindconnect.agent.loop.port.in.AgentRound;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
 import ai.mindconnect.agent.loop.port.out.AgentRunner;
-import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
@@ -82,16 +82,16 @@ public final class DefaultAgentLoop implements AgentLoop {
      * calls on the loop's thread; at most {@value #DEFAULT_MAX_ROUNDS} model
      * rounds a turn.
      */
-    public static DefaultAgentLoop of(LlmProvider model, String instructions, ToolResolver toolResolver) {
+    public static DefaultAgentLoop of(ModelGateway model, String instructions, ToolResolver toolResolver) {
         return of(model, () -> instructions, toolResolver);
     }
 
     /**
-     * As {@link #of(LlmProvider, String, ToolResolver)}, with instructions
+     * As {@link #of(ModelGateway, String, ToolResolver)}, with instructions
      * asked for every model call — rendered from a template through a
      * {@code PromptRenderer}, for instance, with what holds at that moment.
      */
-    public static DefaultAgentLoop of(LlmProvider model, Supplier<String> instructions, ToolResolver toolResolver) {
+    public static DefaultAgentLoop of(ModelGateway model, Supplier<String> instructions, ToolResolver toolResolver) {
         return new DefaultAgentLoop(new DefaultAgentRound(model,
                 new SynchronousToolExecutor(toolResolver, NO_AGENT, List.of()),
                 instructions, toolResolver, ModelSettings.NONE), DEFAULT_MAX_ROUNDS);

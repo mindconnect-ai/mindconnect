@@ -231,6 +231,9 @@ public final class AuditPlugin implements Plugin {
 - The hook points are in `RuntimeHook`: `INSTRUCTIONS`, `TOOL_OFFER`,
   `TOOL_CALL`, `MODEL_CALL`, `ANSWER`, `TURN_INPUT`, `TURN_END` — each with
   `before`, `after`, `around` and `listen`.
+  `INSTRUCTIONS`, `TOOL_OFFER` and `MODEL_CALL` run in a wrapper the runtime
+  puts around the one `ModelGateway` for each turn; the same port a bare loop
+  asks, so a loop never sees a hook.
 - What a plugin needs of another it asks the registry for, on first use — so
   the order of installation matters only where one replaces another's service
   or adds to the prompt after it.

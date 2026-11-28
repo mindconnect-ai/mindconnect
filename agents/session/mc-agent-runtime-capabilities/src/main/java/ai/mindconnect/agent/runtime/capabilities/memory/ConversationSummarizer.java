@@ -5,13 +5,14 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
-import ai.mindconnect.agent.runtime.api.domain.BackgroundModel;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.runtime.api.domain.BackgroundModel;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 
 /**
  * Asks the model for a summary of the part of a conversation that no longer
@@ -39,7 +40,7 @@ final class ConversationSummarizer {
      * @param settings the model that summarises where the assembly names none for such tasks — the agent's own
      * @param earlier  the summary so far, which the new one has to contain
      */
-    String summarize(TurnId turnId, ModelSettings settings, Optional<ConversationSummary> earlier,
+    String summarize(TurnId turnId, SessionId sessionId, ModelSettings settings, Optional<ConversationSummary> earlier,
                      List<TurnMessage> messages) {
         String conversation = earlier.map(summary -> "Summary of what came before:\n" + summary.text() + "\n\n")
                 .orElse("")
@@ -47,9 +48,9 @@ final class ConversationSummarizer {
                         .filter(message -> !message.text().isBlank())
                         .map(message -> message.type().name().toLowerCase() + ": " + message.text())
                         .collect(Collectors.joining("\n\n"));
-        return model.get().ask(new ModelRequest(turnId,
-                        background.get().map(BackgroundModel::settings).orElse(settings), INSTRUCTIONS,
-                        List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation)))), List.of()),
+        return model.get().ask(turnId.value(), sessionId.value(), new LlmPrompt(
+                        background.get().map(BackgroundModel::settings).orElse(settings), INSTRUCTIONS, List.of(),
+                        List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation))))),
                         event -> { })
                 .message().stream().map(TurnMessage::text).collect(Collectors.joining("\n")).strip();
     }

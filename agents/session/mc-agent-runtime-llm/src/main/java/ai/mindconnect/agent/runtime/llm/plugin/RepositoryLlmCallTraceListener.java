@@ -7,7 +7,7 @@ import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
 import ai.mindconnect.agent.trace.domain.TraceContext;
-import ai.mindconnect.agent.runtime.llm.LlmCallTraceListener;
+import ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
 
@@ -27,7 +27,9 @@ final class RepositoryLlmCallTraceListener implements LlmCallTraceListener {
     }
 
     @Override
-    public void onCall(TurnId turnId, LlmCallEvent event) {
+    public void onCall(String requestId, LlmCallEvent event) {
+        // In a session the request id of a model call is its turn's id.
+        TurnId turnId = TurnId.of(requestId);
         turns.get().find(turnId).ifPresent(turn -> traces.save(LlmCallTrace.of(
                 new TraceContext(turn.sessionId(), turnId.value(), null, 0, turn.agent().name()),
                 event)));

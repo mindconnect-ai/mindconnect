@@ -32,7 +32,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.runtime.api.domain.EventType;
-import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
@@ -45,7 +45,7 @@ import ai.mindconnect.agent.runtime.api.hook.TurnAdmission;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
 import ai.mindconnect.agent.runtime.api.port.out.ChildSessionFactory;
-import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.guard.GuardResolver;
@@ -94,18 +94,21 @@ class EngineWithCapabilitiesTest {
     /** Answers from a script and remembers what it was asked. */
     private static final class ScriptedGateway implements ModelGateway {
         private final Deque<TurnMessage> script = new ArrayDeque<>();
-        private final List<ModelRequest> requests = new CopyOnWriteArrayList<>();
+        private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();
+        /** The request id of each call, in the order of {@code requests}: in a session, the turn's id. */
+        private final List<String> requestIds = new CopyOnWriteArrayList<>();
 
         @Override
-        public synchronized LlmAnswer ask(ModelRequest request, TurnEventListener events) {
+        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
             requests.add(request);
+            requestIds.add(requestId);
             // Past the script's end it is the title that is asked for, after a turn the test did not follow.
             TurnMessage next = script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop();
             return LlmAnswer.of(List.of(next), new Usage(100, 10));
         }
 
         @Override
-        public void cancel(TurnId turnId) {
+        public void cancel(String requestId) {
         }
     }
 
@@ -188,9 +191,9 @@ class EngineWithCapabilitiesTest {
 
         assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turn.outcome().text()).isEqualTo("Hello.");
-        ModelRequest asked = model.requests.get(0);
+        LlmPrompt asked = model.requests.get(0);
         assertThat(asked.instructions()).startsWith("You lead.").contains("citations: How to cite sources.");
-        assertThat(asked.tools()).extracting(ToolDefinition::name).containsExactlyInAnyOrder(
+        assertThat(asked.tool()).extracting(ToolDefinition::name).containsExactlyInAnyOrder(
                 "bash", "ask_user", "skill", "tool_search", "run_agent", "run_agents", "list_agents");
         assertThat(traces).extracting(TraceRecord::kind).containsExactly(TraceRecord.MODEL_CALL);
     }
@@ -399,13 +402,13 @@ class EngineWithCapabilitiesTest {
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(toolResults(turnId)).containsExactly("Paris.");
-        ModelRequest subAgentCall = model.requests.get(1);
+        LlmPrompt subAgentCall = model.requests.get(1);
         assertThat(subAgentCall.instructions()).startsWith("You research.");
-        assertThat(subAgentCall.settings().model()).isEqualTo("small");
-        assertThat(subAgentCall.messages()).extracting(TurnMessage::text)
+        assertThat(subAgentCall.modelSettings().model()).isEqualTo("small");
+        assertThat(subAgentCall.history()).extracting(TurnMessage::text)
                 .containsExactly("Find the capital of France.");
         // Its session stands under the caller's and names the call that opened it.
-        Session called = sessions.find(turns.find(subAgentCall.turnId()).orElseThrow().sessionId()).orElseThrow();
+        Session called = sessions.find(turns.find(TurnId.of(model.requestIds.get(1))).orElseThrow().sessionId()).orElseThrow();
         assertThat(called.parentId()).isEqualTo(session.id());
         assertThat(called.metadata()).containsEntry(SubAgentPlugin.OPENED_BY_CALL, "c1");
     }
@@ -491,7 +494,7 @@ class EngineWithCapabilitiesTest {
                         Map.of("title", "A greeting")));
         assertThat(sessions.find(session.id()).orElseThrow().metadata()).containsEntry("title", "A greeting");
         // Asked of the session agent's own model: the assembly names none for such tasks.
-        assertThat(model.requests.get(model.requests.size() - 1).settings()).isEqualTo(LEAD.modelSettings());
+        assertThat(model.requests.get(model.requests.size() - 1).modelSettings()).isEqualTo(LEAD.modelSettings());
         assertThat(heard).anyMatch(event -> event.is(EventType.ASKING_LLM));
         assertThat(heard).anyMatch(event -> event.is(EventType.DONE));
     }
@@ -511,7 +514,7 @@ class EngineWithCapabilitiesTest {
         }
 
         assertThat(sessions.find(session.id()).orElseThrow().metadata()).containsEntry("title", "A greeting");
-        assertThat(model.requests.get(model.requests.size() - 1).settings().model()).isEqualTo("small");
+        assertThat(model.requests.get(model.requests.size() - 1).modelSettings().model()).isEqualTo("small");
     }
 
     @Test
@@ -570,10 +573,10 @@ class EngineWithCapabilitiesTest {
         assertThat(turns.messages(ended.id())).last().extracting(TurnMessage::text)
                 .isEqualTo("Buy. This is not investment advice.");
         // The reviewer reads the question and the draft in its instructions, and is asked without tools.
-        ModelRequest review = model.requests.get(2);
+        LlmPrompt review = model.requests.get(2);
         assertThat(review.instructions()).startsWith("The user asked: What now?. The draft: Buy..");
-        assertThat(review.tools()).isEmpty();
-        assertThat(review.messages().get(0).text()).contains("<agent_response>\nBuy.\n</agent_response>");
+        assertThat(review.tool()).isEmpty();
+        assertThat(review.history().get(0).text()).contains("<agent_response>\nBuy.\n</agent_response>");
         // Whoever follows the session hears each reviewer begin and what it decided; a missing one says nothing.
         assertThat(heard).extracting(event -> event.kind() + " " + event.details())
                 .filteredOn(line -> line.startsWith("review."))
@@ -595,7 +598,7 @@ class EngineWithCapabilitiesTest {
         Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
 
         assertThat(ended.outcome().text()).isEqualTo("I cannot advise on that.");
-        assertThat(model.requests.stream().filter(request -> request.settings().model().equals("small")))
+        assertThat(model.requests.stream().filter(request -> request.modelSettings().model().equals("small")))
                 .hasSize(1);
     }
 

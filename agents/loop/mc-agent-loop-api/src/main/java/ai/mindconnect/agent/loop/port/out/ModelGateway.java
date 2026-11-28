@@ -1,21 +1,24 @@
 package ai.mindconnect.agent.loop.port.out;
 
+import java.util.OptionalInt;
+
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 
 /**
- * The way to the model. {@code requestId} and {@code sessionId} tell the
- * implementation who it works for — which model, for instance.
+ * The one way to the model, for the bare loop and the session alike.
+ * {@code requestId} and {@code sessionId} tell the implementation who it
+ * works for: what to cancel, which turn a stored attachment belongs to.
  *
- * <p>Instructions and tools come with every call, in the {@link LlmPrompt}
- * the round puts together: the implementation holds none of its own, so a
- * capability that adds a tool or a line of instructions does it in one
- * place. This is also the RENDERING seam: the implementation turns the
- * prompt into the model's window — compression stubs, summaries, token
- * budget. The loop always passes the truth; what the model sees of it is
- * decided here, fresh every round.
+ * <p>Instructions, tools and the agent's model settings come with every
+ * call, in the {@link LlmPrompt} the round puts together: the implementation
+ * holds none of its own, so a capability that adds a tool or a line of
+ * instructions does it in one place, and the model is named once, on the
+ * agent. The session puts its hooks around this port as a wrapper of its
+ * own; the loop never sees them.
  */
-public interface LlmProvider {
+public interface ModelGateway {
 
     /**
      * Asks the model. Blocks until the answer is complete — which can take
@@ -27,6 +30,15 @@ public interface LlmProvider {
      *               still what this method returns.
      */
     LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events);
+
+    /**
+     * How many tokens the model these settings name can read at once; empty
+     * when the implementation does not know. The session's memory sizes what
+     * it sends by it; the bare loop never asks.
+     */
+    default OptionalInt contextWindowTokens(ModelSettings settings) {
+        return OptionalInt.empty();
+    }
 
     /**
      * Aborts the call of {@code requestId} that is in flight, from another

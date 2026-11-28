@@ -9,7 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
-import ai.mindconnect.agent.runtime.api.port.out.MediaReader;
+import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.filestore.FileId;
 import ai.mindconnect.filestore.FileStore;
 

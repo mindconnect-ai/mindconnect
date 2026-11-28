@@ -4,7 +4,6 @@ ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend$2 depends on more than
 ai.mindconnect.agent.runtime.capabilities.memory.MemoryPlugin depends on more than 25 other classes of the project
 ai.mindconnect.agent.runtime.taskengine.service.EnginePlugin depends on more than 25 other classes of the project
 ai.mindconnect.agent.runtime.taskengine.service.TurnWorker depends on more than 25 other classes of the project
-ai.mindconnect.agent.runtime.llm.plugin.LlmPlugin depends on more than 25 other classes of the project
 ai.mindconnect.agent.sdk.AgentRuntimeBuilder depends on more than 25 other classes of the project
 ai.mindconnect.agent.security.MindconnectSecurityAutoConfiguration depends on more than 25 other classes of the project
 ai.mindconnect.agent.starter.runtime.engine.RuntimeEngineAutoConfiguration depends on more than 25 other classes of the project

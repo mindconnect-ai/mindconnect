@@ -48,7 +48,7 @@ and the rule it violates.
   Found 2026-10-14 in mc-sandbox claude-todos.md. Size: large. Rule: reuse.
 - [ ] **agents/tools/core/mc-agent-tool-spi** `Tool.execute` gets no `Cancellation`; a long tool run can only be stopped by thread interrupt. Interface change that touches every `ToolFactory`.
   Found 2026-10-14 in mc-sandbox claude-todos.md. Size: large. Rule: –.
-- [ ] **agents/session/mc-agent-runtime-core** `LlmChatProvider.toAnswer` drops the assistant text of a round that also carries tool calls; only the final answer is persisted as `CHAT`, intermediate text is gone after a reload. Carry the text in the `TOOL_CALL` message and render it in the assembler.
+- [ ] **agents/loop/mc-agent-loop-llm** `LlmChatModelGateway` drops the assistant text of a round that also carries tool calls (E4: the one adapter keeps the session's behaviour, so the bare loop now drops it too; it streamed as events all the same); only the final answer is persisted as `CHAT`, intermediate text is gone after a reload. Carry the text in the `TOOL_CALL` message and render it in the assembler.
   Found 2026-10-14 in mc-sandbox claude-todos.md. Size: one wave. Rule: –.
 - [ ] **agents/platform/app/mc-agent-admin-ui-app** The seeded `initial-data/llm-configs/gemini-default.json` defaults its model to `${GEMINI_MODEL:gemini-2.0-flash}`, which Google no longer serves (HTTP 404 on `generateContent`); a fresh installation without `GEMINI_MODEL` gets a config that cannot answer. Google's 404 names `gemini-3.8-flash` as the successor; the live tests use `gemini-3.5-flash`, because the alias `gemini-flash-latest` answered 503 under load.
   Found 2026-10-15 in chore/llm-gateway-refactor by the agent, running the new `GeminiGatewayLiveTest`. Size: small. Rule: –.
@@ -97,7 +97,7 @@ and the rule it violates.
   Found 2026-11-28 in feature/refactor-tools-api (phase 1) by the agent. Size: small. Rule: ten lines two modules need are extracted.
 - [ ] **agents/loop/mc-agent-loop-api** `ToolCallFold.Call(callId, name, arguments, state)` repeats the fields of `ToolCall` with a state; it could hold a `ToolCall` and its state. `SynchronousToolExecutor` and `QueuedToolExecutor` build a `ToolCall` from it by hand.
   Found 2026-11-28 in feature/refactor-tools-api (phase 1) by the agent. Size: small. Rule: one type per concept.
-- [ ] **agents/loop/mc-agent-loop-llm, mc-agent-runtime-adapters** `LlmChatProvider` and `LlmChatModelGateway` map between the loop's `ToolCall` and the LLM gateway's `ToolCall` and name one of the two fully qualified. A mapper of its own per direction, or a gateway type with another name, would read better.
+- [ ] **agents/loop/mc-agent-loop-llm** `LlmChatModelGateway` (since E4 the one adapter, formerly also `LlmChatProvider`) maps between the loop's `ToolCall` and the LLM gateway's `ToolCall` and name one of the two fully qualified. A mapper of its own per direction, or a gateway type with another name, would read better.
   Found 2026-11-28 in feature/refactor-tools-api (phase 1) by the agent. Size: small. Rule: imports, never inline fully qualified names.
 
 - [ ] **agents/management/mc-agent-management, mc-agent-skill** A skill in a user's directory is listed in the admin UI without its `group`: the directory is read as `SkillDefinition`s, which carry no group, and `UserSkillDirectory.skills` files them under the general group. A stored skill keeps its group.
@@ -121,6 +121,10 @@ and the rule it violates.
   Found 2026-11-28 in feature/refactor-tools-api (phase 7) by the agent. Size: small. Rule: –.
 - [ ] **agents/tools/core/mc-agent-tool-spi** Since phase 7 a tool is registered as `META-INF/services/ai.mindconnect.agent.tool.port.out.ToolFactory` (or `…port.out.MultiToolProvider`), and its classes import `…tool.port.out.Tool` and the like. An extension jar built against the earlier flat package — one an installation already keeps among its extensions — is no longer found and would not link. No such jar is in the repository. Rebuilding the extension fixes it; if older jars must keep loading, `SpiToolRegistry` could also read the old service file names.
   Found 2026-11-28 in feature/refactor-tools-api (phase 7) by the agent. Size: small. Rule: stored formats keep working.
+- [ ] **agents/loop/mc-agent-loop-llm** `LlmChatModelGateway` takes the tool calls from the gateway's `LlmCallEvent` (where the provider adapter parsed their arguments), with the thought signatures from the stream, so the module needs no JSON library; a provider adapter that reports no `response` in its event leaves the calls the stream put together, with empty arguments. All adapters of `mc-llm-providers` report it today. A parsed-arguments field on the stream's tool-call delta would make the stream alone enough.
+  Found 2026-11-28 in feature/refactor-tools-api (E4) by the agent. Size: small. Rule: –.
+- [ ] **agents/session/mc-agent-runtime-api** `BackgroundModel` is a runtime value only for the settings of background calls (titles, summaries); the calls themselves ask the one `ModelGateway`. Whether it belongs beside the agent's `ModelSettings` in the loop API is open.
+  Found 2026-11-28 in feature/refactor-tools-api (E4) by the agent. Size: small. Rule: –.
 - [ ] **agents/demo** The two toolbox demos each carry the same `skills/` and `agents/` directories in their resources, and each finds them with `Path.of(getResource(...).toURI())`; a source that reads a classpath directory, or one shared resource module, would spare both.
   Found 2026-11-28 in feature/refactor-tools-api (phase 5) by the agent. Size: small. Rule: ten lines two modules need are extracted.
 

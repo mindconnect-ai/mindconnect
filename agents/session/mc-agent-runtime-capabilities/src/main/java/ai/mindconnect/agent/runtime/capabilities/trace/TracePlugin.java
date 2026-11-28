@@ -33,7 +33,7 @@ public final class TracePlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.around(RuntimeHook.MODEL_CALL, (call, next) -> traced(
-                TraceRecord.MODEL_CALL, call.context(), String.valueOf(call.request().settings().model()),
+                TraceRecord.MODEL_CALL, call.context(), String.valueOf(call.prompt().modelSettings().model()),
                 call, next, TracePlugin::usage));
         registry.around(RuntimeHook.TOOL_CALL, (invocation, next) -> traced(
                 TraceRecord.TOOL_CALL, invocation.context(), invocation.call().toolName(),

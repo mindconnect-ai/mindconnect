@@ -4,8 +4,8 @@ package api {
     ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/ModelCall.java#ModelCall
     class ModelCall {
       -context: AgentContext
-      -request: ModelRequest
-      +with(changed: ModelRequest): ModelCall
+      -prompt: LlmPrompt
+      +with(changed: LlmPrompt): ModelCall
     }
     ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/TurnInput.java#TurnInput
     class TurnInput {
@@ -192,14 +192,6 @@ package api {
       {static} +TOOL_APPROVAL: String
       {static} +USER_INPUT: String
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ModelRequest.java#ModelRequest
-    class ModelRequest {
-      -turnId: TurnId
-      -settings: ModelSettings
-      -instructions: String
-      -messages: List<TurnMessage>
-      -tools: List<ToolDefinition>
-    }
     ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#SessionEvent
     interface SessionEvent {
       +sessionId(): SessionId
@@ -313,7 +305,6 @@ SessionEvent <|.. ToolCallStarted
 SessionEvent <|.. ToolCallFinished
 SessionEvent <|.. Notice
 ModelCall --> AgentContext : context
-ModelCall --> ModelRequest : request
 TurnInput --> Session : session
 TurnInput --> TurnRequest : request
 RuntimeHook --> TurnInput : TURN_INPUT
@@ -363,9 +354,6 @@ TurnRequest --> SessionId : sessionId
 TurnRequest --> ModelSettings : modelSettings
 Interruption --> TurnId : turnId
 Interruption --> ToolCall : call
-ModelRequest --> TurnId : turnId
-ModelRequest --> ModelSettings : settings
-ModelRequest --> "*" ToolDefinition : tools
 SessionEvent ..> SessionId
 SessionEvent ..> TurnId
 TurnStarted --> SessionId : sessionId
