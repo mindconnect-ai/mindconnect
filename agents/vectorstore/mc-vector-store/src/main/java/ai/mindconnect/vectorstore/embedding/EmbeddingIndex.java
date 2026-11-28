@@ -1,7 +1,5 @@
 package ai.mindconnect.vectorstore.embedding;
 
-import ai.mindconnect.agent.UserId;
-
 import java.util.List;
 import java.util.Optional;
 
@@ -40,7 +38,7 @@ public interface EmbeddingIndex {
      *                                  or non-finite vector, or a declared metadata
      *                                  field whose value does not fit its kind
      */
-    void replace(EntityRef ref, UserId owner, String version, String embeddingModel, List<EmbeddingChunk> chunks);
+    void replace(EntityRef ref, OwnerId owner, String version, String embeddingModel, List<EmbeddingChunk> chunks);
 
     /** Removes the entity's entries for every model — the entity is gone. */
     void delete(EntityRef ref);
@@ -104,7 +102,7 @@ public interface EmbeddingIndex {
     List<MetadataField> fields();
 
     /** One search result: the entity, its owner, the chunk (without its vector), its cosine similarity. */
-    record EmbeddingHit(EntityRef ref, UserId owner, EmbeddingChunk chunk, double score) {}
+    record EmbeddingHit(EntityRef ref, OwnerId owner, EmbeddingChunk chunk, double score) {}
 
     /** One chunk as {@link #chunks} lists it: the entity it belongs to and the chunk, without its vector. */
     record IndexedChunk(EntityRef ref, EmbeddingChunk chunk) {}
@@ -113,5 +111,5 @@ public interface EmbeddingIndex {
     record ChunkPage(List<IndexedChunk> chunks, long total) {}
 
     /** One indexed entity under one model: whose it is, which version, how many chunks. */
-    record IndexedEntity(EntityRef ref, UserId owner, String embeddingModel, String version, long chunks) {}
+    record IndexedEntity(EntityRef ref, OwnerId owner, String embeddingModel, String version, long chunks) {}
 }

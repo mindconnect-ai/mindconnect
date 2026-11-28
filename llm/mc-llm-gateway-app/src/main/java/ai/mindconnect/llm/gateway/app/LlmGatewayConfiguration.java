@@ -1,16 +1,13 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.jdbc.Json;
-import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
-import ai.mindconnect.llm.adapter.pg.PgLlmRepositoryFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
@@ -18,7 +15,6 @@ import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
 import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
 import com.fasterxml.jackson.databind.Module;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -28,12 +24,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import javax.sql.DataSource;
 import java.util.concurrent.TimeUnit;
 
 /**
  * The gateway as the harness wires it, with configs and prices per namespace
- * in Postgres, or in memory with {@code mindconnect.llm.store=memory}. A
+ * in Postgres ({@code PgLlmStoreConfiguration}), or in memory with
+ * {@code mindconnect.llm.store=memory}. A
  * {@code ${VAR}} in a config resolves in the process environment; keys are
  * stored as given, which is why the seeded configs carry placeholders only.
  */
@@ -41,8 +37,8 @@ import java.util.concurrent.TimeUnit;
 class LlmGatewayConfiguration {
 
     @Bean
-    ThreadBoundScopeSupplier scope() {
-        return ThreadBoundScopeSupplier.strict();
+    ThreadBoundLlmScopeSupplier scope() {
+        return new ThreadBoundLlmScopeSupplier();
     }
 
     @Bean
@@ -50,36 +46,16 @@ class LlmGatewayConfiguration {
         return new LlmJsonModule();
     }
 
-    /** Both tables, created on start; documents stored in the form mc-llm-jackson gives them. */
     @Bean
-    @ConditionalOnProperty(name = "mindconnect.llm.store", havingValue = "postgres", matchIfMissing = true)
-    PgLlmRepositoryFactory pgLlmRepositoryFactory(DataSource dataSource, ScopeSupplier scope) {
-        Json json = new Json(Json.defaults().mapper().copy().registerModule(new LlmJsonModule()));
-        return new PgLlmRepositoryFactory(Sql.of(dataSource, json), () -> scope.namespace().value());
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "mindconnect.llm.store", havingValue = "postgres", matchIfMissing = true)
-    LlmConfigRepository pgLlmConfigRepository(PgLlmRepositoryFactory factory) {
-        return factory.llmConfigRepository();
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "mindconnect.llm.store", havingValue = "postgres", matchIfMissing = true)
-    LlmPriceRepository pgLlmPriceRepository(PgLlmRepositoryFactory factory) {
-        return factory.llmPriceRepository();
+    @ConditionalOnProperty(name = "mindconnect.llm.store", havingValue = "memory")
+    LlmConfigRepository memoryLlmConfigRepository(LlmScopeSupplier scope) {
+        return new InMemoryLlmConfigRepository(scope);
     }
 
     @Bean
     @ConditionalOnProperty(name = "mindconnect.llm.store", havingValue = "memory")
-    LlmConfigRepository memoryLlmConfigRepository(ScopeSupplier scope) {
-        return new InMemoryLlmConfigRepository(() -> scope.namespace().value());
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "mindconnect.llm.store", havingValue = "memory")
-    LlmPriceRepository memoryLlmPriceRepository(ScopeSupplier scope) {
-        return new InMemoryLlmPriceRepository(() -> scope.namespace().value());
+    LlmPriceRepository memoryLlmPriceRepository(LlmScopeSupplier scope) {
+        return new InMemoryLlmPriceRepository(scope);
     }
 
     @Bean

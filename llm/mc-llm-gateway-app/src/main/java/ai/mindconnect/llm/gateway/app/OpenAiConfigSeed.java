@@ -1,13 +1,10 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
 import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,10 +29,10 @@ class OpenAiConfigSeed implements ApplicationRunner {
     private static final String KEY = "${OPENAI_API_KEY}";
 
     private final LlmConfigRepository configs;
-    private final ThreadBoundScopeSupplier scope;
+    private final ThreadBoundLlmScopeSupplier scope;
     private final String namespace;
 
-    OpenAiConfigSeed(LlmConfigRepository configs, ThreadBoundScopeSupplier scope,
+    OpenAiConfigSeed(LlmConfigRepository configs, ThreadBoundLlmScopeSupplier scope,
                      @Value("${mindconnect.llm.seed-namespace:default}") String namespace) {
         this.configs = configs;
         this.scope = scope;
@@ -44,14 +41,13 @@ class OpenAiConfigSeed implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        scope.runIn(Scope.of(new Namespace(namespace)), () -> {
+        scope.runIn(namespace, () -> {
             for (LlmConfig config : seeds()) {
                 if (configs.findByName(config.name()).isEmpty()) {
                     configs.save(config);
                     log.info("Seeded LLM config '{}' ({}) in namespace '{}'", config.name(), config.model(), namespace);
                 }
             }
-            return null;
         });
     }
 

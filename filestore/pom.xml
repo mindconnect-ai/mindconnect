@@ -34,5 +34,6 @@
         <module>mc-file-store</module>
         <module>mc-file-store-file</module>
         <module>mc-file-store-pg</module>
+        <module>mc-file-store-arch-tests</module>
     </modules>
 </project>

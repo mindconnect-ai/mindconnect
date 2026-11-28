@@ -6,9 +6,9 @@
 
     <parent>
         <groupId>ai.mindconnect</groupId>
-        <artifactId>mc-agents-parent</artifactId>
+        <artifactId>mc-java-parent</artifactId>
         <version>${revision}${sha1}${changelist}</version>
-        <relativePath>../../mc-agents-parent/pom.xml</relativePath>
+        <relativePath>../../../mc-java-parent/pom.xml</relativePath>
     </parent>
 
     <artifactId>mc-vector-store</artifactId>
@@ -22,15 +22,7 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jackson</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-jackson</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-domain</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

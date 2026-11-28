@@ -18,11 +18,13 @@ class ConversationArchitectureTest {
     /**
      * Conversations know no agents: an agent is one kind of participant, and
      * agents will depend on conversations, never the other way round. The
-     * namespace comes from the shared scope in common.
+     * namespace comes from the shared scope in common. Every package of
+     * agents/ counts, not only ai.mindconnect.agent: namespaces and users live
+     * there too.
      */
     @ArchTest
     static final ArchRule conversationsKnowNoAgents = noClasses().that().resideInAPackage("ai.mindconnect.conversation..")
-            .should().dependOnClassesThat().resideInAPackage("ai.mindconnect.agent..")
+            .should().dependOnClassesThat(PackageOwnership.definedOnlyUnder(RepositoryRoot.find(), "agents"))
             .as("Conversations know no agents");
 
     /**

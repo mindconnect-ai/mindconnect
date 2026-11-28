@@ -1,0 +1,19 @@
+#
+#Sat Nov 28 20:06:30 CET 2026
+Contracts\:\ the\ agents'\ contracts\ know\ no\ Jackson=ac44ce49-b5e5-4aa1-aed2-c4aa51704858
+Conventions\:\ SLF4J\ everywhere,\ never\ java.util.logging=808a1ad2-5d29-41b0-98b5-96832ad24ee9
+Conventions\:\ every\ ObjectMapper\ comes\ from\ JsonMapperFactory=3dbe9a08-a353-4592-aa20-539447d3c723
+Conventions\:\ no\ ObjectMapper\ is\ static=3fb3f531-29a2-47bd-979c-fbbab1d98d76
+Conventions\:\ one\ constructor\ per\ class=9093f7a6-7dd5-4f92-b18e-114ef8676ea7
+D1\:\ -core\ modules\ and\ engines\ know\ no\ framework=667fcd2f-3bd1-48f4-8acd-339472647760
+D1\:\ @Component,\ @Configuration,\ @RestController\ ...\ only\ in\ starters,\ apps,\ rest/ui\ modules\ and\ demos=707f3f45-789b-43a5-bb37-1c969500f251
+D1\:\ a\ -core\ module\ holds\ domain\ and\ ports,\ adapters\ live\ in\ the\ sibling=a8a0d97a-6715-4688-b819-38d4e65f4a97
+D2\:\ an\ adapter\ does\ not\ import\ another\ module's\ adapter=3f8c670a-0bb6-4aaa-93db-0698d7ac8460
+D2\:\ domain\ <-\ port\ <-\ service\ <-\ adapter=d6be6ea5-fd9f-4b51-822e-fa23c1e11aee
+D2\:\ no\ cycles\ between\ packages=d9a23449-c2f1-4a2c-9d36-8a65bb21d6da
+D2\:\ only\ a\ pg,\ jdbc\ or\ pgvector\ package\ uses\ JDBC=270c99cc-e4c3-4cb0-89b0-e8887906d063
+D3\:\ a\ class\ depends\ on\ at\ most\ 25\ other\ classes\ of\ the\ project=81069bc3-bb22-4f8e-93e0-6134c4a2fb26
+D3\:\ a\ class\ has\ at\ most\ 30\ methods=e0ea49be-a3e5-43b6-b953-dba00eb53e57
+D3\:\ a\ constructor\ takes\ at\ most\ 7\ parameters\ (a\ record\ is\ exempt)=99568c37-8d3f-4db7-a8a0-481c68d82f27
+D4\:\ a\ class\ name\ says\ what\ the\ thing\ is\ for\ (no\ Helper,\ Util,\ Support,\ Commons,\ Holder,\ Manager)=d8a15e9d-2d57-49c3-9ecd-96de794578cc
+D4\:\ a\ method\ name\ says\ what\ it\ does\ (no\ process,\ handle,\ do)=1b88a717-a646-484c-88b8-ae40d9e37f10

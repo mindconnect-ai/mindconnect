@@ -1,13 +1,13 @@
 package ai.mindconnect.vectorstore.tools;
 
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.vectorstore.embedding.EmbeddingChunk;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
+import ai.mindconnect.vectorstore.embedding.OwnerId;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.MappingIterator;
@@ -120,7 +120,7 @@ final class LegacyVectorStores {
                 byFile.computeIfAbsent(chunk.fileId() == null ? "unknown" : chunk.fileId(), f -> new ArrayList<>()).add(chunk);
             }
         }
-        UserId owner = instance.owner() == null ? null : UserId.of(instance.owner());
+        OwnerId owner = instance.owner() == null ? null : OwnerId.of(instance.owner());
         String source = VectorStoreRegistry.key(instance.name());
         List<EntityRef> imported = new ArrayList<>();
         for (Map.Entry<String, List<LegacyChunk>> file : byFile.entrySet()) {

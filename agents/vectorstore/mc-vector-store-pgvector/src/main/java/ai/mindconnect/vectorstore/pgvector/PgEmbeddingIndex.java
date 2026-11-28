@@ -1,10 +1,9 @@
 package ai.mindconnect.vectorstore.pgvector;
 
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jdbc.Row;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.vectorstore.embedding.EmbeddingChecks;
 import ai.mindconnect.vectorstore.embedding.EmbeddingChunk;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex;
@@ -14,6 +13,7 @@ import ai.mindconnect.vectorstore.embedding.EntityType;
 import ai.mindconnect.vectorstore.embedding.MetadataField;
 import ai.mindconnect.vectorstore.embedding.MetadataFields;
 import ai.mindconnect.vectorstore.embedding.MetadataFilter;
+import ai.mindconnect.vectorstore.embedding.OwnerId;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -84,7 +84,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
     private static final String KEY = "namespace = ? AND entity_type = ? AND source = ? AND container = ? AND entity_id = ?";
 
     private final Sql sql;
-    private final ScopeSupplier scope;
+    private final TenantScope scope;
     /** Writes a chunk's metadata as the runtime's mapper factory makes mappers. */
     private final ObjectMapper json;
     /** This index's table, and beside it {@code <table>_field} for the declared fields. */
@@ -95,11 +95,11 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
 
     private volatile boolean schemaReady;
 
-    public PgEmbeddingIndex(DataSource dataSource, ScopeSupplier scope, JsonMapperFactory json) {
+    public PgEmbeddingIndex(DataSource dataSource, TenantScope scope, JsonMapperFactory json) {
         this(Sql.of(dataSource), scope, DEFAULT_TABLE, json);
     }
 
-    public PgEmbeddingIndex(Sql sql, ScopeSupplier scope, JsonMapperFactory json) {
+    public PgEmbeddingIndex(Sql sql, TenantScope scope, JsonMapperFactory json) {
         this(sql, scope, DEFAULT_TABLE, json);
     }
 
@@ -109,7 +109,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
      *
      * @throws IllegalArgumentException for a table name that is not lower case letters, digits and '_'
      */
-    public PgEmbeddingIndex(Sql sql, ScopeSupplier scope, String table, JsonMapperFactory json) {
+    public PgEmbeddingIndex(Sql sql, TenantScope scope, String table, JsonMapperFactory json) {
         this.sql = Objects.requireNonNull(sql, "sql");
         this.scope = Objects.requireNonNull(scope, "scope");
         this.json = json.create();
@@ -121,13 +121,13 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
         this.fieldsTable = table + "_field";
     }
 
-    public PgEmbeddingIndex(DataSource dataSource, ScopeSupplier scope, String table, JsonMapperFactory json) {
+    public PgEmbeddingIndex(DataSource dataSource, TenantScope scope, String table, JsonMapperFactory json) {
         this(Sql.of(dataSource), scope, table, json);
     }
 
     /** The namespace of the current call, as its rows carry it. */
     private String namespace() {
-        return scope.namespace().value();
+        return scope.tenant().namespace();
     }
 
     /** The table this index keeps its entries in. */
@@ -153,7 +153,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
     }
 
     @Override
-    public void replace(EntityRef ref, UserId owner, String version, String embeddingModel,
+    public void replace(EntityRef ref, OwnerId owner, String version, String embeddingModel,
                         List<EmbeddingChunk> chunks) {
         EmbeddingChecks.checkReplace(ref, version, embeddingModel, chunks);
         Sql db = ready();
@@ -354,7 +354,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
         }
         if (!query.owners().isEmpty()) {
             where.and(query.shared() ? "(owner_id = ANY(?::text[]) OR owner_id IS NULL)" : "owner_id = ANY(?::text[])",
-                    (Object) query.owners().stream().map(UserId::value).toArray(String[]::new));
+                    (Object) query.owners().stream().map(OwnerId::value).toArray(String[]::new));
         } else if (query.shared()) {
             where.and("owner_id IS NULL");
         }
@@ -458,9 +458,9 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
                 row.string("container"), row.string("entity_id"));
     }
 
-    private static UserId owner(Row row) throws SQLException {
+    private static OwnerId owner(Row row) throws SQLException {
         String owner = row.string("owner_id");
-        return owner == null ? null : UserId.of(owner);
+        return owner == null ? null : OwnerId.of(owner);
     }
 
     private void lock(Sql tx, EntityRef ref) {

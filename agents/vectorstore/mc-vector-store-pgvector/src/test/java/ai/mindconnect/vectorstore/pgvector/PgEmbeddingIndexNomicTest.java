@@ -1,13 +1,12 @@
 package ai.mindconnect.vectorstore.pgvector;
 
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.UserId;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.vectorstore.embedding.EmbeddingChunk;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex.EmbeddingHit;
 import ai.mindconnect.vectorstore.embedding.EmbeddingQuery;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
+import ai.mindconnect.vectorstore.embedding.OwnerId;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterAll;
@@ -56,8 +55,8 @@ class PgEmbeddingIndexNomicTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
 
-    private static final UserId ALICE = UserId.of("alice");
-    private static final UserId BOB = UserId.of("bob");
+    private static final OwnerId ALICE = OwnerId.of("alice");
+    private static final OwnerId BOB = OwnerId.of("bob");
     private static final String MAILBOX = "email.freemail";
 
     /** Data pools are file lists — what a pool knows about its files. */
@@ -99,7 +98,7 @@ class PgEmbeddingIndexNomicTest {
             EVENT_REVIEW, "Vertragsprüfung mit der Rechtsabteilung, Donnerstag 10 Uhr.");
 
     private static PGSimpleDataSource dataSource;
-    private static Namespace namespace;
+    private static String namespace;
     private static PgEmbeddingIndex index;
 
     @BeforeAll
@@ -110,8 +109,8 @@ class PgEmbeddingIndexNomicTest {
         dataSource.setUrl(DB_URL);
         dataSource.setUser(DB_USER);
         dataSource.setPassword(DB_PASSWORD);
-        namespace = new Namespace("it-nomic-" + UUID.randomUUID().toString().substring(0, 8));
-        index = new PgEmbeddingIndex(dataSource, ScopeSupplier.fixed(namespace), new JsonMapperFactory(List.of()));
+        namespace = "it-nomic-" + UUID.randomUUID().toString().substring(0, 8);
+        index = new PgEmbeddingIndex(dataSource, TenantScope.fixed(namespace), new JsonMapperFactory(List.of()));
 
         for (var pool : POOLS.values()) {
             for (var file : pool.entrySet()) {
@@ -119,7 +118,7 @@ class PgEmbeddingIndexNomicTest {
             }
         }
         for (var message : MESSAGES.entrySet()) {
-            UserId owner = message.getKey().equals(MAIL_BOB) ? BOB : ALICE;
+            OwnerId owner = message.getKey().equals(MAIL_BOB) ? BOB : ALICE;
             index.replace(message.getKey(), owner, "1", MODEL, chunks(List.of(message.getValue())));
         }
     }
@@ -131,7 +130,7 @@ class PgEmbeddingIndexNomicTest {
         }
         try (var c = dataSource.getConnection();
              var s = c.prepareStatement("DELETE FROM " + PgEmbeddingIndex.TABLE + " WHERE namespace = ?")) {
-            s.setString(1, namespace.value());
+            s.setString(1, namespace);
             s.executeUpdate();
         }
     }

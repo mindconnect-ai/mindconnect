@@ -9,6 +9,7 @@ import ai.mindconnect.vectorstore.embedding.EmbeddingQuery;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
 import ai.mindconnect.vectorstore.embedding.MetadataFilter;
+import ai.mindconnect.vectorstore.embedding.OwnerId;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -101,7 +102,7 @@ public final class VectorStore {
                 embedded.add(new EmbeddingChunk("c" + i, i, chunks.get(i).text(), chunks.get(i).metadata(),
                         vectors.get(i)));
             }
-            index.replace(ref, owner, version, embeddingModel(), embedded);
+            index.replace(ref, owner == null ? null : OwnerId.of(owner.value()), version, embeddingModel(), embedded);
         }
         registry.addMember(name(), ref);
         return index.chunkCount(ref, embeddingModel());

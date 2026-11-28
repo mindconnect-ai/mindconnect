@@ -142,6 +142,7 @@ one fails the build, and the store only shrinks.
 | D3 | a constructor takes at most 7 parameters, a record is exempt; a class has at most 30 methods; a class depends on at most 25 other classes of the project |
 | D4 | no class ending in Helper, Util(s), Support, Commons, Holder, Manager; no method starting with process, handle, do unless a supertype names it |
 | Conventions | one constructor per class; SLF4J, never `java.util.logging` |
+| Dependencies | the loop knows no runtime or management, the runtime no management; `llm/`, `conversation/`, `filestore/` and the vector store know nothing of `agents/`. Each is an ArchUnit rule and a POM check (`PomDependencyRule`, dependencies and parent), never frozen |
 
 The three size and coupling rules, and how they count:
 

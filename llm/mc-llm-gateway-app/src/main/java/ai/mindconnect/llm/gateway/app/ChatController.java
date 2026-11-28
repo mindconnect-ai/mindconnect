@@ -1,11 +1,9 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
 import ai.mindconnect.llm.runtime.api.domain.LlmResponse;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
@@ -29,9 +27,9 @@ class ChatController {
     private static final Logger log = LoggerFactory.getLogger(ChatController.class);
 
     private final LlmChatService chat;
-    private final ThreadBoundScopeSupplier scope;
+    private final ThreadBoundLlmScopeSupplier scope;
 
-    ChatController(LlmChatService chat, ThreadBoundScopeSupplier scope) {
+    ChatController(LlmChatService chat, ThreadBoundLlmScopeSupplier scope) {
         this.chat = chat;
         this.scope = scope;
     }
@@ -51,7 +49,7 @@ class ChatController {
     @PostMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter stream(@PathVariable String namespace, @RequestBody ChatRequest request) {
         var llmRequest = request.toLlmRequest(true);
-        Scope bound = scope.get();
+        String bound = scope.namespace();
         SseEmitter emitter = new SseEmitter(0L);
         Cancellation cancellation = Cancellation.none();
         emitter.onCompletion(cancellation::cancel);

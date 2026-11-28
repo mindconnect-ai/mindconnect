@@ -1,8 +1,5 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,9 +21,9 @@ class NamespaceFilter extends OncePerRequestFilter {
 
     private static final Pattern NAMESPACED = Pattern.compile("^/api/ns/([^/]+)(/.*)?$");
 
-    private final ThreadBoundScopeSupplier scope;
+    private final ThreadBoundLlmScopeSupplier scope;
 
-    NamespaceFilter(ThreadBoundScopeSupplier scope) {
+    NamespaceFilter(ThreadBoundLlmScopeSupplier scope) {
         this.scope = scope;
     }
 
@@ -38,9 +35,8 @@ class NamespaceFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        Scope bound = Scope.of(new Namespace(namespaced.group(1)));
         try {
-            scope.callIn(bound, () -> {
+            scope.callIn(namespaced.group(1), () -> {
                 chain.doFilter(request, response);
                 return null;
             });

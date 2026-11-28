@@ -126,6 +126,7 @@
         <module>llm/mc-llm-store-pg</module>
         <module>llm/mc-llm-jackson</module>
         <module>llm/mc-llm-demo</module>
+        <module>llm/mc-llm-gateway-app</module>
         <module>conversation/mc-conversation-api</module>
         <module>conversation/mc-conversation</module>
         <module>conversation/mc-conversation-file</module>
@@ -218,10 +219,9 @@
         <module>taskqueue/mc-task-queue-arch-tests</module>
         <module>workflow/mc-workflow-arch-tests</module>
         <module>conversation/mc-conversation-arch-tests</module>
+        <module>filestore/mc-file-store-arch-tests</module>
         <module>llm/mc-llm-arch-tests</module>
         <module>agents/mc-agents-arch-tests</module>
-        <!-- Not in llm/pom.xml: it depends on agents/ until the gateway service moves to llm/. -->
-        <module>llm/mc-llm-gateway-app</module>
     </modules>
 
     <build>

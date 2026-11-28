@@ -135,7 +135,9 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     - `mc-agent-tools-mcp`: the `MultiToolProvider` exposing registered servers' tools
   - `vectorstore/` — the knowledge layer: `mc-vector-store` (the `EmbeddingIndex` — one per
     namespace for everything with text, keyed by `EntityRef`; heap/file implementation),
-    `mc-vector-store-pgvector` (`PgEmbeddingIndex`, one `mc_embedding` table)
+    `mc-vector-store-pgvector` (`PgEmbeddingIndex`, one `mc_embedding` table). A side area
+    that only lies here: it knows no agents, takes the namespace from `common/mc-scope`
+    (`TenantScope`) and names owners with its own `OwnerId`
   - `adapter/` — alternative implementations of the core ports; `postgres/mc-*-pg`
     modules store domain objects as JSONB documents via `common/mc-jdbc`
   - `platform/starter/` — Spring Boot starters: `mc-agent-starter-runtime` builds the runtime
