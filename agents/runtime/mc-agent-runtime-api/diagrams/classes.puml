@@ -1,18 +1,18 @@
 @startuml
 package api {
   package hook {
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/ModelCall.java#ModelCall
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/ModelCall.java#ModelCall
     class ModelCall {
       -context: AgentContext
       -prompt: LlmPrompt
       +with(changed: LlmPrompt): ModelCall
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/TurnInput.java#TurnInput
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/TurnInput.java#TurnInput
     class TurnInput {
       -session: Session
       -request: TurnRequest
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/RuntimeHook.java#RuntimeHook
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/RuntimeHook.java#RuntimeHook
     class RuntimeHook {
       {static} +TURN_INPUT: HookPoint<TurnInput, TurnAdmission>
       {static} +INSTRUCTIONS: HookPoint<AgentContext, String>
@@ -23,23 +23,23 @@ package api {
       {static} +TURN_END: HookPoint<AgentContext, Turn>
       -RuntimeHook()
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/AgentContext.java#AgentContext
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/AgentContext.java#AgentContext
     class AgentContext {
       -session: Session
       -agent: AgentDefinition
       -turnId: TurnId
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/TurnAdmission.java#TurnAdmission
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/TurnAdmission.java#TurnAdmission
     interface TurnAdmission
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/TurnAdmission.java#Admitted
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/TurnAdmission.java#Admitted
     class Admitted {
       -request: TurnRequest
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/TurnAdmission.java#Refused
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/TurnAdmission.java#Refused
     class Refused {
       -reason: String
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/ToolInvocation.java#ToolInvocation
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/hook/ToolInvocation.java#ToolInvocation
     class ToolInvocation {
       -context: AgentContext
       -call: ToolCall
@@ -48,7 +48,7 @@ package api {
   }
   package port {
     package in {
-      ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/port/in/TurnService.java#TurnService
+      ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/port/in/TurnService.java#TurnService
       interface TurnService {
         +submit(request: TurnRequest): TurnId
         +find(turnId: TurnId): Optional<Turn>
@@ -57,11 +57,11 @@ package api {
         +subscribe(turnId: TurnId, events: TurnEventListener): Subscription
         +cancel(turnId: TurnId): void
       }
-      ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/port/in/Subscription.java#Subscription
+      ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/port/in/Subscription.java#Subscription
       interface Subscription {
         +close(): void
       }
-      ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/port/in/SessionService.java#SessionService
+      ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/port/in/SessionService.java#SessionService
       interface SessionService {
         +open(spec: SessionSpec): Session
         +find(sessionId: SessionId): Optional<Session>
@@ -70,14 +70,14 @@ package api {
         +subscribe(userId: UserId, listener: SessionEventListener): Subscription
         +subscribe(sessionId: SessionId, includeChildSessions: boolean, listener: SessionEventListener): Subscription
       }
-      ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/port/in/SessionEventListener.java#SessionEventListener
+      ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/port/in/SessionEventListener.java#SessionEventListener
       interface SessionEventListener {
         +onEvent(event: SessionEvent): void
       }
     }
   }
   package "domain" as domain2 {
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/Turn.java#Turn
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/Turn.java#Turn
     class Turn {
       -id: TurnId
       -sessionId: SessionId
@@ -88,19 +88,19 @@ package api {
       -outcome: TurnOutcome
       -error: String
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/TurnId.java#TurnId
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/TurnId.java#TurnId
     class TurnId {
       -value: String
       {static} +of(value: String): TurnId
       +toString(): String
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/UserId.java#UserId
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/UserId.java#UserId
     class UserId {
       -value: String
       {static} +of(value: String): UserId
       +toString(): String
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/Session.java#Session
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/Session.java#Session
     class Session {
       -id: SessionId
       -userId: UserId
@@ -110,7 +110,7 @@ package api {
       -metadata: Map<String, Object>
       -createdAt: Instant
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolCall.java#ToolCall
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolCall.java#ToolCall
     class ToolCall {
       -callId: String
       -toolName: String
@@ -118,34 +118,34 @@ package api {
       -turnId: TurnId
       -sessionId: SessionId
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionId.java#SessionId
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionId.java#SessionId
     class SessionId {
       -value: String
       {static} +of(value: String): SessionId
       +toString(): String
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolOutput.java#ToolOutput
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolOutput.java#ToolOutput
     interface ToolOutput {
       {static} +ok(text: String): ToolOutput
       {static} +failed(error: String): ToolOutput
       {static} +interrupt(kind: String, details: Map<String, Object>): ToolOutput
       {static} +delegate(request: TurnRequest): ToolOutput
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolOutput.java#Completed
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolOutput.java#Completed
     class Completed {
       -text: String
       -failed: boolean
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolOutput.java#Interrupted
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolOutput.java#Interrupted
     class Interrupted {
       -kind: String
       -details: Map<String, Object>
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolOutput.java#Delegated
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolOutput.java#Delegated
     class Delegated {
       -request: TurnRequest
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/TurnStatus.java#TurnStatus
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/TurnStatus.java#TurnStatus
     enum TurnStatus {
       QUEUED
       RUNNING
@@ -157,7 +157,7 @@ package api {
       FAILED
       +isFinal(): boolean
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionSpec.java#SessionSpec
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionSpec.java#SessionSpec
     class SessionSpec {
       -userId: UserId
       -parentId: SessionId
@@ -166,7 +166,7 @@ package api {
       -metadata: Map<String, Object>
       {static} +of(userId: UserId): SessionSpec
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolBinding.java#ToolBinding
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolBinding.java#ToolBinding
     class ToolBinding {
       -name: String
       -deferred: boolean
@@ -174,7 +174,7 @@ package api {
       {static} +deferred(name: String): ToolBinding
       {static} +allOf(names: String...): List<ToolBinding>
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/TurnRequest.java#TurnRequest
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/TurnRequest.java#TurnRequest
     class TurnRequest {
       -sessionId: SessionId
       -input: List<ContentPart>
@@ -182,7 +182,7 @@ package api {
       -modelSettings: ModelSettings
       {static} +text(sessionId: SessionId, text: String): TurnRequest
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/Interruption.java#Interruption
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/Interruption.java#Interruption
     class Interruption {
       -id: String
       -turnId: TurnId
@@ -192,48 +192,48 @@ package api {
       {static} +TOOL_APPROVAL: String
       {static} +USER_INPUT: String
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#SessionEvent
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#SessionEvent
     interface SessionEvent {
       +sessionId(): SessionId
       +turnId(): TurnId
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#TurnStarted
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#TurnStarted
     class TurnStarted {
       -sessionId: SessionId
       -turnId: TurnId
       -agentName: String
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#TurnInterrupted
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#TurnInterrupted
     class TurnInterrupted {
       -sessionId: SessionId
       -turnId: TurnId
       -interruptions: List<Interruption>
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#TurnFinished
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#TurnFinished
     class TurnFinished {
       -sessionId: SessionId
       -turnId: TurnId
       -status: TurnStatus
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#MessageStarted
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#MessageStarted
     class MessageStarted {
       -sessionId: SessionId
       -turnId: TurnId
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#MessageFinished
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#MessageFinished
     class MessageFinished {
       -sessionId: SessionId
       -turnId: TurnId
       -message: TurnMessage
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#ToolCallStarted
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#ToolCallStarted
     class ToolCallStarted {
       -sessionId: SessionId
       -turnId: TurnId
       -callId: String
       -toolName: String
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#ToolCallFinished
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#ToolCallFinished
     class ToolCallFinished {
       -sessionId: SessionId
       -turnId: TurnId
@@ -241,14 +241,14 @@ package api {
       -toolName: String
       -failed: boolean
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#Notice
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/SessionEvent.java#Notice
     class Notice {
       -sessionId: SessionId
       -turnId: TurnId
       -kind: String
       -details: Map<String, Object>
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ModelSettings.java#ModelSettings
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ModelSettings.java#ModelSettings
     class ModelSettings {
       -model: String
       -temperature: Double
@@ -259,13 +259,13 @@ package api {
       {static} +ofModel(model: String): ModelSettings
       +over(below: ModelSettings): ModelSettings
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolDefinition.java#ToolDefinition
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/ToolDefinition.java#ToolDefinition
     class ToolDefinition {
       -name: String
       -description: String
       -parametersSchema: Map<String, Object>
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/AgentDefinition.java#AgentDefinition
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/AgentDefinition.java#AgentDefinition
     class AgentDefinition {
       -name: String
       -description: String
@@ -276,7 +276,7 @@ package api {
       -metadata: Map<String, Object>
       +uses(toolName: String): boolean
     }
-    ' @code mindconnect/agents/session/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/InterruptionAnswer.java#InterruptionAnswer
+    ' @code mindconnect/agents/runtime/mc-agent-runtime-api/src/main/java/ai/mindconnect/agent/runtime/api/domain/InterruptionAnswer.java#InterruptionAnswer
     class InterruptionAnswer {
       -interruptionId: String
       -answer: Map<String, Object>

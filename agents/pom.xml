@@ -72,15 +72,15 @@
         <module>loop/mc-agent-loop</module>
         <module>loop/mc-agent-loop-llm</module>
         <module>loop/mc-agent-loop-tools</module>
-        <module>session/mc-agent-runtime-tools</module>
-        <module>session/mc-agent-runtime-files</module>
-        <module>session/mc-agent-runtime-api</module>
-        <module>session/mc-agent-runtime</module>
-        <module>session/mc-agent-runtime-capabilities</module>
-        <module>session/mc-agent-runtime-adapters</module>
-        <module>session/mc-agent-runtime-pebble</module>
+        <module>runtime/mc-agent-runtime-tools</module>
+        <module>runtime/mc-agent-runtime-files</module>
+        <module>runtime/mc-agent-runtime-api</module>
+        <module>runtime/mc-agent-runtime</module>
+        <module>runtime/mc-agent-runtime-capabilities</module>
+        <module>runtime/mc-agent-runtime-adapters</module>
+        <module>runtime/mc-agent-runtime-pebble</module>
         <module>management/mc-agent-migration</module>
-        <module>session/mc-agent-runtime-taskengine</module>
+        <module>runtime/mc-agent-runtime-taskengine</module>
         <module>management/mc-agent-trace</module>
         <module>management/mc-agent-trace-pg</module>
         <module>management/mc-agent-skill</module>
@@ -100,11 +100,11 @@
         <module>demo/mc-agent-sdk-demo</module>
         <module>demo/mc-harness-demo</module>
         <module>demo/mc-harness-extension-demo</module>
-        <module>session/mc-agent-runtime-llm</module>
-        <module>session/mc-agent-runtime-jtokkit</module>
-        <module>session/mc-agent-runtime-engine-pg</module>
+        <module>runtime/mc-agent-runtime-llm</module>
+        <module>runtime/mc-agent-runtime-jtokkit</module>
+        <module>runtime/mc-agent-runtime-engine-pg</module>
         <module>management/mc-agent-migration-pg</module>
-        <module>session/mc-agent-sdk</module>
+        <module>runtime/mc-agent-sdk</module>
         <module>platform/cli/mc-agent-cli-local</module>
         <module>platform/cli/mc-agent-cli</module>
 

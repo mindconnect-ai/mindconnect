@@ -2,7 +2,7 @@
 name: verify
 description: The one check before "done" — the tests of the touched modules, then each touched area's ArchUnit rules against its frozen store. Call with module directories, or empty for the modules this branch changed against origin/next.
 ---
-Verify `$ARGUMENTS`: module directories (e.g. `agents/session/mc-agent-runtime-core`),
+Verify `$ARGUMENTS`: module directories (e.g. `agents/runtime/mc-agent-runtime-core`),
 or empty for every module with main or test sources changed on this branch
 against `origin/next` (`git diff --name-only origin/next...HEAD`, the module
 is the nearest directory with a `pom.xml`).

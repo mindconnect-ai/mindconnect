@@ -161,7 +161,7 @@ The tables are named `mc_managed_agent`, `mc_session`, `mc_session_message` (wit
 index `mc_embedding` and `mc_embedding_field` when the database has pgvector. `mc_conversation`
 and `mc_message`, where sessions were kept before, are no longer written; the migrations read them. The small JDBC layer
 underneath — `Sql`, `Row`, `DocumentTable` — lives in `common/mc-jdbc`; the
-adapters are the `*-pg` modules beside their core module (`agents/platform/`, `agents/management/`, `agents/session/`, `agents/tools/`) and
+adapters are the `*-pg` modules beside their core module (`agents/platform/`, `agents/management/`, `agents/runtime/`, `agents/tools/`) and
 `workflow/mc-workflow-persistence-pg` modules, the Spring wiring is
 `mc-agent-starter-postgres`.
 

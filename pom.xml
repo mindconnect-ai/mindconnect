@@ -140,15 +140,15 @@
         <module>agents/loop/mc-agent-loop</module>
         <module>agents/loop/mc-agent-loop-llm</module>
         <module>agents/loop/mc-agent-loop-tools</module>
-        <module>agents/session/mc-agent-runtime-tools</module>
-        <module>agents/session/mc-agent-runtime-files</module>
-        <module>agents/session/mc-agent-runtime-api</module>
-        <module>agents/session/mc-agent-runtime</module>
-        <module>agents/session/mc-agent-runtime-capabilities</module>
-        <module>agents/session/mc-agent-runtime-adapters</module>
-        <module>agents/session/mc-agent-runtime-pebble</module>
+        <module>agents/runtime/mc-agent-runtime-tools</module>
+        <module>agents/runtime/mc-agent-runtime-files</module>
+        <module>agents/runtime/mc-agent-runtime-api</module>
+        <module>agents/runtime/mc-agent-runtime</module>
+        <module>agents/runtime/mc-agent-runtime-capabilities</module>
+        <module>agents/runtime/mc-agent-runtime-adapters</module>
+        <module>agents/runtime/mc-agent-runtime-pebble</module>
         <module>agents/management/mc-agent-migration</module>
-        <module>agents/session/mc-agent-runtime-taskengine</module>
+        <module>agents/runtime/mc-agent-runtime-taskengine</module>
         <module>agents/management/mc-agent-trace</module>
         <module>agents/management/mc-agent-trace-pg</module>
         <module>agents/management/mc-agent-skill</module>
@@ -168,11 +168,11 @@
         <module>agents/demo/mc-agent-sdk-demo</module>
         <module>agents/demo/mc-harness-demo</module>
         <module>agents/demo/mc-harness-extension-demo</module>
-        <module>agents/session/mc-agent-runtime-llm</module>
-        <module>agents/session/mc-agent-runtime-jtokkit</module>
-        <module>agents/session/mc-agent-runtime-engine-pg</module>
+        <module>agents/runtime/mc-agent-runtime-llm</module>
+        <module>agents/runtime/mc-agent-runtime-jtokkit</module>
+        <module>agents/runtime/mc-agent-runtime-engine-pg</module>
         <module>agents/management/mc-agent-migration-pg</module>
-        <module>agents/session/mc-agent-sdk</module>
+        <module>agents/runtime/mc-agent-sdk</module>
         <module>agents/platform/cli/mc-agent-cli-local</module>
         <module>agents/platform/cli/mc-agent-cli</module>
         <module>agents/platform/starter/mc-agent-starter-runtime-engine</module>
