@@ -176,6 +176,19 @@ public record LlmConfig(
                 0.0, 0, Map.of(), null, true, delegatesTo, null, null, null, null);
     }
 
+    /**
+     * An OpenAI model under its own name, the key from {@code OPENAI_API_KEY} in the environment —
+     * a program with one model has no use for a second name.
+     */
+    public static LlmConfig openAi(String model) {
+        return openAi(model, "${OPENAI_API_KEY}");
+    }
+
+    /** An OpenAI model under its own name, with this key. */
+    public static LlmConfig openAi(String model, String apiKey) {
+        return openAi(model, model, apiKey);
+    }
+
     /** The context window stays unknown: it differs from one OpenAI model to the next. */
     public static LlmConfig openAi(String name, String model, String apiKey) {
         return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.OPENAI,
@@ -185,6 +198,16 @@ public record LlmConfig(
     public static LlmConfig lmStudio(String name, String model, String baseUrl) {
         return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.LM_STUDIO,
                 model, baseUrl, "lm-studio", 0.7, 2048, Map.of(), 131_072, false, null, null, null, null, null);
+    }
+
+    /** An Anthropic model under its own name, the key from {@code ANTHROPIC_API_KEY} in the environment. */
+    public static LlmConfig claude(String model) {
+        return claude(model, "${ANTHROPIC_API_KEY}");
+    }
+
+    /** An Anthropic model under its own name, with this key. */
+    public static LlmConfig claude(String model, String apiKey) {
+        return claude(model, model, apiKey);
     }
 
     public static LlmConfig claude(String name, String model, String apiKey) {

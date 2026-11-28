@@ -22,6 +22,12 @@
     </description>
 
     <dependencies>
+        <!-- A tool's parameters stated as a Schema rather than a nested Map. No runtime dependency. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-schema</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

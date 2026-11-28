@@ -15,11 +15,15 @@ final class OpenAi {
     }
 
     /** The key from {@code OPENAI_API_KEY} in the environment or the repository's {@code mc.env}. */
+    static String key() {
+        return McEnv.get("OPENAI_API_KEY", "");
+    }
+
+    /** The runtime assembled by hand, for the demos that show the long way. */
     static LlmRuntime llmRuntime() {
         return LlmRuntime.builder()
                 .gatewayProvider(LlmStandardProviders.create())
-                .configRepository(InMemoryLlmConfigRepository.of(
-                        LlmConfig.openAi(CONFIG, "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", ""))))
+                .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.openAi(CONFIG, "gpt-5.4-mini", key())))
                 .build();
     }
 }

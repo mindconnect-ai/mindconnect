@@ -10,18 +10,46 @@ one builder that put the engine and the default capabilities together in the
 process, with agents, tools and skills handed over in code.
 
 ```java
-AgentDefinition assistant = new AgentDefinition("assistant", "Helps.", "You help.",
-        ModelSettings.ofModel("gpt"), ToolBinding.allOf("get_weather"), 10, Map.of());
+Tool weather = Tool.of("get_weather", "The weather in a city.",
+        Schema.object().prop("city", Schema.string()).require("city"),
+        arguments -> "Sunny in " + arguments.get("city"));
+AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.").withTool("get_weather");
 
-try (AgentRuntime runtime = AgentRuntime.builder()
-        .model(chat)                     // an LlmChatService, or a ModelGateway of your own
-        .agent(assistant)
-        .tool(new WeatherTool())
-        .build()) {
-    Session session = runtime.sessions().open(new SessionSpec(UserId.of("me"), null, assistant, Map.of()));
-    TurnId turn = runtime.turns().submit(TurnRequest.text(session.id(), "Weather?"));
-    // the turn runs in the background: runtime.turns().subscribe(turn, listener) follows it,
-    // runtime.turns().find(turn) says how it stands and, once it ended, what it answered
+try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini"));   // key from OPENAI_API_KEY
+     AgentRuntime runtime = AgentRuntime.builder().model(model).tool(weather).build()) {
+    Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("me"), assistant));
+    System.out.println(runtime.ask(session, "Weather in Paris?"));
+    System.out.println(runtime.ask(session, "And in Rome?"));      // the same conversation
+}
+```
+
+`runtime.ask(session, message)` says the message, waits for the turn and returns
+the answer. A turn that ends without one — it stops to ask, reaches the round
+cap, is cancelled, fails — is thrown as an `IllegalStateException` rather than
+returned as an empty answer. A program whose turns may ask takes
+`runtime.start(session, message)` and `runtime.resume(turn, answers…)`, which
+return the `Turn`; both take a `TurnEventListener` as well, for a program that
+shows the answer as it is written. `LlmModel.of(config)` (`mc-agent-loop-llm`)
+is the model of a program with one config, any provider's; the gateway
+providers come from the classpath (`mc-llm-providers`), and closing the model
+ends them.
+
+The long way, for a program that keeps several models, follows each turn
+itself or submits turns in the background:
+
+```java
+try (LlmRuntime llm = LlmRuntime.builder()
+             .gatewayProvider(LlmStandardProviders.create())
+             .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.openAi("gpt", "gpt-5.4-mini", key)))
+             .build();
+     AgentRuntime runtime = AgentRuntime.builder()
+             .model(llm.chat(), "gpt")      // an LlmChatService, or a ModelGateway of your own
+             .tool(weather)
+             .build()) {
+    Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("me"), assistant));
+    TurnId turn = runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"));
+    // the turn runs in the background: runtime.turnService().subscribe(turn, listener) follows it,
+    // runtime.turnService().find(turn) says how it stands and, once it ended, what it answered
 }
 ```
 

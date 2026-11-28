@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.demo;
 
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -28,13 +29,10 @@ public final class DiceTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("demo_dice", "Rolls dice. `sides` is how many faces a die has (default 6), `count` how many dice to roll (default 1). "
-                + "Returns each roll and the sum.", Map.of(
-                "type", "object",
-                "properties", Map.of(
-                        "sides", Map.of("type", "integer", "description", "Faces per die, 2 to 1000", "default", 6),
-                        "count", Map.of("type", "integer", "description", "Dice to roll, 1 to 100", "default", 1)),
-                "required", new String[0]));
+        return ToolDefinition.of("demo_dice", "Rolls dice. `sides` is how many faces a die has (default 6), `count` how many dice to roll (default 1). "
+                + "Returns each roll and the sum.", Schema.object()
+                .prop("sides", Schema.integer().description("Faces per die, 2 to 1000").defaultValue(6))
+                .prop("count", Schema.integer().description("Dice to roll, 1 to 100").defaultValue(1)));
     }
 
     @Override

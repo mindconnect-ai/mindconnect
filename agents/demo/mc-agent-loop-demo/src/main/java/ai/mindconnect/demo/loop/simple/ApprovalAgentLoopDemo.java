@@ -7,9 +7,9 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryAgentLoop;
@@ -17,7 +17,6 @@ import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -93,8 +92,7 @@ public final class ApprovalAgentLoopDemo {
     }
 
     private static Tool listFiles(Path workspace) {
-        return Tool.of(new ToolDefinition("list_files", "The names of the files in your directory.",
-                Map.of("type", "object", "properties", Map.of())), arguments -> {
+        return Tool.of("list_files", "The names of the files in your directory.", Schema.object(), arguments -> {
                     try (Stream<Path> files = Files.list(workspace)) {
                         return String.join("\n", files.map(file -> file.getFileName().toString()).sorted().toList());
                     } catch (IOException e) {
@@ -104,10 +102,8 @@ public final class ApprovalAgentLoopDemo {
     }
 
     private static Tool deleteFile(Path workspace) {
-        return Tool.of(new ToolDefinition("delete_file", "Deletes one file in your directory.",
-                Map.of("type", "object",
-                        "properties", Map.of("path", Map.of("type", "string", "description", "The file's name")),
-                        "required", List.of("path"))), arguments -> {
+        return Tool.of("delete_file", "Deletes one file in your directory.",
+                Schema.object().prop("path", Schema.string().description("The file's name")).require("path"), arguments -> {
                     Path file = workspace.resolve((String) arguments.get("path")).normalize();
                     if (!file.startsWith(workspace)) throw new IllegalArgumentException("Only files in your directory");
                     try {

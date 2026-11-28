@@ -5,19 +5,28 @@ capabilities — skills, sub-agents, memory, approvals, tool search, guards — 
 program, assembled for them.
 
 [`SdkDemo`](src/main/java/ai/mindconnect/demo/sdk/SdkDemo.java) runs the same agent and the same two
-turns as [`mc-agent-runtime-demo`](../mc-agent-runtime-demo/README.md), but lets
-`AgentRuntime.builder()` put the runtime together:
+turns as [`mc-agent-runtime-demo`](../mc-agent-runtime-demo/README.md), the short way: the model in one
+statement, `AgentRuntime.builder()` puts the runtime together, and `runtime.ask(session, message)` returns
+the answer:
 
 ```java
-try (AgentRuntime runtime = AgentRuntime.builder()
-        .model(llm.chat())
-        .agent(assistant)
-        .tool(currentTime())
-        .build()) {
-    Session session = runtime.sessions().open(SessionSpec.of(UserId.of("demo"), assistant));
-    runtime.turns().submit(TurnRequest.text(session.id(), "What time is it in Tokyo?"));
+try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini", OpenAi.key()));
+     AgentRuntime runtime = AgentRuntime.builder().model(model).tool(currentTime).build()) {
+    Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
+
+    System.out.println(runtime.ask(session, "What time is it in Tokyo and in New York?"));
+    System.out.println(runtime.ask(session, "And in Berlin?"));
 }
 ```
+
+```
+It’s **03:15 AM in Tokyo** and **01:15 PM in New York**.
+It’s **19:16 in Berlin**.
+```
+
+`ask` throws an `IllegalStateException` for a turn that ends without an answer. The other demos take
+`runtime.start(session, message, listener)` and `runtime.resume(turn, listener, answers)`, which return the
+`Turn` and show the turn as it runs; both have forms without a listener.
 
 ```bash
 mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.sdk.SdkDemo

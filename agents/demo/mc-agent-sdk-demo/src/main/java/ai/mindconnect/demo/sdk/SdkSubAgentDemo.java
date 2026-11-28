@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -62,7 +63,10 @@ public final class SdkSubAgentDemo {
                      .build()) {
 
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
-            SdkTurnConsole.ask(runtime, session, args.length > 0 ? String.join(" ", args) : DEFAULT_QUESTION);
+            String question = args.length > 0 ? String.join(" ", args) : DEFAULT_QUESTION;
+            System.out.println("> " + question);
+            Turn turn = runtime.start(session, question, Console::print);
+            System.out.printf("%n[%s]%n", turn.status());
         }
     }
 }

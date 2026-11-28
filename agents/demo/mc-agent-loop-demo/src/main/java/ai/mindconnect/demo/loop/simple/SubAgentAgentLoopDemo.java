@@ -5,15 +5,13 @@ import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Map;
 
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryAgentLoop;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -65,13 +63,11 @@ public final class SubAgentAgentLoopDemo {
     }
 
     private static Tool currentTime() {
-        ToolDefinition definition = new ToolDefinition("current_time", "The current local time in a time zone.",
-                Map.of("type", "object",
-                        "properties", Map.of("zone", Map.of("type", "string",
-                                "description", "IANA time zone, such as Europe/Paris")),
-                        "required", List.of("zone")));
-        return Tool.of(definition, arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
-                .format(DateTimeFormatter.RFC_1123_DATE_TIME));
+        return Tool.of("current_time", "The current local time in a time zone.",
+                Schema.object().prop("zone", Schema.string().description("IANA time zone, such as Europe/Paris"))
+                        .require("zone"),
+                arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
+                        .format(DateTimeFormatter.RFC_1123_DATE_TIME));
     }
 
     private static void print(TurnStreamEvent event) {

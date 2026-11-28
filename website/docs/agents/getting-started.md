@@ -5,6 +5,33 @@ sidebar_position: 1
 
 # Getting started
 
+## An agent in your own Java program
+
+The agent loop is a library. With `mc-agent-loop`, `mc-agent-loop-llm` and
+`mc-llm-providers` on the classpath, a program with one tool is this:
+
+```java
+Tool currentTime = Tool.of("current_time", "The current local time in a time zone.",
+        Schema.object().prop("zone", Schema.string().description("IANA time zone, such as Europe/Paris"))
+                .require("zone"),
+        arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone"))).toString());
+
+try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini"))) {   // key from OPENAI_API_KEY
+    AgentLoop loop = DefaultAgentLoop.of(model, "You are a helpful assistant.", ToolResolver.of(currentTime));
+    InMemoryTurnJournal conversation = new InMemoryTurnJournal();
+    System.out.println(loop.ask(conversation, "What time is it in Tokyo?"));
+    System.out.println(loop.ask(conversation, "And in Berlin?"));   // the same conversation
+}
+```
+
+`loop.ask` returns the answer; a turn that ends without one (it waits for a
+person, reaches the round cap, is cancelled) is thrown as a
+`TurnNotCompletedException` that carries the outcome. Streaming, approvals,
+skills and sub-agents are the next steps — see `agents/demo/mc-agent-loop-demo`
+and, for sessions, [embedding the runtime](./embedding.md).
+
+The rest of this page runs the Admin UI.
+
 ## Requirements
 
 - Java 21

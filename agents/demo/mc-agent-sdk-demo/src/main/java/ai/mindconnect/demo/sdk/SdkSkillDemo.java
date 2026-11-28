@@ -3,6 +3,7 @@ package ai.mindconnect.demo.sdk;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -64,7 +65,10 @@ public final class SdkSkillDemo {
                      .skill(RELEASE_NOTES)
                      .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
-            SdkTurnConsole.ask(runtime, session, args.length > 0 ? String.join(" ", args) : DEFAULT_TASK);
+            String question = args.length > 0 ? String.join(" ", args) : DEFAULT_TASK;
+            System.out.println("> " + question);
+            Turn turn = runtime.start(session, question, Console::print);
+            System.out.printf("%n[%s]%n", turn.status());
         }
     }
 }

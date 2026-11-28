@@ -9,6 +9,7 @@ import ai.mindconnect.llm.gateway.service.LlmPriceService;
 import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
 import ai.mindconnect.llm.gateway.service.RoutingLlmEmbeddingService;
 import ai.mindconnect.llm.gateway.service.RoutingLlmTranscriptionService;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ServiceLoader;
 
 /**
  * The gateway assembled for a library user, who names providers and the store of configs
@@ -75,6 +77,15 @@ public final class LlmRuntime implements AutoCloseable {
 
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * The runtime of a program with one model: {@code config} in memory, the gateway providers
+     * found on the classpath (with {@code mc-llm-providers}, ours). The same for any provider's
+     * config: {@code LlmRuntime.of(LlmConfig.openAi("gpt-5.4-mini"))}, {@code LlmRuntime.of(LlmConfig.claude(…))}.
+     */
+    public static LlmRuntime of(LlmConfig config) {
+        return builder().configRepository(InMemoryLlmConfigRepository.of(config)).build();
     }
 
     public LlmChatService chat() {
@@ -140,7 +151,8 @@ public final class LlmRuntime implements AutoCloseable {
         /**
          * Where the chat gateways come from, such as {@code LlmStandardProviders.create()};
          * the runtime closes each when it is closed. A later one wins for a provider an
-         * earlier one also serves.
+         * earlier one also serves. Without any, and without a {@link #chatGateway}, the runtime
+         * takes the providers registered for the {@link ServiceLoader} on the classpath.
          */
         public Builder gatewayProvider(LlmGatewayProvider... providers) {
             for (LlmGatewayProvider provider : providers) {
@@ -185,6 +197,9 @@ public final class LlmRuntime implements AutoCloseable {
         }
 
         public LlmRuntime build() {
+            if (gatewayProvider.isEmpty() && chatGateway.isEmpty()) {
+                ServiceLoader.load(LlmGatewayProvider.class).forEach(this::gatewayProvider);
+            }
             return new LlmRuntime(this);
         }
     }

@@ -49,4 +49,9 @@ public record TurnContext(
     public static TurnContext of(TurnJournal journal, TurnEventListener events) {
         return new TurnContext(UUID.randomUUID().toString(), "local", journal, events, List::of, List.of());
     }
+
+    /** As {@link #of(TurnJournal, TurnEventListener)}, for a program that reads the answer when the turn is over. */
+    public static TurnContext of(TurnJournal journal) {
+        return of(journal, event -> { });
+    }
 }

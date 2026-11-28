@@ -31,6 +31,12 @@
             <artifactId>mc-llm-runtime-api</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- LlmModel: one config with the runtime behind it. Our modules only (mc-plugin, mc-common). -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-gateway</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- LlmGateway and LlmConfig, for asking one provider without the routing gateway. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

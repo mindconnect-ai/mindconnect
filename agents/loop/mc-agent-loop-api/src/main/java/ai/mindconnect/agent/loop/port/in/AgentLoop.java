@@ -4,7 +4,9 @@ import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
+import ai.mindconnect.agent.loop.port.out.TurnJournal;
 
 /**
  * The agent loop: runs one turn — one unit of conversation, from the user's
@@ -52,6 +54,22 @@ public interface AgentLoop {
     /** As {@link #resume(TurnContext, List)}; with no answer for a turn that waited only for tools. */
     default TurnOutcome resume(TurnContext turn, InterruptionAnswer... answer) {
         return resume(turn, List.of(answer));
+    }
+
+    /**
+     * Asks {@code question} in {@code conversation} and returns the answer: a turn started
+     * and turned to its end, nobody watching. A further question in the same conversation
+     * continues it. A turn that ends without an answer — it waits for a person, reached the
+     * round cap, was cancelled — is not passed off as an empty answer: it is thrown as a
+     * {@link TurnNotCompletedException}, whose outcome says why and what to answer to
+     * {@link #resume} it.
+     */
+    default String ask(TurnJournal conversation, String question) {
+        TurnOutcome outcome = start(TurnContext.of(conversation), TurnMessage.user(question));
+        if (outcome.status() != TurnOutcome.Status.COMPLETED) {
+            throw new TurnNotCompletedException(outcome);
+        }
+        return outcome.text();
     }
 
     /**

@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.demo;
 
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -27,16 +28,14 @@ final class StateTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("demo_state", "Saves the player's state for this adventure: hitPoints, inventory (comma-separated), note "
+        return ToolDefinition.of("demo_state", "Saves the player's state for this adventure: hitPoints, inventory (comma-separated), note "
                 + "(one line: where the player is and what is going on) and status (RUNNING, WON or LOST). "
-                + "Call it after every turn that changed something.", Map.of(
-                "type", "object",
-                "properties", Map.of(
-                        "hitPoints", Map.of("type", "integer", "description", "Current hit points"),
-                        "inventory", Map.of("type", "string", "description", "Everything the player carries, comma-separated"),
-                        "note", Map.of("type", "string", "description", "Where the player is and what is going on, one line"),
-                        "status", Map.of("type", "string", "enum", List.of("RUNNING", "WON", "LOST"))),
-                "required", List.of("hitPoints", "status")));
+                + "Call it after every turn that changed something.", Schema.object()
+                .prop("hitPoints", Schema.integer().description("Current hit points"))
+                .prop("inventory", Schema.string().description("Everything the player carries, comma-separated"))
+                .prop("note", Schema.string().description("Where the player is and what is going on, one line"))
+                .prop("status", Schema.enumOf("RUNNING", "WON", "LOST"))
+                .require("hitPoints", "status"));
     }
 
     @Override

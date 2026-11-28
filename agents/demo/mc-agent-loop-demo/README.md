@@ -10,30 +10,60 @@ Every dependency in `pom.xml` is one this user has to take; the demo shows the s
 ## What it shows
 
 [`SimpleAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/SimpleAgentLoopDemo.java) asks two
-questions in one conversation. The model calls a Java function, `current_time`, the loop runs it
-and asks the model again until there is an answer:
+questions in one conversation, the short way: the model in one statement, a tool whose arguments are a
+`Schema`, and `loop.ask(conversation, question)`, which returns the answer. The model calls the Java
+function `current_time`, the loop runs it and asks the model again until there is an answer:
+
+```java
+Tool currentTime = Tool.of("current_time", "The current local time in a time zone.",
+        Schema.object().prop("zone", Schema.string().description("IANA time zone, such as Europe/Paris"))
+                .require("zone"),
+        arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
+                .format(DateTimeFormatter.RFC_1123_DATE_TIME));
+
+try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))) {
+    AgentLoop loop = DefaultAgentLoop.of(model,
+            "You are a helpful assistant. Use the tools for anything you cannot know.",
+            ToolResolver.of(currentTime));
+    InMemoryTurnJournal conversation = new InMemoryTurnJournal();
+
+    System.out.println(loop.ask(conversation, "What time is it in Tokyo and in New York?"));
+    System.out.println(loop.ask(conversation, "And in Berlin?"));
+}
+```
+
+```
+It’s **03:15 AM on Sun, Nov 29, 2026 in Tokyo** and **01:15 PM on Sat, Nov 28, 2026 in New York**.
+In **Berlin**, it’s **7:15 PM on Sat, Nov 28, 2026**.
+```
+
+- `LlmModel.of(config)` is the model of a program with one config, any provider's; the providers come
+  from the classpath (`mc-llm-providers`), and closing the model ends them. `LlmConfig.openAi("gpt-5.4-mini")`
+  takes the key from `OPENAI_API_KEY`; the demo hands it the one `OpenAiKey` finds in the environment or `mc.env`.
+- A call whose arguments do not fit the `Schema` fails with what is wrong before the function runs.
+- `loop.ask` throws a `TurnNotCompletedException` for a turn that ends without an answer — it waits for a
+  person, reached the round cap, was cancelled; its outcome says which, and what to answer to resume it.
+
+[`StreamingAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/StreamingAgentLoopDemo.java) is the
+same conversation the long way: the LLM runtime assembled by hand, and each turn started with a
+`TurnContext` whose listener prints the answer as it streams and every tool call as it happens:
 
 ```
 > What time is it in Tokyo and in New York?
   calls current_time {zone=Asia/Tokyo}
   calls current_time {zone=America/New_York}
-  current_time -> Fri, 27 Nov 2026 05:46:31 +0900
-  current_time -> Thu, 26 Nov 2026 15:46:31 -0500
-Tokyo: Fri, 27 Nov 2026, 05:46:31
-New York: Thu, 26 Nov 2026, 15:46:31
-[COMPLETED after 2 round(s), 282 tokens in, 94 out]
-
-> And in Berlin?
-  calls current_time {zone=Europe/Berlin}
-  current_time -> Thu, 26 Nov 2026 21:46:33 +0100
-Berlin: Thu, 26 Nov 2026, 21:46:33
-[COMPLETED after 2 round(s), 539 tokens in, 42 out]
+  current_time -> Sun, 29 Nov 2026 03:15:39 +0900
+  current_time -> Sat, 28 Nov 2026 13:15:39 -0500
+Tokyo: **Sun, 29 Nov 2026 03:15:39 +0900**
+New York: **Sat, 28 Nov 2026 13:15:39 -0500**
+[COMPLETED after 2 round(s), 282 tokens in, 102 out]
 ```
 
-Run it (a paid call to OpenAI; the key comes from `OPENAI_API_KEY` or the repository's `mc.env`):
+Run them (a paid call to OpenAI; the key comes from `OPENAI_API_KEY` or the repository's `mc.env`):
 
 ```bash
 mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.SimpleAgentLoopDemo
+mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.StreamingAgentLoopDemo
 ```
 
 [`ImageQuestionDemo`](src/main/java/ai/mindconnect/demo/loop/simple/ImageQuestionDemo.java) asks

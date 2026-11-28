@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.runtime.api.domain.Turn;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -15,7 +17,6 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.sdk.AgentRuntime;
@@ -65,14 +66,20 @@ public final class SdkApprovalDemo {
                      .build()) {
 
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
-            SdkTurnConsole.ask(runtime, session, args.length > 0 ? String.join(" ", args) : DEFAULT_TASK,
-                    request -> answerAt(console, request));
+            String task = args.length > 0 ? String.join(" ", args) : DEFAULT_TASK;
+            System.out.println("> " + task);
+            Turn turn = runtime.start(session, task, Console::print);
+            while (turn.waitsForAnswer()) {
+                turn = runtime.resume(turn, Console::print,
+                        turn.interruption().stream().map(waiting -> answerAt(console, waiting)).toList());
+            }
+            System.out.printf("%n[%s]%n", turn.status());
         }
     }
 
     /** y: this once, a: for the rest of the session, anything else: no, with the line as the reason. */
-    private static InterruptionAnswer answerAt(BufferedReader console, TurnInterruptionEvent.ApprovalRequested request) {
-        System.out.print("  allow " + request.toolName() + " " + request.arguments() + "? [y/a/n] ");
+    private static InterruptionAnswer answerAt(BufferedReader console, Interruption request) {
+        System.out.print("  allow " + request.call().toolName() + " " + request.call().arguments() + "? [y/a/n] ");
         String line;
         try {
             line = console.readLine();
@@ -82,9 +89,9 @@ public final class SdkApprovalDemo {
         String answer = line == null ? "y" : line.strip();
         System.out.println(line == null ? "(no input: y)" : "");
         return switch (answer) {
-            case "y" -> InterruptionAnswer.approve(request.requestId());
-            case "a" -> InterruptionAnswer.approveAlways(request.requestId());
-            default -> InterruptionAnswer.reject(request.requestId(), answer.isEmpty() ? "no" : answer);
+            case "y" -> InterruptionAnswer.approve(request.id());
+            case "a" -> InterruptionAnswer.approveAlways(request.id());
+            default -> InterruptionAnswer.reject(request.id(), answer.isEmpty() ? "no" : answer);
         };
     }
 }

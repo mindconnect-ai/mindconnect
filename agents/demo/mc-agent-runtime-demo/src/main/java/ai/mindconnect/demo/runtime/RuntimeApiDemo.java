@@ -6,8 +6,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -48,12 +48,10 @@ public final class RuntimeApiDemo {
     }
 
     private static Tool currentTime() {
-        ToolDefinition definition = new ToolDefinition("current_time", "The current local time in a time zone.",
-                Map.of("type", "object",
-                        "properties", Map.of("zone", Map.of("type", "string",
-                                "description", "IANA time zone, such as Europe/Paris")),
-                        "required", List.of("zone")));
-        return Tool.of(definition, arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
-                .format(DateTimeFormatter.RFC_1123_DATE_TIME));
+        return Tool.of("current_time", "The current local time in a time zone.",
+                Schema.object().prop("zone", Schema.string().description("IANA time zone, such as Europe/Paris"))
+                        .require("zone"),
+                arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
+                        .format(DateTimeFormatter.RFC_1123_DATE_TIME));
     }
 }

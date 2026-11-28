@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.loop.domain;
 
+import ai.mindconnect.schema.Schema;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -13,5 +15,14 @@ public record ToolDefinition(String name, String description, Map<String, Object
 
     public ToolDefinition {
         parametersSchema = Collections.unmodifiableMap(new LinkedHashMap<>(parametersSchema));
+    }
+
+    /**
+     * A definition whose arguments are stated as a {@link Schema} — {@code Schema.object().prop("zone",
+     * Schema.string()).require("zone")} — instead of the JSON schema written out as maps. What is kept
+     * is the same map either way, so stored and sent definitions do not change.
+     */
+    public static ToolDefinition of(String name, String description, Schema parameter) {
+        return new ToolDefinition(name, description, parameter.toMap());
     }
 }

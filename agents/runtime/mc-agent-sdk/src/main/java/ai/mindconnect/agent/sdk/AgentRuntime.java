@@ -14,6 +14,7 @@ import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
 import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
+import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
@@ -72,6 +73,33 @@ public final class AgentRuntime implements AutoCloseable {
             turnService().resume(turn.id(), answer);
             return turn.id();
         });
+    }
+
+    /** As {@link #start(Session, String, TurnEventListener)}, for a program that reads the answer when the turn is over. */
+    public Turn start(Session session, String message) {
+        return start(session, message, event -> { });
+    }
+
+    /** As {@link #resume(Turn, TurnEventListener, List)}, nobody watching. */
+    public Turn resume(Turn turn, InterruptionAnswer... answer) {
+        return resume(turn, event -> { }, List.of(answer));
+    }
+
+    /**
+     * Says {@code message} in the session and returns the answer; a further message in the same
+     * session continues the conversation. A turn that ends without an answer — it stops to ask,
+     * reaches the round cap, is cancelled or fails — is not passed off as an empty answer: it is
+     * thrown as an {@link IllegalStateException} that says why. A program whose turns may ask
+     * uses {@link #start(Session, String)} and {@link #resume(Turn, InterruptionAnswer...)}.
+     */
+    public String ask(Session session, String message) {
+        Turn turn = start(session, message);
+        if (turn.status() != TurnStatus.COMPLETED) {
+            throw new IllegalStateException("The turn ended without an answer: " + turn.status()
+                    + (turn.waitsForAnswer() ? ", it asks " + turn.interruption() : "")
+                    + (turn.error() == null ? "" : ", " + turn.error()));
+        }
+        return turn.outcome().text();
     }
 
     /**

@@ -172,6 +172,45 @@ class AgentRuntimeTest {
 
     @Test
     @Timeout(20)
+    void asking_returns_the_answer_and_a_second_question_continues_the_session() {
+        script.add(TurnMessage.assistant("Paris."));
+        script.add(TurnMessage.assistant("Lyon."));
+
+        try (AgentRuntime runtime = AgentRuntime.builder().model(model).without(SessionTitlePlugin.class).build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+
+            assertThat(runtime.ask(session, "Capital of France?")).isEqualTo("Paris.");
+            assertThat(runtime.ask(session, "And the second city?")).isEqualTo("Lyon.");
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void asking_a_turn_that_stops_to_ask_throws_and_start_and_resume_need_no_listener() {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.assistant("It is sunny."));
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c2", "get_weather", Map.of()))));
+
+        try (AgentRuntime runtime = AgentRuntime.builder()
+                .model(model)
+                .toolResolver(ToolResolver.of(weather()))
+                .permissionRule(PermissionRule.ask("get_weather"))
+                .without(SessionTitlePlugin.class)
+                .build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+
+            Turn waiting = runtime.start(session, "Weather?");
+            Turn turn = runtime.resume(waiting, InterruptionAnswer.approve(waiting.interruption().get(0).id()));
+            assertThat(turn.outcome().text()).isEqualTo("It is sunny.");
+
+            Session other = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            assertThatThrownBy(() -> runtime.ask(other, "Weather again?"))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("INTERRUPTED");
+        }
+    }
+
+    @Test
+    @Timeout(20)
     void a_sub_agent_uses_the_tools_its_definition_names_out_of_the_tools_the_program_hands_over() {
         script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
                 Map.of("name", "researcher", "message", "Weather?")))));
