@@ -2,8 +2,8 @@ package ai.mindconnect.vectorstore.tools;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;

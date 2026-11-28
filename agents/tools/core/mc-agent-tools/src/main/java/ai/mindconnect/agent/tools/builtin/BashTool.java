@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.tools.builtin;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.FileRoots;
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.domain.FileRoots;
+import ai.mindconnect.agent.tool.port.out.Tool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

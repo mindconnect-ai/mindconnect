@@ -1,6 +1,6 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.time.Instant;
 import java.util.Map;

@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tool.FileRoots;
+import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.workspace.WorkspaceEntry;
 import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
 import org.apache.pdfbox.Loader;

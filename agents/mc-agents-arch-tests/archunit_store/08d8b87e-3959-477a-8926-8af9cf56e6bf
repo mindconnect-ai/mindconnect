@@ -44,11 +44,11 @@ ai.mindconnect.agent.registry.service.RegistryService$PackageContents has 2 cons
 ai.mindconnect.agent.security.UserRecorder has 2 constructors
 ai.mindconnect.agent.skill.adapter.pg.PgSkillRepository has 2 constructors
 ai.mindconnect.agent.starter.namespace.ScopeBindingFilter has 3 constructors
-ai.mindconnect.agent.tool.AgentTool has 2 constructors
-ai.mindconnect.agent.tool.ConnectionTest has 2 constructors
-ai.mindconnect.agent.tool.FileRoots has 2 constructors
-ai.mindconnect.agent.tool.SpiToolRegistry has 4 constructors
-ai.mindconnect.agent.tool.ToolCallScope has 4 constructors
+ai.mindconnect.agent.tool.domain.AgentTool has 2 constructors
+ai.mindconnect.agent.tool.domain.ConnectionTest has 2 constructors
+ai.mindconnect.agent.tool.domain.FileRoots has 2 constructors
+ai.mindconnect.agent.tool.service.SpiToolRegistry has 4 constructors
+ai.mindconnect.agent.tool.domain.ToolCallScope has 4 constructors
 ai.mindconnect.agent.tool.workspace.CommandRunner$CommandException has 2 constructors
 ai.mindconnect.agent.tools.builtin.BashTool has 3 constructors
 ai.mindconnect.agent.tools.builtin.CurrentDateTimeTool has 2 constructors
@@ -127,7 +127,7 @@ ai.mindconnect.mail.view.AllInboxesView$Factory has 2 constructors
 ai.mindconnect.mail.view.FolderView has 2 constructors
 ai.mindconnect.mail.view.FolderView$Factory has 2 constructors
 ai.mindconnect.mail.view.PgViewStore has 2 constructors
-ai.mindconnect.mcp.gateway.McpGatewayException has 2 constructors
+ai.mindconnect.mcp.gateway.domain.McpGatewayException has 2 constructors
 ai.mindconnect.mcp.gateway.adapter.pg.PgMcpDiscoveryStore has 2 constructors
 ai.mindconnect.mcp.gateway.adapter.pg.PgMcpServerRepository has 2 constructors
 ai.mindconnect.mcp.gateway.admin.ui.McpServerFormView has 2 constructors

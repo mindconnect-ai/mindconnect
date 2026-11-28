@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.step.CallerLimits;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.schema.Schema;

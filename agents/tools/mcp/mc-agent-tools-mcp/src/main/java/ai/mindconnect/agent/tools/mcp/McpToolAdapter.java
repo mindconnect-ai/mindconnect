@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.tools.mcp;
 
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.mcp.gateway.McpCaller;
-import ai.mindconnect.mcp.gateway.McpGateway;
-import ai.mindconnect.mcp.gateway.McpResult;
-import ai.mindconnect.mcp.gateway.McpServerId;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.mcp.gateway.domain.McpCaller;
+import ai.mindconnect.mcp.gateway.port.out.McpGateway;
+import ai.mindconnect.mcp.gateway.domain.McpResult;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

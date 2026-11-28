@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.workflow.execution.BaseStepInstance;
 import ai.mindconnect.workflow.execution.JsonMapper;
 
@@ -24,7 +24,7 @@ public class ToolCallStep extends BaseStepInstance<ToolCallData> {
         // A workflow from a project may only use what the agent that started it has.
         CallerLimits limits = getWorkflowContext() == null ? null
                 : getWorkflowContext().getAttribute(CallerLimits.class);
-        ai.mindconnect.agent.tool.AgentTool binding = limits == null ? null
+        ai.mindconnect.agent.tool.domain.AgentTool binding = limits == null ? null
                 : limits.checkTool(cfg.getName(), cfg.getTool().trim());
 
         Map<String, Object> arguments = parseArguments(cfg);

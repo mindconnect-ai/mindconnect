@@ -1,6 +1,6 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex;
 
 import java.util.List;

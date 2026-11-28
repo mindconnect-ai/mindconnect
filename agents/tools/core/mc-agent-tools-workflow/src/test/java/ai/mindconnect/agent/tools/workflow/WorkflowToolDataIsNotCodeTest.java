@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.tools.workflow;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.MapToolEnvironment;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.service.MapToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.step.ToolCallData;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvokers;

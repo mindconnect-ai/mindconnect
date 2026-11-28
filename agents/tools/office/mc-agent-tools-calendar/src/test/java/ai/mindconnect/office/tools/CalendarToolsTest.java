@@ -1,10 +1,10 @@
 package ai.mindconnect.office.tools;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.Connections;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.calendar.CalendarAccounts;
 import ai.mindconnect.calendar.CalendarEvent;
 import ai.mindconnect.calendar.CalendarProvider;

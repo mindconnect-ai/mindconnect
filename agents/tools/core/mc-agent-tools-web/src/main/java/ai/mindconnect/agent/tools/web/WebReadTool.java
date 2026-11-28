@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.web;
 
 import ai.mindconnect.agent.tools.document.DocumentParser;
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;

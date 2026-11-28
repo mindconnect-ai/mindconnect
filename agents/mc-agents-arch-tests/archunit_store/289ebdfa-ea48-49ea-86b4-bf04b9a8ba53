@@ -145,7 +145,7 @@ Method <ai.mindconnect.mail.view.PgViewStore.views(ai.mindconnect.jdbc.Sql)> cal
 Method <ai.mindconnect.mail.view.PgViewStore.views(ai.mindconnect.jdbc.Sql)> has parameter of type <ai.mindconnect.jdbc.Sql> in (PgViewStore.java:0)
 Method <ai.mindconnect.mail.view.PgViewStore.views(ai.mindconnect.jdbc.Sql)> has return type <ai.mindconnect.jdbc.DocumentTable> in (PgViewStore.java:0)
 Method <ai.mindconnect.vectorstore.tools.DefaultVectorStores$Host.runtimeSql()> has return type <ai.mindconnect.jdbc.Sql> in (DefaultVectorStores.java:0)
-Method <ai.mindconnect.vectorstore.tools.DefaultVectorStores.fromEnvironment(ai.mindconnect.agent.tool.ToolEnvironment)> references class object <ai.mindconnect.jdbc.Sql> in (DefaultVectorStores.java:127)
+Method <ai.mindconnect.vectorstore.tools.DefaultVectorStores.fromEnvironment(ai.mindconnect.agent.tool.port.out.ToolEnvironment)> references class object <ai.mindconnect.jdbc.Sql> in (DefaultVectorStores.java:127)
 Method <ai.mindconnect.vectorstore.tools.DefaultVectorStores.openIndex(ai.mindconnect.agent.scope.Namespace, ai.mindconnect.vectorstore.tools.IndexDefinition)> calls method <ai.mindconnect.jdbc.Sql.of(javax.sql.DataSource)> in (DefaultVectorStores.java:330)
 Method <ai.mindconnect.vectorstore.tools.DefaultVectorStores.purge(ai.mindconnect.agent.scope.Namespace)> calls method <ai.mindconnect.jdbc.Sql.of(javax.sql.DataSource)> in (DefaultVectorStores.java:203)
 Method <ai.mindconnect.vectorstore.tools.DefaultVectorStores.purge(ai.mindconnect.agent.scope.Namespace)> calls method <ai.mindconnect.jdbc.Sql.update(java.lang.String, [Ljava.lang.Object;)> in (DefaultVectorStores.java:203)

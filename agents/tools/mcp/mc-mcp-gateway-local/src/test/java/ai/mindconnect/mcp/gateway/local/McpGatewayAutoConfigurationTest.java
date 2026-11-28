@@ -1,16 +1,16 @@
 package ai.mindconnect.mcp.gateway.local;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mcp.gateway.McpCaller;
-import ai.mindconnect.mcp.gateway.McpGateway;
-import ai.mindconnect.mcp.gateway.McpProbeResult;
-import ai.mindconnect.mcp.gateway.McpRegistryAdmin;
-import ai.mindconnect.mcp.gateway.McpResult;
-import ai.mindconnect.mcp.gateway.McpServerId;
-import ai.mindconnect.mcp.gateway.McpServerInfo;
-import ai.mindconnect.mcp.gateway.McpServerRegistration;
-import ai.mindconnect.mcp.gateway.McpTarget;
-import ai.mindconnect.mcp.gateway.McpTool;
+import ai.mindconnect.mcp.gateway.domain.McpCaller;
+import ai.mindconnect.mcp.gateway.port.out.McpGateway;
+import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
+import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.domain.McpResult;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerInfo;
+import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
+import ai.mindconnect.mcp.gateway.domain.McpTarget;
+import ai.mindconnect.mcp.gateway.domain.McpTool;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -125,9 +125,9 @@ class McpGatewayAutoConfigurationTest {
         // It fetches from a third party; an installation that wants no
         // outbound call should not make one because a screen was opened.
         runner().run(context ->
-                assertThat(context).doesNotHaveBean(ai.mindconnect.mcp.gateway.McpCatalog.class));
+                assertThat(context).doesNotHaveBean(ai.mindconnect.mcp.gateway.port.out.McpCatalog.class));
         runner().withPropertyValues("mindconnect.mcp.catalog.enabled=true").run(context ->
-                assertThat(context).hasSingleBean(ai.mindconnect.mcp.gateway.McpCatalog.class));
+                assertThat(context).hasSingleBean(ai.mindconnect.mcp.gateway.port.out.McpCatalog.class));
     }
 
     @Test
@@ -159,10 +159,10 @@ class McpGatewayAutoConfigurationTest {
                 @Override
                 public McpDiscoveryStore discoveryStore(ai.mindconnect.agent.scope.ScopeSupplier scope) {
                     return new McpDiscoveryStore() {
-                        @Override public java.util.Optional<ai.mindconnect.mcp.gateway.McpDiscovery> find(
+                        @Override public java.util.Optional<ai.mindconnect.mcp.gateway.domain.McpDiscovery> find(
                                 McpServerId server) { return java.util.Optional.empty(); }
                         @Override public void save(McpServerId server,
-                                                   ai.mindconnect.mcp.gateway.McpDiscovery discovery) { }
+                                                   ai.mindconnect.mcp.gateway.domain.McpDiscovery discovery) { }
                         @Override public boolean delete(McpServerId server) { return false; }
                     };
                 }

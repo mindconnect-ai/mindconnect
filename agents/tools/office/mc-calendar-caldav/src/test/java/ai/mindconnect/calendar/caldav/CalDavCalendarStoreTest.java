@@ -1,6 +1,6 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.calendar.CalendarEvent;
 import ai.mindconnect.calendar.CalendarStoreException;
 import ai.mindconnect.calendar.EventDraft;

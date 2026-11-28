@@ -2,7 +2,7 @@ package ai.mindconnect.agent.tools.virtualenv;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.junit.jupiter.api.Test;
 

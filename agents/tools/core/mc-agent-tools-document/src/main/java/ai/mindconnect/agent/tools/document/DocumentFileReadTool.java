@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tool.FileRoots;
+import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

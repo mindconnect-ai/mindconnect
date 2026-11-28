@@ -119,7 +119,7 @@ The `start.sh` scripts read these from the git-ignored `mc.env`; as Spring
 properties they are `mindconnect.persistence` and `mindconnect.postgres.url` /
 `username` / `password` / `pool-size`. The Admin UI, the agent server and the
 standalone workflow admin app all honour the same switch. Behind it stand two
-Spring Boot starters in `agents/springstarter/` — `mc-agent-starter-file` and
+Spring Boot starters in `agents/platform/starter/` — `mc-agent-starter-file` and
 `mc-agent-starter-postgres`; an application has both on the classpath and the
 property decides which one configures the repositories.
 
@@ -161,7 +161,7 @@ The tables are named `mc_managed_agent`, `mc_session`, `mc_session_message` (wit
 index `mc_embedding` and `mc_embedding_field` when the database has pgvector. `mc_conversation`
 and `mc_message`, where sessions were kept before, are no longer written; the migrations read them. The small JDBC layer
 underneath — `Sql`, `Row`, `DocumentTable` — lives in `common/mc-jdbc`; the
-adapters are the `agents/adapter/postgres/*-pg` and
+adapters are the `*-pg` modules beside their core module (`agents/platform/`, `agents/management/`, `agents/session/`, `agents/tools/`) and
 `workflow/mc-workflow-persistence-pg` modules, the Spring wiring is
 `mc-agent-starter-postgres`.
 
@@ -223,7 +223,7 @@ Override with `MC_JDBC_TEST_URL`, `MC_JDBC_TEST_USER`, `MC_JDBC_TEST_PASSWORD`.
 ## Migrations
 
 What a new version needs changed in stored data is a **migration**: a Java
-class in `agents/core/mc-agent-migration` that implements `Migration` — an
+class in `agents/management/mc-agent-migration` that implements `Migration` — an
 id, the version of mindconnect it came with, and `migrate()`. The runner
 applies the migrations a namespace has not had yet, ordered by version, and
 logs each one with that namespace's data: the table `mc_migration` in Postgres,

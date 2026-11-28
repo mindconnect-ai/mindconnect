@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.usermemory;
 
-import ai.mindconnect.agent.tool.AgentTool;
+import ai.mindconnect.agent.tool.domain.AgentTool;
 
 import java.util.List;
 import java.util.Locale;

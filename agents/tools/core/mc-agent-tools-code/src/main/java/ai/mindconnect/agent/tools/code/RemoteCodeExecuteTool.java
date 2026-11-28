@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.code;
 
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.workspace.CommandRunner;
 
 import java.time.Duration;

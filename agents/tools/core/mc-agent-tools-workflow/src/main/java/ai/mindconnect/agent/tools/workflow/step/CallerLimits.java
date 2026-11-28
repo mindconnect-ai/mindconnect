@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
-import ai.mindconnect.agent.tool.AgentTool;
+import ai.mindconnect.agent.tool.domain.AgentTool;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;

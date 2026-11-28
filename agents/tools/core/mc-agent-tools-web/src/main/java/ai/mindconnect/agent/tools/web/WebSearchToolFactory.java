@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.tools.web;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
-import ai.mindconnect.agent.tool.ToolFactory;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import okhttp3.OkHttpClient;
 import org.slf4j.Logger;

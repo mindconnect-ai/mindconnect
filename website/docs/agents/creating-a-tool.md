@@ -53,7 +53,7 @@ service-loader file.
 ```java
 package com.example.tools.wordcount;
 
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 import java.util.Map;
 
 public final class WordCountTool implements Tool {
@@ -95,10 +95,10 @@ public final class WordCountTool implements Tool {
 ```java
 package com.example.tools.wordcount;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolFactory;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 
 public final class WordCountToolFactory implements ToolFactory {
 
@@ -116,7 +116,7 @@ public final class WordCountToolFactory implements ToolFactory {
 Create a file at:
 
 ```
-src/main/resources/META-INF/services/ai.mindconnect.agent.tool.ToolFactory
+src/main/resources/META-INF/services/ai.mindconnect.agent.tool.port.out.ToolFactory
 ```
 
 containing the fully-qualified factory class name (one per line):
@@ -396,7 +396,7 @@ public interface MultiToolProvider {
 The lifecycle mirrors `ToolFactory` (no-arg constructor → `bind` →
 `isAvailable` → `create` per resolution), and registration is the same
 ServiceLoader mechanism with
-`META-INF/services/ai.mindconnect.agent.tool.MultiToolProvider`.
+`META-INF/services/ai.mindconnect.agent.tool.port.out.MultiToolProvider`.
 
 **`bind` runs off the startup path, after the host is up.** A provider may have to reach outside the
 process — spawn a container, ask a remote catalog — and that is no reason for
@@ -439,7 +439,7 @@ missing) makes the entire bundle disappear.
 2. Implement `ToolFactory` — return your tool from `create(...)`; pull
    dependencies in `bind(...)`. (Several tools from one source? Implement
    `MultiToolProvider` instead.)
-3. Add `META-INF/services/ai.mindconnect.agent.tool.ToolFactory` (or
+3. Add `META-INF/services/ai.mindconnect.agent.tool.port.out.ToolFactory` (or
    `…tool.MultiToolProvider`) with the class name.
 4. Needs something only the user can supply? Declare it — a value with
    [`userVariables()`](#asking-the-user-for-something-uservariables), a whole

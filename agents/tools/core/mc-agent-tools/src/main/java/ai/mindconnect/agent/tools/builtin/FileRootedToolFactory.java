@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
-import ai.mindconnect.agent.tool.ToolEnvironment;
-import ai.mindconnect.agent.tool.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.workspace.WorkspaceProvider;
 
 import java.util.Optional;

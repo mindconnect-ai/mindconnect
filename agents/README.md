@@ -72,7 +72,7 @@ ones it wants.
 |--------|---------|
 | `mc-vector-store-tools` | The `knowledge` tool group (`vector_upsert`, `vector_search`, …) over the stores in `vectorstore/` |
 
-### `responses-api/` — the protocol a client talks to an agent with
+### `platform/responses-api/` — the protocol a client talks to an agent with
 
 | Module | Purpose |
 |--------|---------|
@@ -154,7 +154,7 @@ MC_POSTGRES_PASSWORD=…
 
 Embedding without Spring: `AgentRuntimeBuilder.usePostgres(dataSource, dataDir)`.
 
-### `springstarter/` — Spring Boot starters
+### `platform/starter/` — Spring Boot starters
 
 | Module | Purpose |
 |--------|---------|
@@ -182,13 +182,13 @@ embed, `core/` the installation around the runtime (plain Java; Postgres adapter
 | `ui/mc-agent-chat-ui-rest` | The chat screens |
 | `ui/mc-agent-registry-admin-ui-rest` | The `/registry` screen |
 | `ui/mc-mcp-gateway-admin-ui-rest` | The `/mcp-gateway` screen |
-| `core/mc-agent-security` | Login and API-token security shared by both apps |
-| `core/mc-user-core` / `mc-user` | The users of an installation and their API tokens: domain, ports and services / file and in-memory adapters |
-| `core/mc-namespace-core` / `mc-namespace` | The namespaces of an installation and who belongs to them / file and in-memory adapters |
-| `core/mc-credentials` | Credential storage for tools and providers |
-| `core/mc-agent-registry-core` / `mc-agent-registry` | Import LLM configs, agents, workflows and whole packages from a registry — a GitHub project with an index |
-| `core/mc-agent-registry-workflow` | The registry's workflow installer, a module of its own so the registry does not drag in the workflow engine |
-| `core/mc-extension-core` / `mc-extension` | What an extension is — manifest, API routes, menu contributions, content per namespace — and its adapters |
+| `platform/mc-agent-security` | Login and API-token security shared by both apps |
+| `platform/mc-user-core` / `mc-user` | The users of an installation and their API tokens: domain, ports and services / file and in-memory adapters |
+| `platform/mc-namespace-core` / `mc-namespace` | The namespaces of an installation and who belongs to them / file and in-memory adapters |
+| `platform/mc-credentials` | Credential storage for tools and providers |
+| `platform/mc-agent-registry-core` / `mc-agent-registry` | Import LLM configs, agents, workflows and whole packages from a registry — a GitHub project with an index |
+| `platform/mc-agent-registry-workflow` | The registry's workflow installer, a module of its own so the registry does not drag in the workflow engine |
+| `platform/mc-extension-core` / `mc-extension` | What an extension is — manifest, API routes, menu contributions, content per namespace — and its adapters |
 
 ### `client/`
 
@@ -254,10 +254,10 @@ yet.
 mvn -f agents/pom.xml clean install -DskipTests
 
 # Start the agent server
-mvn -f agents/server/app/mc-agent-api-app/pom.xml spring-boot:run
+mvn -f agents/platform/app/mc-agent-api-app/pom.xml spring-boot:run
 
 # Start the CLI (connects to a running agent server)
-mvn -f agents/client/mc-agent-cli/pom.xml spring-boot:run
+mvn -f agents/platform/cli/mc-agent-cli/pom.xml spring-boot:run
 ```
 
 More diagrams live in [`doc/`](doc/).

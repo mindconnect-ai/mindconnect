@@ -2,10 +2,10 @@ package ai.mindconnect.extension.demo;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.api.AgentManagement;
-import ai.mindconnect.agent.management.api.SessionAgent;
-import ai.mindconnect.agent.management.api.SessionDirectories;
-import ai.mindconnect.agent.management.api.SessionManagement;
+import ai.mindconnect.agent.management.api.port.in.AgentManagement;
+import ai.mindconnect.agent.management.api.domain.SessionAgent;
+import ai.mindconnect.agent.management.api.domain.SessionDirectories;
+import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;

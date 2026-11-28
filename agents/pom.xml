@@ -32,9 +32,9 @@
         <module>../common/mc-plugin</module>
         <module>../taskqueue/mc-task-queue</module>
         <module>../taskqueue/mc-task-queue-jdbc</module>
-        <module>core/mc-agent-domain</module>
-        <module>core/mc-agent-scope</module>
-        <module>core/mc-agent-jackson</module>
+        <module>shared/mc-agent-domain</module>
+        <module>shared/mc-agent-scope</module>
+        <module>shared/mc-agent-jackson</module>
         <module>vectorstore/mc-vector-store</module>
         <module>vectorstore/mc-vector-store-pgvector</module>
         <module>tools/vector/mc-vector-store-tools</module>
@@ -42,56 +42,56 @@
         <module>../filestore/mc-file-store</module>
         <module>../filestore/mc-file-store-file</module>
 
-        <module>responses-api/mc-agent-protocol</module>
-        <module>responses-api/mc-agent-protocol-openai</module>
-        <module>responses-api/mc-agent-protocol-runtime</module>
+        <module>platform/responses-api/mc-agent-protocol</module>
+        <module>platform/responses-api/mc-agent-protocol-openai</module>
+        <module>platform/responses-api/mc-agent-protocol-runtime</module>
         <module>../filestore/mc-file-store-pg</module>
-        <module>server/core/mc-user-core</module>
-        <module>server/core/mc-user</module>
-        <module>adapter/postgres/mc-user-pg</module>
-        <module>adapter/postgres/mc-credentials-pg</module>
-        <module>server/core/mc-namespace-core</module>
-        <module>server/core/mc-namespace</module>
-        <module>adapter/postgres/mc-namespace-pg</module>
-        <module>server/core/mc-extension-core</module>
-        <module>adapter/postgres/mc-extension-pg</module>
-        <module>server/core/mc-extension</module>
-        <module>springstarter/mc-agent-starter-file</module>
-        <module>springstarter/mc-agent-starter-postgres</module>
-        <module>springstarter/mc-agent-starter-namespace</module>
-        <module>springstarter/mc-agent-starter-runtime-engine</module>
-        <module>springstarter/mc-agent-starter-registry</module>
-        <module>springstarter/mc-agent-starter-extension</module>
-        <module>springstarter/mc-agent-starter-workflow</module>
-        <module>server/core/mc-credentials</module>
-        <module>core/mc-agent-tool-spi</module>
-        <module>core/mc-agent-tool-file</module>
+        <module>platform/mc-user-core</module>
+        <module>platform/mc-user</module>
+        <module>platform/mc-user-pg</module>
+        <module>platform/mc-credentials-pg</module>
+        <module>platform/mc-namespace-core</module>
+        <module>platform/mc-namespace</module>
+        <module>platform/mc-namespace-pg</module>
+        <module>platform/mc-extension-core</module>
+        <module>platform/mc-extension-pg</module>
+        <module>platform/mc-extension</module>
+        <module>platform/starter/mc-agent-starter-file</module>
+        <module>platform/starter/mc-agent-starter-postgres</module>
+        <module>platform/starter/mc-agent-starter-namespace</module>
+        <module>platform/starter/mc-agent-starter-runtime-engine</module>
+        <module>platform/starter/mc-agent-starter-registry</module>
+        <module>platform/starter/mc-agent-starter-extension</module>
+        <module>platform/starter/mc-agent-starter-workflow</module>
+        <module>platform/mc-credentials</module>
+        <module>tools/core/mc-agent-tool-spi</module>
+        <module>management/mc-agent-tool-file</module>
 
         <!-- The runtime on the plugin kernel: the loop, the API, what sits on it. -->
-        <module>core/mc-agent-loop-api</module>
-        <module>core/mc-agent-loop</module>
-        <module>core/mc-agent-loop-llm</module>
-        <module>core/mc-agent-loop-tools</module>
-        <module>core/mc-agent-runtime-tools</module>
-        <module>core/mc-agent-runtime-files</module>
-        <module>core/mc-agent-runtime-api</module>
-        <module>core/mc-agent-runtime</module>
-        <module>core/mc-agent-runtime-capabilities</module>
-        <module>core/mc-agent-runtime-adapters</module>
-        <module>core/mc-agent-runtime-pebble</module>
-        <module>core/mc-agent-migration</module>
-        <module>core/mc-agent-runtime-taskengine</module>
-        <module>core/mc-agent-trace</module>
-        <module>adapter/postgres/mc-agent-trace-pg</module>
-        <module>core/mc-agent-skill</module>
+        <module>loop/mc-agent-loop-api</module>
+        <module>loop/mc-agent-loop</module>
+        <module>loop/mc-agent-loop-llm</module>
+        <module>loop/mc-agent-loop-tools</module>
+        <module>session/mc-agent-runtime-tools</module>
+        <module>session/mc-agent-runtime-files</module>
+        <module>session/mc-agent-runtime-api</module>
+        <module>session/mc-agent-runtime</module>
+        <module>session/mc-agent-runtime-capabilities</module>
+        <module>session/mc-agent-runtime-adapters</module>
+        <module>session/mc-agent-runtime-pebble</module>
+        <module>management/mc-agent-migration</module>
+        <module>session/mc-agent-runtime-taskengine</module>
+        <module>management/mc-agent-trace</module>
+        <module>management/mc-agent-trace-pg</module>
+        <module>management/mc-agent-skill</module>
         <module>tools/core/mc-agent-tools-todo</module>
-        <module>adapter/postgres/mc-agent-tools-todo-pg</module>
+        <module>tools/core/mc-agent-tools-todo-pg</module>
         <module>tools/core/mc-agent-tools-usermemory</module>
-        <module>adapter/postgres/mc-agent-tools-usermemory-pg</module>
-        <module>core/mc-agent-management-api</module>
-        <module>core/mc-agent-management</module>
-        <module>core/mc-agent-management-file</module>
-        <module>core/mc-agent-management-pg</module>
+        <module>tools/core/mc-agent-tools-usermemory-pg</module>
+        <module>management/mc-agent-management-api</module>
+        <module>management/mc-agent-management</module>
+        <module>management/mc-agent-management-file</module>
+        <module>management/mc-agent-management-pg</module>
         <module>demo/mc-agent-simple-demo</module>
         <module>demo/mc-extension-demo</module>
         <module>demo/mc-agent-loop-demo</module>
@@ -100,13 +100,13 @@
         <module>demo/mc-agent-sdk-demo</module>
         <module>demo/mc-harness-demo</module>
         <module>demo/mc-harness-extension-demo</module>
-        <module>core/mc-agent-runtime-llm</module>
-        <module>core/mc-agent-runtime-jtokkit</module>
-        <module>adapter/postgres/mc-agent-runtime-engine-pg</module>
-        <module>adapter/postgres/mc-agent-migration-pg</module>
-        <module>client/mc-agent-sdk</module>
-        <module>client/mc-agent-cli-local</module>
-        <module>client/mc-agent-cli</module>
+        <module>session/mc-agent-runtime-llm</module>
+        <module>session/mc-agent-runtime-jtokkit</module>
+        <module>session/mc-agent-runtime-engine-pg</module>
+        <module>management/mc-agent-migration-pg</module>
+        <module>session/mc-agent-sdk</module>
+        <module>platform/cli/mc-agent-cli-local</module>
+        <module>platform/cli/mc-agent-cli</module>
 
         <module>tools/core/mc-agent-tools</module>
         <module>tools/core/mc-agent-tools-code</module>
@@ -125,24 +125,24 @@
         <module>tools/office/mc-agent-tools-calendar</module>
         <module>tools/core/mc-agent-tools-web-browser</module>
         <module>tools/core/mc-agent-tools-workflow</module>
-        <module>server/core/mc-agent-registry-core</module>
-        <module>adapter/postgres/mc-agent-registry-pg</module>
-        <module>server/core/mc-agent-registry</module>
-        <module>server/core/mc-agent-registry-workflow</module>
+        <module>platform/mc-agent-registry-core</module>
+        <module>platform/mc-agent-registry-pg</module>
+        <module>platform/mc-agent-registry</module>
+        <module>platform/mc-agent-registry-workflow</module>
         <module>tools/mcp/mc-mcp-proxy</module>
         <module>tools/mcp/mc-mcp-gateway-core</module>
         <module>tools/mcp/mc-mcp-gateway-local</module>
-        <module>adapter/postgres/mc-mcp-gateway-pg</module>
+        <module>tools/mcp/mc-mcp-gateway-pg</module>
         <module>tools/mcp/mc-agent-tools-mcp</module>
-        <module>server/ui/mc-mcp-gateway-admin-ui-rest</module>
-        <module>server/rest/mc-agent-api-rest</module>
-        <module>server/core/mc-agent-security</module>
-        <module>server/rest/mc-agent-api-responses-rest</module>
-        <module>server/app/mc-agent-api-app</module>
-        <module>server/ui/mc-agent-chat-ui-rest</module>
-        <module>server/ui/mc-agent-registry-admin-ui-rest</module>
-        <module>server/ui/mc-agent-admin-ui-rest</module>
-        <module>server/app/mc-agent-admin-ui-app</module>
+        <module>platform/ui/mc-mcp-gateway-admin-ui-rest</module>
+        <module>platform/rest/mc-agent-api-rest</module>
+        <module>platform/mc-agent-security</module>
+        <module>platform/rest/mc-agent-api-responses-rest</module>
+        <module>platform/app/mc-agent-api-app</module>
+        <module>platform/ui/mc-agent-chat-ui-rest</module>
+        <module>platform/ui/mc-agent-registry-admin-ui-rest</module>
+        <module>platform/ui/mc-agent-admin-ui-rest</module>
+        <module>platform/app/mc-agent-admin-ui-app</module>
         <module>mc-agents-arch-tests</module>
     </modules>
 

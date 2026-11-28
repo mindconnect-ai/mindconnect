@@ -1,6 +1,6 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

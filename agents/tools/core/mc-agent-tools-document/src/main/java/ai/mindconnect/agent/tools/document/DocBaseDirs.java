@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.ToolEnvironment;
-import ai.mindconnect.agent.tool.ToolFactory;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
 import ai.mindconnect.agent.tool.workspace.WorkspaceProvider;
 
@@ -20,16 +20,16 @@ final class DocBaseDirs {
      * directory as the base — else the tool's override, the default, the
      * home — and the session's additional directories beside it.
      */
-    static ai.mindconnect.agent.tool.FileRoots roots(ai.mindconnect.agent.tool.ToolCallScope scope,
+    static ai.mindconnect.agent.tool.domain.FileRoots roots(ai.mindconnect.agent.tool.domain.ToolCallScope scope,
                                                     AgentTool tool, String defaultBaseDir) {
         String fallback = resolve(tool, defaultBaseDir);
         return scope == null
-                ? ai.mindconnect.agent.tool.FileRoots.of(java.nio.file.Path.of(fallback))
+                ? ai.mindconnect.agent.tool.domain.FileRoots.of(java.nio.file.Path.of(fallback))
                 : scope.fileRoots(fallback);
     }
 
     /** The session's working directory first, then the tool's override, the default, the home. */
-    static String resolve(ai.mindconnect.agent.tool.ToolCallScope scope, AgentTool tool, String defaultBaseDir) {
+    static String resolve(ai.mindconnect.agent.tool.domain.ToolCallScope scope, AgentTool tool, String defaultBaseDir) {
         if (scope != null && scope.hasWorkingDir()) return scope.workingDir();
         return resolve(tool, defaultBaseDir);
     }
@@ -52,7 +52,7 @@ final class DocBaseDirs {
         }
 
         /** The provider's workspace when one is bound, the session's roots here otherwise. */
-        protected WorkspaceFiles files(AgentTool agentTool, ai.mindconnect.agent.tool.ToolCallScope scope) {
+        protected WorkspaceFiles files(AgentTool agentTool, ai.mindconnect.agent.tool.domain.ToolCallScope scope) {
             return WorkspaceProvider.localOrProvided(workspaces, scope, agentTool, roots(scope, agentTool, defaultBaseDir));
         }
 

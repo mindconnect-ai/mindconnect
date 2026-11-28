@@ -1,12 +1,12 @@
 package ai.mindconnect.mcp.gateway.local;
 
-import ai.mindconnect.mcp.gateway.McpDiscovery;
-import ai.mindconnect.mcp.gateway.McpGatewayException;
-import ai.mindconnect.mcp.gateway.McpProbeResult;
-import ai.mindconnect.mcp.gateway.McpRegistryAdmin;
-import ai.mindconnect.mcp.gateway.McpServerId;
-import ai.mindconnect.mcp.gateway.McpServerRegistration;
-import ai.mindconnect.mcp.gateway.McpTool;
+import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
+import ai.mindconnect.mcp.gateway.domain.McpGatewayException;
+import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
+import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
+import ai.mindconnect.mcp.gateway.domain.McpTool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

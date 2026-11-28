@@ -1,12 +1,12 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.ConnectionSpec;
-import ai.mindconnect.agent.tool.ConnectionTest;
-import ai.mindconnect.agent.tool.ConnectionTester;
-import ai.mindconnect.agent.tool.MultiToolProvider;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ConnectionTest;
+import ai.mindconnect.agent.tool.port.out.ConnectionTester;
+import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.calendar.UserCalendar;
 
 import java.util.List;

@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.workspace.CommandRunner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

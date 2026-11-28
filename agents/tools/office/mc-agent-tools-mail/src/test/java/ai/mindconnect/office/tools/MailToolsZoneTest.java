@@ -1,9 +1,9 @@
 package ai.mindconnect.office.tools;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.MapToolEnvironment;
-import ai.mindconnect.agent.tool.TimeZones;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.service.MapToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.mail.MailAccounts;
 import org.junit.jupiter.api.Test;
 

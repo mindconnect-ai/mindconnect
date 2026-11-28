@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.virtualenv;
 
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.util.Optional;
 

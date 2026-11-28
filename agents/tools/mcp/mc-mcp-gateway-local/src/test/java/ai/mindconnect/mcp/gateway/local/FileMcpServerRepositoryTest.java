@@ -3,9 +3,9 @@ package ai.mindconnect.mcp.gateway.local;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mcp.gateway.McpServerId;
-import ai.mindconnect.mcp.gateway.McpServerRegistration;
-import ai.mindconnect.mcp.gateway.McpTarget;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
+import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

@@ -38,7 +38,7 @@ public record ConnectedMailbox(String provider, String key, String label, boolea
     }
 
     /** The mailbox id a connection opens as — what a store stamps on every {@link Location}. */
-    public static String idOf(ai.mindconnect.agent.tool.ToolConnection connection) {
+    public static String idOf(ai.mindconnect.agent.tool.domain.ToolConnection connection) {
         return connection.provider() + "." + connection.key();
     }
 

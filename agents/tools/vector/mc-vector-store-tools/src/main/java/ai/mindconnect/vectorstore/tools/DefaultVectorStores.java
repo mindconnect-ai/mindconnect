@@ -2,7 +2,7 @@ package ai.mindconnect.vectorstore.tools;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;

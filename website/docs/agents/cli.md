@@ -12,7 +12,7 @@ need a separate server. It can also connect to a remote agent server.
 ## Run it
 
 ```bash
-mvn -f agents/client/mc-agent-cli/pom.xml spring-boot:run
+mvn -f agents/platform/cli/mc-agent-cli/pom.xml spring-boot:run
 ```
 
 On start it shows whether it's in **local** or **remote** mode, lets you pick
@@ -40,7 +40,7 @@ the environment and stores nothing encrypted.
 
 By default the CLI runs in **local mode** (embedded runtime). To talk to a
 running agent server instead, set the remote URL in
-`agents/client/mc-agent-cli/src/main/resources/application.yaml`:
+`agents/platform/cli/mc-agent-cli/src/main/resources/application.yaml`:
 
 ```yaml
 mindconnect:

@@ -3,7 +3,7 @@ package ai.mindconnect.agent.tools.workflow;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

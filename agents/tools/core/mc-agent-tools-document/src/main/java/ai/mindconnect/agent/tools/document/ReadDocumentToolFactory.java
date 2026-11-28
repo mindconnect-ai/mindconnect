@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 
 public final class ReadDocumentToolFactory extends DocBaseDirs.FileRooted {

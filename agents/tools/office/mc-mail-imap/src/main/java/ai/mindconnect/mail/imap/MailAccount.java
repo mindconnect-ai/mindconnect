@@ -1,7 +1,7 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.agent.tool.ConnectionSpec;
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.schema.Schema;
 
 import java.util.Locale;

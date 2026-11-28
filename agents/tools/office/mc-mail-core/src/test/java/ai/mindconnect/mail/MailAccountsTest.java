@@ -1,8 +1,8 @@
 package ai.mindconnect.mail;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.Connections;
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

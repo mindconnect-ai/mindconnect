@@ -89,7 +89,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     - `mc-agent-memory-strategies`: working-memory strategies (window, summarizing window, auto-compact)
     - `mc-llm-gateway-core` / `mc-llm-gateway`: LLM abstraction ports / provider adapters + routing
     - `mc-file-store-core` / `mc-file-store`: the runtime's uploads, id-addressed — the ports the
-      runtime core depends on / the filesystem backend (Postgres: `adapter/postgres/mc-file-store-pg`)
+      runtime core depends on / the filesystem backend (Postgres: `filestore/mc-file-store-pg`)
     - `mc-agent-tool-spi`: what a tool is — `Tool`, `ToolFactory`, `MultiToolProvider`, registry;
       `WorkspaceFiles` / `WorkspaceProvider`: where file tools read and write and where `bash` runs
   - `tools/core/` — the built-in tool providers, each a module against `mc-agent-tool-spi`
@@ -123,11 +123,11 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
       `CalendarProvider` is the seam, CalDAV the open kind (its own card, its
       Test button, a small iCalendar reader/writer), and the tools name an
       account `provider.key` or `all`
-  - `responses-api/` — the protocol a client talks to an agent with
+  - `platform/responses-api/` — the protocol a client talks to an agent with
     - `mc-agent-protocol` (+ `-openai`, `-mc-runtime`): protocol vocabulary and backend adapters
   - `tools/mcp/` — MCP servers as registered tools, split like the rest (ports in `-core`)
     - `mc-mcp-gateway-core` / `mc-mcp-gateway-local`: gateway ports and types / the in-process gateway
-      (registrations on disk, discovery cache, Docker catalog; Postgres: `adapter/postgres/mc-mcp-gateway-pg`)
+      (registrations on disk, discovery cache, Docker catalog; Postgres: `tools/mcp/mc-mcp-gateway-pg`)
     - `mc-mcp-proxy`: one server over stdio or streamable HTTP, on the MCP Java SDK
     - `mc-agent-tools-mcp`: the `MultiToolProvider` exposing registered servers' tools
   - `vectorstore/` — the knowledge layer: `mc-vector-store` (the `EmbeddingIndex` — one per
@@ -135,7 +135,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     `mc-vector-store-pgvector` (`PgEmbeddingIndex`, one `mc_embedding` table)
   - `adapter/` — alternative implementations of the core ports; `postgres/mc-*-pg`
     modules store domain objects as JSONB documents via `common/mc-jdbc`
-  - `springstarter/` — Spring Boot starters: `mc-agent-starter-runtime` builds the runtime
+  - `platform/starter/` — Spring Boot starters: `mc-agent-starter-runtime` builds the runtime
     from the features and exports its beans; `mc-agent-starter-file` (default) and
     `mc-agent-starter-postgres` supply the `Persistence` (`mindconnect.persistence` picks)
     plus users and tokens; `mc-agent-starter-namespace` the per-request scope;
@@ -165,7 +165,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
       a module of its own so the registry does not drag in the engine), `mc-extension-core` /
       `mc-extension` (what an extension is: manifest, API routes, menu contributions, content per
       namespace); and `mc-agent-security`, the login and API-token security both apps share
-  - `client/mc-agent-cli`: terminal REPL client
+  - `platform/cli/mc-agent-cli`: terminal REPL client
 
 ## Architecture notes
 
@@ -207,8 +207,8 @@ the thing to grep for.
   the module that owns the entity; `mc-agent-domain` admits a type only when two modules
   that do not depend on each other need it. Template: `ConversationId`.
 - **Core/adapter seam per module pair.** `mc-<x>-core` holds `domain`, `port` and the
-  application `service`; the sibling `mc-<x>` holds the adapters; Postgres adapters sit
-  under `adapter/postgres/mc-<x>-pg` and store domain objects as JSONB through `common/mc-jdbc`.
+  application `service`; the sibling `mc-<x>` holds the adapters; Postgres adapters (`mc-<x>-pg`) sit
+  beside them in the same layer directory and store domain objects as JSONB through `common/mc-jdbc`.
 - **Namespace at the adapter, not in the id.** Ids, domain objects, ports and services carry
   no namespace. A persistence adapter takes the `ScopeSupplier` in its constructor and asks
   it on every call for the namespace (`Scope` = namespace + optional `UserId` + host

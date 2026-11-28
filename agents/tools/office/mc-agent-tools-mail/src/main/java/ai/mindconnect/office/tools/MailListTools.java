@@ -1,7 +1,7 @@
 package ai.mindconnect.office.tools;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.mail.ConnectedMailbox;
 import ai.mindconnect.mail.Location;
 import ai.mindconnect.mail.MailAccounts;

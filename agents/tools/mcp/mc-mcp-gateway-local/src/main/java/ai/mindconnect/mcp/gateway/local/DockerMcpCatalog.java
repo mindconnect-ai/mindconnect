@@ -1,9 +1,9 @@
 package ai.mindconnect.mcp.gateway.local;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mcp.gateway.McpCatalog;
-import ai.mindconnect.mcp.gateway.McpCatalogEntry;
-import ai.mindconnect.mcp.gateway.McpTarget;
+import ai.mindconnect.mcp.gateway.port.out.McpCatalog;
+import ai.mindconnect.mcp.gateway.domain.McpCatalogEntry;
+import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import org.slf4j.Logger;

@@ -1,6 +1,6 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.mail.MailProvider;
 import ai.mindconnect.mail.MailStore;
 import ai.mindconnect.mail.MailStoreException;

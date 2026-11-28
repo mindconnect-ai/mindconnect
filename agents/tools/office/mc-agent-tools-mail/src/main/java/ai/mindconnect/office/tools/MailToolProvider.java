@@ -1,12 +1,12 @@
 package ai.mindconnect.office.tools;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Connections;
-import ai.mindconnect.agent.tool.MultiToolProvider;
-import ai.mindconnect.agent.tool.TimeZones;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.mail.MailAccounts;
 import ai.mindconnect.mail.index.MailIndex;
 import ai.mindconnect.mail.view.CurrentView;

@@ -1,8 +1,8 @@
 package ai.mindconnect.office.tools;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.TimeZones;
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.mail.MailMessage;
 import ai.mindconnect.mail.Outcome;
 import ai.mindconnect.mail.ConnectedMailbox;

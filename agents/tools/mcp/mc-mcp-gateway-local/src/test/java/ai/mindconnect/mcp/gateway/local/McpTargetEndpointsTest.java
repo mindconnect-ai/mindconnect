@@ -1,7 +1,7 @@
 package ai.mindconnect.mcp.gateway.local;
 
-import ai.mindconnect.mcp.gateway.McpGatewayException;
-import ai.mindconnect.mcp.gateway.McpTarget;
+import ai.mindconnect.mcp.gateway.domain.McpGatewayException;
+import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import ai.mindconnect.mcp.proxy.McpHttpEndpoint;
 import ai.mindconnect.mcp.proxy.McpStdioSpawn;
 import org.junit.jupiter.api.Test;

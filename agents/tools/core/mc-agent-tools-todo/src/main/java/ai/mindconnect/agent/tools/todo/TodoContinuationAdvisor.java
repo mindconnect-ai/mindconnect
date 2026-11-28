@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.todo;
 
-import ai.mindconnect.agent.tool.ToolAdvisor;
+import ai.mindconnect.agent.tool.port.out.ToolAdvisor;
 
 /**
  * Appends a soft progress hint to every successful tool result when the

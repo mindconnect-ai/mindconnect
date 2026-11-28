@@ -1,6 +1,6 @@
 package ai.mindconnect.calendar;
 
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 
 /**
  * One kind of calendar account: CalDAV here, Microsoft Graph and Google

@@ -102,6 +102,6 @@ any store takes only a file the caller may read.
 The CLI's remote mode authenticates with an API token:
 
 ```bash
-MC_REMOTE_TOKEN=mct_… mvn -f agents/client/mc-agent-cli/pom.xml spring-boot:run \
+MC_REMOTE_TOKEN=mct_… mvn -f agents/platform/cli/mc-agent-cli/pom.xml spring-boot:run \
   -Dspring-boot.run.arguments=--mindconnect.remote.url=https://app.example.com
 ```

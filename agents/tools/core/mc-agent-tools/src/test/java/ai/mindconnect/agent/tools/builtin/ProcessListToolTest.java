@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.builtin;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

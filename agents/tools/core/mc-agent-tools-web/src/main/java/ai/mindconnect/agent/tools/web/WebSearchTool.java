@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.web;
 
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tools.document.RelevantExcerpts;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.JsonNode;

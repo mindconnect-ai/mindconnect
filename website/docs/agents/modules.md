@@ -28,7 +28,7 @@ carry the implementations.
 | `mc-file-store` | The filesystem backend of the file store. |
 | `mc-agent-tool-spi` | What a tool *is*: `Tool`, `ToolFactory`, `MultiToolProvider`, `ToolRegistry`, `ToolEnvironment` + the ServiceLoader registry — see [creating a tool](./creating-a-tool.md). |
 
-## `responses-api/` — the protocol a client talks to an agent with
+## `platform/responses-api/` — the protocol a client talks to an agent with
 
 | Module | Purpose |
 |--------|---------|
@@ -83,7 +83,7 @@ See [vector store & file store](./vector-store.md).
 All of them build on `common/mc-jdbc`, a tiny JDBC helper (JSONB document
 tables, typed rows, transactions — no ORM). See [Persistence](./persistence.md#postgres).
 
-## `springstarter/` — Spring Boot starters
+## `platform/starter/` — Spring Boot starters
 
 | Module | Purpose |
 |--------|---------|
@@ -100,13 +100,13 @@ An app has both persistence starters on the classpath; the property picks.
 
 | Module | Purpose |
 |--------|---------|
-| `core/mc-agent-runtime` | What the runtime API does whatever runs the turns: sessions opened, changed and forked over the session store, their events handed to whoever listens, a turn accepted before it runs, and the parts one turn's agent loop is put together from. Runs no turn itself. |
-| `core/mc-agent-runtime-taskengine` | Runs turns: the runtime API's services on the task queue, with the agent loop turning inside each turn task. A turn is a task, each tool call a child task. Installed as `EnginePlugin`; its one foreign dependency is the task queue. |
-| `core/mc-agent-runtime-adapters` | What the runtime API's ports are answered with by default, each a plugin: sessions in a session repository and the message repository (`RepositorySessionStore`), a model through the LLM gateway (`LlmGatewayModelPlugin`), No engine. Prompts are rendered with Pebble only where a host names `mc-agent-runtime-pebble` (`PebblePromptRenderer`). |
-| `core/mc-agent-management` | The management API on stores — sessions on the session repository of `mc-agent-runtime-adapters`, agents on a repository of their own — as `ManagementPlugin`; `DirectoryPlugin` for where sessions work; what a session finds in the user's and the project's directories — `SkillSourcePlugin` for skills, `ProjectAgentPlugin` for agents; `AgentJson` for an agent as a file. |
-| `core/mc-agent-runtime-infrastructure` | What a runtime that serves an installation is assembled from, as plugins: the stores on files or in memory, the LLM gateway, the tool registry, the file and vector stores, the tokenizer. |
-| `client/mc-agent-sdk` | The runtime for a Java program: one dependency and one builder, `AgentRuntime.builder()`, that put the engine and the default capabilities together — see [Embedding](./embedding.md). |
-| `client/mc-agent-cli-local` | A coding harness on the command line that runs wholly on this machine, on the SDK alone: no server and no Spring. |
+| `session/mc-agent-runtime` | What the runtime API does whatever runs the turns: sessions opened, changed and forked over the session store, their events handed to whoever listens, a turn accepted before it runs, and the parts one turn's agent loop is put together from. Runs no turn itself. |
+| `session/mc-agent-runtime-taskengine` | Runs turns: the runtime API's services on the task queue, with the agent loop turning inside each turn task. A turn is a task, each tool call a child task. Installed as `EnginePlugin`; its one foreign dependency is the task queue. |
+| `session/mc-agent-runtime-adapters` | What the runtime API's ports are answered with by default, each a plugin: sessions in a session repository and the message repository (`RepositorySessionStore`), a model through the LLM gateway (`LlmGatewayModelPlugin`), No engine. Prompts are rendered with Pebble only where a host names `mc-agent-runtime-pebble` (`PebblePromptRenderer`). |
+| `management/mc-agent-management` | The management API on stores — sessions on the session repository of `mc-agent-runtime-adapters`, agents on a repository of their own — as `ManagementPlugin`; `DirectoryPlugin` for where sessions work; what a session finds in the user's and the project's directories — `SkillSourcePlugin` for skills, `ProjectAgentPlugin` for agents; `AgentJson` for an agent as a file. |
+| `session/mc-agent-runtime-infrastructure` | What a runtime that serves an installation is assembled from, as plugins: the stores on files or in memory, the LLM gateway, the tool registry, the file and vector stores, the tokenizer. |
+| `session/mc-agent-sdk` | The runtime for a Java program: one dependency and one builder, `AgentRuntime.builder()`, that put the engine and the default capabilities together — see [Embedding](./embedding.md). |
+| `platform/cli/mc-agent-cli-local` | A coding harness on the command line that runs wholly on this machine, on the SDK alone: no server and no Spring. |
 | `demo/mc-agent-simple-demo` | Runnable embedding examples: a minimal chat and agents delegating to agents, on a runtime built from the SDK's builder and the infrastructure plugins (`DemoRuntime`). |
 | `demo/mc-extension-demo` | The worked example of an [extension](./admin-ui/extensions.md): tools, a plugin, a page and seeds in one jar. |
 
@@ -126,13 +126,13 @@ Java, with their Postgres adapters under `adapter/`.
 | `ui/mc-agent-chat-ui-rest` | The chat screens, embedded by the admin UI |
 | `ui/mc-agent-registry-admin-ui-rest` | The *Registry* screen, embedded by the admin UI. |
 | `ui/mc-mcp-gateway-admin-ui-rest` | The *MCP Servers* screen, embedded by the admin UI. |
-| `core/mc-agent-security` | Login and API-token security shared by both applications. |
-| `core/mc-user-core` / `mc-user` | The users of an installation and their API tokens: domain, ports and services, with file and in-memory adapters. |
-| `core/mc-namespace-core` / `mc-namespace` | The namespaces of an installation and who belongs to them, with file and in-memory adapters. |
-| `core/mc-credentials` | User credentials store: OAuth2 tokens + API keys, encrypted at rest, with auto-refresh and a vendor OAuth handler SPI. |
-| `core/mc-agent-registry-core` / `mc-agent-registry` | Importing LLM configs, agents, workflows and packages from a registry: a GitHub project with an index. |
-| `core/mc-agent-registry-workflow` | The registry's workflow installer, a module of its own so the registry does not drag in the workflow engine. |
-| `core/mc-extension-core` / `mc-extension` | What an extension is: manifest, API routes, menu contributions, content per namespace, and its adapters. |
+| `platform/mc-agent-security` | Login and API-token security shared by both applications. |
+| `platform/mc-user-core` / `mc-user` | The users of an installation and their API tokens: domain, ports and services, with file and in-memory adapters. |
+| `platform/mc-namespace-core` / `mc-namespace` | The namespaces of an installation and who belongs to them, with file and in-memory adapters. |
+| `platform/mc-credentials` | User credentials store: OAuth2 tokens + API keys, encrypted at rest, with auto-refresh and a vendor OAuth handler SPI. |
+| `platform/mc-agent-registry-core` / `mc-agent-registry` | Importing LLM configs, agents, workflows and packages from a registry: a GitHub project with an index. |
+| `platform/mc-agent-registry-workflow` | The registry's workflow installer, a module of its own so the registry does not drag in the workflow engine. |
+| `platform/mc-extension-core` / `mc-extension` | What an extension is: manifest, API routes, menu contributions, content per namespace, and its adapters. |
 
 ## `client/`
 

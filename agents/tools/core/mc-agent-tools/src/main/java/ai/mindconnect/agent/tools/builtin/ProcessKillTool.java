@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.builtin;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.util.List;
 import java.util.Map;

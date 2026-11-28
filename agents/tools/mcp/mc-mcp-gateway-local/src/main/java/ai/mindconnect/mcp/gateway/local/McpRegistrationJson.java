@@ -1,8 +1,8 @@
 package ai.mindconnect.mcp.gateway.local;
 
-import ai.mindconnect.mcp.gateway.McpServerRegistration;
-import ai.mindconnect.mcp.gateway.McpServerId;
-import ai.mindconnect.mcp.gateway.McpTarget;
+import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;

@@ -1,11 +1,11 @@
 package ai.mindconnect.vectorstore.tools;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.FileRoots;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.domain.FileRoots;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

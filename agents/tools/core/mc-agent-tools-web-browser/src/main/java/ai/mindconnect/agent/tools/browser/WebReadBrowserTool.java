@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.browser;
 
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tools.document.HtmlLinkExtractor;
 import ai.mindconnect.agent.tools.document.HtmlToMarkdown;
 import ai.mindconnect.agent.tools.document.RelevantExcerpts;

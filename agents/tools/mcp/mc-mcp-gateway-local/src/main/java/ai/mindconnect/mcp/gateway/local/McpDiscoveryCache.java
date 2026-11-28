@@ -1,8 +1,8 @@
 package ai.mindconnect.mcp.gateway.local;
 
-import ai.mindconnect.mcp.gateway.McpDiscovery;
-import ai.mindconnect.mcp.gateway.McpServerId;
-import ai.mindconnect.mcp.gateway.McpTool;
+import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpTool;
 import ai.mindconnect.mcp.proxy.McpConnection;
 import ai.mindconnect.mcp.proxy.McpEndpoint;
 import ai.mindconnect.mcp.proxy.McpProxy;

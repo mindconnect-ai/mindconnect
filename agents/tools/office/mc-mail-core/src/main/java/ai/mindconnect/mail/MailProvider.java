@@ -1,6 +1,6 @@
 package ai.mindconnect.mail;
 
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 
 /**
  * One kind of mailbox: IMAP here, Microsoft Graph and Gmail elsewhere.
@@ -12,7 +12,7 @@ import ai.mindconnect.agent.tool.ToolConnection;
  * module rather than a branch in a switch.
  *
  * <p>A provider owns a connection's {@code provider} name: the same name its
- * {@link ai.mindconnect.agent.tool.ConnectionSpec} declares, which is what
+ * {@link ai.mindconnect.agent.tool.domain.ConnectionSpec} declares, which is what
  * puts the account card on a user's profile. Nothing here knows a credential:
  * the connection arrives resolved and with its token renewed.
  */

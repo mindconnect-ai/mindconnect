@@ -1,15 +1,15 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
-import ai.mindconnect.agent.tool.ToolFactory;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 
 import java.util.Random;
 
 /**
- * Registered in {@code META-INF/services/ai.mindconnect.agent.tool.ToolFactory}
+ * Registered in {@code META-INF/services/ai.mindconnect.agent.tool.port.out.ToolFactory}
  * and named in the manifest under {@code contributes.tools.providers} — the
  * classpath finds it, the manifest answers for it.
  */

@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.AgentToolId;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.domain.AgentToolId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

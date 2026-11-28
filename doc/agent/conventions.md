@@ -101,11 +101,11 @@ its cause.
 ## Architecture
 
 - **Hexagonal, per module pair.** A `-core` module holds domain and ports, the
-  sibling the adapters, Postgres adapters live under `adapter/postgres/mc-*-pg`.
+  sibling the adapters, Postgres adapters (`mc-*-pg`) sit beside their core module in the same layer directory.
   A service depends on ports, never on an adapter.
 - **No framework in the core.** `-core` modules and the engines (`mc-workflow`,
   `mc-task-queue`) import neither Spring nor Jackson databind nor JDBC. Spring
-  wiring lives in `springstarter/`, an `-app`, `-rest` or `-ui` module.
+  wiring lives in `platform/starter/`, an `-app`, `-rest` or `-ui` module.
 - **Controllers are thin**: routing, request mapping, rendering. A controller
   never injects another controller.
 - **A file format never depends on a class name.** Persisted JSON carries a

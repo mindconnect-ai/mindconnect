@@ -1,7 +1,7 @@
 package ai.mindconnect.mcp.gateway.local;
 
-import ai.mindconnect.mcp.gateway.McpDiscovery;
-import ai.mindconnect.mcp.gateway.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
 
 import java.util.Optional;
 

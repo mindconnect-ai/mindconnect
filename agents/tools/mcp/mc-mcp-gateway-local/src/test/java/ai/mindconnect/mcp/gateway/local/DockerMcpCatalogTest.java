@@ -54,7 +54,7 @@ class DockerMcpCatalogTest {
         var entry = entries.get(0);
         assertThat(entry.id()).isEqualTo("github-official");
         assertThat(entry.toolNames()).containsExactly("get_issue", "create_pull_request");
-        assertThat(((ai.mindconnect.mcp.gateway.McpTarget.Docker) entry.target()).env())
+        assertThat(((ai.mindconnect.mcp.gateway.domain.McpTarget.Docker) entry.target()).env())
                 .containsEntry("GITHUB_PERSONAL_ACCESS_TOKEN", "${GITHUB_PERSONAL_ACCESS_TOKEN}");
         assertThat(entry.requiredEnv()).singleElement()
                 .satisfies(required -> assertThat(required.secret()).isTrue());

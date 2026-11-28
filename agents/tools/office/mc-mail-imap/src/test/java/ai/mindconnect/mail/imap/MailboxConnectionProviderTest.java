@@ -1,6 +1,6 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.agent.tool.AgentTool;
+import ai.mindconnect.agent.tool.domain.AgentTool;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

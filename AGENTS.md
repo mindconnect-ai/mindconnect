@@ -23,7 +23,7 @@ working there. How the areas fit, the seams and the patterns with a name:
 - Everything that lands in the repository is English: code, comments, javadoc,
   docs, commit messages, PR titles and bodies. Conversation can be German.
 - No framework in a `-core` module or an engine; Spring wiring only in
-  `springstarter/`, an `-app`, `-rest` or `-ui` module. Controllers are thin.
+  `platform/starter/`, an `-app`, `-rest` or `-ui` module. Controllers are thin.
 - One responsibility per class; a name says what the thing is for (no
   `Helper`, `Util`, `Manager`); one constructor per class; Javadoc says why,
   never what or history. The full conventions, with examples:
@@ -72,9 +72,9 @@ state. Run `./after-branch-creation.sh` once per clone: builds install as
 `~/.m2`. Secrets live in the git-ignored `mc.env`.
 
 ```bash
-mvn -f agents/server/app/mc-agent-admin-ui-app/pom.xml spring-boot:run   # admin UI, port 9090
-mvn -f agents/server/app/mc-agent-api-app/pom.xml spring-boot:run        # REST + SSE
-mvn -f agents/client/mc-agent-cli/pom.xml spring-boot:run            # CLI
+mvn -f agents/platform/app/mc-agent-admin-ui-app/pom.xml spring-boot:run   # admin UI, port 9090
+mvn -f agents/platform/app/mc-agent-api-app/pom.xml spring-boot:run        # REST + SSE
+mvn -f agents/platform/cli/mc-agent-cli/pom.xml spring-boot:run            # CLI
 ```
 
 The admin UI needs `MINDCONNECT_ENCRYPTION_SECRET_KEY` (16, 24 or 32 chars).

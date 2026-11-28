@@ -1,8 +1,8 @@
 package ai.mindconnect.mail.view;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.Connections;
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.mail.Location;
 import ai.mindconnect.mail.MailAccounts;
 import ai.mindconnect.mail.MailBody;

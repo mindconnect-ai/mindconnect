@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.util.Map;
 import java.util.Set;

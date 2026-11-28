@@ -1,7 +1,7 @@
 package ai.mindconnect.mcp.gateway.local;
 
-import ai.mindconnect.mcp.gateway.McpServerId;
-import ai.mindconnect.mcp.gateway.McpServerRegistration;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 
 import java.util.List;
 import java.util.Optional;
@@ -9,7 +9,7 @@ import java.util.Optional;
 /**
  * Where registrations are kept. An implementation detail of the local
  * gateway on purpose: callers reach registrations through
- * {@link ai.mindconnect.mcp.gateway.McpGateway}, so a runtime that talks to
+ * {@link ai.mindconnect.mcp.gateway.port.out.McpGateway}, so a runtime that talks to
  * a gateway server never sees a repository it does not own. Like every
  * store, bound to the one namespace its process serves.
  */

@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.FileRoots;
+import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

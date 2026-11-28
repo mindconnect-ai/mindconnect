@@ -2,7 +2,7 @@ package ai.mindconnect.agent.tools.usermemory;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.util.LinkedHashMap;
 import java.util.List;

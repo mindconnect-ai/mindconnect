@@ -1,7 +1,7 @@
 package ai.mindconnect.mcp.proxy;
 
-import ai.mindconnect.mcp.gateway.McpResult;
-import ai.mindconnect.mcp.gateway.McpTool;
+import ai.mindconnect.mcp.gateway.domain.McpResult;
+import ai.mindconnect.mcp.gateway.domain.McpTool;
 
 import java.util.List;
 import java.util.Map;
