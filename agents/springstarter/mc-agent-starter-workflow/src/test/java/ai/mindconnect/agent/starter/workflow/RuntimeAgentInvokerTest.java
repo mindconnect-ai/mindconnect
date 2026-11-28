@@ -14,7 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;

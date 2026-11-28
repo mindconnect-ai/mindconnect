@@ -2,8 +2,8 @@ package ai.mindconnect.agent.cli.local.file;
 
 import java.util.List;
 
-import ai.mindconnect.agent.capabilities.adapter.file.DirectorySkillResolver;
-import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
 

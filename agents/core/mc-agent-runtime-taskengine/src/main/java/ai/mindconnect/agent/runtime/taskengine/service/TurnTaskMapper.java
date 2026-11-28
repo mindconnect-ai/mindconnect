@@ -227,9 +227,14 @@ final class TurnTaskMapper {
 
     // ── values as data ──────────────────────────────────────────────────────
 
+    /** The status as stored; a turn stored before the status was renamed reads its old name as waiting. */
+    private static TurnOutcome.Status outcomeStatus(String stored) {
+        return "WAITING_FOR_TOOLS".equals(stored) ? TurnOutcome.Status.WAITING : TurnOutcome.Status.valueOf(stored);
+    }
+
     private static TurnOutcome outcomeFromJson(Map<String, Object> json) {
         return new TurnOutcome(
-                TurnOutcome.Status.valueOf((String) json.get("status")),
+                outcomeStatus((String) json.get("status")),
                 json.get("incompleteReason") == null ? null
                         : TurnOutcome.IncompleteReason.valueOf((String) json.get("incompleteReason")),
                 new Usage(((Number) json.get("inputTokens")).longValue(), ((Number) json.get("outputTokens")).longValue()),

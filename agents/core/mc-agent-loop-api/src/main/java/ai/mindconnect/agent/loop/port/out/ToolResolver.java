@@ -17,7 +17,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 public interface ToolResolver {
 
     /** The tools there are, asked anew for every model call. */
-    List<ToolDefinition> tools();
+    List<ToolDefinition> toolDefinition();
 
     /** The tool a call names; empty when there is none of that name. */
     Optional<Tool> resolve(String name);
@@ -53,8 +53,8 @@ public interface ToolResolver {
         ToolResolver all = this;
         return new ToolResolver() {
             @Override
-            public List<ToolDefinition> tools() {
-                return all.tools().stream().filter(tool -> agent.uses(tool.name())).toList();
+            public List<ToolDefinition> toolDefinition() {
+                return all.toolDefinition().stream().filter(tool -> agent.uses(tool.name())).toList();
             }
 
             @Override
@@ -84,7 +84,7 @@ public interface ToolResolver {
         List<Tool> fixed = List.copyOf(tools);
         return new ToolResolver() {
             @Override
-            public List<ToolDefinition> tools() {
+            public List<ToolDefinition> toolDefinition() {
                 return fixed.stream().map(Tool::definition).toList();
             }
 
@@ -109,8 +109,8 @@ public interface ToolResolver {
         List<ToolResolver> fixed = List.copyOf(resolver);
         return new ToolResolver() {
             @Override
-            public List<ToolDefinition> tools() {
-                return fixed.stream().flatMap(each -> each.tools().stream()).toList();
+            public List<ToolDefinition> toolDefinition() {
+                return fixed.stream().flatMap(each -> each.toolDefinition().stream()).toList();
             }
 
             @Override

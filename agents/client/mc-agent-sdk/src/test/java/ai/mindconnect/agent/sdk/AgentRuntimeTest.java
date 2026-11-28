@@ -10,9 +10,9 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.capabilities.domain.PermissionRule;
-import ai.mindconnect.agent.capabilities.service.PermissionToolResolver;
-import ai.mindconnect.agent.capabilities.service.SubAgentToolResolver;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.service.PermissionToolResolver;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -131,7 +131,7 @@ class AgentRuntimeTest {
         AgentDefinition researcher = new AgentDefinition("researcher", "Looks things up.", "You research.",
                 ModelSettings.ofModel("any"), List.of(), 5, Map.of());
         AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.ofModel("any"),
-                List.of(), 5, Map.of(SubAgentToolResolver.SUB_AGENTS, List.of("researcher")));
+                List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
 
         try (AgentRuntime runtime = AgentRuntime.builder()
                 .model(model)
@@ -161,7 +161,7 @@ class AgentRuntimeTest {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
             Turn waiting = runtime.start(session, "Weather?", event -> { });
-            assertThat(waiting.waits()).isTrue();
+            assertThat(waiting.waitsForAnswer()).isTrue();
             Turn turn = runtime.resume(waiting, event -> { },
                     List.of(InterruptionAnswer.approve(waiting.interruption().get(0).id())));
 
@@ -181,7 +181,7 @@ class AgentRuntimeTest {
         AgentDefinition researcher = new AgentDefinition("researcher", "Looks things up.", "You research.",
                 ModelSettings.ofModel("any"), ToolBinding.allOf("get_weather"), 5, Map.of());
         AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.ofModel("any"),
-                List.of(), 5, Map.of(SubAgentToolResolver.SUB_AGENTS, List.of("researcher")));
+                List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
         List<String> said = new java.util.ArrayList<>();
 
         try (AgentRuntime runtime = AgentRuntime.builder()

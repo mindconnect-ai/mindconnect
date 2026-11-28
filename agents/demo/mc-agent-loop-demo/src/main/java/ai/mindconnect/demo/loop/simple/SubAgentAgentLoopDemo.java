@@ -8,21 +8,18 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.capabilities.adapter.file.DirectoryAgentResolver;
-import ai.mindconnect.agent.capabilities.service.SubAgentToolResolver;
+import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
+import ai.mindconnect.agent.loop.adapter.memory.InMemoryAgentLoop;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
-import ai.mindconnect.agent.loop.adapter.memory.LoopAgentRunner;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
-import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
@@ -50,11 +47,14 @@ public final class SubAgentAgentLoopDemo {
                 .configRepository(InMemoryLlmConfigRepository.of(
                         LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
                 .build()) {
-            LlmChatProvider model = new LlmChatProvider(llm.chat(), "openai-mini");
-            ToolResolver tools = ToolResolver.of(currentTime());
-            AgentResolver agents = new DirectoryAgentResolver(agentDirectory);
-            AgentLoop loop = DefaultAgentLoop.of(model, "You are a helpful assistant. Hand what an agent knows "
-                    + "better to that agent.", new SubAgentToolResolver(agents), new LoopAgentRunner(agents, model, tools));
+            // The lead names no tools of its own, only the sub-agent it may call; the time-keeper's file names its tool.
+            AgentLoop loop = InMemoryAgentLoop.builder()
+                    .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+                    .agent(AgentDefinition.of("assistant", "Hands tasks on.", "You are a helpful assistant. "
+                            + "Hand what an agent knows better to that agent.").withSubAgent("time-keeper"))
+                    .tool(currentTime())
+                    .agentResolver(new DirectoryAgentResolver(agentDirectory))
+                    .build();
 
             String task = args.length > 0 ? String.join(" ", args) : TASK;
             System.out.println("> " + task);

@@ -30,11 +30,6 @@
             <artifactId>mc-agent-loop-llm</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-capabilities</artifactId>
-            <version>${project.version}</version>
-        </dependency>
         <!-- Calling a model by the name of its config: LlmRuntime, LlmChat. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

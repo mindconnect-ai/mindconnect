@@ -100,7 +100,8 @@ final class TurnWorker implements TaskWorker {
                 new DefaultAgentRound(
                         new GatewayLlmProvider(gateway, hooks, agentContext),
                         new QueuedToolExecutor(ctx, decisions, turn, session),
-                        () -> instructions.render(agentContext), tools.forSession(turn.agent(), session)),
+                        () -> instructions.render(agentContext), tools.forSession(turn.agent(), session),
+                        turn.agent().modelSettings()),
                 turn.agent().maxRounds());
         ctx.onCancel(() -> loop.cancel(turnId.value()));
         SessionEventTranslator sessionEvents =
@@ -202,7 +203,7 @@ final class TurnWorker implements TaskWorker {
             case COMPLETED -> TurnStatus.COMPLETED;
             case INCOMPLETE -> TurnStatus.INCOMPLETE;
             case CANCELLED -> TurnStatus.CANCELLED;
-            case WAITING_FOR_TOOLS -> TurnStatus.WAITING;
+            case WAITING -> TurnStatus.WAITING;
         };
     }
 }

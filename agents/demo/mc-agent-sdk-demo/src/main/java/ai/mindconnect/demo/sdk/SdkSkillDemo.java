@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;

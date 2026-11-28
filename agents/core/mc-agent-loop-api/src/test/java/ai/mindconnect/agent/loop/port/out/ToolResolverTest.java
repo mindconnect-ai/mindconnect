@@ -18,7 +18,7 @@ class ToolResolverTest {
 
     @Test
     void offersTheDefinitionsOfAFixedSet() {
-        assertThat(ToolResolver.of(List.of(TOOL)).tools()).containsExactly(CLOCK);
+        assertThat(ToolResolver.of(List.of(TOOL)).toolDefinition()).containsExactly(CLOCK);
     }
 
     @Test

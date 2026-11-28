@@ -34,12 +34,13 @@ else is asked of the runtime — `runtime.sessions()`, `runtime.turns()`, and
 
 | Call | What it sets |
 |---|---|
-| `model(LlmChatService)` / `model(ModelGateway)` | the model the turns ask; needed unless a plugin provides one |
+| `model(LlmChatService)` / `model(LlmChatService, defaultModel)` / `model(ModelGateway)` | the model the turns ask; needed unless a plugin provides one. With a default model an agent whose model settings name none runs on it, so the model is stated once |
 | `agent(…)`, `tool(…)`, `skill(…)` | agents another agent may call by name, tools and skills, handed over in code |
-| `toolResolver(…)` | where tools come from besides the ones handed over one by one: the same `ToolResolver` a bare loop takes — our tool plugins through `AgentLoopPluginToolResolver` (`mc-agent-loop-tools`), tools under rules through `PermissionToolResolver` — or a `SessionToolResolver` for tools that depend on the session; closed with the runtime |
-| `skillResolver(…)`, `agentResolver(…)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads (`mc-agent-capabilities`) |
+| `toolResolver(…)` | where tools come from besides the ones handed over one by one: the same `ToolResolver` a bare loop takes — our tool plugins through `AgentLoopPluginToolResolver` (`mc-agent-loop-tools`), — or a `SessionToolResolver` for tools that depend on the session; closed with the runtime |
+| `skillResolver(…)`, `agentResolver(…)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads (`mc-agent-loop-api`, readers in `mc-agent-loop`) |
 | `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves |
-| `permission(tool, effect)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`ALLOW`, `ASK`, `DENY`); tools no rule names are allowed by default |
+| `permissionRule(PermissionRule…)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `InMemoryAgentLoop.builder()`; tools no rule names are allowed by default |
+| `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-runtime-pebble`; without one instructions are read as written |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
 | `scope(…)` | for a host that serves several namespaces and knows its users: a `ScopeSupplier` saying the namespace of the call, who acts in it, and whatever else the host carries along (`Scope` attributes). A turn and everything it starts run in the scope the turn was submitted in |
 | `taskQueue(…)` | the queue turns and tool calls run on, for a host that brings its own — one on a database, one it also watches; in memory by default, closed with the runtime |

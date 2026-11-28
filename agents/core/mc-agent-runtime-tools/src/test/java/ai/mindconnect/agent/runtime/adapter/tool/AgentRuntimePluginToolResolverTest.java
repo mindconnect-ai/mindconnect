@@ -51,7 +51,7 @@ class AgentRuntimePluginToolResolverTest {
     void offersThePluginToolsTheAgentsBindingsName() {
         AgentDefinition agent = agent(ToolBinding.allOf("echo", "missing"));
 
-        assertThat(resolver.forSession(agent, session()).tools()).extracting(ToolDefinition::name).containsExactly("echo");
+        assertThat(resolver.forSession(agent, session()).toolDefinition()).extracting(ToolDefinition::name).containsExactly("echo");
     }
 
     @Test
@@ -61,10 +61,10 @@ class AgentRuntimePluginToolResolverTest {
                 name -> !name.equals("echo") || echoAllowed.get());
         AgentDefinition agent = agent(ToolBinding.allOf("echo"));
 
-        assertThat(filtered.forSession(agent, session()).tools()).isEmpty();
+        assertThat(filtered.forSession(agent, session()).toolDefinition()).isEmpty();
         assertThat(filtered.forSession(agent, session()).resolve("echo")).isEmpty();
         echoAllowed.set(true);
-        assertThat(filtered.forSession(agent, session()).tools()).extracting(ToolDefinition::name).containsExactly("echo");
+        assertThat(filtered.forSession(agent, session()).toolDefinition()).extracting(ToolDefinition::name).containsExactly("echo");
     }
 
     @Test
@@ -100,7 +100,7 @@ class AgentRuntimePluginToolResolverTest {
     void loadFindsThePluginsOnTheClasspath() {
         try (AgentRuntimePluginToolResolver loaded = AgentRuntimePluginToolResolver.load(Path.of("/work"), Map.of("someKey", ""),
                 name -> true)) {
-            assertThat(loaded.forSession(agent(ToolBinding.allOf("no_such_tool")), session()).tools()).isEmpty();
+            assertThat(loaded.forSession(agent(ToolBinding.allOf("no_such_tool")), session()).toolDefinition()).isEmpty();
         }
     }
 

@@ -9,11 +9,11 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.runtime.api.domain.Session;
@@ -30,7 +30,7 @@ import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
  * bash command waits until someone at the console allows it — once ({@code y}),
  * for the rest of the session ({@code a}), or not at all (anything else, sent to
  * the model as the reason). The SDK installs the permission capability; one
- * {@code permission("bash", ASK)} makes bash ask. Our tool plugins come in through
+ * {@code permissionRule(PermissionRule.ask("bash"))} makes bash ask. Our tool plugins come in through
  * {@code toolResolver(...)}, and the runtime closes them with itself.
  *
  * <p>Makes paid calls to OpenAI ({@code OPENAI_API_KEY}).
@@ -61,7 +61,7 @@ public final class SdkApprovalDemo {
                      .agent(assistant)
                      .toolResolver(AgentLoopPluginToolResolver.load(workspace, Map.of(),
                              List.of("file_write", "bash")::contains))
-                     .permission("bash", PermissionEffect.ASK)
+                     .permissionRule(PermissionRule.ask("bash"))
                      .build()) {
 
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));

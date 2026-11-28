@@ -1,0 +1,56 @@
+package ai.mindconnect.agent.loop.service;
+
+import java.util.List;
+import java.util.Optional;
+
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+
+/**
+ * Sub-agents as a capability: {@code run_agent} hands one task to an agent,
+ * {@code run_agents} several at once, {@code list_agents} tells who there is.
+ * The tools only name agent and task; a loop runs the agent through its
+ * {@code AgentRunner}, a session as a turn in a session of its own.
+ *
+ * <p>One tool with the agent as a parameter and not a tool per agent: the
+ * model learns once what delegating is, and the list of tools stays the same
+ * when an agent comes or goes. Nothing is offered while there is no agent.
+ */
+public final class SubAgentToolResolver implements ToolResolver {
+
+    /**
+     * The key in an agent's metadata saying where it comes from, in words a
+     * model reads — {@code this project}, say; {@code list_agents} shows it
+     * beside the name, so the model can tell a project's own agent from one
+     * that is always there.
+     */
+    public static final String ORIGIN = "origin";
+
+    private final AgentResolver agentResolver;
+    private final RunAgentTool single;
+    private final List<Tool> tools;
+
+    /** @param agentResolver the agents the caller may hand a task to */
+    public SubAgentToolResolver(AgentResolver agentResolver) {
+        this.agentResolver = agentResolver;
+        this.single = new RunAgentTool(agentResolver);
+        this.tools = List.of(single, new RunAgentsTool(single), new ListAgentsTool(agentResolver));
+    }
+
+    /** The tools as a catalog lists them: for no caller, so without the names of agents. */
+    public static List<ToolDefinition> catalogued() {
+        return List.of(RunAgentTool.CATALOGUED, RunAgentsTool.DEFINITION, ListAgentsTool.DEFINITION);
+    }
+
+    @Override
+    public List<ToolDefinition> toolDefinition() {
+        return agentResolver.all().isEmpty() ? List.of() : tools.stream().map(Tool::definition).toList();
+    }
+
+    @Override
+    public Optional<Tool> resolve(String name) {
+        return tools.stream().filter(tool -> tool.definition().name().equals(name)).findFirst();
+    }
+}

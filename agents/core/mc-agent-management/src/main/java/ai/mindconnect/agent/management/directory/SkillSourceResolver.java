@@ -6,9 +6,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.capabilities.adapter.file.DirectorySkillResolver;
-import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
-import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.management.api.ManagedSession;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;

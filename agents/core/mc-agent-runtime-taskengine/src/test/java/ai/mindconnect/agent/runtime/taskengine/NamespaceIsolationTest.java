@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -66,7 +66,7 @@ class NamespaceIsolationTest {
     private static final AgentDefinition RESEARCHER = new AgentDefinition("researcher", "Looks things up.",
             "You research.", ModelSettings.NONE, List.of(), 5, Map.of());
     private static final AgentDefinition LEAD = new AgentDefinition("lead", "Leads.", "You lead.",
-            ModelSettings.NONE, List.of(), 5, Map.of(SubAgentPlugin.SUB_AGENTS, List.of("researcher")));
+            ModelSettings.NONE, List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final List<ModelRequest> requests = new CopyOnWriteArrayList<>();

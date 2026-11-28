@@ -7,10 +7,12 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
-import ai.mindconnect.agent.capabilities.domain.PermissionRule;
-import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
-import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.port.out.PromptRenderer;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.jackson.IdJsonPlugin;
 import ai.mindconnect.agent.jackson.LlmJsonPlugin;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
@@ -18,6 +20,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
+import ai.mindconnect.agent.runtime.api.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.guard.InputGuard;
 import ai.mindconnect.agent.runtime.capabilities.guard.InputGuardPlugin;
@@ -41,7 +44,6 @@ import ai.mindconnect.agent.runtime.capabilities.trace.LoggingTraceSink;
 import ai.mindconnect.agent.runtime.capabilities.trace.TracePlugin;
 import ai.mindconnect.agent.runtime.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.runtime.llm.LlmGatewayModelPlugin;
-import ai.mindconnect.agent.runtime.prompt.PebblePromptPlugin;
 import ai.mindconnect.agent.runtime.store.InMemorySessionStorePlugin;
 import ai.mindconnect.agent.runtime.taskengine.service.EnginePlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -83,6 +85,8 @@ public final class AgentRuntimeBuilder {
     private final List<Plugin> more = new ArrayList<>();
     private final Set<Class<? extends Plugin>> left = new HashSet<>();
     private Plugin model;
+    private String defaultModel;
+    private PromptRenderer promptRenderer = (template, variables) -> template;
     private Plugin sessionStore = new InMemorySessionStorePlugin();
     private PermissionEffect unruledTools = PermissionEffect.ALLOW;
     private ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("default"));
@@ -90,6 +94,15 @@ public final class AgentRuntimeBuilder {
     private Function<PluginRegistry, TaskQueue> taskQueue;
 
     AgentRuntimeBuilder() {
+    }
+
+    /**
+     * The model, through the LLM gateway, with the config an agent runs on when
+     * its model settings name none — the model stated once, for every agent.
+     */
+    public AgentRuntimeBuilder model(LlmChatService chat, String defaultModel) {
+        this.defaultModel = defaultModel;
+        return model(chat);
     }
 
     /** The model, through the LLM gateway. */
@@ -165,9 +178,19 @@ public final class AgentRuntimeBuilder {
         return this;
     }
 
-    /** A rule about a tool; rules are read in the order they were given and the first that covers a tool decides. */
-    public AgentRuntimeBuilder permission(String toolName, PermissionEffect effect) {
-        rules.add(new PermissionRule(toolName, effect));
+    /** Whether a tool runs, waits for a person or is not there; the first rule that covers a tool decides. */
+    public AgentRuntimeBuilder permissionRule(PermissionRule... rule) {
+        rules.addAll(List.of(rule));
+        return this;
+    }
+
+    /**
+     * How an agent's instructions, written as a template, become what the model
+     * reads — {@code new PebblePromptRenderer()} of {@code mc-agent-runtime-pebble},
+     * say. Without one the instructions are read as they are written.
+     */
+    public AgentRuntimeBuilder promptRenderer(PromptRenderer renderer) {
+        this.promptRenderer = renderer;
         return this;
     }
 
@@ -260,7 +283,7 @@ public final class AgentRuntimeBuilder {
                         new InMemorySkillResolver(skills),
                         new InMemoryToolResolver(tools),
                         new InMemoryGuardResolver(inputGuards, outputGuards)),
-                new PebblePromptPlugin(),
+                provides("prompt-renderer", into -> into.provide(PromptRenderer.class, () -> promptRenderer)),
                 // The JVM's zone for everyone: an embedding without users of its own.
                 new PromptPlugin(java.time.Clock.systemUTC(), user -> java.time.ZoneId.systemDefault()),
                 new SkillPlugin(),
@@ -286,6 +309,10 @@ public final class AgentRuntimeBuilder {
         more.stream().filter(given -> !replacing.contains(given)).forEach(plugins::add);
         plugins.stream().filter(plugin -> !left.contains(plugin.getClass())).forEach(registry::install);
 
+        if (defaultModel != null) {
+            // The weakest layer: an agent's own settings and the session's lie over it.
+            registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.ofModel(defaultModel)));
+        }
         List<PermissionRule> given = List.copyOf(rules);
         registry.contribute(PermissionRuleSource.class, session -> given);
         toolResolver.forEach(resolver -> registry.contribute(SessionToolResolver.class, resolver));

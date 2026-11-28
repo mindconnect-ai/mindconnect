@@ -3,7 +3,7 @@ package ai.mindconnect.agent.runtime.capabilities.skill;
 import java.util.List;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 
 /**

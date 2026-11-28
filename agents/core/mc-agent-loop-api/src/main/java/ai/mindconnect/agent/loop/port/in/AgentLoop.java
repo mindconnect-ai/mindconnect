@@ -24,7 +24,7 @@ public interface AgentLoop {
      * turns the turn to its end — or to its next wait.
      *
      * <p>Returns even when the turn is NOT finished: waiting only for a tool
-     * is a {@link TurnOutcome#waitingForTools} and the caller calls
+     * is a {@link TurnOutcome#waiting} and the caller calls
      * {@link #resume} once those calls are done. Waiting here would hold a
      * thread and all state for an unknown time — and not survive a restart.
      *

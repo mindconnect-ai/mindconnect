@@ -11,7 +11,7 @@ import java.util.List;
  * @param outcome    what the caller should do next
  * @param usage      token usage of this round; {@link Usage#ZERO} in tool rounds
  * @param waitingFor the callIds whose result is still outstanding — only
- *                   filled for {@link Outcome#WAITING_FOR_TOOLS}, so the
+ *                   filled for {@link Outcome#WAITING}, so the
  *                   caller can wait for them instead of polling; empty
  *                   otherwise
  */
@@ -40,7 +40,7 @@ public record RoundOutcome(List<TurnMessage> added, Outcome outcome, Usage usage
          * {@link RoundOutcome#waitingFor()}. Wait for those calls, then turn
          * again; turning immediately would be a busy loop.
          */
-        WAITING_FOR_TOOLS;
+        WAITING;
 
         /** Whether the caller should turn another round right away. */
         public boolean continues() {

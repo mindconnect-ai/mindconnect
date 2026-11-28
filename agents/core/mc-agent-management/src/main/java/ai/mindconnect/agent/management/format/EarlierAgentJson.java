@@ -51,7 +51,7 @@ final class EarlierAgentJson {
         String id = text(agent, "id") == null ? UUID.randomUUID().toString() : text(agent, "id");
         Map<String, Object> metadata = new HashMap<>();
         metadata.put(ManagedAgent.AGENT_ID, id);
-        metadata.put(SubAgentPlugin.SUB_AGENTS, names(agent.get("callableAgents")));
+        metadata.put(AgentDefinition.SUB_AGENT, names(agent.get("callableAgents")));
         if (!agent.path(SubAgentPlugin.CALLABLE).asBoolean(true)) {
             metadata.put(SubAgentPlugin.CALLABLE, false);
         }
@@ -123,8 +123,8 @@ final class EarlierAgentJson {
                 : !skills.get("enabled").asBoolean() ? "NONE"
                 : names.isEmpty() ? "ALL" : "SPECIFIC";
         switch (mode) {
-            case "NONE" -> metadata.put(SkillPlugin.SKILLS, List.of());
-            case "SPECIFIC" -> metadata.put(SkillPlugin.SKILLS, names);
+            case "NONE" -> metadata.put(AgentDefinition.SKILL, List.of());
+            case "SPECIFIC" -> metadata.put(AgentDefinition.SKILL, names);
             default -> { }
         }
     }

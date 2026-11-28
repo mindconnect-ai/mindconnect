@@ -52,7 +52,7 @@ mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass
 
 [`ApprovalAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/ApprovalAgentLoopDemo.java)
 stops a turn for a person: the agent may list files freely, but each deletion waits until someone
-allows it. A `PermissionRule.ask` holds those calls back as interruptions, the turn ends `WAITING_FOR_TOOLS`, the program
+allows it. A `PermissionRule.ask` holds those calls back as interruptions, the turn ends `WAITING`, the program
 waits for an answer on `System.in` and resumes the same turn with it:
 
 ```
@@ -76,7 +76,7 @@ AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-min
                 PermissionRule.ask("delete_file")));
 
 TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
-while (outcome.waits()) {                       // the turn stopped for a person
+while (outcome.waitsForAnswer()) {              // the turn stopped for a person
     InterruptionAnswer[] answer = outcome.interruption().stream()
             .map(waiting -> decision(waiting, console)).toArray(InterruptionAnswer[]::new);
     outcome = loop.resume(turn, answer);                // the same turn goes on
@@ -127,14 +127,18 @@ mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainCl
 
 [`SubAgentAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/SubAgentAgentLoopDemo.java) hands a
 task to a sub-agent read from a Markdown file ([`src/main/resources/agents`](src/main/resources/agents)). The
-main agent gets `run_agent`, `run_agents` and `list_agents`; `LoopAgentRunner` runs each sub-agent as a loop
-of its own, on the instructions of its file and the tools of the program that its file names:
+main agent gets `run_agent`, `run_agents` and `list_agents` for the sub-agents it names; each sub-agent runs
+as a loop of its own, on the instructions, the model and the tools of the program that its file names.
+`InMemoryAgentLoop.builder()` takes the same calls as `AgentRuntime.builder()`:
 
 ```java
-ToolResolver tools = ToolResolver.of(currentTime());
-AgentResolver agents = new DirectoryAgentResolver(agentDirectory);
-AgentLoop loop = DefaultAgentLoop.of(model, "You are a helpful assistant. Hand what an agent knows "
-        + "better to that agent.", new SubAgentToolResolver(agents), new LoopAgentRunner(agents, model, tools));
+AgentLoop loop = InMemoryAgentLoop.builder()
+        .model(new LlmChatProvider(llm.chat(), "openai-mini"))
+        .agent(AgentDefinition.of("assistant", "Hands tasks on.", "You are a helpful assistant. "
+                + "Hand what an agent knows better to that agent.").withSubAgent("time-keeper"))
+        .tool(currentTime())
+        .agentResolver(new DirectoryAgentResolver(agentDirectory))
+        .build();
 ```
 
 ```bash
@@ -153,20 +157,19 @@ mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainCl
 | `SkillAgentLoopDemo` | skills from a directory of `SKILL.md` files, loaded when the task needs one | ~45 |
 
 The programs are all the user writes. `Tool` and `ToolResolver` come from `mc-agent-loop-api`,
-`SynchronousToolExecutor` and `InMemoryTurnJournal` from `mc-agent-loop`, `SkillToolResolver` and
-`DirectorySkillResolver` from `mc-agent-capabilities`. The bridge from the
+`SynchronousToolExecutor`, `InMemoryTurnJournal`, `InMemoryAgentLoop`, `SkillToolResolver` and
+`DirectorySkillResolver` from `mc-agent-loop`. The bridge from the
 loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatProvider` on an `LlmChatService`, either the
 routing gateway by config name or `LlmGatewayChatService` for one provider with the config in hand.
 
 ## What it pulls in
 
-Five dependencies in `pom.xml`, and a logger to see the output; the rest comes with them:
+Four dependencies in `pom.xml`, and a logger to see the output; the rest comes with them:
 
 ```
 mc-agent-loop-demo
 +- mc-agent-loop               -> mc-agent-loop-api, slf4j-api
 +- mc-agent-loop-llm           -> mc-llm-runtime-api, mc-llm-provider-spi -> mc-llm-management-api
-+- mc-agent-capabilities       -> mc-agent-loop-api, slf4j-api
 +- mc-llm-gateway              -> mc-common
 +- mc-llm-providers            -> mc-jackson, okhttp 4.12 (-> okio, kotlin-stdlib, 4 jars),
 |                                 jackson-databind 2.16.1 (-> annotations 2.21, core 2.21.2)

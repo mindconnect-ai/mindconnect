@@ -51,7 +51,7 @@ public class AgentDelegationMain {
                         + "name \"web-researcher\" and a precise, self-contained task. "
                         + "Then summarize the researcher's findings for the user.",
                 ModelSettings.ofModel("demo-llm"), List.of(), 10,
-                Map.of(SubAgentPlugin.SUB_AGENTS, List.of("web-researcher")));
+                Map.of(AgentDefinition.SUB_AGENT, List.of("web-researcher")));
 
         // tavilyApiKey: a plain setting the web_search tool reads.
         try (AgentRuntime runtime = DemoRuntime.build(Map.of("tavilyApiKey", tavilyKey))) {

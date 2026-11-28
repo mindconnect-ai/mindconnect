@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.runtime.adapter.tool.AgentRuntimePluginToolResolver;

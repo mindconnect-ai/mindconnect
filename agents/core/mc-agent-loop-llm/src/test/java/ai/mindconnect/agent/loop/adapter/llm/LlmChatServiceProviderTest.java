@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -48,7 +49,7 @@ class LlmChatServiceProviderTest {
                 TurnMessage.dispatched("c1"),
                 TurnMessage.toolResult("c1", "current_time", "12:00", false));
 
-        new LlmChatProvider(chat, "mini").ask("r1", "s1", new LlmPrompt("Be brief.", List.of(CLOCK), history), event -> { });
+        new LlmChatProvider(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "Be brief.", List.of(CLOCK), history), event -> { });
 
         LlmRequest request = asked.get();
         assertThat(request.configName()).isEqualTo("mini");
@@ -73,7 +74,7 @@ class LlmChatServiceProviderTest {
                 ContentPart.Image.of(new ContentPart.MediaSource.Inline("aW1n", "image/png")),
                 new ContentPart.Document(new ContentPart.MediaSource.Inline("cGRm", "application/pdf"), "a.pdf")));
 
-        new LlmChatProvider(chat, "mini").ask("r1", "s1", new LlmPrompt("", List.of(), List.of(withMedia)), event -> { });
+        new LlmChatProvider(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(withMedia)), event -> { });
 
         assertThat(asked.get().messages().get(0).parts()).containsExactly(
                 new LlmContent.Text("What is in these?"),
@@ -88,7 +89,7 @@ class LlmChatServiceProviderTest {
                 ContentPart.Image.of(new ContentPart.MediaSource.Url("https://example.com/cat.png"))));
         LlmChatProvider provider = new LlmChatProvider(chat, "mini");
 
-        assertThatThrownBy(() -> provider.ask("r1", "s1", new LlmPrompt("", List.of(), List.of(byUrl)), event -> { }))
+        assertThatThrownBy(() -> provider.ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(byUrl)), event -> { }))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Image from Url");
     }
@@ -99,7 +100,7 @@ class LlmChatServiceProviderTest {
         LlmChatService chat = (request, handler, cancellation, listener) -> asked.set(request);
 
         new LlmChatProvider(chat, "mini")
-                .ask("r1", "s1", new LlmPrompt("", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
+                .ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
 
         assertThat(asked.get().messages()).extracting(LlmMessage::role).containsExactly(MessageRole.USER);
     }
@@ -113,9 +114,9 @@ class LlmChatServiceProviderTest {
         };
         List<TurnStreamEvent> events = new ArrayList<>();
 
-        LlmAnswer answer = new LlmChatProvider(chat, "mini").ask("r1", "s1", new LlmPrompt("", List.of(), List.of()), events::add);
+        LlmAnswer answer = new LlmChatProvider(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), events::add);
 
-        assertThat(answer.messages()).extracting(TurnMessage::type, TurnMessage::text)
+        assertThat(answer.message()).extracting(TurnMessage::type, TurnMessage::text)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(TurnMessage.Type.ASSISTANT, "Twelve o'clock."));
         assertThat(answer.usage()).isEqualTo(new Usage(10, 3));
         assertThat(answer.truncated()).isFalse();
@@ -132,11 +133,11 @@ class LlmChatServiceProviderTest {
                     List.of(), new LlmCallEvent.ResponseSummary("", List.of(call)), null, null));
         };
 
-        LlmAnswer answer = new LlmChatProvider(chat, "mini").ask("r1", "s1", new LlmPrompt("", List.of(CLOCK), List.of()), e -> { });
+        LlmAnswer answer = new LlmChatProvider(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(CLOCK), List.of()), e -> { });
 
-        assertThat(answer.messages()).hasSize(1);
-        assertThat(answer.messages().get(0).type()).isEqualTo(TurnMessage.Type.TOOL_CALL);
-        assertThat(answer.messages().get(0).toolCalls())
+        assertThat(answer.message()).hasSize(1);
+        assertThat(answer.message().get(0).type()).isEqualTo(TurnMessage.Type.TOOL_CALL);
+        assertThat(answer.message().get(0).toolCalls())
                 .containsExactly(new ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo")));
     }
 
@@ -147,7 +148,7 @@ class LlmChatServiceProviderTest {
             handler.accept(new LlmStreamChunk.Done(FinishReason.LENGTH, 4, 100));
         };
 
-        LlmAnswer answer = new LlmChatProvider(chat, "mini").ask("r1", "s1", new LlmPrompt("", List.of(), List.of()), e -> { });
+        LlmAnswer answer = new LlmChatProvider(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), e -> { });
 
         assertThat(answer.truncated()).isTrue();
     }
@@ -168,12 +169,12 @@ class LlmChatServiceProviderTest {
         LlmChatProvider provider = new LlmChatProvider(chat, "mini");
 
         CompletableFuture<LlmAnswer> answer = CompletableFuture.supplyAsync(
-                () -> provider.ask("r1", "s1", new LlmPrompt("", List.of(), List.of()), e -> { }));
+                () -> provider.ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), e -> { }));
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
         provider.cancel("r1");
 
         assertThat(aborted.await(5, TimeUnit.SECONDS)).isTrue();
-        assertThat(answer.get(5, TimeUnit.SECONDS).messages()).isEmpty();
+        assertThat(answer.get(5, TimeUnit.SECONDS).message()).isEmpty();
     }
 
     @Test

@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.capabilities.service.SubAgentToolResolver;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
@@ -33,13 +33,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 public final class SubAgentPlugin implements Plugin {
 
     /**
-     * The key in an agent's metadata under which it names the agents it may
-     * hand a task to: a list of agent names. Here and not a field of the
-     * agent, because only this plugin reads it.
-     */
-    public static final String SUB_AGENTS = SubAgentToolResolver.SUB_AGENTS;
-
-    /**
      * The key in an agent's metadata saying whether other agents may call
      * it. {@code false} is for agents the host calls on its own, like a title
      * generator: no roster offers them and a call to them is refused. Absent
@@ -59,14 +52,12 @@ public final class SubAgentPlugin implements Plugin {
 
     /** The agent with these as the agents it may hand a task to. */
     public static AgentDefinition withSubAgents(AgentDefinition agent, List<String> names) {
-        return agent.with(SUB_AGENTS, List.copyOf(names));
+        return agent.with(AgentDefinition.SUB_AGENT, List.copyOf(names));
     }
 
     /** The agents an agent may hand a task to; none when it names none. */
     public static List<String> subAgentsOf(AgentDefinition agent) {
-        return agent.metadata().get(SUB_AGENTS) instanceof List<?> names
-                ? names.stream().map(String::valueOf).toList()
-                : List.of();
+        return agent.subAgent();
     }
 
     /**
@@ -127,7 +118,7 @@ public final class SubAgentPlugin implements Plugin {
             List<ToolDefinition> offered = new ArrayList<>(tools);
             if (!subAgentsOf(context.agent()).isEmpty()) {
                 offered.addAll(new SubAgentToolResolver(
-                        new Roster(context.agent(), agents, projects).forSession(context.session())).tools());
+                        new Roster(context.agent(), agents, projects).forSession(context.session())).toolDefinition());
             }
             if (context.session().parentId() != null) {
                 offered.add(SendToParentTool.DEFINITION);
@@ -144,7 +135,7 @@ public final class SubAgentPlugin implements Plugin {
     private static ToolResolver unlisted(ToolResolver named) {
         return new ToolResolver() {
             @Override
-            public List<ToolDefinition> tools() {
+            public List<ToolDefinition> toolDefinition() {
                 return List.of();
             }
 

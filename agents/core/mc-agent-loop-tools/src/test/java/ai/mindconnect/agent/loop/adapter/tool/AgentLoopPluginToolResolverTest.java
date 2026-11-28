@@ -46,7 +46,7 @@ class AgentLoopPluginToolResolverTest {
     void offersTheToolsTheFilterLetsThrough() {
         AgentLoopPluginToolResolver resolver = new AgentLoopPluginToolResolver(plugins, SCOPE, List.of("echo", "missing")::contains);
 
-        assertThat(resolver.tools()).containsExactly(
+        assertThat(resolver.toolDefinition()).containsExactly(
                 new ToolDefinition("echo", "The echo tool.", Map.of("type", "object")));
         assertThat(resolver.resolve("shout")).isEmpty();
         assertThat(resolver.resolve("missing")).isEmpty();
@@ -58,9 +58,9 @@ class AgentLoopPluginToolResolverTest {
         AgentLoopPluginToolResolver resolver = new AgentLoopPluginToolResolver(plugins, SCOPE,
                 name -> name.equals("echo") || shoutAllowed.get());
 
-        assertThat(resolver.tools()).extracting(ToolDefinition::name).containsExactly("echo");
+        assertThat(resolver.toolDefinition()).extracting(ToolDefinition::name).containsExactly("echo");
         shoutAllowed.set(true);
-        assertThat(resolver.tools()).extracting(ToolDefinition::name).containsExactly("echo", "shout");
+        assertThat(resolver.toolDefinition()).extracting(ToolDefinition::name).containsExactly("echo", "shout");
     }
 
     @Test
@@ -86,7 +86,7 @@ class AgentLoopPluginToolResolverTest {
     void loadFindsThePluginsOnTheClasspathAndOffersWhatTheFilterAllows() {
         try (AgentLoopPluginToolResolver resolver = AgentLoopPluginToolResolver.load(Path.of("/work"), Map.of("someKey", ""),
                 List.of("no_such_tool")::contains)) {
-            assertThat(resolver.tools()).isEmpty();
+            assertThat(resolver.toolDefinition()).isEmpty();
         }
     }
 

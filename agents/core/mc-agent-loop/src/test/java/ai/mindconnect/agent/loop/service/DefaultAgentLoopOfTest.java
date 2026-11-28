@@ -70,7 +70,7 @@ class DefaultAgentLoopOfTest {
         Tool clock = Tool.of(new ToolDefinition("clock", "The time.", Map.of("type", "object")), arguments -> "12:00");
         ToolResolver withGuidance = new ToolResolver() {
             @Override
-            public List<ToolDefinition> tools() {
+            public List<ToolDefinition> toolDefinition() {
                 return List.of(clock.definition());
             }
 

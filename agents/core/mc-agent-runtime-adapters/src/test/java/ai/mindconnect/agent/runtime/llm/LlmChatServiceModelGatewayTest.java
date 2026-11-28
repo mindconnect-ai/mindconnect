@@ -40,7 +40,7 @@ class LlmChatServiceModelGatewayTest {
         LlmAnswer answer = gateway.ask(new ModelRequest(TurnId.of("t1"), ModelSettings.ofModel("model"),
                 "You help.", List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi")))), List.of()), event -> { });
 
-        assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("Hello.");
+        assertThat(answer.message()).extracting(TurnMessage::text).containsExactly("Hello.");
         assertThat(heard).containsExactly("t1 {\"input\":\"Hi\"}");
     }
 }

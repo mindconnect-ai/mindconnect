@@ -74,7 +74,7 @@ final class SessionTitleWorker implements BackgroundWorker {
                         session.agent() == null ? ModelSettings.NONE : session.agent().modelSettings()),
                 INSTRUCTIONS,
                 List.of(TurnMessage.user(List.of(new ContentPart.Text(exchange)))), List.of()), event -> { });
-        String found = answer.messages().stream().map(TurnMessage::text).findFirst().orElse("").strip();
+        String found = answer.message().stream().map(TurnMessage::text).findFirst().orElse("").strip();
         String title = found.length() <= LONGEST_TITLE ? found : found.substring(0, LONGEST_TITLE).strip() + "…";
         if (title.isEmpty()) {
             return;

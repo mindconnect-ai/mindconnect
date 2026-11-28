@@ -11,7 +11,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.api.ManagedSession;
 import ai.mindconnect.agent.runtime.api.domain.Session;

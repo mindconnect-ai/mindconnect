@@ -42,7 +42,7 @@ public record Turn(
     }
 
     /** Whether the turn stands still until someone answers what it asked; its interruption list says what. */
-    public boolean waits() {
+    public boolean waitsForAnswer() {
         return status == TurnStatus.INTERRUPTED;
     }
 }

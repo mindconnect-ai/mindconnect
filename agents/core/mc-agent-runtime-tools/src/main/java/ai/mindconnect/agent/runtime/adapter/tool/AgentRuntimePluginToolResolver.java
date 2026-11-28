@@ -66,7 +66,7 @@ public final class AgentRuntimePluginToolResolver implements SessionToolResolver
         ToolCallScope scope = ToolCallScope.ofSession(session.userId(), session.id(), workingDir.toString());
         return new ToolResolver() {
             @Override
-            public List<ToolDefinition> tools() {
+            public List<ToolDefinition> toolDefinition() {
                 return agent.tools().stream()
                         .map(binding -> resolve(binding.name()))
                         .flatMap(Optional::stream)

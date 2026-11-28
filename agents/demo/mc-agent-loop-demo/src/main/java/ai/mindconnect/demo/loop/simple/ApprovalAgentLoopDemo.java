@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import ai.mindconnect.agent.capabilities.domain.PermissionRule;
-import ai.mindconnect.agent.capabilities.service.PermissionToolResolver;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.service.PermissionToolResolver;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -65,7 +65,7 @@ public final class ApprovalAgentLoopDemo {
             System.out.println("> " + TASK);
             TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), ApprovalAgentLoopDemo::print);
             TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
-            while (outcome.waits()) {
+            while (outcome.waitsForAnswer()) {
                 InterruptionAnswer[] answer = outcome.interruption().stream()
                         .map(waiting -> decision(waiting, console)).toArray(InterruptionAnswer[]::new);
                 outcome = loop.resume(turn, answer);

@@ -2,7 +2,7 @@ package ai.mindconnect.demo.sdk;
 
 import java.util.function.Function;
 
-import ai.mindconnect.agent.capabilities.service.AskUserTool;
+import ai.mindconnect.agent.loop.service.AskUserTool;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;

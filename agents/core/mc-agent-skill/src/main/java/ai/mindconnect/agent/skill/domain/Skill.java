@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-import ai.mindconnect.agent.capabilities.domain.FrontMatter;
-import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.domain.FrontMatter;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
 
 /**
  * A skill: a piece of know-how an agent loads when it needs it, instead of

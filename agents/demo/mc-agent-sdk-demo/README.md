@@ -67,7 +67,7 @@ AgentRuntime runtime = AgentRuntime.builder()
         .agent(assistant)
         .toolResolver(AgentLoopPluginToolResolver.load(workspace, Map.of(),
                 List.of("file_write", "bash")::contains))   // our tool plugins, closed with the runtime
-        .permission("bash", PermissionEffect.ASK)
+        .permissionRule(PermissionRule.ask("bash"))
         .build();
 ```
 
@@ -85,7 +85,7 @@ mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=
 ```
 
 What the SDK makes easier than the runtime by hand: the permission capability is installed,
-`permission(tool, ASK)` asks without touching the agent's bindings, and `toolResolver(...)` takes our
+`permissionRule(PermissionRule.ask(tool))` asks without touching the agent's bindings, and `toolResolver(...)` takes our
 tool plugins and closes them with the runtime.
 
 What is still in the way:
@@ -133,7 +133,9 @@ tools bring the document converter for `web_read` into this module (Tika, PDFBox
 
 [`ToolboxSdkDemo`](src/main/java/ai/mindconnect/demo/sdk/ToolboxSdkDemo.java) is `ToolboxAgentLoopDemo` of
 `mc-agent-loop-tools-demo` in a session: the same tools, skills, sub-agents and agent, stated the same way,
-handed to `AgentRuntime.builder()` with `toolResolver`, `skillResolver` and `agentResolver`. A turn is
+handed to `AgentRuntime.builder()` with the same calls the loop demo makes on `InMemoryAgentLoop.builder()`:
+`model`, `toolResolver`, `skillResolver`, `agentResolver`, `permissionRule`. The model is named once, on the
+builder; the agent names none. A turn is
 started and resumed with `runtime.start(...)` and `runtime.resume(...)` the way a loop's is; what the
 session adds is that the runtime keeps the conversation, each sub-agent runs as a turn in a session of its
 own, and the agent names the sub-agents it may call.

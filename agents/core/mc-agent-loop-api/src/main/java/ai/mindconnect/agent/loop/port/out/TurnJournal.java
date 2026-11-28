@@ -2,7 +2,7 @@ package ai.mindconnect.agent.loop.port.out;
 
 import java.util.List;
 
-import ai.mindconnect.agent.loop.domain.ToolCalls;
+import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnProgress;
 
@@ -48,7 +48,7 @@ public interface TurnJournal {
      * those instead.
      */
     default TurnProgress progress() {
-        return TurnProgress.of(ToolCalls.episode(load()));
+        return TurnProgress.of(ToolCallFold.episode(load()));
     }
 
     /**

@@ -9,10 +9,10 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
-import ai.mindconnect.agent.capabilities.domain.PermissionRule;
-import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
-import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -59,7 +59,7 @@ class CapabilitiesWithoutEngineTest {
     private static final AgentDefinition LEAD = new AgentDefinition("lead", "Leads.", "You lead.",
             ModelSettings.NONE,
             List.of(ToolBinding.of("web_search"), ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")),
-            10, Map.of(SubAgentPlugin.SUB_AGENTS, List.of("researcher")));
+            10, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
     private static final AgentContext CONTEXT = new AgentContext(SESSION, LEAD, TurnId.of("t1"));
 
     private PluginRegistry registry;
@@ -91,7 +91,7 @@ class CapabilitiesWithoutEngineTest {
     @Test
     void an_agent_that_picks_its_skills_sees_and_loads_only_those() {
         AgentDefinition picky = new AgentDefinition("picky", "Picks.", "You pick.", ModelSettings.NONE, List.of(), 5,
-                Map.of(SkillPlugin.SKILLS, List.of("other")));
+                Map.of(AgentDefinition.SKILL, List.of("other")));
         AgentContext context = new AgentContext(SESSION, picky, CONTEXT.turnId());
         ToolCall load = new ToolCall("c1", "skill", Map.of("name", "citations"));
 
@@ -172,7 +172,7 @@ class CapabilitiesWithoutEngineTest {
         AgentDefinition titles = new AgentDefinition("titles", "Names chats.", "You name.", ModelSettings.NONE,
                 List.of(), 5, Map.of(SubAgentPlugin.CALLABLE, false));
         AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.NONE, List.of(), 10,
-                Map.of(SubAgentPlugin.SUB_AGENTS, List.of("researcher", "titles")));
+                Map.of(AgentDefinition.SUB_AGENT, List.of("researcher", "titles")));
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(titles)));
         SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
 
@@ -206,13 +206,13 @@ class CapabilitiesWithoutEngineTest {
     private List<ToolDefinition> offered() {
         SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
         return registry.run(RuntimeHook.TOOL_OFFER, CONTEXT,
-                context -> tools.forSession(context.agent(), context.session()).tools());
+                context -> tools.forSession(context.agent(), context.session()).toolDefinition());
     }
 
     private List<String> offeredNames() {
         SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
         return registry.run(RuntimeHook.TOOL_OFFER, CONTEXT, context ->
-                        tools.forSession(context.agent(), context.session()).tools().stream()
+                        tools.forSession(context.agent(), context.session()).toolDefinition().stream()
                         .filter(tool -> context.agent().uses(tool.name()))
                         .toList())
                 .stream().map(ToolDefinition::name).toList();

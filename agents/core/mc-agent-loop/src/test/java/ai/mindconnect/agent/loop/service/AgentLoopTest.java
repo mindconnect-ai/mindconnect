@@ -12,9 +12,10 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolCalls;
+import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -106,7 +107,7 @@ class AgentLoopTest {
             whileAnswering.run();
             LlmAnswer answer = script.pop();
             // a streaming model: the answer text goes out word by word first
-            for (TurnMessage message : answer.messages()) {
+            for (TurnMessage message : answer.message()) {
                 for (String word : message.text().split(" ")) {
                     if (!word.isEmpty()) events.onEvent(new TurnStreamEvent.TextDelta(word));
                 }
@@ -133,7 +134,7 @@ class AgentLoopTest {
             results.put(callId, new ToolResult.Running());
         }
 
-        @Override public void execute(String requestId, String sessionId, ToolCalls.Call call) {
+        @Override public void execute(String requestId, String sessionId, ToolCallFold.Call call) {
             executed.add(call.callId());
             results.putIfAbsent(call.callId(), new ToolResult.Running());
         }
@@ -176,7 +177,7 @@ class AgentLoopTest {
 
         /** A loop as a caller holds it: one for every turn. */
         AgentLoop loop(int maxRounds) {
-            return new DefaultAgentLoop(new DefaultAgentRound(llm, executor, () -> "", ToolResolver.of(List.of())), maxRounds);
+            return new DefaultAgentLoop(new DefaultAgentRound(llm, executor, () -> "", ToolResolver.of(List.of()), ModelSettings.NONE), maxRounds);
         }
 
         /** The context a caller builds, the same for the start and for every resume. */
@@ -331,7 +332,7 @@ class AgentLoopTest {
         assertThat(f.executor.executed).containsExactly("c1", "c2");
         assertThat(f.log.last().type()).isEqualTo(TurnMessage.Type.TOOL_RESULT);
         assertThat(f.log.last().text()).contains("round cap of 2");
-        assertThat(ToolCalls.of(ToolCalls.episode(f.log.load())).allDone()).isTrue();
+        assertThat(ToolCallFold.of(ToolCallFold.episode(f.log.load())).allDone()).isTrue();
     }
 
     @Test
@@ -552,7 +553,7 @@ class AgentLoopTest {
         assertThat(f.start().waits()).isTrue();
 
         // user, answer, steering message, tool call — still one turn
-        assertThat(TurnProgress.of(ToolCalls.episode(f.log.load())).modelRounds()).isEqualTo(2);
+        assertThat(TurnProgress.of(ToolCallFold.episode(f.log.load())).modelRounds()).isEqualTo(2);
         assertThat(f.resume().rounds()).isEqualTo(2);
     }
 
@@ -655,7 +656,7 @@ class AgentLoopTest {
         ScriptedLlm llm = new ScriptedLlm()
                 .answer(TurnMessage.assistant("to the first")).answer(TurnMessage.assistant("to the second"));
         AgentLoop loop = new DefaultAgentLoop(
-                new DefaultAgentRound(llm, new HandSteeredExecutor(), () -> "", ToolResolver.of(List.of())), 10);
+                new DefaultAgentRound(llm, new HandSteeredExecutor(), () -> "", ToolResolver.of(List.of()), ModelSettings.NONE), 10);
         TurnContext other = new TurnContext("req2", "session-2", second.log, second.events::add,
                 List::of, List.of());
 

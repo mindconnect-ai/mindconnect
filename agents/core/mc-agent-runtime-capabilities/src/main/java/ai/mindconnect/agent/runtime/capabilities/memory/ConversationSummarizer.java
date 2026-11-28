@@ -51,6 +51,6 @@ final class ConversationSummarizer {
                         background.get().map(BackgroundModel::settings).orElse(settings), INSTRUCTIONS,
                         List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation)))), List.of()),
                         event -> { })
-                .messages().stream().map(TurnMessage::text).collect(Collectors.joining("\n")).strip();
+                .message().stream().map(TurnMessage::text).collect(Collectors.joining("\n")).strip();
     }
 }

@@ -6,7 +6,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.util.List;
 
-import ai.mindconnect.agent.capabilities.service.AskUserTool;
+import ai.mindconnect.agent.loop.service.AskUserTool;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -56,7 +56,7 @@ public final class AskUserAgentLoopDemo {
             System.out.println("> " + TASK);
             TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), AskUserAgentLoopDemo::print);
             TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
-            while (outcome.waits()) {
+            while (outcome.waitsForAnswer()) {
                 InterruptionAnswer[] answer = outcome.interruption().stream()
                         .map(waiting -> reply(waiting, console, unattendedAnswer)).toArray(InterruptionAnswer[]::new);
                 outcome = loop.resume(turn, answer);

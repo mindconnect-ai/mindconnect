@@ -3,9 +3,9 @@ package ai.mindconnect.agent.runtime.capabilities.permission;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
-import ai.mindconnect.agent.capabilities.domain.PermissionRule;
-import ai.mindconnect.agent.capabilities.service.AskUserTool;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.service.AskUserTool;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolOutput;

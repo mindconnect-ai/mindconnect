@@ -53,7 +53,7 @@ final class RegistryToolResolver implements SessionToolResolver {
     public ToolResolver forSession(AgentDefinition agent, Session session) {
         return new ToolResolver() {
             @Override
-            public List<ToolDefinition> tools() {
+            public List<ToolDefinition> toolDefinition() {
                 ToolCallScope scope = scope(agent, session);
                 return bound(agent, session).stream()
                         .map(tool -> registered.get().resolve(tool, scope))

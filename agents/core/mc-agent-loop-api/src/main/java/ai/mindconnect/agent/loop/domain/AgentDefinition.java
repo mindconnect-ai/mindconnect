@@ -1,9 +1,11 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * What an agent is: its instructions, the model it prefers, the tools it may
@@ -41,9 +43,77 @@ public record AgentDefinition(
         Map<String, Object> metadata
 ) {
 
+    /**
+     * The key in {@link #metadata} under which an agent names the agents it may
+     * hand a task to: a list of agent names. Here, in one place, because a bare
+     * loop and a session both read it, and stored agents carry it.
+     */
+    public static final String SUB_AGENT = "subAgents";
+
+    /**
+     * The key in {@link #metadata} that picks an agent's skills: a list of skill
+     * names. Without the key the agent may load every skill there is — one added
+     * later is in reach without touching the agent; with an empty list it has
+     * none.
+     */
+    public static final String SKILL = "skills";
+
+    /** The model rounds one turn may take where nobody says otherwise. */
+    public static final int DEFAULT_MAX_ROUNDS = 20;
+
     public AgentDefinition {
         tools = List.copyOf(tools);
         metadata = Map.copyOf(metadata);
+    }
+
+    /**
+     * An agent with a name, what it is for and its instructions — no model of its
+     * own, no tools, every skill in reach, nobody to hand a task to — to be
+     * filled in with the {@code with…} methods.
+     */
+    public static AgentDefinition of(String name, String description, String instructions) {
+        return new AgentDefinition(name, description, instructions, ModelSettings.NONE, List.of(), DEFAULT_MAX_ROUNDS,
+                Map.of());
+    }
+
+    /** This agent on another model, the rest of its model settings kept. */
+    public AgentDefinition withModel(String model) {
+        return withModelSettings(new ModelSettings(model, modelSettings.temperature(), modelSettings.maxOutputTokens(),
+                modelSettings.reasoningEffort(), modelSettings.extra()));
+    }
+
+    /** This agent with these tools too, each offered at once. */
+    public AgentDefinition withTool(String... toolName) {
+        List<ToolBinding> more = new ArrayList<>(tools);
+        Stream.of(toolName).filter(name -> !uses(name)).map(ToolBinding::of).forEach(more::add);
+        return new AgentDefinition(name, description, instructions, modelSettings, more, maxRounds, metadata);
+    }
+
+    /** This agent with these skills in reach too; the first one picked ends "every skill". */
+    public AgentDefinition withSkill(String... skillName) {
+        return with(SKILL, joined(skill().orElse(List.of()), skillName));
+    }
+
+    /** This agent able to hand a task to these agents too. */
+    public AgentDefinition withSubAgent(String... agentName) {
+        return with(SUB_AGENT, joined(subAgent(), agentName));
+    }
+
+    /** The agents this one may hand a task to; none when it names none. */
+    public List<String> subAgent() {
+        return metadata.get(SUB_AGENT) instanceof List<?> names ? names.stream().map(String::valueOf).toList() : List.of();
+    }
+
+    /** The skills this agent may load; empty when it may load every skill, an empty list when none. */
+    public Optional<List<String>> skill() {
+        return metadata.get(SKILL) instanceof List<?> picked
+                ? Optional.of(picked.stream().map(String::valueOf).toList()) : Optional.empty();
+    }
+
+    private static List<String> joined(List<String> before, String... more) {
+        List<String> all = new ArrayList<>(before);
+        Stream.of(more).filter(name -> !all.contains(name)).forEach(all::add);
+        return List.copyOf(all);
     }
 
     /** This agent with other model settings: how a turn keeps the settings it runs with. */

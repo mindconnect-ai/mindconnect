@@ -72,7 +72,6 @@
         <module>core/mc-agent-loop</module>
         <module>core/mc-agent-loop-llm</module>
         <module>core/mc-agent-loop-tools</module>
-        <module>core/mc-agent-capabilities</module>
         <module>core/mc-agent-runtime-tools</module>
         <module>core/mc-agent-runtime-files</module>
         <module>core/mc-agent-runtime-api</module>

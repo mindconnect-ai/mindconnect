@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
-import ai.mindconnect.agent.capabilities.service.SkillToolResolver;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
@@ -20,14 +20,6 @@ import ai.mindconnect.plugin.PluginRegistry;
  * someone contributes, for the session and as far as the agent picks them.
  */
 public final class SkillPlugin implements Plugin {
-
-    /**
-     * The key in an agent's metadata that picks its skills: a list of skill
-     * names. Without the key the agent may load every skill there is — one
-     * added later is in reach without touching the agent; with an empty
-     * list it has none, and is offered neither the list nor the tool.
-     */
-    public static final String SKILLS = "skills";
 
     /** The name of the tool that loads a skill, for whoever treats what it returns unlike other tool results. */
     public static final String TOOL = SkillToolResolver.TOOL;
@@ -46,7 +38,7 @@ public final class SkillPlugin implements Plugin {
         // Offered without the agent naming it: an agent that has skills must be able to load them.
         registry.after(RuntimeHook.TOOL_OFFER, (context, tools) -> {
             List<ToolDefinition> skillTool = new SkillToolResolver(
-                    picked(context.agent(), every.forSession(context.session()))).tools();
+                    picked(context.agent(), every.forSession(context.session()))).toolDefinition();
             if (skillTool.isEmpty() || tools.stream().anyMatch(tool -> TOOL.equals(tool.name()))) {
                 return tools;
             }
@@ -66,17 +58,16 @@ public final class SkillPlugin implements Plugin {
 
     /** The skills an agent may load; empty when it may load every skill, an empty list when none. */
     public static Optional<List<String>> skillsOf(AgentDefinition agent) {
-        return agent.metadata().get(SKILLS) instanceof List<?> picked
-                ? Optional.of(picked.stream().map(String::valueOf).toList()) : Optional.empty();
+        return agent.skill();
     }
 
     /** The agent with every skill in reach, also the ones added later: no entry at all. */
     public static AgentDefinition withEverySkill(AgentDefinition agent) {
-        return agent.with(SKILLS, null);
+        return agent.with(AgentDefinition.SKILL, null);
     }
 
     /** The agent with only these skills in reach; an empty list is none. */
     public static AgentDefinition withSkills(AgentDefinition agent, List<String> names) {
-        return agent.with(SKILLS, List.copyOf(names));
+        return agent.with(AgentDefinition.SKILL, List.copyOf(names));
     }
 }

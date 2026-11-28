@@ -9,13 +9,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
 import ai.mindconnect.agent.cli.local.file.FileAgentResolver;
 import ai.mindconnect.agent.cli.local.file.FileApprovalMemory;
 import ai.mindconnect.agent.cli.local.file.FileSourcePlugin;
 import ai.mindconnect.agent.cli.local.file.HarnessDirectories;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
@@ -76,7 +76,7 @@ public final class LocalRuntime {
                         registry.provide(SessionStore.class, () -> sessions)))
                 .approvalMemory(new FileApprovalMemory(() -> sessions, directories, json))
                 // Writing is the one thing here that cannot be taken back by reading again.
-                .permission("write_file", PermissionEffect.ASK)
+                .permissionRule(PermissionRule.ask("write_file"))
                 .plugin(new FileSourcePlugin(directories, json))
                 // After the files: an agent of this name in a .mc folder replaces the built-in one.
                 .plugin(provides("agent-built-in", registry -> registry.contribute(SessionAgentResolver.class,

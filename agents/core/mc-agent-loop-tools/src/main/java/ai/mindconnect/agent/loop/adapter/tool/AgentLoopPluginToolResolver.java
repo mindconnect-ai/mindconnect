@@ -59,7 +59,7 @@ public final class AgentLoopPluginToolResolver implements ToolResolver, AutoClos
     }
 
     @Override
-    public List<ToolDefinition> tools() {
+    public List<ToolDefinition> toolDefinition() {
         return plugins.knownToolNames().stream()
                 .map(this::resolve)
                 .flatMap(Optional::stream)

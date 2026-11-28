@@ -39,7 +39,7 @@ public final class GatewayLlmProvider implements LlmProvider {
         // Starts from what exists and the agent names; who may see what is the hooks' business.
         List<ToolDefinition> offered = hooks.run(RuntimeHook.TOOL_OFFER, context, asked ->
                 prompt.tool().stream().filter(tool -> asked.agent().uses(tool.name())).toList());
-        ModelRequest request = new ModelRequest(context.turnId(), context.agent().modelSettings(), instructions,
+        ModelRequest request = new ModelRequest(context.turnId(), prompt.modelSettings(), instructions,
                 prompt.history(), offered);
         return hooks.run(RuntimeHook.MODEL_CALL, new ModelCall(context, request),
                 call -> gateway.ask(call.request(), events));

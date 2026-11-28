@@ -31,7 +31,7 @@ import org.springframework.core.env.Environment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.management.ManagementPlugin;
 import ai.mindconnect.agent.management.api.AgentManagement;
 import ai.mindconnect.agent.management.api.ManagedSession;
@@ -73,6 +73,7 @@ import ai.mindconnect.agent.runtime.llm.plugin.LlmPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.runtime.prompt.PebblePromptRenderer;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.tool.TimeZones;
@@ -175,6 +176,8 @@ public class RuntimeEngineAutoConfiguration {
 
         var builder = AgentRuntime.builder()
                 .scope(scope)
+                // Stored agents write their instructions as Pebble templates.
+                .promptRenderer(new PebblePromptRenderer())
                 // Made from the runtime's services: a store in the database writes its tasks with the runtime's mapper.
                 .taskQueue(registry -> taskQueue(env, dataSource, registry.get(JsonMapperFactory.class)))
                 // The application's JSON, as its customizers say; Spring's ObjectMapper is this one.

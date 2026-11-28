@@ -3,8 +3,8 @@ package ai.mindconnect.demo.loop.simple;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 
-import ai.mindconnect.agent.capabilities.adapter.file.DirectorySkillResolver;
-import ai.mindconnect.agent.capabilities.service.SkillToolResolver;
+import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
+import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.TurnMessage;

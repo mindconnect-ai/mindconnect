@@ -10,10 +10,10 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
-import ai.mindconnect.agent.capabilities.domain.PermissionRule;
-import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
-import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -114,7 +114,7 @@ class EngineWithCapabilitiesTest {
     private static final AgentDefinition LEAD = new AgentDefinition("lead", "Leads.", "You lead.",
             ModelSettings.ofModel("big"),
             List.of(ToolBinding.of("bash"), ToolBinding.of("ask_user"), ToolBinding.deferred("read_pdf")),
-            10, Map.of(SubAgentPlugin.SUB_AGENTS, List.of("researcher")));
+            10, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
 
     private final ScriptedGateway model = new ScriptedGateway();
     private final List<TraceRecord> traces = new CopyOnWriteArrayList<>();
@@ -453,7 +453,7 @@ class EngineWithCapabilitiesTest {
                 new AgentDefinition("operator", "Runs commands.",
                         "You operate.", ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of()))));
         AgentDefinition boss = new AgentDefinition("boss", "Delegates.", "You delegate.", ModelSettings.NONE,
-                List.of(), 5, Map.of(SubAgentPlugin.SUB_AGENTS, List.of("operator")));
+                List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("operator")));
         model.script.add(call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
         model.script.add(call("c2", "bash", Map.of()));
         model.script.add(TurnMessage.assistant("Ran."));

@@ -89,7 +89,9 @@ mc-agent-loop-tools-demo
 bare loop can do into one program: the real tools (bash, files, web), bash only after approval, a question
 to the user, a skill and a sub-agent read from directories in the resources, and two turns on one
 conversation. Tools, skills, agents and the agent itself are stated exactly as in the session demo
-`ToolboxSdkDemo` of `mc-agent-sdk-demo`. It runs unattended: the user's answer is the program argument,
+`ToolboxSdkDemo` of `mc-agent-sdk-demo`, and `InMemoryAgentLoop.builder()` takes them with the same calls as
+`AgentRuntime.builder()` there — `model`, `agent`, `toolResolver`, `skillResolver`, `agentResolver`,
+`permissionRule` —, offering the agent only the tools, skills and sub-agents it names. It runs unattended: the user's answer is the program argument,
 every approval is given.
 
 ```bash

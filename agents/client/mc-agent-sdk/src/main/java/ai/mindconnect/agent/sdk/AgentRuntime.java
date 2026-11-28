@@ -58,7 +58,7 @@ public final class AgentRuntime implements AutoCloseable {
      * Says {@code message} in the session and waits until the turn has ended
      * or stopped to ask — the session's counterpart of a loop's {@code start}.
      * What the turn reports on the way goes to {@code events}; a turn that
-     * {@linkplain Turn#waits() waits} lists what it asks in its interruptions,
+     * {@linkplain Turn#waitsForAnswer() waits for an answer} lists what it asks in its interruptions,
      * for {@link #resume}.
      */
     public Turn start(Session session, String message, TurnEventListener events) {
@@ -95,7 +95,7 @@ public final class AgentRuntime implements AutoCloseable {
         })) {
             TurnId turnId = starting.get();
             Turn turn = turnService().find(turnId).orElseThrow();
-            while (!turn.status().isFinal() && !turn.waits()) {
+            while (!turn.status().isFinal() && !turn.waitsForAnswer()) {
                 stopped.poll(100, TimeUnit.MILLISECONDS);
                 turn = turnService().find(turnId).orElseThrow();
             }

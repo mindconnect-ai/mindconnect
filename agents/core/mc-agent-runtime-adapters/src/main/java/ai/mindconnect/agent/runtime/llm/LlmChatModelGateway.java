@@ -20,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import ai.mindconnect.agent.loop.adapter.llm.LlmRequestMapper;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -128,18 +129,9 @@ public final class LlmChatModelGateway implements ModelGateway {
         MediaParts mediaParts = new MediaParts(media, configuration(settings).orElse(null), request);
         request.messages().forEach(message -> llmMessage(message, mediaParts).ifPresent(messages::add));
 
-        Map<String, Object> additional = new LinkedHashMap<>(settings.extra());
-        if (settings.reasoningEffort() != null) {
-            additional.put("reasoning_effort", settings.reasoningEffort());
-        }
-        // -1 leaves temperature and output limit to the LLM config.
-        return new LlmRequest(settings.model(), messages,
-                request.tools().stream()
-                        .map(tool -> ToolDefinition.of(tool.name(), tool.description(), tool.parametersSchema()))
-                        .toList(),
-                settings.temperature() == null ? -1 : settings.temperature(),
-                settings.maxOutputTokens() == null ? -1 : settings.maxOutputTokens(),
-                true, additional);
+        return LlmRequestMapper.streaming(settings, null, messages, request.tools().stream()
+                .map(tool -> ToolDefinition.of(tool.name(), tool.description(), tool.parametersSchema()))
+                .toList());
     }
 
     /** One history message as the model reads it; empty for a marker the model never sees. */

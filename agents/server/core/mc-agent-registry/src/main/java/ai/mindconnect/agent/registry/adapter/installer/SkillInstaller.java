@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.registry.adapter.installer;
 
-import ai.mindconnect.agent.capabilities.domain.FrontMatter;
+import ai.mindconnect.agent.loop.domain.FrontMatter;
 import ai.mindconnect.agent.registry.domain.ImportMode;
 import ai.mindconnect.agent.registry.domain.ImportStatus;
 import ai.mindconnect.agent.registry.domain.ImportedItem;

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolCalls;
+import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -31,8 +31,8 @@ class SynchronousToolExecutorApprovalTest {
             })));
     private final ToolResolver gated = new ToolResolver() {
         @Override
-        public List<ToolDefinition> tools() {
-            return plain.tools();
+        public List<ToolDefinition> toolDefinition() {
+            return plain.toolDefinition();
         }
 
         @Override
@@ -119,7 +119,7 @@ class SynchronousToolExecutorApprovalTest {
         assertThat(deletions).hasValue(0);
     }
 
-    private static ToolCalls.Call call(String callId, String name) {
-        return new ToolCalls.Call(callId, name, Map.of("path", "a.tmp"), ToolCalls.State.RUNNABLE);
+    private static ToolCallFold.Call call(String callId, String name) {
+        return new ToolCallFold.Call(callId, name, Map.of("path", "a.tmp"), ToolCallFold.State.RUNNABLE);
     }
 }

@@ -10,7 +10,8 @@ import java.util.Map;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.ToolCalls;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -78,14 +79,14 @@ class AgentLoopOpenAiLiveTest {
     private static final class ImmediateExecutor implements AgentRoundToolExecutor {
         private final Map<String, Function<Map<String, Object>, String>> tools;
         private final Map<String, ToolResult> results = new HashMap<>();
-        private final List<ToolCalls.Call> executed = new ArrayList<>();
+        private final List<ToolCallFold.Call> executed = new ArrayList<>();
         private Runnable whileExecuting = () -> { };
 
         ImmediateExecutor(Map<String, Function<Map<String, Object>, String>> tools) {
             this.tools = tools;
         }
 
-        @Override public void execute(String requestId, String sessionId, ToolCalls.Call call) {
+        @Override public void execute(String requestId, String sessionId, ToolCallFold.Call call) {
             executed.add(call);
             whileExecuting.run();
             results.put(call.callId(), ToolResult.ok(tools.get(call.name()).apply(call.arguments())));
@@ -125,7 +126,7 @@ class AgentLoopOpenAiLiveTest {
                 new DefaultAgentRound(
                         new OpenAiResponsesLlmProvider(TestOpenAi.apiKey(), TestOpenAi.model(),
                                 "Answer with one short sentence.", List.of(WEATHER_TOOL)),
-                        executor, () -> "", ToolResolver.of(List.of())),
+                        executor, () -> "", ToolResolver.of(List.of()), ModelSettings.NONE),
                 5);
     }
 

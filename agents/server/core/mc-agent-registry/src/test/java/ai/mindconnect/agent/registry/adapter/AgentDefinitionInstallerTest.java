@@ -77,7 +77,7 @@ class AgentDefinitionInstallerTest {
         installer.install(ENTRY, json, ImportMode.SKIP_EXISTING);
 
         assertThat(repository.findByName("web-researcher").orElseThrow().definition().metadata())
-                .containsEntry(SkillPlugin.SKILLS, List.of("weekly-report"));
+                .containsEntry(AgentDefinition.SKILL, List.of("weekly-report"));
     }
 
     @Test
@@ -107,7 +107,7 @@ class AgentDefinitionInstallerTest {
     @Test
     void references_are_the_agents_running_on_a_config_or_calling_an_agent() {
         agent("web-researcher", "", "p", "default", Map.of());
-        agent("lead", "", "p", "other", Map.of(SubAgentPlugin.SUB_AGENTS, List.of("web-researcher")));
+        agent("lead", "", "p", "other", Map.of(AgentDefinition.SUB_AGENT, List.of("web-researcher")));
 
         assertThat(installer.referencesTo(RegistryItemType.LLM_CONFIG, "default")).containsExactly("web-researcher");
         assertThat(installer.referencesTo(RegistryItemType.AGENT, "web-researcher")).containsExactly("lead");
@@ -116,7 +116,7 @@ class AgentDefinitionInstallerTest {
 
     @Test
     void references_to_a_skill_are_the_agents_naming_it_not_the_ones_loading_all() {
-        agent("writer", "", "p", "default", Map.of(SkillPlugin.SKILLS, List.of("weekly-report")));
+        agent("writer", "", "p", "default", Map.of(AgentDefinition.SKILL, List.of("weekly-report")));
         agent("everything", "", "p", "default", Map.of());
 
         assertThat(installer.referencesTo(RegistryItemType.SKILL, "weekly-report")).containsExactly("writer");

@@ -14,7 +14,7 @@ import java.util.Set;
  * resumes it then instead of holding a thread.
  *
  * @param rounds     how many model rounds were turned; log and task-manager food
- * @param waitingFor the callIds being waited for — only for {@link Status#WAITING_FOR_TOOLS}
+ * @param waitingFor the callIds being waited for — only for {@link Status#WAITING}
  * @param interruption of those, the ones that wait for someone outside — a
  *                   question, an approval — to be answered when the turn is
  *                   resumed; the others wait for a tool to finish
@@ -30,7 +30,7 @@ public record TurnOutcome(Status status, IncompleteReason incompleteReason,
         interruption = List.copyOf(interruption);
     }
 
-    public enum Status { COMPLETED, INCOMPLETE, CANCELLED, WAITING_FOR_TOOLS }
+    public enum Status { COMPLETED, INCOMPLETE, CANCELLED, WAITING }
 
     public enum IncompleteReason { MAX_ROUNDS, MAX_OUTPUT_TOKENS }
 
@@ -47,19 +47,23 @@ public record TurnOutcome(Status status, IncompleteReason incompleteReason,
     }
 
     /** Not the end — the turn resumes when these calls are done. */
-    public static TurnOutcome waitingForTools(Set<String> callIds, List<Interruption> interruption, Usage usage,
-                                              int rounds) {
-        return new TurnOutcome(Status.WAITING_FOR_TOOLS, null, usage, rounds, callIds, interruption, "");
+    public static TurnOutcome waiting(Set<String> callId, List<Interruption> interruption, Usage usage, int rounds) {
+        return new TurnOutcome(Status.WAITING, null, usage, rounds, callId, interruption, "");
     }
 
     public boolean waits() {
-        return status == Status.WAITING_FOR_TOOLS;
+        return status == Status.WAITING;
+    }
+
+    /** Whether the turn waits for someone to answer what {@link #interruption()} lists — a person, not a tool. */
+    public boolean waitsForAnswer() {
+        return waits() && !interruption.isEmpty();
     }
 
     @Override
     public String toString() {
         if (waits()) {
-            return "WAITING_FOR_TOOLS on " + waitingFor + " after " + rounds + " round(s)";
+            return "WAITING on " + waitingFor + " after " + rounds + " round(s)";
         }
         return incompleteReason == null
                 ? status.name() + " after " + rounds + " round(s)"

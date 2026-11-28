@@ -22,6 +22,7 @@ import ai.mindconnect.agent.loop.port.out.LlmProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 
 class LoopAgentRunnerTest {
 
@@ -42,8 +43,9 @@ class LoopAgentRunnerTest {
         }
     };
 
-    private final LoopAgentRunner runner = new LoopAgentRunner(AgentResolver.of(RESEARCHER), ECHO,
-            ToolResolver.of(tool("search"), tool("bash")));
+    private final ToolResolver tools = ToolResolver.of(tool("search"), tool("bash"));
+    private final LoopAgentRunner runner = new LoopAgentRunner(AgentResolver.of(RESEARCHER),
+            agent -> DefaultAgentLoop.of(ECHO, agent.instructions(), tools.narrowedTo(agent)));
 
     @Test
     void the_agent_runs_in_a_loop_of_its_own_from_the_task_alone_with_the_tools_it_names() {

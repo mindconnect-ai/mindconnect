@@ -10,7 +10,7 @@ import java.util.List;
  * without anyone having kept a counter: a counter kept next to the messages
  * could disagree with them after a crash, a count taken from them cannot.
  *
- * <p>Feed it {@link ToolCalls#episode(List)}, as the tool-call fold: the
+ * <p>Feed it {@link ToolCallFold#episode(List)}, as the tool-call fold: the
  * rounds of earlier turns are not this turn's.
  */
 public record TurnProgress(int modelRounds, Usage usage) {

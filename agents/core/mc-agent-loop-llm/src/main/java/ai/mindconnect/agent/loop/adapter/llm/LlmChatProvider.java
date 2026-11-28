@@ -27,7 +27,8 @@ import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
 /**
  * The loop's model on an {@link LlmChatService}: the prompt the round puts together —
- * instructions, tools, conversation — translated into a gateway request. The chat is
+ * the agent's model settings, instructions, tools, conversation — translated into a
+ * gateway request; an agent that names no model runs on the default config. The chat is
  * the routing gateway, which finds the config by name, or
  * {@link LlmGatewayChatService} for one provider with the config in hand.
  *
@@ -39,17 +40,19 @@ import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 public final class LlmChatProvider implements LlmProvider {
 
     private final LlmChatService chat;
-    private final String configName;
+    private final String defaultConfig;
     private final Map<String, Cancellation> inFlight = new ConcurrentHashMap<>();
 
-    public LlmChatProvider(LlmChatService chat, String configName) {
+    /** @param defaultConfig the config an agent runs on when its model settings name none */
+    public LlmChatProvider(LlmChatService chat, String defaultConfig) {
         this.chat = chat;
-        this.configName = configName;
+        this.defaultConfig = defaultConfig;
     }
 
     @Override
     public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
-        LlmRequest request = LlmRequest.streaming(configName, messages(prompt), offered(prompt));
+        LlmRequest request = LlmRequestMapper.streaming(prompt.modelSettings(), defaultConfig, messages(prompt),
+                offered(prompt));
         LlmResponseCollector collector = new LlmResponseCollector();
         Cancellation cancellation = new Cancellation();
         inFlight.put(requestId, cancellation);

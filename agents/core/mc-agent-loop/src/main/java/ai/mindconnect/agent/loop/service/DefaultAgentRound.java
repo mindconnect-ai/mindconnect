@@ -10,8 +10,9 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
-import ai.mindconnect.agent.loop.domain.ToolCalls;
+import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -47,25 +48,29 @@ public final class DefaultAgentRound implements AgentRound {
     private final AgentRoundToolExecutor agentRoundToolExecutor;
     private final Supplier<String> instructions;
     private final ToolResolver toolResolver;
+    private final ModelSettings modelSettings;
 
     /**
      * @param instructions asked for every model call, so they may be rendered
      *                     from a template with what holds at that moment
      * @param toolResolver what the model is offered, and what it adds to the
      *                     instructions; running the calls is the executor's
+     * @param modelSettings the agent's model settings, handed to the model with
+     *                      every call
      */
     public DefaultAgentRound(LlmProvider llm, AgentRoundToolExecutor agentRoundToolExecutor,
-                             Supplier<String> instructions, ToolResolver toolResolver) {
+                             Supplier<String> instructions, ToolResolver toolResolver, ModelSettings modelSettings) {
         this.llm = llm;
         this.agentRoundToolExecutor = agentRoundToolExecutor;
         this.instructions = instructions;
         this.toolResolver = toolResolver;
+        this.modelSettings = modelSettings;
     }
 
     @Override
     public RoundOutcome execute(String requestId, String sessionId, List<TurnMessage> history,
                                 TurnEventListener events) {
-        ToolCalls toolCalls = ToolCalls.of(ToolCalls.episode(history));
+        ToolCallFold toolCalls = ToolCallFold.of(ToolCallFold.episode(history));
         return toolCalls.allDone()
                 ? askModel(requestId, sessionId, history, events)
                 : advanceCalls(requestId, sessionId, toolCalls);
@@ -91,29 +96,29 @@ public final class DefaultAgentRound implements AgentRound {
                                   TurnEventListener events) {
         events.onEvent(new TurnStreamEvent.AskingLlm());
         LlmAnswer answer = llm.ask(requestId, sessionId, prompt(history), events);
-        return new RoundOutcome(answer.messages(), outcomeOf(answer), answer.usage(), List.of());
+        return new RoundOutcome(answer.message(), outcomeOf(answer), answer.usage(), List.of());
     }
 
     private LlmPrompt prompt(List<TurnMessage> history) {
         String text = Stream.of(instructions.get(), toolResolver.instructions())
                 .filter(part -> part != null && !part.isBlank())
                 .collect(Collectors.joining("\n\n"));
-        return new LlmPrompt(text, toolResolver.tools(), history);
+        return new LlmPrompt(modelSettings, text, toolResolver.toolDefinition(), history);
     }
 
     private static RoundOutcome.Outcome outcomeOf(LlmAnswer answer) {
         if (answer.truncated()) return RoundOutcome.Outcome.TRUNCATED;
-        boolean callsRequested = answer.messages().stream()
+        boolean callsRequested = answer.message().stream()
                 .anyMatch(m -> m.type() == TurnMessage.Type.TOOL_CALL);
         return callsRequested ? RoundOutcome.Outcome.CALLS_REQUESTED : RoundOutcome.Outcome.ANSWERED;
     }
 
-    private RoundOutcome advanceCalls(String requestId, String sessionId, ToolCalls toolCalls) {
+    private RoundOutcome advanceCalls(String requestId, String sessionId, ToolCallFold toolCalls) {
         List<TurnMessage> added = new ArrayList<>();
         List<String> running = new ArrayList<>();
         boolean advanced = false;
 
-        for (ToolCalls.Call call : toolCalls.open()) {
+        for (ToolCallFold.Call call : toolCalls.open()) {
             switch (call.state()) {
                 case RUNNABLE -> {
                     // Marker BEFORE the dispatch reaches anyone — the caller
@@ -139,12 +144,12 @@ public final class DefaultAgentRound implements AgentRound {
         }
         RoundOutcome.Outcome outcome = advanced
                 ? RoundOutcome.Outcome.TOOLS_ADVANCED
-                : RoundOutcome.Outcome.WAITING_FOR_TOOLS;
+                : RoundOutcome.Outcome.WAITING;
         return new RoundOutcome(added, outcome, Usage.ZERO, running);
     }
 
     /** Collect a result. {@code null} means: still running, the next round asks again. */
-    private TurnMessage collect(String sessionId, ToolCalls.Call call) {
+    private TurnMessage collect(String sessionId, ToolCallFold.Call call) {
         return switch (agentRoundToolExecutor.result(sessionId, call.callId())) {
             case ToolResult.Finished finished ->
                     TurnMessage.toolResult(call.callId(), call.name(), finished.output(), finished.failed())

@@ -7,8 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.capabilities.adapter.file.DirectoryAgentResolver;
-import ai.mindconnect.agent.capabilities.domain.FrontMatter;
+import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
+import ai.mindconnect.agent.loop.domain.FrontMatter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -75,7 +75,7 @@ final class ProjectAgentFiles implements ProjectAgentSource {
             metadata.put(ManagedAgent.AGENT_ID, caller.metadata().get(ManagedAgent.AGENT_ID));
         }
         // An agent limited to two others cannot reach a third by way of a file in the repository.
-        metadata.put(SubAgentPlugin.SUB_AGENTS, SubAgentPlugin.subAgentsOf(caller));
+        metadata.put(AgentDefinition.SUB_AGENT, SubAgentPlugin.subAgentsOf(caller));
         return new AgentDefinition(file.name(), file.description(), file.instructions(),
                 model == null ? callers : new ModelSettings(model, callers.temperature(),
                         callers.maxOutputTokens(), callers.reasoningEffort(), callers.extra()),

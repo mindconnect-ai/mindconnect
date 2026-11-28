@@ -3,6 +3,7 @@ package ai.mindconnect.chatui.ui.controller;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
@@ -713,7 +714,7 @@ public class ChatUiController {
                 FALLBACK_MAX_ROUNDS,
                 // Its own id, as every agent has one: the tools read whose agent calls them.
                 Map.of(ManagedAgent.AGENT_ID, java.util.UUID.randomUUID().toString(),
-                        SubAgentPlugin.SUB_AGENTS, List.of()));
+                        AgentDefinition.SUB_AGENT, List.of()));
     }
 
     /** The default prompt of a chat that has no agent behind it. */

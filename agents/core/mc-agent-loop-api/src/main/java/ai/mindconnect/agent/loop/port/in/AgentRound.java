@@ -5,7 +5,7 @@ import java.util.List;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
-import ai.mindconnect.agent.loop.domain.ToolCalls;
+import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
@@ -17,7 +17,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * cancelling, steering, counting — belongs there.
  *
  * <p>A round holds no state: everything it needs to know is in the message
- * list that comes in — {@link ToolCalls} folds it, episode-locally. That is
+ * list that comes in — {@link ToolCallFold} folds it, episode-locally. That is
  * why the caller may do whatever it wants between rounds: persist, stream,
  * compact old tool results, cancel. One rule binds the caller: <b>shorten
  * yes, remove only when no call is open</b> — openness is derived, so a
@@ -27,7 +27,7 @@ public interface AgentRound {
 
     /**
      * One round over the FULL history. The fold itself is episode-local
-     * ({@link ToolCalls#episode}), the model call gets everything — old calls
+     * ({@link ToolCallFold#episode}), the model call gets everything — old calls
      * stay visible as context, only never executed again.
      *
      * <p>Returns what the round produced, unpersisted; the caller turns again

@@ -178,7 +178,7 @@ public final class ResponseReviewPlugin implements Plugin {
         return registry.get(ModelGateway.class).ask(new ModelRequest(context.turnId(), reviewer.modelSettings(),
                         instructions, List.of(TurnMessage.user(List.of(new ContentPart.Text(task(question, draft))))),
                         List.of()), event -> { })
-                .messages().stream().map(TurnMessage::text).collect(Collectors.joining("\n"));
+                .message().stream().map(TurnMessage::text).collect(Collectors.joining("\n"));
     }
 
     /**

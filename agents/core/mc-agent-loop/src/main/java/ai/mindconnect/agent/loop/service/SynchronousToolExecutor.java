@@ -10,7 +10,7 @@ import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolCalls;
+import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
@@ -50,7 +50,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public void execute(String requestId, String sessionId, ToolCalls.Call call) {
+    public void execute(String requestId, String sessionId, ToolCallFold.Call call) {
         ToolCall toolCall = new ToolCall(call.callId(), call.name(), call.arguments());
         if (toolResolver.needsApproval(toolCall) && !alwaysApproved.contains(toolCall.toolName())) {
             waiting.put(call.callId(), new Interruption(requestId, sessionId, Interruption.TOOL_APPROVAL, toolCall,

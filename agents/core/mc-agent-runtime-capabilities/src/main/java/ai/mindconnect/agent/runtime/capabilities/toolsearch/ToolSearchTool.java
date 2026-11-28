@@ -62,7 +62,7 @@ final class ToolSearchTool implements Tool {
                 .map(ToolBinding::name)
                 .toList();
         List<String> words = List.of(query.toLowerCase(Locale.ROOT).split("\\s+"));
-        List<ToolDefinition> found = everyTool.get().tools().stream()
+        List<ToolDefinition> found = everyTool.get().toolDefinition().stream()
                 .filter(tool -> deferred.contains(tool.name()))
                 .filter(tool -> matches(tool, words))
                 .limit(MAX_RESULTS)

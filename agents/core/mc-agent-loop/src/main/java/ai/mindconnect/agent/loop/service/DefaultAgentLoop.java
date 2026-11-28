@@ -9,10 +9,12 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolCalls;
+import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnProgress;
@@ -47,7 +49,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 public final class DefaultAgentLoop implements AgentLoop {
 
     /** The model rounds a turn may take when the caller names no limit. */
-    public static final int DEFAULT_MAX_ROUNDS = 20;
+    public static final int DEFAULT_MAX_ROUNDS = AgentDefinition.DEFAULT_MAX_ROUNDS;
 
     private static final Logger log = LoggerFactory.getLogger(DefaultAgentLoop.class);
 
@@ -91,18 +93,7 @@ public final class DefaultAgentLoop implements AgentLoop {
      */
     public static DefaultAgentLoop of(LlmProvider model, Supplier<String> instructions, ToolResolver toolResolver) {
         return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(toolResolver, NO_AGENT),
-                instructions, toolResolver), DEFAULT_MAX_ROUNDS);
-    }
-
-    /**
-     * As {@link #of(LlmProvider, String, ToolResolver)}, for tools that hand
-     * tasks to other agents: {@code agentRunner} lets each of them do its
-     * task, and their answers are the call's result.
-     */
-    public static DefaultAgentLoop of(LlmProvider model, String instructions, ToolResolver toolResolver,
-                                      AgentRunner agentRunner) {
-        return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(toolResolver, agentRunner),
-                () -> instructions, toolResolver), DEFAULT_MAX_ROUNDS);
+                instructions, toolResolver, ModelSettings.NONE), DEFAULT_MAX_ROUNDS);
     }
 
     @Override
@@ -194,7 +185,7 @@ public final class DefaultAgentLoop implements AgentLoop {
             // The model is asked next: the one moment before a model call at
             // which a user message fits. With a call still open it would
             // split the call from its result.
-            if (ToolCalls.of(ToolCalls.episode(history)).allDone()) {
+            if (ToolCallFold.of(ToolCallFold.episode(history)).allDone()) {
                 appendSteering(turn, history);
             }
 
@@ -259,8 +250,8 @@ public final class DefaultAgentLoop implements AgentLoop {
                     }
                 }
                 case TOOLS_ADVANCED -> { }
-                case WAITING_FOR_TOOLS -> {
-                    return TurnOutcome.waitingForTools(Set.copyOf(outcome.waitingFor()),
+                case WAITING -> {
+                    return TurnOutcome.waiting(Set.copyOf(outcome.waitingFor()),
                             round.waitingInterruption(requestId), total, modelRounds);
                 }
             }
@@ -280,7 +271,7 @@ public final class DefaultAgentLoop implements AgentLoop {
     private static List<TurnMessage> costed(RoundOutcome outcome) {
         boolean modelRound = switch (outcome.outcome()) {
             case ANSWERED, TRUNCATED, CALLS_REQUESTED -> true;
-            case TOOLS_ADVANCED, WAITING_FOR_TOOLS -> false;
+            case TOOLS_ADVANCED, WAITING -> false;
         };
         if (!modelRound || outcome.added().isEmpty()) {
             return outcome.added();
@@ -293,7 +284,7 @@ public final class DefaultAgentLoop implements AgentLoop {
     /** An error result for every call still open in the episode: the cap refused them. */
     private static List<TurnMessage> refusedResults(List<TurnMessage> history, int maxRounds) {
         List<TurnMessage> results = new ArrayList<>();
-        for (ToolCalls.Call call : ToolCalls.of(ToolCalls.episode(history)).open()) {
+        for (ToolCallFold.Call call : ToolCallFold.of(ToolCallFold.episode(history)).open()) {
             results.add(TurnMessage.toolResult(call.callId(), call.name(),
                     "Error: not executed — this turn reached the agent's round cap of "
                             + maxRounds + " tool-call rounds (Max Iterations).", true));
