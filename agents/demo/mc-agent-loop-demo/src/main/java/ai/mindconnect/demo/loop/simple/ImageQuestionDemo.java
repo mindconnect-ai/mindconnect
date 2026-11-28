@@ -56,8 +56,8 @@ public final class ImageQuestionDemo {
     }
 
     private static void ask(LlmChatService chat, ContentPart.Image image) {
-        ToolResolver noTools = ToolResolver.of(List.of());
-        AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(chat, "openai-mini", "Answer briefly.", noTools), noTools);
+        AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(chat, "openai-mini"), "Answer briefly.",
+                ToolResolver.of(List.of()));
 
         String question = "Describe the shape, its colour and any number written on it.";
         System.out.println("> " + question + " [image attached]");

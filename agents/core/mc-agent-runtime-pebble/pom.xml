@@ -23,7 +23,7 @@
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-runtime-api</artifactId>
+            <artifactId>mc-agent-loop-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

@@ -9,6 +9,8 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
+import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -31,10 +33,8 @@ import ai.mindconnect.agent.runtime.capabilities.permission.PermissionEffect;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRule;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillDefinition;
+import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillSummary;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.InMemoryToolActivation;
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.ToolSearchPlugin;
@@ -67,8 +67,8 @@ class CapabilitiesWithoutEngineTest {
     void install_the_capabilities() {
         registry = new DefaultPluginRegistry();
         registry.contribute(AgentResolver.class, AgentResolver.of(List.of(LEAD, RESEARCHER)));
-        registry.contribute(SkillResolver.class, skills(
-                new SkillDefinition("citations", "How to cite sources.", "Cite like this.", List.of())));
+        registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
+                SkillDefinition.of("citations", "How to cite sources.", "Cite like this."))));
         registry.contribute(SessionToolResolver.class,
                 SessionToolResolver.of(ToolResolver.of(List.of(tool("web_search"), tool("bash"), tool("read_pdf")))));
         registry.install(new SkillPlugin());
@@ -82,9 +82,9 @@ class CapabilitiesWithoutEngineTest {
 
     @Test
     void the_instructions_list_the_skills() {
-        String instructions = registry.run(RuntimeHook.INSTRUCTIONS, CONTEXT, context -> context.agent().instructions());
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
 
-        assertThat(instructions).startsWith("You lead.").contains("citations: How to cite sources.");
+        assertThat(tools.forSession(LEAD, SESSION).instructions()).contains("citations: How to cite sources.");
     }
 
     @Test
@@ -94,8 +94,8 @@ class CapabilitiesWithoutEngineTest {
         AgentContext context = new AgentContext(SESSION, picky, CONTEXT.turnId());
         ToolCall load = new ToolCall("c1", "skill", Map.of("name", "citations"));
 
-        assertThat(registry.run(RuntimeHook.INSTRUCTIONS, context, asked -> asked.agent().instructions()))
-                .isEqualTo("You pick.");
+        assertThat(SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class))
+                .forSession(picky, SESSION).instructions()).isEmpty();
         assertThat(run(new ToolInvocation(context, load, Optional.empty())))
                 .isEqualTo(ToolOutput.failed("Error: there is no skill named citations"));
         assertThat(run(new ToolInvocation(CONTEXT, load, Optional.empty()))).isEqualTo(ToolOutput.ok("Cite like this."));
@@ -220,22 +220,8 @@ class CapabilitiesWithoutEngineTest {
     private ToolOutput run(ToolInvocation invocation) {
         SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
         return registry.run(RuntimeHook.TOOL_CALL, invocation, running ->
-                tools.forSession(LEAD, SESSION).resolve(running.call().toolName()).orElseThrow().execute(running.call()));
-    }
-
-    private static SkillResolver skills(SkillDefinition... skills) {
-        return new SkillResolver() {
-            @Override
-            public List<SkillSummary> skills(Session session) {
-                return List.of(skills).stream()
-                        .map(skill -> new SkillSummary(skill.name(), skill.description())).toList();
-            }
-
-            @Override
-            public Optional<SkillDefinition> resolve(String skillName, Session session) {
-                return List.of(skills).stream().filter(skill -> skill.name().equals(skillName)).findFirst();
-            }
-        };
+                tools.forSession(running.context().agent(), running.context().session())
+                        .resolve(running.call().toolName()).orElseThrow().execute(running.call()));
     }
 
     private static Tool tool(String name) {

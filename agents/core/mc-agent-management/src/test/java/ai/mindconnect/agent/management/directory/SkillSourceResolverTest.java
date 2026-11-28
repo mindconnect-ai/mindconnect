@@ -11,12 +11,12 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.api.ManagedSession;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillSummary;
 import ai.mindconnect.agent.skill.adapter.InMemorySkillRepository;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
@@ -48,14 +48,14 @@ class SkillSourceResolverTest {
         Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null,
                 Map.of(ManagedSession.WORKING_DIRECTORY, project.toString()), Instant.EPOCH);
 
-        assertThat(resolver.skills(session)).extracting(SkillSummary::name)
+        assertThat(resolver.forSession(session).all()).extracting(SkillDefinition::name)
                 .containsExactly("mine", "report", "stored-only");
-        assertThat(resolver.resolve("report", session).orElseThrow().instructions())
+        assertThat(resolver.forSession(session).resolve("report").orElseThrow().instructions())
                 .contains("the project's way");
         // Somebody else, working nowhere: the stored skills only.
         Session other = new Session(SessionId.of("s2"), UserId.of("bob"), null, null, Map.of(), Instant.EPOCH);
-        assertThat(resolver.skills(other)).extracting(SkillSummary::name).containsExactly("report", "stored-only");
-        assertThat(resolver.resolve("report", other).orElseThrow().instructions()).contains("the stored way");
+        assertThat(resolver.forSession(other).all()).extracting(SkillDefinition::name).containsExactly("report", "stored-only");
+        assertThat(resolver.forSession(other).resolve("report").orElseThrow().instructions()).contains("the stored way");
     }
 
     @Test
@@ -66,9 +66,9 @@ class SkillSourceResolverTest {
         Files.writeString(users.resolve("mine.md"), "Ada's own.");
         Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
 
-        assertThat(new SkillSourceResolver(() -> stored, UserSkillDirectory.of(users.toString())).skills(session))
-                .extracting(SkillSummary::name).containsExactly("mine");
+        assertThat(new SkillSourceResolver(() -> stored, UserSkillDirectory.of(users.toString())).forSession(session).all())
+                .extracting(SkillDefinition::name).containsExactly("mine");
         assertThat(new SkillSourceResolver(() -> stored, UserSkillDirectory.of(UserSkillDirectory.OFF))
-                .skills(session)).isEmpty();
+                .forSession(session).all()).isEmpty();
     }
 }

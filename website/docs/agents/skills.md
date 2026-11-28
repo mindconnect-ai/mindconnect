@@ -70,7 +70,7 @@ tools: file_read, vector_search
 |-------|---------|
 | `name` | what the model passes to the `skill` tool — lower-case letters, digits and dashes. Defaults to the directory (or file) name. |
 | `description` | **the one line the model decides on.** Say *when* to reach for the skill, not what the instructions contain. |
-| `tools` | optional; the tools the instructions expect. Named to the model when the skill is loaded — this **grants nothing**, the agent's own bindings still decide what it may call. |
+| `tools` | optional (`allowed-tools` is read too); the tools the instructions expect. Named to the model when the skill is loaded — this **grants nothing**, the agent's own bindings still decide what it may call. |
 
 The body is Markdown, handed over whole (cut at 50 000 characters). A skill in
 its own directory is handed over with that directory's path, so files beside

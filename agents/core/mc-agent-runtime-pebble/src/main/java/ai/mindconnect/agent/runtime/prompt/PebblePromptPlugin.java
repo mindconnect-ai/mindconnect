@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.runtime.prompt;
 
-import ai.mindconnect.agent.runtime.api.port.out.PromptRenderer;
+import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

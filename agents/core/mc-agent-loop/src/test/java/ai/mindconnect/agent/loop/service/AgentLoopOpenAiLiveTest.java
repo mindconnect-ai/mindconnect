@@ -18,6 +18,7 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -124,7 +125,7 @@ class AgentLoopOpenAiLiveTest {
                 new DefaultAgentRound(
                         new OpenAiResponsesLlmProvider(TestOpenAi.apiKey(), TestOpenAi.model(),
                                 "Answer with one short sentence.", List.of(WEATHER_TOOL)),
-                        executor),
+                        executor, () -> "", ToolResolver.of(List.of())),
                 5);
     }
 

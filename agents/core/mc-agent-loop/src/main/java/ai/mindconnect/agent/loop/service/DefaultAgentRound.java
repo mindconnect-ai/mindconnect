@@ -2,8 +2,12 @@ package ai.mindconnect.agent.loop.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.ToolResult;
@@ -13,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.in.AgentRound;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
 /**
@@ -26,19 +31,33 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * 2. None open?        → ask the model
  * </pre>
  *
+ * <p>This is the one place where a model call's instructions and tool offer
+ * arise: the instructions as given, followed by what the {@link ToolResolver}
+ * adds, and the tools it offers, put together anew for every call. A
+ * capability is a resolver, so it reaches both by being handed over once.
+ *
  * <p>Cancellation needs nothing here: it is checked between rounds, and into
  * the one long model call the {@link LlmProvider} implementation carries it.
- * Neither do tool definitions: which tools the model is offered is part of
- * the window that implementation renders.
  */
 public final class DefaultAgentRound implements AgentRound {
 
     private final LlmProvider llm;
     private final AgentRoundToolExecutor agentRoundToolExecutor;
+    private final Supplier<String> instructions;
+    private final ToolResolver toolResolver;
 
-    public DefaultAgentRound(LlmProvider llm, AgentRoundToolExecutor agentRoundToolExecutor) {
+    /**
+     * @param instructions asked for every model call, so they may be rendered
+     *                     from a template with what holds at that moment
+     * @param toolResolver what the model is offered, and what it adds to the
+     *                     instructions; running the calls is the executor's
+     */
+    public DefaultAgentRound(LlmProvider llm, AgentRoundToolExecutor agentRoundToolExecutor,
+                             Supplier<String> instructions, ToolResolver toolResolver) {
         this.llm = llm;
         this.agentRoundToolExecutor = agentRoundToolExecutor;
+        this.instructions = instructions;
+        this.toolResolver = toolResolver;
     }
 
     @Override
@@ -59,8 +78,15 @@ public final class DefaultAgentRound implements AgentRound {
     private RoundOutcome askModel(String requestId, String sessionId, List<TurnMessage> history,
                                   TurnEventListener events) {
         events.onEvent(new TurnStreamEvent.AskingLlm());
-        LlmAnswer answer = llm.ask(requestId, sessionId, history, events);
+        LlmAnswer answer = llm.ask(requestId, sessionId, prompt(history), events);
         return new RoundOutcome(answer.messages(), outcomeOf(answer), answer.usage(), List.of());
+    }
+
+    private LlmPrompt prompt(List<TurnMessage> history) {
+        String text = Stream.of(instructions.get(), toolResolver.instructions())
+                .filter(part -> part != null && !part.isBlank())
+                .collect(Collectors.joining("\n\n"));
+        return new LlmPrompt(text, toolResolver.tools(), history);
     }
 
     private static RoundOutcome.Outcome outcomeOf(LlmAnswer answer) {

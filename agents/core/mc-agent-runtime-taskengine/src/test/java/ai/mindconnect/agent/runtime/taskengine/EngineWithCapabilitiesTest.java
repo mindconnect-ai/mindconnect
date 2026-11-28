@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
+import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -55,10 +57,8 @@ import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRule;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
 import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillDefinition;
+import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillSummary;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.runtime.capabilities.title.SessionTitlePlugin;
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.InMemoryToolActivation;
@@ -153,8 +153,8 @@ class EngineWithCapabilitiesTest {
         });
         registry.install(new EnginePlugin(() -> queue, new InMemorySharedStateStore()));
         registry.contribute(AgentResolver.class, AgentResolver.of(List.of(LEAD, RESEARCHER)));
-        registry.contribute(SkillResolver.class, skills(
-                new SkillDefinition("citations", "How to cite sources.", "Cite like this.", List.of())));
+        registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
+                SkillDefinition.of("citations", "How to cite sources.", "Cite like this."))));
         registry.contribute(SessionToolResolver.class,
                 SessionToolResolver.of(ToolResolver.of(List.of(tool("bash"), tool("read_pdf")))));
         registry.install(new SkillPlugin());
@@ -625,21 +625,6 @@ class EngineWithCapabilitiesTest {
 
     private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {
         return TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, arguments)));
-    }
-
-    private static SkillResolver skills(SkillDefinition... skills) {
-        return new SkillResolver() {
-            @Override
-            public List<SkillSummary> skills(Session session) {
-                return List.of(skills).stream()
-                        .map(skill -> new SkillSummary(skill.name(), skill.description())).toList();
-            }
-
-            @Override
-            public Optional<SkillDefinition> resolve(String skillName, Session session) {
-                return List.of(skills).stream().filter(skill -> skill.name().equals(skillName)).findFirst();
-            }
-        };
     }
 
     private static Tool tool(String name) {

@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -60,12 +61,11 @@ final class OpenAiResponsesLlmProvider implements LlmProvider {
     }
 
     @Override
-    public LlmAnswer ask(String requestId, String sessionId, List<TurnMessage> history,
-                         TurnEventListener events) {
+    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("instructions", instructions);
-        body.put("input", inputItems(history));
+        body.put("input", inputItems(prompt.history()));
         body.put("tools", tools);
         body.put("store", false);
         // Without a stored response the reasoning can only be replayed from its encrypted form.

@@ -8,12 +8,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.LlmProvider;
-import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
 import ai.mindconnect.llm.runtime.api.domain.FinishReason;
@@ -26,9 +26,9 @@ import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
 /**
- * The loop's model on an {@link LlmChatService}. The loop hands over only the history,
- * so the instructions are fixed when the provider is made, and the tools on
- * offer come from the turn's {@link ToolResolver}, asked anew for every call. The chat is the routing gateway, which finds the config by name, or
+ * The loop's model on an {@link LlmChatService}: the prompt the round puts together —
+ * instructions, tools, conversation — translated into a gateway request. The chat is
+ * the routing gateway, which finds the config by name, or
  * {@link LlmGatewayChatService} for one provider with the config in hand.
  *
  * <p>Passes text, tool calls and tool results, and images and documents the
@@ -40,20 +40,16 @@ public final class LlmChatProvider implements LlmProvider {
 
     private final LlmChatService chat;
     private final String configName;
-    private final String instructions;
-    private final ToolResolver tools;
     private final Map<String, Cancellation> inFlight = new ConcurrentHashMap<>();
 
-    public LlmChatProvider(LlmChatService chat, String configName, String instructions, ToolResolver tools) {
+    public LlmChatProvider(LlmChatService chat, String configName) {
         this.chat = chat;
         this.configName = configName;
-        this.instructions = instructions;
-        this.tools = tools;
     }
 
     @Override
-    public LlmAnswer ask(String requestId, String sessionId, List<TurnMessage> history, TurnEventListener events) {
-        LlmRequest request = LlmRequest.streaming(configName, messages(history), offered());
+    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+        LlmRequest request = LlmRequest.streaming(configName, messages(prompt), offered(prompt));
         LlmResponseCollector collector = new LlmResponseCollector();
         Cancellation cancellation = new Cancellation();
         inFlight.put(requestId, cancellation);
@@ -76,19 +72,19 @@ public final class LlmChatProvider implements LlmProvider {
         }
     }
 
-    private List<ai.mindconnect.llm.runtime.api.domain.ToolDefinition> offered() {
-        return tools.tools().stream()
+    private static List<ai.mindconnect.llm.runtime.api.domain.ToolDefinition> offered(LlmPrompt prompt) {
+        return prompt.tool().stream()
                 .map(tool -> ai.mindconnect.llm.runtime.api.domain.ToolDefinition.of(
                         tool.name(), tool.description(), tool.parametersSchema()))
                 .toList();
     }
 
-    private List<LlmMessage> messages(List<TurnMessage> history) {
+    private static List<LlmMessage> messages(LlmPrompt prompt) {
         List<LlmMessage> messages = new ArrayList<>();
-        if (instructions != null && !instructions.isBlank()) {
-            messages.add(LlmMessage.system(instructions));
+        if (!prompt.instructions().isBlank()) {
+            messages.add(LlmMessage.system(prompt.instructions()));
         }
-        for (TurnMessage message : history) {
+        for (TurnMessage message : prompt.history()) {
             switch (message.type()) {
                 case USER -> messages.add(LlmMessage.user(message.content().stream()
                         .map(LlmChatProvider::llmContent).toList()));

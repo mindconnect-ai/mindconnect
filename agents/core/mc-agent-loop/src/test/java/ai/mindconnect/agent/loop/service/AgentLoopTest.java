@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
@@ -25,6 +26,7 @@ import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.loop.port.out.LlmProvider;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
 
@@ -95,8 +97,9 @@ class AgentLoopTest {
             return this;
         }
 
-        @Override public LlmAnswer ask(String requestId, String sessionId, List<TurnMessage> history,
+        @Override public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt,
                                        TurnEventListener events) {
+            List<TurnMessage> history = prompt.history();
             calls++;
             askedWith.add(List.copyOf(history));
             if (script.isEmpty()) throw new AssertionError("Model asked more often than scripted");
@@ -173,7 +176,7 @@ class AgentLoopTest {
 
         /** A loop as a caller holds it: one for every turn. */
         AgentLoop loop(int maxRounds) {
-            return new DefaultAgentLoop(new DefaultAgentRound(llm, executor), maxRounds);
+            return new DefaultAgentLoop(new DefaultAgentRound(llm, executor, () -> "", ToolResolver.of(List.of())), maxRounds);
         }
 
         /** The context a caller builds, the same for the start and for every resume. */
@@ -651,7 +654,8 @@ class AgentLoopTest {
         Fixture second = Fixture.create();
         ScriptedLlm llm = new ScriptedLlm()
                 .answer(TurnMessage.assistant("to the first")).answer(TurnMessage.assistant("to the second"));
-        AgentLoop loop = new DefaultAgentLoop(new DefaultAgentRound(llm, new HandSteeredExecutor()), 10);
+        AgentLoop loop = new DefaultAgentLoop(
+                new DefaultAgentRound(llm, new HandSteeredExecutor(), () -> "", ToolResolver.of(List.of())), 10);
         TurnContext other = new TurnContext("req2", "session-2", second.log, second.events::add,
                 List::of, List.of());
 

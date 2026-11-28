@@ -5,7 +5,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
-import ai.mindconnect.agent.skill.domain.FileSkills;
+import ai.mindconnect.agent.capabilities.adapter.file.DirectorySkillResolver;
+import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.domain.SkillSource;
 
@@ -39,9 +40,14 @@ public final class UserSkillDirectory {
         return new UserSkillDirectory(OFF.equalsIgnoreCase(template.strip()) ? null : template.strip());
     }
 
-    /** The {@code SKILL.md} files in the user's directory, as they are. */
+    /** The {@code SKILL.md} files in the user's directory, as the admin UI lists them beside the stored skills. */
     public List<Skill> skills(String userId) {
-        return directory(userId).map(dir -> FileSkills.list(dir, SkillSource.USER)).orElse(List.of());
+        return skillResolver(userId).all().stream().map(skill -> Skill.of(skill, null, SkillSource.USER)).toList();
+    }
+
+    /** The user's skills as an agent loads them; none when the users' own skills are switched off. */
+    public SkillResolver skillResolver(String userId) {
+        return new DirectorySkillResolver(directory(userId).orElse(null));
     }
 
     private Optional<Path> directory(String userId) {

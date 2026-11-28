@@ -1,18 +1,17 @@
 package ai.mindconnect.agent.management.directory;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.capabilities.adapter.file.DirectorySkillResolver;
+import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
+import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
 import ai.mindconnect.agent.management.api.ManagedSession;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillDefinition;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillSummary;
-import ai.mindconnect.agent.skill.domain.FileSkills;
+import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 
@@ -27,7 +26,10 @@ import ai.mindconnect.agent.skill.port.out.SkillRepository;
  * installation about how its reports are written is right about its own
  * reports, which is the whole reason its file is there.
  */
-final class SkillSourceResolver implements SkillResolver {
+final class SkillSourceResolver implements SessionSkillResolver {
+
+    /** Where a project keeps its skills, relative to the working directory. */
+    static final String PROJECT_DIR = ".mindconnect/skills";
 
     private final Supplier<SkillRepository> stored;
     private final UserSkillDirectory userSkills;
@@ -38,28 +40,24 @@ final class SkillSourceResolver implements SkillResolver {
     }
 
     @Override
-    public List<SkillSummary> skills(Session session) {
-        return all(session).stream().map(skill -> new SkillSummary(skill.name(), skill.description())).toList();
+    public SkillResolver forSession(Session session) {
+        SkillResolver merged = SkillResolver.firstOf(List.of(
+                new DirectorySkillResolver(projectDirectory(session)),
+                userSkills.skillResolver(session.userId() == null ? null : session.userId().value()),
+                () -> stored.get().findAll().stream().filter(Skill::enabled).map(Skill::definition).toList()));
+        return () -> merged.all().stream().sorted(Comparator.comparing(SkillDefinition::name)).toList();
     }
 
-    @Override
-    public Optional<SkillDefinition> resolve(String skillName, Session session) {
-        return all(session).stream().filter(skill -> skill.name().equals(skillName)).findFirst()
-                .map(skill -> new SkillDefinition(skill.name(), skill.description(), skill.instructions(),
-                        skill.tools()));
-    }
-
-    private List<Skill> all(Session session) {
-        Map<String, Skill> byName = new LinkedHashMap<>();
-        stored.get().findAll().stream().filter(Skill::enabled).forEach(skill -> byName.put(skill.name(), skill));
-        userSkills.skills(session.userId() == null ? null : session.userId().value())
-                .forEach(skill -> byName.put(skill.name(), skill));
-        if (session.metadata().get(ManagedSession.WORKING_DIRECTORY) instanceof String working
-                && !working.isBlank()) {
-            FileSkills.project(working).forEach(skill -> byName.put(skill.name(), skill));
+    /** {@code <workingDir>/.mindconnect/skills}, or {@code null} for a session that works nowhere in particular. */
+    private static Path projectDirectory(Session session) {
+        if (!(session.metadata().get(ManagedSession.WORKING_DIRECTORY) instanceof String working)
+                || working.isBlank()) {
+            return null;
         }
-        List<Skill> skills = new ArrayList<>(byName.values());
-        skills.sort(java.util.Comparator.comparing(Skill::name));
-        return List.copyOf(skills);
+        try {
+            return Path.of(working).resolve(PROJECT_DIR);
+        } catch (InvalidPathException e) {
+            return null;
+        }
     }
 }

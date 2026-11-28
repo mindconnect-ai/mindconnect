@@ -2,6 +2,7 @@ package ai.mindconnect.agent.loop.port.out;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 
@@ -19,6 +20,17 @@ public interface ToolResolver {
     /** The tool a call names; empty when there is none of that name. */
     Optional<Tool> resolve(String name);
 
+    /**
+     * What the model should know about using these tools beyond their
+     * descriptions — the skills there are to load, say — added to the
+     * instructions of every model call; empty for nothing. Here and not in
+     * a port of its own because a capability is tools plus, at most, such a
+     * text: whoever hands over the tools hands over the text with them.
+     */
+    default String instructions() {
+        return "";
+    }
+
     /** A fixed set of tools. */
     static ToolResolver of(List<Tool> tools) {
         List<Tool> fixed = List.copyOf(tools);
@@ -35,7 +47,7 @@ public interface ToolResolver {
         };
     }
 
-    /** Several resolvers as one: every tool of each, and by name the first that knows it. */
+    /** Several resolvers as one: every tool of each, by name the first that knows it, and the instructions of all. */
     static ToolResolver firstOf(List<ToolResolver> resolver) {
         List<ToolResolver> fixed = List.copyOf(resolver);
         return new ToolResolver() {
@@ -47,6 +59,12 @@ public interface ToolResolver {
             @Override
             public Optional<Tool> resolve(String name) {
                 return fixed.stream().map(each -> each.resolve(name)).flatMap(Optional::stream).findFirst();
+            }
+
+            @Override
+            public String instructions() {
+                return fixed.stream().map(ToolResolver::instructions).filter(text -> !text.isBlank())
+                        .collect(Collectors.joining("\n\n"));
             }
         };
     }

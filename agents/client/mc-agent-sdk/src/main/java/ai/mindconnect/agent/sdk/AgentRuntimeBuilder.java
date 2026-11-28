@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
 import ai.mindconnect.agent.jackson.IdJsonPlugin;
 import ai.mindconnect.agent.jackson.LlmJsonPlugin;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -26,7 +27,6 @@ import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRule;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
 import ai.mindconnect.agent.runtime.capabilities.prompt.PromptPlugin;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillDefinition;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.runtime.capabilities.title.SessionTitlePlugin;

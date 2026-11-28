@@ -58,8 +58,8 @@ public final class ApprovalAgentLoopDemo {
             ToolResolver tools = ToolResolver.of(List.of(listFiles(workspace), deleteFile(workspace)));
             GatedToolExecutor gate = new GatedToolExecutor(new SynchronousToolExecutor(tools),
                     call -> call.name().equals("delete_file"));
-            AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini",
-                    "You work in a directory of your own. Use the tools.", tools), gate);
+            AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini"),
+                    "You work in a directory of your own. Use the tools.", tools, gate);
 
             BufferedReader console = new BufferedReader(new InputStreamReader(System.in));
             System.out.println("> " + TASK);

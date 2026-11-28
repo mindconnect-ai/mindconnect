@@ -9,7 +9,7 @@ import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
+import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -38,7 +38,7 @@ public final class FileSourcePlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.contribute(AgentResolver.class, new FileAgentResolver(directories));
-        registry.contribute(SkillResolver.class, new FileSkillResolver(directories));
+        registry.contribute(SessionSkillResolver.class, new FileSkillResolver(directories));
         registry.contribute(ModelSettingsResolver.class, new FileModelSettingsResolver(directories, json));
         registry.contribute(PermissionRuleSource.class, new FilePermissionRuleSource(directories, json));
         registry.contribute(SessionToolResolver.class, (agent, session) -> ToolResolver.of(List.of(

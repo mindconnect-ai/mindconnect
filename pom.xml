@@ -140,6 +140,7 @@
         <module>agents/core/mc-agent-loop</module>
         <module>agents/core/mc-agent-loop-llm</module>
         <module>agents/core/mc-agent-loop-tools</module>
+        <module>agents/core/mc-agent-capabilities</module>
         <module>agents/core/mc-agent-runtime-tools</module>
         <module>agents/core/mc-agent-runtime-files</module>
         <module>agents/core/mc-agent-runtime-api</module>

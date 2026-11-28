@@ -4,11 +4,11 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillDefinition;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.common.util.McEnv;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
@@ -27,7 +27,7 @@ import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
  */
 public final class SdkSkillDemo {
 
-    private static final SkillDefinition COMMIT_MESSAGE = new SkillDefinition("commit-message",
+    private static final SkillDefinition COMMIT_MESSAGE = SkillDefinition.of("commit-message",
             "How we write git commit messages.",
             """
             Write the commit message in our house style:
@@ -35,12 +35,11 @@ public final class SdkSkillDemo {
               the code ("The parser keeps blank lines"), at most 72 characters, no type prefix, no period.
             - Leave one blank line, then a body of one or two short paragraphs that says why.
             - Never write "fix", "update" or "refactor" in the subject.
-            """, List.of());
+            """);
 
-    private static final SkillDefinition RELEASE_NOTES = new SkillDefinition("release-notes",
+    private static final SkillDefinition RELEASE_NOTES = SkillDefinition.of("release-notes",
             "How we write release notes for customers.",
-            "Group the changes under Added, Changed and Fixed, one line each, in plain words for customers.",
-            List.of());
+            "Group the changes under Added, Changed and Fixed, one line each, in plain words for customers.");
 
     private static final String DEFAULT_TASK = "Write a commit message for this change: the config loader used to "
             + "throw a NullPointerException when mc.env had no OPENAI_API_KEY line; now it falls back to the "

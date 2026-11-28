@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
-import ai.mindconnect.agent.runtime.api.port.out.PromptRenderer;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
 
 /**
@@ -24,7 +24,7 @@ public final class InstructionRenderer {
         this.providers = providers;
     }
 
-    String render(AgentContext context) {
+    public String render(AgentContext context) {
         Map<String, Object> variables = new HashMap<>();
         // In the order of installation: a later provider replaces what an earlier one set.
         providers.get().forEach(provider -> variables.putAll(provider.variables(context.agent(), context.session())));

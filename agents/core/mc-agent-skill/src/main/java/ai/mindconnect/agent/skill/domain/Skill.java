@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import ai.mindconnect.agent.capabilities.domain.FrontMatter;
+import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
+
 /**
  * A skill: a piece of know-how an agent loads when it needs it, instead of
  * carrying it in its system prompt from the first token on.
@@ -70,10 +73,10 @@ public record Skill(
 ) {
 
     /** What a name may look like: the model types it, so it stays plain. */
-    public static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,63}");
+    public static final Pattern NAME = SkillDefinition.NAME;
 
     /** Past this the instructions are a manual, not a skill, and are cut on load. */
-    public static final int MAX_INSTRUCTION_CHARS = 50_000;
+    public static final int MAX_INSTRUCTION_CHARS = SkillDefinition.MAX_INSTRUCTION_CHARS;
 
     /** The group of a skill nobody filed: what every skill had before there were groups. */
     public static final String GENERAL = "general";
@@ -153,6 +156,11 @@ public record Skill(
                 createdAt, Instant.now(), version);
     }
 
+    /** The skill as an agent loads it, in a session or in a bare loop. */
+    public SkillDefinition definition() {
+        return new SkillDefinition(name, description, instructions, tools, directory);
+    }
+
     /** The line the system prompt carries for this skill. */
     public String promptLine() {
         return "- " + name + (description.isBlank() ? "" : ": " + description);
@@ -198,17 +206,18 @@ public record Skill(
      */
     public static Skill fromMarkdown(String fallbackName, String content,
                                      SkillSource source, String directory) {
-        FrontMatter.Parsed parsed = FrontMatter.parse(content);
-        String instructions = parsed.body().strip();
-        if (instructions.isEmpty()) return null;
-        String name = parsed.get("name", fallbackName);
-        if (name == null || name.strip().isEmpty()) name = fallbackName;
-        if (name == null) return null;
-        String normalised = name.strip().toLowerCase(Locale.ROOT);
-        if (!NAME.matcher(normalised).matches()) return null;
-        List<String> tools = parsed.list("tools");
-        return new Skill(SkillId.of(normalised), normalised, parsed.get("description", ""),
-                parsed.get("group", null), instructions,
-                tools == null ? List.of() : tools, true, source, directory, null, null, null);
+        return SkillDefinition.fromMarkdown(fallbackName, content, directory)
+                .map(skill -> of(skill, FrontMatter.parse(content).get("group", null), source))
+                .orElse(null);
+    }
+
+    /**
+     * A skill read where it lies, as the admin UI lists it beside the stored
+     * ones: identified by its own name, since a random id would be a different
+     * one after every restart and the admin UI links to it by id.
+     */
+    public static Skill of(SkillDefinition skill, String group, SkillSource source) {
+        return new Skill(SkillId.of(skill.name()), skill.name(), skill.description(), group, skill.instructions(),
+                skill.tool(), true, source, skill.directory(), null, null, null);
     }
 }

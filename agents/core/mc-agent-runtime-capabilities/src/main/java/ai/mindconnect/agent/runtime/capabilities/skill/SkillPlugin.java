@@ -1,25 +1,23 @@
 package ai.mindconnect.agent.runtime.capabilities.skill;
 
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
-import ai.mindconnect.agent.loop.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
-import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.runtime.api.hook.AgentContext;
+import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
+import ai.mindconnect.agent.capabilities.service.SkillToolResolver;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
-import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Skills: the agent reads a list of what there is in its instructions and
- * loads one when it needs it. Where skills come from is a
- * {@link SkillResolver} someone else contributes.
+ * Skills in a session: the same capability as in a bare loop — the agent
+ * reads a list of what there is in its instructions and loads one when it
+ * needs it — with the skills taken from every {@link SessionSkillResolver}
+ * someone contributes, for the session and as far as the agent picks them.
  */
 public final class SkillPlugin implements Plugin {
 
@@ -32,7 +30,7 @@ public final class SkillPlugin implements Plugin {
     public static final String SKILLS = "skills";
 
     /** The name of the tool that loads a skill, for whoever treats what it returns unlike other tool results. */
-    public static final String TOOL = LoadSkillTool.NAME;
+    public static final String TOOL = SkillToolResolver.TOOL;
 
     @Override
     public String name() {
@@ -41,35 +39,28 @@ public final class SkillPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        Supplier<List<SkillResolver>> resolvers = () -> registry.all(SkillResolver.class);
+        SessionSkillResolver every = SessionSkillResolver.firstOf(() -> registry.all(SessionSkillResolver.class));
+        // The listing reaches the instructions through the resolver; the tool is offered below.
         registry.contribute(SessionToolResolver.class,
-                (agent, session) -> ToolResolver.of(List.of(new LoadSkillTool(resolvers, session))));
-
-        registry.after(RuntimeHook.INSTRUCTIONS, (context, instructions) ->
-                instructions + listing(summaries(resolvers, context)));
+                (agent, session) -> new SkillToolResolver(picked(agent, every.forSession(session))));
         // Offered without the agent naming it: an agent that has skills must be able to load them.
-        // The tool is not told which agent calls it; a skill the agent did not pick is refused here.
-        registry.before(RuntimeHook.TOOL_CALL, invocation ->
-                LoadSkillTool.NAME.equals(invocation.call().toolName())
-                        && !mayLoad(invocation.context(), String.valueOf(invocation.call().arguments().get("name")))
-                        ? BeforeOutcome.stop(ToolOutput.failed("Error: there is no skill named "
-                                + invocation.call().arguments().get("name")))
-                        : BeforeOutcome.proceed(invocation));
         registry.after(RuntimeHook.TOOL_OFFER, (context, tools) -> {
-            if (summaries(resolvers, context).isEmpty()) {
+            List<ToolDefinition> skillTool = new SkillToolResolver(
+                    picked(context.agent(), every.forSession(context.session()))).tools();
+            if (skillTool.isEmpty() || tools.stream().anyMatch(tool -> TOOL.equals(tool.name()))) {
                 return tools;
             }
             List<ToolDefinition> offered = new ArrayList<>(tools);
-            offered.add(LoadSkillTool.DEFINITION);
+            offered.addAll(skillTool);
             return offered;
         });
     }
 
-    /** The skills there are for the session that this agent may load. */
-    private static List<SkillSummary> summaries(Supplier<List<SkillResolver>> resolvers, AgentContext context) {
-        return resolvers.get().stream()
-                .flatMap(resolver -> resolver.skills(context.session()).stream())
-                .filter(skill -> mayLoad(context, skill.name()))
+    /** The skills there are for the session that this agent may load; one it did not pick it cannot load either. */
+    private static SkillResolver picked(AgentDefinition agent, SkillResolver skillResolver) {
+        Optional<List<String>> picked = skillsOf(agent);
+        return () -> skillResolver.all().stream()
+                .filter(skill -> picked.map(names -> names.contains(skill.name())).orElse(true))
                 .toList();
     }
 
@@ -87,20 +78,5 @@ public final class SkillPlugin implements Plugin {
     /** The agent with only these skills in reach; an empty list is none. */
     public static AgentDefinition withSkills(AgentDefinition agent, List<String> names) {
         return agent.with(SKILLS, List.copyOf(names));
-    }
-
-    private static boolean mayLoad(AgentContext context, String skillName) {
-        return skillsOf(context.agent()).map(picked -> picked.contains(skillName)).orElse(true);
-    }
-
-    private static String listing(List<SkillSummary> skills) {
-        if (skills.isEmpty()) {
-            return "";
-        }
-        StringBuilder text = new StringBuilder("\n\n## Skills\n\nLoad a skill with the `"
-                + LoadSkillTool.NAME + "` tool before doing what it is for.\n");
-        skills.forEach(skill -> text.append("- ").append(skill.name()).append(": ")
-                .append(skill.description()).append('\n'));
-        return text.toString();
     }
 }

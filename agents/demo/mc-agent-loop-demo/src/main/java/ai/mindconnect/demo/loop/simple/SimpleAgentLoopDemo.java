@@ -46,10 +46,9 @@ public final class SimpleAgentLoopDemo {
     }
 
     private static void converse(LlmChatService chat, String[] args) {
-        ToolResolver tools = ToolResolver.of(List.of(currentTime()));
-        LlmChatProvider model = new LlmChatProvider(chat, "openai-mini",
-                "You are a helpful assistant. Use the tools for anything you cannot know.", tools);
-        AgentLoop loop = DefaultAgentLoop.of(model, tools);
+        AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(chat, "openai-mini"),
+                "You are a helpful assistant. Use the tools for anything you cannot know.",
+                ToolResolver.of(List.of(currentTime())));
 
         InMemoryTurnJournal conversation = new InMemoryTurnJournal();
         ask(loop, conversation, args.length > 0 ? String.join(" ", args)

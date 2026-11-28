@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.management.directory;
 
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
+import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -25,7 +25,7 @@ public final class SkillSourcePlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.provide(UserSkillDirectory.class, () -> userSkills);
-        registry.contribute(SkillResolver.class,
+        registry.contribute(SessionSkillResolver.class,
                 new SkillSourceResolver(registry.supplier(SkillRepository.class), userSkills));
     }
 }

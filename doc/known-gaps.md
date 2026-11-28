@@ -102,6 +102,13 @@ and the rule it violates.
 - [ ] **agents/core/mc-agent-loop-llm, mc-agent-runtime-adapters** `LlmChatProvider` and `LlmChatModelGateway` map between the loop's `ToolCall` and the LLM gateway's `ToolCall` and name one of the two fully qualified. A mapper of its own per direction, or a gateway type with another name, would read better.
   Found 2026-11-28 in feature/refactor-tools-api (phase 1) by the agent. Size: small. Rule: imports, never inline fully qualified names.
 
+- [ ] **agents/client/mc-agent-cli-local** `FrontMatterDocument` is a second reader of the Markdown front matter beside `FrontMatter` (now in `mc-agent-capabilities`); `FileAgentResolver` still uses it for `.mc/agents/*.md`. The skills of the CLI already read through `DirectorySkillResolver`.
+  Found 2026-11-28 in feature/refactor-tools-api (phase 2, skills in the loop) by the agent. Size: small. Rule: one type per concept.
+- [ ] **agents/core/mc-agent-management, mc-agent-skill** A skill in a user's directory is listed in the admin UI without its `group`: the directory is read as `SkillDefinition`s, which carry no group, and `UserSkillDirectory.skills` files them under the general group. A stored skill keeps its group.
+  Found 2026-11-28 in feature/refactor-tools-api (phase 2) by the agent. Size: small. Rule: –.
+- [ ] **agents/server/core/mc-agent-registry** `SkillInstaller` uses `FrontMatter` from `mc-agent-capabilities`, which the module gets only through `mc-agent-skill`; a direct dependency would say so.
+  Found 2026-11-28 in feature/refactor-tools-api (phase 2) by the agent. Size: small. Rule: –.
+
 ## Closed
 
 - [x] **common/mc-common** `EncryptionHelper` encrypts stored secrets (LLM keys, connection credentials, namespace and user variables) with `Cipher.getInstance("AES")`, which in Java is AES/ECB/PKCS5Padding: no IV, no authentication. Equal plaintext blocks give equal ciphertext blocks — two stored values that begin with the same 16 bytes begin with the same ciphertext, seen in the data directory during the manual regression run — and a changed ciphertext is not detected. AES-GCM with a random nonce per value is the fitting mode; stored `enc:` values need a version tag so the earlier ones are still read and are rewritten on the next save.

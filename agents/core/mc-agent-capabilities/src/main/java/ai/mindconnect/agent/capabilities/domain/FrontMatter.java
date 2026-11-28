@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.skill.domain;
+package ai.mindconnect.agent.capabilities.domain;
 
 import java.util.ArrayList;
 import java.util.Arrays;

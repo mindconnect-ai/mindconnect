@@ -97,9 +97,9 @@ final class TurnWorker implements TaskWorker {
         AgentContext agentContext = new AgentContext(session, turn.agent(), turnId);
         AgentLoop loop = new DefaultAgentLoop(
                 new DefaultAgentRound(
-                        new GatewayLlmProvider(gateway, tools.forSession(turn.agent(), session), hooks,
-                                agentContext, instructions),
-                        new QueuedToolExecutor(ctx, decisions, turn, session)),
+                        new GatewayLlmProvider(gateway, hooks, agentContext),
+                        new QueuedToolExecutor(ctx, decisions, turn, session),
+                        () -> instructions.render(agentContext), tools.forSession(turn.agent(), session)),
                 turn.agent().maxRounds());
         ctx.onCancel(() -> loop.cancel(turnId.value()));
         SessionEventTranslator sessionEvents =

@@ -1,21 +1,19 @@
 package ai.mindconnect.agent.loop.port.out;
 
-import java.util.List;
-
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 
 /**
  * The way to the model. {@code requestId} and {@code sessionId} tell the
- * implementation who it works for — which model, which system prompt, which
- * tools.
+ * implementation who it works for — which model, for instance.
  *
- * <p>This is also the RENDERING seam: the implementation turns the message
- * history into the model's window — system prompt, tool definitions,
- * compression stubs, summaries, token budget. The loop always passes the
- * truth; what the model sees of it is decided here, fresh every round, which
- * is why a mid-turn compaction or a tool activated by a tool_search call
- * simply takes effect on the next call.
+ * <p>Instructions and tools come with every call, in the {@link LlmPrompt}
+ * the round puts together: the implementation holds none of its own, so a
+ * capability that adds a tool or a line of instructions does it in one
+ * place. This is also the RENDERING seam: the implementation turns the
+ * prompt into the model's window — compression stubs, summaries, token
+ * budget. The loop always passes the truth; what the model sees of it is
+ * decided here, fresh every round.
  */
 public interface LlmProvider {
 
@@ -28,7 +26,7 @@ public interface LlmProvider {
      *               {@code TurnStreamEvent.Thinking}. The complete answer is
      *               still what this method returns.
      */
-    LlmAnswer ask(String requestId, String sessionId, List<TurnMessage> history, TurnEventListener events);
+    LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events);
 
     /**
      * Aborts the call of {@code requestId} that is in flight, from another

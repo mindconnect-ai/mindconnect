@@ -1,18 +1,20 @@
-package ai.mindconnect.agent.skill.domain;
+package ai.mindconnect.agent.capabilities.adapter.file;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
 
 /**
  * Skills read off disk: a directory with a {@code SKILL.md} and the files it
  * needs, or a lone {@code .md} for one that needs nothing.
  */
-class FileSkillsTest {
+class DirectorySkillResolverTest {
 
     @TempDir
     Path dir;
@@ -28,7 +30,7 @@ class FileSkillsTest {
                 """);
         Files.writeString(skillDir.resolve("template.md"), "# Week of …");
 
-        var skills = FileSkills.list(dir, SkillSource.PROJECT);
+        var skills = new DirectorySkillResolver(dir).all();
 
         assertThat(skills).hasSize(1);
         assertThat(skills.get(0).name()).isEqualTo("weekly-report");
@@ -36,19 +38,17 @@ class FileSkillsTest {
         assertThat(skills.get(0).directory())
                 .as("the model needs the path to open template.md")
                 .isEqualTo(skillDir.toAbsolutePath().toString());
-        assertThat(skills.get(0).source()).isEqualTo(SkillSource.PROJECT);
     }
 
     @Test
     void aLoneMarkdownFileIsASkillToo() throws Exception {
         Files.writeString(dir.resolve("release.md"), "Tag, then push the tag.");
 
-        var skills = FileSkills.list(dir, SkillSource.USER);
+        var skills = new DirectorySkillResolver(dir).all();
 
         assertThat(skills).singleElement().satisfies(skill -> {
             assertThat(skill.name()).isEqualTo("release");
             assertThat(skill.instructions()).isEqualTo("Tag, then push the tag.");
-            assertThat(skill.source()).isEqualTo(SkillSource.USER);
         });
     }
 
@@ -60,24 +60,23 @@ class FileSkillsTest {
         Files.writeString(dir.resolve("Not A Name.md"), "Body");
         Files.writeString(dir.resolve("good.md"), "Body");
 
-        assertThat(FileSkills.list(dir, SkillSource.USER)).extracting(Skill::name)
+        assertThat(new DirectorySkillResolver(dir).all()).extracting(SkillDefinition::name)
                 .containsExactly("good");
     }
 
     @Test
     void aDirectoryThatIsNotThereYieldsNothing() {
-        assertThat(FileSkills.list(dir.resolve("nope"), SkillSource.USER)).isEmpty();
-        assertThat(FileSkills.list(null, SkillSource.USER)).isEmpty();
-        assertThat(FileSkills.project(null)).isEmpty();
-        assertThat(FileSkills.project("")).isEmpty();
+        assertThat(new DirectorySkillResolver(dir.resolve("nope")).all()).isEmpty();
+        assertThat(new DirectorySkillResolver(null).all()).isEmpty();
     }
 
     @Test
-    void aProjectKeepsItsSkillsUnderTheWorkingDirectory() throws Exception {
-        Path project = Files.createDirectories(dir.resolve(FileSkills.PROJECT_DIR));
-        Files.writeString(project.resolve("house-style.md"), "Short sentences. No exclamation marks.");
+    void a_skill_written_after_the_resolver_was_made_is_found() throws Exception {
+        DirectorySkillResolver resolver = new DirectorySkillResolver(dir);
+        assertThat(resolver.all()).isEmpty();
 
-        assertThat(FileSkills.project(dir.toString())).extracting(Skill::name)
-                .containsExactly("house-style");
+        Files.writeString(dir.resolve("house-style.md"), "Short sentences. No exclamation marks.");
+
+        assertThat(resolver.resolve("house-style")).isPresent();
     }
 }

@@ -1,29 +1,23 @@
 package ai.mindconnect.agent.sdk.inmemory;
 
 import java.util.List;
-import java.util.Optional;
 
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillDefinition;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillSummary;
+import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
+import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
 import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
 
-/** Skills built in code and handed over as a list. */
-public final class InMemorySkillResolver implements SkillResolver {
+/** Skills built in code and handed over as a list, the same for every session. */
+public final class InMemorySkillResolver implements SessionSkillResolver {
 
-    private final List<SkillDefinition> skills;
+    private final SkillResolver skills;
 
     public InMemorySkillResolver(List<SkillDefinition> skills) {
-        this.skills = List.copyOf(skills);
+        this.skills = SkillResolver.of(skills.toArray(SkillDefinition[]::new));
     }
 
     @Override
-    public List<SkillSummary> skills(Session session) {
-        return skills.stream().map(skill -> new SkillSummary(skill.name(), skill.description())).toList();
-    }
-
-    @Override
-    public Optional<SkillDefinition> resolve(String skillName, Session session) {
-        return skills.stream().filter(skill -> skill.name().equals(skillName)).findFirst();
+    public SkillResolver forSession(Session session) {
+        return skills;
     }
 }

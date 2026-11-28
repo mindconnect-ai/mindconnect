@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,12 +69,23 @@ public final class DefaultAgentLoop implements AgentLoop {
     }
 
     /**
-     * The loop with its usual parts: each round asks {@code model}, whose tools
-     * {@code tools} also names, and runs the calls on the loop's thread; at most
-     * {@value #DEFAULT_MAX_ROUNDS} model rounds a turn.
+     * The loop with its usual parts: each round asks {@code model} with
+     * {@code instructions} and the tools of {@code toolResolver}, and runs the
+     * calls on the loop's thread; at most {@value #DEFAULT_MAX_ROUNDS} model
+     * rounds a turn.
      */
-    public static DefaultAgentLoop of(LlmProvider model, ToolResolver tools) {
-        return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(tools)), DEFAULT_MAX_ROUNDS);
+    public static DefaultAgentLoop of(LlmProvider model, String instructions, ToolResolver toolResolver) {
+        return of(model, () -> instructions, toolResolver);
+    }
+
+    /**
+     * As {@link #of(LlmProvider, String, ToolResolver)}, with instructions
+     * asked for every model call — rendered from a template through a
+     * {@code PromptRenderer}, for instance, with what holds at that moment.
+     */
+    public static DefaultAgentLoop of(LlmProvider model, Supplier<String> instructions, ToolResolver toolResolver) {
+        return new DefaultAgentLoop(new DefaultAgentRound(model, new SynchronousToolExecutor(toolResolver),
+                instructions, toolResolver), DEFAULT_MAX_ROUNDS);
     }
 
     /**
@@ -81,8 +93,10 @@ public final class DefaultAgentLoop implements AgentLoop {
      * {@link GatedToolExecutor} that holds calls back for approval; at most
      * {@value #DEFAULT_MAX_ROUNDS} model rounds a turn.
      */
-    public static DefaultAgentLoop of(LlmProvider model, AgentRoundToolExecutor executor) {
-        return new DefaultAgentLoop(new DefaultAgentRound(model, executor), DEFAULT_MAX_ROUNDS);
+    public static DefaultAgentLoop of(LlmProvider model, String instructions, ToolResolver toolResolver,
+                                      AgentRoundToolExecutor executor) {
+        return new DefaultAgentLoop(new DefaultAgentRound(model, executor, () -> instructions, toolResolver),
+                DEFAULT_MAX_ROUNDS);
     }
 
     @Override

@@ -72,7 +72,8 @@ I successfully deleted `a.tmp`, but the deletion of `b.tmp` was denied, so it re
 ```java
 GatedToolExecutor gate = new GatedToolExecutor(new SynchronousToolExecutor(tools),
         call -> call.name().equals("delete_file"));
-AgentLoop loop = DefaultAgentLoop.of(model, gate);
+AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(chat, "openai-mini"),
+        "You work in a directory of your own. Use the tools.", tools, gate);
 
 TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
 while (outcome.waitsForTools()) {                       // the turn stopped for a person
@@ -90,6 +91,32 @@ Run it and answer at the prompt (or pipe the answers in, `printf 'y\nn\n' | mvn 
 mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.ApprovalAgentLoopDemo
 ```
 
+[`SkillAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/SkillAgentLoopDemo.java) gives the
+agent skills from a directory of `SKILL.md` files ([`src/main/resources/skills`](src/main/resources/skills)).
+The instructions list them, the agent loads the one the task needs and follows it. A skill is a tool
+plus a line in the instructions, so it is handed over once, like any other tools:
+
+```java
+AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-mini"),
+        "You are a helpful assistant for a software team.",
+        new SkillToolResolver(new DirectorySkillResolver(skillDirectory)));
+```
+
+```
+> Write a commit message for this change: the config loader used to throw a NullPointerException ...
+  calls skill {name=commit-message}
+  skill -> Write the commit message in our house style: …
+The config loader falls back to the environment variable
+The config loader no longer throws a NullPointerException when mc.env does not contain an
+OPENAI_API_KEY entry. It now uses the environment variable as a fallback ...
+Reviewed-by-skill: commit-message
+[COMPLETED after 2 round(s)]
+```
+
+```bash
+mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.SkillAgentLoopDemo
+```
+
 ## What the user writes today
 
 | Class | What it is | Lines |
@@ -97,20 +124,23 @@ mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainCl
 | `SimpleAgentLoopDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
 | `ImageQuestionDemo` | a question with an image attached | ~50 without drawing the picture |
 | `ApprovalAgentLoopDemo` | a turn that waits for a person to allow each deletion | ~60 without the two tools |
+| `SkillAgentLoopDemo` | skills from a directory of `SKILL.md` files, loaded when the task needs one | ~45 |
 
 The programs are all the user writes. `Tool` and `ToolResolver` come from `mc-agent-loop-api`,
-`SynchronousToolExecutor` and `InMemoryTurnJournal` from `mc-agent-loop`. The bridge from the
+`SynchronousToolExecutor` and `InMemoryTurnJournal` from `mc-agent-loop`, `SkillToolResolver` and
+`DirectorySkillResolver` from `mc-agent-capabilities`. The bridge from the
 loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatProvider` on an `LlmChatService`, either the
 routing gateway by config name or `LlmGatewayChatService` for one provider with the config in hand.
 
 ## What it pulls in
 
-Four dependencies in `pom.xml`, and a logger to see the output; the rest comes with them:
+Five dependencies in `pom.xml`, and a logger to see the output; the rest comes with them:
 
 ```
 mc-agent-loop-demo
 +- mc-agent-loop               -> mc-agent-loop-api, slf4j-api
 +- mc-agent-loop-llm           -> mc-llm-runtime-api, mc-llm-provider-spi -> mc-llm-management-api
++- mc-agent-capabilities       -> mc-agent-loop-api, slf4j-api
 +- mc-llm-gateway              -> mc-common
 +- mc-llm-providers            -> mc-jackson, okhttp 4.12 (-> okio, kotlin-stdlib, 4 jars),
 |                                 jackson-databind 2.16.1 (-> annotations 2.21, core 2.21.2)
@@ -122,8 +152,8 @@ client and mapper, and the `LlmRuntime` it is given to closes them at the end of
 
 ## What is in the way
 
-- **The tools are handed over twice.** The same `ToolResolver` goes to `LlmChatProvider`, which offers
-  the tools, and to `SynchronousToolExecutor`, which runs them; the loop itself never sees it.
+- **A gate takes the tools a second time.** `DefaultAgentLoop.of` takes the tools once, but a
+  `GatedToolExecutor` wraps an executor that needs them too, so the approval demo names them twice.
 - **okhttp brings Kotlin.** The providers run on okhttp, which brings four Kotlin jars.
 - **`mc-common` comes with the gateway.**
 - **Media only inline.** `LlmChatProvider` sends images and documents the user message carries

@@ -20,7 +20,7 @@ import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.capabilities.subagent.ProjectAgentSource;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.skill.domain.FrontMatter;
+import ai.mindconnect.agent.capabilities.domain.FrontMatter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
