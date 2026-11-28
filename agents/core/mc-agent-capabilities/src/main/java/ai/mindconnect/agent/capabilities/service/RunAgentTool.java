@@ -3,12 +3,12 @@ package ai.mindconnect.agent.capabilities.service;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 
 /**

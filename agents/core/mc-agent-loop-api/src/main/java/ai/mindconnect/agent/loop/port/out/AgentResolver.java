@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.capabilities.port.out;
+package ai.mindconnect.agent.loop.port.out;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

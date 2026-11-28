@@ -9,18 +9,17 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.capabilities.adapter.file.DirectoryAgentResolver;
-import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
-import ai.mindconnect.agent.capabilities.service.LoopAgentRunner;
 import ai.mindconnect.agent.capabilities.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatProvider;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
+import ai.mindconnect.agent.loop.adapter.memory.LoopAgentRunner;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
-import ai.mindconnect.agent.loop.port.out.AgentRunner;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
@@ -52,13 +51,10 @@ public final class SubAgentAgentLoopDemo {
                         LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
                 .build()) {
             LlmChatProvider model = new LlmChatProvider(llm.chat(), "openai-mini");
-            List<Tool> tools = List.of(currentTime());
+            ToolResolver tools = ToolResolver.of(currentTime());
             AgentResolver agents = new DirectoryAgentResolver(agentDirectory);
-            AgentRunner runner = new LoopAgentRunner(agents, agent -> DefaultAgentLoop.of(model, agent.instructions(),
-                    ToolResolver.of(tools.stream().filter(tool -> agent.uses(tool.definition().name())).toList())),
-                    InMemoryTurnJournal::new);
             AgentLoop loop = DefaultAgentLoop.of(model, "You are a helpful assistant. Hand what an agent knows "
-                    + "better to that agent.", new SubAgentToolResolver(agents), runner);
+                    + "better to that agent.", new SubAgentToolResolver(agents), new LoopAgentRunner(agents, model, tools));
 
             String task = args.length > 0 ? String.join(" ", args) : TASK;
             System.out.println("> " + task);

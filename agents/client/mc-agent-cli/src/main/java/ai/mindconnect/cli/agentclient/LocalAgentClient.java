@@ -165,7 +165,7 @@ public class LocalAgentClient implements AgentClient {
     @Override
     public boolean answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
         Optional<Turn> running = runtime.turnService().runningTurn(sessionId);
-        Optional<String> asked = running.map(Turn::interruptions).orElse(List.of()).stream()
+        Optional<String> asked = running.map(Turn::interruption).orElse(List.of()).stream()
                 .filter(open -> open.call() != null && callId.equals(open.call().callId()))
                 .map(Interruption::id)
                 .findFirst();

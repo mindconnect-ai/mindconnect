@@ -6,9 +6,9 @@ import java.util.Map;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
-import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentTask;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
@@ -40,8 +40,11 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
     @Override
     public Session open(AgentTask agentTask, AgentDefinition caller, Session callerSession, String callId) {
         AgentResolver callable = new Roster(caller, agents, projects).forSession(callerSession);
-        AgentDefinition agent = callable.resolve(agentTask.agentName()).orElseThrow(() ->
+        AgentDefinition named = callable.resolve(agentTask.agentName()).orElseThrow(() ->
                 new IllegalArgumentException("there is no agent named " + agentTask.agentName() + " you can call"));
+        // What the sub-agent leaves open of its model settings — all of them, for an agent file that names no
+        // model — it runs with its caller's, as a sub-agent in a bare loop runs on its caller's model.
+        AgentDefinition agent = named.withModelSettings(named.modelSettings().over(caller.modelSettings()));
         if (depthOf(callerSession) + 1 > maxDepth) {
             throw new IllegalArgumentException("Sub-agent depth limit (" + maxDepth + ") exceeded");
         }

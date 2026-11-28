@@ -14,11 +14,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.capabilities.domain.FrontMatter;
-import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
 import ai.mindconnect.agent.capabilities.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 
 /**
  * The agents kept as files in one directory, {@code <name>.md} each, in the

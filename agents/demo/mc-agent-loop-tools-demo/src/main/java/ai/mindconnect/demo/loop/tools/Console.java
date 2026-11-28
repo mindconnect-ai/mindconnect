@@ -1,8 +1,16 @@
 package ai.mindconnect.demo.loop.tools;
 
+import java.util.function.Function;
+
+import ai.mindconnect.agent.capabilities.service.AskUserTool;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 
-/** What the demo shows of a turn: the answer as it streams, and each tool call with its result in short. */
+/**
+ * What the demo shows of a turn — the answer as it streams, and each tool call with its result in short —
+ * and how it answers what a turn waits for.
+ */
 final class Console {
 
     private Console() {
@@ -19,6 +27,18 @@ final class Console {
                     System.out.println("  " + failed.toolName() + " failed: " + shortened(failed.error()));
             default -> { }
         }
+    }
+
+    /** Answers what a turn waits for at the console: every approval is given, a question gets {@code userAnswer}. */
+    static Function<Interruption, InterruptionAnswer> answering(String userAnswer) {
+        return waiting -> {
+            if (Interruption.TOOL_APPROVAL.equals(waiting.kind())) {
+                System.out.println("  allow " + waiting.call().toolName() + " " + waiting.call().arguments() + "? yes");
+                return InterruptionAnswer.approve(waiting.id());
+            }
+            System.out.println("  ? " + waiting.details().get(AskUserTool.QUESTION) + " " + userAnswer);
+            return InterruptionAnswer.text(waiting.id(), userAnswer);
+        };
     }
 
     private static String shortened(String text) {

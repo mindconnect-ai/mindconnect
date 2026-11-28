@@ -289,7 +289,7 @@ class AgentLoopTest {
 
         TurnOutcome outcome = f.start();
 
-        assertThat(outcome.waitsForTools()).isTrue();
+        assertThat(outcome.waits()).isTrue();
         assertThat(outcome.waitingFor()).containsExactly("c1");
     }
 
@@ -298,7 +298,7 @@ class AgentLoopTest {
         Fixture f = Fixture.create();
         f.llm.answer(modelToolCall("c1", "slow"));
         f.executor.stillRunning("c1");
-        assertThat(f.start().waitsForTools()).isTrue();
+        assertThat(f.start().waits()).isTrue();
 
         // ...the tool finishes while the turn holds no thread...
         f.executor.finishes("c1", "late result");
@@ -317,7 +317,7 @@ class AgentLoopTest {
         f.llm.answer(modelToolCall("c1", "a")).answer(modelToolCall("c2", "b")).answer(modelToolCall("c3", "c"));
         f.executor.stillRunning("c1");
         f.executor.finishes("c2", "ok");
-        assertThat(f.loop(2).start(f.turn(), userMessage("do it")).waitsForTools()).isTrue();
+        assertThat(f.loop(2).start(f.turn(), userMessage("do it")).waits()).isTrue();
 
         // Another loop goes on, told nothing: the first round is in the
         // journal, so the cap of 2 lets one more request run and refuses
@@ -450,7 +450,7 @@ class AgentLoopTest {
         f.start();
         int stored = f.log.messages.size();
 
-        assertThat(f.resume().waitsForTools()).isTrue();
+        assertThat(f.resume().waits()).isTrue();
 
         assertThat(f.log.messages).hasSize(stored);
     }
@@ -549,7 +549,7 @@ class AgentLoopTest {
             if (f.llm.calls == 1) f.steer("one more thing");
         };
         f.executor.stillRunning("c1");
-        assertThat(f.start().waitsForTools()).isTrue();
+        assertThat(f.start().waits()).isTrue();
 
         // user, answer, steering message, tool call — still one turn
         assertThat(TurnProgress.of(ToolCalls.episode(f.log.load())).modelRounds()).isEqualTo(2);
@@ -678,11 +678,11 @@ class AgentLoopTest {
         Fixture f = Fixture.create();
         f.llm.answer(modelToolCall("c1", "slow"));
         f.executor.stillRunning("c1");
-        assertThat(f.start().waitsForTools()).isTrue();
+        assertThat(f.start().waits()).isTrue();
 
         // ...the user speaks while the tool still runs...
         f.steer("stop, use the other file");
-        assertThat(f.resume().waitsForTools()).isTrue();
+        assertThat(f.resume().waits()).isTrue();
         assertThat(f.inbox).hasSize(1);                 // not delivered into an open call
 
         f.executor.finishes("c1", "late result");

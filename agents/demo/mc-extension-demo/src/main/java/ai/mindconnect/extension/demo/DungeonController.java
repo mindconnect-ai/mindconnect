@@ -183,9 +183,9 @@ public class DungeonController {
                 Turn now = runtime.turnService().find(turnId).orElseThrow();
                 if (now.status().isFinal()) {
                     ended.complete(now);
-                } else if (!now.interruptions().isEmpty() || System.nanoTime() > deadline) {
+                } else if (!now.interruption().isEmpty() || System.nanoTime() > deadline) {
                     runtime.turnService().cancel(turnId);
-                    throw new IllegalStateException(now.interruptions().isEmpty()
+                    throw new IllegalStateException(now.interruption().isEmpty()
                             ? "no answer within " + ANSWER_WAIT.toMinutes() + " min"
                             : "the game master asked for an approval nobody can give here");
                 } else {

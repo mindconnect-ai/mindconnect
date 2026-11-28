@@ -10,14 +10,14 @@ import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
-import ai.mindconnect.agent.runtime.adapter.tool.AgentRuntimePluginToolResolver;
+import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.common.util.McEnv;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
@@ -59,7 +59,7 @@ public final class SdkApprovalDemo {
              AgentRuntime runtime = AgentRuntime.builder()
                      .model(llm.chat())
                      .agent(assistant)
-                     .toolResolver(AgentRuntimePluginToolResolver.load(workspace, Map.of(),
+                     .toolResolver(AgentLoopPluginToolResolver.load(workspace, Map.of(),
                              List.of("file_write", "bash")::contains))
                      .permission("bash", PermissionEffect.ASK)
                      .build()) {

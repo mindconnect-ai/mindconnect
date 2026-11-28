@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 
@@ -43,6 +44,41 @@ public interface ToolResolver {
         return false;
     }
 
+    /**
+     * These tools as far as {@code agent} names them: the tools an agent's
+     * definition binds, out of the ones the program has. Said once for every
+     * agent, instead of each picking its tools by hand.
+     */
+    default ToolResolver narrowedTo(AgentDefinition agent) {
+        ToolResolver all = this;
+        return new ToolResolver() {
+            @Override
+            public List<ToolDefinition> tools() {
+                return all.tools().stream().filter(tool -> agent.uses(tool.name())).toList();
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                return agent.uses(name) ? all.resolve(name) : Optional.empty();
+            }
+
+            @Override
+            public String instructions() {
+                return all.instructions();
+            }
+
+            @Override
+            public boolean needsApproval(ToolCall call) {
+                return all.needsApproval(call);
+            }
+        };
+    }
+
+    /** A fixed set of tools. */
+    static ToolResolver of(Tool... tool) {
+        return of(List.of(tool));
+    }
+
     /** A fixed set of tools. */
     static ToolResolver of(List<Tool> tools) {
         List<Tool> fixed = List.copyOf(tools);
@@ -64,6 +100,11 @@ public interface ToolResolver {
      * knows it — which also decides whether a call of it needs approval — and
      * the instructions of all.
      */
+    static ToolResolver firstOf(ToolResolver... resolver) {
+        return firstOf(List.of(resolver));
+    }
+
+    /** As {@link #firstOf(ToolResolver...)}, for resolvers gathered at run time. */
     static ToolResolver firstOf(List<ToolResolver> resolver) {
         List<ToolResolver> fixed = List.copyOf(resolver);
         return new ToolResolver() {

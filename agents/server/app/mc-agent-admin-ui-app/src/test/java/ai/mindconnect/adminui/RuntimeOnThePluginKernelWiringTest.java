@@ -15,9 +15,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 

@@ -49,7 +49,7 @@ public class SessionTurns {
 
     /** What the session's turn waits for: its own questions and those of the sub-agents under it. */
     public List<Interruption> open(SessionId sessionId) {
-        return runtime.turnService().runningTurn(sessionId).map(Turn::interruptions).orElse(List.of());
+        return runtime.turnService().runningTurn(sessionId).map(Turn::interruption).orElse(List.of());
     }
 
     /**
@@ -60,7 +60,7 @@ public class SessionTurns {
      */
     public Optional<TurnId> answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
         Optional<Turn> running = runtime.turnService().runningTurn(sessionId);
-        Optional<String> asked = running.map(Turn::interruptions).orElse(List.of()).stream()
+        Optional<String> asked = running.map(Turn::interruption).orElse(List.of()).stream()
                 .filter(interruption -> interruption.call() != null && callId.equals(interruption.call().callId()))
                 .map(Interruption::id)
                 .findFirst();

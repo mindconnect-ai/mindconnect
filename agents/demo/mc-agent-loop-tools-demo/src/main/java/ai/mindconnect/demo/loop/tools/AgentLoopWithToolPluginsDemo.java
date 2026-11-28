@@ -15,10 +15,7 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.common.util.McEnv;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRuntime;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
 
 /**
  * An agent with our real tools: it searches the web, writes what it found to a
@@ -41,7 +38,7 @@ public final class AgentLoopWithToolPluginsDemo {
         Path workspace = Files.createTempDirectory("tools-demo");
         System.out.println("workspace: " + workspace);
 
-        try (LlmRuntime llm = openAi();
+        try (LlmRuntime llm = OpenAi.llmRuntime();
              AgentLoopPluginToolResolver tools = AgentLoopPluginToolResolver.load(workspace,
                      Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
                      List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)) {
@@ -55,17 +52,5 @@ public final class AgentLoopWithToolPluginsDemo {
 
             System.out.println("\n[" + outcome + "]");
         }
-    }
-
-    /** The LLM gateway with our providers and one OpenAI model, which it closes when it is closed. */
-    private static LlmRuntime openAi() {
-        return LlmRuntime.builder()
-                .gatewayProvider(LlmStandardProviders.create())
-                .configRepository(
-                    InMemoryLlmConfigRepository.of(
-                        LlmConfig.openAi("openai-mini", "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", ""))
-                    )
-                )
-                .build();
     }
 }

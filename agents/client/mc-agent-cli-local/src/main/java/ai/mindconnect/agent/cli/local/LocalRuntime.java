@@ -10,7 +10,6 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
-import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
 import ai.mindconnect.agent.cli.local.file.FileAgentResolver;
 import ai.mindconnect.agent.cli.local.file.FileApprovalMemory;
 import ai.mindconnect.agent.cli.local.file.FileSourcePlugin;
@@ -18,6 +17,7 @@ import ai.mindconnect.agent.cli.local.file.HarnessDirectories;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;

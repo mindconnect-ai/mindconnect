@@ -28,7 +28,7 @@
         <!-- Our tool plugins and their resolver for the runtime: files and bash, and the web. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-runtime-tools</artifactId>
+            <artifactId>mc-agent-loop-tools</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

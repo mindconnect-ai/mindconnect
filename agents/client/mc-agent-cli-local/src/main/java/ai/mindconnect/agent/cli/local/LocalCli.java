@@ -69,8 +69,8 @@ public final class LocalCli {
         })) {
             Turn turn = awaitRest(turnId);
             while (turn.status() == TurnStatus.INTERRUPTED) {
-                runtime.turnService().resume(turnId, answers(turn.interruptions()));
-                turn = awaitResumed(turnId, turn.interruptions());
+                runtime.turnService().resume(turnId, answers(turn.interruption()));
+                turn = awaitResumed(turnId, turn.interruption());
             }
             report(turn, streamed.get());
         }
@@ -128,7 +128,7 @@ public final class LocalCli {
     /** After a resume the turn still reads as interrupted until a worker takes the answers up: wait for that first. */
     private Turn awaitResumed(TurnId turnId, List<Interruption> answered) {
         Turn turn = awaitRest(turnId);
-        while (turn.status() == TurnStatus.INTERRUPTED && turn.interruptions().equals(answered)) {
+        while (turn.status() == TurnStatus.INTERRUPTED && turn.interruption().equals(answered)) {
             pause();
             turn = awaitRest(turnId);
         }

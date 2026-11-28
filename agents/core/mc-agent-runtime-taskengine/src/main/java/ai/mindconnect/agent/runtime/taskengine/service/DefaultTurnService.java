@@ -118,7 +118,7 @@ public final class DefaultTurnService implements TurnService {
         // All of them looked up first: an answer that fits nothing must not
         // leave the ones before it half delivered.
         List<Interruption> answered = answers.stream()
-                .map(answer -> turn.interruptions().stream()
+                .map(answer -> turn.interruption().stream()
                         .filter(open -> open.id().equals(answer.interruptionId())).findFirst()
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "Turn " + turnId + " has no open interruption " + answer.interruptionId())))

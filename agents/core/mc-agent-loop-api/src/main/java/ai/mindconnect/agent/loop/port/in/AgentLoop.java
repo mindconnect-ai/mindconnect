@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.loop.port.in;
 
+import java.util.List;
+
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -45,7 +47,12 @@ public interface AgentLoop {
      *
      * @throws IllegalArgumentException for an answer to a call that does not wait
      */
-    TurnOutcome resume(TurnContext turn, InterruptionAnswer... answer);
+    TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answer);
+
+    /** As {@link #resume(TurnContext, List)}; with no answer for a turn that waited only for tools. */
+    default TurnOutcome resume(TurnContext turn, InterruptionAnswer... answer) {
+        return resume(turn, List.of(answer));
+    }
 
     /**
      * Cancels the turn of {@code requestId} that is underway in this loop;

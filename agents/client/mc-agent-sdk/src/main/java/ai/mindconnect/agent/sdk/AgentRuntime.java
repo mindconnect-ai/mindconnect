@@ -2,8 +2,22 @@ package ai.mindconnect.agent.sdk;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
+import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.runtime.api.domain.Turn;
+import ai.mindconnect.agent.runtime.api.domain.TurnId;
+import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
+import ai.mindconnect.agent.runtime.api.port.in.Subscription;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -38,6 +52,58 @@ public final class AgentRuntime implements AutoCloseable {
 
     public TurnService turnService() {
         return registry.get(TurnService.class);
+    }
+
+    /**
+     * Says {@code message} in the session and waits until the turn has ended
+     * or stopped to ask — the session's counterpart of a loop's {@code start}.
+     * What the turn reports on the way goes to {@code events}; a turn that
+     * {@linkplain Turn#waits() waits} lists what it asks in its interruptions,
+     * for {@link #resume}.
+     */
+    public Turn start(Session session, String message, TurnEventListener events) {
+        return untilItStops(session.id(), events,
+                () -> turnService().submit(TurnRequest.text(session.id(), message)));
+    }
+
+    /** Answers what the turn asked and waits again until it has ended or stops to ask once more. */
+    public Turn resume(Turn turn, TurnEventListener events, List<InterruptionAnswer> answer) {
+        return untilItStops(turn.sessionId(), events, () -> {
+            turnService().resume(turn.id(), answer);
+            return turn.id();
+        });
+    }
+
+    /**
+     * Follows the session's stream while {@code starting} sets the turn going,
+     * and returns the turn once its state says it stands still. The stream
+     * wakes the wait at once; the state is what decides, since an event may
+     * arrive a moment before the state is written — and a turn that fails
+     * before it can say so must not leave the caller waiting.
+     */
+    private Turn untilItStops(SessionId sessionId, TurnEventListener events, Supplier<TurnId> starting) {
+        LinkedBlockingQueue<SessionEvent> stopped = new LinkedBlockingQueue<>();
+        try (Subscription following = sessionService().stream(sessionId, false, event -> {
+            boolean own = event.sessionId().equals(sessionId) && !event.ofSubAgent();
+            switch (event.known()) {
+                case TurnStreamEvent reported when own -> events.onEvent(reported);
+                case SessionStreamEvent.Waiting waiting when own -> stopped.add(event);
+                case SessionStreamEvent.Done done when own -> stopped.add(event);
+                case SessionStreamEvent.Error error when own -> stopped.add(event);
+                default -> { }
+            }
+        })) {
+            TurnId turnId = starting.get();
+            Turn turn = turnService().find(turnId).orElseThrow();
+            while (!turn.status().isFinal() && !turn.waits()) {
+                stopped.poll(100, TimeUnit.MILLISECONDS);
+                turn = turnService().find(turnId).orElseThrow();
+            }
+            return turn;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for the turn", e);
+        }
     }
 
     /** What a plugin provides under this type; a runtime that was put together without it fails here. */

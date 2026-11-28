@@ -2,8 +2,8 @@ package ai.mindconnect.demo.runtime;
 
 import java.util.List;
 
-import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;

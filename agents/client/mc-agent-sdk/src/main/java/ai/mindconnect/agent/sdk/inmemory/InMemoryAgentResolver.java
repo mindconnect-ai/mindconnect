@@ -2,8 +2,8 @@ package ai.mindconnect.agent.sdk.inmemory;
 
 import java.util.List;
 
-import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 

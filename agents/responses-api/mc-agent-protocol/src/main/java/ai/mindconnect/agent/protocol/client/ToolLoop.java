@@ -44,7 +44,7 @@ public final class ToolLoop {
         List<ToolDefinition> tools = mergedTools(request);
         Response response = responses.create(request.withClientTools(tools));
 
-        for (int round = 0; round < maxRounds && waitsForTools(response); round++) {
+        for (int round = 0; round < maxRounds && waits(response); round++) {
             List<ConversationItem> outputs = new ArrayList<>();
             for (ConversationItem.FunctionCall call : response.openFunctionCalls()) {
                 outputs.add(execute(call));
@@ -56,7 +56,7 @@ public final class ToolLoop {
         return response;
     }
 
-    private static boolean waitsForTools(Response response) {
+    private static boolean waits(Response response) {
         return response.status() == ResponseStatus.INCOMPLETE
                 && response.incompleteReason() == IncompleteReason.WAITING_FOR_TOOL_OUTPUT;
     }

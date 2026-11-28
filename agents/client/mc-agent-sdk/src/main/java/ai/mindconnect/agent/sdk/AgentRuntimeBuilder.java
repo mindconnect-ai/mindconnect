@@ -10,10 +10,13 @@ import java.util.function.Function;
 import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
 import ai.mindconnect.agent.capabilities.domain.PermissionRule;
 import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
+import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
 import ai.mindconnect.agent.jackson.IdJsonPlugin;
 import ai.mindconnect.agent.jackson.LlmJsonPlugin;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.guard.InputGuard;
@@ -27,7 +30,9 @@ import ai.mindconnect.agent.runtime.capabilities.permission.InMemoryApprovalMemo
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
 import ai.mindconnect.agent.runtime.capabilities.prompt.PromptPlugin;
+import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.runtime.capabilities.title.SessionTitlePlugin;
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.InMemoryToolActivation;
@@ -68,6 +73,10 @@ public final class AgentRuntimeBuilder {
     private final List<Tool> tools = new ArrayList<>();
     private final List<SessionToolResolver> toolResolver = new ArrayList<>();
     private final List<SkillDefinition> skills = new ArrayList<>();
+    private final List<SkillResolver> skillResolver = new ArrayList<>();
+    private final List<AgentResolver> agentResolver = new ArrayList<>();
+    /** What was handed over and may be closed: the runtime closes it with itself. */
+    private final List<Object> closedWithRuntime = new ArrayList<>();
     private final List<InputGuard> inputGuards = new ArrayList<>();
     private final List<OutputGuard> outputGuards = new ArrayList<>();
     private final List<PermissionRule> rules = new ArrayList<>();
@@ -113,6 +122,31 @@ public final class AgentRuntimeBuilder {
      */
     public AgentRuntimeBuilder toolResolver(SessionToolResolver... resolvers) {
         toolResolver.addAll(List.of(resolvers));
+        closedWithRuntime.addAll(List.of(resolvers));
+        return this;
+    }
+
+    /**
+     * Tools that are the same in every session: the very resolver a bare loop
+     * is given — our tool plugins through {@code AgentLoopPluginToolResolver},
+     * tools under rules through {@code PermissionToolResolver}. An agent is
+     * offered the ones its definition names.
+     */
+    public AgentRuntimeBuilder toolResolver(ToolResolver resolver) {
+        toolResolver.add(SessionToolResolver.of(resolver));
+        closedWithRuntime.add(resolver);
+        return this;
+    }
+
+    /** Skills from somewhere other than code — a directory of {@code SKILL.md} files, say — as a bare loop reads them. */
+    public AgentRuntimeBuilder skillResolver(SkillResolver resolver) {
+        skillResolver.add(resolver);
+        return this;
+    }
+
+    /** Agents from somewhere other than code — a directory of agent files, say — as a bare loop reads them. */
+    public AgentRuntimeBuilder agentResolver(AgentResolver resolver) {
+        agentResolver.add(resolver);
         return this;
     }
 
@@ -254,8 +288,10 @@ public final class AgentRuntimeBuilder {
 
         List<PermissionRule> given = List.copyOf(rules);
         registry.contribute(PermissionRuleSource.class, session -> given);
-        List<SessionToolResolver> resolvers = List.copyOf(toolResolver);
-        resolvers.forEach(resolver -> registry.contribute(SessionToolResolver.class, resolver));
+        toolResolver.forEach(resolver -> registry.contribute(SessionToolResolver.class, resolver));
+        skillResolver.forEach(resolver -> registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(resolver)));
+        agentResolver.forEach(resolver -> registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(resolver)));
+        List<Object> resolvers = List.copyOf(closedWithRuntime);
         try {
             registry.start();
         } catch (IllegalStateException e) {
@@ -274,9 +310,9 @@ public final class AgentRuntimeBuilder {
     }
 
     /** Closes every resolver that can be closed, each even when an earlier one failed; the first failure is thrown. */
-    private static void closeAll(List<SessionToolResolver> resolvers) {
+    private static void closeAll(List<Object> resolvers) {
         RuntimeException failure = null;
-        for (SessionToolResolver resolver : resolvers) {
+        for (Object resolver : resolvers) {
             if (!(resolver instanceof AutoCloseable closeable)) continue;
             try {
                 closeable.close();

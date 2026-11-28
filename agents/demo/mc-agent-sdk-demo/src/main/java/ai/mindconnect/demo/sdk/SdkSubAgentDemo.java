@@ -6,12 +6,12 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.adapter.tool.AgentRuntimePluginToolResolver;
+import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.common.util.McEnv;
@@ -56,7 +56,7 @@ public final class SdkSubAgentDemo {
                      .model(llm.chat())
                      .agent(assistant)
                      .agent(researcher)
-                     .toolResolver(AgentRuntimePluginToolResolver.load(Files.createTempDirectory("sdk-subagent-demo"),
+                     .toolResolver(AgentLoopPluginToolResolver.load(Files.createTempDirectory("sdk-subagent-demo"),
                              Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
                              List.of("web_search", "web_read")::contains))
                      .build()) {

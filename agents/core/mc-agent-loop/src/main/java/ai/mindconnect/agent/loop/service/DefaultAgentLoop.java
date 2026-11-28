@@ -120,7 +120,7 @@ public final class DefaultAgentLoop implements AgentLoop {
     }
 
     @Override
-    public TurnOutcome resume(TurnContext turn, InterruptionAnswer... answer) {
+    public TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answer) {
         for (InterruptionAnswer given : answer) {
             round.answer(given);
         }
@@ -169,7 +169,7 @@ public final class DefaultAgentLoop implements AgentLoop {
             running.remove(requestId);
             cancelled.remove(requestId);
         }
-        if (!outcome.waitsForTools()) {
+        if (!outcome.waits()) {
             turn.events().onEvent(new TurnStreamEvent.TurnUsage(
                     outcome.usage().inputTokens(), outcome.usage().outputTokens()));
         }

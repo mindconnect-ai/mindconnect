@@ -82,3 +82,17 @@ mc-agent-loop-tools-demo
   searches takes them too.
 - **Log4j complains.** Something in the document converter's tree logs through the Log4j API and
   finds no provider; the demo runs anyway.
+
+## The whole toolbox
+
+[`ToolboxAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/tools/ToolboxAgentLoopDemo.java) puts everything a
+bare loop can do into one program: the real tools (bash, files, web), bash only after approval, a question
+to the user, a skill and a sub-agent read from directories in the resources, and two turns on one
+conversation. Tools, skills, agents and the agent itself are stated exactly as in the session demo
+`ToolboxSdkDemo` of `mc-agent-sdk-demo`. It runs unattended: the user's answer is the program argument,
+every approval is given.
+
+```bash
+mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.ToolboxAgentLoopDemo -Dexec.args="the Java team"
+```
+

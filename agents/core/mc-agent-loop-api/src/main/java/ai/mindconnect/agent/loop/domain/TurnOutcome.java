@@ -8,9 +8,10 @@ import java.util.Set;
  * steps, this is the result. Runtime-owned; the protocol's ResponseStatus is
  * mapped at the API edge.
  *
- * <p>An outcome is not necessarily the end: {@link #waitsForTools()} means the
- * turn continues as soon as a tool finishes — the caller (a task worker)
- * suspends on those calls instead of holding a thread.
+ * <p>An outcome is not necessarily the end: {@link #waits()} means the turn
+ * goes on once what it waits for is there — an answer from a person to what
+ * {@link #interruption()} lists, or a tool that is still running; the caller
+ * resumes it then instead of holding a thread.
  *
  * @param rounds     how many model rounds were turned; log and task-manager food
  * @param waitingFor the callIds being waited for — only for {@link Status#WAITING_FOR_TOOLS}
@@ -51,13 +52,13 @@ public record TurnOutcome(Status status, IncompleteReason incompleteReason,
         return new TurnOutcome(Status.WAITING_FOR_TOOLS, null, usage, rounds, callIds, interruption, "");
     }
 
-    public boolean waitsForTools() {
+    public boolean waits() {
         return status == Status.WAITING_FOR_TOOLS;
     }
 
     @Override
     public String toString() {
-        if (waitsForTools()) {
+        if (waits()) {
             return "WAITING_FOR_TOOLS on " + waitingFor + " after " + rounds + " round(s)";
         }
         return incompleteReason == null

@@ -14,28 +14,29 @@ import ai.mindconnect.agent.capabilities.domain.PermissionEffect;
 import ai.mindconnect.agent.capabilities.domain.PermissionRule;
 import ai.mindconnect.agent.capabilities.domain.SkillDefinition;
 import ai.mindconnect.agent.capabilities.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.EventType;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
@@ -43,8 +44,6 @@ import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
 import ai.mindconnect.agent.runtime.api.hook.TurnAdmission;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.capabilities.port.out.AgentResolver;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
@@ -60,6 +59,7 @@ import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource
 import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.runtime.capabilities.title.SessionTitlePlugin;
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.InMemoryToolActivation;
@@ -79,7 +79,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
-import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -204,7 +203,7 @@ class EngineWithCapabilitiesTest {
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
         Turn interrupted = awaitRest(turnId);
         assertThat(interrupted.status()).isEqualTo(TurnStatus.INTERRUPTED);
-        Interruption interruption = interrupted.interruptions().get(0);
+        Interruption interruption = interrupted.interruption().get(0);
         assertThat(interruption.kind()).isEqualTo(Interruption.TOOL_APPROVAL);
         List<SessionEvent> heard = new CopyOnWriteArrayList<>();
         sessions.stream(session.id(), false, heard::add);
@@ -232,7 +231,7 @@ class EngineWithCapabilitiesTest {
         assertThat(turns.runningTurn(session.id())).map(Turn::id).contains(turnId);
 
         model.script.add(TurnMessage.assistant("Nothing."));
-        turns.resume(turnId, List.of(InterruptionAnswer.approve(interrupted.interruptions().get(0).id())));
+        turns.resume(turnId, List.of(InterruptionAnswer.approve(interrupted.interruption().get(0).id())));
         awaitRest(turnId);
         awaitRest(behind);
 
@@ -246,7 +245,7 @@ class EngineWithCapabilitiesTest {
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Capital of France?"));
         Turn interrupted = awaitRest(turnId);
-        TurnId subAgent = TurnId.of(interrupted.interruptions().get(0).turnId());
+        TurnId subAgent = TurnId.of(interrupted.interruption().get(0).turnId());
 
         assertThat(interrupted.parent()).isNull();
         assertThat(turns.find(subAgent)).map(Turn::parent).contains(turnId);
@@ -273,7 +272,7 @@ class EngineWithCapabilitiesTest {
         model.script.add(TurnMessage.assistant("Then not."));
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
-        Interruption interruption = awaitRest(turnId).interruptions().get(0);
+        Interruption interruption = awaitRest(turnId).interruption().get(0);
         turns.resume(turnId, List.of(InterruptionAnswer.reject(interruption.id(), "too risky")));
         Turn ended = awaitRest(turnId);
 
@@ -287,7 +286,7 @@ class EngineWithCapabilitiesTest {
         model.script.add(TurnMessage.assistant("Berlin it is."));
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Weather?"));
-        Interruption interruption = awaitRest(turnId).interruptions().get(0);
+        Interruption interruption = awaitRest(turnId).interruption().get(0);
         assertThat(interruption.kind()).isEqualTo(Interruption.USER_INPUT);
         turns.resume(turnId, List.of(InterruptionAnswer.text(interruption.id(), "Berlin")));
         Turn ended = awaitRest(turnId);
@@ -463,7 +462,7 @@ class EngineWithCapabilitiesTest {
         TurnId turnId = turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), boss).id(), "Go"));
         Turn interrupted = awaitRest(turnId);
         assertThat(interrupted.status()).isEqualTo(TurnStatus.INTERRUPTED);
-        Interruption interruption = interrupted.interruptions().get(0);
+        Interruption interruption = interrupted.interruption().get(0);
         assertThat(interruption.turnId()).isNotEqualTo(turnId.value());
 
         turns.resume(turnId, List.of(InterruptionAnswer.approve(interruption.id())));

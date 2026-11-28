@@ -130,7 +130,7 @@ final class TurnWorker implements TaskWorker {
             throw e;
         }
 
-        if (outcome.waitsForTools()) {
+        if (outcome.waits()) {
             List<Interruption> asked = decisions.interruptions(turnId, session.id());
             if (!asked.isEmpty()) {
                 sessionEvents.interrupted(asked);

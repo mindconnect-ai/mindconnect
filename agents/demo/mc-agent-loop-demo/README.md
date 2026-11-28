@@ -76,7 +76,7 @@ AgentLoop loop = DefaultAgentLoop.of(new LlmChatProvider(llm.chat(), "openai-min
                 PermissionRule.ask("delete_file")));
 
 TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
-while (outcome.waitsForTools()) {                       // the turn stopped for a person
+while (outcome.waits()) {                       // the turn stopped for a person
     InterruptionAnswer[] answer = outcome.interruption().stream()
             .map(waiting -> decision(waiting, console)).toArray(InterruptionAnswer[]::new);
     outcome = loop.resume(turn, answer);                // the same turn goes on
@@ -127,16 +127,14 @@ mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainCl
 
 [`SubAgentAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/SubAgentAgentLoopDemo.java) hands a
 task to a sub-agent read from a Markdown file ([`src/main/resources/agents`](src/main/resources/agents)). The
-main agent gets `run_agent`, `run_agents` and `list_agents`; each sub-agent runs as a loop of its own, made
-from its file in one line — its instructions, and the tools its file names:
+main agent gets `run_agent`, `run_agents` and `list_agents`; `LoopAgentRunner` runs each sub-agent as a loop
+of its own, on the instructions of its file and the tools of the program that its file names:
 
 ```java
+ToolResolver tools = ToolResolver.of(currentTime());
 AgentResolver agents = new DirectoryAgentResolver(agentDirectory);
-AgentRunner runner = new LoopAgentRunner(agents, agent -> DefaultAgentLoop.of(model, agent.instructions(),
-        ToolResolver.of(tools.stream().filter(tool -> agent.uses(tool.definition().name())).toList())),
-        InMemoryTurnJournal::new);
 AgentLoop loop = DefaultAgentLoop.of(model, "You are a helpful assistant. Hand what an agent knows "
-        + "better to that agent.", new SubAgentToolResolver(agents), runner);
+        + "better to that agent.", new SubAgentToolResolver(agents), new LoopAgentRunner(agents, model, tools));
 ```
 
 ```bash

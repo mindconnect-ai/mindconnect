@@ -65,7 +65,7 @@ console — `y` once, `a` for the session, anything else refuses it and goes to 
 AgentRuntime runtime = AgentRuntime.builder()
         .model(llm.chat())
         .agent(assistant)
-        .toolResolver(AgentRuntimePluginToolResolver.load(workspace, Map.of(),
+        .toolResolver(AgentLoopPluginToolResolver.load(workspace, Map.of(),
                 List.of("file_write", "bash")::contains))   // our tool plugins, closed with the runtime
         .permission("bash", PermissionEffect.ASK)
         .build();
@@ -106,7 +106,7 @@ AgentRuntime runtime = AgentRuntime.builder()
         .model(llm.chat())
         .agent(assistant)                              // SubAgentPlugin.withSubAgents(..., List.of("web-researcher"))
         .agent(researcher)
-        .toolResolver(AgentRuntimePluginToolResolver.load(workspace,
+        .toolResolver(AgentLoopPluginToolResolver.load(workspace,
                 Map.of("tavilyApiKey", tavilyKey), List.of("web_search", "web_read")::contains))
         .build();
 ```
@@ -128,3 +128,17 @@ Compared with the runtime by hand, the SDK spares the capability and the `Sessio
 sub-agent is one more `agent(...)`. The grant is still metadata on the caller
 (`SubAgentPlugin.withSubAgents`), a key of the capability inside the runtime API's type. The web
 tools bring the document converter for `web_read` into this module (Tika, PDFBox, POI).
+
+## The whole toolbox
+
+[`ToolboxSdkDemo`](src/main/java/ai/mindconnect/demo/sdk/ToolboxSdkDemo.java) is `ToolboxAgentLoopDemo` of
+`mc-agent-loop-tools-demo` in a session: the same tools, skills, sub-agents and agent, stated the same way,
+handed to `AgentRuntime.builder()` with `toolResolver`, `skillResolver` and `agentResolver`. A turn is
+started and resumed with `runtime.start(...)` and `runtime.resume(...)` the way a loop's is; what the
+session adds is that the runtime keeps the conversation, each sub-agent runs as a turn in a session of its
+own, and the agent names the sub-agents it may call.
+
+```bash
+mvn -q -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.sdk.ToolboxSdkDemo -Dexec.args="the Java team"
+```
+

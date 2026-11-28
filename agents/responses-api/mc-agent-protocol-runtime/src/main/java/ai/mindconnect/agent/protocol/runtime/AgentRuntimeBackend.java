@@ -249,7 +249,7 @@ public final class AgentRuntimeBackend {
         /** The turn that waits for this answer, going on with it. */
         private TurnId answered(ManagedSession session, ConversationItem.ApprovalResponse answer) {
             Turn waiting = runtime.turnService().runningTurn(session.id()).orElse(null);
-            Optional<String> asked = waiting == null ? Optional.empty() : waiting.interruptions().stream()
+            Optional<String> asked = waiting == null ? Optional.empty() : waiting.interruption().stream()
                     .filter(open -> open.call() != null && open.call().callId().equals(answer.requestId()))
                     .map(Interruption::id).findFirst();
             String interruption = asked.orElseThrow(() -> new RuntimeBackendException("No open approval request "

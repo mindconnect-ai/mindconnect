@@ -135,7 +135,7 @@ class DefaultAgentLoopOfTest {
 
         TurnOutcome waiting = loop.start(turn, TurnMessage.user("Weather?"));
 
-        assertThat(waiting.waitsForTools()).isTrue();
+        assertThat(waiting.waits()).isTrue();
         assertThat(waiting.interruption()).singleElement().satisfies(question -> {
             assertThat(question.kind()).isEqualTo(Interruption.USER_INPUT);
             assertThat(question.details()).containsEntry("question", "Which city?");

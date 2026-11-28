@@ -19,7 +19,7 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
  *                      does not change a turn underway. Its model settings
  *                      are the ones the turn uses — request, session and
  *                      agent laid over each other
- * @param interruptions what the turn has to ask before it can go on — its
+ * @param interruption  what the turn has to ask before it can go on — its
  *                      own and those of the sub-agent turns under it. Not
  *                      empty exactly when the status is
  *                      {@link TurnStatus#INTERRUPTED}
@@ -32,12 +32,17 @@ public record Turn(
         SessionId sessionId,
         AgentDefinition agent,
         TurnStatus status,
-        List<Interruption> interruptions,
+        List<Interruption> interruption,
         TurnOutcome outcome,
         String error
 ) {
 
     public Turn {
-        interruptions = List.copyOf(interruptions);
+        interruption = List.copyOf(interruption);
+    }
+
+    /** Whether the turn stands still until someone answers what it asked; its interruption list says what. */
+    public boolean waits() {
+        return status == TurnStatus.INTERRUPTED;
     }
 }

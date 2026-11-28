@@ -65,7 +65,7 @@ public final class ApprovalAgentLoopDemo {
             System.out.println("> " + TASK);
             TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), ApprovalAgentLoopDemo::print);
             TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
-            while (outcome.waitsForTools()) {
+            while (outcome.waits()) {
                 InterruptionAnswer[] answer = outcome.interruption().stream()
                         .map(waiting -> decision(waiting, console)).toArray(InterruptionAnswer[]::new);
                 outcome = loop.resume(turn, answer);

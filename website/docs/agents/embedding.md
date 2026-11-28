@@ -36,7 +36,8 @@ else is asked of the runtime — `runtime.sessions()`, `runtime.turns()`, and
 |---|---|
 | `model(LlmChatService)` / `model(ModelGateway)` | the model the turns ask; needed unless a plugin provides one |
 | `agent(…)`, `tool(…)`, `skill(…)` | agents another agent may call by name, tools and skills, handed over in code |
-| `toolResolver(…)` | where tools come from besides the ones handed over one by one, such as our tool plugins through `AgentRuntimePluginToolResolver` (`mc-agent-runtime-tools`); closed with the runtime |
+| `toolResolver(…)` | where tools come from besides the ones handed over one by one: the same `ToolResolver` a bare loop takes — our tool plugins through `AgentLoopPluginToolResolver` (`mc-agent-loop-tools`), tools under rules through `PermissionToolResolver` — or a `SessionToolResolver` for tools that depend on the session; closed with the runtime |
+| `skillResolver(…)`, `agentResolver(…)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads (`mc-agent-capabilities`) |
 | `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves |
 | `permission(tool, effect)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`ALLOW`, `ASK`, `DENY`); tools no rule names are allowed by default |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
