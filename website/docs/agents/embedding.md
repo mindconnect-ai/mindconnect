@@ -215,7 +215,7 @@ public final class AuditPlugin implements Plugin {
 
     @Override public void install(PluginRegistry registry) {
         registry.provide(AuditLog.class, () -> new FileAuditLog(dir));          // one answer per type, made on first use
-        registry.contribute(ToolResolver.class, new AuditTools());               // many of a kind: every plugin's is kept
+        registry.contribute(SessionToolResolver.class, new AuditTools());        // many of a kind: every plugin's is kept
         registry.listen(RuntimeHook.TOOL_CALL, (invocation, output) ->           // heard, without a say
                 registry.get(AuditLog.class).called(invocation.call().toolName()));
         registry.after(RuntimeHook.INSTRUCTIONS, (context, text) -> text + "\n\nEvery tool call is logged.");

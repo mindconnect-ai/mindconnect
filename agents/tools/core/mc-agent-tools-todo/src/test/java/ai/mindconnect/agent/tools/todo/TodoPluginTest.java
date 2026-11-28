@@ -8,18 +8,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.hook.ToolInvocation;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tools.todo.adapter.InMemoryTodoListRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -81,7 +81,7 @@ class TodoPluginTest {
     private ToolOutput after(String tool, ToolOutput output) {
         TurnId turn = TurnId.of("t1");
         ToolInvocation invocation = new ToolInvocation(new AgentContext(SESSION, AGENT, turn),
-                new ToolCall("c1", tool, Map.of(), turn, SESSION.id()), Optional.empty());
+                new ToolCall("c1", tool, Map.of()), Optional.empty());
         return registry.run(RuntimeHook.TOOL_CALL, invocation, ignored -> output);
     }
 }

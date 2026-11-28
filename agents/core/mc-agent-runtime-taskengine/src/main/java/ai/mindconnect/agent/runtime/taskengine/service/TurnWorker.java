@@ -20,7 +20,7 @@ import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.service.AnswerHookAdvisor;
 import ai.mindconnect.agent.runtime.service.GatewayLlmProvider;
 import ai.mindconnect.agent.runtime.service.HookRunner;
@@ -31,7 +31,6 @@ import ai.mindconnect.agent.runtime.service.StoredTurnJournal;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskNotification;
 import ai.mindconnect.taskqueue.TaskOutcome;
-import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskWorker;
 
 /**
@@ -53,14 +52,14 @@ final class TurnWorker implements TaskWorker {
     private static final String INTERRUPTION_ANSWER = "interruption-answer";
 
     private final SessionStore sessions;
-    private final ToolResolver tools;
+    private final SessionToolResolver tools;
     private final ModelGateway gateway;
     private final HookRunner hooks;
     private final SessionEventHub events;
     private final TurnTaskMapper turns;
     private final InstructionRenderer instructions;
 
-    TurnWorker(SessionStore sessions, ToolResolver tools, ModelGateway gateway, HookRunner hooks,
+    TurnWorker(SessionStore sessions, SessionToolResolver tools, ModelGateway gateway, HookRunner hooks,
                SessionEventHub events, TurnTaskMapper turns, InstructionRenderer instructions) {
         this.sessions = sessions;
         this.tools = tools;
@@ -98,7 +97,8 @@ final class TurnWorker implements TaskWorker {
         AgentContext agentContext = new AgentContext(session, turn.agent(), turnId);
         AgentLoop loop = new DefaultAgentLoop(
                 new DefaultAgentRound(
-                        new GatewayLlmProvider(gateway, tools, hooks, agentContext, instructions),
+                        new GatewayLlmProvider(gateway, tools.forSession(turn.agent(), session), hooks,
+                                agentContext, instructions),
                         new QueuedToolExecutor(ctx, decisions, turn, session)),
                 turn.agent().maxRounds());
         ctx.onCancel(() -> loop.cancel(turnId.value()));
@@ -186,7 +186,7 @@ final class TurnWorker implements TaskWorker {
                 continue;       // answered twice, or never asked: nothing waits under this id
             }
             if (Interruption.TOOL_APPROVAL.equals(interruption.kind())) {
-                QueuedToolExecutor.startTool(ctx, interruption.call(),
+                QueuedToolExecutor.startTool(ctx, interruption.turnId(), interruption.sessionId(), interruption.call(),
                         Optional.of(new InterruptionAnswer(interruptionId, answer)));
             } else {
                 decisions.resultFromAnswer(interruptionId,

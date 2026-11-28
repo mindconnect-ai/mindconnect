@@ -1,38 +1,36 @@
 package ai.mindconnect.chatui.ui.controller;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.management.api.AgentManagement;
 import ai.mindconnect.agent.management.api.ManagedAgent;
-import ai.mindconnect.agent.management.api.SessionAgent;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
-import ai.mindconnect.chatui.service.SessionOwnership;
-import ai.mindconnect.chatui.ui.component.ChatAgent;
-import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
-import ai.mindconnect.chatui.ui.component.TaskCardComponent;
-import ai.mindconnect.chatui.ui.page.ChatPage;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
-import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.loop.domain.StreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.runtime.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.management.api.ManagedSession;
+import ai.mindconnect.agent.management.api.SessionAgent;
 import ai.mindconnect.agent.management.api.SessionDirectories;
 import ai.mindconnect.agent.management.api.SessionManagement;
+import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
+import ai.mindconnect.agent.runtime.api.domain.Interruption;
+import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
+import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.runtime.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.runtime.capabilities.memory.WorkingMemory;
-import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.tools.todo.TodoListService;
+import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.chatui.service.SessionOwnership;
+import ai.mindconnect.chatui.ui.component.ChatAgent;
+import ai.mindconnect.chatui.ui.component.TaskCardComponent;
+import ai.mindconnect.chatui.ui.page.ChatPage;
 import ai.mindconnect.common.LoggingContext;
 import ai.mindconnect.ui.model.UiAction;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
@@ -44,6 +42,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import static ai.mindconnect.ui.mvc.UiActions.trigger;
+import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 import ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.ToolState;
 
@@ -2191,9 +2191,9 @@ public class ChatUiController {
             // One card per call; a message with several calls announces the first,
             // the rest show with their results.
             case TOOL_CALL -> message.toolCalls().stream().findFirst().ifPresent(call -> {
-                log.info("tool started: {}", call.name());
+                log.info("tool started: {}", call.toolName());
                 startToolCard(liveView, liveTasks, openTaskNodeId, bus, taskToSession,
-                        parentTaskId, call.name(), call.arguments());
+                        parentTaskId, call.toolName(), call.arguments());
             });
             case TOOL_RESULT -> {
                 String toolName = String.valueOf(message.metadata().getOrDefault("toolName", "tool"));

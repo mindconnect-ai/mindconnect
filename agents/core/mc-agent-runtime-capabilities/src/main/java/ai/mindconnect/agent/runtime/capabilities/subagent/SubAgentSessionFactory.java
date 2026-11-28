@@ -1,0 +1,69 @@
+package ai.mindconnect.agent.runtime.capabilities.subagent;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.loop.domain.AgentTask;
+import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
+import ai.mindconnect.agent.runtime.api.port.in.SessionService;
+import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
+import ai.mindconnect.agent.runtime.api.port.out.ChildSessionFactory;
+
+/**
+ * Opens a sub-agent's session: the agent a name stands for in the caller's
+ * {@link Roster}, a session of its own so that the sub-agent starts from the
+ * task alone and its messages do not land in the caller's history, and of
+ * the caller's metadata what the application said a sub-agent shares.
+ */
+final class SubAgentSessionFactory implements ChildSessionFactory {
+
+    private final AgentResolver agents;
+    private final Supplier<List<ProjectAgentSource>> projects;
+    private final Supplier<SessionService> sessions;
+    private final Predicate<String> inherited;
+    private final int maxDepth;
+
+    SubAgentSessionFactory(AgentResolver agents, Supplier<List<ProjectAgentSource>> projects,
+                           Supplier<SessionService> sessions, Predicate<String> inherited, int maxDepth) {
+        this.agents = agents;
+        this.projects = projects;
+        this.sessions = sessions;
+        this.inherited = inherited;
+        this.maxDepth = maxDepth;
+    }
+
+    @Override
+    public Session open(AgentTask agentTask, AgentDefinition caller, Session callerSession, String callId) {
+        Roster roster = new Roster(caller, agents, projects);
+        AgentDefinition agent = roster.find(agentTask.agentName(), callerSession).orElseThrow(() ->
+                new IllegalArgumentException(Roster.unknown(agentTask.agentName(), roster.names(callerSession))));
+        if (depthOf(callerSession) + 1 > maxDepth) {
+            throw new IllegalArgumentException("Sub-agent depth limit (" + maxDepth + ") exceeded");
+        }
+        Map<String, Object> metadata = new HashMap<>();
+        callerSession.metadata().forEach((key, value) -> {
+            if (inherited.test(key)) {
+                metadata.put(key, value);
+            }
+        });
+        metadata.put(SubAgentPlugin.OPENED_BY_CALL, callId);
+        return sessions.get().open(new SessionSpec(callerSession.userId(), callerSession.id(), agent, metadata));
+    }
+
+    /** How many sessions stand above this one: 0 for a session nobody opened for a task. */
+    private int depthOf(Session session) {
+        int depth = 0;
+        Session above = session;
+        // Never further than the limit: a chain cannot be deeper, and a broken one must not loop.
+        while (above != null && above.parentId() != null && depth <= maxDepth) {
+            depth++;
+            above = sessions.get().find(above.parentId()).orElse(null);
+        }
+        return depth;
+    }
+}

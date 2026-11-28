@@ -1,5 +1,6 @@
 package ai.mindconnect.chatui.ui.component;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.ManagedMessage;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -68,9 +69,9 @@ public final class ToolCallHistory {
             Thoughts.of(m).ifPresent(thought ->
                     byCallId.put("think-" + m.id(), List.of(Thoughts.card(m, thought))));
             try {
-                for (TurnMessage.ToolCall call : m.message().toolCalls()) {
+                for (ToolCall call : m.message().toolCalls()) {
                     String id = call.callId() == null ? "" : call.callId();
-                    nameByCallId.put(id, call.name() == null ? "tool" : call.name());
+                    nameByCallId.put(id, call.toolName() == null ? "tool" : call.toolName());
                     argsByCallId.put(id, json.writerWithDefaultPrettyPrinter()
                             .writeValueAsString(call.arguments()));
                     if (!id.isEmpty()) byCallId.putIfAbsent(id, List.of());
@@ -141,9 +142,9 @@ public final class ToolCallHistory {
             if (m.sequence() <= fromSeq || m.sequence() >= toSeq) continue;
             if (m.message().type() != TurnMessage.Type.TOOL_CALL) continue;
             try {
-                for (TurnMessage.ToolCall call : m.message().toolCalls()) {
+                for (ToolCall call : m.message().toolCalls()) {
                     String id   = call.callId() == null ? "" : call.callId();
-                    String name = call.name();
+                    String name = call.toolName();
                     boolean isSubAgent = "run_agent".equals(name) || "run_agents".equals(name);
                     if (!isSubAgent || id.isEmpty() || !byCallId.getOrDefault(id, List.of()).isEmpty()) continue;
                     List<TaskCardComponent> subCards = subAgentTree.cardsFor(

@@ -9,11 +9,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnProgress;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.AgentRound;
@@ -310,10 +311,10 @@ public final class DefaultAgentLoop implements AgentLoop {
     private static List<TurnStreamEvent> toolEventsOf(TurnMessage message) {
         List<TurnStreamEvent> events = new ArrayList<>();
         if (message.type() == TurnMessage.Type.TOOL_CALL) {
-            List<TurnMessage.ToolCall> calls = message.toolCalls();
+            List<ToolCall> calls = message.toolCalls();
             for (int i = 0; i < calls.size(); i++) {
-                TurnMessage.ToolCall call = calls.get(i);
-                events.add(new TurnStreamEvent.ToolCallStarted(call.callId(), call.name(), call.arguments(), i));
+                ToolCall call = calls.get(i);
+                events.add(new TurnStreamEvent.ToolCallStarted(call.callId(), call.toolName(), call.arguments(), i));
             }
         } else if (message.type() == TurnMessage.Type.TOOL_RESULT) {
             String callId = String.valueOf(message.metadata().get("callId"));

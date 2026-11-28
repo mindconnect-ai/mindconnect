@@ -75,7 +75,7 @@ public record ToolCalls(List<Call> calls) {
     }
 
     public static ToolCalls of(List<TurnMessage> episode) {
-        Map<String, TurnMessage.ToolCall> requested = new LinkedHashMap<>();
+        Map<String, ToolCall> requested = new LinkedHashMap<>();
         Set<String> closed = new HashSet<>();
         Set<String> dispatched = new HashSet<>();
 
@@ -89,11 +89,11 @@ public record ToolCalls(List<Call> calls) {
         }
 
         List<Call> result = new ArrayList<>(requested.size());
-        for (TurnMessage.ToolCall call : requested.values()) {
+        for (ToolCall call : requested.values()) {
             State state = closed.contains(call.callId()) ? State.DONE
                     : dispatched.contains(call.callId()) ? State.RUNNING
                     : State.RUNNABLE;
-            result.add(new Call(call.callId(), call.name(), call.arguments(), state));
+            result.add(new Call(call.callId(), call.toolName(), call.arguments(), state));
         }
         return new ToolCalls(List.copyOf(result));
     }

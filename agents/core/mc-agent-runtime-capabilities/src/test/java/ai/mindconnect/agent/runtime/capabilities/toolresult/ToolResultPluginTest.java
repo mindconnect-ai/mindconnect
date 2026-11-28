@@ -11,26 +11,26 @@ import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.ModelCall;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.hook.ToolInvocation;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -177,15 +177,15 @@ class ToolResultPluginTest {
     private ToolOutput fetch(Map<String, Object> arguments) {
         ToolInvocation invocation = invocation(AGENT, ToolResultPlugin.FETCH_TOOL, arguments);
         return registry.run(RuntimeHook.TOOL_CALL, invocation, running ->
-                ToolResolver.firstOf(() -> registry.all(ToolResolver.class))
-                        .resolve(running.call().toolName(), AGENT, SESSION).orElseThrow()
-                        .execute(running.call(), SESSION));
+                SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class))
+                        .forSession(AGENT, SESSION).resolve(running.call().toolName()).orElseThrow()
+                        .execute(running.call()));
     }
 
     private static ToolInvocation invocation(AgentDefinition agent, String tool, Map<String, Object> arguments) {
         TurnId turn = TurnId.of("t1");
         return new ToolInvocation(new AgentContext(SESSION, agent, turn),
-                new ToolCall("c1", tool, arguments, turn, SESSION.id()), Optional.empty());
+                new ToolCall("c1", tool, arguments), Optional.empty());
     }
 
     private static SessionStore store() {

@@ -2,14 +2,15 @@ package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.ManagedMessage;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
 import java.util.List;
 import java.util.Map;
-import ai.mindconnect.jackson.JsonMapperFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,7 +28,7 @@ class MessageListCancelledTurnTest {
     void theToolCardOfACancelledTurnIsDrawnAboveTheNextQuestionAsFailed() throws Exception {
         ManagedMessage question = stored(1, TurnMessage.user(List.of(new ContentPart.Text("Run sleep 25"))));
         ManagedMessage call = stored(2, TurnMessage.toolCalls(List.of(
-                new TurnMessage.ToolCall("call_1", "bash", Map.of("command", "sleep 25")))));
+                new ToolCall("call_1", "bash", Map.of("command", "sleep 25")))));
         ManagedMessage stub = stored(3, TurnMessage.toolResult("call_1", "bash",
                 "Cancelled by user before the tool finished", true));
         ManagedMessage followUp = stored(4, TurnMessage.user(List.of(new ContentPart.Text("What happened?"))));

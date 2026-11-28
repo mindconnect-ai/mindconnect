@@ -14,7 +14,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.protocol.IncompleteReason;
 import ai.mindconnect.agent.protocol.Response;
 import ai.mindconnect.agent.protocol.ResponseStatus;
@@ -25,10 +29,6 @@ import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /**
  * A turn that waits for an approval ends its response INCOMPLETE with an ApprovalRequest item;
@@ -53,7 +53,7 @@ class AgentRuntimeBackendApprovalTest {
             }
 
             @Override
-            public ToolOutput execute(ToolCall call, ai.mindconnect.agent.runtime.api.domain.Session session) {
+            public ToolOutput execute(ToolCall call) {
                 runs.add(String.valueOf(call.arguments().get("text")));
                 return ToolOutput.ok("ECHO");
             }
@@ -61,7 +61,7 @@ class AgentRuntimeBackendApprovalTest {
         fixture.agent(new AgentDefinition("guarded", "Asks first.", "You ask first.", ModelSettings.ofModel("any"),
                 List.of(new ToolBinding(ECHO, false, Map.of("needsApproval", true))), 5, Map.of()));
         // Calls the guarded tool once, then answers "done".
-        fixture.says(TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", ECHO, Map.of("text", "hi")))),
+        fixture.says(TurnMessage.toolCalls(List.of(new ToolCall("c1", ECHO, Map.of("text", "hi")))),
                 TurnMessage.assistant("done"));
         backend = fixture.backend(() -> UserId.of("alice"));
     }

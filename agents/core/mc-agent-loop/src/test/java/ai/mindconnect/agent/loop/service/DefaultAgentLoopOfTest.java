@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -33,7 +34,7 @@ class DefaultAgentLoopOfTest {
             public LlmAnswer ask(String requestId, String sessionId, List<TurnMessage> history, TurnEventListener events) {
                 if (calls.getAndIncrement() == 0) {
                     return LlmAnswer.of(List.of(TurnMessage.toolCalls(
-                            List.of(new TurnMessage.ToolCall("c1", "clock", Map.of())))), new Usage(1, 1));
+                            List.of(new ToolCall("c1", "clock", Map.of())))), new Usage(1, 1));
                 }
                 return LlmAnswer.of(List.of(TurnMessage.assistant("It is " + history.getLast().text())), new Usage(1, 1));
             }

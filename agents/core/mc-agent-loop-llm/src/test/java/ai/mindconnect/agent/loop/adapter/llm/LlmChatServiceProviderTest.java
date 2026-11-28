@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -29,7 +30,6 @@ import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
 import ai.mindconnect.llm.runtime.api.domain.MessageRole;
-import ai.mindconnect.llm.runtime.api.domain.ToolCall;
 import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
 
 class LlmChatServiceProviderTest {
@@ -45,7 +45,7 @@ class LlmChatServiceProviderTest {
         };
         List<TurnMessage> history = List.of(
                 TurnMessage.user(List.of(new ContentPart.Text("What time is it?"))),
-                TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", "current_time", Map.of("zone", "UTC")))),
+                TurnMessage.toolCalls(List.of(new ToolCall("c1", "current_time", Map.of("zone", "UTC")))),
                 TurnMessage.dispatched("c1"),
                 TurnMessage.toolResult("c1", "current_time", "12:00", false));
 
@@ -60,7 +60,7 @@ class LlmChatServiceProviderTest {
                 MessageRole.SYSTEM, MessageRole.USER, MessageRole.ASSISTANT, MessageRole.TOOL);
         assertThat(request.messages().get(0).content()).isEqualTo("Be brief.");
         assertThat(request.messages().get(2).toolCalls())
-                .containsExactly(new ToolCall("c1", "current_time", Map.of("zone", "UTC")));
+                .containsExactly(new ai.mindconnect.llm.runtime.api.domain.ToolCall("c1", "current_time", Map.of("zone", "UTC")));
         assertThat(request.messages().get(3).toolCallId()).isEqualTo("c1");
         assertThat(request.messages().get(3).content()).isEqualTo("12:00");
     }
@@ -126,7 +126,7 @@ class LlmChatServiceProviderTest {
 
     @Test
     void answersWithTheToolCallsTheModelAskedFor() {
-        ToolCall call = new ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo"));
+        ai.mindconnect.llm.runtime.api.domain.ToolCall call = new ai.mindconnect.llm.runtime.api.domain.ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo"));
         LlmChatService chat = (request, handler, cancellation, listener) -> {
             handler.accept(new LlmStreamChunk.Done(FinishReason.TOOL_CALLS, 5, 2));
             listener.onCall(new LlmCallEvent(Instant.now(), 1, "mini", "gpt", 5, 2, "tool_calls", "{}",
@@ -138,7 +138,7 @@ class LlmChatServiceProviderTest {
         assertThat(answer.messages()).hasSize(1);
         assertThat(answer.messages().get(0).type()).isEqualTo(TurnMessage.Type.TOOL_CALL);
         assertThat(answer.messages().get(0).toolCalls())
-                .containsExactly(new TurnMessage.ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo")));
+                .containsExactly(new ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo")));
     }
 
     @Test

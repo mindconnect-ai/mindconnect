@@ -14,7 +14,9 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.tool.AgentTool;
 import ai.mindconnect.agent.tool.Tool;
 import ai.mindconnect.agent.tool.ToolCallScope;
@@ -66,7 +68,8 @@ class AgentLoopPluginToolResolverTest {
         AgentLoopPluginToolResolver resolver = new AgentLoopPluginToolResolver(plugins, SCOPE, name -> true);
 
         assertThat(resolver.resolve("echo"))
-                .hasValueSatisfying(tool -> assertThat(tool.execute(Map.of("text", "hi"))).isEqualTo("echo: hi"));
+                .hasValueSatisfying(tool -> assertThat(tool.execute(new ToolCall("c1", "echo", Map.of("text", "hi"))))
+                        .isEqualTo(ToolOutput.ok("echo: hi")));
         assertThat(resolvedFor.get()).isSameAs(SCOPE);
     }
 

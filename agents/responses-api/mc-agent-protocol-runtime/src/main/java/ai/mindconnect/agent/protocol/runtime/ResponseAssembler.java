@@ -155,10 +155,10 @@ public final class ResponseAssembler {
     private void onMessage(TurnMessage message) {
         switch (message.type()) {
             case TOOL_CALL -> message.toolCalls().forEach(call -> {
-                if (DELEGATION_TOOLS.contains(call.name())) {
+                if (DELEGATION_TOOLS.contains(call.toolName())) {
                     delegatingCalls.add(call.callId());
                 } else {
-                    onToolCall(call.callId(), call.name(), call.arguments());
+                    onToolCall(call.callId(), call.toolName(), call.arguments());
                 }
             });
             case TOOL_RESULT -> {

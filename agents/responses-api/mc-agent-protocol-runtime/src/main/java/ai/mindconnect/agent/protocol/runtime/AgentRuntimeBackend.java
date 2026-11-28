@@ -504,7 +504,7 @@ public final class AgentRuntimeBackend {
             List<Map<String, Object>> calls = m.toolCalls().stream().map(call -> {
                 Map<String, Object> entry = new java.util.LinkedHashMap<>();
                 entry.put("id", call.callId());
-                entry.put("name", call.name());
+                entry.put("name", call.toolName());
                 entry.put("arguments", call.arguments());
                 return entry;
             }).toList();

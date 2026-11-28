@@ -10,11 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /**
  * Finds the lines of the project's text files that hold one of the query's
@@ -27,9 +27,12 @@ public final class SearchFilesTool implements Tool {
     private static final int SHORTEST_WORD = 4;
 
     private final HarnessDirectories directories;
+    private final Session session;
 
-    public SearchFilesTool(HarnessDirectories directories) {
+    /** @param session the session whose working directory it works in */
+    public SearchFilesTool(HarnessDirectories directories, Session session) {
         this.directories = directories;
+        this.session = session;
     }
 
     @Override
@@ -44,7 +47,7 @@ public final class SearchFilesTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         String query = String.valueOf(call.arguments().get("query"));
         List<String> words = Arrays.stream(query.toLowerCase().split("[^\\p{L}\\p{N}-]+"))
                 .filter(word -> word.length() >= SHORTEST_WORD).toList();

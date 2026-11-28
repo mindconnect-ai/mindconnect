@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.plugin.Plugin;

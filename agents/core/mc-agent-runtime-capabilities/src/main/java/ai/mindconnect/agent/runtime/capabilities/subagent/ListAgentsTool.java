@@ -4,11 +4,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /** Tells an agent which agents it can hand a task to, and what each is for. */
 final class ListAgentsTool implements Tool {
@@ -20,9 +20,11 @@ final class ListAgentsTool implements Tool {
             Map.of("type", "object", "properties", Map.of(), "required", List.of()));
 
     private final Roster roster;
+    private final Session session;
 
-    ListAgentsTool(Roster roster) {
+    ListAgentsTool(Roster roster, Session session) {
         this.roster = roster;
+        this.session = session;
     }
 
     @Override
@@ -31,7 +33,7 @@ final class ListAgentsTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         return ToolOutput.ok(roster.entries(session).stream()
                 .map(entry -> "- " + entry.agent().name() + (entry.ofProject() ? " (this project)" : "")
                         + ": " + entry.agent().description())

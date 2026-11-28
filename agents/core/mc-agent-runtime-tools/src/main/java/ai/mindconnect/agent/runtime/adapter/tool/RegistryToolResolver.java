@@ -1,25 +1,22 @@
 package ai.mindconnect.agent.runtime.adapter.tool;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.management.api.ManagedAgent;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.management.api.ManagedAgent;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
-import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.AgentToolId;
 import ai.mindconnect.agent.tool.ToolCallScope;
 import ai.mindconnect.agent.tool.ToolRegistry;
 import ai.mindconnect.agent.tool.UserToolRoster;
@@ -37,7 +34,7 @@ import ai.mindconnect.agent.tool.UserToolRoster;
  * keeps the tools its definition gives it — somebody chose them for a narrow
  * job.
  */
-final class RegistryToolResolver implements ToolResolver {
+final class RegistryToolResolver implements SessionToolResolver {
 
     /** Metadata of a session: the directory its tools work in. */
     static final String WORKING_DIRECTORY = "workingDir";
@@ -53,13 +50,23 @@ final class RegistryToolResolver implements ToolResolver {
     }
 
     @Override
-    public List<ToolDefinition> tools(AgentDefinition agent, Session session) {
-        ToolCallScope scope = scope(agent, session);
-        return bound(agent, session).stream()
-                .map(tool -> registered.get().resolve(tool, scope))
-                .flatMap(Optional::stream)
-                .map(RegistryToolResolver::definition)
-                .toList();
+    public ToolResolver forSession(AgentDefinition agent, Session session) {
+        return new ToolResolver() {
+            @Override
+            public List<ToolDefinition> tools() {
+                ToolCallScope scope = scope(agent, session);
+                return bound(agent, session).stream()
+                        .map(tool -> registered.get().resolve(tool, scope))
+                        .flatMap(Optional::stream)
+                        .map(RegistryToolResolver::definition)
+                        .toList();
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                return RegistryToolResolver.this.resolve(name, agent, session);
+            }
+        };
     }
 
     /**
@@ -96,8 +103,7 @@ final class RegistryToolResolver implements ToolResolver {
                 .toList();
     }
 
-    @Override
-    public Optional<Tool> resolve(String toolName, AgentDefinition agent, Session session) {
+    private Optional<Tool> resolve(String toolName, AgentDefinition agent, Session session) {
         ToolCallScope scope = scope(agent, session);
         return bound(agent, session).stream().filter(tool -> tool.name().equals(toolName)).findFirst()
                 .flatMap(bound -> registered.get().resolve(bound, scope))
@@ -108,7 +114,7 @@ final class RegistryToolResolver implements ToolResolver {
                     }
 
                     @Override
-                    public ToolOutput execute(ToolCall call, Session in) {
+                    public ToolOutput execute(ToolCall call) {
                         try {
                             // The earlier tools ask the thread who is calling.
                             return ToolOutput.ok(scope.runWith(() -> tool.execute(call.arguments())));

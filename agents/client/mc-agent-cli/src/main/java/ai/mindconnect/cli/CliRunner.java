@@ -4,19 +4,20 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.ManagedAgent;
+import ai.mindconnect.agent.management.api.ManagedMessage;
 import ai.mindconnect.agent.management.api.ManagedSession;
-import ai.mindconnect.cli.agentclient.MemoryView;
-import ai.mindconnect.cli.agentclient.StreamEvent;
+import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 import ai.mindconnect.cli.agentclient.AgentClient;
 import ai.mindconnect.cli.agentclient.LocalAgentClient;
 import ai.mindconnect.cli.agentclient.LocalClientFactory;
+import ai.mindconnect.cli.agentclient.MemoryView;
 import ai.mindconnect.cli.agentclient.RemoteClientFactory;
+import ai.mindconnect.cli.agentclient.StreamEvent;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.springframework.beans.factory.annotation.Value;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.management.api.ManagedMessage;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
@@ -1020,7 +1021,7 @@ public class CliRunner implements CommandLineRunner {
                      java.util.Map<String, Object> arguments, String result, Long durationMs) {}
         java.util.List<Entry> entries = new java.util.ArrayList<>();
         for (ManagedMessage m : history) {
-            for (TurnMessage.ToolCall call : m.message().toolCalls()) {
+            for (ToolCall call : m.message().toolCalls()) {
                 ManagedMessage resultMsg = call.callId() != null ? resultsByCallId.get(call.callId()) : null;
                 String resultText = "(no result yet)";
                 int seq = m.sequence();
@@ -1033,7 +1034,7 @@ public class CliRunner implements CommandLineRunner {
                     resultText = resultMsg.message().text();
                 }
                 entries.add(new Entry(seq, resultMessageId, time(m),
-                        call.name() != null ? call.name() : "(unknown)",
+                        call.toolName() != null ? call.toolName() : "(unknown)",
                         call.arguments() != null ? call.arguments() : java.util.Map.of(), resultText, durationMs));
             }
         }
@@ -1182,8 +1183,8 @@ public class CliRunner implements CommandLineRunner {
             StringBuilder sb = new StringBuilder("→ ");
             for (int i = 0; i < message.toolCalls().size(); i++) {
                 if (i > 0) sb.append(", ");
-                TurnMessage.ToolCall call = message.toolCalls().get(i);
-                sb.append(call.name() != null ? call.name() : "?");
+                ToolCall call = message.toolCalls().get(i);
+                sb.append(call.toolName() != null ? call.toolName() : "?");
                 java.util.Map<String, Object> args = call.arguments() != null ? call.arguments() : java.util.Map.of();
                 if (!args.isEmpty()) {
                     sb.append("(");

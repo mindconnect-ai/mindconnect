@@ -19,7 +19,7 @@ import java.util.Optional;
  * @param modelSettings the agent's layer of the model settings; a request or
  *                      a session may override any of it
  * @param tools         the tools the agent may use, resolved by name through
- *                      a {@code ToolResolver}; each says whether it is
+ *                      a {@code SessionToolResolver}; each says whether it is
  *                      offered at once or only after a search
  * @param maxRounds     the model rounds one turn may take
  * @param metadata      whatever else belongs to the agent and is not the

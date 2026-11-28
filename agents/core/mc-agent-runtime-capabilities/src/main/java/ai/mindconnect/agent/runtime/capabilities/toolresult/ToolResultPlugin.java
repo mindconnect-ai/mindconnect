@@ -4,15 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.agent.runtime.api.hook.ModelCall;
+import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
+import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -64,7 +65,8 @@ public final class ToolResultPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         Supplier<SessionStore> sessions = registry.supplier(SessionStore.class);
-        registry.contribute(ToolResolver.class, ToolResolver.of(List.of(new FetchToolResultTool(sessions))));
+        registry.contribute(SessionToolResolver.class,
+                (agent, session) -> ToolResolver.of(List.of(new FetchToolResultTool(sessions, session))));
         // Whoever has tools can be shown a page of a result, and has to be able to read on.
         registry.after(RuntimeHook.TOOL_OFFER, (context, tools) -> {
             if (context.agent().tools().isEmpty()

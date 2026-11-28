@@ -8,7 +8,9 @@ import java.util.function.Predicate;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tool.AgentTool;
@@ -93,8 +95,8 @@ public final class AgentLoopPluginToolResolver implements ToolResolver, AutoClos
             }
 
             @Override
-            public String execute(Map<String, Object> arguments) {
-                return plugin.execute(arguments);
+            public ToolOutput execute(ToolCall call) {
+                return ToolOutput.ok(plugin.execute(call.arguments()));
             }
         };
     }

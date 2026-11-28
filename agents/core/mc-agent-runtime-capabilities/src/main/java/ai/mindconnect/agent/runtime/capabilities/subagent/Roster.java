@@ -57,6 +57,11 @@ final class Roster {
         return entries(session).stream().map(entry -> entry.agent().name()).toList();
     }
 
+    /** What the model reads when it names an agent it may not call: who it may call instead. */
+    static String unknown(String name, List<String> names) {
+        return "there is no agent named " + name + " you can call. Available to you: " + String.join(", ", names);
+    }
+
     private static Optional<Entry> named(List<Entry> entries, String name) {
         return entries.stream().filter(entry -> entry.agent().name().equalsIgnoreCase(name)).findFirst();
     }

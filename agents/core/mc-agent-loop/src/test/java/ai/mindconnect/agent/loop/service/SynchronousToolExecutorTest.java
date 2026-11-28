@@ -1,14 +1,19 @@
 package ai.mindconnect.agent.loop.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.loop.domain.AgentTask;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
@@ -23,8 +28,31 @@ class SynchronousToolExecutorTest {
             arguments -> {
                 throw new IllegalStateException("out of order");
             });
+    private static final Tool ASK = new Tool() {
+        @Override
+        public ToolDefinition definition() {
+            return new ToolDefinition("ask", "Asks the user.", Map.of("type", "object"));
+        }
 
-    private final SynchronousToolExecutor executor = new SynchronousToolExecutor(ToolResolver.of(List.of(ECHO, BROKEN)));
+        @Override
+        public ToolOutput execute(ToolCall call) {
+            return ToolOutput.interrupt("user_input", Map.of("question", call.arguments().get("question")));
+        }
+    };
+    private static final Tool DELEGATE = new Tool() {
+        @Override
+        public ToolDefinition definition() {
+            return new ToolDefinition("delegate", "Hands the task on.", Map.of("type", "object"));
+        }
+
+        @Override
+        public ToolOutput execute(ToolCall call) {
+            return ToolOutput.delegate(new AgentTask("reviewer", "review it"));
+        }
+    };
+
+    private final SynchronousToolExecutor executor =
+            new SynchronousToolExecutor(ToolResolver.of(List.of(ECHO, BROKEN, ASK, DELEGATE)));
 
     @Test
     void theToolsAnswerIsTheResult() {
@@ -53,6 +81,34 @@ class SynchronousToolExecutorTest {
         executor.result("s1", "c1");
 
         assertThat(executor.result("s1", "c1")).isInstanceOf(ToolResult.Lost.class);
+    }
+
+    @Test
+    void a_call_whose_tool_asks_runs_until_it_is_answered_and_the_answer_is_its_result() {
+        executor.execute("r1", "s1", call("c1", "ask", Map.of("question", "Which year?")));
+
+        assertThat(executor.result("s1", "c1")).isInstanceOf(ToolResult.Running.class);
+        assertThat(executor.waitingInterruption()).containsExactly(new Interruption(
+                new ToolCall("c1", "ask", Map.of("question", "Which year?")), "user_input",
+                Map.of("question", "Which year?")));
+
+        executor.answer("c1", "2026");
+
+        assertThat(executor.waitingInterruption()).isEmpty();
+        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("2026"));
+    }
+
+    @Test
+    void answering_a_call_that_does_not_wait_is_refused() {
+        assertThatThrownBy(() -> executor.answer("c9", "yes")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void a_call_handed_to_other_agents_fails_while_the_loop_cannot_run_them() {
+        executor.execute("r1", "s1", call("c1", "delegate", Map.of()));
+
+        assertThat(executor.result("s1", "c1")).isInstanceOfSatisfying(ToolResult.Finished.class,
+                finished -> assertThat(finished.failed()).isTrue());
     }
 
     private static ToolCalls.Call call(String callId, String name, Map<String, Object> arguments) {

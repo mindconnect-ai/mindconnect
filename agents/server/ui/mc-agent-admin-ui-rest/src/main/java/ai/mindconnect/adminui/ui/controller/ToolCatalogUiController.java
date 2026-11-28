@@ -1,21 +1,20 @@
 package ai.mindconnect.adminui.ui.controller;
 
-
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.adminui.ui.AdminLayoutFactory;
 import ai.mindconnect.adminui.ui.component.ToolCatalogComponent;
 import ai.mindconnect.adminui.ui.component.ToolCatalogTestComponent;
 import ai.mindconnect.adminui.ui.component.ToolSettingsComponent;
 import ai.mindconnect.adminui.ui.page.ToolListPage;
+import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
 import ai.mindconnect.agent.tool.OverlayToolRegistry;
+import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.ToolRegistry;
 import ai.mindconnect.agent.tool.ToolRepository;
 import ai.mindconnect.agent.tool.ToolSettings;
-import ai.mindconnect.agent.tool.ToolRegistry;
-import ai.mindconnect.agent.tool.ToolCallScope;
 import ai.mindconnect.chatui.ui.controller.FormBody;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.McpRegistryAdmin;
 import ai.mindconnect.ui.model.UiAction;
@@ -303,9 +302,9 @@ public class ToolCatalogUiController {
                 .patch(ai.mindconnect.ui.model.UiPatch.Operation.append("sui-dialogs", dialog));
     }
 
-    /** Builds a catalog entry straight from an inline {@link ai.mindconnect.agent.runtime.api.domain.ToolDefinition}. */
+    /** Builds a catalog entry straight from an inline {@link ai.mindconnect.agent.loop.domain.ToolDefinition}. */
     private ToolCatalogComponent.Entry entryFromDefinition(
-            ai.mindconnect.agent.runtime.api.domain.ToolDefinition def) {
+            ai.mindconnect.agent.loop.domain.ToolDefinition def) {
         return new ToolCatalogComponent.Entry("agents", def.name(), def.description(),
                 def.parametersSchema(), null);
     }

@@ -14,13 +14,13 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
 import ai.mindconnect.agent.tool.AgentTool;
 import ai.mindconnect.agent.tool.Tool;
 import ai.mindconnect.agent.tool.ToolCallScope;
@@ -51,7 +51,7 @@ class AgentRuntimePluginToolResolverTest {
     void offersThePluginToolsTheAgentsBindingsName() {
         AgentDefinition agent = agent(ToolBinding.allOf("echo", "missing"));
 
-        assertThat(resolver.tools(agent, session())).extracting(ToolDefinition::name).containsExactly("echo");
+        assertThat(resolver.forSession(agent, session()).tools()).extracting(ToolDefinition::name).containsExactly("echo");
     }
 
     @Test
@@ -61,15 +61,15 @@ class AgentRuntimePluginToolResolverTest {
                 name -> !name.equals("echo") || echoAllowed.get());
         AgentDefinition agent = agent(ToolBinding.allOf("echo"));
 
-        assertThat(filtered.tools(agent, session())).isEmpty();
-        assertThat(filtered.resolve("echo", agent, session())).isEmpty();
+        assertThat(filtered.forSession(agent, session()).tools()).isEmpty();
+        assertThat(filtered.forSession(agent, session()).resolve("echo")).isEmpty();
         echoAllowed.set(true);
-        assertThat(filtered.tools(agent, session())).extracting(ToolDefinition::name).containsExactly("echo");
+        assertThat(filtered.forSession(agent, session()).tools()).extracting(ToolDefinition::name).containsExactly("echo");
     }
 
     @Test
     void aToolIsResolvedForTheSessionsUserAndTheWorkingDirectory() {
-        resolver.resolve("echo", agent(List.of()), session());
+        resolver.forSession(agent(List.of()), session()).resolve("echo");
 
         assertThat(resolvedFor.get().userId()).isEqualTo(UserId.of("u1"));
         assertThat(resolvedFor.get().sessionId()).isEqualTo(SessionId.of("s1"));
@@ -81,9 +81,9 @@ class AgentRuntimePluginToolResolverTest {
         Session session = session();
         AgentDefinition agent = agent(List.of());
 
-        assertThat(resolver.resolve("echo", agent, session).orElseThrow().execute(call("echo"), session))
+        assertThat(resolver.forSession(agent, session).resolve("echo").orElseThrow().execute(call("echo")))
                 .isEqualTo(ToolOutput.ok("echo: hi"));
-        assertThat(resolver.resolve("broken", agent, session).orElseThrow().execute(call("broken"), session))
+        assertThat(resolver.forSession(agent, session).resolve("broken").orElseThrow().execute(call("broken")))
                 .isEqualTo(ToolOutput.failed("out of order"));
     }
 
@@ -100,7 +100,7 @@ class AgentRuntimePluginToolResolverTest {
     void loadFindsThePluginsOnTheClasspath() {
         try (AgentRuntimePluginToolResolver loaded = AgentRuntimePluginToolResolver.load(Path.of("/work"), Map.of("someKey", ""),
                 name -> true)) {
-            assertThat(loaded.tools(agent(ToolBinding.allOf("no_such_tool")), session())).isEmpty();
+            assertThat(loaded.forSession(agent(ToolBinding.allOf("no_such_tool")), session()).tools()).isEmpty();
         }
     }
 
@@ -113,7 +113,7 @@ class AgentRuntimePluginToolResolverTest {
     }
 
     private static ToolCall call(String name) {
-        return new ToolCall("c1", name, Map.of("text", "hi"), null, SessionId.of("s1"));
+        return new ToolCall("c1", name, Map.of("text", "hi"));
     }
 
     private static Tool tool(String name, java.util.function.Function<Map<String, Object>, String> answer) {

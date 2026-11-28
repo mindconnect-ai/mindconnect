@@ -26,7 +26,7 @@ class ToolCallsTest {
     }
 
     private static TurnMessage toolCall(String callId, String name) {
-        return TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall(callId, name, Map.of("q", "x"))));
+        return TurnMessage.toolCalls(List.of(new ToolCall(callId, name, Map.of("q", "x"))));
     }
 
     private static TurnMessage toolResult(String callId) {
@@ -78,8 +78,8 @@ class ToolCallsTest {
     @Test
     void several_calls_of_one_message_are_tracked_apart() {
         TurnMessage twoCalls = TurnMessage.toolCalls(List.of(
-                new TurnMessage.ToolCall("c1", "search", Map.of()),
-                new TurnMessage.ToolCall("c2", "fetch", Map.of())));
+                new ToolCall("c1", "search", Map.of()),
+                new ToolCall("c2", "fetch", Map.of())));
 
         ToolCalls calls = ToolCalls.of(List.of(user("hi"), twoCalls, toolResult("c1")));
 
@@ -94,7 +94,7 @@ class ToolCallsTest {
         arguments.put("limit", null);
 
         ToolCalls calls = ToolCalls.of(List.of(user("hi"),
-                TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", "search", arguments)))));
+                TurnMessage.toolCalls(List.of(new ToolCall("c1", "search", arguments)))));
 
         assertThat(calls.byId("c1").orElseThrow().arguments()).containsEntry("limit", null);
     }

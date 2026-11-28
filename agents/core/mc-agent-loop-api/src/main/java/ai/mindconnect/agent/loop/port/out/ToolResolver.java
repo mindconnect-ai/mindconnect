@@ -6,14 +6,14 @@ import java.util.Optional;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 
 /**
- * The tools of one turn: what the model is offered, and the tool a call names.
- * Bound to its turn when it is made, as a {@link TurnJournal} is — whoever runs
- * the loop decides which tools there are, for which user and in which
- * directory, and hands the loop a resolver that already knows.
+ * The tools of one turn: what there is, and the tool a call names. Bound to
+ * its turn when it is made, as a {@link TurnJournal} is — whoever runs the
+ * loop decides which tools there are, for which user and in which directory,
+ * and hands the loop a resolver that already knows.
  */
 public interface ToolResolver {
 
-    /** What the model is offered, asked anew for every model call. */
+    /** The tools there are, asked anew for every model call. */
     List<ToolDefinition> tools();
 
     /** The tool a call names; empty when there is none of that name. */
@@ -31,6 +31,22 @@ public interface ToolResolver {
             @Override
             public Optional<Tool> resolve(String name) {
                 return fixed.stream().filter(tool -> tool.definition().name().equals(name)).findFirst();
+            }
+        };
+    }
+
+    /** Several resolvers as one: every tool of each, and by name the first that knows it. */
+    static ToolResolver firstOf(List<ToolResolver> resolver) {
+        List<ToolResolver> fixed = List.copyOf(resolver);
+        return new ToolResolver() {
+            @Override
+            public List<ToolDefinition> tools() {
+                return fixed.stream().flatMap(each -> each.tools().stream()).toList();
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                return fixed.stream().map(each -> each.resolve(name)).flatMap(Optional::stream).findFirst();
             }
         };
     }

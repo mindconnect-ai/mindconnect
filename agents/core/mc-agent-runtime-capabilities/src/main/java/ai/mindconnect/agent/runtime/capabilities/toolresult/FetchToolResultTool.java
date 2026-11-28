@@ -4,13 +4,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /**
  * Reads a tool result of the session, a page at a time. The session keeps
@@ -41,9 +41,12 @@ final class FetchToolResultTool implements Tool {
                     "required", List.of(ID)));
 
     private final Supplier<SessionStore> sessions;
+    private final Session session;
 
-    FetchToolResultTool(Supplier<SessionStore> sessions) {
+    /** @param session the session whose results it reads, and only those */
+    FetchToolResultTool(Supplier<SessionStore> sessions, Session session) {
         this.sessions = sessions;
+        this.session = session;
     }
 
     @Override
@@ -52,7 +55,7 @@ final class FetchToolResultTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         String id = call.arguments().get(ID) instanceof String given ? given.trim() : "";
         if (id.isEmpty()) {
             return ToolOutput.failed("Error: id is required");

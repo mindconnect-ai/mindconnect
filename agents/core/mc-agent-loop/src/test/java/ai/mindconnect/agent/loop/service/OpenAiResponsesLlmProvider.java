@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.LlmProvider;
@@ -111,13 +112,13 @@ final class OpenAiResponsesLlmProvider implements LlmProvider {
 
     private LlmAnswer answerOf(JsonNode response) {
         StringBuilder text = new StringBuilder();
-        List<TurnMessage.ToolCall> calls = new ArrayList<>();
+        List<ToolCall> calls = new ArrayList<>();
         List<Map<String, Object>> replay = new ArrayList<>();
         for (JsonNode item : response.path("output")) {
             switch (item.path("type").asText()) {
                 case "message" -> item.path("content").forEach(part -> text.append(part.path("text").asText("")));
                 case "function_call" -> {
-                    calls.add(new TurnMessage.ToolCall(item.path("call_id").asText(), item.path("name").asText(),
+                    calls.add(new ToolCall(item.path("call_id").asText(), item.path("name").asText(),
                             arguments(item.path("arguments").asText("{}"))));
                     replay.add(json.convertValue(item, MAP));
                 }

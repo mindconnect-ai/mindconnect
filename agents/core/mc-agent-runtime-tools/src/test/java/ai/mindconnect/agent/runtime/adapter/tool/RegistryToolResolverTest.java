@@ -10,12 +10,12 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.AgentTool;
 import ai.mindconnect.agent.tool.Tool;
 import ai.mindconnect.agent.tool.ToolRegistry;
@@ -64,12 +64,12 @@ class RegistryToolResolverTest {
 
     @Test
     void a_chat_has_what_its_user_added_and_lacks_what_they_switched_off() {
-        assertThat(resolver.tools(HELPER, CHAT)).extracting(ToolDefinition::name)
+        assertThat(resolver.forSession(HELPER, CHAT).tools()).extracting(ToolDefinition::name)
                 .containsExactly("bash", "mail_search");
         assertThat(resolver.added(HELPER, CHAT)).as("what the offer does not hold by the agent's naming it")
                 .extracting(ToolDefinition::name).containsExactly("mail_search");
-        assertThat(resolver.resolve("mail_search", HELPER, CHAT)).isPresent();
-        assertThat(resolver.resolve("web_search", HELPER, CHAT)).as("switched off by the user").isEmpty();
+        assertThat(resolver.forSession(HELPER, CHAT).resolve("mail_search")).isPresent();
+        assertThat(resolver.forSession(HELPER, CHAT).resolve("web_search")).as("switched off by the user").isEmpty();
     }
 
     @Test
@@ -80,17 +80,17 @@ class RegistryToolResolverTest {
 
     @Test
     void a_sub_agent_keeps_the_tools_its_definition_gives_it() {
-        assertThat(resolver.tools(HELPER, UNDER_A_CHAT)).extracting(ToolDefinition::name)
+        assertThat(resolver.forSession(HELPER, UNDER_A_CHAT).tools()).extracting(ToolDefinition::name)
                 .containsExactly("bash", "web_search");
         assertThat(resolver.added(HELPER, UNDER_A_CHAT)).isEmpty();
-        assertThat(resolver.resolve("mail_search", HELPER, UNDER_A_CHAT)).isEmpty();
+        assertThat(resolver.forSession(HELPER, UNDER_A_CHAT).resolve("mail_search")).isEmpty();
     }
 
     @Test
     void where_nobody_keeps_tools_of_their_own_the_agents_are_all_there_is() {
         RegistryToolResolver plain = new RegistryToolResolver(() -> everything, UserToolRoster::none);
 
-        assertThat(plain.tools(HELPER, CHAT)).extracting(ToolDefinition::name).containsExactly("bash", "web_search");
+        assertThat(plain.forSession(HELPER, CHAT).tools()).extracting(ToolDefinition::name).containsExactly("bash", "web_search");
         assertThat(plain.added(HELPER, CHAT)).isEmpty();
         assertThat(plain.asking(HELPER, CHAT)).isEmpty();
     }

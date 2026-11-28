@@ -45,7 +45,7 @@ class TurnMessageTest {
     @Test
     void a_dispatch_marker_and_a_tool_call_request_have_no_content() {
         assertThat(TurnMessage.dispatched("c1").content()).isEmpty();
-        assertThat(TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", "search", Map.of()))).content())
+        assertThat(TurnMessage.toolCalls(List.of(new ToolCall("c1", "search", Map.of()))).content())
                 .isEmpty();
     }
 

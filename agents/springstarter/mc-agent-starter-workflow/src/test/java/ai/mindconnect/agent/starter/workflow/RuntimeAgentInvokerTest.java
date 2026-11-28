@@ -13,14 +13,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.ManagementPlugin;
+import ai.mindconnect.agent.management.adapter.InMemoryAgentRepositoryPlugin;
 import ai.mindconnect.agent.management.api.AgentManagement;
 import ai.mindconnect.agent.management.api.ManagedAgent;
 import ai.mindconnect.agent.management.api.ManagedSession;
@@ -29,17 +32,13 @@ import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionEffect;
-import ai.mindconnect.agent.management.adapter.InMemoryAgentRepositoryPlugin;
 import ai.mindconnect.agent.runtime.store.InMemorySessionRepositoryPlugin;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.plugin.Plugin;
@@ -111,7 +110,7 @@ class RuntimeAgentInvokerTest {
     void a_turn_that_asks_for_an_approval_fails_the_step_and_is_given_up() {
         runtime.service(AgentManagement.class).create(
                 ManagedAgent.of(agent("mailer", ToolBinding.allOf("mail_send"))));
-        script.add(TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", "mail_send", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "mail_send", Map.of()))));
 
         assertThatThrownBy(() -> invoker.call("mailer", "Send it."))
                 .hasMessageContaining("approval of mail_send");
@@ -147,7 +146,7 @@ class RuntimeAgentInvokerTest {
             }
 
             @Override
-            public ToolOutput execute(ToolCall call, Session session) {
+            public ToolOutput execute(ToolCall call) {
                 return ToolOutput.ok("sent");
             }
         };

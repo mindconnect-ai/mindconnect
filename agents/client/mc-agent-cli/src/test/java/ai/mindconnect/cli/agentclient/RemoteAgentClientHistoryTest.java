@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.ManagedMessage;
 import okhttp3.OkHttpClient;
@@ -62,7 +63,7 @@ class RemoteAgentClientHistoryTest {
         assertThat(history.get(0).message().type()).isEqualTo(TurnMessage.Type.USER);
         assertThat(history.get(0).message().text()).isEqualTo("What time is it?");
         assertThat(history.get(1).message().toolCalls()).containsExactly(
-                new TurnMessage.ToolCall("call_1", "clock", java.util.Map.of("zone", "CET")));
+                new ToolCall("call_1", "clock", java.util.Map.of("zone", "CET")));
         assertThat(history.get(1).durationMillis()).isEqualTo(12L);
         assertThat(history.get(1).tokens()).isEqualTo(30);
         assertThat(history.get(0).durationMillis()).isNull();

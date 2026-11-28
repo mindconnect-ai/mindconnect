@@ -1,12 +1,10 @@
 package ai.mindconnect.agent.loop.domain;
 
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-
 
 /**
  * The one message the loop knows: what a conversation holds and what a round
@@ -71,14 +69,6 @@ public record TurnMessage(
 
         /** Result of {@code metadata.callId}; {@code metadata.failed} says whether it worked. */
         TOOL_RESULT
-    }
-
-    /** One call the model asked for. Arguments may hold {@code null} values, as JSON does. */
-    public record ToolCall(String callId, String name, Map<String, Object> arguments) {
-
-        public ToolCall {
-            arguments = Collections.unmodifiableMap(new LinkedHashMap<>(arguments));
-        }
     }
 
     public TurnMessage {

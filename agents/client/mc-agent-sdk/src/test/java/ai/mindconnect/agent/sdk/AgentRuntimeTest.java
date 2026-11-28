@@ -9,9 +9,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
@@ -19,17 +25,12 @@ import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
 import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.title.SessionTitlePlugin;
 import org.junit.jupiter.api.Test;
 
@@ -53,7 +54,7 @@ class AgentRuntimeTest {
 
     @Test
     void a_program_builds_a_runtime_and_runs_a_turn_with_a_tool_of_its_own() throws InterruptedException {
-        script.add(TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
         script.add(TurnMessage.assistant("It is sunny."));
 
         try (AgentRuntime runtime = AgentRuntime.builder()
@@ -80,7 +81,7 @@ class AgentRuntimeTest {
 
     @Test
     void a_tool_resolver_given_to_the_builder_brings_its_tools_and_is_closed_with_the_runtime() throws InterruptedException {
-        script.add(TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
         script.add(TurnMessage.assistant("It is sunny."));
         ClosableResolver resolver = new ClosableResolver(ToolResolver.of(List.of(weather())), new AtomicBoolean());
 
@@ -115,15 +116,11 @@ class AgentRuntimeTest {
     }
 
     /** A resolver of fixed tools that says when it is closed. */
-    private record ClosableResolver(ToolResolver tools, AtomicBoolean closed) implements ToolResolver, AutoCloseable {
+    private record ClosableResolver(ToolResolver tools, AtomicBoolean closed)
+            implements SessionToolResolver, AutoCloseable {
         @Override
-        public List<ToolDefinition> tools(AgentDefinition agent, Session session) {
-            return tools.tools(agent, session);
-        }
-
-        @Override
-        public java.util.Optional<Tool> resolve(String toolName, AgentDefinition agent, Session session) {
-            return tools.resolve(toolName, agent, session);
+        public ToolResolver forSession(AgentDefinition agent, Session session) {
+            return tools;
         }
 
         @Override
@@ -140,7 +137,7 @@ class AgentRuntimeTest {
             }
 
             @Override
-            public ToolOutput execute(ToolCall call, Session session) {
+            public ToolOutput execute(ToolCall call) {
                 return ToolOutput.ok("sunny");
             }
         };

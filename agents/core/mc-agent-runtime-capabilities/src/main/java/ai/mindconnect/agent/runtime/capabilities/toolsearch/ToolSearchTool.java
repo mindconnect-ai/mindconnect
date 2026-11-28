@@ -2,20 +2,17 @@ package ai.mindconnect.agent.runtime.capabilities.toolsearch;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.domain.Turn;
-import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
 
 /**
  * Lets an agent find the tools its definition holds back. What it can find
@@ -36,13 +33,17 @@ final class ToolSearchTool implements Tool {
                             "description", "What you are looking for, e.g. 'read pdf', 'run python'.")),
                     "required", List.of(QUERY)));
 
-    private final Supplier<TurnService> turns;
-    private final ToolResolver tools;
+    private final AgentDefinition agent;
+    private final Session session;
+    private final Supplier<ToolResolver> everyTool;
     private final ToolActivation activation;
 
-    ToolSearchTool(Supplier<TurnService> turns, ToolResolver tools, ToolActivation activation) {
-        this.turns = turns;
-        this.tools = tools;
+    /** @param everyTool every tool of the agent in the session, among them the held-back ones it can find */
+    ToolSearchTool(AgentDefinition agent, Session session, Supplier<ToolResolver> everyTool,
+                   ToolActivation activation) {
+        this.agent = agent;
+        this.session = session;
+        this.everyTool = everyTool;
         this.activation = activation;
     }
 
@@ -52,18 +53,16 @@ final class ToolSearchTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         if (!(call.arguments().get(QUERY) instanceof String query) || query.isBlank()) {
             return ToolOutput.failed("Error: " + NAME + " needs a query");
         }
-        // A tool is not told which agent runs it; the turn knows.
-        Optional<AgentDefinition> agent = turns.get().find(call.turnId()).map(Turn::agent);
-        List<String> deferred = agent.map(AgentDefinition::tools).orElse(List.of()).stream()
+        List<String> deferred = agent.tools().stream()
                 .filter(ToolBinding::deferred)
                 .map(ToolBinding::name)
                 .toList();
         List<String> words = List.of(query.toLowerCase(Locale.ROOT).split("\\s+"));
-        List<ToolDefinition> found = agent.map(searching -> tools.tools(searching, session)).orElse(List.of()).stream()
+        List<ToolDefinition> found = everyTool.get().tools().stream()
                 .filter(tool -> deferred.contains(tool.name()))
                 .filter(tool -> matches(tool, words))
                 .limit(MAX_RESULTS)

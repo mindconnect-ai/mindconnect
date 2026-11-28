@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.tools.todo;
 
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
 import java.util.function.Supplier;
@@ -16,7 +15,6 @@ import ai.mindconnect.plugin.PluginRegistry;
  * strong model ignores it and a weaker one keeps moving.
  */
 public final class TodoPlugin implements Plugin {
-
 
     @Override
     public String name() {

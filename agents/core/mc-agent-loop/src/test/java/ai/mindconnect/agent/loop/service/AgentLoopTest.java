@@ -6,19 +6,19 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.ToolResult;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnProgress;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
@@ -149,7 +149,7 @@ class AgentLoopTest {
     }
 
     private static TurnMessage modelToolCall(String callId, String name) {
-        return TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall(callId, name, Map.of())));
+        return TurnMessage.toolCalls(List.of(new ToolCall(callId, name, Map.of())));
     }
 
     private record Fixture(InMemoryJournal log, ScriptedLlm llm, HandSteeredExecutor executor,
@@ -616,8 +616,8 @@ class AgentLoopTest {
     void the_messages_of_one_step_reach_the_journal_in_one_append() {
         Fixture f = Fixture.create();
         f.llm.answer(TurnMessage.toolCalls(List.of(
-                        new TurnMessage.ToolCall("c1", "search", Map.of()),
-                        new TurnMessage.ToolCall("c2", "fetch", Map.of()))))
+                        new ToolCall("c1", "search", Map.of()),
+                        new ToolCall("c2", "fetch", Map.of()))))
                 .answer(TurnMessage.assistant("done"));
         f.executor.finishes("c1", "found");
         f.executor.finishes("c2", "fetched");

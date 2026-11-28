@@ -3,12 +3,11 @@ package ai.mindconnect.agent.runtime.capabilities.permission;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.Interruption;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /** Lets the agent put a question to the user; the turn comes back interrupted and the answer is the result. */
 final class AskUserTool implements Tool {
@@ -28,7 +27,7 @@ final class AskUserTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         if (!(call.arguments().get(QUESTION) instanceof String question) || question.isBlank()) {
             return ToolOutput.failed("Error: " + NAME + " needs a question");
         }

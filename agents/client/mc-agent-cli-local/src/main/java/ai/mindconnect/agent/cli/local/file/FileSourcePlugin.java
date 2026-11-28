@@ -4,9 +4,10 @@ import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
 import ai.mindconnect.agent.runtime.api.port.out.ModelSettingsResolver;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
 import ai.mindconnect.plugin.Plugin;
@@ -40,8 +41,8 @@ public final class FileSourcePlugin implements Plugin {
         registry.contribute(SkillResolver.class, new FileSkillResolver(directories));
         registry.contribute(ModelSettingsResolver.class, new FileModelSettingsResolver(directories, json));
         registry.contribute(PermissionRuleSource.class, new FilePermissionRuleSource(directories, json));
-        registry.contribute(ToolResolver.class, ToolResolver.of(List.of(
-                new ReadFileTool(directories), new WriteFileTool(directories),
-                new ListFilesTool(directories), new SearchFilesTool(directories))));
+        registry.contribute(SessionToolResolver.class, (agent, session) -> ToolResolver.of(List.of(
+                new ReadFileTool(directories, session), new WriteFileTool(directories, session),
+                new ListFilesTool(directories, session), new SearchFilesTool(directories, session))));
     }
 }

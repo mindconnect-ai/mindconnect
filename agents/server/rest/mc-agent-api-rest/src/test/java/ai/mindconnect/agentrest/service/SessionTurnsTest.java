@@ -11,20 +11,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.management.api.SessionManagement;
 import ai.mindconnect.agent.runtime.api.domain.Interruption;
 import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import org.junit.jupiter.api.Test;
 
 /** A session's turn is addressed by the session, an approval by its tool call. */
 class SessionTurnsTest {
@@ -62,8 +62,8 @@ class SessionTurnsTest {
     }
 
     private static Turn waitingFor(String interruptionId, String callId) {
-        Interruption interruption = new Interruption(interruptionId, TURN, Interruption.TOOL_APPROVAL,
-                new ToolCall(callId, "bash", Map.of(), TURN, SESSION), Map.of());
+        Interruption interruption = new Interruption(interruptionId, TURN, SESSION, Interruption.TOOL_APPROVAL,
+                new ToolCall(callId, "bash", Map.of()), Map.of());
         return new Turn(TURN, null, SESSION, null, TurnStatus.INTERRUPTED, List.of(interruption), null, null);
     }
 

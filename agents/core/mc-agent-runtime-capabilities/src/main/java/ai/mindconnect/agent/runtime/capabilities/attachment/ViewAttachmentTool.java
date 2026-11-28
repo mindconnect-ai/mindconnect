@@ -3,11 +3,11 @@ package ai.mindconnect.agent.runtime.capabilities.attachment;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /**
  * Lets the model ask for an attached image or PDF again. The tool only says
@@ -29,13 +29,19 @@ final class ViewAttachmentTool implements Tool {
                             "description", "The attached file's name, as shown in the chat's attachments")),
                     "required", List.of("name")));
 
+    private final Session session;
+
+    ViewAttachmentTool(Session session) {
+        this.session = session;
+    }
+
     @Override
     public ToolDefinition definition() {
         return DEFINITION;
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         String name = String.valueOf(call.arguments().getOrDefault("name", "")).trim();
         List<Attachment> attached = Attachment.of(session);
         Attachment file = attached.stream().filter(one -> one.name().equals(name)).findFirst().orElse(null);

@@ -8,13 +8,14 @@ import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
 import ai.mindconnect.agent.runtime.api.port.out.BackgroundWork;
 import ai.mindconnect.agent.runtime.api.port.out.BackgroundWorker;
+import ai.mindconnect.agent.runtime.api.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.runtime.api.port.out.PromptRenderer;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.runtime.api.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.service.DefaultSessionService;
 import ai.mindconnect.agent.runtime.service.HookRunner;
 import ai.mindconnect.agent.runtime.service.InstructionRenderer;
@@ -79,7 +80,7 @@ public final class EnginePlugin implements Plugin {
             TaskQueue queue = this.queue.get();
             SessionStore sessions = registry.get(SessionStore.class);
             HookRunner hooks = registry::run;
-            ToolResolver tools = ToolResolver.firstOf(() -> registry.all(ToolResolver.class));
+            SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
             SessionEventHub events = registry.get(SessionEventHub.class);
             TurnAcceptor acceptor = new TurnAcceptor(sessions,
                     () -> registry.all(ModelSettingsResolver.class), hooks);
@@ -91,7 +92,8 @@ public final class EnginePlugin implements Plugin {
                                     () -> registry.all(PromptVariableProvider.class))),
                     scope));
             queue.register(ToolCallWorker.TYPE, new CallerBoundWorker(
-                    new ToolCallWorker(sessions, tools, hooks, turns, acceptor), scope));
+                    new ToolCallWorker(sessions, tools, hooks, turns, acceptor,
+                            new DelegatedTurnFactory(() -> registry.find(ChildSessionFactory.class))), scope));
             queue.register(QueuedBackgroundWork.TYPE, new CallerBoundWorker(
                     registry.get(QueuedBackgroundWork.class), scope));
             return new DefaultTurnService(acceptor, sessions, queue, sharedState, events, scope);

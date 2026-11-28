@@ -23,6 +23,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepository;
 import ai.mindconnect.agent.management.api.ManagedSession;
@@ -152,7 +153,7 @@ class EarlierRuntimeMigrationTest {
         TurnMessage call = moved.messages(SessionId.of("s1")).get(1);
         assertThat(call.id()).isEqualTo("m2");
         assertThat(call.toolCalls()).singleElement()
-                .isEqualTo(new TurnMessage.ToolCall("call_1", "search", Map.of("q", "owls")));
+                .isEqualTo(new ToolCall("call_1", "search", Map.of("q", "owls")));
         TurnMessage result = moved.messages(SessionId.of("s1")).get(2);
         assertThat(result.text()).isEqualTo("They hunt at night.");
         assertThat(result.metadata()).containsEntry("callId", "call_1").containsEntry("toolName", "search");

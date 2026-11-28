@@ -10,10 +10,16 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.EventType;
@@ -26,9 +32,6 @@ import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
@@ -37,10 +40,10 @@ import ai.mindconnect.agent.runtime.api.hook.TurnAdmission;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
 import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
+import ai.mindconnect.agent.runtime.api.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.guard.GuardResolver;
 import ai.mindconnect.agent.runtime.capabilities.guard.InputGuard;
 import ai.mindconnect.agent.runtime.capabilities.guard.InputGuardPlugin;
@@ -62,10 +65,10 @@ import ai.mindconnect.agent.runtime.capabilities.toolsearch.InMemoryToolActivati
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.ToolSearchPlugin;
 import ai.mindconnect.agent.runtime.capabilities.trace.TracePlugin;
 import ai.mindconnect.agent.runtime.capabilities.trace.TraceRecord;
-import ai.mindconnect.agent.runtime.taskengine.service.EnginePlugin;
 import ai.mindconnect.agent.runtime.prompt.PebblePromptPlugin;
 import ai.mindconnect.agent.runtime.service.SessionEventHub;
 import ai.mindconnect.agent.runtime.store.InMemorySessionStorePlugin;
+import ai.mindconnect.agent.runtime.taskengine.service.EnginePlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JacksonPlugin;
@@ -75,9 +78,9 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -152,7 +155,8 @@ class EngineWithCapabilitiesTest {
         registry.contribute(AgentResolver.class, AgentResolver.of(List.of(LEAD, RESEARCHER)));
         registry.contribute(SkillResolver.class, skills(
                 new SkillDefinition("citations", "How to cite sources.", "Cite like this.", List.of())));
-        registry.contribute(ToolResolver.class, ToolResolver.of(List.of(tool("bash"), tool("read_pdf"))));
+        registry.contribute(SessionToolResolver.class,
+                SessionToolResolver.of(ToolResolver.of(List.of(tool("bash"), tool("read_pdf")))));
         registry.install(new SkillPlugin());
         registry.install(new ToolSearchPlugin(new InMemoryToolActivation(ScopeSupplier.fixed(new Namespace("test")))));
         registry.install(new SubAgentPlugin(key -> true, SubAgentPlugin.DEFAULT_MAX_DEPTH));
@@ -408,7 +412,7 @@ class EngineWithCapabilitiesTest {
 
     @Test
     void a_sub_agent_as_deep_as_sub_agents_may_go_calls_nobody() {
-        ToolResolver tools = ToolResolver.firstOf(() -> registry.all(ToolResolver.class));
+        ChildSessionFactory childSessionFactory = registry.get(ChildSessionFactory.class);
         // The chat, and below it sub-agents' sessions one under the other.
         java.util.List<Session> chain = new java.util.ArrayList<>(List.of(session));
         for (int depth = 1; depth <= SubAgentPlugin.DEFAULT_MAX_DEPTH; depth++) {
@@ -416,17 +420,12 @@ class EngineWithCapabilitiesTest {
         }
         Session deepest = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH);
         Session above = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH - 1);
-        Map<String, Object> task = Map.of("name", "researcher", "message", "Find the capital of France.");
+        AgentTask task = new AgentTask("researcher", "Find the capital of France.");
 
-        assertThat(tools.resolve("run_agent", LEAD, deepest).orElseThrow().execute(
-                new ToolCall("c1", "run_agent", task, TurnId.of("t1"), deepest.id()), deepest))
-                .isEqualTo(ToolOutput.failed("Error: Sub-agent depth limit (5) exceeded"));
-        assertThat(tools.resolve("run_agents", LEAD, deepest).orElseThrow().execute(
-                new ToolCall("c2", "run_agents", Map.of("tasks", List.of(task)), TurnId.of("t1"), deepest.id()),
-                deepest)).isEqualTo(ToolOutput.failed("Error: Sub-agent depth limit (5) exceeded"));
-        assertThat(tools.resolve("run_agent", LEAD, above).orElseThrow().execute(
-                new ToolCall("c3", "run_agent", task, TurnId.of("t1"), above.id()), above))
-                .isInstanceOf(ToolOutput.Delegated.class);
+        assertThatThrownBy(() -> childSessionFactory.open(task, LEAD, deepest, "c1"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Sub-agent depth limit (5) exceeded");
+        assertThat(childSessionFactory.open(task, LEAD, above, "c3").parentId()).isEqualTo(above.id());
     }
 
     @Test
@@ -625,7 +624,7 @@ class EngineWithCapabilitiesTest {
     }
 
     private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {
-        return TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall(callId, toolName, arguments)));
+        return TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, arguments)));
     }
 
     private static SkillResolver skills(SkillDefinition... skills) {
@@ -651,7 +650,7 @@ class EngineWithCapabilitiesTest {
             }
 
             @Override
-            public ToolOutput execute(ToolCall call, Session in) {
+            public ToolOutput execute(ToolCall call) {
                 return ToolOutput.ok("ran " + name);
             }
         };

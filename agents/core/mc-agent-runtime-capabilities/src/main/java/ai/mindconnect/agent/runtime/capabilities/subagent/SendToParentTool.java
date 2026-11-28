@@ -5,14 +5,14 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /** Lets a child session tell the session it was started from something, without ending its own work. */
 final class SendToParentTool implements Tool {
@@ -30,9 +30,11 @@ final class SendToParentTool implements Tool {
                     "required", List.of(MESSAGE)));
 
     private final Supplier<TurnService> turns;
+    private final Session session;
 
-    SendToParentTool(Supplier<TurnService> turns) {
+    SendToParentTool(Supplier<TurnService> turns, Session session) {
         this.turns = turns;
+        this.session = session;
     }
 
     @Override
@@ -41,7 +43,7 @@ final class SendToParentTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         if (session.parentId() == null) {
             return ToolOutput.failed("Error: this session was not started from another one");
         }

@@ -6,19 +6,22 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /** Writes a text file in the session's working directory, replacing one that is there. */
 public final class WriteFileTool implements Tool {
 
     private final HarnessDirectories directories;
+    private final Session session;
 
-    public WriteFileTool(HarnessDirectories directories) {
+    /** @param session the session whose working directory it works in */
+    public WriteFileTool(HarnessDirectories directories, Session session) {
         this.directories = directories;
+        this.session = session;
     }
 
     @Override
@@ -34,7 +37,7 @@ public final class WriteFileTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         String path = String.valueOf(call.arguments().get("path"));
         if (!(call.arguments().get("content") instanceof String content)) {
             return ToolOutput.failed("Error: write_file needs the content to write");

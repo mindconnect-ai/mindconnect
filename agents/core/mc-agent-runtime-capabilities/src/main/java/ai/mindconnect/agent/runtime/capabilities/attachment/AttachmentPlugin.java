@@ -11,16 +11,17 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
 import ai.mindconnect.agent.runtime.api.hook.ModelCall;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.hook.TurnInput;
 import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.memory.MessageAsSent;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
@@ -65,7 +66,8 @@ public final class AttachmentPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         Supplier<SessionStore> sessions = registry.supplier(SessionStore.class);
-        registry.contribute(ToolResolver.class, ToolResolver.of(List.of(new ViewAttachmentTool())));
+        registry.contribute(SessionToolResolver.class,
+                (agent, session) -> ToolResolver.of(List.of(new ViewAttachmentTool(session))));
         registry.before(RuntimeHook.TURN_INPUT, input -> BeforeOutcome.proceed(new TurnInput(input.session(),
                 announcing(input, sessions.get().messages(input.session().id())))));
         registry.after(RuntimeHook.INSTRUCTIONS, (context, instructions) ->
@@ -229,7 +231,7 @@ public final class AttachmentPlugin implements Plugin {
                 shownAgain.clear();
             }
             if (message.type() == TurnMessage.Type.TOOL_CALL) {
-                message.toolCalls().stream().filter(asked -> ViewAttachmentTool.NAME.equals(asked.name()))
+                message.toolCalls().stream().filter(asked -> ViewAttachmentTool.NAME.equals(asked.toolName()))
                         .forEach(asked -> askedFor.put(asked.callId(), String.valueOf(asked.arguments().get("name"))));
             }
             if (message.type() == TurnMessage.Type.TOOL_RESULT && turnId.equals(message.turnId())

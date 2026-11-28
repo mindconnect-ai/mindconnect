@@ -2,8 +2,8 @@ package ai.mindconnect.agent.runtime.api.hook;
 
 import java.util.Optional;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
 
 /**
  * One run of a tool.

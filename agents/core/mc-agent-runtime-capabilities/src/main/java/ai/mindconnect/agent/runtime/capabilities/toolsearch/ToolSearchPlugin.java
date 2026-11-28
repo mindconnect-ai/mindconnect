@@ -4,11 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
-import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -33,9 +33,10 @@ public final class ToolSearchPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        ToolResolver everyTool = ToolResolver.firstOf(() -> registry.all(ToolResolver.class));
-        ToolSearchTool search = new ToolSearchTool(registry.supplier(TurnService.class), everyTool, activation);
-        registry.contribute(ToolResolver.class, ToolResolver.of(List.of(search)));
+        SessionToolResolver everyTool = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        // Asked only when the tool runs: binding every resolver here would bind this one again, without end.
+        registry.contribute(SessionToolResolver.class, (agent, session) -> ToolResolver.of(List.of(
+                new ToolSearchTool(agent, session, () -> everyTool.forSession(agent, session), activation))));
 
         registry.after(RuntimeHook.TOOL_OFFER, (context, tools) -> {
             List<String> deferred = context.agent().tools().stream()

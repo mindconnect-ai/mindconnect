@@ -6,19 +6,22 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /** Reads a text file of the session's working directory. */
 public final class ReadFileTool implements Tool {
 
     private final HarnessDirectories directories;
+    private final Session session;
 
-    public ReadFileTool(HarnessDirectories directories) {
+    /** @param session the session whose working directory it works in */
+    public ReadFileTool(HarnessDirectories directories, Session session) {
         this.directories = directories;
+        this.session = session;
     }
 
     @Override
@@ -31,7 +34,7 @@ public final class ReadFileTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         String path = String.valueOf(call.arguments().get("path"));
         Path file = directories.workspaceFile(session, path);
         if (!Files.isRegularFile(file)) {

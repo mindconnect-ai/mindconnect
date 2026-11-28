@@ -2,16 +2,16 @@ package ai.mindconnect.demo.runtime;
 
 import java.util.List;
 
+import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.PromptRenderer;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
-import ai.mindconnect.agent.runtime.taskengine.service.EnginePlugin;
+import ai.mindconnect.agent.runtime.api.port.out.PromptRenderer;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.runtime.llm.LlmGatewayModelPlugin;
 import ai.mindconnect.agent.runtime.store.InMemorySessionStorePlugin;
+import ai.mindconnect.agent.runtime.taskengine.service.EnginePlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JacksonPlugin;
@@ -39,12 +39,12 @@ final class LocalAgentRuntime implements AutoCloseable {
      * @param agents       the agents a session's agent may hand a task to by name
      * @param capabilities plugins of {@code mc-agent-runtime-capabilities} to install, such as sub-agents
      */
-    LocalAgentRuntime(LlmChatService chat, ToolResolver tools, List<AgentDefinition> agents, List<Plugin> capabilities) {
+    LocalAgentRuntime(LlmChatService chat, SessionToolResolver tools, List<AgentDefinition> agents, List<Plugin> capabilities) {
         registry.install(plugin("host", into -> {
             into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("demo")));
             into.provide(TaskQueue.class, () -> queue);
             into.provide(PromptRenderer.class, () -> (template, variables) -> template);
-            into.contribute(ToolResolver.class, tools);
+            into.contribute(SessionToolResolver.class, tools);
             into.contribute(AgentResolver.class, AgentResolver.of(agents));
         }));
         registry.install(new JacksonPlugin(List.of()));

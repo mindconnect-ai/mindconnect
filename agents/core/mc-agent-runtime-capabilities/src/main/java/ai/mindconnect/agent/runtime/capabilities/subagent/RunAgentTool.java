@@ -1,26 +1,19 @@
 package ai.mindconnect.agent.runtime.capabilities.subagent;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
 
-import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentTask;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
-import ai.mindconnect.agent.runtime.api.port.in.SessionService;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /**
  * Hands one task to one of the agents the caller names as its sub-agents.
- * The engine runs the task as a turn of its own, and that turn's answer is
- * the call's result.
+ * The engine runs the task as a turn in a session of its own, and that
+ * turn's answer is the call's result.
  */
 final class RunAgentTool implements Tool {
 
@@ -43,15 +36,11 @@ final class RunAgentTool implements Tool {
             "required", List.of(AGENT, MESSAGE));
 
     private final Roster roster;
-    private final Supplier<SessionService> sessions;
-    private final Predicate<String> inherited;
-    private final int maxDepth;
+    private final Session session;
 
-    RunAgentTool(Roster roster, Supplier<SessionService> sessions, Predicate<String> inherited, int maxDepth) {
+    RunAgentTool(Roster roster, Session session) {
         this.roster = roster;
-        this.sessions = sessions;
-        this.inherited = inherited;
-        this.maxDepth = maxDepth;
+        this.session = session;
     }
 
     /** As a catalog shows it: for no caller, so without names. */
@@ -69,56 +58,30 @@ final class RunAgentTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         try {
-            return ToolOutput.delegate(request(call.arguments(), call, session));
+            return ToolOutput.delegate(agentTask(call.arguments()));
         } catch (IllegalArgumentException e) {
             return ToolOutput.failed("Error: " + e.getMessage());
         }
     }
 
     /**
-     * The turn that does one task, in a session of its own: the sub-agent
-     * starts from the task alone, and its messages do not land in the
-     * caller's history. Of the caller's metadata it takes over what the
-     * application said a sub-agent shares, and it names the call that
-     * opened it.
+     * The task as the model put it, checked against whom the caller may call
+     * before the engine opens a session for it: a wrong name is the model's
+     * to correct, so it reads who there is.
      *
      * @throws IllegalArgumentException for a task without an agent or a
-     *         message, for an agent the caller may not call, and for a
-     *         caller that is as deep as sub-agents may go
+     *         message, and for an agent the caller may not call
      */
-    TurnRequest request(Map<?, ?> task, ToolCall call, Session session) {
+    AgentTask agentTask(Map<?, ?> task) {
         if (!(task.get(AGENT) instanceof String name) || name.isBlank()
                 || !(task.get(MESSAGE) instanceof String message) || message.isBlank()) {
             throw new IllegalArgumentException("a task needs the agent's \"name\" and a \"message\"");
         }
-        AgentDefinition agent = roster.find(name, session).orElseThrow(() -> new IllegalArgumentException(
-                "there is no agent named " + name + " you can call. Available to you: "
-                        + String.join(", ", roster.names(session))));
-        if (depthOf(session) + 1 > maxDepth) {
-            throw new IllegalArgumentException("Sub-agent depth limit (" + maxDepth + ") exceeded");
+        if (roster.find(name, session).isEmpty()) {
+            throw new IllegalArgumentException(Roster.unknown(name, roster.names(session)));
         }
-        Map<String, Object> metadata = new HashMap<>();
-        session.metadata().forEach((key, value) -> {
-            if (inherited.test(key)) {
-                metadata.put(key, value);
-            }
-        });
-        metadata.put(SubAgentPlugin.OPENED_BY_CALL, call.callId());
-        Session child = sessions.get().open(new SessionSpec(session.userId(), session.id(), agent, metadata));
-        return new TurnRequest(child.id(), List.of(new ContentPart.Text(message)), Map.of());
-    }
-
-    /** How many sessions stand above this one: 0 for a session nobody opened for a task. */
-    private int depthOf(Session session) {
-        int depth = 0;
-        Session above = session;
-        // Never further than the limit: a chain cannot be deeper, and a broken one must not loop.
-        while (above != null && above.parentId() != null && depth <= maxDepth) {
-            depth++;
-            above = sessions.get().find(above.parentId()).orElse(null);
-        }
-        return depth;
+        return new AgentTask(name, message);
     }
 }

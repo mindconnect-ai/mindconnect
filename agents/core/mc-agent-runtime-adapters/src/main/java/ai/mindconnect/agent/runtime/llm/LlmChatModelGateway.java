@@ -21,8 +21,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
@@ -30,8 +30,8 @@ import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.port.out.ModelGateway;
 import ai.mindconnect.llm.runtime.api.domain.Cancellation;
-import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
 import ai.mindconnect.llm.runtime.api.domain.FinishReason;
+import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
 import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
 import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
 import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
@@ -161,7 +161,7 @@ public final class LlmChatModelGateway implements ModelGateway {
         Map<String, String> signatures =
                 (Map<String, String>) message.metadata().getOrDefault(THOUGHT_SIGNATURES, Map.of());
         return message.toolCalls().stream()
-                .map(call -> new ToolCall(call.callId(), call.name(), call.arguments(),
+                .map(call -> new ToolCall(call.callId(), call.toolName(), call.arguments(),
                         signatures.get(call.callId())))
                 .toList();
     }
@@ -219,7 +219,7 @@ public final class LlmChatModelGateway implements ModelGateway {
                 return new LlmAnswer(List.of(TurnMessage.assistant(text.toString().trim())), usage, truncated);
             }
             TurnMessage message = TurnMessage.toolCalls(calls.stream()
-                    .map(call -> new TurnMessage.ToolCall(call.id(), call.name(), call.arguments()))
+                    .map(call -> new ai.mindconnect.agent.loop.domain.ToolCall(call.id(), call.name(), call.arguments()))
                     .toList());
             Map<String, String> signatures = new HashMap<>();
             calls.stream().filter(call -> call.thoughtSignature() != null)

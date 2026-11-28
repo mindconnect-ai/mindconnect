@@ -1,13 +1,13 @@
 package ai.mindconnect.agentrest.controller;
 
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tools.todo.adapter.InMemoryTodoListRepository;
+import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
-import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -152,7 +152,7 @@ class AgentApiControllerOwnershipTest {
                 ai.mindconnect.agent.loop.domain.TurnMessage.user(List.of(
                         new ai.mindconnect.agent.loop.domain.ContentPart.Text("What time is it?"))).inTurn("t1"),
                 ai.mindconnect.agent.loop.domain.TurnMessage.toolCalls(List.of(
-                        new ai.mindconnect.agent.loop.domain.TurnMessage.ToolCall("call_1", "clock", java.util.Map.of())))
+                        new ai.mindconnect.agent.loop.domain.ToolCall("call_1", "clock", java.util.Map.of())))
                         .inTurn("t1")));
         callers.actAs("alice");
 

@@ -7,14 +7,13 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.common.util.McEnv;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
@@ -64,17 +63,7 @@ public final class SdkDemo {
                         "properties", Map.of("zone", Map.of("type", "string",
                                 "description", "IANA time zone, such as Europe/Paris")),
                         "required", List.of("zone")));
-        return new Tool() {
-            @Override
-            public ToolDefinition definition() {
-                return definition;
-            }
-
-            @Override
-            public ToolOutput execute(ai.mindconnect.agent.runtime.api.domain.ToolCall call, Session session) {
-                return ToolOutput.ok(ZonedDateTime.now(ZoneId.of((String) call.arguments().get("zone")))
-                        .format(DateTimeFormatter.RFC_1123_DATE_TIME));
-            }
-        };
+        return Tool.of(definition, arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
+                .format(DateTimeFormatter.RFC_1123_DATE_TIME));
     }
 }

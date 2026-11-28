@@ -7,7 +7,9 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 
 class ToolResolverTest {
 
@@ -23,7 +25,7 @@ class ToolResolverTest {
     void resolvesAToolByNameAndNothingElse() {
         ToolResolver resolver = ToolResolver.of(List.of(TOOL));
 
-        assertThat(resolver.resolve("clock")).hasValueSatisfying(tool -> assertThat(tool.execute(Map.of())).isEqualTo("12:00"));
+        assertThat(resolver.resolve("clock")).hasValueSatisfying(tool -> assertThat(tool.execute(new ToolCall("c1", "clock", Map.of()))).isEqualTo(ToolOutput.ok("12:00")));
         assertThat(resolver.resolve("calendar")).isEmpty();
     }
 }

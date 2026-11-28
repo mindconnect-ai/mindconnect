@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.sdk.inmemory;
 
+import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.guard.GuardResolver;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -36,7 +36,7 @@ public final class InMemorySourcePlugin implements Plugin {
     public void install(PluginRegistry registry) {
         registry.contribute(AgentResolver.class, agents);
         registry.contribute(SkillResolver.class, skills);
-        registry.contribute(ToolResolver.class, tools);
+        registry.contribute(SessionToolResolver.class, tools);
         registry.contribute(GuardResolver.class, guards);
     }
 }

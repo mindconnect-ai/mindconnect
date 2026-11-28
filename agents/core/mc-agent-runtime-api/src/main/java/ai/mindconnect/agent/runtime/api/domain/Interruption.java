@@ -2,6 +2,9 @@ package ai.mindconnect.agent.runtime.api.domain;
 
 import java.util.Map;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+
 /**
  * A tool call that cannot go on without someone outside the runtime. The
  * turn stops and comes back with it; it goes on when the caller resumes the
@@ -15,8 +18,9 @@ import java.util.Map;
  * for {@link #TOOL_APPROVAL} it decides whether the call runs, for every
  * other kind the answer IS the call's result.
  *
- * @param turnId  the turn whose call waits — a sub-agent's turn when the
- *                call is one of its
+ * @param turnId    the turn whose call waits — a sub-agent's turn when the
+ *                  call is one of its
+ * @param sessionId the session of that turn, which a caller answers in
  * @param kind    what is asked; {@link #TOOL_APPROVAL} and
  *                {@link #USER_INPUT} are the runtime's own, a tool may
  *                bring others
@@ -24,7 +28,8 @@ import java.util.Map;
  * @param details what whoever answers needs to know — the reason a tool
  *                needs approval, the question to the user
  */
-public record Interruption(String id, TurnId turnId, String kind, ToolCall call, Map<String, Object> details) {
+public record Interruption(String id, TurnId turnId, SessionId sessionId, String kind, ToolCall call,
+                           Map<String, Object> details) {
 
     /** A tool may not run unasked: the answer says whether it runs. */
     public static final String TOOL_APPROVAL = "tool_approval";

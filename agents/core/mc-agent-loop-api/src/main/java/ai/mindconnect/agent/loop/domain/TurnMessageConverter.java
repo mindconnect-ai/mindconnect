@@ -25,7 +25,7 @@ public final class TurnMessageConverter {
         json.put("toolCalls", message.toolCalls().stream().map(call -> {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("callId", call.callId());
-            entry.put("name", call.name());
+            entry.put("name", call.toolName());
             entry.put("arguments", call.arguments());
             return entry;
         }).toList());
@@ -42,7 +42,7 @@ public final class TurnMessageConverter {
                 ((List<Map<String, Object>>) json.get("content")).stream()
                         .map(TurnMessageConverter::partFromJson).toList(),
                 ((List<Map<String, Object>>) json.get("toolCalls")).stream()
-                        .map(call -> new TurnMessage.ToolCall((String) call.get("callId"),
+                        .map(call -> new ToolCall((String) call.get("callId"),
                                 (String) call.get("name"), (Map<String, Object>) call.get("arguments")))
                         .toList(),
                 (Map<String, Object>) json.get("metadata"));

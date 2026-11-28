@@ -1,18 +1,18 @@
 package ai.mindconnect.agent.runtime.capabilities.skill;
 
-import java.util.ArrayList;
-import java.util.Optional;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
+import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -42,8 +42,8 @@ public final class SkillPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         Supplier<List<SkillResolver>> resolvers = () -> registry.all(SkillResolver.class);
-        LoadSkillTool loadSkill = new LoadSkillTool(resolvers);
-        registry.contribute(ToolResolver.class, ToolResolver.of(List.of(loadSkill)));
+        registry.contribute(SessionToolResolver.class,
+                (agent, session) -> ToolResolver.of(List.of(new LoadSkillTool(resolvers, session))));
 
         registry.after(RuntimeHook.INSTRUCTIONS, (context, instructions) ->
                 instructions + listing(summaries(resolvers, context)));

@@ -6,14 +6,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.AgentTool;
 import ai.mindconnect.agent.tool.MapToolEnvironment;
 import ai.mindconnect.agent.tool.SpiToolRegistry;
@@ -32,7 +33,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
  * <p>Closing the resolver closes the registry when it can be closed, as the one
  * {@link #load} makes; give the constructor only a registry it may close.
  */
-public final class AgentRuntimePluginToolResolver implements ToolResolver, AutoCloseable {
+public final class AgentRuntimePluginToolResolver implements SessionToolResolver, AutoCloseable {
 
     private final ToolRegistry plugins;
     private final Path workingDir;
@@ -61,19 +62,24 @@ public final class AgentRuntimePluginToolResolver implements ToolResolver, AutoC
     }
 
     @Override
-    public List<ToolDefinition> tools(AgentDefinition agent, Session session) {
-        return agent.tools().stream()
-                .map(binding -> resolve(binding.name(), agent, session))
-                .flatMap(Optional::stream)
-                .map(Tool::definition)
-                .toList();
-    }
-
-    @Override
-    public Optional<Tool> resolve(String toolName, AgentDefinition agent, Session session) {
-        if (!offered.test(toolName)) return Optional.empty();
+    public ToolResolver forSession(AgentDefinition agent, Session session) {
         ToolCallScope scope = ToolCallScope.ofSession(session.userId(), session.id(), workingDir.toString());
-        return plugins.resolve(AgentTool.of(toolName), scope).map(AgentRuntimePluginToolResolver::runtimeTool);
+        return new ToolResolver() {
+            @Override
+            public List<ToolDefinition> tools() {
+                return agent.tools().stream()
+                        .map(binding -> resolve(binding.name()))
+                        .flatMap(Optional::stream)
+                        .map(Tool::definition)
+                        .toList();
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                if (!offered.test(name)) return Optional.empty();
+                return plugins.resolve(AgentTool.of(name), scope).map(AgentRuntimePluginToolResolver::runtimeTool);
+            }
+        };
     }
 
     @Override
@@ -96,7 +102,7 @@ public final class AgentRuntimePluginToolResolver implements ToolResolver, AutoC
             }
 
             @Override
-            public ToolOutput execute(ToolCall call, Session session) {
+            public ToolOutput execute(ToolCall call) {
                 try {
                     return ToolOutput.ok(plugin.execute(call.arguments()));
                 } catch (RuntimeException e) {

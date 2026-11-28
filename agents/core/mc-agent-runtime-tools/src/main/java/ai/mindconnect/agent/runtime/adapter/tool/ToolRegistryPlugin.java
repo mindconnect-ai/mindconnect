@@ -6,9 +6,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionEffect;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRule;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
@@ -105,7 +105,7 @@ public final class ToolRegistryPlugin implements Plugin {
         // Whoever keeps tools in their own account: a service of the runtime or of the host, or nobody.
         RegistryToolResolver resolver = new RegistryToolResolver(registry.supplier(ToolRegistry.class),
                 () -> registry.get(ToolEnvironment.class).get(UserToolRoster.class).orElseGet(UserToolRoster::none));
-        registry.contribute(ToolResolver.class, resolver);
+        registry.contribute(SessionToolResolver.class, resolver);
         // An offer starts from what the agent names; what its user brought along is added here.
         registry.after(RuntimeHook.TOOL_OFFER, (context, tools) -> {
             List<ToolDefinition> offered = new ArrayList<>(tools);

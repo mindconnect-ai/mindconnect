@@ -1,16 +1,15 @@
 package ai.mindconnect.agent.sdk.inmemory;
 
 import java.util.List;
-import java.util.Optional;
 
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 
 /** Tools built in code and handed over as a list, the same for every session. */
-public final class InMemoryToolResolver implements ToolResolver {
+public final class InMemoryToolResolver implements SessionToolResolver {
 
     private final ToolResolver tools;
 
@@ -19,12 +18,7 @@ public final class InMemoryToolResolver implements ToolResolver {
     }
 
     @Override
-    public List<ToolDefinition> tools(AgentDefinition agent, Session session) {
-        return tools.tools(agent, session);
-    }
-
-    @Override
-    public Optional<Tool> resolve(String toolName, AgentDefinition agent, Session session) {
-        return tools.resolve(toolName, agent, session);
+    public ToolResolver forSession(AgentDefinition agent, Session session) {
+        return tools;
     }
 }

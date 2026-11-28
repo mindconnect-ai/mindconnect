@@ -13,6 +13,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.runtime.api.domain.StoredMessage;
@@ -125,12 +126,12 @@ final class EarlierMessages {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<TurnMessage.ToolCall> toolCalls(Map<String, Object> content) {
-        List<TurnMessage.ToolCall> calls = new ArrayList<>();
+    private static List<ToolCall> toolCalls(Map<String, Object> content) {
+        List<ToolCall> calls = new ArrayList<>();
         if (content.get("toolCalls") instanceof List<?> stored) {
             for (Object entry : stored) {
                 Map<String, Object> call = (Map<String, Object>) entry;
-                calls.add(new TurnMessage.ToolCall(String.valueOf(call.get("id")), String.valueOf(call.get("name")),
+                calls.add(new ToolCall(String.valueOf(call.get("id")), String.valueOf(call.get("name")),
                         call.get("arguments") instanceof Map<?, ?> arguments
                                 ? (Map<String, Object>) arguments : Map.of()));
             }

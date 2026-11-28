@@ -3,14 +3,15 @@ package ai.mindconnect.agent.runtime.capabilities.permission;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.Interruption;
+import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.hook.ToolInvocation;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -52,7 +53,7 @@ public final class PermissionPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.contribute(ToolResolver.class, ToolResolver.of(List.of(new AskUserTool())));
+        registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(new AskUserTool()))));
 
         registry.after(RuntimeHook.TOOL_OFFER, (context, tools) -> tools.stream()
                 .filter(tool -> effect(registry, tool.name(), context) != PermissionEffect.DENY)

@@ -6,11 +6,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.ManagedMessage;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import ai.mindconnect.jackson.JsonMapperFactory;
 
 class ToolCallHistoryTest {
 
@@ -21,7 +22,7 @@ class ToolCallHistoryTest {
     @Test
     void a_finished_batch_of_sub_agents_is_headed_by_the_agents_it_ran() throws Exception {
         List<ManagedMessage> said = List.of(
-                message(1, TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", "run_agents",
+                message(1, TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agents",
                         Map.of("tasks", List.of(Map.of("name", "explorer", "message", "Look."),
                                 Map.of("name", "url-reader", "message", "Read."))))))),
                 message(2, TurnMessage.toolResult("c1", "run_agents", "## 1. explorer\nNothing.", false)));
@@ -35,7 +36,7 @@ class ToolCallHistoryTest {
     @Test
     void a_finished_sub_agent_is_headed_by_its_name() throws Exception {
         List<ManagedMessage> said = List.of(
-                message(1, TurnMessage.toolCalls(List.of(new TurnMessage.ToolCall("c1", "run_agent",
+                message(1, TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
                         Map.of("name", "explorer", "message", "Look."))))),
                 message(2, TurnMessage.toolResult("c1", "run_agent", "Nothing.", false)));
 

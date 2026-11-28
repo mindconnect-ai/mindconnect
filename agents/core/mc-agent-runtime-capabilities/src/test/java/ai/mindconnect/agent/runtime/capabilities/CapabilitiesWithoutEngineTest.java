@@ -7,6 +7,25 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
+import ai.mindconnect.agent.runtime.api.domain.Interruption;
+import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
+import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
+import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
+import ai.mindconnect.agent.runtime.api.domain.TurnId;
+import ai.mindconnect.agent.runtime.api.hook.AgentContext;
+import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
+import ai.mindconnect.agent.runtime.api.hook.ToolInvocation;
+import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.permission.InMemoryApprovalMemory;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionEffect;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
@@ -14,34 +33,16 @@ import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRule;
 import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillDefinition;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
+import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
+import ai.mindconnect.agent.runtime.capabilities.skill.SkillSummary;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.InMemoryToolActivation;
 import ai.mindconnect.agent.runtime.capabilities.toolsearch.ToolSearchPlugin;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.Interruption;
-import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.api.hook.AgentContext;
-import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
-import ai.mindconnect.agent.runtime.api.hook.ToolInvocation;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.BeforeEach;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillSummary;
-import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -68,7 +69,8 @@ class CapabilitiesWithoutEngineTest {
         registry.contribute(AgentResolver.class, AgentResolver.of(List.of(LEAD, RESEARCHER)));
         registry.contribute(SkillResolver.class, skills(
                 new SkillDefinition("citations", "How to cite sources.", "Cite like this.", List.of())));
-        registry.contribute(ToolResolver.class, ToolResolver.of(List.of(tool("web_search"), tool("bash"), tool("read_pdf"))));
+        registry.contribute(SessionToolResolver.class,
+                SessionToolResolver.of(ToolResolver.of(List.of(tool("web_search"), tool("bash"), tool("read_pdf")))));
         registry.install(new SkillPlugin());
         registry.install(new ToolSearchPlugin(new InMemoryToolActivation(ScopeSupplier.fixed(new Namespace("test")))));
         registry.install(new SubAgentPlugin(key -> true, SubAgentPlugin.DEFAULT_MAX_DEPTH));
@@ -90,7 +92,7 @@ class CapabilitiesWithoutEngineTest {
         AgentDefinition picky = new AgentDefinition("picky", "Picks.", "You pick.", ModelSettings.NONE, List.of(), 5,
                 Map.of(SkillPlugin.SKILLS, List.of("other")));
         AgentContext context = new AgentContext(SESSION, picky, CONTEXT.turnId());
-        ToolCall load = new ToolCall("c1", "skill", Map.of("name", "citations"), CONTEXT.turnId(), SESSION.id());
+        ToolCall load = new ToolCall("c1", "skill", Map.of("name", "citations"));
 
         assertThat(registry.run(RuntimeHook.INSTRUCTIONS, context, asked -> asked.agent().instructions()))
                 .isEqualTo("You pick.");
@@ -118,7 +120,7 @@ class CapabilitiesWithoutEngineTest {
         AgentDefinition careful = new AgentDefinition("careful", "Asks first.", "You ask first.", ModelSettings.NONE,
                 List.of(new ToolBinding("web_search", false, Map.of(PermissionPlugin.NEEDS_APPROVAL, true))),
                 5, Map.of());
-        ToolCall call = new ToolCall("c1", "web_search", Map.of(), CONTEXT.turnId(), SESSION.id());
+        ToolCall call = new ToolCall("c1", "web_search", Map.of());
 
         ToolOutput asked = run(new ToolInvocation(
                 new AgentContext(SESSION, careful, CONTEXT.turnId()), call, Optional.empty()));
@@ -130,7 +132,7 @@ class CapabilitiesWithoutEngineTest {
 
     @Test
     void a_tool_that_asks_interrupts_and_runs_once_approved() {
-        ToolCall call = new ToolCall("c1", "bash", Map.of(), CONTEXT.turnId(), SESSION.id());
+        ToolCall call = new ToolCall("c1", "bash", Map.of());
 
         ToolOutput first = run(new ToolInvocation(CONTEXT, call, Optional.empty()));
         ToolOutput second = run(new ToolInvocation(CONTEXT, call, Optional.of(InterruptionAnswer.approve("i1"))));
@@ -142,24 +144,23 @@ class CapabilitiesWithoutEngineTest {
 
     @Test
     void an_agent_that_names_sub_agents_can_hand_them_tasks_and_see_who_there_is() {
-        ToolResolver tools = ToolResolver.firstOf(() -> registry.all(ToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
 
-        assertThat(tools.resolve("run_agent", LEAD, SESSION)).isPresent();
-        assertThat(tools.resolve("run_agents", LEAD, SESSION)).isPresent();
-        assertThat(tools.resolve("list_agents", LEAD, SESSION).orElseThrow()
-                .execute(new ToolCall("c1", "list_agents", Map.of(), TurnId.of("t1"), SESSION.id()), SESSION))
+        assertThat(tools.forSession(LEAD, SESSION).resolve("run_agent")).isPresent();
+        assertThat(tools.forSession(LEAD, SESSION).resolve("run_agents")).isPresent();
+        assertThat(tools.forSession(LEAD, SESSION).resolve("list_agents").orElseThrow()
+                .execute(new ToolCall("c1", "list_agents", Map.of())))
                 .isEqualTo(ToolOutput.ok("- researcher: Looks things up."));
         // An agent that names none has nobody to hand a task to.
-        assertThat(tools.resolve("run_agent", RESEARCHER, SESSION)).isEmpty();
+        assertThat(tools.forSession(RESEARCHER, SESSION).resolve("run_agent")).isEmpty();
     }
 
     @Test
     void a_task_for_an_agent_the_caller_does_not_name_is_refused_with_who_there_is() {
-        ToolResolver tools = ToolResolver.firstOf(() -> registry.all(ToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
 
-        ToolOutput refused = tools.resolve("run_agent", LEAD, SESSION).orElseThrow().execute(
-                new ToolCall("c1", "run_agent", Map.of("name", "lead", "message", "Lead yourself."),
-                        TurnId.of("t1"), SESSION.id()), SESSION);
+        ToolOutput refused = tools.forSession(LEAD, SESSION).resolve("run_agent").orElseThrow().execute(
+                new ToolCall("c1", "run_agent", Map.of("name", "lead", "message", "Lead yourself.")));
 
         assertThat(refused).isEqualTo(ToolOutput.failed(
                 "Error: there is no agent named lead you can call. Available to you: researcher"));
@@ -172,14 +173,13 @@ class CapabilitiesWithoutEngineTest {
         AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.NONE, List.of(), 10,
                 Map.of(SubAgentPlugin.SUB_AGENTS, List.of("researcher", "titles")));
         registry.contribute(AgentResolver.class, AgentResolver.of(List.of(titles)));
-        ToolResolver tools = ToolResolver.firstOf(() -> registry.all(ToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
 
-        assertThat(tools.resolve("list_agents", lead, SESSION).orElseThrow()
-                .execute(new ToolCall("c1", "list_agents", Map.of(), TurnId.of("t1"), SESSION.id()), SESSION))
+        assertThat(tools.forSession(lead, SESSION).resolve("list_agents").orElseThrow()
+                .execute(new ToolCall("c1", "list_agents", Map.of())))
                 .isEqualTo(ToolOutput.ok("- researcher: Looks things up."));
-        assertThat(tools.resolve("run_agent", lead, SESSION).orElseThrow().execute(
-                new ToolCall("c2", "run_agent", Map.of("name", "titles", "message", "Name this."),
-                        TurnId.of("t1"), SESSION.id()), SESSION))
+        assertThat(tools.forSession(lead, SESSION).resolve("run_agent").orElseThrow().execute(
+                new ToolCall("c2", "run_agent", Map.of("name", "titles", "message", "Name this."))))
                 .asString().contains("there is no agent named titles you can call");
     }
 
@@ -191,10 +191,10 @@ class CapabilitiesWithoutEngineTest {
                 ModelSettings.NONE, List.of(), 5, Map.of());
         registry.contribute(ai.mindconnect.agent.runtime.capabilities.subagent.ProjectAgentSource.class,
                 (caller, session) -> List.of(checker, researcher));
-        ToolResolver tools = ToolResolver.firstOf(() -> registry.all(ToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
 
-        assertThat(tools.resolve("list_agents", LEAD, SESSION).orElseThrow()
-                .execute(new ToolCall("c1", "list_agents", Map.of(), TurnId.of("t1"), SESSION.id()), SESSION))
+        assertThat(tools.forSession(LEAD, SESSION).resolve("list_agents").orElseThrow()
+                .execute(new ToolCall("c1", "list_agents", Map.of())))
                 .isEqualTo(ToolOutput.ok("- checker (this project): Checks this project.\n"
                         + "- researcher (this project): Knows this project."));
         assertThat(offered().stream().filter(tool -> tool.name().equals("run_agent")).findFirst().orElseThrow()
@@ -203,22 +203,24 @@ class CapabilitiesWithoutEngineTest {
 
     /** What the offer hook adds for the lead, whatever the lead itself binds. */
     private List<ToolDefinition> offered() {
-        ToolResolver tools = ToolResolver.firstOf(() -> registry.all(ToolResolver.class));
-        return registry.run(RuntimeHook.TOOL_OFFER, CONTEXT, context -> tools.tools(context.agent(), context.session()));
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        return registry.run(RuntimeHook.TOOL_OFFER, CONTEXT,
+                context -> tools.forSession(context.agent(), context.session()).tools());
     }
 
     private List<String> offeredNames() {
-        ToolResolver tools = ToolResolver.firstOf(() -> registry.all(ToolResolver.class));
-        return registry.run(RuntimeHook.TOOL_OFFER, CONTEXT, context -> tools.tools(context.agent(), context.session()).stream()
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        return registry.run(RuntimeHook.TOOL_OFFER, CONTEXT, context ->
+                        tools.forSession(context.agent(), context.session()).tools().stream()
                         .filter(tool -> context.agent().uses(tool.name()))
                         .toList())
                 .stream().map(ToolDefinition::name).toList();
     }
 
     private ToolOutput run(ToolInvocation invocation) {
-        ToolResolver tools = ToolResolver.firstOf(() -> registry.all(ToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
         return registry.run(RuntimeHook.TOOL_CALL, invocation, running ->
-                tools.resolve(running.call().toolName(), LEAD, SESSION).orElseThrow().execute(running.call(), SESSION));
+                tools.forSession(LEAD, SESSION).resolve(running.call().toolName()).orElseThrow().execute(running.call()));
     }
 
     private static SkillResolver skills(SkillDefinition... skills) {
@@ -244,7 +246,7 @@ class CapabilitiesWithoutEngineTest {
             }
 
             @Override
-            public ToolOutput execute(ToolCall call, Session session) {
+            public ToolOutput execute(ToolCall call) {
                 return ToolOutput.ok("ran " + name);
             }
         };

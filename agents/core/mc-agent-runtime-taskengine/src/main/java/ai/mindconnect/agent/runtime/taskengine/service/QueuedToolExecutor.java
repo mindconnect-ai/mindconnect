@@ -5,13 +5,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolCalls;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.runtime.api.domain.InterruptionAnswer;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
+import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
@@ -47,21 +49,24 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
         if (decisions.knows(call.callId()) || childOf(call.callId()).isPresent()) {
             return;     // started or decided before: a call is not started twice
         }
-        startTool(ctx, new ToolCall(call.callId(), call.name(), call.arguments(), turn.id(), session.id()),
+        startTool(ctx, turn.id(), session.id(), new ToolCall(call.callId(), call.name(), call.arguments()),
                 Optional.empty());
     }
 
     /**
      * Submits the tool call as a child task of the turn's task.
      *
+     * @param turnId    the turn that asked for the call, which may be a sub-agent's
+     * @param sessionId the session of that turn
      * @param answer what the user said to the call's tool approval, when
      *               the call is run again because of it
      */
-    static void startTool(TaskContext ctx, ToolCall call, Optional<InterruptionAnswer> answer) {
+    static void startTool(TaskContext ctx, TurnId turnId, SessionId sessionId, ToolCall call,
+                          Optional<InterruptionAnswer> answer) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.putAll(CallerBoundWorker.callerOf(ctx.task()));
-        payload.put(ToolCallWorker.TURN_ID, call.turnId().value());
-        payload.put(ToolCallWorker.SESSION_ID, call.sessionId().value());
+        payload.put(ToolCallWorker.TURN_ID, turnId.value());
+        payload.put(ToolCallWorker.SESSION_ID, sessionId.value());
         payload.put(ToolCallWorker.CALL_ID, call.callId());
         payload.put(ToolCallWorker.TOOL_NAME, call.toolName());
         payload.put(ToolCallWorker.ARGUMENTS, call.arguments());
@@ -89,8 +94,7 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
             // an answer from outside, not for a task.
             decisions.interrupt(
                     new ToolCall(callId, (String) child.payload().get(ToolCallWorker.TOOL_NAME),
-                            (Map<String, Object>) child.payload().get(ToolCallWorker.ARGUMENTS),
-                            turn.id(), session.id()),
+                            (Map<String, Object>) child.payload().get(ToolCallWorker.ARGUMENTS)),
                     (String) child.state().get(ToolCallWorker.INTERRUPT_KIND),
                     (Map<String, Object>) child.state().get(ToolCallWorker.INTERRUPT_DETAILS));
             return new ToolResult.Running();

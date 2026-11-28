@@ -4,12 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.AgentTask;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 
 /**
  * Hands several independent tasks to sub-agents at once. The engine runs
@@ -55,17 +54,17 @@ final class RunAgentsTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         if (!(call.arguments().get(TASKS) instanceof List<?> tasks) || tasks.isEmpty()) {
             return ToolOutput.failed("Error: " + NAME + " needs at least one task");
         }
         // Every task is checked before any session is opened for one: a batch runs whole or not at all.
         try {
-            List<TurnRequest> requests = new ArrayList<>();
+            List<AgentTask> agentTask = new ArrayList<>();
             for (Object task : tasks) {
-                requests.add(single.request(task instanceof Map<?, ?> named ? named : Map.of(), call, session));
+                agentTask.add(single.agentTask(task instanceof Map<?, ?> named ? named : Map.of()));
             }
-            return ToolOutput.delegate(requests);
+            return new ToolOutput.Delegated(agentTask);
         } catch (IllegalArgumentException e) {
             return ToolOutput.failed("Error: " + e.getMessage());
         }

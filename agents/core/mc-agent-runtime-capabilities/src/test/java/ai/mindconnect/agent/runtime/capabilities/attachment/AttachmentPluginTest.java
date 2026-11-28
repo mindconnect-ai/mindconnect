@@ -12,18 +12,19 @@ import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelRequest;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
 import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.runtime.api.hook.AgentContext;
 import ai.mindconnect.agent.runtime.api.hook.ModelCall;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
@@ -167,8 +168,8 @@ class AttachmentPluginTest {
     @Test
     void a_file_asked_for_again_follows_the_results_of_the_round_in_the_turn_underway() {
         history.add(TurnMessage.toolCalls(List.of(
-                new TurnMessage.ToolCall("c1", "view_attachment", Map.of("name", "owl.png")),
-                new TurnMessage.ToolCall("c2", "bash", Map.of()))).inTurn("t2"));
+                new ToolCall("c1", "view_attachment", Map.of("name", "owl.png")),
+                new ToolCall("c2", "bash", Map.of()))).inTurn("t2"));
         history.add(TurnMessage.toolResult("c1", "view_attachment", "Showing 'owl.png'", false).inTurn("t2"));
         history.add(TurnMessage.toolResult("c2", "bash", "done", false).inTurn("t2"));
 

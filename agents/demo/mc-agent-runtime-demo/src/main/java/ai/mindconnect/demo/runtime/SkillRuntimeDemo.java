@@ -4,11 +4,12 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillDefinition;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
 import ai.mindconnect.agent.runtime.capabilities.skill.SkillResolver;
@@ -56,7 +57,8 @@ public final class SkillRuntimeDemo {
         SkillResolver skills = SkillResolver.of(List.of(COMMIT_MESSAGE, RELEASE_NOTES));
 
         try (LlmRuntime llm = OpenAi.llmRuntime();
-             LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chat(), ToolResolver.of(List.of()), List.of(),
+             LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chat(),
+                     SessionToolResolver.of(ToolResolver.of(List.of())), List.of(),
                      List.of(new SkillPlugin(), contributing(skills)))) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
             TurnConsole.ask(runtime, session, args.length > 0 ? String.join(" ", args) : DEFAULT_TASK);

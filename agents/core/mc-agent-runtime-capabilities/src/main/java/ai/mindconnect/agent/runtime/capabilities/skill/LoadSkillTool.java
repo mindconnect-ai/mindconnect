@@ -5,11 +5,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolCall;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
 
 /** Gives the agent a skill's instructions when it asks for them, instead of carrying all of them in every call. */
 final class LoadSkillTool implements Tool {
@@ -23,9 +23,11 @@ final class LoadSkillTool implements Tool {
                     "required", List.of("name")));
 
     private final Supplier<List<SkillResolver>> resolvers;
+    private final Session session;
 
-    LoadSkillTool(Supplier<List<SkillResolver>> resolvers) {
+    LoadSkillTool(Supplier<List<SkillResolver>> resolvers, Session session) {
         this.resolvers = resolvers;
+        this.session = session;
     }
 
     @Override
@@ -34,7 +36,7 @@ final class LoadSkillTool implements Tool {
     }
 
     @Override
-    public ToolOutput execute(ToolCall call, Session session) {
+    public ToolOutput execute(ToolCall call) {
         String name = String.valueOf(call.arguments().get("name"));
         return resolvers.get().stream()
                 .map(resolver -> resolver.resolve(name, session))

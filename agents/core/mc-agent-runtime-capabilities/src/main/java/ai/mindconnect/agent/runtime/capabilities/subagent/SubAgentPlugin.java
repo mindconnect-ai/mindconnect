@@ -4,16 +4,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.ToolDefinition;
 import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
 import ai.mindconnect.agent.runtime.api.port.in.SessionService;
 import ai.mindconnect.agent.runtime.api.port.in.TurnService;
 import ai.mindconnect.agent.runtime.api.port.out.AgentResolver;
-import ai.mindconnect.agent.runtime.api.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.port.out.ToolResolver;
+import ai.mindconnect.agent.runtime.api.port.out.ChildSessionFactory;
+import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -110,40 +112,26 @@ public final class SubAgentPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         AgentResolver agents = AgentResolver.firstOf(() -> registry.all(AgentResolver.class));
-        SendToParentTool sendToParent = new SendToParentTool(registry.supplier(TurnService.class));
+        Supplier<List<ProjectAgentSource>> projects = () -> registry.all(ProjectAgentSource.class);
+        Supplier<TurnService> turns = registry.supplier(TurnService.class);
 
-        registry.contribute(ToolResolver.class, new ToolResolver() {
-            // Offered at the hook below, not here: only an agent that names sub-agents has these.
-            @Override
-            public List<ToolDefinition> tools(AgentDefinition agent, Session session) {
-                return List.of();
+        registry.contribute(SessionToolResolver.class, (caller, session) -> {
+            List<Tool> tools = new ArrayList<>(List.of(new SendToParentTool(turns, session)));
+            if (!subAgentsOf(caller).isEmpty()) {
+                Roster roster = new Roster(caller, agents, projects);
+                RunAgentTool single = new RunAgentTool(roster, session);
+                tools.addAll(List.of(single, new RunAgentsTool(single), new ListAgentsTool(roster, session)));
             }
-
-            @Override
-            public Optional<Tool> resolve(String toolName, AgentDefinition caller, Session session) {
-                if (SendToParentTool.NAME.equals(toolName)) {
-                    return Optional.of(sendToParent);
-                }
-                if (subAgentsOf(caller).isEmpty()) {
-                    return Optional.empty();
-                }
-                Roster roster = new Roster(caller, agents, () -> registry.all(ProjectAgentSource.class));
-                RunAgentTool single = new RunAgentTool(roster, registry.supplier(SessionService.class),
-                        inherited, maxDepth);
-                return switch (toolName) {
-                    case RunAgentTool.NAME -> Optional.of(single);
-                    case RunAgentsTool.NAME -> Optional.of(new RunAgentsTool(single));
-                    case ListAgentsTool.NAME -> Optional.of(new ListAgentsTool(roster));
-                    default -> Optional.empty();
-                };
-            }
+            return unlisted(tools);
         });
+        registry.provide(ChildSessionFactory.class, () -> new SubAgentSessionFactory(agents, projects,
+                registry.supplier(SessionService.class), inherited, maxDepth));
 
         registry.after(RuntimeHook.TOOL_OFFER, (context, tools) -> {
             List<ToolDefinition> offered = new ArrayList<>(tools);
             if (!subAgentsOf(context.agent()).isEmpty()) {
-                offered.add(RunAgentTool.definition(new Roster(context.agent(), agents,
-                        () -> registry.all(ProjectAgentSource.class)).names(context.session())));
+                offered.add(RunAgentTool.definition(new Roster(context.agent(), agents, projects)
+                        .names(context.session())));
                 offered.add(RunAgentsTool.DEFINITION);
                 offered.add(ListAgentsTool.DEFINITION);
             }
@@ -152,5 +140,25 @@ public final class SubAgentPlugin implements Plugin {
             }
             return offered;
         });
+    }
+
+    /**
+     * The tools by name, but none of them listed: they are offered at the
+     * {@code TOOL_OFFER} hook, where the names a caller may call are known
+     * for its session, and only to an agent that names sub-agents.
+     */
+    private static ToolResolver unlisted(List<Tool> tools) {
+        ToolResolver named = ToolResolver.of(tools);
+        return new ToolResolver() {
+            @Override
+            public List<ToolDefinition> tools() {
+                return List.of();
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                return named.resolve(name);
+            }
+        };
     }
 }
