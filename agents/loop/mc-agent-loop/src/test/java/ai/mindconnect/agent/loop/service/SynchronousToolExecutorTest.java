@@ -12,7 +12,6 @@ import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolResult;
@@ -134,7 +133,7 @@ class SynchronousToolExecutorTest {
                 "## 1. reviewer\nreviewed: review it\n\n## 2. nobody\nError: no agent nobody"));
     }
 
-    private static ToolCallFold.Call call(String callId, String name, Map<String, Object> arguments) {
-        return new ToolCallFold.Call(callId, name, arguments, ToolCallFold.State.RUNNABLE);
+    private static ToolCall call(String callId, String name, Map<String, Object> arguments) {
+        return new ToolCall(callId, name, arguments);
     }
 }

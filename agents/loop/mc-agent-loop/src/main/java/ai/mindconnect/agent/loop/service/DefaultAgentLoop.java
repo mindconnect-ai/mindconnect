@@ -14,7 +14,7 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolCallFold;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnProgress;
@@ -186,7 +186,7 @@ public final class DefaultAgentLoop implements AgentLoop {
             // The model is asked next: the one moment before a model call at
             // which a user message fits. With a call still open it would
             // split the call from its result.
-            if (ToolCallFold.of(ToolCallFold.episode(history)).allDone()) {
+            if (TurnHistory.allToolCallDone(TurnHistory.currentTurn(history))) {
                 appendSteering(turn, history);
             }
 
@@ -282,15 +282,11 @@ public final class DefaultAgentLoop implements AgentLoop {
         return costed;
     }
 
-    /** An error result for every call still open in the episode: the cap refused them. */
+    /** An error result for every call still open in the turn: the cap refused them. */
     private static List<TurnMessage> refusedResults(List<TurnMessage> history, int maxRounds) {
-        List<TurnMessage> results = new ArrayList<>();
-        for (ToolCallFold.Call call : ToolCallFold.of(ToolCallFold.episode(history)).open()) {
-            results.add(TurnMessage.toolResult(call.callId(), call.name(),
-                    "Error: not executed — this turn reached the agent's round cap of "
-                            + maxRounds + " tool-call rounds (Max Iterations).", true));
-        }
-        return results;
+        return TurnHistory.failedResultForOpenToolCall(TurnHistory.currentTurn(history),
+                "Error: not executed — this turn reached the agent's round cap of "
+                        + maxRounds + " tool-call rounds (Max Iterations).");
     }
 
     /** Appends what the user said meanwhile; whether there was anything. */

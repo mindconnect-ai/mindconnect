@@ -15,7 +15,7 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolCallFold;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -134,7 +134,7 @@ class AgentLoopTest {
             results.put(callId, new ToolResult.Running());
         }
 
-        @Override public void execute(String requestId, String sessionId, ToolCallFold.Call call) {
+        @Override public void execute(String requestId, String sessionId, ToolCall call) {
             executed.add(call.callId());
             results.putIfAbsent(call.callId(), new ToolResult.Running());
         }
@@ -332,7 +332,7 @@ class AgentLoopTest {
         assertThat(f.executor.executed).containsExactly("c1", "c2");
         assertThat(f.log.last().type()).isEqualTo(TurnMessage.Type.TOOL_RESULT);
         assertThat(f.log.last().text()).contains("round cap of 2");
-        assertThat(ToolCallFold.of(ToolCallFold.episode(f.log.load())).allDone()).isTrue();
+        assertThat(TurnHistory.allToolCallDone(TurnHistory.currentTurn(f.log.load()))).isTrue();
     }
 
     @Test
@@ -553,7 +553,7 @@ class AgentLoopTest {
         assertThat(f.start().waits()).isTrue();
 
         // user, answer, steering message, tool call — still one turn
-        assertThat(TurnProgress.of(ToolCallFold.episode(f.log.load())).modelRounds()).isEqualTo(2);
+        assertThat(TurnProgress.of(TurnHistory.currentTurn(f.log.load())).modelRounds()).isEqualTo(2);
         assertThat(f.resume().rounds()).isEqualTo(2);
     }
 

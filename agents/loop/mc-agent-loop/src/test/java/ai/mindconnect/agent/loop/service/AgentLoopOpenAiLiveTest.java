@@ -11,7 +11,7 @@ import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.loop.domain.ToolCallFold;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -79,17 +79,17 @@ class AgentLoopOpenAiLiveTest {
     private static final class ImmediateExecutor implements AgentRoundToolExecutor {
         private final Map<String, Function<Map<String, Object>, String>> tools;
         private final Map<String, ToolResult> results = new HashMap<>();
-        private final List<ToolCallFold.Call> executed = new ArrayList<>();
+        private final List<ToolCall> executed = new ArrayList<>();
         private Runnable whileExecuting = () -> { };
 
         ImmediateExecutor(Map<String, Function<Map<String, Object>, String>> tools) {
             this.tools = tools;
         }
 
-        @Override public void execute(String requestId, String sessionId, ToolCallFold.Call call) {
+        @Override public void execute(String requestId, String sessionId, ToolCall call) {
             executed.add(call);
             whileExecuting.run();
-            results.put(call.callId(), ToolResult.ok(tools.get(call.name()).apply(call.arguments())));
+            results.put(call.callId(), ToolResult.ok(tools.get(call.toolName()).apply(call.arguments())));
         }
 
         @Override public ToolResult result(String sessionId, String callId) {
@@ -158,7 +158,7 @@ class AgentLoopOpenAiLiveTest {
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         assertThat(outcome.text()).containsIgnoringCase("sunny");
         assertThat(executor.executed).hasSize(1);
-        assertThat(executor.executed.get(0).name()).isEqualTo("get_weather");
+        assertThat(executor.executed.get(0).toolName()).isEqualTo("get_weather");
         assertThat(String.valueOf(executor.executed.get(0).arguments().get("city"))).containsIgnoringCase("Lisbon");
         assertThat(log.types()).containsExactly(TurnMessage.Type.USER, TurnMessage.Type.TOOL_CALL,
                 TurnMessage.Type.TOOL_DISPATCHED, TurnMessage.Type.TOOL_RESULT, TurnMessage.Type.ASSISTANT);

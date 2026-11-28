@@ -1,0 +1,175 @@
+package ai.mindconnect.agent.loop.domain;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The calls read from the messages — runnable, running, done — and the turn
+ * rule that keeps ancient dangling calls dead.
+ */
+class TurnHistoryTest {
+
+    // ── message fixtures ────────────────────────────────────────────────────
+
+    private static TurnMessage user(String text, String turnId) {
+        return new TurnMessage(null, turnId, TurnMessage.Type.USER,
+                List.of(new ContentPart.Text(text)), List.of(), Map.of());
+    }
+
+    private static TurnMessage user(String text) {
+        return user(text, null);
+    }
+
+    private static TurnMessage toolCall(String callId, String name) {
+        return TurnMessage.toolCalls(List.of(new ToolCall(callId, name, Map.of("q", "x"))));
+    }
+
+    private static TurnMessage toolResult(String callId) {
+        return TurnMessage.toolResult(callId, "search", "ok", false);
+    }
+
+    private static List<String> runnable(List<TurnMessage> turn) {
+        return TurnHistory.runnableToolCall(turn).stream().map(ToolCall::callId).toList();
+    }
+
+    private static List<String> running(List<TurnMessage> turn) {
+        return TurnHistory.runningToolCall(turn).stream().map(ToolCall::callId).toList();
+    }
+
+    // ── the states ──────────────────────────────────────────────────────────
+
+    @Test
+    void no_calls_means_all_done() {
+        List<TurnMessage> turn = List.of(user("hi"), TurnMessage.assistant("hello"));
+
+        assertThat(TurnHistory.allToolCallDone(turn)).isTrue();
+        assertThat(runnable(turn)).isEmpty();
+        assertThat(running(turn)).isEmpty();
+    }
+
+    @Test
+    void an_unanswered_call_is_runnable_and_carries_its_name_and_arguments() {
+        List<TurnMessage> turn = List.of(user("hi"), toolCall("c1", "search"));
+
+        assertThat(runnable(turn)).containsExactly("c1");
+        ToolCall call = TurnHistory.runnableToolCall(turn).get(0);
+        assertThat(call.toolName()).isEqualTo("search");
+        assertThat(call.arguments()).containsEntry("q", "x");
+    }
+
+    @Test
+    void a_dispatched_call_is_running_not_runnable() {
+        // The marker is what keeps a resume from starting a non-idempotent tool twice.
+        List<TurnMessage> turn = List.of(user("hi"), toolCall("c1", "search"), TurnMessage.dispatched("c1"));
+
+        assertThat(running(turn)).containsExactly("c1");
+        assertThat(runnable(turn)).isEmpty();
+    }
+
+    @Test
+    void a_result_closes_the_call() {
+        List<TurnMessage> turn = List.of(
+                user("hi"), toolCall("c1", "search"), TurnMessage.dispatched("c1"), toolResult("c1"));
+
+        assertThat(runnable(turn)).isEmpty();
+        assertThat(running(turn)).isEmpty();
+        assertThat(TurnHistory.allToolCallDone(turn)).isTrue();
+    }
+
+    @Test
+    void several_calls_of_one_message_are_tracked_apart() {
+        TurnMessage twoCalls = TurnMessage.toolCalls(List.of(
+                new ToolCall("c1", "search", Map.of()),
+                new ToolCall("c2", "fetch", Map.of())));
+
+        List<TurnMessage> turn = List.of(user("hi"), twoCalls, toolResult("c1"));
+
+        assertThat(twoCalls.metadata()).containsEntry("callIds", List.of("c1", "c2"));
+        assertThat(runnable(turn)).containsExactly("c2");
+        assertThat(running(turn)).isEmpty();
+    }
+
+    @Test
+    void a_null_argument_value_survives_into_the_call() {
+        Map<String, Object> arguments = new HashMap<>();
+        arguments.put("limit", null);
+
+        List<TurnMessage> turn = List.of(user("hi"),
+                TurnMessage.toolCalls(List.of(new ToolCall("c1", "search", arguments))));
+
+        assertThat(TurnHistory.runnableToolCall(turn).get(0).arguments()).containsEntry("limit", null);
+    }
+
+    @Test
+    void every_open_call_gets_a_failed_result_in_the_order_it_was_requested() {
+        TurnMessage threeCalls = TurnMessage.toolCalls(List.of(
+                new ToolCall("c1", "search", Map.of()),
+                new ToolCall("c2", "fetch", Map.of()),
+                new ToolCall("c3", "read", Map.of())));
+        List<TurnMessage> turn = List.of(user("hi"), threeCalls, TurnMessage.dispatched("c1"), toolResult("c2"));
+
+        List<TurnMessage> closing = TurnHistory.failedResultForOpenToolCall(turn, "Error: cancelled");
+
+        assertThat(closing).extracting(m -> m.metadata().get("callId")).containsExactly("c1", "c3");
+        assertThat(TurnHistory.allToolCallDone(new java.util.ArrayList<TurnMessage>(turn) {{ addAll(closing); }}))
+                .isTrue();
+    }
+
+    // ── the turn rule ───────────────────────────────────────────────────────
+
+    @Test
+    void a_dangling_call_from_a_bygone_turn_stays_dead() {
+        // user A → call without result (crashed turn) → user B: the new user
+        // message closes the old chapter — the call must NOT resurface.
+        List<TurnMessage> history = List.of(user("A"), toolCall("old", "search"), user("B"));
+
+        List<TurnMessage> turn = TurnHistory.currentTurn(history);
+
+        assertThat(runnable(turn)).isEmpty();
+        assertThat(TurnHistory.allToolCallDone(turn)).isTrue();
+    }
+
+    @Test
+    void closed_history_before_the_turn_is_invisible_to_the_reading() {
+        List<TurnMessage> history = List.of(
+                user("A"), toolCall("done", "search"), TurnMessage.dispatched("done"), toolResult("done"),
+                TurnMessage.assistant("here you go"),
+                user("B"), toolCall("fresh", "search"));
+
+        List<TurnMessage> turn = TurnHistory.currentTurn(history);
+
+        assertThat(runnable(turn)).containsExactly("fresh");
+        assertThat(running(turn)).isEmpty();
+    }
+
+    @Test
+    void a_user_message_of_the_open_turn_does_not_start_a_new_turn() {
+        // The runtime inserts a user message within a turn (an attachment
+        // shown again): the call before it is still this turn's to run.
+        List<TurnMessage> history = List.of(
+                user("A", "turn-1"), toolCall("c1", "show"), user("attachment again", "turn-1"));
+
+        assertThat(runnable(TurnHistory.currentTurn(history))).containsExactly("c1");
+    }
+
+    @Test
+    void a_user_message_of_another_turn_starts_a_new_turn() {
+        List<TurnMessage> history = List.of(
+                user("A", "turn-1"), toolCall("old", "search"), user("B", "turn-2"));
+
+        assertThat(TurnHistory.currentTurn(history)).hasSize(1);
+        assertThat(runnable(TurnHistory.currentTurn(history))).isEmpty();
+    }
+
+    @Test
+    void a_history_without_a_user_message_is_one_turn() {
+        List<TurnMessage> history = List.of(toolCall("c1", "search"));
+
+        assertThat(TurnHistory.currentTurn(history)).isEqualTo(history);
+    }
+}

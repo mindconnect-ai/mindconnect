@@ -9,7 +9,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.runtime.api.domain.Session;
@@ -46,12 +45,11 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public void execute(String requestId, String sessionId, ToolCallFold.Call call) {
+    public void execute(String requestId, String sessionId, ToolCall call) {
         if (decisions.knows(call.callId()) || childOf(call.callId()).isPresent()) {
             return;     // started or decided before: a call is not started twice
         }
-        startTool(ctx, turn.id(), session.id(), new ToolCall(call.callId(), call.name(), call.arguments()),
-                Optional.empty());
+        startTool(ctx, turn.id(), session.id(), call, Optional.empty());
     }
 
     /**

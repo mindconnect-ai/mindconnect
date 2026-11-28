@@ -8,7 +8,7 @@ and the rule it violates.
 
 ## Open
 
-- [ ] **agents/runtime/mc-agent-runtime-core, mc-agent-memory-strategies** Jackson `ObjectMapper` is built and held as a static `MAPPER` in `MessageToLlmMessageMapper`, `ToolCallFold`, `TurnMessage`, `LlmChatProvider`, `ToolCallWorker`, `SummarizingWindowStrategy` and `ToolPairSanitizer`; `FeatureContext` exposes one. The core is meant to know no Jackson databind: a codec port in `-core` with the Jackson adapter in `mc-agent-runtime`, one injected mapper per runtime. The gateway modules are done: the file repositories take the host's mapper, the port parses nothing.
+- [ ] **agents/runtime/mc-agent-runtime-core, mc-agent-memory-strategies** Jackson `ObjectMapper` is built and held as a static `MAPPER` in `MessageToLlmMessageMapper`, `TurnMessage`, `LlmChatProvider`, `ToolCallWorker`, `SummarizingWindowStrategy` and `ToolPairSanitizer`; `FeatureContext` exposes one. The core is meant to know no Jackson databind: a codec port in `-core` with the Jackson adapter in `mc-agent-runtime`, one injected mapper per runtime. The gateway modules are done: the file repositories take the host's mapper, the port parses nothing.
   Found 2026-10-14 by the ArchUnit baseline (41 entries on 2026-10-15) and mc-sandbox refactorings.md. Size: one wave. Rule: D1, reuse.
 - [ ] **agents/runtime/mc-agent-runtime-core** `Persistence.Postgres` takes a `javax.sql.DataSource`; a core type names a JDBC type.
   Found 2026-10-14 by the ArchUnit baseline. Size: small. Rule: D1.
@@ -93,8 +93,6 @@ and the rule it violates.
 
 - [ ] **agents/platform/responses-api/mc-agent-protocol** `ai.mindconnect.agent.protocol.api.ToolDefinition` has the same three fields as the loop's `ToolDefinition`, the one other `ToolDefinition` under `agents/`. The protocol module has no dependency at all; using the loop's type would give it `mc-agent-loop-api`. Decide whether a wire type of the Responses API may stay its own.
   Found 2026-11-28 in feature/refactor-tools-api (phase 1, one `Tool` type) by the agent. Size: small. Rule: one type per concept.
-- [ ] **agents/loop/mc-agent-loop-api** `ToolCallFold.Call(callId, name, arguments, state)` repeats the fields of `ToolCall` with a state; it could hold a `ToolCall` and its state. `SynchronousToolExecutor` and `QueuedToolExecutor` build a `ToolCall` from it by hand.
-  Found 2026-11-28 in feature/refactor-tools-api (phase 1) by the agent. Size: small. Rule: one type per concept.
 - [ ] **agents/loop/mc-agent-loop-llm** `LlmChatModelGateway` (since E4 the one adapter, formerly also `LlmChatProvider`) maps between the loop's `ToolCall` and the LLM gateway's `ToolCall` and name one of the two fully qualified. A mapper of its own per direction, or a gateway type with another name, would read better.
   Found 2026-11-28 in feature/refactor-tools-api (phase 1) by the agent. Size: small. Rule: imports, never inline fully qualified names.
 
@@ -126,6 +124,8 @@ and the rule it violates.
 
 ## Closed
 
+- [x] **agents/loop/mc-agent-loop-api** The per-call record of the tool-call fold (`callId, name, arguments, state`) repeats the fields of `ToolCall` with a state; it could hold a `ToolCall` and its state. `SynchronousToolExecutor` and `QueuedToolExecutor` build a `ToolCall` from it by hand.
+  Found 2026-11-28 in feature/refactor-tools-api (phase 1) by the agent. Size: small. Rule: one type per concept. Closed 2026-11-28 in feature/refactor-tools-api (E6): the fold is gone; `TurnHistory` returns plain `ToolCall` lists, which the executors take as they are.
 - [x] **agents/loop/mc-agent-loop-tools, mc-agent-runtime-tools** Three adapters turn a tool of the tool SPI into a loop `Tool` (`AgentLoopPluginToolResolver.loopTool`, `AgentRuntimePluginToolResolver.runtimeTool`, the anonymous one in `RegistryToolResolver`), each about ten lines; they differ only in how a thrown error reads and whether the call runs inside a `ToolCallScope`. `AgentLoopPluginToolResolver` and `AgentRuntimePluginToolResolver` also share `load` and `close`.
   Found 2026-11-28 in feature/refactor-tools-api (phase 1) by the agent. Size: small. Rule: ten lines two modules need are extracted. Closed 2026-11-28 in feature/refactor-tools-api (E11 part C): a plugin tool is the loop's `Tool`, the three adapters are gone; the two `load` and `close` methods are still alike.
 - [x] **agents/tools/core/mc-agent-tool-api, mc-agent-tool** The sub-package `ai.mindconnect.agent.tool.workspace` (`WorkspaceFiles`, `WorkspaceProvider`, `CommandRunner`, `WorkspaceEntry`, `WorkspaceWalker`, `LocalWorkspaceFiles`) is neither `domain`, `port` nor `service`; phase 7 sorted only the flat root package. Its interfaces and records belong to `port.out`/`domain`, `LocalWorkspaceFiles` and `WorkspaceWalker` to `service`.

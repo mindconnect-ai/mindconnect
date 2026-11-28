@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import ai.mindconnect.agent.loop.domain.ToolCallFold;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Session;
@@ -90,8 +90,8 @@ public final class DefaultSessionService implements SessionService {
 
     /** The messages without a last turn that has a tool call open: no model accepts a history that ends there. */
     private static List<TurnMessage> wholeTurns(List<TurnMessage> messages) {
-        List<TurnMessage> lastTurn = ToolCallFold.episode(messages);
-        return ToolCallFold.of(lastTurn).allDone()
+        List<TurnMessage> lastTurn = TurnHistory.currentTurn(messages);
+        return TurnHistory.allToolCallDone(lastTurn)
                 ? messages
                 : messages.subList(0, messages.size() - lastTurn.size());
     }

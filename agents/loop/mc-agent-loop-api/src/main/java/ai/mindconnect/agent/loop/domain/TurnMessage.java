@@ -19,8 +19,8 @@ import java.util.stream.Collectors;
  * ({@link ToolCall}), a tool result's content is the plain output; which
  * JSON a store or a provider wants is the adapter's business.
  *
- * <p>The factories encode the metadata contract the {@link ToolCallFold} fold
- * pairs on: {@code callId} on {@link Type#TOOL_DISPATCHED} and
+ * <p>The factories encode the metadata contract {@link TurnHistory} pairs the
+ * calls of a turn on: {@code callId} on {@link Type#TOOL_DISPATCHED} and
  * {@link Type#TOOL_RESULT}, {@code callIds} on {@link Type#TOOL_CALL}. An
  * adapter that maps stored messages into this type must fill those keys.
  * The loop adds its own: {@code inputTokens} and {@code outputTokens} on the

@@ -4,7 +4,7 @@ import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ToolCallFold;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 
 /**
@@ -29,7 +29,7 @@ public interface AgentRoundToolExecutor {
      * crash — only idempotency here keeps a non-repeatable tool from running
      * twice.
      */
-    void execute(String requestId, String sessionId, ToolCallFold.Call call);
+    void execute(String requestId, String sessionId, ToolCall call);
 
     /** The state of a started execution. */
     ToolResult result(String sessionId, String callId);

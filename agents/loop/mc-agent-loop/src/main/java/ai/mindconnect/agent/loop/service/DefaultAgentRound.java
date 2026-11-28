@@ -10,7 +10,8 @@ import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
-import ai.mindconnect.agent.loop.domain.ToolCallFold;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -68,10 +69,10 @@ public final class DefaultAgentRound implements AgentRound {
     @Override
     public RoundOutcome execute(String requestId, String sessionId, List<TurnMessage> history,
                                 TurnEventListener events) {
-        ToolCallFold toolCalls = ToolCallFold.of(ToolCallFold.episode(history));
-        return toolCalls.allDone()
+        List<TurnMessage> turn = TurnHistory.currentTurn(history);
+        return TurnHistory.allToolCallDone(turn)
                 ? askModel(requestId, sessionId, history, events)
-                : advanceCalls(requestId, sessionId, toolCalls);
+                : advanceCalls(requestId, sessionId, turn);
     }
 
     @Override
@@ -109,34 +110,29 @@ public final class DefaultAgentRound implements AgentRound {
         return callsRequested ? RoundOutcome.Outcome.CALLS_REQUESTED : RoundOutcome.Outcome.ANSWERED;
     }
 
-    private RoundOutcome advanceCalls(String requestId, String sessionId, ToolCallFold toolCalls) {
+    private RoundOutcome advanceCalls(String requestId, String sessionId, List<TurnMessage> turn) {
         List<TurnMessage> added = new ArrayList<>();
         List<String> running = new ArrayList<>();
         boolean advanced = false;
 
-        for (ToolCallFold.Call call : toolCalls.open()) {
-            switch (call.state()) {
-                case RUNNABLE -> {
-                    // Marker BEFORE the dispatch reaches anyone — the caller
-                    // persists `added` in this order before the next round.
-                    // Approval is the TOOL TASK's business (the gate): a
-                    // gated call is dispatched like any other and simply
-                    // takes as long as the human takes.
-                    added.add(TurnMessage.dispatched(call.callId()));
-                    agentRoundToolExecutor.execute(requestId, sessionId, call);
-                    advanced = true;
-                }
-                case RUNNING -> {
-                    TurnMessage output = collect(sessionId, call);
-                    if (output == null) {
-                        running.add(call.callId());
-                    } else {
-                        added.add(output);
-                        advanced = true;
-                    }
-                }
-                case DONE -> { }
+        for (ToolCall call : TurnHistory.runningToolCall(turn)) {
+            TurnMessage output = collect(sessionId, call);
+            if (output == null) {
+                running.add(call.callId());
+            } else {
+                added.add(output);
+                advanced = true;
             }
+        }
+        for (ToolCall call : TurnHistory.runnableToolCall(turn)) {
+            // Marker BEFORE the dispatch reaches anyone — the caller
+            // persists `added` in this order before the next round.
+            // Approval is the TOOL TASK's business (the gate): a
+            // gated call is dispatched like any other and simply
+            // takes as long as the human takes.
+            added.add(TurnMessage.dispatched(call.callId()));
+            agentRoundToolExecutor.execute(requestId, sessionId, call);
+            advanced = true;
         }
         RoundOutcome.Outcome outcome = advanced
                 ? RoundOutcome.Outcome.TOOLS_ADVANCED
@@ -145,12 +141,12 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     /** Collect a result. {@code null} means: still running, the next round asks again. */
-    private TurnMessage collect(String sessionId, ToolCallFold.Call call) {
+    private TurnMessage collect(String sessionId, ToolCall call) {
         return switch (agentRoundToolExecutor.result(sessionId, call.callId())) {
             case ToolResult.Finished finished ->
-                    TurnMessage.toolResult(call.callId(), call.name(), finished.output(), finished.failed())
+                    TurnMessage.toolResult(call.callId(), call.toolName(), finished.output(), finished.failed())
                             .with("durationMs", finished.durationMs());
-            case ToolResult.Lost lost -> TurnMessage.toolResult(call.callId(), call.name(),
+            case ToolResult.Lost lost -> TurnMessage.toolResult(call.callId(), call.toolName(),
                     "Error: tool call was interrupted before completion: " + lost.reason(), true);
             case ToolResult.Running ignored -> null;
         };

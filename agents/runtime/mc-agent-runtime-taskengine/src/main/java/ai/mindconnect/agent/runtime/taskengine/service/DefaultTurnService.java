@@ -8,7 +8,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ToolCallFold;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.runtime.api.domain.Turn;
 import ai.mindconnect.agent.runtime.api.domain.TurnId;
@@ -165,10 +165,10 @@ public final class DefaultTurnService implements TurnService {
      * fail on it.
      */
     private void closeOpenCalls(Turn turn) {
-        List<TurnMessage> results = ToolCallFold.of(ToolCallFold.episode(sessionStore.messages(turn.sessionId())))
-                .open().stream()
-                .map(call -> TurnMessage.toolResult(call.callId(), call.name(),
-                        "Cancelled by user before the tool finished", true).inTurn(turn.id().value()))
+        List<TurnMessage> results = TurnHistory.failedResultForOpenToolCall(
+                        TurnHistory.currentTurn(sessionStore.messages(turn.sessionId())),
+                        "Cancelled by user before the tool finished").stream()
+                .map(result -> result.inTurn(turn.id().value()))
                 .toList();
         if (!results.isEmpty()) {
             sessionStore.append(turn.sessionId(), results);

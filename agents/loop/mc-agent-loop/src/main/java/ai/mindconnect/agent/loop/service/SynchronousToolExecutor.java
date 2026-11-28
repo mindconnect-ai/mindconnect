@@ -12,7 +12,6 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolCallFold;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
@@ -56,14 +55,13 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public void execute(String requestId, String sessionId, ToolCallFold.Call call) {
-        ToolCall toolCall = new ToolCall(call.callId(), call.name(), call.arguments());
-        if (asks(toolCall.toolName()) && !alwaysApproved.contains(toolCall.toolName())) {
-            waiting.put(call.callId(), new Interruption(requestId, sessionId, Interruption.TOOL_APPROVAL, toolCall,
-                    Map.of("tool", toolCall.toolName(), "arguments", toolCall.arguments())));
+    public void execute(String requestId, String sessionId, ToolCall call) {
+        if (asks(call.toolName()) && !alwaysApproved.contains(call.toolName())) {
+            waiting.put(call.callId(), new Interruption(requestId, sessionId, Interruption.TOOL_APPROVAL, call,
+                    Map.of("tool", call.toolName(), "arguments", call.arguments())));
             return;
         }
-        run(requestId, sessionId, toolCall);
+        run(requestId, sessionId, call);
     }
 
     @Override
