@@ -24,7 +24,7 @@ It’s **03:15 AM in Tokyo** and **01:15 PM in New York**.
 It’s **19:16 in Berlin**.
 ```
 
-`ask` throws an `IllegalStateException` for a turn that ends without an answer. The other demos take
+`ask` throws a `TurnNotCompletedException` for a turn that ends without an answer, as the loop's `ask` does. The other demos take
 `runtime.start(session, message, listener)` and `runtime.resume(turn, listener, answers)`, which return the
 `Turn` and show the turn as it runs; both have forms without a listener.
 

@@ -25,8 +25,10 @@ try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini"));   // key fr
 
 `runtime.ask(session, message)` says the message, waits for the turn and returns
 the answer. A turn that ends without one — it stops to ask, reaches the round
-cap, is cancelled, fails — is thrown as an `IllegalStateException` rather than
-returned as an empty answer. A program whose turns may ask takes
+cap or is cancelled — is thrown as a `TurnNotCompletedException` rather than
+returned as an empty answer, the same exception the loop's `ask` throws; its
+outcome says which and lists what the turn asks. A turn that failed is thrown
+as an `IllegalStateException` with its error. A program whose turns may ask takes
 `runtime.start(session, message)` and `runtime.resume(turn, answers…)`, which
 return the `Turn`; both take a `TurnEventListener` as well, for a program that
 shows the answer as it is written. `LlmModel.of(config)` (`mc-agent-loop-llm`)

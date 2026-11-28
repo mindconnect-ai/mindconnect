@@ -3,12 +3,17 @@ package ai.mindconnect.agent.sdk;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
@@ -88,18 +93,34 @@ public final class AgentRuntime implements AutoCloseable {
     /**
      * Says {@code message} in the session and returns the answer; a further message in the same
      * session continues the conversation. A turn that ends without an answer — it stops to ask,
-     * reaches the round cap, is cancelled or fails — is not passed off as an empty answer: it is
-     * thrown as an {@link IllegalStateException} that says why. A program whose turns may ask
-     * uses {@link #start(Session, String)} and {@link #resume(Turn, InterruptionAnswer...)}.
+     * reaches the round cap or is cancelled — is not passed off as an empty answer: it is thrown
+     * as the {@link TurnNotCompletedException} the loop's own {@code ask} throws, whose outcome
+     * says which and lists what the turn asks; a turn that failed is thrown as an
+     * {@link IllegalStateException} with its error. A program whose turns may ask uses
+     * {@link #start(Session, String)} and {@link #resume(Turn, InterruptionAnswer...)}.
      */
     public String ask(Session session, String message) {
         Turn turn = start(session, message);
+        if (turn.status() == TurnStatus.FAILED) {
+            throw new IllegalStateException("The turn failed: " + turn.error());
+        }
         if (turn.status() != TurnStatus.COMPLETED) {
-            throw new IllegalStateException("The turn ended without an answer: " + turn.status()
-                    + (turn.waitsForAnswer() ? ", it asks " + turn.interruption() : "")
-                    + (turn.error() == null ? "" : ", " + turn.error()));
+            throw new TurnNotCompletedException(outcomeOf(turn));
         }
         return turn.outcome().text();
+    }
+
+    /** A waiting turn's outcome names what it asks, also where the runtime has recorded none yet. */
+    private static TurnOutcome outcomeOf(Turn turn) {
+        if (!turn.waitsForAnswer()) {
+            return turn.outcome();
+        }
+        TurnOutcome recorded = turn.outcome();
+        return TurnOutcome.waiting(
+                turn.interruption().stream().map(Interruption::id).collect(Collectors.toUnmodifiableSet()),
+                turn.interruption(),
+                recorded == null ? Usage.ZERO : recorded.usage(),
+                recorded == null ? 0 : recorded.rounds());
     }
 
     /**

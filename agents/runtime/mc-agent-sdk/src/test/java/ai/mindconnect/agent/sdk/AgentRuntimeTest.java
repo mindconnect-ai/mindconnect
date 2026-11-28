@@ -18,6 +18,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -205,7 +206,11 @@ class AgentRuntimeTest {
 
             Session other = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
             assertThatThrownBy(() -> runtime.ask(other, "Weather again?"))
-                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("INTERRUPTED");
+                    .isInstanceOfSatisfying(TurnNotCompletedException.class, notCompleted -> {
+                        assertThat(notCompleted.outcome().waits()).isTrue();
+                        assertThat(notCompleted.outcome().interruption()).extracting(asked -> asked.call().toolName())
+                                .containsExactly("get_weather");
+                    });
         }
     }
 
