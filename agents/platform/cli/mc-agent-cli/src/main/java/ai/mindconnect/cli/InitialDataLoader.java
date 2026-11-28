@@ -5,6 +5,7 @@ import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.format.AgentJson;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -173,7 +174,7 @@ public class InitialDataLoader {
         com.fasterxml.jackson.databind.node.ObjectNode node = objectMapper.valueToTree(agent);
         node.remove("id");
         if (node.path("definition").path("metadata") instanceof com.fasterxml.jackson.databind.node.ObjectNode metadata) {
-            metadata.remove(ManagedAgent.AGENT_ID);
+            metadata.remove(AgentDefinition.AGENT_ID);
         }
         return node;
     }

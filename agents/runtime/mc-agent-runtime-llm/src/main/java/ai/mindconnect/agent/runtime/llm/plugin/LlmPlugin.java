@@ -8,8 +8,6 @@ import ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.env.EnvVarSource;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
@@ -33,7 +31,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The models of an installation: the stored LLM configurations, a gateway
  * per provider family behind one chat that routes by the configuration's
  * name, embeddings, transcription — and the runtime's model on top of them.
- * Every provider call is kept as a trace.
+ * Every provider call goes to the trace listener management installs, if any.
  *
  * <p>The gateways come from the given provider, such as
  * {@code LlmStandardProviders.create()}: which HTTP client they speak through
@@ -89,11 +87,10 @@ public final class LlmPlugin implements Plugin {
                     registry.get(LlmConfigRepository.class), transcription, registry.get(LlmConfigResolver.class)));
         });
 
-        registry.provide(LlmCallTraceListener.class, () -> new RepositoryLlmCallTraceListener(
-                registry.get(LlmCallTraceRepository.class), registry.supplier(TurnService.class)));
         // Resolved: an alias carries neither a context window nor what the model reads.
         registry.provide(ModelGateway.class, () -> new LlmChatModelGateway(registry.get(LlmChatService.class), null,
-                registry.get(LlmCallTraceListener.class),
+                // Management traces the calls where it is installed; nobody listens otherwise.
+                registry.find(LlmCallTraceListener.class).orElse(LlmCallTraceListener.NONE),
                 model -> registry.get(LlmConfigRepository.class).findResolvedByName(model),
                 registry.find(MediaReader.class).orElseGet(MediaReader::none)));
     }

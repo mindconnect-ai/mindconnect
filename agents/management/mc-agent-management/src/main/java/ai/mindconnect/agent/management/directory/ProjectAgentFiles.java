@@ -12,7 +12,6 @@ import ai.mindconnect.agent.loop.domain.FrontMatter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.runtime.capabilities.subagent.ProjectAgentSource;
@@ -71,8 +70,8 @@ final class ProjectAgentFiles implements ProjectAgentSource {
         ModelSettings callers = caller.modelSettings();
         Map<String, Object> metadata = new HashMap<>();
         // Whose tools these are: a binding is resolved, and ruled on, as the caller's.
-        if (caller.metadata().containsKey(ManagedAgent.AGENT_ID)) {
-            metadata.put(ManagedAgent.AGENT_ID, caller.metadata().get(ManagedAgent.AGENT_ID));
+        if (caller.metadata().containsKey(AgentDefinition.AGENT_ID)) {
+            metadata.put(AgentDefinition.AGENT_ID, caller.metadata().get(AgentDefinition.AGENT_ID));
         }
         // An agent limited to two others cannot reach a third by way of a file in the repository.
         metadata.put(AgentDefinition.SUB_AGENT, SubAgentPlugin.subAgentsOf(caller));

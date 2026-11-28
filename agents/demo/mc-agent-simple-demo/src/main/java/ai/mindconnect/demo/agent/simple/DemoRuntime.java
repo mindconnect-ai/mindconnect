@@ -38,6 +38,7 @@ import ai.mindconnect.agent.runtime.store.InMemorySessionRepositoryPlugin;
 import ai.mindconnect.agent.tools.todo.adapter.InMemoryTodoListRepositoryPlugin;
 import ai.mindconnect.agent.tools.usermemory.adapter.InMemoryUserMemoryRepositoryPlugin;
 import ai.mindconnect.agent.trace.adapter.InMemoryLlmCallTraceRepositoryPlugin;
+import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmStorePlugin;
 import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
 import ai.mindconnect.agent.runtime.llm.plugin.LlmPlugin;
@@ -94,6 +95,8 @@ final class DemoRuntime {
                 .plugin(new InMemoryUserMemoryRepositoryPlugin())
                 // The model of the runtime: the stored LLM configuration an agent names.
                 .plugin(new LlmPlugin(null, EnvVarResolver.system(), LlmStandardProviders.create()))
+                // Every model call of a turn into the trace repository the stores provide.
+                .plugin(new LlmCallTracePlugin())
                 .plugin(new ToolRegistryPlugin(toolSettings, null, type -> Optional.empty()))
                 .plugin(new ManagementPlugin())
                 // The todo and memory tools on the classpath work on these two.

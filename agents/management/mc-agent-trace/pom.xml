@@ -30,6 +30,17 @@
             <artifactId>mc-agent-management-api</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The listener the loop's model adapter reports its calls to, and the turns it traces them for. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-llm</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-runtime-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>

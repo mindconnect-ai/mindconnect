@@ -92,7 +92,7 @@ class AgentJsonTest {
                 .containsEntry(AgentToolBinding.MAX_RESULT_CHARS, 100)
                 .containsEntry(AgentToolBinding.OVERRIDES, Map.of("timeout", 5))
                 .containsEntry("needsApproval", true);
-        assertThat(definition.metadata()).containsEntry(ManagedAgent.AGENT_ID, "a1")
+        assertThat(definition.metadata()).containsEntry(AgentDefinition.AGENT_ID, "a1")
                 .containsEntry("subAgents", List.of("mouse"))
                 .containsEntry("responseReviewers", List.of("checker"))
                 .containsEntry("skills", List.of("hooting"))

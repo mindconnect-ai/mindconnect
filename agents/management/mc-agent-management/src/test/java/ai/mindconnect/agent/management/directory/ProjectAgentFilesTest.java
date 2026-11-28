@@ -9,7 +9,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -29,7 +28,7 @@ class ProjectAgentFilesTest {
     private static final AgentDefinition CALLER = new AgentDefinition("coder", "Codes.", "You code.",
             ModelSettings.ofModel("big"),
             List.of(BASH, ToolBinding.of("file_read"), ToolBinding.deferred("read_pdf")), 12,
-            Map.of(ManagedAgent.AGENT_ID, "a1", AgentDefinition.SUB_AGENT, List.of("explorer"),
+            Map.of(AgentDefinition.AGENT_ID, "a1", AgentDefinition.SUB_AGENT, List.of("explorer"),
                     "responseReviewers", List.of("checker")));
 
     @TempDir
@@ -58,7 +57,7 @@ class ProjectAgentFilesTest {
         assertThat(reader.modelSettings()).isEqualTo(CALLER.modelSettings());
         assertThat(reader.maxRounds()).isEqualTo(12);
         assertThat(reader.metadata()).isEqualTo(
-                Map.of(ManagedAgent.AGENT_ID, "a1", AgentDefinition.SUB_AGENT, List.of("explorer")));
+                Map.of(AgentDefinition.AGENT_ID, "a1", AgentDefinition.SUB_AGENT, List.of("explorer")));
     }
 
     @Test

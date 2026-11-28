@@ -9,7 +9,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -124,6 +123,6 @@ final class RegistryToolResolver implements SessionToolResolver {
     }
 
     private static AgentId agentId(AgentDefinition agent) {
-        return agent.metadata().get(ManagedAgent.AGENT_ID) instanceof String id ? AgentId.of(id) : null;
+        return agent.metadata().get(AgentDefinition.AGENT_ID) instanceof String id ? AgentId.of(id) : null;
     }
 }

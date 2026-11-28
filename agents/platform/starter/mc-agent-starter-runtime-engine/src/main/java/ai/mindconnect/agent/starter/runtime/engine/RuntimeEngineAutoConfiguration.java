@@ -84,6 +84,7 @@ import ai.mindconnect.agent.tools.todo.TodoPlugin;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryPlugin;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.filestore.FileStore;
@@ -201,6 +202,8 @@ public class RuntimeEngineAutoConfiguration {
                 .plugin(new LlmPlugin(blankToNull(env.getProperty("mindconnect.encryption.secret-key")),
                         (EnvVarResolver) hostBean(context, EnvVarResolver.class).orElse(null),
                         LlmStandardProviders.create()))
+                // Every model call of a turn into the trace repository the stores provide.
+                .plugin(new LlmCallTracePlugin())
                 .plugin(new ToolRegistryPlugin(toolSettings(env, dataDir, persistence),
                         blankToNull(env.getProperty("mindconnect.tools.disabled")), type -> hostBean(context, type)))
                 .plugin(new DirectoryPlugin(dataDir, blankToNull(env.getProperty("mindconnect.users.home")),

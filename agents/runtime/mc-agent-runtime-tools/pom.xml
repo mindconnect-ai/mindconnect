@@ -43,12 +43,6 @@
             <artifactId>mc-agent-runtime-capabilities</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- The id of a managed agent, which a tool call's scope carries. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-management-api</artifactId>
-            <version>${project.version}</version>
-        </dependency>
         <!-- load(...) gives the plugins the mapper factory they ask the environment for. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

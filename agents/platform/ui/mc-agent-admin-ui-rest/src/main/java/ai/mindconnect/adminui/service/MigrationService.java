@@ -13,6 +13,7 @@ import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -360,7 +361,7 @@ public class MigrationService {
     // ── agents as fields ────────────────────────────────────────────────────────
 
     /** Metadata of a stored definition that says nothing about how the agent works. */
-    private static final Set<String> NOT_COMPARED = Set.of(ManagedAgent.AGENT_ID, "earlier.definition");
+    private static final Set<String> NOT_COMPARED = Set.of(AgentDefinition.AGENT_ID, "earlier.definition");
 
     /**
      * An agent as the fields an admin compares and takes one by one: what the
@@ -389,7 +390,7 @@ public class MigrationService {
     private ManagedAgent withFields(ManagedAgent stored, ObjectNode fields) {
         ObjectNode definition = fields.deepCopy();
         ObjectNode metadata = objectMapper.createObjectNode();
-        metadata.put(ManagedAgent.AGENT_ID, stored.id().value());
+        metadata.put(AgentDefinition.AGENT_ID, stored.id().value());
         for (String field : List.of("group", "icon", "welcomeMessage", "status")) {
             definition.remove(field);
         }

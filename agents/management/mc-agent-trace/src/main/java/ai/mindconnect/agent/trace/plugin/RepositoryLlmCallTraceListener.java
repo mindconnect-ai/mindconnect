@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.runtime.llm.plugin;
+package ai.mindconnect.agent.trace.plugin;
 
 import java.util.function.Supplier;
 

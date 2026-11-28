@@ -50,7 +50,7 @@ final class EarlierAgentJson {
         }
         String id = text(agent, "id") == null ? UUID.randomUUID().toString() : text(agent, "id");
         Map<String, Object> metadata = new HashMap<>();
-        metadata.put(ManagedAgent.AGENT_ID, id);
+        metadata.put(AgentDefinition.AGENT_ID, id);
         metadata.put(AgentDefinition.SUB_AGENT, names(agent.get("callableAgents")));
         if (!agent.path(SubAgentPlugin.CALLABLE).asBoolean(true)) {
             metadata.put(SubAgentPlugin.CALLABLE, false);

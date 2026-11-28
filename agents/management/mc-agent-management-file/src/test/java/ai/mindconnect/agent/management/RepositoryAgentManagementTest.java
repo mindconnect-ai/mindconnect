@@ -133,7 +133,7 @@ class RepositoryAgentManagementTest {
     /** The definition as it is stored: with its agent's id in its metadata. */
     private static AgentDefinition identified(AgentDefinition definition, AgentId id) {
         Map<String, Object> metadata = new java.util.HashMap<>(definition.metadata());
-        metadata.put(ManagedAgent.AGENT_ID, id.value());
+        metadata.put(AgentDefinition.AGENT_ID, id.value());
         return new AgentDefinition(definition.name(), definition.description(), definition.instructions(),
                 definition.modelSettings(), definition.tools(), definition.maxRounds(), metadata);
     }

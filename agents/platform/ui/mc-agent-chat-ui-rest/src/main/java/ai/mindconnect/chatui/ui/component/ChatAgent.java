@@ -48,7 +48,7 @@ public final class ChatAgent {
     public static ManagedAgent effective(SessionManagement sessions, AgentManagement agents, ManagedSession chat) {
         AgentDefinition runs = sessions.agentOf(chat.id()).orElseThrow(() -> DomainException.notFound(
                 "AgentDefinition", chat.agentId().map(id -> id.value()).orElse(chat.id().value())));
-        String id = runs.metadata().get(ManagedAgent.AGENT_ID) instanceof String stored ? stored
+        String id = runs.metadata().get(AgentDefinition.AGENT_ID) instanceof String stored ? stored
                 : chat.agentId().map(named -> named.value()).orElse(null);
         Optional<ManagedAgent> origin = id == null ? Optional.empty()
                 : agents.find(AgentId.of(id));
@@ -69,7 +69,7 @@ public final class ChatAgent {
         }
         AgentDefinition definition = agent.definition();
         java.util.Map<String, Object> metadata = new java.util.HashMap<>(definition.metadata());
-        metadata.put(ManagedAgent.AGENT_ID, agent.id().value());
+        metadata.put(AgentDefinition.AGENT_ID, agent.id().value());
         return agent.withDefinition(new AgentDefinition(definition.name(), definition.description(),
                 definition.instructions(), definition.modelSettings(), definition.tools(), definition.maxRounds(),
                 metadata));

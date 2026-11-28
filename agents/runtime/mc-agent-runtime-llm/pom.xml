@@ -17,8 +17,8 @@
     <description>
         The models of an installation as a plugin: the LLM gateway behind the
         stored configurations, on the gateways of whichever provider it is
-        given, and every provider call kept as a trace. No HTTP client of its
-        own: that comes with the provider.
+        given; every provider call goes to the trace listener management
+        installs, if any. No HTTP client of its own: that comes with the provider.
     </description>
 
     <dependencies>
@@ -43,11 +43,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-runtime-adapters</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-trace</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

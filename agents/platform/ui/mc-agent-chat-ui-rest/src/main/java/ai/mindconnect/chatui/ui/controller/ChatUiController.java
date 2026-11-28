@@ -713,7 +713,7 @@ public class ChatUiController {
                         .toList(),
                 FALLBACK_MAX_ROUNDS,
                 // Its own id, as every agent has one: the tools read whose agent calls them.
-                Map.of(ManagedAgent.AGENT_ID, java.util.UUID.randomUUID().toString(),
+                Map.of(AgentDefinition.AGENT_ID, java.util.UUID.randomUUID().toString(),
                         AgentDefinition.SUB_AGENT, List.of()));
     }
 

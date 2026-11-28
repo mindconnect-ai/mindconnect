@@ -58,6 +58,13 @@ public record AgentDefinition(
      */
     public static final String SKILL = "skills";
 
+    /**
+     * The key in {@link #metadata} under which a stored agent carries its id, for
+     * the tools that keep something per agent. Here and not with management,
+     * which stores agents, because the runtime reads it and knows no management.
+     */
+    public static final String AGENT_ID = "id";
+
     /** The model rounds one turn may take where nobody says otherwise. */
     public static final int DEFAULT_MAX_ROUNDS = 20;
 
