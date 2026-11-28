@@ -61,8 +61,8 @@ ones it wants.
 |--------|---------|
 | `mc-agent-tools` | Filesystem, workspace and bash — no network, no heavy parsers |
 | `mc-agent-tools-code` | Code execution in disposable containers via docker or podman |
-| `mc-agent-tools-document` | PDF, Word and text parsing via Tika, PDFBox and POI |
-| `mc-agent-tools-web` | HTTP fetch, search and HTML-to-Markdown |
+| `mc-agent-tools-document` | PDF, Word and text parsing via Tika, PDFBox and POI; also the `DocumentTextReader` with which `web_read` reads documents from the web |
+| `mc-agent-tools-web` | HTTP fetch, search and HTML-to-Markdown; documents (PDF, Word) only with `mc-agent-tools-document` |
 | `mc-agent-tools-web-browser` | Headless Chromium via Playwright for sites the plain fetch cannot see |
 | `mc-agent-tools-workflow` | Persisted workflows as tools, one per workflow |
 | `mc-agent-tools-virtual-env` | Binds the file tools, bash and code execution to a virtual environment server over its REST API |

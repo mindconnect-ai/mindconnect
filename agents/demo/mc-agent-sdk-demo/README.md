@@ -136,7 +136,8 @@ mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=
 Compared with the runtime by hand, the SDK spares the capability and the `SessionAgentResolver`: the
 sub-agent is one more `agent(...)`. The grant is still metadata on the caller
 (`SubAgentPlugin.withSubAgents`), a key of the capability inside the runtime API's type. The web
-tools bring the document converter for `web_read` into this module (Tika, PDFBox, POI).
+tools read HTML themselves; a PDF found on the web is read only with `mc-agent-tools-document` on
+the classpath, which this module does not take.
 
 ## The whole toolbox
 

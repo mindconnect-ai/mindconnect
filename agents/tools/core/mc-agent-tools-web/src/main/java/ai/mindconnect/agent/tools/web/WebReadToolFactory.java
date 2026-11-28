@@ -3,11 +3,13 @@ package ai.mindconnect.agent.tools.web;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import okhttp3.OkHttpClient;
 
 import java.util.Optional;
+import java.util.ServiceLoader;
 
 public final class WebReadToolFactory implements ToolFactory {
 
@@ -24,11 +26,16 @@ public final class WebReadToolFactory implements ToolFactory {
 
     @Override public String group() { return "web"; }
 
+    /** Reads what is neither HTML nor text; empty where no module that reads documents is installed. */
+    private Optional<DocumentTextReader> documents = Optional.empty();
+
+    /** The host's document reader, else the one registered on the classpath (with mc-agent-tools-document). */
     @Override public void bind(ToolEnvironment env) {
-        // Nothing to wire — the HTTP client is self-contained.
+        documents = env.get(DocumentTextReader.class)
+                .or(() -> ServiceLoader.load(DocumentTextReader.class).findFirst());
     }
 
     @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
-        return new WebReadTool(httpClient);
+        return new WebReadTool(httpClient, documents);
     }
 }

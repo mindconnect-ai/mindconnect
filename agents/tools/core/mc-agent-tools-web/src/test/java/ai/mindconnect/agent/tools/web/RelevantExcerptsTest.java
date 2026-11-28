@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.tools.document;
+package ai.mindconnect.agent.tools.web;
 
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +25,7 @@ class RelevantExcerptsTest {
         assertThat(page.length()).isGreaterThan(20_000);
 
         // What the old behaviour would have handed the model.
-        assertThat(DocumentParser.truncate(page)).doesNotContain("CHF 249.00");
+        assertThat(WebPageText.truncate(page)).doesNotContain("CHF 249.00");
 
         assertThat(RelevantExcerpts.select(page, "price of the widget")).contains("CHF 249.00");
     }
@@ -73,7 +73,7 @@ class RelevantExcerptsTest {
         assertThat(RelevantExcerpts.select(page, "anything")).isEqualTo(page);
 
         String big = pageWithAnswerAtTheEnd();
-        assertThat(RelevantExcerpts.select(big, "  ")).isEqualTo(DocumentParser.truncate(big, RelevantExcerpts.DEFAULT_BUDGET_CHARS));
+        assertThat(RelevantExcerpts.select(big, "  ")).isEqualTo(WebPageText.truncate(big, RelevantExcerpts.DEFAULT_BUDGET_CHARS));
     }
 
     @Test

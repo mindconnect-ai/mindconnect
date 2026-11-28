@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.tools.document;
+package ai.mindconnect.agent.tools.web;
 
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;

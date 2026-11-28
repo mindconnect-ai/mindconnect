@@ -16,6 +16,7 @@ port.out  ToolFactory · MultiToolProvider · ConnectedTool · ToolRegistry
           ToolRepository · ToolAdvisor · ToolEnvironment · UserToolRoster
           Connections · ConnectionTester · TimeZones
           WorkspaceFiles · WorkspaceProvider · WorkspaceWalker · CommandRunner
+          DocumentTextReader
 ```
 
 `WorkspaceFiles` is where the file tools read and write, `CommandRunner` where

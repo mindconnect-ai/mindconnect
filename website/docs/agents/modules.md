@@ -44,7 +44,7 @@ carry the implementations.
 | `mc-agent-tools` | Lightweight built-ins: filesystem, workspace, bash. |
 | `mc-agent-tools-code` | `code_execute` — snippets in disposable docker/podman containers. |
 | `mc-agent-tools-document` | PDF/Word/text tools via Tika + PDFBox + POI. |
-| `mc-agent-tools-web` | HTTP fetch, web search, HTML-to-Markdown. |
+| `mc-agent-tools-web` | HTTP fetch, web search, HTML-to-Markdown; a PDF or Word page is read through a `DocumentTextReader` where `mc-agent-tools-document` is present. |
 | `mc-agent-tools-web-browser` | Headless-Chromium fetching (Playwright) for JS-rendered sites — separate module because of the ~150 MB Chromium download. |
 | `mc-agent-tools-workflow` | Persisted workflows as agent tools — one tool per workflow, parameters from its input schema. |
 

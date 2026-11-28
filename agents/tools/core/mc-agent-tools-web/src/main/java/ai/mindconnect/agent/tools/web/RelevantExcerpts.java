@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.tools.document;
+package ai.mindconnect.agent.tools.web;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -90,18 +90,18 @@ public final class RelevantExcerpts {
         if (markdown.length() <= budgetChars) return markdown;
 
         List<String> terms = queryTerms(query);
-        if (terms.isEmpty()) return DocumentParser.truncate(markdown, budgetChars);
+        if (terms.isEmpty()) return WebPageText.truncate(markdown, budgetChars);
 
         List<Chunk> chunks = chunk(markdown);
-        if (chunks.size() <= 1) return DocumentParser.truncate(markdown, budgetChars);
+        if (chunks.size() <= 1) return WebPageText.truncate(markdown, budgetChars);
 
         double[] scores = score(chunks, terms);
         List<Chunk> picked = pick(chunks, scores, budgetChars);
-        if (picked.isEmpty()) return DocumentParser.truncate(markdown, budgetChars);
+        if (picked.isEmpty()) return WebPageText.truncate(markdown, budgetChars);
 
         // The budget is a ceiling, not a target: the caller sized it against a
         // context window, and a result that overruns it defeats the whole point.
-        return DocumentParser.truncate(render(picked, chunks.size()), budgetChars);
+        return WebPageText.truncate(render(picked, chunks.size()), budgetChars);
     }
 
     public static String select(String markdown, String query) {

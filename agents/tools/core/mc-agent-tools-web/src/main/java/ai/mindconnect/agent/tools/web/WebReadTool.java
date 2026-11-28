@@ -4,24 +4,35 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tools.document.DocumentParser;
+import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Map;
+import java.util.Optional;
 
+/**
+ * Reads one URL as text. HTML and other text it reads itself; a document — a PDF, a Word file —
+ * it hands to the {@link DocumentTextReader} it was given, and says what is missing when there
+ * is none.
+ */
 public class WebReadTool implements Tool {
 
     private static final Logger log = LoggerFactory.getLogger(WebReadTool.class);
     private static final int TIMEOUT_MS = 15_000;
 
     private final OkHttpClient httpClient;
+    private final Optional<DocumentTextReader> documents;
 
-    public WebReadTool(OkHttpClient httpClient) {
+    /** @param documents reads documents that are neither HTML nor text; empty where no module does */
+    public WebReadTool(OkHttpClient httpClient, Optional<DocumentTextReader> documents) {
         this.httpClient = httpClient;
+        this.documents = documents;
     }
 
     @Override
@@ -98,14 +109,14 @@ public class WebReadTool implements Tool {
                     // HTML path: let OkHttp decode bytes → String using the
                     // charset declared in Content-Type, then hand it to Jsoup
                     // (which wants a String for relative-link resolution).
-                    String html = response.body().string();
-                    return DocumentParser.parseString(url, contentType, html, null, createLinkList, query);
+                    return WebPageText.ofHtml(url, response.body().string(), createLinkList, query);
                 }
-                // Binary or non-HTML text (PDF, DOCX, plain text, …): pass the
-                // raw byte stream straight to Tika via parseUrl so the document
-                // is actually extracted rather than mojibake-decoded as text.
-                return DocumentParser.parseUrl(url, contentType,
-                        response.body().byteStream(), null, createLinkList, query);
+                if (contentType != null && contentType.startsWith("text/")) {
+                    return WebPageText.ofText(url, response.body().string(), query);
+                }
+                // A document (PDF, DOCX, …): the raw byte stream goes to the reader, so the
+                // document is actually extracted rather than mojibake-decoded as text.
+                return document(url, contentType, response.body().byteStream(), query);
             }
         } catch (Exception e) {
             log.warn("WebReadTool failed for {}: {}", url, e.getMessage());
@@ -113,6 +124,27 @@ public class WebReadTool implements Tool {
                     + "\nThe fetch itself failed — the URL was not read. Retrying the identical "
                     + "request will fail the same way. Use a different source.";
         }
+    }
+
+    private String document(String url, String contentType, InputStream body, String query) throws IOException {
+        if (documents.isEmpty()) {
+            return "Error: " + url + " is " + kindOf(contentType) + "; reading it needs mc-agent-tools-document, "
+                    + "which this installation does not have. Use a source that is an HTML page.";
+        }
+        Optional<String> text = documents.get().read(url, contentType, body);
+        return text.map(read -> WebPageText.ofText(url, read, query))
+                .orElse("Error: " + url + " is " + kindOf(contentType) + ", which cannot be read as text. "
+                        + "Use a different source.");
+    }
+
+    /** "a PDF document", "a Word document" — or the content type as it came. */
+    private static String kindOf(String contentType) {
+        String type = contentType == null || contentType.isBlank() ? "" : contentType.toLowerCase();
+        if (type.contains("pdf")) return "a PDF document";
+        if (type.contains("word") || type.contains("msword")) return "a Word document";
+        if (type.contains("spreadsheet") || type.contains("excel")) return "a spreadsheet";
+        if (type.contains("presentation") || type.contains("powerpoint")) return "a presentation";
+        return type.isEmpty() ? "a document of unknown type" : "a document of type " + type;
     }
 
     /**

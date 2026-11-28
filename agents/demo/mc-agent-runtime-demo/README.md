@@ -106,9 +106,9 @@ mvn -f agents/demo/mc-agent-runtime-demo/pom.xml compile exec:java -Dexec.mainCl
 
 ## What it pulls in
 
-Ten dependencies in `pom.xml` and a logger; 126 jars at run time, 26 of them mindconnect modules.
-Without the web tools it would be about 40: `mc-agent-tools-web` brings the document converter
-(Tika, PDFBox, POI) for `web_read`. The SDK demo takes 41, the capabilities all installed.
+Ten dependencies in `pom.xml` and a logger; 42 jars at run time, 28 of them mindconnect modules.
+`web_read` reads HTML itself; documents (PDF, Word) only with `mc-agent-tools-document` on the
+classpath, which this demo does not take. The SDK demo takes 45, the capabilities all installed.
 
 ## What is in the way
 

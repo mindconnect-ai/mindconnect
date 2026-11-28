@@ -35,15 +35,14 @@
             <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
         <!--
-            Reused for HtmlToMarkdown + HtmlLinkExtractor so the browser
-            tool emits the same Markdown shape as the HTTP web_read tool
-            (inline [text](url) links in the body, plus the link block at
-            the end). Pulls Jsoup transitively; Tika is not loaded at
-            runtime because we only call the HTML helpers.
+            Reused for HtmlToMarkdown, HtmlLinkExtractor and RelevantExcerpts so the
+            browser tool emits the same Markdown shape as the HTTP web_read tool
+            (inline [text](url) links in the body, plus the link block at the end).
+            Pulls Jsoup transitively.
         -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools-document</artifactId>
+            <artifactId>mc-agent-tools-web</artifactId>
         </dependency>
         <dependency>
             <groupId>com.microsoft.playwright</groupId>
