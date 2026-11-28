@@ -1,9 +1,12 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
 import java.io.IOException;
@@ -50,25 +53,15 @@ public class FileReadTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "file_read";
-    }
-
-    @Override
-    public String description() {
-        return "Reads a text file and returns its lines numbered, `cat -n` style. Reads up to " + DEFAULT_LIMIT
+    public ToolDefinition definition() {
+        return new ToolDefinition("file_read", "Reads a text file and returns its lines numbered, `cat -n` style. Reads up to " + DEFAULT_LIMIT
                 + " lines (at most " + MAX_CHARS + " characters) per call; for a longer file pass `offset` "
                 + "(the first line to read, 1-based) and `limit`, and the result says where to continue. "
                 + "Paths are relative to the working directory " + baseDir + " or absolute into one of the "
                 + "session's directories. Binary files — PDF, Word, images — are refused: use "
                 + "document_file_read or the document tools for those. A file the user attached to this "
                 + "chat is on disk when the system prompt names its path; without a path it has none — use "
-                + "vector_search for it.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+                + "vector_search for it.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -85,10 +78,14 @@ public class FileReadTool implements Tool {
                         )
                 ),
                 "required", new String[]{"path"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String raw = ToolPaths.firstString(arguments, ToolPaths.PATH_ALIASES);
         if (raw == null) {

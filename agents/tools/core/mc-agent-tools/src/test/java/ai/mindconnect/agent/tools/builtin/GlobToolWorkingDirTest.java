@@ -32,8 +32,8 @@ class GlobToolWorkingDirTest {
         String noPath = glob.execute(Map.of("pattern", "*.md"));
         assertThat(noPath).contains("README.md").doesNotContain("Error");
 
-        assertThat(glob.description()).contains("defaults to the working directory itself");
-        assertThat((String[]) glob.parametersSchema().get("required")).containsExactly("pattern");
+        assertThat(glob.definition().description()).contains("defaults to the working directory itself");
+        assertThat((String[]) glob.definition().parametersSchema().get("required")).containsExactly("pattern");
     }
 
     @Test
@@ -42,6 +42,6 @@ class GlobToolWorkingDirTest {
 
         assertThat(glob.execute(Map.of("pattern", "*.md", "path", "."))).startsWith("Error: path is required");
         assertThat(glob.execute(Map.of("pattern", "*.md"))).startsWith("Error: path is required");
-        assertThat((String[]) glob.parametersSchema().get("required")).containsExactly("pattern", "path");
+        assertThat((String[]) glob.definition().parametersSchema().get("required")).containsExactly("pattern", "path");
     }
 }

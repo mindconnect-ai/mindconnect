@@ -5,7 +5,7 @@ import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.util.Optional;
@@ -45,7 +45,7 @@ public class MailboxConnectionProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
+    public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller) {
         return Optional.empty();
     }
 }

@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.CommandRunner;
 
 import java.time.Duration;
@@ -19,21 +22,15 @@ public class RemoteProcessKillTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "process_kill";
+    public ToolDefinition definition() {
+        return new ProcessKillTool(null).definition();
     }
 
     @Override
-    public String description() {
-        return new ProcessKillTool(null).description();
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
     }
 
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return new ProcessKillTool(null).parametersSchema();
-    }
-
-    @Override
     public String execute(Map<String, Object> arguments) {
         Object raw = arguments.get("pid");
         String script;

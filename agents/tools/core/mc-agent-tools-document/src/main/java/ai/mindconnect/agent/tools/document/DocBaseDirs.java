@@ -21,18 +21,12 @@ final class DocBaseDirs {
      * directory as the base — else the tool's override, the default, the
      * home — and the session's additional directories beside it.
      */
-    static ai.mindconnect.agent.tool.domain.FileRoots roots(ai.mindconnect.agent.tool.domain.ToolCallScope scope,
-                                                    AgentTool tool, String defaultBaseDir) {
+    static ai.mindconnect.agent.tool.domain.FileRoots roots(
+            java.util.Optional<ai.mindconnect.agent.tool.domain.ToolCallScope> caller,
+            AgentTool tool, String defaultBaseDir) {
         String fallback = resolve(tool, defaultBaseDir);
-        return scope == null
-                ? ai.mindconnect.agent.tool.domain.FileRoots.of(java.nio.file.Path.of(fallback))
-                : scope.fileRoots(fallback);
-    }
-
-    /** The session's working directory first, then the tool's override, the default, the home. */
-    static String resolve(ai.mindconnect.agent.tool.domain.ToolCallScope scope, AgentTool tool, String defaultBaseDir) {
-        if (scope != null && scope.hasWorkingDir()) return scope.workingDir();
-        return resolve(tool, defaultBaseDir);
+        return caller.map(scope -> scope.fileRoots(fallback))
+                .orElse(ai.mindconnect.agent.tool.domain.FileRoots.of(java.nio.file.Path.of(fallback)));
     }
 
     static String resolve(AgentTool tool, String defaultBaseDir) {
@@ -53,9 +47,11 @@ final class DocBaseDirs {
         }
 
         /** The provider's workspace when one is bound, the session's roots here otherwise. */
-        protected WorkspaceFiles files(AgentTool agentTool, ai.mindconnect.agent.tool.domain.ToolCallScope scope) {
-            ai.mindconnect.agent.tool.domain.FileRoots roots = roots(scope, agentTool, defaultBaseDir);
-            return workspaces.map(p -> p.files(scope, agentTool, roots)).orElseGet(() -> new LocalWorkspaceFiles(roots));
+        protected WorkspaceFiles files(AgentTool agentTool,
+                                       java.util.Optional<ai.mindconnect.agent.tool.domain.ToolCallScope> caller) {
+            ai.mindconnect.agent.tool.domain.FileRoots roots = roots(caller, agentTool, defaultBaseDir);
+            return caller.flatMap(scope -> workspaces.map(p -> p.files(scope, agentTool, roots)))
+                    .orElseGet(() -> new LocalWorkspaceFiles(roots));
         }
 
         @Override public java.util.Map<String, Object> overridesSchema() {

@@ -22,18 +22,18 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 class AgentRuntimePluginToolResolverTest {
 
-    private final AtomicReference<ToolCallScope> resolvedFor = new AtomicReference<>();
+    private final AtomicReference<Optional<ToolCallScope>> resolvedFor = new AtomicReference<>();
 
     /** Knows "echo" and "broken", and remembers the scope it resolved for. */
     private final ToolRegistry plugins = new ToolRegistry() {
         @Override
-        public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
+        public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
             resolvedFor.set(scope);
             return switch (agentTool.name()) {
                 case "echo" -> Optional.of(tool("echo", arguments -> "echo: " + arguments.get("text")));
@@ -71,9 +71,9 @@ class AgentRuntimePluginToolResolverTest {
     void aToolIsResolvedForTheSessionsUserAndTheWorkingDirectory() {
         resolver.forSession(agent(List.of()), session()).resolve("echo");
 
-        assertThat(resolvedFor.get().userId()).isEqualTo(UserId.of("u1"));
-        assertThat(resolvedFor.get().sessionId()).isEqualTo(SessionId.of("s1"));
-        assertThat(resolvedFor.get().workingDir()).isEqualTo("/work");
+        assertThat(resolvedFor.get().orElseThrow().userId()).isEqualTo(UserId.of("u1"));
+        assertThat(resolvedFor.get().orElseThrow().sessionId()).isEqualTo(SessionId.of("s1"));
+        assertThat(resolvedFor.get().orElseThrow().workingDir()).isEqualTo("/work");
     }
 
     @Test
@@ -118,17 +118,23 @@ class AgentRuntimePluginToolResolverTest {
 
     private static Tool tool(String name, java.util.function.Function<Map<String, Object>, String> answer) {
         return new Tool() {
-            @Override public String name() { return name; }
-            @Override public String description() { return "The " + name + " tool."; }
-            @Override public Map<String, Object> parametersSchema() { return Map.of("type", "object"); }
-            @Override public String execute(Map<String, Object> arguments) { return answer.apply(arguments); }
+
+            @Override public ToolDefinition definition() {
+                return new ToolDefinition(name, "The " + name + " tool.", Map.of("type", "object"));
+            }
+
+            @Override public ToolOutput execute(ToolCall call) {
+                return ToolOutput.ok(execute(call.arguments()));
+            }
+
+            public String execute(Map<String, Object> arguments) { return answer.apply(arguments); }
         };
     }
 
     /** A registry that knows no tool and says when it is closed. */
     private record ClosableRegistry(Runnable onClose) implements ToolRegistry, AutoCloseable {
         @Override
-        public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
+        public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
 

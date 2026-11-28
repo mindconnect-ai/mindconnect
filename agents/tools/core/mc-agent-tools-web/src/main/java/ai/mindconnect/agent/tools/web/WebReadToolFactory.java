@@ -1,11 +1,13 @@
 package ai.mindconnect.agent.tools.web;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import okhttp3.OkHttpClient;
+
+import java.util.Optional;
 
 public final class WebReadToolFactory implements ToolFactory {
 
@@ -26,7 +28,7 @@ public final class WebReadToolFactory implements ToolFactory {
         // Nothing to wire — the HTTP client is self-contained.
     }
 
-    @Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
+    @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
         return new WebReadTool(httpClient);
     }
 }

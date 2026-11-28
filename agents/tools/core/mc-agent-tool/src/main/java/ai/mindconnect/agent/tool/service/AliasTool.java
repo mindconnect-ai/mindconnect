@@ -1,9 +1,10 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
-
-import java.util.Map;
 
 /**
  * Lets an agent expose a registry tool under its own name. The override
@@ -53,27 +54,14 @@ public final class AliasTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return name;
+    public ToolDefinition definition() {
+        ToolDefinition underlying = delegate.definition();
+        return new ToolDefinition(name, underlying.description(), underlying.parametersSchema());
     }
 
+    /** The underlying tool reads the call under its own name. */
     @Override
-    public String description() {
-        return delegate.description();
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return delegate.parametersSchema();
-    }
-
-    @Override
-    public String execute(Map<String, Object> arguments) {
-        return delegate.execute(arguments);
-    }
-
-    @Override
-    public boolean streamsResultToUser() {
-        return delegate.streamsResultToUser();
+    public ToolOutput execute(ToolCall call) {
+        return delegate.execute(new ToolCall(call.callId(), delegate.definition().name(), call.arguments()));
     }
 }

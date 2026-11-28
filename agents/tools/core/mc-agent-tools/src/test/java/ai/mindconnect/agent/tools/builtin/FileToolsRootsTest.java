@@ -73,7 +73,7 @@ class FileToolsRootsTest {
     @Test
     void bashNamesTheAdditionalDirectories() throws Exception {
         BashTool bash = new BashTool(roots());
-        assertThat(bash.description())
+        assertThat(bash.definition().description())
                 .contains("working directory " + tmp.resolve("project"))
                 .contains("may also use these directories: " + tmp.resolve("lib"));
     }

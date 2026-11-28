@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
 import java.io.IOException;
@@ -33,18 +36,8 @@ public class FileWriteTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "file_write";
-    }
-
-    @Override
-    public String description() {
-        return "Writes content to a file at the given path (relative to the base directory). Creates parent directories if needed.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+    public ToolDefinition definition() {
+        return new ToolDefinition("file_write", "Writes content to a file at the given path (relative to the base directory). Creates parent directories if needed.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -57,10 +50,14 @@ public class FileWriteTool implements Tool {
                         )
                 ),
                 "required", new String[]{"path", "content"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String raw = ToolPaths.firstString(arguments, ToolPaths.PATH_ALIASES);
         if (raw == null) {

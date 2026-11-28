@@ -1,8 +1,10 @@
 package ai.mindconnect.office.tools;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.Connections;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.calendar.CalendarAccounts;
@@ -134,7 +136,7 @@ class CalendarToolsTest {
             }
         };
         return new CalendarToolProvider().bind(new CalendarAccounts(connections, List.of(calendar)))
-                .create(name, null, ToolCallScope.detached(ME)).orElseThrow();
+                .create(name, null, Optional.of(ToolCallScope.detached(ME))).orElseThrow();
     }
 
     private static Map<String, Object> call(Object reminders) {
@@ -149,7 +151,7 @@ class CalendarToolsTest {
         MemoryCalendar caldav = new MemoryCalendar("caldav", ReminderSupport.ANY);
 
         for (String name : List.of("calendar_create", "calendar_update")) {
-            Map<String, Object> properties = (Map<String, Object>) tool(caldav, name).parametersSchema().get("properties");
+            Map<String, Object> properties = (Map<String, Object>) tool(caldav, name).definition().parametersSchema().get("properties");
             Map<String, Object> reminders = (Map<String, Object>) properties.get("reminders");
             assertThat(reminders.get("type")).isEqualTo("array");
             assertThat((Map<String, Object>) reminders.get("items")).containsEntry("type", "integer")
@@ -157,20 +159,20 @@ class CalendarToolsTest {
             assertThat((String) reminders.get("description"))
                     .contains("remind me 10 minutes before").contains("1 hour before").contains("[]");
         }
-        Map<String, Object> create = (Map<String, Object>) tool(caldav, "calendar_create").parametersSchema().get("properties");
-        Map<String, Object> update = (Map<String, Object>) tool(caldav, "calendar_update").parametersSchema().get("properties");
+        Map<String, Object> create = (Map<String, Object>) tool(caldav, "calendar_create").definition().parametersSchema().get("properties");
+        Map<String, Object> update = (Map<String, Object>) tool(caldav, "calendar_update").definition().parametersSchema().get("properties");
         assertThat((String) ((Map<String, Object>) create.get("reminders")).get("description"))
                 .contains("no reminder at all").contains("calendar's default");
         assertThat((String) ((Map<String, Object>) update.get("reminders")).get("description"))
                 .contains("removes every reminder").contains("stay as they are");
-        assertThat(tool(caldav, "calendar_read").description()).contains("reminders");
+        assertThat(tool(caldav, "calendar_read").definition().description()).contains("reminders");
     }
 
     @Test
     void a_calendar_that_keeps_them_all_gets_them_all() {
         MemoryCalendar caldav = new MemoryCalendar("caldav", ReminderSupport.ANY);
 
-        String result = tool(caldav, "calendar_create").execute(call(List.of(60, 10)));
+        String result = answer(tool(caldav, "calendar_create"), call(List.of(60, 10)));
 
         assertThat(result).startsWith("Created \"Zahnarzt\" in caldav.work (id e1).")
                 .endsWith("Reminders: 10 minutes and 1 hour before.");
@@ -181,9 +183,9 @@ class CalendarToolsTest {
     void no_reminders_is_not_the_same_as_leaving_them_out() {
         MemoryCalendar caldav = new MemoryCalendar("caldav", ReminderSupport.ANY);
 
-        String none = tool(caldav, "calendar_create").execute(call(List.of()));
+        String none = answer(tool(caldav, "calendar_create"), call(List.of()));
         assertThat(caldav.last().reminders()).isEmpty();
-        String untouched = tool(caldav, "calendar_create").execute(call(null));
+        String untouched = answer(tool(caldav, "calendar_create"), call(null));
         assertThat(caldav.last().reminders()).isNull();
 
         assertThat(none).endsWith("No reminders.");
@@ -195,16 +197,16 @@ class CalendarToolsTest {
         MemoryCalendar caldav = new MemoryCalendar("caldav", ReminderSupport.ANY);
         Tool create = tool(caldav, "calendar_create");
 
-        create.execute(call("10, 60"));
+        answer(create, call("10, 60"));
         assertThat(caldav.last().reminders()).containsExactly(10, 60);
-        create.execute(call("[15]"));
+        answer(create, call("[15]"));
         assertThat(caldav.last().reminders()).containsExactly(15);
-        create.execute(call(List.of(30.0, "45")));
+        answer(create, call(List.of(30.0, "45")));
         assertThat(caldav.last().reminders()).containsExactly(30, 45);
 
-        assertThat(create.execute(call(List.of("1h")))).startsWith("Error: \"reminders\" are whole minutes");
-        assertThat(create.execute(call(List.of(-10)))).startsWith("Error: \"reminders\" are whole minutes");
-        assertThat(create.execute(call(List.of(7.5)))).startsWith("Error: \"reminders\" are whole minutes");
+        assertThat(answer(create, call(List.of("1h")))).startsWith("Error: \"reminders\" are whole minutes");
+        assertThat(answer(create, call(List.of(-10)))).startsWith("Error: \"reminders\" are whole minutes");
+        assertThat(answer(create, call(List.of(7.5)))).startsWith("Error: \"reminders\" are whole minutes");
         assertThat(caldav.written).hasSize(3);
     }
 
@@ -212,15 +214,15 @@ class CalendarToolsTest {
     void outlook_keeps_the_one_closest_to_the_start_and_the_result_names_the_rest() {
         MemoryCalendar outlook = new MemoryCalendar("microsoft", ReminderSupport.onlyOne(Integer.MAX_VALUE));
 
-        String two = tool(outlook, "calendar_create").execute(call(List.of(60, 10)));
+        String two = answer(tool(outlook, "calendar_create"), call(List.of(60, 10)));
         assertThat(outlook.last().reminders()).containsExactly(10);
         assertThat(two).contains("Reminders: 10 minutes before.")
                 .contains("Outlook keeps only one reminder per entry, so the one 1 hour before was dropped.");
 
-        String three = tool(outlook, "calendar_create").execute(call(List.of(1440, 60, 10)));
+        String three = answer(tool(outlook, "calendar_create"), call(List.of(1440, 60, 10)));
         assertThat(three).contains("so the ones 1 hour and 1 day before were dropped.");
 
-        String one = tool(outlook, "calendar_create").execute(call(List.of(15)));
+        String one = answer(tool(outlook, "calendar_create"), call(List.of(15)));
         assertThat(one).endsWith("Reminders: 15 minutes before.").doesNotContain("dropped");
     }
 
@@ -228,8 +230,8 @@ class CalendarToolsTest {
     void more_than_a_calendar_allows_is_refused_before_anything_is_written() {
         MemoryCalendar google = new MemoryCalendar("google", ReminderSupport.upTo(5, 40_320));
 
-        String many = tool(google, "calendar_create").execute(call(List.of(1, 2, 3, 4, 5, 6)));
-        String far = tool(google, "calendar_create").execute(call(List.of(50_000)));
+        String many = answer(tool(google, "calendar_create"), call(List.of(1, 2, 3, 4, 5, 6)));
+        String far = answer(tool(google, "calendar_create"), call(List.of(50_000)));
 
         assertThat(many).startsWith("Error: Nothing was changed. google.work: ")
                 .contains("at most 5 reminders per entry, not 6");
@@ -241,7 +243,7 @@ class CalendarToolsTest {
     void a_calendar_that_takes_no_reminders_still_gets_the_entry_and_the_result_says_the_reminder_is_missing() {
         MemoryCalendar none = new MemoryCalendar("google", ReminderSupport.NONE);
 
-        String result = tool(none, "calendar_create").execute(call(List.of(60)));
+        String result = answer(tool(none, "calendar_create"), call(List.of(60)));
 
         assertThat(none.last().reminders()).isNull();
         assertThat(result).startsWith("Created \"Zahnarzt\"")
@@ -251,34 +253,34 @@ class CalendarToolsTest {
     @Test
     void update_replaces_reminders_only_when_it_names_them_and_read_shows_them() {
         MemoryCalendar caldav = new MemoryCalendar("caldav", ReminderSupport.ANY);
-        tool(caldav, "calendar_create").execute(call(List.of(10)));
+        answer(tool(caldav, "calendar_create"), call(List.of(10)));
         Tool update = tool(caldav, "calendar_update");
         Tool read = tool(caldav, "calendar_read");
 
-        String renamed = update.execute(Map.of("calendar", "main", "id", "e1", "title", "Zahnarzt Dr. Weber"));
+        String renamed = answer(update, Map.of("calendar", "main", "id", "e1", "title", "Zahnarzt Dr. Weber"));
         assertThat(caldav.last().reminders()).as("left alone").isNull();
         assertThat(renamed).isEqualTo("Changed \"Zahnarzt Dr. Weber\".");
-        assertThat(read.execute(Map.of("calendar", "main", "id", "e1")))
+        assertThat(answer(read, Map.of("calendar", "main", "id", "e1")))
                 .contains("reminders: 10 minutes before ([10] minutes)");
 
-        String hour = update.execute(Map.of("calendar", "main", "id", "e1", "reminders", List.of(60)));
+        String hour = answer(update, Map.of("calendar", "main", "id", "e1", "reminders", List.of(60)));
         assertThat(hour).isEqualTo("Changed \"Zahnarzt Dr. Weber\". Reminders: 1 hour before.");
         assertThat(caldav.last().reminders()).containsExactly(60);
 
-        update.execute(Map.of("calendar", "main", "id", "e1", "reminders", List.of()));
+        answer(update, Map.of("calendar", "main", "id", "e1", "reminders", List.of()));
         assertThat(caldav.last().reminders()).isEmpty();
-        assertThat(read.execute(Map.of("calendar", "main", "id", "e1"))).contains("reminders: none");
+        assertThat(answer(read, Map.of("calendar", "main", "id", "e1"))).contains("reminders: none");
     }
 
     @Test
     void a_listing_shows_reminders_where_the_calendar_says_them() {
         MemoryCalendar caldav = new MemoryCalendar("caldav", ReminderSupport.ANY);
-        tool(caldav, "calendar_create").execute(call(List.of(5, 1440)));
+        answer(tool(caldav, "calendar_create"), call(List.of(5, 1440)));
         caldav.events.put("e9", new CalendarEvent("e9", "main", "Lunch",
                 EventTime.at(Instant.parse("2026-09-25T10:00:00Z"), Instant.parse("2026-09-25T11:00:00Z")),
                 null, null, null, null, false));
 
-        String listing = tool(caldav, "calendar_events").execute(Map.of("from", "2026-09-25", "to", "2026-09-26"));
+        String listing = answer(tool(caldav, "calendar_events"), Map.of("from", "2026-09-25", "to", "2026-09-26"));
 
         assertThat(listing).contains("reminders: 5 minutes and 1 day before ([5, 1440] minutes)")
                 .containsOnlyOnce("reminders:");
@@ -292,5 +294,10 @@ class CalendarToolsTest {
         assertThat(CalendarTools.reminders(Map.of("reminders", "[]"))).isEmpty();
         assertThatThrownBy(() -> CalendarTools.reminders(Map.of("reminders", "soon")))
                 .hasMessageContaining("[10, 60]");
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

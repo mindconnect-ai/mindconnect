@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.tool.port.out;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -37,7 +38,7 @@ import java.util.Set;
  *   <li>{@link #isAvailable()} decides whether the provider participates at all
  *       (e.g. credentials missing → the whole bundle disappears).</li>
  *   <li>For each agent-configured tool the runtime calls
- *       {@link #create(String, AgentTool, ToolCallScope)} to build a fresh
+ *       {@link #create(String, AgentTool, Optional)} to build a fresh
  *       {@link Tool} instance.</li>
  * </ol>
  */
@@ -122,7 +123,8 @@ public interface MultiToolProvider {
     /**
      * Build a tool for the given name. Returns {@link Optional#empty()} if
      * the name is not served by this provider; the registry then continues
-     * with the next provider.
+     * with the next provider. {@code caller} is empty where nobody calls in
+     * particular; see {@link ToolFactory#create(AgentTool, Optional)}.
      */
-    Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope);
+    Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller);
 }

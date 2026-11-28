@@ -1,7 +1,10 @@
 package ai.mindconnect.adminui.service;
 
+import ai.mindconnect.agent.loop.domain.AgentTask;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.SessionId;
@@ -13,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
 import java.util.Map;
 
 /**
@@ -60,7 +64,8 @@ public class ToolTestService {
         }
 
         SessionId session = SessionId.random();
-        var resolved = toolRegistry.resolve(agentTool, new ToolCallScope(UserId.of(TEST_USER_ID), session, null));
+        var resolved = toolRegistry.resolve(agentTool,
+                Optional.of(new ToolCallScope(UserId.of(TEST_USER_ID), session, null)));
         if (resolved.isEmpty()) {
             return Result.error("Tool '" + agentTool.name()
                     + "' could not be resolved (missing factory or unavailable)?",
@@ -69,7 +74,7 @@ public class ToolTestService {
 
         Tool tool = resolved.get();
         try {
-            String text = tool.execute(args);
+            String text = text(tool.execute(new ToolCall("test", agentTool.name(), args)));
             long durMs = System.currentTimeMillis() - t0;
             log.info("Tool test '{}' OK in {} ms ({} chars output)",
                     agentTool.name(), durMs, text == null ? 0 : text.length());
@@ -87,11 +92,22 @@ public class ToolTestService {
         }
     }
 
+    /** What the tool gave back, as the test panel shows it: a question or a hand-over is named, not run. */
+    private static String text(ToolOutput output) {
+        return switch (output) {
+            case ToolOutput.Completed completed -> completed.text();
+            case ToolOutput.Interrupted interrupted ->
+                    "The tool stops to ask (" + interrupted.kind() + "): " + interrupted.details();
+            case ToolOutput.Delegated delegated -> "The tool hands the call to "
+                    + delegated.agentTask().stream().map(AgentTask::agentName).toList();
+        };
+    }
+
     /**
      * Empty / whitespace-only input becomes the empty argument map (some
      * tools have no required args). Anything else must parse as a JSON
      * object — bare arrays / scalars are rejected to match the
-     * {@code Tool.execute(Map)} contract.
+     * arguments of a tool call.
      */
     private Map<String, Object> parseArgs(String json) throws Exception {
         if (json == null || json.isBlank()) return Map.of();

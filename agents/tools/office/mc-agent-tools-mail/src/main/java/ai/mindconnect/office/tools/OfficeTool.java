@@ -1,6 +1,9 @@
 package ai.mindconnect.office.tools;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,21 +57,15 @@ public final class OfficeTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return name;
+    public ToolDefinition definition() {
+        return new ToolDefinition(name, description, schema);
     }
 
     @Override
-    public String description() {
-        return description;
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
     }
 
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return schema;
-    }
-
-    @Override
     public String execute(Map<String, Object> arguments) {
         try {
             return work.apply(arguments == null ? Map.of() : arguments);

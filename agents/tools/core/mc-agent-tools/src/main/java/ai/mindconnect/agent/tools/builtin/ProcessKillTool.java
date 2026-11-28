@@ -1,7 +1,10 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.util.List;
 import java.util.Map;
@@ -23,30 +26,24 @@ public class ProcessKillTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "process_kill";
-    }
-
-    @Override
-    public String description() {
-        return "Ends a process that bash started with background=true, with everything it spawned — "
+    public ToolDefinition definition() {
+        return new ToolDefinition("process_kill", "Ends a process that bash started with background=true, with everything it spawned — "
                 + "a dev server, a watcher. `pid` is the process to end, as bash or process_list reported "
-                + "it. To see what is running, call process_list instead.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+                + "it. To see what is running, call process_list instead.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "pid", Map.of("type", "integer",
                                 "description", "The pid of the background process to end, as bash or process_list reported it.")
                 ),
                 "required", new String[]{}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         Object raw = arguments.get("pid");
         List<BackgroundProcesses.Entry> running = BackgroundProcesses.list(sessionId);

@@ -1,7 +1,10 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,18 +57,14 @@ public final class PinnedParamsTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return delegate.name();
+    public ToolDefinition definition() {
+        ToolDefinition underlying = delegate.definition();
+        return new ToolDefinition(underlying.name(), underlying.description(),
+                parametersSchema(underlying.parametersSchema()));
     }
 
-    @Override
-    public String description() {
-        return delegate.description();
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        Map<String, Object> schema = new LinkedHashMap<>(delegate.parametersSchema());
+    private Map<String, Object> parametersSchema(Map<String, Object> underlying) {
+        Map<String, Object> schema = new LinkedHashMap<>(underlying);
         if (schema.get("properties") instanceof Map<?, ?> properties) {
             Map<String, Object> visible = new LinkedHashMap<>();
             properties.forEach((k, v) -> {
@@ -85,14 +84,9 @@ public final class PinnedParamsTool implements Tool {
     }
 
     @Override
-    public String execute(Map<String, Object> arguments) {
-        Map<String, Object> merged = new LinkedHashMap<>(arguments == null ? Map.of() : arguments);
+    public ToolOutput execute(ToolCall call) {
+        Map<String, Object> merged = new LinkedHashMap<>(call.arguments());
         merged.putAll(pinned);
-        return delegate.execute(merged);
-    }
-
-    @Override
-    public boolean streamsResultToUser() {
-        return delegate.streamsResultToUser();
+        return delegate.execute(new ToolCall(call.callId(), call.toolName(), merged));
     }
 }

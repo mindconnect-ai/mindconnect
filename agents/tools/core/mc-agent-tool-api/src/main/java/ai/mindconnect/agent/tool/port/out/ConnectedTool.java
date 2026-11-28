@@ -1,7 +1,8 @@
 package ai.mindconnect.agent.tool.port.out;
 
-import java.util.Map;
-
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.BoundConnections;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 
@@ -23,8 +24,8 @@ import ai.mindconnect.agent.tool.domain.ConnectionSpec;
  */
 public interface ConnectedTool extends Tool {
 
-    /** The tool's work, on the accounts this call was pointed at. */
-    String execute(Map<String, Object> arguments, BoundConnections connections);
+    /** The tool's work, on the accounts this call was pointed at; the call no longer names them. */
+    ToolOutput execute(ToolCall call, BoundConnections connections);
 
     /**
      * Never called by the registry: a {@code ConnectedTool} is always wrapped,
@@ -32,7 +33,7 @@ public interface ConnectedTool extends Tool {
      * that built the tool itself and skipped the wrapping.
      */
     @Override
-    default String execute(Map<String, Object> arguments) {
-        throw new IllegalStateException(name() + " needs a connection; it was resolved without one");
+    default ToolOutput execute(ToolCall call) {
+        throw new IllegalStateException(definition().name() + " needs a connection; it was resolved without one");
     }
 }

@@ -6,9 +6,7 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
-import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
@@ -22,11 +20,11 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.UserToolRoster;
 
 /**
- * The tools of the earlier tool SPI as tools of this runtime: every tool
- * module the application has works without being touched. The registry
+ * The tools of the tool registry as tools of this runtime. The registry
  * resolves a tool for one agent's entry — its fixed parameters, its own
  * description — and for the user and session of the call, so that is what
- * it is asked with, built from the agent's tool entry and the session.
+ * it is asked with, built from the agent's tool entry and the session; the
+ * tool it makes knows its caller from then on.
  *
  * <p>In a session a user chats in, the tools that user keeps in their own
  * account are laid over the agent's: the ones they added are there, the ones
@@ -54,11 +52,11 @@ final class RegistryToolResolver implements SessionToolResolver {
         return new ToolResolver() {
             @Override
             public List<ToolDefinition> toolDefinition() {
-                ToolCallScope scope = scope(agent, session);
+                Optional<ToolCallScope> caller = Optional.of(scope(agent, session));
                 return bound(agent, session).stream()
-                        .map(tool -> registered.get().resolve(tool, scope))
+                        .map(tool -> registered.get().resolve(tool, caller))
                         .flatMap(Optional::stream)
-                        .map(RegistryToolResolver::definition)
+                        .map(Tool::definition)
                         .toList();
             }
 
@@ -75,12 +73,12 @@ final class RegistryToolResolver implements SessionToolResolver {
      * offer otherwise holds only what the agent names.
      */
     List<ToolDefinition> added(AgentDefinition agent, Session session) {
-        ToolCallScope scope = scope(agent, session);
+        Optional<ToolCallScope> caller = Optional.of(scope(agent, session));
         return bound(agent, session).stream()
                 .filter(tool -> !agent.uses(tool.name()))
-                .map(tool -> registered.get().resolve(tool, scope))
+                .map(tool -> registered.get().resolve(tool, caller))
                 .flatMap(Optional::stream)
-                .map(RegistryToolResolver::definition)
+                .map(Tool::definition)
                 .toList();
     }
 
@@ -104,29 +102,9 @@ final class RegistryToolResolver implements SessionToolResolver {
     }
 
     private Optional<Tool> resolve(String toolName, AgentDefinition agent, Session session) {
-        ToolCallScope scope = scope(agent, session);
+        Optional<ToolCallScope> caller = Optional.of(scope(agent, session));
         return bound(agent, session).stream().filter(tool -> tool.name().equals(toolName)).findFirst()
-                .flatMap(bound -> registered.get().resolve(bound, scope))
-                .map(tool -> new Tool() {
-                    @Override
-                    public ToolDefinition definition() {
-                        return RegistryToolResolver.definition(tool);
-                    }
-
-                    @Override
-                    public ToolOutput execute(ToolCall call) {
-                        try {
-                            // The earlier tools ask the thread who is calling.
-                            return ToolOutput.ok(scope.runWith(() -> tool.execute(call.arguments())));
-                        } catch (RuntimeException e) {
-                            return ToolOutput.failed("Error: " + e.getMessage());
-                        }
-                    }
-                });
-    }
-
-    private static ToolDefinition definition(ai.mindconnect.agent.tool.port.out.Tool tool) {
-        return new ToolDefinition(tool.name(), tool.description(), tool.parametersSchema());
+                .flatMap(bound -> registered.get().resolve(bound, caller));
     }
 
     static AgentTool agentTool(ToolBinding binding) {

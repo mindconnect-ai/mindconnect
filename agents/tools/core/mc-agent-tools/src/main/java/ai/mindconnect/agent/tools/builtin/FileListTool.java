@@ -1,9 +1,12 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
 import java.io.IOException;
@@ -36,19 +39,9 @@ public class FileListTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "file_list";
-    }
-
-    @Override
-    public String description() {
-        return "Lists files and directories under a given path (relative to the base directory). " +
-                "Use '.' or empty string for the base directory itself.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+    public ToolDefinition definition() {
+        return new ToolDefinition("file_list", "Lists files and directories under a given path (relative to the base directory). " +
+                "Use '.' or empty string for the base directory itself.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -57,10 +50,14 @@ public class FileListTool implements Tool {
                         )
                 ),
                 "required", new String[0]
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String raw = ToolPaths.firstString(arguments, ToolPaths.PATH_ALIASES);
         if (raw == null) raw = ".";

@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -10,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.service.AliasTool;
 import ai.mindconnect.agent.tool.service.PinnedParamsTool;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
@@ -26,10 +29,7 @@ class PinnedParamsToolTest {
     private static final class RecordingTool implements Tool {
         Map<String, Object> executedWith;
 
-        @Override public String name() { return "code_execute"; }
-        @Override public String description() { return "runs code"; }
-
-        @Override public Map<String, Object> parametersSchema() {
+        private Map<String, Object> parametersSchema() {
             Map<String, Object> schema = new LinkedHashMap<>();
             schema.put("type", "object");
             schema.put("properties", Map.of(
@@ -39,7 +39,15 @@ class PinnedParamsToolTest {
             return schema;
         }
 
-        @Override public String execute(Map<String, Object> arguments) {
+        @Override public ToolDefinition definition() {
+            return new ToolDefinition("code_execute", "runs code", parametersSchema());
+        }
+
+        @Override public ToolOutput execute(ToolCall call) {
+            return ToolOutput.ok(execute(call.arguments()));
+        }
+
+        public String execute(Map<String, Object> arguments) {
             this.executedWith = arguments;
             return "ok";
         }
@@ -55,7 +63,7 @@ class PinnedParamsToolTest {
         Tool tool = PinnedParamsTool.wrap(
                 toolWithOverrides(Map.of("params", Map.of("language", "python"))), delegate);
 
-        Map<String, Object> schema = tool.parametersSchema();
+        Map<String, Object> schema = tool.definition().parametersSchema();
         @SuppressWarnings("unchecked")
         Map<String, Object> properties = (Map<String, Object>) schema.get("properties");
         @SuppressWarnings("unchecked")
@@ -64,7 +72,7 @@ class PinnedParamsToolTest {
         assertThat(required).containsExactly("code");
 
         // The LLM tries to sneak in node anyway — the pin wins.
-        tool.execute(Map.of("language", "node", "code", "print(1)"));
+        answer(tool, Map.of("language", "node", "code", "print(1)"));
         assertThat(delegate.executedWith)
                 .containsEntry("language", "python")
                 .containsEntry("code", "print(1)");
@@ -94,11 +102,11 @@ class PinnedParamsToolTest {
         // the delegate's own description in place — that is its job now.
         Tool tool = SpiToolRegistry.decorate(aliased, delegate);
 
-        assertThat(tool.name()).isEqualTo("search_project_docs");
-        assertThat(tool.description()).isEqualTo("Searches the project knowledge base.");
-        assertThat(AliasTool.wrap(aliased, delegate).description()).isEqualTo(delegate.description());
+        assertThat(tool.definition().name()).isEqualTo("search_project_docs");
+        assertThat(tool.definition().description()).isEqualTo("Searches the project knowledge base.");
+        assertThat(AliasTool.wrap(aliased, delegate).definition().description()).isEqualTo(delegate.definition().description());
         // Pin still enforces on the underlying parameter names:
-        tool.execute(Map.of("code", "q"));
+        answer(tool, Map.of("code", "q"));
         assertThat(delegate.executedWith).containsEntry("store", "projekt-kb");
         // Without the alias override, the wrap is a no-op:
         AgentTool plain = new AgentTool(AgentToolId.random(), "code_execute", null, Map.of());
@@ -111,8 +119,13 @@ class PinnedParamsToolTest {
         Tool tool = PinnedParamsTool.wrap(
                 toolWithOverrides(Map.of("params", Map.of("language", "python"))), delegate);
 
-        tool.execute(Map.of("code", "print(1)"));
+        answer(tool, Map.of("code", "print(1)"));
 
         assertThat(delegate.executedWith).containsEntry("language", "python");
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

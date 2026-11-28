@@ -18,12 +18,14 @@ single-tool `ToolFactory` path.)
 
 ## The two interfaces
 
+A tool is the agent loop's `Tool` (`mc-agent-loop-api`), the same interface a
+tool written for a bare loop implements; a tool module depends on
+`mc-agent-tool-api`, which brings it along.
+
 ```java
 public interface Tool {
-    String name();
-    String description();                       // shown to the LLM
-    Map<String, Object> parametersSchema();     // JSON Schema of the arguments
-    String execute(Map<String, Object> arguments);
+    ToolDefinition definition();                // name, description, JSON Schema of the arguments
+    ToolOutput execute(ToolCall call);          // a result, a question, or a hand-over to agents
 }
 ```
 
@@ -34,7 +36,7 @@ public interface ToolFactory {
     default void bind(ToolEnvironment env) {}   // grab dependencies once at startup
     default boolean isAvailable() { return true; } // disable when config is missing
     default Map<String, Object> overridesSchema() { return Map.of(); } // per-agent config knobs
-    Tool create(AgentTool agentTool, ToolCallScope scope);
+    Tool create(AgentTool agentTool, Optional<ToolCallScope> caller);
 }
 ```
 
@@ -53,23 +55,19 @@ service-loader file.
 ```java
 package com.example.tools.wordcount;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import java.util.Map;
 
 public final class WordCountTool implements Tool {
 
     public static final String NAME = "word_count";
 
-    @Override public String name() { return NAME; }
-
     @Override
-    public String description() {
-        return "Count the number of words in a piece of text.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+    public ToolDefinition definition() {
+        return new ToolDefinition(NAME, "Count the number of words in a piece of text.", Map.of(
             "type", "object",
             "properties", Map.of(
                 "text", Map.of(
@@ -78,14 +76,14 @@ public final class WordCountTool implements Tool {
                 )
             ),
             "required", new String[]{"text"}
-        );
+        ));
     }
 
     @Override
-    public String execute(Map<String, Object> arguments) {
-        String text = (String) arguments.getOrDefault("text", "");
+    public ToolOutput execute(ToolCall call) {
+        String text = (String) call.arguments().getOrDefault("text", "");
         int words = text.isBlank() ? 0 : text.trim().split("\\s+").length;
-        return "Word count: " + words;
+        return ToolOutput.ok("Word count: " + words);
     }
 }
 ```
@@ -96,16 +94,17 @@ public final class WordCountTool implements Tool {
 package com.example.tools.wordcount;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import java.util.Optional;
 
 public final class WordCountToolFactory implements ToolFactory {
 
     @Override public String name() { return WordCountTool.NAME; }
 
     @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
+    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
         return new WordCountTool();
     }
 }
@@ -151,8 +150,8 @@ public final class TodoReadToolFactory implements ToolFactory {
     public boolean isAvailable() { return service != null; }
 
     @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        return new TodoReadTool(service, scope.sessionId());
+    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        return new TodoReadTool(service, caller.map(ToolCallScope::sessionId).orElse(null));
     }
 }
 ```
@@ -286,7 +285,7 @@ The tool is *handed* the account rather than looking it up:
 public final class ListMessagesTool implements ConnectedTool {
 
     @Override
-    public String execute(Map<String, Object> arguments, BoundConnections connections) {
+    public ToolOutput execute(ToolCall call, BoundConnections connections) {
         ToolConnection account = connections.one();
         String host = account.value("host");          // settings and secrets alike
         String password = account.value("password");
@@ -335,12 +334,29 @@ That is also exactly what a user does for themselves on the
 two overrides from *their* connections, and the runtime applies them to the
 agent they are chatting with. A tool does nothing to support it.
 
-## Scope-aware tools
+## Who the tool works for
 
-`create(AgentTool, ToolCallScope)` runs once per tool resolution, so a tool can
-be bound to the current call. The `ToolCallScope` carries things like the
-session id — useful for tools whose state is per-conversation (the todo list
-above passes `scope.sessionId()` into the tool).
+`create(AgentTool, Optional<ToolCallScope>)` runs once per tool resolution, so
+a tool is made for the call it serves and keeps what it needs from the caller
+in its constructor; a tool never asks the thread who is calling. The
+`ToolCallScope` carries the user, the session, the agent and the session's
+directories — useful for tools whose state is per-conversation (the todo list
+above passes the session id into the tool).
+
+The caller is **empty** where nobody calls in particular: a bare agent loop,
+the tool catalog reading a description. A tool that needs no user — bash, the
+file tools, web search — works the same either way; a file tool then works
+below its configured base directory (`defaultBaseDir` in the environment). A
+tool that cannot work for nobody says so in its result, or a provider returns
+`Optional.empty()` and the tool is not offered.
+
+### Asking, delegating
+
+`execute` returns a `ToolOutput`: `ToolOutput.ok(text)` or
+`ToolOutput.failed(text)` for a result, `ToolOutput.interrupt(kind, details)`
+when the tool has a question for the user and the call stays open until it is
+answered, and `ToolOutput.delegate(new AgentTask(agent, task))` to hand the
+call to other agents, whose answers become its result.
 
 ### Times: the user's zone, not the server's
 
@@ -357,23 +373,15 @@ private TimeZones zones = TimeZones.system();
     zones = TimeZones.of(env);            // the host's resolver, the JVM's zone without one
 }
 
-@Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
-    return new MyTool(() -> zones.zoneOf(scope.userId()));
+@Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+    UserId user = caller.map(ToolCallScope::userId).orElse(null);
+    return new MyTool(() -> zones.zoneOf(user));
 }
 ```
 
 Show times back in the same zone, so the model reads what it wrote. The
 system prompt already tells the model which zone that is (see
 [the user's time zone](./prompt-renderer.md#the-users-time-zone)).
-
-## Streaming results
-
-If a tool's output should go straight to the user (not just back to the LLM),
-override:
-
-```java
-@Override public boolean streamsResultToUser() { return true; }
-```
 
 ## Many tools from one source: `MultiToolProvider`
 
@@ -389,7 +397,7 @@ public interface MultiToolProvider {
     default String group() { return "general"; } // rubric + name prefix convention
     default void bind(ToolEnvironment env) {}
     default boolean isAvailable() { return true; } // false hides the whole bundle
-    Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope);
+    Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller);
 }
 ```
 
@@ -435,7 +443,7 @@ missing) makes the entire bundle disappear.
 
 ## Checklist
 
-1. Implement `Tool` — `name`, `description`, `parametersSchema`, `execute`.
+1. Implement `Tool` — `definition` and `execute`.
 2. Implement `ToolFactory` — return your tool from `create(...)`; pull
    dependencies in `bind(...)`. (Several tools from one source? Implement
    `MultiToolProvider` instead.)

@@ -36,38 +36,38 @@ class WorkflowRunThreadContextTest {
         // Wrapped while the request is bound, run after it is gone — as the stream's executor does.
         Runnable carried = scope.runIn(Scope.of(NS, DAVID), () -> context.carry(() -> {
             seenScope.set(scope.get());
-            seenCaller.set(ToolCallScope.current());
+            seenCaller.set(new WorkflowCaller(scope).of(null));
         }));
 
         carried.run();
 
         assertThat(seenScope.get()).isEqualTo(Scope.of(NS, DAVID));
         assertThat(seenCaller.get()).map(ToolCallScope::userId).contains(DAVID);
-        assertThat(ToolCallScope.current()).isEmpty();
+        assertThat(new WorkflowCaller(scope).of(null)).isEmpty();
     }
 
     @Test
     void aRunOnTheRequestThreadActsForItsUserToo() {
         Optional<UserId> caller = scope.runIn(Scope.of(NS, DAVID),
-                () -> context.call(() -> ToolCallScope.current().map(ToolCallScope::userId)));
+                () -> context.call(() -> new WorkflowCaller(scope).of(null).map(ToolCallScope::userId)));
 
         assertThat(caller).contains(DAVID);
-        assertThat(ToolCallScope.current()).isEmpty();
     }
 
     @Test
     void aRequestWithoutAUserStartsARunOnNobodysBehalf() {
-        Optional<ToolCallScope> caller = scope.runIn(Scope.of(NS), () -> context.call(ToolCallScope::current));
+        Optional<ToolCallScope> caller = scope.runIn(Scope.of(NS),
+                () -> context.call(() -> new WorkflowCaller(scope).of(null)));
 
         assertThat(caller).isEmpty();
     }
 
     @Test
-    void aToolCallScopeAlreadyOnTheThreadWins() {
+    void theCallerTheRunCarriesWins() {
         ToolCallScope session = ToolCallScope.detached(UserId.of("uploader"));
 
-        Optional<UserId> caller = session.runWith(() -> scope.runIn(Scope.of(NS, DAVID),
-                () -> context.call(() -> ToolCallScope.current().map(ToolCallScope::userId))));
+        Optional<UserId> caller = scope.runIn(Scope.of(NS, DAVID),
+                () -> context.call(() -> new WorkflowCaller(scope).of(session).map(ToolCallScope::userId)));
 
         assertThat(caller).contains(UserId.of("uploader"));
     }
@@ -78,14 +78,16 @@ class WorkflowRunThreadContextTest {
         RunThreadContext unbound =
                 new NamespacedWorkflowStoresAutoConfiguration.AdminRuns().workflowRunThreadContext(withFallback);
 
-        assertThat(unbound.call(ToolCallScope::current)).isEmpty();
+        assertThat(unbound.call(() -> new WorkflowCaller(withFallback).of(null))).isEmpty();
     }
 
     @Test
     void aFixedScopeWithAUserActsForThem() {
+        ScopeSupplier fixedScope = ScopeSupplier.fixed(Scope.of(NS, DAVID));
         RunThreadContext fixed = new NamespacedWorkflowStoresAutoConfiguration.AdminRuns()
-                .workflowRunThreadContext(ScopeSupplier.fixed(Scope.of(NS, DAVID)));
+                .workflowRunThreadContext(fixedScope);
 
-        assertThat(fixed.call(() -> ToolCallScope.current().map(ToolCallScope::userId))).contains(DAVID);
+        assertThat(fixed.call(() -> new WorkflowCaller(fixedScope).of(null).map(ToolCallScope::userId)))
+                .contains(DAVID);
     }
 }

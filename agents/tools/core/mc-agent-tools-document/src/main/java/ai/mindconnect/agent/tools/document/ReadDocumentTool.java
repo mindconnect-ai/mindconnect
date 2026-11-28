@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.tools.document;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tools.document.DocumentModel;
 import ai.mindconnect.agent.tools.document.DocumentReader;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
@@ -50,21 +53,14 @@ public class ReadDocumentTool implements Tool {
         this.reader = reader;
     }
 
-    @Override public String name() { return "read_document"; }
-
     @Override
-    public String description() {
-        return "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
+    public ToolDefinition definition() {
+        return new ToolDefinition("read_document", "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
                "Reads a specific page range from a long document (PDF or Word .docx). Returns " +
                "the text with `[page N]` markers so you can cite exact pages back to the user.\n" +
                "Always use `document_outline` FIRST to see how many pages exist and where the " +
                "section you want is. Then call this with `from_page` and `to_page`.\n" +
-               "Output is capped at ~25k tokens per call — request a smaller range if needed.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+               "Output is capped at ~25k tokens per call — request a smaller range if needed.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -81,10 +77,14 @@ public class ReadDocumentTool implements Tool {
                         )
                 ),
                 "required", new String[]{"path", "from_page", "to_page"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         Object rawPath = arguments.get("path");
         if (rawPath == null || rawPath.toString().isBlank()) {

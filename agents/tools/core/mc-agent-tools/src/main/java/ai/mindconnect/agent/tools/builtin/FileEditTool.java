@@ -1,9 +1,12 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
 import java.io.IOException;
@@ -49,24 +52,14 @@ public class FileEditTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "file_edit";
-    }
-
-    @Override
-    public String description() {
-        return "Replaces one passage of an existing text file: `old_string` becomes `new_string`. "
+    public ToolDefinition definition() {
+        return new ToolDefinition("file_edit", "Replaces one passage of an existing text file: `old_string` becomes `new_string`. "
                 + "`old_string` must match the file exactly — indentation and line breaks included — and "
                 + "must occur exactly once; include enough surrounding lines to make it unique, or pass "
                 + "`replace_all` to change every occurrence. Read the file first (file_read) so the passage "
                 + "is what the file really says. Returns a unified diff of the change. For a new file or "
                 + "a whole-file rewrite use file_write. Paths are relative to the working directory "
-                + baseDir + " or absolute into one of the session's directories.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+                + baseDir + " or absolute into one of the session's directories.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -87,10 +80,14 @@ public class FileEditTool implements Tool {
                         )
                 ),
                 "required", new String[]{"path", "old_string", "new_string"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String raw = ToolPaths.firstString(arguments, ToolPaths.PATH_ALIASES);
         if (raw == null) {

@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.adminui.ui.AdminLayoutFactory;
 import ai.mindconnect.adminui.ui.component.ToolCatalogComponent;
@@ -9,8 +10,7 @@ import ai.mindconnect.adminui.ui.page.ToolListPage;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
-import ai.mindconnect.agent.tool.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -242,12 +243,11 @@ public class ToolCatalogUiController {
         String sourceDescription = null;
         Map<String, String> sourceParameters = new java.util.LinkedHashMap<>();
         try {
-            var resolved = sourceRegistry.resolve(AgentTool.of(name), ToolCallScope.detached(null));
+            var resolved = sourceRegistry.resolve(AgentTool.of(name), Optional.empty());
             if (resolved.isPresent()) {
-                Tool tool = resolved.get();
+                ToolDefinition tool = resolved.get().definition();
                 sourceDescription = tool.description();
-                if (tool.parametersSchema() != null
-                        && tool.parametersSchema().get("properties") instanceof Map<?, ?> properties) {
+                if (tool.parametersSchema().get("properties") instanceof Map<?, ?> properties) {
                     properties.forEach((parameter, definition) -> {
                         String text = definition instanceof Map<?, ?> fields
                                 && fields.get("description") != null
@@ -327,9 +327,9 @@ public class ToolCatalogUiController {
             // as its source defines it — an empty row is no help to whoever
             // came to switch it back on.
             ToolRegistry registry = enabled ? toolRegistry : sourceRegistry;
-            var resolved = registry.resolve(ref, ToolCallScope.detached(null));
+            var resolved = registry.resolve(ref, Optional.empty());
             if (resolved.isPresent()) {
-                Tool tool = resolved.get();
+                ToolDefinition tool = resolved.get().definition();
                 return new ToolCatalogComponent.Entry(group, subgroup, name, tool.description(),
                         tool.parametersSchema(), overrides, enabled);
             }

@@ -7,8 +7,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
 
 /**
  * Makes optional tool parameters mandatory for one agent. An {@link AgentTool}
@@ -66,18 +69,14 @@ public final class RequiredParamsTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return delegate.name();
+    public ToolDefinition definition() {
+        ToolDefinition underlying = delegate.definition();
+        return new ToolDefinition(underlying.name(), underlying.description(),
+                parametersSchema(underlying.parametersSchema()));
     }
 
-    @Override
-    public String description() {
-        return delegate.description();
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        Map<String, Object> schema = new LinkedHashMap<>(delegate.parametersSchema());
+    private Map<String, Object> parametersSchema(Map<String, Object> underlying) {
+        Map<String, Object> schema = new LinkedHashMap<>(underlying);
         List<String> merged = new ArrayList<>();
         if (schema.get("required") instanceof Iterable<?> existing) {
             existing.forEach(name -> merged.add(String.valueOf(name)));
@@ -96,24 +95,19 @@ public final class RequiredParamsTool implements Tool {
     }
 
     @Override
-    public String execute(Map<String, Object> arguments) {
+    public ToolOutput execute(ToolCall call) {
         List<String> missing = new ArrayList<>();
         for (String name : required) {
-            Object value = arguments == null ? null : arguments.get(name);
+            Object value = call.arguments().get(name);
             if (value == null || (value instanceof String s && s.isBlank())) missing.add(name);
         }
         if (!missing.isEmpty()) {
             // An error the model can act on inside the same turn, rather than a
             // silent run that returns the wrong shape of result.
-            return "Error: this tool requires " + String.join(", ", missing)
+            return ToolOutput.ok("Error: this tool requires " + String.join(", ", missing)
                     + ". Call it again with " + (missing.size() == 1 ? "that parameter" : "those parameters")
-                    + " set.";
+                    + " set.");
         }
-        return delegate.execute(arguments);
-    }
-
-    @Override
-    public boolean streamsResultToUser() {
-        return delegate.streamsResultToUser();
+        return delegate.execute(call);
     }
 }

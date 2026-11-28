@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.runtime.adapter.tool;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
@@ -17,7 +19,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.runtime.api.domain.Session;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.UserToolRoster;
 
@@ -38,10 +40,16 @@ class RegistryToolResolverTest {
 
     /** Every tool there is resolves; a tool is what its entry names. */
     private final ToolRegistry everything = (entry, scope) -> Optional.of(new Tool() {
-        @Override public String name() { return entry.name(); }
-        @Override public String description() { return "Does " + entry.name() + "."; }
-        @Override public Map<String, Object> parametersSchema() { return Map.of(); }
-        @Override public String execute(Map<String, Object> arguments) { return entry.name() + " ran"; }
+
+        @Override public ToolDefinition definition() {
+            return new ToolDefinition(entry.name(), "Does " + entry.name() + ".", Map.of());
+        }
+
+        @Override public ToolOutput execute(ToolCall call) {
+            return ToolOutput.ok(execute(call.arguments()));
+        }
+
+        public String execute(Map<String, Object> arguments) { return entry.name() + " ran"; }
     });
 
     /** Ada keeps a mail tool of her own, switched web_search off and wants to be asked about bash. */

@@ -1,9 +1,12 @@
 package ai.mindconnect.agent.tools.usermemory;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,10 +43,7 @@ public class MemoryWriteTool implements Tool {
         this.reach = reach == null ? MemoryReach.USER : reach;
     }
 
-    @Override public String name() { return NAME; }
-
-    @Override
-    public String description() {
+    private String description() {
         String which = switch (reach) {
             case USER -> "the user's persistent memory, which carries across chats and which every agent "
                     + "with the memory tools shares";
@@ -65,8 +65,7 @@ public class MemoryWriteTool implements Tool {
                 """;
     }
 
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("name", Map.of(
                 "type", "string",
@@ -93,6 +92,15 @@ public class MemoryWriteTool implements Tool {
     }
 
     @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition(NAME, description(), parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         if (userId == null) return "No user in this chat — there is no memory to write to.";
         AgentId target = MemoryTarget.forWrite(reach, agentId, arguments.get(MemoryTarget.ARG));

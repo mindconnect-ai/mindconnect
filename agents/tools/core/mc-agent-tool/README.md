@@ -12,6 +12,7 @@ service   SpiToolRegistry         ServiceLoader-based registry over the factorie
           OverlayToolRegistry     the operator's tool settings over another registry
           ToolRegistryRef         the registry, set once it exists
           AliasTool · DescribedTool · PinnedParamsTool · RequiredParamsTool · ConnectionBoundTool
+                                  decorators around the loop's Tool
           ToolBundles             named groups of tools
           MapToolEnvironment      a ToolEnvironment over a map
           LocalWorkspaceFiles     WorkspaceFiles on this machine's file system

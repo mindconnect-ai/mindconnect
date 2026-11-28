@@ -63,7 +63,8 @@ public final class AgentRuntimePluginToolResolver implements SessionToolResolver
 
     @Override
     public ToolResolver forSession(AgentDefinition agent, Session session) {
-        ToolCallScope scope = ToolCallScope.ofSession(session.userId(), session.id(), workingDir.toString());
+        Optional<ToolCallScope> caller =
+                Optional.of(ToolCallScope.ofSession(session.userId(), session.id(), workingDir.toString()));
         return new ToolResolver() {
             @Override
             public List<ToolDefinition> toolDefinition() {
@@ -77,7 +78,7 @@ public final class AgentRuntimePluginToolResolver implements SessionToolResolver
             @Override
             public Optional<Tool> resolve(String name) {
                 if (!offered.test(name)) return Optional.empty();
-                return plugins.resolve(AgentTool.of(name), scope).map(AgentRuntimePluginToolResolver::runtimeTool);
+                return plugins.resolve(AgentTool.of(name), caller).map(AgentRuntimePluginToolResolver::failingSoftly);
             }
         };
     }
@@ -93,18 +94,18 @@ public final class AgentRuntimePluginToolResolver implements SessionToolResolver
         }
     }
 
-    private static Tool runtimeTool(ai.mindconnect.agent.tool.port.out.Tool plugin) {
-        ToolDefinition definition = new ToolDefinition(plugin.name(), plugin.description(), plugin.parametersSchema());
+    /** The tool, with what it throws turned into a failed result the model reads. */
+    private static Tool failingSoftly(Tool tool) {
         return new Tool() {
             @Override
             public ToolDefinition definition() {
-                return definition;
+                return tool.definition();
             }
 
             @Override
             public ToolOutput execute(ToolCall call) {
                 try {
-                    return ToolOutput.ok(plugin.execute(call.arguments()));
+                    return tool.execute(call);
                 } catch (RuntimeException e) {
                     return ToolOutput.failed(e.getMessage());
                 }

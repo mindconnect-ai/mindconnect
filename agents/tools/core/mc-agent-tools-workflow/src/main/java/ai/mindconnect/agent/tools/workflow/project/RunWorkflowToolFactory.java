@@ -1,13 +1,14 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tools.workflow.step.CallerLimits;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -42,9 +43,9 @@ public final class RunWorkflowToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
+    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
         if (agentTool == null) {
-            return new RunWorkflowTool(scope, CallerLimits.none(), json);
+            return new RunWorkflowTool(caller.orElse(null), CallerLimits.none(), json);
         }
         List<AgentTool> tools = new ArrayList<>();
         if (agentTool.overrides().get(ProjectWorkflowFiles.CALLER_TOOLS) instanceof Collection<?> raw) {
@@ -57,6 +58,6 @@ public final class RunWorkflowToolFactory implements ToolFactory {
         if (agentTool.overrides().get(ProjectWorkflowFiles.CALLER_AGENTS) instanceof Collection<?> raw) {
             raw.forEach(v -> agents.add(String.valueOf(v)));
         }
-        return new RunWorkflowTool(scope, CallerLimits.of(tools, agents), json);
+        return new RunWorkflowTool(caller.orElse(null), CallerLimits.of(tools, agents), json);
     }
 }

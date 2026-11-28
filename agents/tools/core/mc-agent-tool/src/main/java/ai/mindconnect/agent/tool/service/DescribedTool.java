@@ -3,8 +3,11 @@ package ai.mindconnect.agent.tool.service;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
-import ai.mindconnect.agent.tool.port.out.Tool;
 
 /**
  * A tool wearing the description an operator gave it.
@@ -62,19 +65,15 @@ public final class DescribedTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return delegate.name();
+    public ToolDefinition definition() {
+        ToolDefinition underlying = delegate.definition();
+        return new ToolDefinition(underlying.name(),
+                description != null ? description : underlying.description(),
+                parametersSchema(underlying.parametersSchema()));
     }
 
-    @Override
-    public String description() {
-        return description != null ? description : delegate.description();
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        Map<String, Object> schema = delegate.parametersSchema();
-        if (parameterDescriptions.isEmpty() || schema == null) {
+    private Map<String, Object> parametersSchema(Map<String, Object> schema) {
+        if (parameterDescriptions.isEmpty()) {
             return schema;
         }
         Object properties = schema.get("properties");
@@ -106,12 +105,7 @@ public final class DescribedTool implements Tool {
     }
 
     @Override
-    public String execute(Map<String, Object> arguments) {
-        return delegate.execute(arguments);
-    }
-
-    @Override
-    public boolean streamsResultToUser() {
-        return delegate.streamsResultToUser();
+    public ToolOutput execute(ToolCall call) {
+        return delegate.execute(call);
     }
 }

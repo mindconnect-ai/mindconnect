@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.web;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
@@ -9,6 +9,8 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import okhttp3.OkHttpClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.Optional;
 
 public final class WebSearchToolFactory implements ToolFactory {
 
@@ -44,7 +46,7 @@ public final class WebSearchToolFactory implements ToolFactory {
         return true;
     }
 
-    @Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
+    @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
         return new WebSearchTool(apiKey, httpClient, json);
     }
 }

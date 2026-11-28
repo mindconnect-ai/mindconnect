@@ -1,10 +1,12 @@
 package ai.mindconnect.office.tools;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.Connections;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.TimeZones;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.calendar.CalendarAccounts;
@@ -109,7 +111,7 @@ class CalendarToolsZoneTest {
     }
 
     private static Tool tool(CalendarToolProvider provider, String name, UserId user) {
-        return provider.create(name, null, ToolCallScope.detached(user)).orElseThrow();
+        return provider.create(name, null, Optional.of(ToolCallScope.detached(user))).orElseThrow();
     }
 
     private static Map<String, Object> at(String start) {
@@ -118,7 +120,7 @@ class CalendarToolsZoneTest {
 
     @Test
     void aLocalTimeInZurichSummerTime_isTwoHoursAheadOfUtc() {
-        String result = tool(provider(), "calendar_create", ALICE).execute(at("2026-09-25T16:16"));
+        String result = answer(tool(provider(), "calendar_create", ALICE), at("2026-09-25T16:16"));
 
         assertThat(result).startsWith("Created");
         // The bug this fixes: on a server in UTC this was 16:16Z, and Google showed 18:16.
@@ -127,23 +129,23 @@ class CalendarToolsZoneTest {
 
     @Test
     void aLocalTimeInZurichWinterTime_isOneHourAheadOfUtc() {
-        tool(provider(), "calendar_create", ALICE).execute(at("2026-12-15T16:16"));
+        answer(tool(provider(), "calendar_create", ALICE), at("2026-12-15T16:16"));
 
         assertThat(calendar.lastStart()).isEqualTo(Instant.parse("2026-12-15T15:16:00Z"));
     }
 
     @Test
     void aLocalTimeInNewYork() {
-        tool(provider(), "calendar_create", BOB).execute(at("2026-09-25T16:16"));
+        answer(tool(provider(), "calendar_create", BOB), at("2026-09-25T16:16"));
         assertThat(calendar.lastStart()).isEqualTo(Instant.parse("2026-09-25T20:16:00Z"));
 
-        tool(provider(), "calendar_create", BOB).execute(at("2026-12-15T16:16"));
+        answer(tool(provider(), "calendar_create", BOB), at("2026-12-15T16:16"));
         assertThat(calendar.lastStart()).isEqualTo(Instant.parse("2026-12-15T21:16:00Z"));
     }
 
     @Test
     void aTimeWithAnOffsetIsTakenAsWritten() {
-        tool(provider(), "calendar_create", ALICE).execute(at("2026-09-25T16:16+09:00"));
+        answer(tool(provider(), "calendar_create", ALICE), at("2026-09-25T16:16+09:00"));
 
         assertThat(calendar.lastStart()).isEqualTo(Instant.parse("2026-09-25T07:16:00Z"));
     }
@@ -152,9 +154,9 @@ class CalendarToolsZoneTest {
     void twoUsers_oneProvider_eachCallInItsOwnUsersZone() {
         CalendarToolProvider provider = provider();
 
-        tool(provider, "calendar_create", ALICE).execute(at("2026-09-25T09:00"));
+        answer(tool(provider, "calendar_create", ALICE), at("2026-09-25T09:00"));
         Instant alices = calendar.lastStart();
-        tool(provider, "calendar_create", BOB).execute(at("2026-09-25T09:00"));
+        answer(tool(provider, "calendar_create", BOB), at("2026-09-25T09:00"));
         Instant bobs = calendar.lastStart();
 
         assertThat(alices).isEqualTo(Instant.parse("2026-09-25T07:00:00Z"));
@@ -164,23 +166,22 @@ class CalendarToolsZoneTest {
     @Test
     void theZoneIsAskedOnEveryCall_notWhenTheToolWasMade() {
         Tool create = tool(provider(), "calendar_create", ALICE);
-        create.execute(at("2026-09-25T09:00"));
+        answer(create, at("2026-09-25T09:00"));
         assertThat(calendar.lastStart()).isEqualTo(Instant.parse("2026-09-25T07:00:00Z"));
 
         // Alice moves to Tokyo and says so on her profile page; the same tool object follows.
         zones.put(ALICE, ZoneId.of("Asia/Tokyo"));
-        create.execute(at("2026-09-25T09:00"));
+        answer(create, at("2026-09-25T09:00"));
         assertThat(calendar.lastStart()).isEqualTo(Instant.parse("2026-09-25T00:00:00Z"));
     }
 
     @Test
     void whatTheToolsShowIsInTheSameZone_soTheModelReadsBackWhatItWrote() {
         CalendarToolProvider provider = provider();
-        tool(provider, "calendar_create", ALICE).execute(at("2026-09-25T16:16"));
+        answer(tool(provider, "calendar_create", ALICE), at("2026-09-25T16:16"));
 
-        String alices = tool(provider, "calendar_events", ALICE)
-                .execute(Map.of("from", "2026-09-25", "to", "2026-09-26"));
-        String bobs = tool(provider, "calendar_read", BOB).execute(Map.of("calendar", "main", "id", "e1"));
+        String alices = answer(tool(provider, "calendar_events", ALICE), Map.of("from", "2026-09-25", "to", "2026-09-26"));
+        String bobs = answer(tool(provider, "calendar_read", BOB), Map.of("calendar", "main", "id", "e1"));
 
         assertThat(alices).contains("2026-09-25 16:16 – 17:16  Train")
                 .contains("between 2026-09-25 00:00 and 2026-09-26 00:00");
@@ -191,9 +192,9 @@ class CalendarToolsZoneTest {
     @Test
     void movingAnEntry_readsTheNewStartInTheUsersZone() {
         CalendarToolProvider provider = provider();
-        tool(provider, "calendar_create", ALICE).execute(at("2026-09-25T16:16"));
+        answer(tool(provider, "calendar_create", ALICE), at("2026-09-25T16:16"));
 
-        tool(provider, "calendar_update", ALICE).execute(Map.of("calendar", "main", "id", "e1",
+        answer(tool(provider, "calendar_update", ALICE), Map.of("calendar", "main", "id", "e1",
                 "start", "2026-12-15T08:30"));
 
         assertThat(calendar.lastStart()).isEqualTo(Instant.parse("2026-12-15T07:30:00Z"));
@@ -204,22 +205,27 @@ class CalendarToolsZoneTest {
     void withoutAResolverTheJvmsZoneApplies_asBefore() {
         CalendarToolProvider provider = new CalendarToolProvider().bind(accounts());
 
-        tool(provider, "calendar_create", ALICE).execute(at("2026-09-25T16:16"));
+        answer(tool(provider, "calendar_create", ALICE), at("2026-09-25T16:16"));
 
         assertThat(calendar.lastStart()).isEqualTo(
                 java.time.LocalDateTime.parse("2026-09-25T16:16").atZone(ZoneId.systemDefault()).toInstant());
         // A fixed zone, as a host without users or a test passes it.
         CalendarTools fixed = new CalendarTools(accounts(), ZoneId.of("Europe/Zurich"));
-        fixed.create("calendar_create", BOB).orElseThrow().execute(at("2026-09-25T16:16"));
+        answer(fixed.create("calendar_create", BOB).orElseThrow(), at("2026-09-25T16:16"));
         assertThat(calendar.lastStart()).isEqualTo(Instant.parse("2026-09-25T14:16:00Z"));
     }
 
     @Test
     void anAllDayEntryStaysADate() {
-        tool(provider(), "calendar_create", BOB).execute(at("2026-09-25"));
+        answer(tool(provider(), "calendar_create", BOB), at("2026-09-25"));
 
         EventTime when = calendar.written.get(0).when();
         assertThat(when.allDay()).isTrue();
         assertThat(when.startDate()).isEqualTo(java.time.LocalDate.parse("2026-09-25"));
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

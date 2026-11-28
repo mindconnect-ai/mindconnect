@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.tool.port.out;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -15,16 +16,16 @@ import java.util.Set;
  * Turns an agent's tool bindings into runnable {@link Tool}s for one call.
  *
  * <p>Every resolution takes the {@link ToolCallScope} of that call — user,
- * session, agent — as one value.
+ * session, agent — as one value, or none where nobody calls in particular.
  */
 public interface ToolRegistry {
 
-    Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope);
+    Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> caller);
 
-    default List<Tool> resolveAll(List<AgentTool> agentTools, ToolCallScope scope) {
+    default List<Tool> resolveAll(List<AgentTool> agentTools, Optional<ToolCallScope> caller) {
         return agentTools.stream()
                 .filter(AgentTool::enabled)
-                .map(t -> resolve(t, scope))
+                .map(t -> resolve(t, caller))
                 .filter(Optional::isPresent)
                 .map(Optional::get)
                 .toList();

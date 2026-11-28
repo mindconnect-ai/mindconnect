@@ -1,7 +1,10 @@
 package ai.mindconnect.agent.tools.web;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tools.document.DocumentParser;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -22,13 +25,8 @@ public class WebReadTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "web_read";
-    }
-
-    @Override
-    public String description() {
-        return "Fetches and reads the content of a specific URL as text. " +
+    public ToolDefinition definition() {
+        return new ToolDefinition("web_read", "Fetches and reads the content of a specific URL as text. " +
                "Supports HTML pages, PDFs, Word documents, and other file types. " +
                "Use this AFTER web_search to read the full content of a result. " +
                "Do NOT use this to search — use web_search first to find relevant URLs.\n" +
@@ -37,12 +35,7 @@ public class WebReadTool implements Tool {
                "characters. On a long page the answer often sits near the end, so reading " +
                "without a query can silently cut it off.\n" +
                "HTML pages are returned as Markdown with inline `[text](url)` links — " +
-               "use those directly when citing.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+               "use those directly when citing.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "url", Map.of(
@@ -70,10 +63,14 @@ public class WebReadTool implements Tool {
                         )
                 ),
                 "required", new String[]{"url"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String url = (String) arguments.get("url");
         if (url == null || url.isBlank()) return "Error: url is required";

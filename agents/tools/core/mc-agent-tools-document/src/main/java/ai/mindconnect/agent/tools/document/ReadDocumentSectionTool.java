@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.tools.document;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tools.document.DocumentModel;
 import ai.mindconnect.agent.tools.document.DocumentReader;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
@@ -46,20 +49,10 @@ public final class ReadDocumentSectionTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "read_document_section";
-    }
-
-    @Override
-    public String description() {
-        return "Reads one section of a document (PDF, Word .docx, text/markdown), addressed by its " +
+    public ToolDefinition definition() {
+        return new ToolDefinition("read_document_section", "Reads one section of a document (PDF, Word .docx, text/markdown), addressed by its " +
                "1-based index or by (part of) its heading title. Use document_sections with " +
-               "include_content=false or document_outline first to see what sections exist.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+               "include_content=false or document_outline first to see what sections exist.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -72,10 +65,14 @@ public final class ReadDocumentSectionTool implements Tool {
                         )
                 ),
                 "required", new String[]{"path", "section"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         Object rawPath = arguments.get("path");
         if (rawPath == null || rawPath.toString().isBlank()) {

@@ -7,7 +7,6 @@ import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -19,6 +18,8 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.util.Optional;
 
 /**
  * Read-only detail view of one agent's tool. Shows the tool's name,
@@ -58,9 +59,9 @@ public final class ToolDetailComponent implements UiComponent {
         // Schema comes from the registry, or — for inline tools (run_agent /
         // run_agents, brought by the sub-agent plugin) — from its definitions.
         Object schema = null;
-        var resolved = toolRegistry.resolve(tool, ToolCallScope.detached(null));
+        var resolved = toolRegistry.resolve(tool, Optional.empty());
         if (resolved.isPresent()) {
-            schema = resolved.get().parametersSchema();
+            schema = resolved.get().definition().parametersSchema();
         } else {
             schema = SubAgentPlugin.delegationTools().stream()
                     .filter(d -> d.name().equals(tool.name()))

@@ -5,7 +5,7 @@ import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
@@ -81,7 +81,7 @@ class ToolConnectionsArrivalTest {
 
     private ToolConnections connections(ConnectionTester tester) {
         ToolRegistry registry = new ToolRegistry() {
-            @Override public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) { return Optional.empty(); }
+            @Override public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) { return Optional.empty(); }
             @Override public List<ConnectionSpec> connectionSpecs() { return List.of(MICROSOFT); }
             @Override public Optional<ConnectionTester> connectionTesterOf(String provider) {
                 return "microsoft".equals(provider) ? Optional.ofNullable(tester) : Optional.empty();

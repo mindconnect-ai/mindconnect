@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.BoundConnections;
@@ -9,7 +12,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.agent.tool.port.out.ConnectedTool;
 import ai.mindconnect.agent.tool.port.out.Connections;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.service.ConnectionBoundTool;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.schema.Schema;
@@ -69,7 +72,7 @@ class ConnectionBoundToolTest {
         Tool tool = bind(new RecordingTool(), copy, connections(connection("privat", true)));
 
         assertThat(properties(tool)).containsOnlyKeys("folder", "from", "to");
-        assertThat(tool.parametersSchema().get("required"))
+        assertThat(tool.definition().parametersSchema().get("required"))
                 .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST).contains("from", "to");
     }
 
@@ -80,7 +83,7 @@ class ConnectionBoundToolTest {
         RecordingTool recording = new RecordingTool();
         Tool tool = bind(recording, MAIL, connections(connection("privat", true), connection("arbeit", false)));
 
-        assertThat(tool.execute(Map.of("folder", "INBOX"))).isEqualTo("ran on privat");
+        assertThat(answer(tool, Map.of("folder", "INBOX"))).isEqualTo("ran on privat");
         assertThat(recording.arguments).containsExactly(Map.entry("folder", "INBOX"));
     }
 
@@ -89,7 +92,7 @@ class ConnectionBoundToolTest {
         RecordingTool recording = new RecordingTool();
         Tool tool = bind(recording, MAIL, connections(connection("privat", true), connection("arbeit", false)));
 
-        assertThat(tool.execute(Map.of("account", "arbeit", "folder", "INBOX"))).isEqualTo("ran on arbeit");
+        assertThat(answer(tool, Map.of("account", "arbeit", "folder", "INBOX"))).isEqualTo("ran on arbeit");
         assertThat(recording.arguments).doesNotContainKey("account");
     }
 
@@ -98,7 +101,7 @@ class ConnectionBoundToolTest {
         RecordingTool recording = new RecordingTool();
         Tool tool = bind(recording, MAIL, connections());
 
-        String result = tool.execute(Map.of("folder", "INBOX"));
+        String result = answer(tool, Map.of("folder", "INBOX"));
 
         assertThat(result).startsWith("Error: ").contains("Mailbox").contains("Connections");
         assertThat(recording.arguments).isNull();
@@ -108,7 +111,7 @@ class ConnectionBoundToolTest {
     void a_key_the_user_does_not_have_names_the_ones_they_do() {
         Tool tool = bind(new RecordingTool(), MAIL, connections(connection("privat", true)));
 
-        assertThat(tool.execute(Map.of("account", "arbeit")))
+        assertThat(answer(tool, Map.of("account", "arbeit")))
                 .startsWith("Error: ").contains("\"arbeit\"").contains("privat");
     }
 
@@ -117,7 +120,7 @@ class ConnectionBoundToolTest {
         RecordingTool recording = new RecordingTool();
         Tool tool = bind(recording, MAIL, connections(new FakeConnection("privat", "Privat", true, false)));
 
-        assertThat(tool.execute(Map.of())).startsWith("Error: ").contains("Privat").contains("again");
+        assertThat(answer(tool, Map.of())).startsWith("Error: ").contains("Privat").contains("again");
         assertThat(recording.arguments).isNull();
     }
 
@@ -133,33 +136,33 @@ class ConnectionBoundToolTest {
         AgentTool binding = AgentTool.of("email_arbeit_list", null,
                 Map.of("tool", "email_list", "params", Map.of("account", "arbeit")));
         Tool tool = SpiToolRegistry.decorate(binding,
-                ConnectionBoundTool.wrap(recording, MAIL, available, SCOPE));
+                ConnectionBoundTool.wrap(recording, MAIL, available, Optional.of(SCOPE)));
 
-        assertThat(tool.name()).isEqualTo("email_arbeit_list");
-        assertThat(tool.parametersSchema()).extracting("properties")
+        assertThat(tool.definition().name()).isEqualTo("email_arbeit_list");
+        assertThat(tool.definition().parametersSchema()).extracting("properties")
                 .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
                 .doesNotContainKey("account");          // pinned: not offered to the model
-        assertThat(tool.execute(Map.of("folder", "INBOX"))).isEqualTo("ran on arbeit");
+        assertThat(answer(tool, Map.of("folder", "INBOX"))).isEqualTo("ran on arbeit");
     }
 
     @Test
     void a_tool_that_needs_no_account_is_not_wrapped_at_all() {
         Tool plain = new PlainTool();
 
-        assertThat(ConnectionBoundTool.wrap(plain, MAIL, connections(), SCOPE)).isSameAs(plain);
-        assertThat(ConnectionBoundTool.wrap(new RecordingTool(), null, connections(), SCOPE))
+        assertThat(ConnectionBoundTool.wrap(plain, MAIL, connections(), Optional.of(SCOPE))).isSameAs(plain);
+        assertThat(ConnectionBoundTool.wrap(new RecordingTool(), null, connections(), Optional.of(SCOPE)))
                 .isInstanceOf(RecordingTool.class);
     }
 
     // ── fixtures ────────────────────────────────────────────────────────────
 
     private static Tool bind(Tool tool, ConnectionSpec spec, Connections available) {
-        return ConnectionBoundTool.wrap(tool, spec, available, SCOPE);
+        return ConnectionBoundTool.wrap(tool, spec, available, Optional.of(SCOPE));
     }
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> properties(Tool tool) {
-        return (Map<String, Object>) tool.parametersSchema().get("properties");
+        return (Map<String, Object>) tool.definition().parametersSchema().get("properties");
     }
 
     @SuppressWarnings("unchecked")
@@ -193,21 +196,31 @@ class ConnectionBoundToolTest {
     private static final class RecordingTool implements ConnectedTool {
         Map<String, Object> arguments;
 
-        @Override public String name() { return "email_list"; }
-        @Override public String description() { return "Lists messages."; }
-        @Override public Map<String, Object> parametersSchema() {
-            return Map.of("type", "object", "properties", Map.of("folder", Map.of("type", "string")));
+        @Override public ToolDefinition definition() {
+            return new ToolDefinition("email_list", "Lists messages.",
+                    Map.of("type", "object", "properties", Map.of("folder", Map.of("type", "string"))));
         }
-        @Override public String execute(Map<String, Object> args, BoundConnections bound) {
-            this.arguments = args;
-            return "ran on " + bound.one().key();
+        @Override public ToolOutput execute(ToolCall call, BoundConnections bound) {
+            this.arguments = call.arguments();
+            return ToolOutput.ok("ran on " + bound.one().key());
         }
     }
 
     private static final class PlainTool implements Tool {
-        @Override public String name() { return "web_search"; }
-        @Override public String description() { return "Searches."; }
-        @Override public Map<String, Object> parametersSchema() { return Map.of("type", "object"); }
-        @Override public String execute(Map<String, Object> arguments) { return "ok"; }
+
+        @Override public ToolDefinition definition() {
+            return new ToolDefinition("web_search", "Searches.", Map.of("type", "object"));
+        }
+
+        @Override public ToolOutput execute(ToolCall call) {
+            return ToolOutput.ok(execute(call.arguments()));
+        }
+
+        public String execute(Map<String, Object> arguments) { return "ok"; }
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

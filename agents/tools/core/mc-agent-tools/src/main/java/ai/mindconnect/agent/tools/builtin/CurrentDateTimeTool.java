@@ -1,7 +1,9 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
-
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -31,26 +33,20 @@ public class CurrentDateTimeTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "get_current_datetime";
-    }
-
-    @Override
-    public String description() {
-        return "Returns the current date and time in the user's time zone, in ISO-8601 with the offset and "
-                + "the zone id.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+    public ToolDefinition definition() {
+        return new ToolDefinition("get_current_datetime", "Returns the current date and time in the user's time zone, in ISO-8601 with the offset and "
+                + "the zone id.", Map.of(
                 "type", "object",
                 "properties", Map.of(),
                 "required", new String[0]
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         return ZonedDateTime.now(clock.withZone(zone.get())).format(DateTimeFormatter.ISO_ZONED_DATE_TIME);
     }

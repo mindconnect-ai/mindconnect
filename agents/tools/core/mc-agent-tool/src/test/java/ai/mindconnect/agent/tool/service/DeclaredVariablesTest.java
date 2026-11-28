@@ -22,7 +22,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.domain.ToolVariable;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
@@ -121,7 +121,7 @@ class DeclaredVariablesTest {
         @Override public List<ToolVariable> userVariables() {
             return List.of(ToolVariable.required("FACTORY_KEY", "A key", null));
         }
-        @Override public Tool create(AgentTool agentTool, ToolCallScope scope) { return null; }
+        @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> scope) { return null; }
     }
 
     public static final class Provider implements MultiToolProvider {
@@ -131,7 +131,7 @@ class DeclaredVariablesTest {
             return List.of(ToolVariable.required("MC_EMAIL_HOST", "Host", null),
                     ToolVariable.withDefault("MC_EMAIL_PORT", "Port", null, "993"));
         }
-        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
+        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }
@@ -143,7 +143,7 @@ class DeclaredVariablesTest {
         @Override public List<ToolVariable> userVariables() {
             return List.of(ToolVariable.optional("FACTORY_KEY", "The same key, differently worded", null));
         }
-        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
+        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }

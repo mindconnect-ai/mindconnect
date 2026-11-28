@@ -6,39 +6,37 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
-import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
 /**
  * The loop's tools from our tool plugins: the tools of a tool registry that a
- * filter lets through, for the scope they work in — its user and working
- * directory. The filter is asked on every call, by tool name, so it can follow
- * settings that change while the program runs; a tool no plugin answers, or
- * one that is not available, is not offered.
+ * filter lets through. A plugin tool is a loop tool already; the loop has no
+ * caller, so the tools are made for nobody in particular, and a file tool
+ * works below the base directory its environment names. The filter is asked
+ * on every call, by tool name, so it can follow settings that change while
+ * the program runs; a tool no plugin answers, or one that is not available,
+ * is not offered.
  *
  * <p>Closing the resolver closes the registry when it can be closed, as the
  * one {@link #load} makes; give the constructor only a registry it may close.
  */
 public final class AgentLoopPluginToolResolver implements ToolResolver, AutoCloseable {
 
+    /** The environment key the file tools take their base directory from. */
+    static final String BASE_DIRECTORY = "defaultBaseDir";
+
     private final ToolRegistry plugins;
-    private final ToolCallScope scope;
     private final Predicate<String> offered;
 
-    public AgentLoopPluginToolResolver(ToolRegistry plugins, ToolCallScope scope, Predicate<String> offered) {
+    public AgentLoopPluginToolResolver(ToolRegistry plugins, Predicate<String> offered) {
         this.plugins = plugins;
-        this.scope = scope;
         this.offered = offered;
     }
 
@@ -50,12 +48,12 @@ public final class AgentLoopPluginToolResolver implements ToolResolver, AutoClos
      */
     public static AgentLoopPluginToolResolver load(Path workingDir, Map<String, String> settings, Predicate<String> offered) {
         MapToolEnvironment.Builder environment = MapToolEnvironment.builder()
-                .service(JsonMapperFactory.class, new JsonMapperFactory(List.of()));
+                .service(JsonMapperFactory.class, new JsonMapperFactory(List.of()))
+                .string(BASE_DIRECTORY, workingDir.toString());
         settings.forEach((key, value) -> {
             if (value != null && !value.isBlank()) environment.string(key, value);
         });
-        ToolCallScope scope = ToolCallScope.ofSession(UserId.of("local"), SessionId.random(), workingDir.toString());
-        return new AgentLoopPluginToolResolver(new SpiToolRegistry(environment.build()), scope, offered);
+        return new AgentLoopPluginToolResolver(new SpiToolRegistry(environment.build()), offered);
     }
 
     @Override
@@ -70,7 +68,7 @@ public final class AgentLoopPluginToolResolver implements ToolResolver, AutoClos
     @Override
     public Optional<Tool> resolve(String name) {
         if (!offered.test(name)) return Optional.empty();
-        return plugins.resolve(AgentTool.of(name), scope).map(AgentLoopPluginToolResolver::loopTool);
+        return plugins.resolve(AgentTool.of(name), Optional.empty());
     }
 
     @Override
@@ -82,22 +80,5 @@ public final class AgentLoopPluginToolResolver implements ToolResolver, AutoClos
                 throw new IllegalStateException("Closing the tool registry failed", e);
             }
         }
-    }
-
-    private static Tool loopTool(ai.mindconnect.agent.tool.port.out.Tool plugin) {
-        return new Tool() {
-            private final ToolDefinition definition =
-                    new ToolDefinition(plugin.name(), plugin.description(), plugin.parametersSchema());
-
-            @Override
-            public ToolDefinition definition() {
-                return definition;
-            }
-
-            @Override
-            public ToolOutput execute(ToolCall call) {
-                return ToolOutput.ok(plugin.execute(call.arguments()));
-            }
-        };
     }
 }

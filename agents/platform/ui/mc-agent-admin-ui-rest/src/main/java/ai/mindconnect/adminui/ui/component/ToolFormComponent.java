@@ -7,7 +7,6 @@ import ai.mindconnect.chatui.ui.UiComponent;
 
 import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
@@ -21,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -108,9 +108,9 @@ public final class ToolFormComponent implements UiComponent {
 
         Object schema = null;
         if (!isNew) {
-            var resolved = toolRegistry.resolve(tool, ToolCallScope.detached(null));
+            var resolved = toolRegistry.resolve(tool, Optional.empty());
             if (resolved.isPresent()) {
-                schema = resolved.get().parametersSchema();
+                schema = resolved.get().definition().parametersSchema();
             } else if (inlineDefs.containsKey(tool.name())) {
                 // run_agent / run_agents: the schema is the sub-agent plugin's.
                 schema = inlineDefs.get(tool.name()).parametersSchema();

@@ -1,7 +1,9 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
-
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -24,30 +26,24 @@ final class StateTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "demo_state";
-    }
-
-    @Override
-    public String description() {
-        return "Saves the player's state for this adventure: hitPoints, inventory (comma-separated), note "
+    public ToolDefinition definition() {
+        return new ToolDefinition("demo_state", "Saves the player's state for this adventure: hitPoints, inventory (comma-separated), note "
                 + "(one line: where the player is and what is going on) and status (RUNNING, WON or LOST). "
-                + "Call it after every turn that changed something.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+                + "Call it after every turn that changed something.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "hitPoints", Map.of("type", "integer", "description", "Current hit points"),
                         "inventory", Map.of("type", "string", "description", "Everything the player carries, comma-separated"),
                         "note", Map.of("type", "string", "description", "Where the player is and what is going on, one line"),
                         "status", Map.of("type", "string", "enum", List.of("RUNNING", "WON", "LOST"))),
-                "required", List.of("hitPoints", "status"));
+                "required", List.of("hitPoints", "status")));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         // Adventures are keyed by their session, so the one of this session is one lookup.
         Optional<Adventure> current = sessionId == null ? Optional.empty() : adventures.find(sessionId);

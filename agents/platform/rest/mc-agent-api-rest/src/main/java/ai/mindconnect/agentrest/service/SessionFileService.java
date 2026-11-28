@@ -368,9 +368,9 @@ public class SessionFileService {
                     Path sessionDir = copy.get().getParent().getParent();
                     String file = sessionDir.relativize(copy.get()).toString().replace('\\', '/');
                     ToolCallScope scope = ToolCallScope.ofSession(session.userId(), sessionId, sessionDir.toString());
-                    result = scope.runWith(() -> executor.executeWorkflow(workflow,
+                    result = executor.executeWorkflow(workflow,
                             Map.of("file", file, "store", storeName, "file_id", stored.id().value()),
-                            Map.of(ToolCallScope.class.getName(), scope)));
+                            Map.of(ToolCallScope.class.getName(), scope));
                 } else {
                     Path dir = spoolBase.resolve("vector-store-uploads").resolve(storeName);
                     Files.createDirectories(dir);

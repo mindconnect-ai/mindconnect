@@ -22,6 +22,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.agent.tools.workflow.step.AgentInvoker;
 
@@ -35,11 +36,13 @@ final class RuntimeAgentInvoker implements AgentInvoker {
     private static final int DEFAULT_MAX_ROUNDS = 10;
 
     private final AgentRuntime runtime;
+    private final WorkflowCaller callers;
     private final WorkflowAgentCalls calls;
 
     /** @param timeout how long a step waits for the agent's answer */
-    RuntimeAgentInvoker(AgentRuntime runtime, Duration timeout) {
+    RuntimeAgentInvoker(AgentRuntime runtime, WorkflowCaller callers, Duration timeout) {
         this.runtime = runtime;
+        this.callers = callers;
         this.calls = new WorkflowAgentCalls(
                 name -> agents().findByName(name).map(agent -> agent.id()),
                 (agent, user) -> SessionId.of(runtime.service(SessionManagement.class).open(
@@ -55,8 +58,8 @@ final class RuntimeAgentInvoker implements AgentInvoker {
     }
 
     @Override
-    public String call(String agentName, String message) {
-        return calls.call(agentName, message);
+    public String call(String agentName, String message, ToolCallScope caller) {
+        return calls.call(agentName, message, callers.of(caller).orElse(null));
     }
 
     /**

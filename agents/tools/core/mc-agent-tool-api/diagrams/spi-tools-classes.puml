@@ -64,11 +64,8 @@ package tool {
     -pinned: Map<String, Object>
     -PinnedParamsTool(delegate: Tool, pinned: Map<String, Object>)
     {static} +wrap(agentTool: AgentTool, delegate: Tool): Tool
-    +name(): String
-    +description(): String
-    +parametersSchema(): Map<String, Object>
-    +execute(arguments: Map<String, Object>): String
-    +streamsResultToUser(): boolean
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
   }
   class AliasTool {
     {static} +OVERRIDE_KEY: String
@@ -77,11 +74,8 @@ package tool {
     -AliasTool(delegate: Tool, name: String)
     {static} +registryName(agentTool: AgentTool): String
     {static} +wrap(agentTool: AgentTool, delegate: Tool): Tool
-    +name(): String
-    +description(): String
-    +parametersSchema(): Map<String, Object>
-    +execute(arguments: Map<String, Object>): String
-    +streamsResultToUser(): boolean
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
   }
   interface Acquisition {
     +label(): String
@@ -103,11 +97,8 @@ package tool {
     -required: Set<String>
     -RequiredParamsTool(delegate: Tool, required: Set<String>)
     {static} +wrap(agentTool: AgentTool, delegate: Tool): Tool
-    +name(): String
-    +description(): String
-    +parametersSchema(): Map<String, Object>
-    +execute(arguments: Map<String, Object>): String
-    +streamsResultToUser(): boolean
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
   }
   class MapToolEnvironment {
     -services: Map<Class<?>, Object>
@@ -135,7 +126,7 @@ package tool {
     +userVariables(): java.util.List<ToolVariable>
     +connectionSpec(): ConnectionSpec
     +connectionTester(): Optional<ConnectionTester>
-    +create(toolName: String, agentTool: AgentTool, scope: ToolCallScope): Optional<Tool>
+    +create(toolName: String, agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
   }
   class FileRoots {
     -base: Path
@@ -159,12 +150,9 @@ package tool {
     {static} +account(provider: String): ConnectionParam
     {static} +of(name: String, provider: String): ConnectionParam
   }
-  interface Tool {
-    +name(): String
-    +description(): String
-    +parametersSchema(): Map<String, Object>
-    +execute(arguments: Map<String, Object>): String
-    +streamsResultToUser(): boolean
+  interface Tool <<mc-agent-loop-api>> {
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
   }
   class ConnectionBoundTool {
     -delegate: ConnectedTool
@@ -173,11 +161,8 @@ package tool {
     -userId: UserId
     -ConnectionBoundTool(delegate: ConnectedTool, spec: ConnectionSpec, connections: Connections, userId: UserId)
     {static} +wrap(delegate: Tool, spec: ConnectionSpec, connections: Connections, scope: ToolCallScope): Tool
-    +name(): String
-    +description(): String
-    +streamsResultToUser(): boolean
-    +parametersSchema(): Map<String, Object>
-    +execute(arguments: Map<String, Object>): String
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
     -available(param: ConnectionParam): List<ToolConnection>
     -offer(param: ConnectionParam, available: List<ToolConnection>): boolean
     -property(param: ConnectionParam, available: List<ToolConnection>): Map<String, Object>
@@ -191,7 +176,7 @@ package tool {
     {static} +of(delegate: ToolRegistry, disabledNames: String): ToolRegistry
     {static} ~parse(disabledNames: String): Set<String>
     +disabled(): Set<String>
-    +resolve(agentTool: AgentTool, scope: ToolCallScope): Optional<Tool>
+    +resolve(agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
     +knownToolNames(): Set<String>
     +toolNamesByGroup(): Map<String, Set<String>>
     +declaredVariables(): java.util.List<ToolVariable>
@@ -219,8 +204,6 @@ package tool {
     {static} +ofSession(userId: UserId, sessionId: SessionId, workingDir: String, additionalDirs: List<String>): ToolCallScope
     +forAgent(agentId: AgentId): ToolCallScope
     +inSession(): boolean
-    {static} +current(): Optional<ToolCallScope>
-    +runWith(body: Supplier<T>): T
     +hasWorkingDir(): boolean
     +fileRoots(fallbackBase: String): FileRoots
   }
@@ -308,11 +291,11 @@ package tool {
     +userVariables(): java.util.List<ToolVariable>
     +connectionSpec(): ConnectionSpec
     +connectionTester(): java.util.Optional<ConnectionTester>
-    +create(agentTool: AgentTool, scope: ToolCallScope): Tool
+    +create(agentTool: AgentTool, caller: Optional<ToolCallScope>): Tool
   }
   interface ConnectedTool {
-    +execute(arguments: Map<String, Object>, connections: BoundConnections): String
-    +execute(arguments: Map<String, Object>): String
+    +execute(call: ToolCall, connections: BoundConnections): ToolOutput
+    +execute(call: ToolCall): ToolOutput
   }
   interface ToolRepository {
     +settings(toolName: String): ToolSettings
@@ -329,7 +312,7 @@ package tool {
     +isEmpty(): boolean
   }
   interface ToolRegistry {
-    +resolve(agentTool: AgentTool, scope: ToolCallScope): Optional<Tool>
+    +resolve(agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
     +resolveAll(agentTools: List<AgentTool>, scope: ToolCallScope): List<Tool>
     +knownToolNames(): Set<String>
     +toolNamesByGroup(): Map<String, Set<String>>
@@ -347,7 +330,7 @@ package tool {
     -repository: ToolRepository
     -snapshot: Snapshot
     +OverlayToolRegistry(delegate: ToolRegistry, repository: ToolRepository)
-    +resolve(agentTool: AgentTool, scope: ToolCallScope): Optional<Tool>
+    +resolve(agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
     {static} -agentSpeaksForItself(agentTool: AgentTool): boolean
     +knownToolNames(): Set<String>
     +toolNamesByGroup(): Map<String, Set<String>>
@@ -401,7 +384,7 @@ package tool {
     +overridesSchema(toolName: String): Map<String, Object>
     +subgroupOf(toolName: String): String
     +releaseSession(sessionId: SessionId): void
-    +resolve(agentTool: AgentTool, scope: ToolCallScope): Optional<Tool>
+    +resolve(agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
     {static} ~decorate(agentTool: AgentTool, tool: Tool): Tool
   }
   interface UserToolRoster {
@@ -415,11 +398,8 @@ package tool {
     -DescribedTool(delegate: Tool, description: String, parameterDescriptions: Map<String, String>)
     {static} +wrap(delegate: Tool, settings: ToolSettings): Tool
     {static} +withDescription(delegate: Tool, description: String): Tool
-    +name(): String
-    +description(): String
-    +parametersSchema(): Map<String, Object>
-    +execute(arguments: Map<String, Object>): String
-    +streamsResultToUser(): boolean
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
   }
   class ToolBundles {
     -bundles: List<Bundle>
@@ -633,7 +613,7 @@ ToolBundles --> "*" Bundle : bundles
 ' MultiToolProvider mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/MultiToolProvider.java#MultiToolProvider
 ' FileRoots mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/FileRoots.java#FileRoots
 ' ConnectionParam mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ConnectionParam.java#ConnectionParam
-' Tool mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/Tool.java#Tool
+' Tool mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/port/out/Tool.java#Tool
 ' ConnectionBoundTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ConnectionBoundTool.java#ConnectionBoundTool
 ' ConfiguredToolRegistry mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ConfiguredToolRegistry.java#ConfiguredToolRegistry
 ' ToolCallScope mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolCallScope.java#ToolCallScope

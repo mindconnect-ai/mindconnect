@@ -1,10 +1,13 @@
 package ai.mindconnect.extension.demo;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
+
+import java.util.Optional;
 
 /**
  * Registered in {@code META-INF/services} and named in the manifest like the
@@ -37,8 +40,8 @@ public final class StateToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        String sessionId = scope == null || scope.sessionId() == null ? null : scope.sessionId().value();
+    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        String sessionId = caller.map(ToolCallScope::sessionId).map(SessionId::value).orElse(null);
         return new StateTool(adventures, sessionId);
     }
 }

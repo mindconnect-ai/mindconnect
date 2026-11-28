@@ -1,10 +1,13 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.service.AliasTool;
@@ -51,15 +54,15 @@ class ConfiguredToolRegistryTest {
                 .as("a group left without tools is no group")
                 .doesNotContainKey("shell");
         assertThat(registry.overridesSchema("bash")).isEmpty();
-        assertThat(registry.resolve(AgentTool.of("glob"), SCOPE)).isPresent();
+        assertThat(registry.resolve(AgentTool.of("glob"), Optional.of(SCOPE))).isPresent();
     }
 
     @Test
     void an_agent_that_names_it_goes_without_under_any_name() {
         ToolRegistry registry = ConfiguredToolRegistry.of(new FakeRegistry(), "bash");
 
-        assertThat(registry.resolve(AgentTool.of("bash", "run anything"), SCOPE)).isEmpty();
-        assertThat(registry.resolve(AgentTool.of("shell", null, Map.of(AliasTool.OVERRIDE_KEY, "bash")), SCOPE))
+        assertThat(registry.resolve(AgentTool.of("bash", "run anything"), Optional.of(SCOPE))).isEmpty();
+        assertThat(registry.resolve(AgentTool.of("shell", null, Map.of(AliasTool.OVERRIDE_KEY, "bash")), Optional.of(SCOPE)))
                 .as("an alias does not bring it back")
                 .isEmpty();
     }
@@ -72,7 +75,7 @@ class ConfiguredToolRegistryTest {
                 ConfiguredToolRegistry.of(new FakeRegistry(), "bash"), repository);
 
         assertThat(registry.knownToolNames()).doesNotContain("bash");
-        assertThat(registry.resolve(AgentTool.of("bash"), SCOPE)).isEmpty();
+        assertThat(registry.resolve(AgentTool.of("bash"), Optional.of(SCOPE))).isEmpty();
     }
 
     @Test
@@ -97,16 +100,22 @@ class ConfiguredToolRegistryTest {
         private static final List<String> NAMES = List.of("glob", "web_search", "bash");
 
         @Override
-        public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
+        public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
             String name = AliasTool.registryName(agentTool);
             if (!NAMES.contains(name)) {
                 return Optional.empty();
             }
             Tool tool = new Tool() {
-                @Override public String name() { return name; }
-                @Override public String description() { return "description of " + name; }
-                @Override public Map<String, Object> parametersSchema() { return Map.of("type", "object"); }
-                @Override public String execute(Map<String, Object> arguments) { return "ran " + name; }
+
+                @Override public ToolDefinition definition() {
+                    return new ToolDefinition(name, "description of " + name, Map.of("type", "object"));
+                }
+
+                @Override public ToolOutput execute(ToolCall call) {
+                    return ToolOutput.ok(execute(call.arguments()));
+                }
+
+                public String execute(Map<String, Object> arguments) { return "ran " + name; }
             };
             return Optional.of(SpiToolRegistry.decorate(agentTool, tool));
         }

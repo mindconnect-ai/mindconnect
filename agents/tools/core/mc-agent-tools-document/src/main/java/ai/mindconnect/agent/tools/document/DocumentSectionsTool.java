@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.tools.document;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tools.document.DocumentModel;
 import ai.mindconnect.agent.tools.document.DocumentReader;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -51,25 +54,15 @@ public final class DocumentSectionsTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "document_sections";
-    }
-
-    @Override
-    public String description() {
-        return "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
+    public ToolDefinition definition() {
+        return new ToolDefinition("document_sections", "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
                "Splits a document (PDF, Word .docx, text/markdown) into its sections — one per " +
                "heading, each with its exact content — and returns them as a JSON array: " +
                "{\"path\", \"sectionCount\", \"sections\": [{\"index\", \"level\", \"title\", \"content\"}]}. " +
                "Word boundaries are exact (heading styles); PDFs are page-granular (bookmarks). " +
                "With include_content=false only the structure is returned (like document_outline, " +
                "but as data). Note: with content included the result can be large — for a quick " +
-               "overview prefer include_content=false or document_outline.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+               "overview prefer include_content=false or document_outline.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -82,10 +75,14 @@ public final class DocumentSectionsTool implements Tool {
                         )
                 ),
                 "required", new String[]{"path"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         Object rawPath = arguments.get("path");
         if (rawPath == null || rawPath.toString().isBlank()) {

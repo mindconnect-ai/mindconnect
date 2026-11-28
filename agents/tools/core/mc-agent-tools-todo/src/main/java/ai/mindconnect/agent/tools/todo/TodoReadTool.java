@@ -1,7 +1,10 @@
 package ai.mindconnect.agent.tools.todo;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.util.Map;
 
@@ -35,27 +38,28 @@ public class TodoReadTool implements Tool {
         this.sessionId = sessionId;
     }
 
-    @Override public String name() { return NAME; }
+    private Map<String, Object> parametersSchema() {
+        // No arguments — the session is implicit.
+        return Map.of("type", "object", "properties", Map.of());
+    }
 
     @Override
-    public String description() {
-        return """
+    public ToolDefinition definition() {
+        return new ToolDefinition(NAME, """
                 Return the current session's todo list.
 
                 Use this to check what's still open or what you've already done
                 before deciding the next step. Has no side effects — it doesn't
                 modify anything. If you want to mark a step done or refine the
                 plan, call `todo_write` with the new full list afterwards.
-                """;
+                """, parametersSchema());
     }
 
     @Override
-    public Map<String, Object> parametersSchema() {
-        // No arguments — the session is implicit.
-        return Map.of("type", "object", "properties", Map.of());
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
     }
 
-    @Override
     public String execute(Map<String, Object> arguments) {
         TodoList list = service.load(sessionId);
         if (list == null || list.isEmpty()) {

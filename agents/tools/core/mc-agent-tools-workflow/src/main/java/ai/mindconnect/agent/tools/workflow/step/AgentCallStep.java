@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.workflow.execution.BaseStepInstance;
 
 /**
@@ -45,7 +46,11 @@ public class AgentCallStep extends BaseStepInstance<AgentCallData> {
         }
 
         logDebug("calling agent '%s'", agentName);
-        String answer = AgentInvokers.require().call(agentName, message);
+        // On whose behalf: the host puts the caller's scope on the run; a run
+        // started for nobody in particular has none.
+        ToolCallScope caller = getWorkflowContext() == null ? null
+                : getWorkflowContext().getAttribute(ToolCallScope.class);
+        String answer = AgentInvokers.require().call(agentName, message, caller);
         setResult(answer);
     }
 

@@ -1,8 +1,6 @@
 package ai.mindconnect.agent.starter.workflow;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
@@ -22,7 +20,6 @@ import org.springframework.context.annotation.Configuration;
 
 import javax.sql.DataSource;
 import java.nio.file.Path;
-import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -35,8 +32,8 @@ import java.util.function.Supplier;
  *
  * <p>The same seam carries the request into a workflow run, on the request
  * thread or the one the run is streamed from: the admin UI asks for a
- * {@code RunThreadContext} and this configuration answers with the scope's
- * namespace and the request's user as the run's {@code ToolCallScope}.
+ * {@code RunThreadContext} and this configuration binds the run's thread to the
+ * request's scope — its namespace and its user, whom the run's steps act for.
  */
 @AutoConfiguration(
         afterName = {
@@ -117,31 +114,16 @@ public class NamespacedWorkflowStoresAutoConfiguration {
 
         /**
          * A run started from the admin screens or the REST API works in the namespace of the
-         * request that started it, and its tool and agent steps act for the request's user —
-         * their mail, their connections — not for the workflow user, who has none. A
-         * {@link ToolCallScope} already bound to the thread wins; a request without a user
-         * starts a run on nobody's behalf, as before.
+         * request that started it, its thread bound to the request's scope; its tool and agent
+         * steps act for the request's user — their mail, their connections — not for the
+         * workflow user, who has none ({@link WorkflowCaller} reads the user from that scope).
+         * A request without a user starts a run on nobody's behalf, as before.
          */
         @Bean
         @ConditionalOnMissingBean
         ai.mindconnect.workflow.admin.run.RunThreadContext workflowRunThreadContext(ScopeSupplier scope) {
-            return body -> {
-                boolean bound = scope instanceof ThreadBoundScopeSupplier threadBound && threadBound.isBound();
-                Runnable inNamespace = bound ? ((ThreadBoundScopeSupplier) scope).wrap(body) : body;
-                Optional<ToolCallScope> caller = ToolCallScope.current()
-                        .or(() -> userOf(scope, bound).map(ToolCallScope::detached));
-                if (caller.isEmpty()) return inNamespace;
-                return () -> caller.get().runWith(() -> {
-                    inNamespace.run();
-                    return null;
-                });
-            };
-        }
-
-        /** The request's user; an unbound thread has none, whatever a fallback scope says. */
-        private static Optional<UserId> userOf(ScopeSupplier scope, boolean bound) {
-            if (scope instanceof ThreadBoundScopeSupplier && !bound) return Optional.empty();
-            return scope.get().userIfAny();
+            return body -> scope instanceof ThreadBoundScopeSupplier threadBound && threadBound.isBound()
+                    ? threadBound.wrap(body) : body;
         }
     }
 }

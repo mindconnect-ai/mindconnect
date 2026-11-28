@@ -1,10 +1,11 @@
 package ai.mindconnect.office.tools;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.port.out.Connections;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.tool.port.out.TimeZones;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.calendar.CalendarAccounts;
@@ -75,8 +76,9 @@ public class CalendarToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
-        if (calendar == null || scope == null || scope.userId() == null) return Optional.empty();
-        return calendar.create(toolName, scope.userId());
+    public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller) {
+        UserId user = caller.map(ToolCallScope::userId).orElse(null);
+        if (calendar == null || user == null) return Optional.empty();
+        return calendar.create(toolName, user);
     }
 }

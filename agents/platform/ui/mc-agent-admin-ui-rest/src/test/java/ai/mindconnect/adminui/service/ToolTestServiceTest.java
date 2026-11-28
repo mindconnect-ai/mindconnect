@@ -1,8 +1,11 @@
 package ai.mindconnect.adminui.service;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -57,13 +60,19 @@ class ToolTestServiceTest {
         }
 
         @Override
-        public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
-            resolvedIn = scope;
+        public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
+            resolvedIn = scope.orElseThrow();
             return Optional.of(new Tool() {
-                @Override public String name() { return agentTool.name(); }
-                @Override public String description() { return "a test tool"; }
-                @Override public Map<String, Object> parametersSchema() { return Map.of("type", "object"); }
-                @Override public String execute(Map<String, Object> arguments) { return behaviour.apply(arguments); }
+
+                @Override public ToolDefinition definition() {
+                    return new ToolDefinition(agentTool.name(), "a test tool", Map.of("type", "object"));
+                }
+
+                @Override public ToolOutput execute(ToolCall call) {
+                    return ToolOutput.ok(execute(call.arguments()));
+                }
+
+                public String execute(Map<String, Object> arguments) { return behaviour.apply(arguments); }
             });
         }
 

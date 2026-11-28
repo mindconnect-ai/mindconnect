@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.tools.usermemory;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,19 +40,7 @@ public class MemoryReadTool implements Tool {
         this.reach = reach == null ? MemoryReach.USER : reach;
     }
 
-    @Override public String name() { return NAME; }
-
-    @Override
-    public String description() {
-        return """
-                Read a memory about the user in full, by the name the "Memory" section of your instructions
-                lists it under. Read a memory before you rely on it or update it. Without a name, lists
-                every memory with its description.
-                """;
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("name", Map.of(
                 "type", "string",
@@ -60,6 +51,19 @@ public class MemoryReadTool implements Tool {
     }
 
     @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition(NAME, """
+                Read a memory about the user in full, by the name the "Memory" section of your instructions
+                lists it under. Read a memory before you rely on it or update it. Without a name, lists
+                every memory with its description.
+                """, parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         if (userId == null) return "No user in this chat — there is no memory to read.";
         String name = MemoryWriteTool.string(arguments.get("name"));

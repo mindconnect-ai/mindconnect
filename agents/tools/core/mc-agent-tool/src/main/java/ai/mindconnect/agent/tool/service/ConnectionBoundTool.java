@@ -1,6 +1,10 @@
 package ai.mindconnect.agent.tool.service;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.BoundConnections;
 import ai.mindconnect.agent.tool.domain.ConnectionParam;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -8,7 +12,6 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.agent.tool.port.out.ConnectedTool;
 import ai.mindconnect.agent.tool.port.out.Connections;
-import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -59,24 +62,23 @@ public final class ConnectionBoundTool implements Tool {
      * declared a {@link ConnectionSpec}; returns it unchanged otherwise, so a
      * tool that needs no account carries no wrapper at all.
      */
-    public static Tool wrap(Tool delegate, ConnectionSpec spec, Connections connections, ToolCallScope scope) {
+    public static Tool wrap(Tool delegate, ConnectionSpec spec, Connections connections, Optional<ToolCallScope> caller) {
         if (!(delegate instanceof ConnectedTool connected) || spec == null) {
             return delegate;
         }
         return new ConnectionBoundTool(connected, spec,
                 connections == null ? Connections.none() : connections,
-                scope == null ? null : scope.userId());
+                caller.map(ToolCallScope::userId).orElse(null));
     }
 
-    @Override public String name() { return delegate.name(); }
-
-    @Override public String description() { return delegate.description(); }
-
-    @Override public boolean streamsResultToUser() { return delegate.streamsResultToUser(); }
-
     @Override
-    public Map<String, Object> parametersSchema() {
-        Map<String, Object> schema = delegate.parametersSchema();
+    public ToolDefinition definition() {
+        ToolDefinition underlying = delegate.definition();
+        return new ToolDefinition(underlying.name(), underlying.description(),
+                parametersSchema(underlying.parametersSchema()));
+    }
+
+    private Map<String, Object> parametersSchema(Map<String, Object> schema) {
         Map<String, Map<String, Object>> offered = new LinkedHashMap<>();
         List<String> required = new ArrayList<>();
         for (ConnectionParam param : spec.params()) {
@@ -93,8 +95,8 @@ public final class ConnectionBoundTool implements Tool {
     }
 
     @Override
-    public String execute(Map<String, Object> arguments) {
-        Map<String, Object> rest = new LinkedHashMap<>(arguments == null ? Map.of() : arguments);
+    public ToolOutput execute(ToolCall call) {
+        Map<String, Object> rest = new LinkedHashMap<>(call.arguments());
         Map<String, ToolConnection> bound = new LinkedHashMap<>();
         for (ConnectionParam param : spec.params()) {
             Object named = rest.remove(param.name());
@@ -104,16 +106,16 @@ public final class ConnectionBoundTool implements Tool {
                     : connections.resolve(userId, param.provider(), key);
             if (found.isEmpty()) {
                 if (!param.required()) continue;
-                return "Error: " + missing(param, key);
+                return ToolOutput.ok("Error: " + missing(param, key));
             }
             ToolConnection connection = found.get();
             if (!connection.usable()) {
-                return "Error: your " + spec.title() + " \"" + connection.label() + "\" is not usable right now. "
-                        + "Open it in your profile under Connections and connect it again.";
+                return ToolOutput.ok("Error: your " + spec.title() + " \"" + connection.label() + "\" is not usable right now. "
+                        + "Open it in your profile under Connections and connect it again.");
             }
             bound.put(param.name(), connection);
         }
-        return delegate.execute(rest, new BoundConnections(bound));
+        return delegate.execute(new ToolCall(call.callId(), call.toolName(), rest), new BoundConnections(bound));
     }
 
     // ── what to offer ───────────────────────────────────────────────────────
@@ -161,7 +163,7 @@ public final class ConnectionBoundTool implements Tool {
     private static Map<String, Object> withProperties(Map<String, Object> schema,
                                                       Map<String, Map<String, Object>> offered,
                                                       List<String> required) {
-        Map<String, Object> patched = schema == null ? new LinkedHashMap<>() : new LinkedHashMap<>(schema);
+        Map<String, Object> patched = new LinkedHashMap<>(schema);
         patched.putIfAbsent("type", "object");
 
         Map<String, Object> properties = new LinkedHashMap<>();

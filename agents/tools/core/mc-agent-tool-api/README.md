@@ -1,7 +1,9 @@
 # mc-agent-tool-api
 
-What a tool IS: the domain of a tool binding and the ports a tool plugin
-implements or asks for. Interfaces and values only; the implementation of the
+How a tool gets bound: the domain of a tool binding and the ports a tool plugin
+implements or asks for. A tool itself is the loop's `Tool` of `mc-agent-loop-api`
+(`definition()`, `execute(ToolCall)`), so a plugin tool can answer, ask or hand
+the call to agents like any loop tool. Interfaces and values only; the implementation of the
 ports is [`mc-agent-tool`](../mc-agent-tool/README.md). A tool plugin that
 implements `ToolFactory` or `MultiToolProvider` depends on this module alone.
 Decision: [0004 core/adapter module pairs](../../../../doc/decisions/0004-core-adapter-module-pairs.md).
@@ -10,7 +12,7 @@ Decision: [0004 core/adapter module pairs](../../../../doc/decisions/0004-core-a
 domain    AgentTool · AgentToolId · ToolCallScope · ToolSettings · ToolVariable
           ConnectionSpec · ConnectionParam · ConnectionTest · ToolConnection
           BoundConnections · Acquisition · FileRoots · WorkspaceEntry
-port.out  Tool · ToolFactory · MultiToolProvider · ConnectedTool · ToolRegistry
+port.out  ToolFactory · MultiToolProvider · ConnectedTool · ToolRegistry
           ToolRepository · ToolAdvisor · ToolEnvironment · UserToolRoster
           Connections · ConnectionTester · TimeZones
           WorkspaceFiles · WorkspaceProvider · WorkspaceWalker · CommandRunner
@@ -20,6 +22,9 @@ port.out  Tool · ToolFactory · MultiToolProvider · ConnectedTool · ToolRegis
 `bash` runs; without a `WorkspaceProvider` in the `ToolEnvironment` the tools
 use this machine (`LocalWorkspaceFiles` in `mc-agent-tool`).
 
-Dependencies: `mc-agent-domain`, `mc-common`, `mc-schema`.
+A factory makes a tool for an `Optional<ToolCallScope>`: the caller it works
+for, empty where nobody calls in particular (a bare loop, a catalog).
+
+Dependencies: `mc-agent-loop-api` (JDK only), `mc-agent-domain`, `mc-common`, `mc-schema`.
 
 `diagrams/spi-tools-classes.puml` draws the classes of both modules.

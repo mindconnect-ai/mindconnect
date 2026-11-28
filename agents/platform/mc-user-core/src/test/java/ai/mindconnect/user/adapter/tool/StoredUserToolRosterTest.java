@@ -36,8 +36,8 @@ class StoredUserToolRosterTest {
 
     /** A registry with one group, for the set rows. */
     private static final ai.mindconnect.agent.tool.port.out.ToolRegistry EMAIL_REGISTRY = new ai.mindconnect.agent.tool.port.out.ToolRegistry() {
-        @Override public java.util.Optional<ai.mindconnect.agent.tool.port.out.Tool> resolve(AgentTool tool,
-                ai.mindconnect.agent.tool.domain.ToolCallScope scope) { return java.util.Optional.empty(); }
+        @Override public java.util.Optional<ai.mindconnect.agent.loop.port.out.Tool> resolve(AgentTool tool,
+                java.util.Optional<ai.mindconnect.agent.tool.domain.ToolCallScope> caller) { return java.util.Optional.empty(); }
         @Override public java.util.Set<String> knownToolNames() {
             return java.util.Set.of("email_list_messages", "email_read_message", "email_send_message");
         }

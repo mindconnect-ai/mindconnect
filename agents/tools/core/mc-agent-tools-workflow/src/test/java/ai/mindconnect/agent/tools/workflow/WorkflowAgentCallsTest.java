@@ -49,15 +49,15 @@ class WorkflowAgentCallsTest {
 
     @Test
     void the_agent_is_asked_as_the_user_the_workflow_runs_for() {
-        String answer = ToolCallScope.detached(UserId.of("anna"))
-                .runWith(() -> calls(answered("Done."), Duration.ofSeconds(5)).call("writer", "Write it."));
+        String answer = calls(answered("Done."), Duration.ofSeconds(5))
+                .call("writer", "Write it.", ToolCallScope.detached(UserId.of("anna")));
         assertThat(answer).isEqualTo("Done.");
         assertThat(openedFor).containsExactly(UserId.of("anna"));
     }
 
     @Test
     void a_run_on_nobodys_behalf_asks_as_the_workflow_user() {
-        calls(answered("ok"), Duration.ofSeconds(5)).call("writer", "Write it.");
+        calls(answered("ok"), Duration.ofSeconds(5)).call("writer", "Write it.", null);
         assertThat(openedFor).containsExactly(UserId.of(WorkflowAgentCalls.WORKFLOW_USER));
     }
 
@@ -65,7 +65,7 @@ class WorkflowAgentCallsTest {
     void a_turn_that_stops_for_an_approval_fails_the_step_instead_of_blocking_it() {
         Turn turn = new Turn(CompletableFuture.completedFuture(
                 new WorkflowAgentCalls.Outcome(null, List.of("mail_send"))));
-        assertThatThrownBy(() -> calls(turn, Duration.ofSeconds(5)).call("writer", "Send it."))
+        assertThatThrownBy(() -> calls(turn, Duration.ofSeconds(5)).call("writer", "Send it.", null))
                 .hasMessageContaining("approval of mail_send");
         assertThat(turn.cancelled).isTrue();
     }
@@ -73,14 +73,14 @@ class WorkflowAgentCallsTest {
     @Test
     void a_turn_that_does_not_answer_in_time_is_cancelled() {
         Turn turn = new Turn(new CompletableFuture<>());
-        assertThatThrownBy(() -> calls(turn, Duration.ofMillis(50)).call("writer", "Think."))
+        assertThatThrownBy(() -> calls(turn, Duration.ofMillis(50)).call("writer", "Think.", null))
                 .hasMessageContaining("gave no answer");
         assertThat(turn.cancelled).isTrue();
     }
 
     @Test
     void an_unknown_agent_is_named() {
-        assertThatThrownBy(() -> calls(answered("x"), Duration.ofSeconds(1)).call("nobody", "Hi"))
+        assertThatThrownBy(() -> calls(answered("x"), Duration.ofSeconds(1)).call("nobody", "Hi", null))
                 .hasMessageContaining("No agent named 'nobody'");
     }
 }

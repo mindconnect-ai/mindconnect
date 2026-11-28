@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.tools.code;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tools.code.CodeLanguages.CodeLanguage;
 
 import java.nio.file.Path;
@@ -43,27 +46,6 @@ public final class CodeExecuteTool implements Tool {
         this.languages = languages;
         this.sessionKey = sessionKey;
         this.network = network;
-    }
-
-    @Override
-    public String name() {
-        return "code_execute";
-    }
-
-    /**
-     * What the model needs to write a program that works the first time:
-     * which interpreters, what is installed, where files go, what survives a
-     * call and what the limits are. Built from the actual settings, so a
-     * binding must not replace it with a fixed text.
-     */
-    @Override
-    public String description() {
-        return "Runs a program in a container and returns its exit code, stdout and stderr. "
-                + languagesNote()
-                + networkNote()
-                + filesNote()
-                + mountNote()
-                + lifecycleNote();
     }
 
     /**
@@ -136,8 +118,7 @@ public final class CodeExecuteTool implements Tool {
                         : ", writable. ");
     }
 
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> language = new LinkedHashMap<>();
         language.put("type", "string");
         language.put("enum", List.copyOf(languages.keySet()));
@@ -153,6 +134,20 @@ public final class CodeExecuteTool implements Tool {
     }
 
     @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition("code_execute", "Runs a program in a container and returns its exit code, stdout and stderr. "
+                + languagesNote()
+                + networkNote()
+                + filesNote()
+                + mountNote()
+                + lifecycleNote(), parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String languageName = String.valueOf(arguments.get("language")).toLowerCase();
         CodeLanguage language = languages.get(languageName);

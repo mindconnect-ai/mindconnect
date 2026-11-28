@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.CommandRunner;
 
 import java.time.Duration;
@@ -26,21 +29,15 @@ public class RemoteProcessListTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "process_list";
+    public ToolDefinition definition() {
+        return new ProcessListTool(null).definition();
     }
 
     @Override
-    public String description() {
-        return new ProcessListTool(null).description();
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
     }
 
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return new ProcessListTool(null).parametersSchema();
-    }
-
-    @Override
     public String execute(Map<String, Object> arguments) {
         return listing(runner);
     }

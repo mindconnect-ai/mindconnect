@@ -5,6 +5,7 @@ import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.util.Optional;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.ServiceLoader;
@@ -68,10 +69,10 @@ class ProcessListToolTest {
     void takesNoParameters_andPointsAwayFromPs() {
         ProcessListTool list = new ProcessListTool(null);
 
-        assertThat(list.name()).isEqualTo("process_list");
-        assertThat((Map<?, ?>) list.parametersSchema().get("properties")).isEmpty();
-        assertThat(list.description()).contains("background=true").contains("not ps");
-        assertThat(new ProcessKillTool(null).description()).contains("call process_list instead")
+        assertThat(list.definition().name()).isEqualTo("process_list");
+        assertThat((Map<?, ?>) list.definition().parametersSchema().get("properties")).isEmpty();
+        assertThat(list.definition().description()).contains("background=true").contains("not ps");
+        assertThat(new ProcessKillTool(null).definition().description()).contains("call process_list instead")
                 .doesNotContain("Without a pid");
     }
 
@@ -82,7 +83,7 @@ class ProcessListToolTest {
         assertThat(factories).filteredOn(f -> f.name().equals("process_list")).singleElement()
                 .satisfies(f -> {
                     assertThat(f.group()).isEqualTo("files");
-                    assertThat(f.create(null, null)).isInstanceOf(ProcessListTool.class);
+                    assertThat(f.create(null, Optional.empty())).isInstanceOf(ProcessListTool.class);
                 });
     }
 }

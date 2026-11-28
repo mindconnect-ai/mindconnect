@@ -1,9 +1,12 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
@@ -12,6 +15,7 @@ import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
 import ai.mindconnect.vectorstore.embedding.MetadataFilter;
 
+import java.util.Optional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -65,39 +69,30 @@ public final class VectorTools {
 
     public static final class UpsertFactory extends BaseFactory {
         @Override public String name() { return "vector_upsert"; }
-        @Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
-            return new UpsertTool(stores, scope);
+        @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+            return new UpsertTool(stores, caller.orElse(null));
         }
     }
 
     public static final class SearchFactory extends BaseFactory {
         @Override public String name() { return "vector_search"; }
-        @Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
-            return new SearchTool(stores, scope);
+        @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+            return new SearchTool(stores, caller.orElse(null));
         }
     }
 
     public static final class DeleteFileFactory extends BaseFactory {
         @Override public String name() { return "vector_delete_file"; }
-        @Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
-            return new DeleteFileTool(stores, scope);
+        @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+            return new DeleteFileTool(stores, caller.orElse(null));
         }
     }
 
     // ── tools ──────────────────────────────────────────────────────────────
 
     record UpsertTool(VectorStores stores, ToolCallScope callScope) implements Tool {
-        @Override public String name() { return "vector_upsert"; }
 
-        @Override public String description() {
-            return "Embeds text chunks and stores them in a vector store, replacing all previous "
-                    + "chunks of the same file_id. Chunks are objects with 'text' and an optional "
-                    + "'title' (e.g. the section heading). Use vector_search to retrieve them later. "
-                    + "A stored file (type 'file') that is indexed already is only listed in the store: "
-                    + "its indexed text is shared with other stores and chats and is not replaced.";
-        }
-
-        @Override public Map<String, Object> parametersSchema() {
+        private Map<String, Object> parametersSchema() {
             Map<String, Object> chunk = Map.of("type", "object",
                     "properties", Map.of(
                             "text", Map.of("type", "string"),
@@ -121,7 +116,21 @@ public final class VectorTools {
                     List.of("store", "file_id", "chunks"));
         }
 
-        @Override public String execute(Map<String, Object> arguments) {
+        @Override
+        public ToolDefinition definition() {
+            return new ToolDefinition("vector_upsert", "Embeds text chunks and stores them in a vector store, replacing all previous "
+                    + "chunks of the same file_id. Chunks are objects with 'text' and an optional "
+                    + "'title' (e.g. the section heading). Use vector_search to retrieve them later. "
+                    + "A stored file (type 'file') that is indexed already is only listed in the store: "
+                    + "its indexed text is shared with other stores and chats and is not replaced.", parametersSchema());
+        }
+
+        @Override
+        public ToolOutput execute(ToolCall call) {
+            return ToolOutput.ok(execute(call.arguments()));
+        }
+
+        public String execute(Map<String, Object> arguments) {
             String storeName = str(arguments, "store");
             String fileId = str(arguments, "file_id");
             if (storeName == null || fileId == null
@@ -199,21 +208,16 @@ public final class VectorTools {
 
     record SearchTool(VectorStores stores, ToolCallScope callScope) implements Tool {
 
-        @Override public String name() { return "vector_search"; }
-
-        @Override public String description() {
-            return "Semantic search over a vector store: embeds the query and returns the most "
+        @Override
+        public ToolDefinition definition() {
+            return new ToolDefinition("vector_search", "Semantic search over a vector store: embeds the query and returns the most "
                     + "similar stored chunks with their source file and score. "
                     + "USE THIS to find a passage in a long document, across several files at once, "
                     + "or in a knowledge store by name; omit 'store' for the files the user attached "
                     + "to this chat. An attached file the prompt names with a path is on the "
                     + "filesystem as well: file_read and the document tools open it, and that is the "
                     + "better way when the exact content, the structure or a whole short file is what "
-                    + "the question needs. Only a file without a path can be read by search alone.";
-        }
-
-        @Override public Map<String, Object> parametersSchema() {
-            return schema(Map.of(
+                    + "the question needs. Only a file without a path can be read by search alone.", schema(Map.of(
                     "store", Map.of("type", "string", "description",
                             "Vector store name. Omit to search this chat session's upload store "
                                     + "(files the user attached to the conversation)."),
@@ -232,10 +236,15 @@ public final class VectorTools {
                                     + "alone is ambiguous. Omit for all."),
                     "where", Map.of("type", "object", "additionalProperties", Map.of("type", "string"),
                             "description", "Only chunks whose metadata has these values, e.g. {\"title\": \"Pricing\"}.")),
-                    List.of("query"));
+                    List.of("query")));
         }
 
-        @Override public String execute(Map<String, Object> arguments) {
+        @Override
+        public ToolOutput execute(ToolCall call) {
+            return ToolOutput.ok(execute(call.arguments()));
+        }
+
+        public String execute(Map<String, Object> arguments) {
             String storeName = str(arguments, "store");
             String query = str(arguments, "query");
             if (query == null) {
@@ -292,21 +301,22 @@ public final class VectorTools {
     }
 
     record DeleteFileTool(VectorStores stores, ToolCallScope callScope) implements Tool {
-        @Override public String name() { return "vector_delete_file"; }
 
-        @Override public String description() {
-            return "Takes one file or document off a vector store. A stored file stays searchable "
-                    + "in the other stores and chats that list it.";
-        }
-
-        @Override public Map<String, Object> parametersSchema() {
-            return schema(Map.of(
+        @Override
+        public ToolDefinition definition() {
+            return new ToolDefinition("vector_delete_file", "Takes one file or document off a vector store. A stored file stays searchable "
+                    + "in the other stores and chats that list it.", schema(Map.of(
                     "store", Map.of("type", "string"),
                     "file_id", Map.of("type", "string")),
-                    List.of("store", "file_id"));
+                    List.of("store", "file_id")));
         }
 
-        @Override public String execute(Map<String, Object> arguments) {
+        @Override
+        public ToolOutput execute(ToolCall call) {
+            return ToolOutput.ok(execute(call.arguments()));
+        }
+
+        public String execute(Map<String, Object> arguments) {
             String storeName = str(arguments, "store");
             String fileId = str(arguments, "file_id");
             if (storeName == null || fileId == null) {

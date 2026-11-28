@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.tools.browser;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tools.document.HtmlLinkExtractor;
 import ai.mindconnect.agent.tools.document.HtmlToMarkdown;
 import ai.mindconnect.agent.tools.document.RelevantExcerpts;
@@ -55,21 +58,14 @@ public class WebReadBrowserTool implements Tool {
      */
     private static final double SETTLE_TIMEOUT_MS = 8_000;
 
-    @Override public String name() { return NAME; }
-
     @Override
-    public String description() {
-        return "Fetches a URL via a headless browser (JavaScript executed) and returns the rendered "
+    public ToolDefinition definition() {
+        return new ToolDefinition(NAME, "Fetches a URL via a headless browser (JavaScript executed) and returns the rendered "
              + "page as Markdown with inline `[text](url)` links. Use this when web_read returns an "
              + "empty body, a cookie banner, or only the SPA loading shell. Much slower than web_read "
              + "(1-5 seconds per call) — always try web_read first.\n"
              + "Pass the same `query` you gave web_read: only the passages bearing on it are "
-             + "returned, so a long page cannot flood the context.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+             + "returned, so a long page cannot flood the context.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "url", Map.of(
@@ -94,10 +90,14 @@ public class WebReadBrowserTool implements Tool {
                         )
                 ),
                 "required", new String[]{"url"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String url = (String) arguments.get("url");
         if (url == null || url.isBlank()) return "Error: url is required";

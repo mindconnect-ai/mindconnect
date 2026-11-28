@@ -1,8 +1,10 @@
 package ai.mindconnect.agent.tools.builtin;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+
+import java.util.Optional;
 
 
 public final class FileListToolFactory extends FileRootedToolFactory {
@@ -10,7 +12,7 @@ public final class FileListToolFactory extends FileRootedToolFactory {
 
     @Override public String group() { return "files"; }
 
-    @Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        return new FileListTool(files(agentTool, scope));
+    @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        return new FileListTool(files(agentTool, caller));
     }
 }

@@ -1,7 +1,8 @@
 package ai.mindconnect.agent.tools.code;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
@@ -127,9 +128,9 @@ public final class CodeExecuteToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        if (workspaces.isPresent()) {
-            Optional<CommandRunner> runner = workspaces.get().commands(scope, agentTool);
+    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        if (workspaces.isPresent() && caller.isPresent()) {
+            Optional<CommandRunner> runner = workspaces.get().commands(caller.get(), agentTool);
             if (runner.isPresent()) {
                 return new RemoteCodeExecuteTool(runner.get(), timeout);
             }
@@ -142,8 +143,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
         // for everything unlisted or invalid.
         String network = agentTool == null ? defaultNetwork
                 : networkOrDefault(String.valueOf(agentTool.overrides().getOrDefault("network", "")), defaultNetwork);
-        return new CodeExecuteTool(service, languages, sessionKey(scope), network, mount(agentTool),
-                dirs(scope));
+        return new CodeExecuteTool(service, languages, sessionKey(caller), network, mount(agentTool),
+                dirs(caller));
     }
 
     /**
@@ -152,8 +153,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
      * and the user's Files dialog look. None without a scope: the container
      * keeps a scratch directory of its own.
      */
-    private static SessionDirs dirs(ToolCallScope scope) {
-        return scope == null ? SessionDirs.none() : SessionDirs.of(scope.workingDir(), scope.additionalDirs());
+    private static SessionDirs dirs(Optional<ToolCallScope> caller) {
+        return caller.map(scope -> SessionDirs.of(scope.workingDir(), scope.additionalDirs())).orElse(SessionDirs.none());
     }
 
     /**
@@ -208,8 +209,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
      * calls within one conversation share warm state; a shared fallback
      * otherwise. Sanitised because it becomes a directory name.
      */
-    private static String sessionKey(ToolCallScope scope) {
-        String raw = scope != null && scope.sessionId() != null ? scope.sessionId().value() : "shared";
+    private static String sessionKey(Optional<ToolCallScope> caller) {
+        String raw = caller.map(ToolCallScope::sessionId).map(SessionId::value).orElse("shared");
         return raw.replaceAll("[^A-Za-z0-9_-]", "-");
     }
 }

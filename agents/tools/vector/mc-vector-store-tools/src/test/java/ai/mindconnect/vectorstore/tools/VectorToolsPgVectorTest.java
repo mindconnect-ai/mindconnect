@@ -1,8 +1,10 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
@@ -107,25 +109,25 @@ class VectorToolsPgVectorTest {
         Tool search = tool(new VectorTools.SearchFactory());
         Tool delete = tool(new VectorTools.DeleteFileFactory());
 
-        String stored = upsert.execute(Map.of("store", "kb", "file_id", "doc1", "chunks", List.of(
+        String stored = answer(upsert, Map.of("store", "kb", "file_id", "doc1", "chunks", List.of(
                 Map.of("text", "podman is a container engine", "title", "Intro"),
                 Map.of("text", "the finance report shows growth"))));
         assertThat(stored).contains("Stored 2 chunk(s)");
         assertThat(rowsInTable()).as("the chunks are rows of the embedding index, under the namespace").isEqualTo(2);
 
-        String found = search.execute(Map.of("store", "kb", "query", "how to run a container"));
+        String found = answer(search, Map.of("store", "kb", "query", "how to run a container"));
         assertThat(found).contains("podman").contains("Intro").contains("doc1");
         assertThat(found.indexOf("podman")).isLessThan(found.indexOf("finance"));
 
-        assertThat(delete.execute(Map.of("store", "kb", "file_id", "doc1"))).contains("Removed");
+        assertThat(answer(delete, Map.of("store", "kb", "file_id", "doc1"))).contains("Removed");
         assertThat(rowsInTable()).isZero();
-        assertThat(search.execute(Map.of("store", "kb", "query", "container"))).contains("No results");
+        assertThat(answer(search, Map.of("store", "kb", "query", "container"))).contains("No results");
     }
 
     private Tool tool(VectorTools.BaseFactory factory) {
         factory.bind(env);
         assertThat(factory.isAvailable()).as("the pgvector backend is discovered").isTrue();
-        return factory.create(null, null);
+        return factory.create(null, Optional.empty());
     }
 
     private static boolean reachable() {
@@ -149,5 +151,10 @@ class VectorToolsPgVectorTest {
             rs.next();
             return rs.getLong(1);
         }
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

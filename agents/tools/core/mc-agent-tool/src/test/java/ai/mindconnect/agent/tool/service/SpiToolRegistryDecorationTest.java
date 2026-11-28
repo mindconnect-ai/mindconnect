@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -9,7 +12,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.service.AliasTool;
 import ai.mindconnect.agent.tool.service.PinnedParamsTool;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
@@ -31,23 +34,23 @@ class SpiToolRegistryDecorationTest {
 
         Tool tool = SpiToolRegistry.decorate(bound, delegate("gmail_read_email"));
 
-        assertThat(tool.description())
+        assertThat(tool.definition().description())
                 .isEqualTo("Reads a mail by messageId — use the id from a prior search.");
-        assertThat(tool.name()).isEqualTo("gmail_read_email");
+        assertThat(tool.definition().name()).isEqualTo("gmail_read_email");
     }
 
     @Test
     void without_a_description_the_sources_own_text_stands() {
         Tool tool = SpiToolRegistry.decorate(AgentTool.of("glob"), delegate("glob"));
 
-        assertThat(tool.description()).isEqualTo("description of glob");
+        assertThat(tool.definition().description()).isEqualTo("description of glob");
     }
 
     @Test
     void a_blank_description_is_not_an_override() {
         AgentTool bound = AgentTool.of("glob", "   ");
 
-        assertThat(SpiToolRegistry.decorate(bound, delegate("glob")).description())
+        assertThat(SpiToolRegistry.decorate(bound, delegate("glob")).definition().description())
                 .isEqualTo("description of glob");
     }
 
@@ -58,8 +61,8 @@ class SpiToolRegistryDecorationTest {
 
         Tool tool = SpiToolRegistry.decorate(aliased, delegate("vector_search"));
 
-        assertThat(tool.name()).isEqualTo("search_project_docs");
-        assertThat(tool.description()).isEqualTo("Searches the handbook.");
+        assertThat(tool.definition().name()).isEqualTo("search_project_docs");
+        assertThat(tool.definition().description()).isEqualTo("Searches the handbook.");
     }
 
     @Test
@@ -69,15 +72,15 @@ class SpiToolRegistryDecorationTest {
 
         Tool tool = SpiToolRegistry.decorate(aliased, delegate("vector_search"));
 
-        assertThat(tool.name()).isEqualTo("search_project_docs");
-        assertThat(tool.description()).isEqualTo("description of vector_search");
+        assertThat(tool.definition().name()).isEqualTo("search_project_docs");
+        assertThat(tool.definition().description()).isEqualTo("description of vector_search");
     }
 
     @Test
     void execution_passes_through_every_layer_untouched() {
         AgentTool bound = AgentTool.of("glob", "new words");
 
-        assertThat(SpiToolRegistry.decorate(bound, delegate("glob")).execute(Map.of("path", ".")))
+        assertThat(answer(SpiToolRegistry.decorate(bound, delegate("glob")), Map.of("path", ".")))
                 .isEqualTo("ran glob");
     }
 
@@ -91,16 +94,15 @@ class SpiToolRegistryDecorationTest {
         Tool tool = SpiToolRegistry.decorate(pinned, delegate("glob"));
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> properties = (Map<String, Object>) tool.parametersSchema().get("properties");
+        Map<String, Object> properties = (Map<String, Object>) tool.definition().parametersSchema().get("properties");
         assertThat(properties).doesNotContainKey("path").containsKey("pattern");
-        assertThat(tool.description()).isEqualTo("with a pin");
+        assertThat(tool.definition().description()).isEqualTo("with a pin");
     }
 
     private static Tool delegate(String name) {
         return new Tool() {
-            @Override public String name() { return name; }
-            @Override public String description() { return "description of " + name; }
-            @Override public Map<String, Object> parametersSchema() {
+
+            private Map<String, Object> parametersSchema() {
                 Map<String, Object> properties = new LinkedHashMap<>();
                 properties.put("path", new LinkedHashMap<>(Map.of("type", "string")));
                 properties.put("pattern", new LinkedHashMap<>(Map.of("type", "string")));
@@ -110,7 +112,20 @@ class SpiToolRegistryDecorationTest {
                 schema.put("required", List.of("path", "pattern"));
                 return schema;
             }
-            @Override public String execute(Map<String, Object> arguments) { return "ran " + name; }
+            @Override public ToolDefinition definition() {
+                return new ToolDefinition(name, "description of " + name, parametersSchema());
+            }
+
+            @Override public ToolOutput execute(ToolCall call) {
+                return ToolOutput.ok(execute(call.arguments()));
+            }
+
+            public String execute(Map<String, Object> arguments) { return "ran " + name; }
         };
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

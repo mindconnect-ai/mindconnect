@@ -1,10 +1,12 @@
 package ai.mindconnect.agent.tools.usermemory;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
+
+import java.util.Optional;
 
 public final class MemoryWriteToolFactory implements ToolFactory {
 
@@ -27,7 +29,7 @@ public final class MemoryWriteToolFactory implements ToolFactory {
     public java.util.Map<String, Object> overridesSchema() { return MemoryReach.overridesSchema(); }
 
     @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        return new MemoryWriteTool(service, scope.userId(), scope.agentId(), scope.sessionId(), MemoryReach.of(agentTool));
+    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        return new MemoryWriteTool(service, caller.map(ToolCallScope::userId).orElse(null), caller.map(ToolCallScope::agentId).orElse(null), caller.map(ToolCallScope::sessionId).orElse(null), MemoryReach.of(agentTool));
     }
 }

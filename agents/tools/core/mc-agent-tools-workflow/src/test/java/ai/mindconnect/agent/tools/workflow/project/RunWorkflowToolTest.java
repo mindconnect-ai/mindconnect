@@ -1,11 +1,14 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvokers;
@@ -82,11 +85,11 @@ class RunWorkflowToolTest {
         ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.of("s"), project.toString());
         RunWorkflowToolFactory factory = new RunWorkflowToolFactory();
         factory.bind(MapToolEnvironment.builder().service(JsonMapperFactory.class, new JsonMapperFactory(List.of())).build());
-        return factory.create(binding, scope);
+        return factory.create(binding, Optional.of(scope));
     }
 
     private String run(Tool tool, String workflow, Map<String, Object> input) {
-        return tool.execute(Map.of("workflow", workflow, "input", input));
+        return answer(tool, Map.of("workflow", workflow, "input", input));
     }
 
     @Test
@@ -106,7 +109,7 @@ class RunWorkflowToolTest {
 
         Tool tool = tool(List.of(), List.of());
 
-        assertThat(tool.description())
+        assertThat(tool.definition().description())
                 .contains("- greet: Greets someone Input: who (string, required).")
                 .contains("- broken (does not load: a project workflow cannot use 'call'");
         assertThat(run(tool, "greet", Map.of("who", "Ada"))).isEqualTo("Hello Ada");
@@ -281,7 +284,7 @@ class RunWorkflowToolTest {
         Files.createSymbolicLink(dir.resolve("leak.yaml"), secret);
 
         Tool tool = tool(List.of(), List.of());
-        assertThat(tool.description()).contains("- leak (does not load: the file is outside the project)")
+        assertThat(tool.definition().description()).contains("- leak (does not load: the file is outside the project)")
                 .doesNotContain("hunter2");
     }
 
@@ -341,5 +344,10 @@ class RunWorkflowToolTest {
         } catch (Exception e) {
             return "Error: " + e.getMessage();
         }
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

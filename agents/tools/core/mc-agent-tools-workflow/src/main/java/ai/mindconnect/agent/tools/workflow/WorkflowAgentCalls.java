@@ -20,8 +20,8 @@ import java.util.function.Function;
  * One agent-call step: a chat turn with the named agent, and its answer.
  *
  * <p><b>Who asks.</b> The turn runs as the user the workflow runs for — the
- * {@link ToolCallScope} bound to the thread (an agent calling the workflow as
- * a tool, the scheduler running a job, a screen starting it) — so the agent
+ * caller's {@link ToolCallScope} the step hands over (an agent calling the
+ * workflow as a tool, the scheduler running a job, a screen starting it) — so the agent
  * reads that user's mail and uses that user's connections. Only a run on
  * nobody's behalf falls back to the {@value #WORKFLOW_USER} user. The session
  * has the type {@value #SESSION_TYPE}: it belongs to the run, not to the
@@ -78,16 +78,15 @@ public final class WorkflowAgentCalls {
         this.timeout = Objects.requireNonNull(timeout, "timeout");
     }
 
-    /** The user of the scope bound to this thread, or {@value #WORKFLOW_USER}. */
-    static UserId caller() {
-        return ToolCallScope.current().map(ToolCallScope::userId).filter(Objects::nonNull)
-                .orElseGet(() -> UserId.of(WORKFLOW_USER));
-    }
-
-    public String call(String agentName, String message) {
+    /**
+     * Asks the agent as {@code caller}'s user — the user the workflow runs for —
+     * or as {@value #WORKFLOW_USER} when the run has no caller or the caller no user.
+     */
+    public String call(String agentName, String message, ToolCallScope caller) {
         AgentId agent = agents.apply(agentName)
                 .orElseThrow(() -> new IllegalArgumentException("No agent named '" + agentName + "'"));
-        SessionId session = open.apply(agent, caller());
+        UserId user = caller != null && caller.userId() != null ? caller.userId() : UserId.of(WORKFLOW_USER);
+        SessionId session = open.apply(agent, user);
         PendingAnswer handle = submit.apply(session, message);
         Outcome result;
         try {

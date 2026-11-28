@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -89,14 +89,14 @@ public final class WorkflowToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
+    public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller) {
         if (repository == null || !toolName.startsWith(TOOL_NAME_PREFIX)) {
             return Optional.empty();
         }
         String workflowId = toolName.substring(TOOL_NAME_PREFIX.length());
         // The run acts for this scope: its tool steps resolve their tools with it.
-        // The tool catalog probes with null userId/sessionId, which a run tolerates.
+        // The tool catalog probes with no caller, which a run tolerates.
         return repository.findById(workflowId)
-                .map(wf -> new WorkflowTool(repository, workflowId, wf, scope, environment, json));
+                .map(wf -> new WorkflowTool(repository, workflowId, wf, caller.orElse(null), environment, json));
     }
 }

@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.tools.workflow;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.schema.SchemaValidator;
@@ -60,21 +63,15 @@ final class WorkflowTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return WorkflowToolProvider.TOOL_NAME_PREFIX + workflowId;
+    public ToolDefinition definition() {
+        return new ToolDefinition(WorkflowToolProvider.TOOL_NAME_PREFIX + workflowId, description, params.toMap());
     }
 
     @Override
-    public String description() {
-        return description;
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
     }
 
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return params.toMap();
-    }
-
-    @Override
     public String execute(Map<String, Object> arguments) {
         WorkflowData wf = repository.findById(workflowId).orElse(null);
         if (wf == null) {

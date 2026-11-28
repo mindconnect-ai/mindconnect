@@ -1,13 +1,13 @@
 package ai.mindconnect.agent.tool.service;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.domain.ToolVariable;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 
@@ -64,7 +64,7 @@ public final class OverlayToolRegistry implements ToolRegistry {
     }
 
     @Override
-    public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
+    public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> caller) {
         ToolSettings settings = settingsFor(AliasTool.registryName(agentTool));
         if (!settings.enabledOrDefault()) {
             // Switched off by the operator. Left out rather than failed: that
@@ -72,7 +72,7 @@ public final class OverlayToolRegistry implements ToolRegistry {
             // to it keeps working minus this one capability.
             return Optional.empty();
         }
-        Optional<Tool> resolved = delegate.resolve(agentTool, scope);
+        Optional<Tool> resolved = delegate.resolve(agentTool, caller);
         if (resolved.isEmpty()) {
             return resolved;
         }

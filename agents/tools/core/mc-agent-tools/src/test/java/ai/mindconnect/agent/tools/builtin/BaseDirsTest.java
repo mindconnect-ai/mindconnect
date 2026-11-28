@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import java.util.Optional;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.AgentId;
@@ -29,8 +30,8 @@ class BaseDirsTest {
 
     @Test
     void theSessionsWorkingDirectoryWins() {
-        assertThat(BaseDirs.resolve(scope("/home/me/src/app"), PLAIN, "/default")).isEqualTo("/home/me/src/app");
-        assertThat(BaseDirs.resolve(scope("/home/me/src/app"), PINNED, "/default"))
+        assertThat(BaseDirs.resolve(Optional.of(scope("/home/me/src/app")), PLAIN, "/default")).isEqualTo("/home/me/src/app");
+        assertThat(BaseDirs.resolve(Optional.of(scope("/home/me/src/app")), PINNED, "/default"))
                 .as("even over the tool's own override — the user chose the directory for this chat")
                 .isEqualTo("/home/me/src/app");
     }
@@ -40,21 +41,21 @@ class BaseDirsTest {
         ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.random(),
                 "/home/me/src/app", java.util.List.of("/home/me/lib")).forAgent(AGENT);
 
-        var roots = BaseDirs.roots(scope, PINNED, "/default");
+        var roots = BaseDirs.roots(Optional.of(scope), PINNED, "/default");
         assertThat(roots.base()).isEqualTo(java.nio.file.Path.of("/home/me/src/app"));
         assertThat(roots.extra()).containsExactly(java.nio.file.Path.of("/home/me/lib"));
 
-        var fallback = BaseDirs.roots(scope(null), PINNED, "/default");
+        var fallback = BaseDirs.roots(Optional.of(scope(null)), PINNED, "/default");
         assertThat(fallback.base()).isEqualTo(java.nio.file.Path.of("/pinned"));
         assertThat(fallback.extra()).isEmpty();
-        assertThat(BaseDirs.roots(null, PLAIN, "/default").base()).isEqualTo(java.nio.file.Path.of("/default"));
+        assertThat(BaseDirs.roots(Optional.empty(), PLAIN, "/default").base()).isEqualTo(java.nio.file.Path.of("/default"));
     }
 
     @Test
     void withoutOneTheOverrideThenTheDefaultThenHome() {
-        assertThat(BaseDirs.resolve(scope(null), PINNED, "/default")).isEqualTo("/pinned");
-        assertThat(BaseDirs.resolve(scope(null), PLAIN, "/default")).isEqualTo("/default");
-        assertThat(BaseDirs.resolve(scope(""), PLAIN, "")).isEqualTo(System.getProperty("user.home"));
-        assertThat(BaseDirs.resolve(null, PLAIN, "/default")).as("no scope at all").isEqualTo("/default");
+        assertThat(BaseDirs.resolve(Optional.of(scope(null)), PINNED, "/default")).isEqualTo("/pinned");
+        assertThat(BaseDirs.resolve(Optional.of(scope(null)), PLAIN, "/default")).isEqualTo("/default");
+        assertThat(BaseDirs.resolve(Optional.of(scope("")), PLAIN, "")).isEqualTo(System.getProperty("user.home"));
+        assertThat(BaseDirs.resolve(Optional.empty(), PLAIN, "/default")).as("no scope at all").isEqualTo("/default");
     }
 }

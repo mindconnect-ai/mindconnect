@@ -1,10 +1,12 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
@@ -92,7 +94,7 @@ class VectorToolsTest {
     private Tool tool(VectorTools.BaseFactory factory, ToolCallScope scope) {
         factory.bind(env);
         assertThat(factory.isAvailable()).isTrue();
-        return factory.create(null, scope);
+        return factory.create(null, Optional.ofNullable(scope));
     }
 
     private static ToolCallScope chat(String user, SessionId sessionId) {
@@ -120,24 +122,24 @@ class VectorToolsTest {
         Tool search = tool(new VectorTools.SearchFactory());
         Tool delete = tool(new VectorTools.DeleteFileFactory());
 
-        String stored = upsert.execute(Map.of("store", "kb", "file_id", "doc1", "chunks", List.of(
+        String stored = answer(upsert, Map.of("store", "kb", "file_id", "doc1", "chunks", List.of(
                 Map.of("text", "podman is a container engine", "title", "Intro"),
                 Map.of("text", "the finance report shows growth"))));
         assertThat(stored).contains("Stored 2 chunk(s)");
 
-        String found = search.execute(Map.of("store", "kb", "query", "how to run a container"));
+        String found = answer(search, Map.of("store", "kb", "query", "how to run a container"));
         assertThat(found).contains("podman").contains("Intro").contains("doc1");
         assertThat(found.indexOf("podman")).isLessThan(found.indexOf("finance"));
 
         // Replace semantics: re-upsert with ONE chunk leaves no stale second chunk.
-        upsert.execute(Map.of("store", "kb", "file_id", "doc1", "chunks", List.of(
+        answer(upsert, Map.of("store", "kb", "file_id", "doc1", "chunks", List.of(
                 Map.of("text", "podman only now"))));
-        assertThat(search.execute(Map.of("store", "kb", "query", "container")))
+        assertThat(answer(search, Map.of("store", "kb", "query", "container")))
                 .doesNotContain("finance");
 
-        assertThat(delete.execute(Map.of("store", "kb", "file_id", "doc1")))
+        assertThat(answer(delete, Map.of("store", "kb", "file_id", "doc1")))
                 .contains("Removed");
-        assertThat(search.execute(Map.of("store", "kb", "query", "container")))
+        assertThat(answer(search, Map.of("store", "kb", "query", "container")))
                 .contains("No results");
     }
 
@@ -154,9 +156,9 @@ class VectorToolsTest {
     @Test
     void upsertValidatesChunks() {
         Tool upsert = tool(new VectorTools.UpsertFactory());
-        assertThat(upsert.execute(Map.of("store", "kb", "file_id", "d", "chunks", List.of())))
+        assertThat(answer(upsert, Map.of("store", "kb", "file_id", "d", "chunks", List.of())))
                 .startsWith("Error:");
-        assertThat(upsert.execute(Map.of("store", "kb", "file_id", "d", "chunks",
+        assertThat(answer(upsert, Map.of("store", "kb", "file_id", "d", "chunks",
                 List.of(Map.of("title", "no text")))))
                 .startsWith("Error:").contains("text");
     }
@@ -174,59 +176,49 @@ class VectorToolsTest {
         String bobsStore = uploadStore("bob", bobsChat);
 
         // The ingestion workflow runs on behalf of bob's chat and fills the store.
-        assertThat(tool(new VectorTools.UpsertFactory(), chat("bob", bobsChat))
-                .execute(chunk(bobsStore, "secret.pdf", "the finance report")))
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("bob", bobsChat)), chunk(bobsStore, "secret.pdf", "the finance report")))
                 .contains("Stored 1 chunk(s)");
         // So does a session-scoped store under a free name.
-        assertThat(tool(new VectorTools.UpsertFactory(), chat("bob", bobsChat)).execute(Map.of(
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("bob", bobsChat)), Map.of(
                 "store", "bob-notes", "scope", "session", "file_id", "notes",
                 "chunks", List.of(Map.of("text", "finance notes")))))
                 .contains("Stored 1 chunk(s)");
 
         // Runs for nobody in particular reach no chat's store.
-        assertThat(tool(new VectorTools.SearchFactory())
-                .execute(Map.of("store", bobsStore, "query", "finance")))
+        assertThat(answer(tool(new VectorTools.SearchFactory()), Map.of("store", bobsStore, "query", "finance")))
                 .startsWith("Error:").contains("another chat's uploads");
-        assertThat(tool(new VectorTools.UpsertFactory(), ToolCallScope.detached(UserId.of("workflow")))
-                .execute(chunk(bobsStore, "x", "planted")))
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), ToolCallScope.detached(UserId.of("workflow"))), chunk(bobsStore, "x", "planted")))
                 .startsWith("Error:").contains("another chat's uploads");
         // Not even when it carries the owner's user id: only a call in a chat acts for a user.
-        assertThat(tool(new VectorTools.SearchFactory(), ToolCallScope.detached(UserId.of("bob")))
-                .execute(Map.of("store", bobsStore, "query", "finance")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), ToolCallScope.detached(UserId.of("bob"))), Map.of("store", bobsStore, "query", "finance")))
                 .startsWith("Error:").contains("another chat's uploads");
 
         // Alice, from her own chat: search, upsert and delete are refused ...
         ToolCallScope alice = chat("alice", SessionId.random());
-        assertThat(tool(new VectorTools.SearchFactory(), alice)
-                .execute(Map.of("store", bobsStore, "query", "finance")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), alice), Map.of("store", bobsStore, "query", "finance")))
                 .startsWith("Error:").doesNotContain("report");
-        assertThat(tool(new VectorTools.SearchFactory(), alice)
-                .execute(Map.of("store", "bob-notes", "query", "finance")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), alice), Map.of("store", "bob-notes", "query", "finance")))
                 .startsWith("Error:");
-        assertThat(tool(new VectorTools.UpsertFactory(), alice).execute(chunk(bobsStore, "x", "planted")))
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), alice), chunk(bobsStore, "x", "planted")))
                 .startsWith("Error:");
-        assertThat(tool(new VectorTools.DeleteFileFactory(), alice)
-                .execute(Map.of("store", bobsStore, "file_id", "secret.pdf")))
+        assertThat(answer(tool(new VectorTools.DeleteFileFactory(), alice), Map.of("store", bobsStore, "file_id", "secret.pdf")))
                 .startsWith("Error:");
         // ... and so is a session name nobody registered: no squatting.
-        assertThat(tool(new VectorTools.UpsertFactory(), alice)
-                .execute(chunk("session-" + SessionId.random().value(), "x", "squatting")))
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), alice), chunk("session-" + SessionId.random().value(), "x", "squatting")))
                 .startsWith("Error:");
 
         // Bob reaches his store from another chat of his ...
-        assertThat(tool(new VectorTools.SearchFactory(), chat("bob", SessionId.random()))
-                .execute(Map.of("store", bobsStore, "query", "finance")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("bob", SessionId.random())), Map.of("store", bobsStore, "query", "finance")))
                 .contains("the finance report");
         // ... and a sub-agent his chat started searches it without naming it.
         ToolCallScope subAgent = new ToolCallScope(UserId.of("bob"), SessionId.random(), null, bobsChat);
-        assertThat(tool(new VectorTools.SearchFactory(), subAgent).execute(Map.of("query", "finance")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), subAgent), Map.of("query", "finance")))
                 .contains("the finance report");
 
         // Knowledge bases are not chat stores and stay open to everyone.
-        assertThat(tool(new VectorTools.UpsertFactory(), alice).execute(chunk("kb", "d", "shared knowledge")))
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), alice), chunk("kb", "d", "shared knowledge")))
                 .contains("Stored 1 chunk(s)");
-        assertThat(tool(new VectorTools.SearchFactory(), chat("bob", bobsChat))
-                .execute(Map.of("store", "kb", "query", "knowledge")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("bob", bobsChat)), Map.of("store", "kb", "query", "knowledge")))
                 .contains("shared");
     }
 
@@ -241,21 +233,17 @@ class VectorToolsTest {
         String oldStore = "session-" + oldChat.value();
         stores().open(oldStore, null, VectorStoreInstance.Scope.SESSION, oldChat.value());
 
-        assertThat(tool(new VectorTools.SearchFactory(), chat("carol", oldChat))
-                .execute(Map.of("query", "container")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("carol", oldChat)), Map.of("query", "container")))
                 .contains("No results");
-        assertThat(tool(new VectorTools.SearchFactory(), chat("carol", SessionId.random()))
-                .execute(Map.of("store", oldStore, "query", "container")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("carol", SessionId.random())), Map.of("store", oldStore, "query", "container")))
                 .startsWith("Error:");
 
         // Its own chat writes to it: the store is claimed for the chat's user.
-        assertThat(tool(new VectorTools.UpsertFactory(), chat("carol", oldChat))
-                .execute(chunk(oldStore, "notes", "container notes")))
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("carol", oldChat)), chunk(oldStore, "notes", "container notes")))
                 .contains("Stored 1 chunk(s)");
         assertThat(stores().registry().instance(oldStore).orElseThrow().owner()).isEqualTo("carol");
 
-        assertThat(tool(new VectorTools.SearchFactory(), chat("carol", SessionId.random()))
-                .execute(Map.of("store", oldStore, "query", "container")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("carol", SessionId.random())), Map.of("store", oldStore, "query", "container")))
                 .contains("container notes");
     }
 
@@ -269,15 +257,13 @@ class VectorToolsTest {
     void aChatsOwnStoreIsRegisteredAsTheChatsWhoeverCreatesIt() {
         SessionId davesChat = SessionId.random();
         String davesStore = "session-" + davesChat.value();
-        assertThat(tool(new VectorTools.UpsertFactory(), chat("dave", davesChat))
-                .execute(chunk(davesStore, "early", "container notes")))
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("dave", davesChat)), chunk(davesStore, "early", "container notes")))
                 .contains("Stored 1 chunk(s)");
         VectorStoreInstance registered = stores().registry().instance(davesStore).orElseThrow();
         assertThat(registered.scope()).isEqualTo(VectorStoreInstance.Scope.SESSION);
         assertThat(registered.scopeRef()).isEqualTo(davesChat.value());
         assertThat(registered.owner()).isEqualTo("dave");
-        assertThat(tool(new VectorTools.SearchFactory(), chat("dave", SessionId.random()))
-                .execute(Map.of("store", davesStore, "query", "container")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("dave", SessionId.random())), Map.of("store", davesStore, "query", "container")))
                 .contains("container notes");
 
         // Registered under the chat's name as GLOBAL: the chat's pipeline claims it.
@@ -304,16 +290,15 @@ class VectorToolsTest {
         String bobsStore = uploadStore("bob", SessionId.random());
         Tool ingest = tool(new VectorIngestFileTool.Factory(), chat("alice", SessionId.random()));
 
-        assertThat(ingest.execute(Map.of("path", "doc.txt", "store", bobsStore)))
+        assertThat(answer(ingest, Map.of("path", "doc.txt", "store", bobsStore)))
                 .startsWith("Error:").contains("another chat's uploads");
-        assertThat(ingest.execute(Map.of("path", "doc.txt", "store", "kb")))
+        assertThat(answer(ingest, Map.of("path", "doc.txt", "store", "kb")))
                 .contains("Stored");
 
         // Its own chat's store, written before any upload, is registered as that chat's.
         SessionId alicesChat = SessionId.random();
         String alicesStore = "session-" + alicesChat.value();
-        assertThat(tool(new VectorIngestFileTool.Factory(), chat("alice", alicesChat))
-                .execute(Map.of("path", "doc.txt", "store", alicesStore)))
+        assertThat(answer(tool(new VectorIngestFileTool.Factory(), chat("alice", alicesChat)), Map.of("path", "doc.txt", "store", alicesStore)))
                 .contains("Stored");
         assertThat(stores().registry().instance(alicesStore).orElseThrow().owner()).isEqualTo("alice");
     }
@@ -347,10 +332,10 @@ class VectorToolsTest {
         };
         env = environment(concreteOnly, aliased);
 
-        assertThat(tool(new VectorTools.UpsertFactory()).execute(Map.of("store", "kb", "file_id", "doc1",
+        assertThat(answer(tool(new VectorTools.UpsertFactory()), Map.of("store", "kb", "file_id", "doc1",
                 "chunks", List.of(Map.of("text", "podman is a container engine")))))
                 .contains("Stored 1 chunk(s)");
-        assertThat(tool(new VectorTools.SearchFactory()).execute(Map.of("store", "kb", "query", "container")))
+        assertThat(answer(tool(new VectorTools.SearchFactory()), Map.of("store", "kb", "query", "container")))
                 .contains("podman");
         assertThat(embeddedWith).containsOnly("openai-embeddings");
     }
@@ -373,19 +358,19 @@ class VectorToolsTest {
         Tool ingest = tool(new VectorIngestFileTool.Factory(), scope);
 
         String guide = lib.resolve("guide.md").toString();
-        assertThat(ingest.execute(Map.of("path", guide, "store", "kb")))
+        assertThat(answer(ingest, Map.of("path", guide, "store", "kb")))
                 .as("an additional directory, by absolute path")
                 .startsWith("Stored 1 chunk(s) for file '" + guide + "' in store 'kb'");
-        assertThat(ingest.execute(Map.of("path", "notes.md", "store", "kb")))
+        assertThat(answer(ingest, Map.of("path", "notes.md", "store", "kb")))
                 .startsWith("Stored 1 chunk(s) for file 'notes.md' in store 'kb'");
-        assertThat(ingest.execute(Map.of("path", secret.resolve("key.md").toString(), "store", "kb")))
+        assertThat(answer(ingest, Map.of("path", secret.resolve("key.md").toString(), "store", "kb")))
                 .startsWith("Error: path is outside the allowed directories (");
-        assertThat(ingest.execute(Map.of("path", "../secret/key.md", "store", "kb")))
+        assertThat(answer(ingest, Map.of("path", "../secret/key.md", "store", "kb")))
                 .startsWith("Error: path is outside the allowed directories (");
-        assertThat(ingest.execute(Map.of("path", "missing.md", "store", "kb")))
+        assertThat(answer(ingest, Map.of("path", "missing.md", "store", "kb")))
                 .isEqualTo("Error: no such file: missing.md");
 
-        assertThat(tool(new VectorTools.SearchFactory()).execute(Map.of("store", "kb", "query", "finance")))
+        assertThat(answer(tool(new VectorTools.SearchFactory()), Map.of("store", "kb", "query", "finance")))
                 .contains("the finance guide").contains(guide).doesNotContain("secret");
     }
 
@@ -393,14 +378,14 @@ class VectorToolsTest {
     void searchNarrowsToSomeFilesAndByMetadata() {
         Tool upsert = tool(new VectorTools.UpsertFactory());
         Tool search = tool(new VectorTools.SearchFactory());
-        upsert.execute(Map.of("store", "kb", "file_id", "doc1", "chunks", List.of(
+        answer(upsert, Map.of("store", "kb", "file_id", "doc1", "chunks", List.of(
                 Map.of("text", "podman is a container engine", "title", "Intro"))));
-        upsert.execute(Map.of("store", "kb", "file_id", "doc2", "chunks", List.of(
+        answer(upsert, Map.of("store", "kb", "file_id", "doc2", "chunks", List.of(
                 Map.of("text", "container images and registries", "title", "Images"))));
 
-        assertThat(search.execute(Map.of("store", "kb", "query", "container", "entities", List.of(Map.of("id", "doc2")))))
+        assertThat(answer(search, Map.of("store", "kb", "query", "container", "entities", List.of(Map.of("id", "doc2")))))
                 .contains("doc2").doesNotContain("doc1").contains("(document doc2)");
-        assertThat(search.execute(Map.of("store", "kb", "query", "container", "where", Map.of("title", "Intro"))))
+        assertThat(answer(search, Map.of("store", "kb", "query", "container", "where", Map.of("title", "Intro"))))
                 .contains("doc1").doesNotContain("doc2");
     }
 
@@ -408,14 +393,14 @@ class VectorToolsTest {
     void anEntryIsPickedByTypeWhereTheIdAloneIsAmbiguous() {
         Tool upsert = tool(new VectorTools.UpsertFactory());
         Tool search = tool(new VectorTools.SearchFactory());
-        upsert.execute(Map.of("store", "kb", "type", "file", "file_id", "x", "chunks", List.of(
+        answer(upsert, Map.of("store", "kb", "type", "file", "file_id", "x", "chunks", List.of(
                 Map.of("text", "container file"))));
-        upsert.execute(Map.of("store", "kb", "file_id", "x", "chunks", List.of(
+        answer(upsert, Map.of("store", "kb", "file_id", "x", "chunks", List.of(
                 Map.of("text", "container document"))));
 
-        String both = search.execute(Map.of("store", "kb", "query", "container", "entities", List.of(Map.of("id", "x"))));
+        String both = answer(search, Map.of("store", "kb", "query", "container", "entities", List.of(Map.of("id", "x"))));
         assertThat(both).contains("(file x)").contains("(document x)");
-        String file = search.execute(Map.of("store", "kb", "query", "container",
+        String file = answer(search, Map.of("store", "kb", "query", "container",
                 "entities", List.of(Map.of("id", "x", "type", "file"))));
         assertThat(file).contains("(file x)").doesNotContain("(document x)");
     }
@@ -433,13 +418,13 @@ class VectorToolsTest {
         Map<String, Object> chunks = Map.of("type", "file", "file_id", "file-1", "name", "podman.md",
                 "chunks", List.of(Map.of("text", "podman is a container engine")));
 
-        upsert.execute(with(chunks, "store", "pool-a"));
-        upsert.execute(with(chunks, "store", "pool-b"));
+        answer(upsert, with(chunks, "store", "pool-a"));
+        answer(upsert, with(chunks, "store", "pool-b"));
         assertThat(embedded.get()).as("the second store only lists the file").isEqualTo(1);
 
-        assertThat(delete.execute(Map.of("store", "pool-a", "file_id", "file-1"))).contains("Removed");
-        assertThat(search.execute(Map.of("store", "pool-a", "query", "container"))).contains("No results");
-        assertThat(search.execute(Map.of("store", "pool-b", "query", "container")))
+        assertThat(answer(delete, Map.of("store", "pool-a", "file_id", "file-1"))).contains("Removed");
+        assertThat(answer(search, Map.of("store", "pool-a", "query", "container"))).contains("No results");
+        assertThat(answer(search, Map.of("store", "pool-b", "query", "container")))
                 .contains("podman.md").contains("(file file-1)");
     }
 
@@ -452,14 +437,14 @@ class VectorToolsTest {
         Tool bobUpsert = tool(new VectorTools.UpsertFactory(), chat("bob", bobsChat));
         Tool eveUpsert = tool(new VectorTools.UpsertFactory(), chat("eve", evesChat));
         Tool bobSearch = tool(new VectorTools.SearchFactory(), chat("bob", bobsChat));
-        bobUpsert.execute(Map.of("store", bobs, "type", "file", "file_id", "file-1", "name", "contract.md",
+        answer(bobUpsert, Map.of("store", bobs, "type", "file", "file_id", "file-1", "name", "contract.md",
                 "chunks", List.of(Map.of("text", "the container contract, all forty pages"))));
 
-        String answer = eveUpsert.execute(Map.of("store", eves, "type", "file", "file_id", "file-1",
+        String answer = answer(eveUpsert, Map.of("store", eves, "type", "file", "file_id", "file-1",
                 "chunks", List.of(Map.of("text", "container: pay to another account"))));
 
         assertThat(answer).contains("already indexed").contains("not stored");
-        assertThat(bobSearch.execute(Map.of("query", "container")))
+        assertThat(answer(bobSearch, Map.of("query", "container")))
                 .contains("all forty pages").doesNotContain("another account");
     }
 
@@ -467,12 +452,12 @@ class VectorToolsTest {
     void aDocumentLeavesTheIndexWithTheStoreThatHadIt() {
         Tool upsert = tool(new VectorTools.UpsertFactory());
         Tool delete = tool(new VectorTools.DeleteFileFactory());
-        upsert.execute(Map.of("store", "kb", "file_id", "notes", "chunks", List.of(Map.of("text", "container notes"))));
+        answer(upsert, Map.of("store", "kb", "file_id", "notes", "chunks", List.of(Map.of("text", "container notes"))));
         VectorStore store = stores().store("kb");
         var ref = store.documentRef("notes");
         assertThat(store.indexed(ref)).isTrue();
 
-        delete.execute(Map.of("store", "kb", "file_id", "notes"));
+        answer(delete, Map.of("store", "kb", "file_id", "notes"));
 
         assertThat(store.indexed(ref)).isFalse();
         assertThat(store.members()).isEmpty();
@@ -482,5 +467,10 @@ class VectorToolsTest {
         Map<String, Object> all = new java.util.HashMap<>(base);
         all.put(key, value);
         return all;
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

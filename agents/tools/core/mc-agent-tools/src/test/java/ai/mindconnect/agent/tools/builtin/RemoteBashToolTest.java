@@ -62,15 +62,15 @@ class RemoteBashToolTest {
                 .isEqualTo("pid 42 (running): npm run dev — log .mc/logs/42.log");
         assertThat(new RemoteProcessKillTool(runner).execute(Map.of())).startsWith("pid 42 (running)");
         assertThat(commands).allSatisfy(c -> assertThat(c).contains("kill -0").contains(".mc/processes"));
-        assertThat(new RemoteProcessListTool(runner).description()).isEqualTo(new ProcessListTool(null).description());
+        assertThat(new RemoteProcessListTool(runner).definition().description()).isEqualTo(new ProcessListTool(null).definition().description());
     }
 
     @Test
     void has_the_same_parameters_as_the_local_bash_tool() {
-        assertThat(new RemoteBashTool(runner).parametersSchema().get("properties"))
+        assertThat(new RemoteBashTool(runner).definition().parametersSchema().get("properties"))
                 .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
                 .containsOnlyKeys("command", "timeout", "background");
-        assertThat(new BashTool(java.nio.file.Path.of(".").toFile()).parametersSchema().get("properties"))
+        assertThat(new BashTool(java.nio.file.Path.of(".").toFile()).definition().parametersSchema().get("properties"))
                 .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
                 .containsOnlyKeys("command", "timeout", "background");
     }

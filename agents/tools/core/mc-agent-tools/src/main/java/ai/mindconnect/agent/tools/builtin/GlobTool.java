@@ -1,10 +1,13 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.WorkspaceWalker;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -78,11 +81,6 @@ public class GlobTool implements Tool {
         this.baseDir = roots.base();
     }
 
-    @Override
-    public String name() {
-        return "glob";
-    }
-
     /**
      * Is the tool rooted at the user's home — the runtime default — rather
      * than at a project? At home a search from the root walks everything the
@@ -92,8 +90,7 @@ public class GlobTool implements Tool {
         return baseDir.equals(Path.of(System.getProperty("user.home")).toAbsolutePath().normalize());
     }
 
-    @Override
-    public String description() {
+    private String description() {
         String where = homeRooted()
                 ? "Both `path` and `pattern` are required. `path` is relative to the base directory; " +
                   "always pass a specific project directory rather than the base directory itself, " +
@@ -117,8 +114,8 @@ public class GlobTool implements Tool {
     }
 
     @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+    public ToolDefinition definition() {
+        return new ToolDefinition("glob", description(), Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "pattern", Map.of(
@@ -139,10 +136,14 @@ public class GlobTool implements Tool {
                         )
                 ),
                 "required", homeRooted() ? new String[]{"pattern", "path"} : new String[]{"pattern"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String pattern = (String) arguments.get("pattern");
         if (pattern == null || pattern.isBlank()) {

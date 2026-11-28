@@ -25,7 +25,7 @@ import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
@@ -69,7 +69,7 @@ class ConnectionTesterTest {
         @Override public Optional<ConnectionTester> connectionTester() {
             return Optional.of(connection -> ConnectionTest.ok("signed in"));
         }
-        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
+        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }
@@ -79,7 +79,7 @@ class ConnectionTesterTest {
         @Override public ConnectionSpec connectionSpec() {
             return ConnectionSpec.form("files", "Files", ai.mindconnect.schema.Schema.object());
         }
-        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
+        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }

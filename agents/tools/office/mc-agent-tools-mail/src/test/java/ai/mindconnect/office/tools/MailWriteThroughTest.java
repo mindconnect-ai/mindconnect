@@ -1,5 +1,8 @@
 package ai.mindconnect.office.tools;
 
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.mail.Location;
@@ -92,19 +95,17 @@ class MailWriteThroughTest {
                 new FileViewStore(() -> dir, () -> new Namespace("local"), new ObjectMapper().findAndRegisterModules()),
                 index);
         MailListTools lists = new MailListTools(accounts, views, new CurrentView.Memory(), index);
-        lists.create(MailListTools.ADD, ME, "chat-1").orElseThrow().execute(Map.of("messages", List.of(
+        answer(lists.create(MailListTools.ADD, ME, "chat-1").orElseThrow(), Map.of("messages", List.of(
                 Map.of("id", home, "account", "memory.privat", "folder", "INBOX"),
                 Map.of("id", work, "account", "memory.work", "folder", "INBOX"))));
 
         // A bare id names both: refused with the two it names, not both taken out.
-        String refused = lists.create(MailListTools.REMOVE, ME, "chat-1").orElseThrow()
-                .execute(Map.of("ids", List.of(home)));
+        String refused = answer(lists.create(MailListTools.REMOVE, ME, "chat-1").orElseThrow(), Map.of("ids", List.of(home)));
         assertThat(refused).startsWith("Error:").contains("names 2 messages")
                 .contains("account memory.privat").contains("account memory.work");
         assertThat(gathered(views)).hasSize(2);
 
-        String removed = lists.create(MailListTools.REMOVE, ME, "chat-1").orElseThrow()
-                .execute(Map.of("messages", List.of(Map.of("id", work, "account", "memory.work", "folder", "INBOX"))));
+        String removed = answer(lists.create(MailListTools.REMOVE, ME, "chat-1").orElseThrow(), Map.of("messages", List.of(Map.of("id", work, "account", "memory.work", "folder", "INBOX"))));
 
         assertThat(removed).startsWith("1 taken out, 1 left");
         assertThat(gathered(views)).containsExactly(new MailMessage.Ref(new Location("memory.privat", "INBOX"), home));
@@ -116,8 +117,13 @@ class MailWriteThroughTest {
     }
 
     private String run(String tool, Map<String, Object> args) {
-        String answer = tools.create(tool, ME).orElseThrow().execute(args);
+        String answer = answer(tools.create(tool, ME).orElseThrow(), args);
         assertThat(answer).doesNotStartWith("Error:");
         return answer;
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

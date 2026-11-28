@@ -1,12 +1,16 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 
+import java.util.Optional;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,20 +42,11 @@ public final class VectorIngestFileTool implements Tool {
         this.callScope = callScope;
     }
 
-    @Override
-    public String name() {
+    private String name() {
         return "vector_ingest_file";
     }
 
-    @Override
-    public String description() {
-        return "Reads a file (Word, PDF, markdown, text) and ingests its content into a vector "
-                + "store: extract, chunk, embed, store — replacing previous chunks of the same "
-                + "path. Use vector_search to query it afterwards.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
         schema.put("properties", Map.of(
@@ -66,6 +61,17 @@ public final class VectorIngestFileTool implements Tool {
     }
 
     @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition(name(), "Reads a file (Word, PDF, markdown, text) and ingests its content into a vector "
+                + "store: extract, chunk, embed, store — replacing previous chunks of the same "
+                + "path. Use vector_search to query it afterwards.", parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String relative = arguments.get("path") instanceof String p && !p.isBlank() ? p : null;
         String storeName = arguments.get("store") instanceof String s && !s.isBlank() ? s : null;
@@ -147,11 +153,11 @@ public final class VectorIngestFileTool implements Tool {
             this.baseDir = env.getString("defaultBaseDir").orElse(null);
         }
 
-        @Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
+        @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
             // The session's directories are where the files are; without a session, the configured default.
             String fallback = baseDir == null || baseDir.isBlank() ? System.getProperty("user.home") : baseDir;
-            FileRoots roots = scope == null ? FileRoots.of(Path.of(fallback)) : scope.fileRoots(fallback);
-            return new VectorIngestFileTool(stores, roots, scope);
+            FileRoots roots = caller.map(scope -> scope.fileRoots(fallback)).orElse(FileRoots.of(Path.of(fallback)));
+            return new VectorIngestFileTool(stores, roots, caller.orElse(null));
         }
     }
 }

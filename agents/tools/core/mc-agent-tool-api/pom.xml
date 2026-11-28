@@ -17,11 +17,18 @@
     <description>
         What a tool IS: the domain of a tool binding and the ports a tool plugin
         implements or asks for (Tool, ToolFactory, MultiToolProvider, ToolRegistry,
-        ToolEnvironment, WorkspaceFiles). Interfaces and values only; the
+        ToolEnvironment, WorkspaceFiles). A tool is the loop's Tool of
+        mc-agent-loop-api. Interfaces and values only; the
         implementation of the ports is mc-agent-tool.
     </description>
 
     <dependencies>
+        <!-- A plugin tool is the loop's Tool: one interface for every tool. JDK only. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- AgentTool carries Jackson annotations; nothing else of Jackson is needed here. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

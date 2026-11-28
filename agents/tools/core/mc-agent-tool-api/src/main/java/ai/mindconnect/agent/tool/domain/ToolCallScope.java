@@ -3,16 +3,13 @@ package ai.mindconnect.agent.tool.domain;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Per-invocation context passed to a {@link ToolFactory} when resolving a
- * concrete {@link Tool} for one agent call: whose call it is, in which
+ * concrete tool for one agent call: whose call it is, in which
  * session and agent it happens, and where on disk that session works.
  *
  * <p>Session and agent are optional — a tool resolved for the catalog or a
@@ -85,30 +82,6 @@ public record ToolCallScope(
 
     public boolean inSession() {
         return sessionId != null;
-    }
-
-    /**
-     * The scope bound to the running thread by {@link #runWith}, if any —
-     * for code that resolves tools without a session of its own, such as a
-     * workflow ingesting a session's upload: it runs inside the session's
-     * scope and its tools land in the session's directories.
-     */
-    private static final InheritableThreadLocal<ToolCallScope> CURRENT = new InheritableThreadLocal<>();
-
-    /** The scope bound to this thread, or empty when none is. */
-    public static Optional<ToolCallScope> current() {
-        return Optional.ofNullable(CURRENT.get());
-    }
-
-    /** Runs {@code body} with this scope bound to the thread (and threads it starts), restoring what was there. */
-    public <T> T runWith(Supplier<T> body) {
-        ToolCallScope before = CURRENT.get();
-        CURRENT.set(this);
-        try {
-            return body.get();
-        } finally {
-            if (before == null) CURRENT.remove(); else CURRENT.set(before);
-        }
     }
 
     /** Has the session a working directory? */

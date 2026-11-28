@@ -9,7 +9,6 @@ import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.adminui.ui.controller.ToolCatalogUiController;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
@@ -20,6 +19,8 @@ import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.util.Optional;
 
 /**
  * Body of the "Test tool" modal dialog. Mirrors {@link LlmConfigTestComponent}
@@ -75,7 +76,7 @@ public final class ToolTestComponent implements UiComponent {
         }
         form.field(UiField.textarea("arguments", "Arguments (JSON)", initialJson)
                 .asEditable().asRequired()
-                .hint("A JSON object passed to Tool.execute(Map). Empty object = no arguments."))
+                .hint("A JSON object: the arguments of the tool call. Empty object = no arguments."))
             .action(UiAction.primary("send", "Send").icon("send")
                     .onClick(trigger(on(AgentToolUiController.class).runToolTest(agent.id().value(), tool.id().value(), null),
                             id())))
@@ -96,11 +97,11 @@ public final class ToolTestComponent implements UiComponent {
      * just won't see the schema box.
      */
     private String renderSchema() {
-        var resolved = toolRegistry.resolve(tool, ToolCallScope.detached(null));
+        var resolved = toolRegistry.resolve(tool, Optional.empty());
         if (resolved.isEmpty()) return null;
         try {
             return mapper.writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(resolved.get().parametersSchema());
+                    .writeValueAsString(resolved.get().definition().parametersSchema());
         } catch (JsonProcessingException e) {
             return null;
         }

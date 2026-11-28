@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.FileRoots;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -84,13 +87,7 @@ public class BashTool implements Tool {
         this.sessionId = sessionId;
     }
 
-    @Override
-    public String name() {
-        return "bash";
-    }
-
-    @Override
-    public String description() {
+    private String description() {
         String extra = roots == null || roots.extra().isEmpty() ? ""
                 : " The session may also use these directories: " + String.join(", ",
                         roots.extra().stream().map(java.nio.file.Path::toString).toList()) + ".";
@@ -106,8 +103,7 @@ public class BashTool implements Tool {
                 + "command is refused." + extra;
     }
 
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> props = new LinkedHashMap<>();
         props.put("command", Map.of("type", "string", "description", "The bash command to execute. A server "
                 + "or watcher that keeps running (npm run dev, mvn spring-boot:run, docker compose up, tail -f) "
@@ -122,6 +118,15 @@ public class BashTool implements Tool {
     }
 
     @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition("bash", description(), parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String command = (String) arguments.get("command");
         if (command == null || command.isBlank()) {

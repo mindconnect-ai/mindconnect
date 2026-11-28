@@ -1,7 +1,10 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.port.out.Tool;
 
 import java.util.List;
 import java.util.Map;
@@ -24,27 +27,21 @@ public class ProcessListTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "process_list";
-    }
-
-    @Override
-    public String description() {
-        return "Lists the processes bash started with background=true in this session — a dev server, "
+    public ToolDefinition definition() {
+        return new ToolDefinition("process_list", "Lists the processes bash started with background=true in this session — a dev server, "
                 + "a watcher — with pid, whether each is still running, its command and its log file. "
-                + "Changes nothing. Use this, not ps, to see what this session has running.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+                + "Changes nothing. Use this, not ps, to see what this session has running.", Map.of(
                 "type", "object",
                 "properties", Map.of(),
                 "required", new String[]{}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         return listing(sessionId);
     }

@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.tools.workflow;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import java.util.Optional;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.step.ToolCallData;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
@@ -60,7 +63,7 @@ class WorkflowToolDataIsNotCodeTest {
 
     private Tool tool(String workflowId) {
         return provider.create("workflow_" + workflowId, AgentTool.of("workflow_" + workflowId),
-                new ToolCallScope(null, null, null)).orElseThrow();
+                Optional.of(new ToolCallScope(null, null, null))).orElseThrow();
     }
 
     /** A workflow whose result is its input {@code text}, untouched. */
@@ -76,7 +79,7 @@ class WorkflowToolDataIsNotCodeTest {
     void anArgumentThatLooksLikeAScriptStaysAString() {
         saveEcho();
 
-        assertThat(tool("echo").execute(Map.of("text", PAYLOAD))).isEqualTo(PAYLOAD);
+        assertThat(answer(tool("echo"), Map.of("text", PAYLOAD))).isEqualTo(PAYLOAD);
     }
 
     @Test
@@ -95,7 +98,7 @@ class WorkflowToolDataIsNotCodeTest {
         // A web page, a mail, another agent's answer — whatever the tool returns.
         ToolInvokers.set((tool, args) -> PAYLOAD);
 
-        assertThat(tool("fetching").execute(Map.of())).isEqualTo(PAYLOAD);
+        assertThat(answer(tool("fetching"), Map.of())).isEqualTo(PAYLOAD);
     }
 
     @Test
@@ -110,7 +113,7 @@ class WorkflowToolDataIsNotCodeTest {
         wf.setParams(Schema.object().prop("text", Schema.string()).require("text"));
         repository.save("measuring", wf);
 
-        assertThat(tool("measuring").execute(Map.of("text", PAYLOAD)))
+        assertThat(answer(tool("measuring"), Map.of("text", PAYLOAD)))
                 .isEqualTo(String.valueOf(PAYLOAD.length()));
     }
 
@@ -133,7 +136,12 @@ class WorkflowToolDataIsNotCodeTest {
 
         String breakout = "\" + \"x\".getClass().getName() + \"";
 
-        assertThat(tool("quoting").execute(Map.of("text", breakout)))
+        assertThat(answer(tool("quoting"), Map.of("text", breakout)))
                 .doesNotContain("java.lang.String");
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

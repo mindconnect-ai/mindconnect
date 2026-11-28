@@ -1,10 +1,12 @@
 package ai.mindconnect.agent.tools.todo;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
+
+import java.util.Optional;
 
 public final class TodoReadToolFactory implements ToolFactory {
 
@@ -23,7 +25,7 @@ public final class TodoReadToolFactory implements ToolFactory {
     public boolean isAvailable() { return service != null; }
 
     @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        return new TodoReadTool(service, scope.sessionId());
+    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        return new TodoReadTool(service, caller.map(ToolCallScope::sessionId).orElse(null));
     }
 }

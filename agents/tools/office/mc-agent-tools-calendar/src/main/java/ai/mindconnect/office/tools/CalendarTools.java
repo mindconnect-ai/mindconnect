@@ -4,7 +4,7 @@ package ai.mindconnect.office.tools;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.TimeZones;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.calendar.CalendarAccounts;
 import ai.mindconnect.calendar.CalendarEvent;
 import ai.mindconnect.calendar.CalendarStore;

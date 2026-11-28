@@ -2,6 +2,7 @@ package ai.mindconnect.extension.demo;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
 import java.util.Map;
 import java.util.Random;
 
@@ -38,6 +39,6 @@ class DiceToolTest {
 
         assertThat(factory.name()).isEqualTo("demo_dice");
         assertThat(factory.group()).isEqualTo("demo");
-        assertThat(factory.create(null, null).name()).isEqualTo("demo_dice");
+        assertThat(factory.create(null, Optional.empty()).definition().name()).isEqualTo("demo_dice");
     }
 }

@@ -85,7 +85,7 @@ class RuntimeAgentInvokerTest {
                 .plugin(new InMemoryAgentRepositoryPlugin())
                 .plugin(new ManagementPlugin())
                 .build();
-        invoker = new RuntimeAgentInvoker(runtime, Duration.ofSeconds(10));
+        invoker = new RuntimeAgentInvoker(runtime, new WorkflowCaller(null), Duration.ofSeconds(10));
     }
 
     @AfterEach
@@ -98,7 +98,7 @@ class RuntimeAgentInvokerTest {
         runtime.service(AgentManagement.class).create(ManagedAgent.of(agent("writer", List.of())));
         script.add(TurnMessage.assistant("Done."));
 
-        assertThat(invoker.call("writer", "Write it.")).isEqualTo("Done.");
+        assertThat(invoker.call("writer", "Write it.", null)).isEqualTo("Done.");
 
         List<ManagedSession> opened = runtime.service(SessionManagement.class)
                 .list(UserId.of(WorkflowAgentCalls.WORKFLOW_USER));
@@ -112,13 +112,13 @@ class RuntimeAgentInvokerTest {
                 ManagedAgent.of(agent("mailer", ToolBinding.allOf("mail_send"))));
         script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "mail_send", Map.of()))));
 
-        assertThatThrownBy(() -> invoker.call("mailer", "Send it."))
+        assertThatThrownBy(() -> invoker.call("mailer", "Send it.", null))
                 .hasMessageContaining("approval of mail_send");
     }
 
     @Test
     void an_unknown_agent_is_named() {
-        assertThatThrownBy(() -> invoker.call("nobody", "Hi")).hasMessageContaining("No agent named 'nobody'");
+        assertThatThrownBy(() -> invoker.call("nobody", "Hi", null)).hasMessageContaining("No agent named 'nobody'");
     }
 
     @Test

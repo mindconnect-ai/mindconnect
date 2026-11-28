@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.tools.web;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tools.document.RelevantExcerpts;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -32,24 +35,14 @@ public class WebSearchTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "web_search";
-    }
-
-    @Override
-    public String description() {
-        return "ALWAYS use this tool first when you need information from the web. " +
+    public ToolDefinition definition() {
+        return new ToolDefinition("web_search", "ALWAYS use this tool first when you need information from the web. " +
                "Searches the web using Tavily and returns, per result, the title, the URL, and " +
                "the passages of the page that bear on your query — Tavily fetches the pages, so " +
                "sites that refuse direct access are usually still readable here.\n" +
                "For most questions this is enough on its own: read the returned passages before " +
                "reaching for web_read. Use web_read only when you need a part of a page this " +
-               "result did not cover.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+               "result did not cover.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "query", Map.of(
@@ -70,10 +63,14 @@ public class WebSearchTool implements Tool {
                         )
                 ),
                 "required", new String[]{"query"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String query = (String) arguments.get("query");
         if (query == null || query.isBlank()) return "Error: query is required";

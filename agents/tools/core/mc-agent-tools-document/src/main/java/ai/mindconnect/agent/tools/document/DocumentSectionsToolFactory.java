@@ -1,10 +1,12 @@
 package ai.mindconnect.agent.tools.document;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.jackson.JsonMapperFactory;
+
+import java.util.Optional;
 
 
 public final class DocumentSectionsToolFactory extends DocBaseDirs.FileRooted {
@@ -19,8 +21,8 @@ public final class DocumentSectionsToolFactory extends DocBaseDirs.FileRooted {
         this.json = env.require(JsonMapperFactory.class);
     }
 
-    @Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        return new DocumentSectionsTool(files(agentTool, scope),
+    @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        return new DocumentSectionsTool(files(agentTool, caller),
                 SharedDocumentReader.INSTANCE, json);
     }
 }

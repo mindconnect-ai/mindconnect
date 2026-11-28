@@ -5,7 +5,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.mcp.gateway.domain.McpCaller;
@@ -95,7 +95,7 @@ public final class McpMultiToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
+    public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller) {
         Binding binding = bindings().get(toolName);
         McpGateway current = gateway;
         if (binding == null || current == null) {
@@ -103,7 +103,7 @@ public final class McpMultiToolProvider implements MultiToolProvider {
         }
         return Optional.of(new McpToolAdapter(
                 current,
-                scope,
+                caller.orElse(null),
                 binding.serverId(),
                 toolName,
                 binding.tool().name(),

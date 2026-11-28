@@ -1,7 +1,10 @@
 package ai.mindconnect.extension.runtime;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
@@ -25,14 +28,13 @@ class ExtensionToolRegistryTest {
 
     /** A tool that is only there to be resolved. */
     private record Stub(String name) implements Tool {
-        @Override public String description() { return name; }
-        @Override public Map<String, Object> parametersSchema() { return Map.of(); }
-        @Override public String execute(Map<String, Object> arguments) { return ""; }
+        @Override public ToolDefinition definition() { return new ToolDefinition(name, name, Map.of()); }
+        @Override public ToolOutput execute(ToolCall call) { return ToolOutput.ok(""); }
     }
 
     /** A registry that knows two tools of Acme and one of the host. */
     private static final class Delegate implements ToolRegistry {
-        @Override public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
+        @Override public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
             return Optional.of(new Stub(agentTool.name()));
         }
         @Override public Set<String> knownToolNames() { return Set.of("acme_contacts", "acme_leads", "bash"); }
@@ -54,7 +56,7 @@ class ExtensionToolRegistryTest {
     @Test
     void while_the_extension_is_on_nothing_changes() {
         assertThat(registry.knownToolNames()).containsExactly("acme_contacts", "acme_leads", "bash");
-        assertThat(registry.resolve(AgentTool.of("acme_contacts"), null)).isPresent();
+        assertThat(registry.resolve(AgentTool.of("acme_contacts"), Optional.empty())).isPresent();
         assertThat(registry.toolNamesByGroup()).containsOnlyKeys("crm", "system");
     }
 
@@ -64,8 +66,8 @@ class ExtensionToolRegistryTest {
 
         assertThat(registry.knownToolNames()).containsExactly("bash");
         assertThat(registry.toolNamesByGroup()).containsOnlyKeys("system");
-        assertThat(registry.resolve(AgentTool.of("acme_contacts"), null)).isEmpty();
-        assertThat(registry.resolve(AgentTool.of("bash"), null)).isPresent();
+        assertThat(registry.resolve(AgentTool.of("acme_contacts"), Optional.empty())).isEmpty();
+        assertThat(registry.resolve(AgentTool.of("bash"), Optional.empty())).isPresent();
     }
 
     @Test
@@ -77,7 +79,7 @@ class ExtensionToolRegistryTest {
         };
 
         assertThat(new ExtensionToolRegistry(new Delegate(), unbound).knownToolNames()).hasSize(3);
-        assertThat(new ExtensionToolRegistry(new Delegate(), unbound).resolve(AgentTool.of("acme_leads"), null))
+        assertThat(new ExtensionToolRegistry(new Delegate(), unbound).resolve(AgentTool.of("acme_leads"), Optional.empty()))
                 .isPresent();
     }
 }

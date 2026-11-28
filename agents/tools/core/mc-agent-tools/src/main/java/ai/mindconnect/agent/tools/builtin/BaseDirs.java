@@ -4,6 +4,8 @@ import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
+import java.util.Optional;
+
 /**
  * Resolves the working base directory for a file-rooted tool. The session's
  * working directory wins — it is where the user is, chosen for this very
@@ -21,14 +23,14 @@ final class BaseDirs {
      * directory as the base — else the tool's override, the default, the
      * home — and the session's additional directories beside it.
      */
-    static FileRoots roots(ToolCallScope scope, AgentTool tool, String defaultBaseDir) {
+    static FileRoots roots(Optional<ToolCallScope> caller, AgentTool tool, String defaultBaseDir) {
         String fallback = resolve(tool, defaultBaseDir);
-        return scope == null ? FileRoots.of(java.nio.file.Path.of(fallback)) : scope.fileRoots(fallback);
+        return caller.map(scope -> scope.fileRoots(fallback)).orElse(FileRoots.of(java.nio.file.Path.of(fallback)));
     }
 
-    static String resolve(ToolCallScope scope, AgentTool tool, String defaultBaseDir) {
-        if (scope != null && scope.hasWorkingDir()) return scope.workingDir();
-        return resolve(tool, defaultBaseDir);
+    static String resolve(Optional<ToolCallScope> caller, AgentTool tool, String defaultBaseDir) {
+        return caller.filter(ToolCallScope::hasWorkingDir).map(ToolCallScope::workingDir)
+                .orElseGet(() -> resolve(tool, defaultBaseDir));
     }
 
     /** Without a session: the tool's override, the default, the home. */

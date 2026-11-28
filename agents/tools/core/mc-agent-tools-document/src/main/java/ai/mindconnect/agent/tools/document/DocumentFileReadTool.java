@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.tools.document;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
 import java.nio.file.Files;
@@ -37,22 +40,12 @@ public class DocumentFileReadTool implements Tool {
     }
 
     @Override
-    public String name() {
-        return "document_file_read";
-    }
-
-    @Override
-    public String description() {
-        return "Reads the contents of a file at the given path (relative to the base directory). " +
+    public ToolDefinition definition() {
+        return new ToolDefinition("document_file_read", "Reads the contents of a file at the given path (relative to the base directory). " +
                "Supports plain text, PDF, Word, HTML, and other document formats via Apache Tika. " +
                "For large multi-page documents prefer document_outline + read_document for targeted access. " +
                "A file the user attached to this chat is on the filesystem too when the prompt names " +
-               "a path for it — pass that path; without a path use vector_search for it.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+               "a path for it — pass that path; without a path use vector_search for it.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -61,10 +54,14 @@ public class DocumentFileReadTool implements Tool {
                         )
                 ),
                 "required", new String[]{"path"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String relative = (String) arguments.get("path");
         if (relative == null || relative.isBlank()) {

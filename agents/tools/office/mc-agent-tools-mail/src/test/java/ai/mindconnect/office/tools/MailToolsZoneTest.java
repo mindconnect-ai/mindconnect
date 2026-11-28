@@ -1,5 +1,9 @@
 package ai.mindconnect.office.tools;
 
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import java.util.Optional;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.TimeZones;
@@ -34,7 +38,7 @@ class MailToolsZoneTest {
     }
 
     private static String call(MailToolProvider provider, String tool, UserId user, Map<String, Object> args) {
-        return provider.create(tool, null, ToolCallScope.detached(user)).orElseThrow().execute(args);
+        return answer(provider.create(tool, null, Optional.of(ToolCallScope.detached(user))).orElseThrow(), args);
     }
 
     @Test
@@ -57,5 +61,10 @@ class MailToolsZoneTest {
         assertThat(call(provider, "mail_read", ALICE, Map.of("id", id))).contains("received: 2026-12-15 16:36");
         zones.put(ALICE, ZoneId.of("Asia/Tokyo"));
         assertThat(call(provider, "mail_read", ALICE, Map.of("id", id))).contains("received: 2026-12-16 00:36");
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

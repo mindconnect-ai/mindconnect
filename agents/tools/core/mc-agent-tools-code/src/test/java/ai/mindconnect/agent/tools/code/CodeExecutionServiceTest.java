@@ -1,9 +1,11 @@
 package ai.mindconnect.agent.tools.code;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import org.junit.jupiter.api.AfterEach;
@@ -171,7 +173,7 @@ class CodeExecutionServiceTest {
         Path work = Files.createDirectories(dir.resolve("described")).toAbsolutePath();
 
         String description = new CodeExecuteTool(svc, CodeLanguages.defaults(), "session-d", "none", null,
-                new SessionDirs(work, List.of())).description();
+                new SessionDirs(work, List.of())).definition().description();
 
         assertThat(description).contains("python (image " + CodeLanguages.PYTHON_IMAGE + ": the standard library plus python-pptx")
                 .contains("There is no network")
@@ -204,11 +206,11 @@ class CodeExecutionServiceTest {
                 "dataBaseDir", dir.resolve("data").toString())));
         service = null;
 
-        Tool tool = factory.create(AgentTool.of("code_execute"), new ToolCallScope(
-                UserId.of("u"), SessionId.random(), null, null, work.toString(), List.of(docs.toString())));
-        tool.execute(Map.of("language", "python", "code", "print(1)"));
+        Tool tool = factory.create(AgentTool.of("code_execute"), Optional.of(new ToolCallScope(
+                UserId.of("u"), SessionId.random(), null, null, work.toString(), List.of(docs.toString()))));
+        answer(tool, Map.of("language", "python", "code", "print(1)"));
 
-        assertThat(tool.description()).contains(work.toString()).contains(docs.toString());
+        assertThat(tool.definition().description()).contains(work.toString()).contains(docs.toString());
         assertThat(calls()).anySatisfy(c -> assertThat(c).startsWith("run ")
                 .contains("-v " + work + ":/workspace")
                 .contains("-v " + docs + ":" + docs));
@@ -260,13 +262,13 @@ class CodeExecutionServiceTest {
         var svc = newService(stub(0, ""), Duration.ofSeconds(10));
         Tool tool = new CodeExecuteTool(svc, CodeLanguages.defaults(), "session-e", "none");
 
-        assertThat(tool.execute(Map.of("language", "python", "code", "print(1)")))
+        assertThat(answer(tool, Map.of("language", "python", "code", "print(1)")))
                 .startsWith("exit code: 0")
                 .contains("--- stdout ---")
                 .contains("ran[print(1)]");
-        assertThat(tool.execute(Map.of("language", "cobol", "code", "x")))
+        assertThat(answer(tool, Map.of("language", "cobol", "code", "x")))
                 .startsWith("Error: unknown language");
-        assertThat(tool.execute(Map.of("language", "python", "code", "")))
+        assertThat(answer(tool, Map.of("language", "python", "code", "")))
                 .startsWith("Error: 'code'");
     }
 
@@ -294,15 +296,15 @@ class CodeExecutionServiceTest {
 
         var agentTool = AgentTool.of("code_execute", null, Map.of("network", "bridge"));
         Tool bridged = factory.create(agentTool,
-                new ToolCallScope(UserId.of("u"), SessionId.random(), null));
-        assertThat(bridged.description()).contains("Network is on");
-        bridged.execute(Map.of("language", "python", "code", "print(1)"));
+                Optional.of(new ToolCallScope(UserId.of("u"), SessionId.random(), null)));
+        assertThat(bridged.definition().description()).contains("Network is on");
+        answer(bridged, Map.of("language", "python", "code", "print(1)"));
         assertThat(calls()).anySatisfy(c -> assertThat(c).startsWith("run ").contains("--network bridge"));
 
         var invalid = AgentTool.of("code_execute", null, Map.of("network", "host"));
         Tool fallback = factory.create(invalid,
-                new ToolCallScope(UserId.of("u"), SessionId.random(), null));
-        assertThat(fallback.description()).contains("There is no network");
+                Optional.of(new ToolCallScope(UserId.of("u"), SessionId.random(), null)));
+        assertThat(fallback.definition().description()).contains("There is no network");
     }
 
     @Test
@@ -339,8 +341,8 @@ class CodeExecutionServiceTest {
         assertThat(withRuntime.isAvailable()).isTrue();
 
         SessionId sessionId = SessionId.random();
-        Tool tool = withRuntime.create(null, new ToolCallScope(UserId.of("user"), sessionId, null));
-        assertThat(tool.execute(Map.of("language", "node", "code", "console.log(1)")))
+        Tool tool = withRuntime.create(null, Optional.of(new ToolCallScope(UserId.of("user"), sessionId, null)));
+        assertThat(answer(tool, Map.of("language", "node", "code", "console.log(1)")))
                 .contains("ran[console.log(1)]");
         // The scratch dir is keyed by the session id's bare value, as before the ids were typed.
         assertThat(dir.resolve("data/code-exec").resolve(sessionId.value())).isDirectory();
@@ -353,5 +355,10 @@ class CodeExecutionServiceTest {
                 return Optional.ofNullable(strings.get(key)).filter(s -> !s.isBlank());
             }
         };
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
     }
 }

@@ -3,6 +3,7 @@ package ai.mindconnect.office.tools;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import java.util.Optional;
 
 /** One family of calendar tools for every kind of account, and every change a tool of its own. */
 class CalendarToolProviderTest {
@@ -19,6 +20,6 @@ class CalendarToolProviderTest {
                 .noneMatch(n -> n.startsWith("gcalendar_") || n.startsWith("outlook_"));
         // Nothing bound: nothing offered.
         assertThat(provider.isAvailable()).isFalse();
-        assertThat(provider.create("calendar_events", null, null)).isEmpty();
+        assertThat(provider.create("calendar_events", null, Optional.empty())).isEmpty();
     }
 }

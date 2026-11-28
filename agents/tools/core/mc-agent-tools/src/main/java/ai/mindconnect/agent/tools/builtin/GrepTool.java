@@ -1,10 +1,13 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.WorkspaceWalker;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,24 +77,7 @@ public class GrepTool implements Tool {
         this.timeoutMs = timeoutMs;
     }
 
-    @Override
-    public String name() {
-        return "grep";
-    }
-
-    @Override
-    public String description() {
-        return "Searches file contents for a regular expression, like `grep -rn`: every text file under "
-                + "`path` (a directory, default the working directory " + baseDir + ", or a single file), "
-                + "returning `file:line: text` for each match, newest files first. `glob` narrows the files "
-                + "by name (`*.java`, `**/*.{ts,tsx}`), `context` adds lines around each match, "
-                + "`ignore_case` folds case, `files_only` lists just the files that match. Binary files "
-                + "and build directories (target, node_modules, .git, …) are skipped. Java regex syntax; "
-                + "escape literal dots and brackets. To find files by name use glob instead.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> props = new LinkedHashMap<>();
         props.put("pattern", Map.of("type", "string",
                 "description", "Regular expression to search for (Java syntax)"));
@@ -111,6 +97,21 @@ public class GrepTool implements Tool {
     }
 
     @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition("grep", "Searches file contents for a regular expression, like `grep -rn`: every text file under "
+                + "`path` (a directory, default the working directory " + baseDir + ", or a single file), "
+                + "returning `file:line: text` for each match, newest files first. `glob` narrows the files "
+                + "by name (`*.java`, `**/*.{ts,tsx}`), `context` adds lines around each match, "
+                + "`ignore_case` folds case, `files_only` lists just the files that match. Binary files "
+                + "and build directories (target, node_modules, .git, …) are skipped. Java regex syntax; "
+                + "escape literal dots and brackets. To find files by name use glob instead.", parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String patternText = (String) arguments.get("pattern");
         if (patternText == null || patternText.isBlank()) {

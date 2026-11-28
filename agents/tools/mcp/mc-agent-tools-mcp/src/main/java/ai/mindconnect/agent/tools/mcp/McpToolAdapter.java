@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.tools.mcp;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.mcp.gateway.domain.McpCaller;
 import ai.mindconnect.mcp.gateway.port.out.McpGateway;
@@ -58,15 +61,18 @@ final class McpToolAdapter implements Tool {
         this.inputSchema = inputSchema;
     }
 
-    @Override public String name() { return agentToolName; }
-
-    @Override public String description() { return description; }
-
-    @Override public Map<String, Object> parametersSchema() { return inputSchema; }
+    @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition(agentToolName, description, inputSchema);
+    }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
-        if (scope.sessionId() == null) {
+        if (scope == null || scope.sessionId() == null) {
             // Resolved outside an agent session. The catalog does that and never
             // calls — but so does a workflow started from the workflow admin or
             // the REST API, and that one does. Connections are held per session,

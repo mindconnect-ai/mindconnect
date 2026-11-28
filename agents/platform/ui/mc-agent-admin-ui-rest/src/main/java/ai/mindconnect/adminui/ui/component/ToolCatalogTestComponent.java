@@ -5,7 +5,6 @@ import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
@@ -16,6 +15,7 @@ import ai.mindconnect.ui.model.UiText;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.util.Optional;
 import java.util.Map;
 
 /**
@@ -67,7 +67,7 @@ public final class ToolCatalogTestComponent implements UiComponent {
         }
         form.field(UiField.textarea("arguments", "Arguments (JSON)", initialJson)
                 .asEditable().asRequired()
-                .hint("A JSON object passed to Tool.execute(Map). Empty object = no arguments."))
+                .hint("A JSON object: the arguments of the tool call. Empty object = no arguments."))
             .action(UiAction.primary("send", "Send").icon("send")
                     .dispatch("POST", "/admin/api/tools/" + toolName + "/test", id()))
             // Close only removes the overlay (a tiny remove-patch) — never a
@@ -83,8 +83,8 @@ public final class ToolCatalogTestComponent implements UiComponent {
     /** Resolves the tool's parameter schema, or null if the tool can't resolve. */
     private Map<String, Object> resolveSchema() {
         var resolved = toolRegistry.resolve(
-                AgentTool.of(toolName), ToolCallScope.detached(null));
-        return resolved.map(t -> t.parametersSchema()).orElse(null);
+                AgentTool.of(toolName), Optional.empty());
+        return resolved.map(t -> t.definition().parametersSchema()).orElse(null);
     }
 
     /** Pretty-prints a schema map for the read-only display, or null. */

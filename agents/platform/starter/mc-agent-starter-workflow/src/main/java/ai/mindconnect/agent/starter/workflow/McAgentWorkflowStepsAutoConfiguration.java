@@ -1,11 +1,16 @@
 package ai.mindconnect.agent.starter.workflow;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.agent.tools.workflow.step.AgentInvoker;
@@ -14,6 +19,7 @@ import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvokers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
@@ -36,18 +42,19 @@ public class McAgentWorkflowStepsAutoConfiguration {
      */
     @Bean
     @ConditionalOnBean(AgentRuntime.class)
-    AgentInvoker workflowAgentInvoker(AgentRuntime runtime,
+    AgentInvoker workflowAgentInvoker(AgentRuntime runtime, ObjectProvider<ScopeSupplier> scope,
                                       @org.springframework.beans.factory.annotation.Value(
                                               "${mindconnect.workflow.agent-call-timeout:PT10M}")
                                       java.time.Duration timeout) {
-        AgentInvoker invoker = new RuntimeAgentInvoker(runtime, timeout);
+        AgentInvoker invoker = new RuntimeAgentInvoker(runtime, new WorkflowCaller(scope.getIfAvailable()), timeout);
         AgentInvokers.set(invoker);
         log.info("Agent-call workflow step wired to the in-process agent runtime");
         return invoker;
     }
 
     @Bean
-    ToolInvoker workflowToolInvoker(ToolRegistry toolRegistry) {
+    ToolInvoker workflowToolInvoker(ToolRegistry toolRegistry, ObjectProvider<ScopeSupplier> scope) {
+        WorkflowCaller callers = new WorkflowCaller(scope.getIfAvailable());
         ToolInvoker invoker = new ToolInvoker() {
             @Override
             public String call(String toolName, java.util.Map<String, Object> arguments) {
@@ -64,17 +71,16 @@ public class McAgentWorkflowStepsAutoConfiguration {
             public String call(AgentTool agentTool, java.util.Map<String, Object> arguments,
                                ToolCallScope scope) {
                 String toolName = agentTool.name();
-                // The scope the run was started with; else one bound to this
-                // thread — an upload being ingested, so a file tool lands in the
-                // session's directories; else the workflow user, who owns no chat.
-                ToolCallScope effective = scope != null ? scope
-                        : ToolCallScope.current().orElseGet(() -> ToolCallScope.detached(UserId.of(WorkflowAgentCalls.WORKFLOW_USER)));
+                // The scope the run was started with; else the request's user;
+                // else the workflow user, who owns no chat.
+                ToolCallScope caller = callers.of(scope)
+                        .orElseGet(() -> ToolCallScope.detached(UserId.of(WorkflowAgentCalls.WORKFLOW_USER)));
                 Tool tool = toolRegistry
-                        .resolve(agentTool, effective)
+                        .resolve(agentTool, Optional.of(caller))
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "No tool named '" + toolName + "' is resolvable"
                                 + " (known: " + toolRegistry.knownToolNames() + ")"));
-                return tool.execute(arguments);
+                return text(toolName, tool.execute(new ToolCall("workflow", toolName, arguments)));
             }
 
             @Override
@@ -85,5 +91,19 @@ public class McAgentWorkflowStepsAutoConfiguration {
         ToolInvokers.set(invoker);
         log.info("Tool-call workflow step wired to the runtime's tool registry");
         return invoker;
+    }
+
+    /**
+     * A step reads text. A tool that stops to ask or hands the call to agents
+     * cannot be answered inside a step, so the step fails with the reason.
+     */
+    private static String text(String toolName, ToolOutput output) {
+        return switch (output) {
+            case ToolOutput.Completed completed -> completed.text();
+            case ToolOutput.Interrupted interrupted -> throw new IllegalStateException("Tool '" + toolName
+                    + "' stopped to ask (" + interrupted.kind() + "), which a workflow step cannot answer");
+            case ToolOutput.Delegated delegated -> throw new IllegalStateException("Tool '" + toolName
+                    + "' handed the call to agents, which a workflow step cannot run");
+        };
     }
 }

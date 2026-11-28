@@ -51,8 +51,9 @@ try (LlmRuntime llm = openAi();
 ```
 
 - `AgentLoopPluginToolResolver.load` finds every tool plugin on the classpath through the tool SPI, gives
-  them the settings they read by key and offers those the filter lets through, resolved for the
-  workspace; files and bash stay below it. The filter is asked on every call, so it may follow settings. Closing it closes the plugins.
+  them the settings they read by key and offers those the filter lets through. A plugin tool is a
+  loop tool; the loop has no caller, so the tools are made for nobody in particular, and files and
+  bash work below the workspace, their base directory. The filter is asked on every call, so it may follow settings. Closing it closes the plugins.
 - `DefaultAgentLoop.of` puts the loop together: each round asks the model and runs the tools the
   resolver names on the loop's thread.
 - `TurnContext.of` is a turn with a fresh request id and no steering; `Console` prints what the

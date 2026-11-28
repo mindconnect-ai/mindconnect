@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.tool.service;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -8,7 +9,6 @@ import ai.mindconnect.agent.tool.domain.ToolVariable;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.Connections;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -318,12 +318,12 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
      * writes the pinned value into the arguments on the way in, and this reads
      * it there like any other.
      */
-    private Tool bindConnection(ConnectionSpec spec, Tool tool, ToolCallScope scope) {
+    private Tool bindConnection(ConnectionSpec spec, Tool tool, Optional<ToolCallScope> caller) {
         if (spec == null || tool == null) return tool;
         Connections lookup = environment == null
                 ? Connections.none()
                 : environment.get(Connections.class).orElse(Connections.none());
-        return ConnectionBoundTool.wrap(tool, spec, lookup, scope);
+        return ConnectionBoundTool.wrap(tool, spec, lookup, caller);
     }
 
     @Override
@@ -432,7 +432,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     @Override
-    public Optional<Tool> resolve(AgentTool agentTool, ToolCallScope scope) {
+    public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> caller) {
         if ("run_agent".equals(agentTool.name())) {
             return Optional.empty(); // handled inline by AgentChatService.dispatchSubAgent
         }
@@ -444,20 +444,20 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
         ToolFactory factory = factoriesByName.get(registryName);
         if (factory != null) {
             return Optional.of(decorate(agentTool,
-                    bindConnection(factory.connectionSpec(), factory.create(agentTool, scope), scope)));
+                    bindConnection(factory.connectionSpec(), factory.create(agentTool, caller), caller)));
         }
 
         for (MultiToolProvider provider : ready()) {
             if (!provider.toolNames().contains(registryName)) {
                 continue;
             }
-            Optional<Tool> built = provider.create(registryName, agentTool, scope);
+            Optional<Tool> built = provider.create(registryName, agentTool, caller);
             if (built.isEmpty()) {
                 log.error("MultiToolProvider {} claimed '{}' but returned empty on create — tool will be unavailable",
                         provider.getClass().getSimpleName(), registryName);
             }
             ConnectionSpec spec = provider.connectionSpec();
-            return built.map(tool -> decorate(agentTool, bindConnection(spec, tool, scope)));
+            return built.map(tool -> decorate(agentTool, bindConnection(spec, tool, caller)));
         }
 
         log.error("Tool '{}' is configured on agent but has no registered implementation — tool will be unavailable",

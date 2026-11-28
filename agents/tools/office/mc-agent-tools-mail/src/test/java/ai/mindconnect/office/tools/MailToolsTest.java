@@ -4,6 +4,7 @@ import ai.mindconnect.mail.ConnectedMailbox;
 import ai.mindconnect.mail.MailFolder;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -118,7 +119,7 @@ class MailToolsTest {
         OfficeTool breaking = new OfficeTool("x", "x", Map.of(), args -> { throw new IllegalStateException("boom"); });
 
         assertThat(refusing.execute(Map.of())).isEqualTo("Error: No such folder.");
-        assertThat(breaking.execute(null)).isEqualTo("Error: x failed: boom");
+        assertThat(breaking.execute((Map<String, Object>) null)).isEqualTo("Error: x failed: boom");
     }
 
     @Test
@@ -133,6 +134,6 @@ class MailToolsTest {
                 .noneMatch(n -> n.startsWith("outlook_") || n.startsWith("gmail_") || n.startsWith("imap_"));
         // Nothing bound: nothing offered.
         assertThat(provider.isAvailable()).isFalse();
-        assertThat(provider.create("mail_list", null, null)).isEmpty();
+        assertThat(provider.create("mail_list", null, Optional.empty())).isEmpty();
     }
 }

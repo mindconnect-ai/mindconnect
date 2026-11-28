@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.CommandRunner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,27 +35,7 @@ public class RemoteBashTool implements Tool {
         this.runner = runner;
     }
 
-    @Override
-    public String name() {
-        return "bash";
-    }
-
-    @Override
-    public String description() {
-        return "Runs a bash command in this session's own Linux container, in the working directory "
-                + runner.workingDirectory() + ", and returns its combined stdout and stderr (at most "
-                + BashTool.MAX_OUTPUT_CHARS + " characters — pipe long output through head, tail or grep). "
-                + "Files in " + runner.workingDirectory() + " are the ones the file tools read and write, and "
-                + "they stay for this session; anything installed elsewhere may be gone after a pause. Each "
-                + "call is a fresh shell: cd and variables do not carry over. Default timeout "
-                + BashTool.DEFAULT_TIMEOUT_SECONDS + "s, raise `timeout` (up to " + BashTool.MAX_TIMEOUT_SECONDS
-                + ") for a build or test run. A command that does not return on its own — a dev server, a "
-                + "watcher — must run with `background`: the call returns with the pid and a log file; end "
-                + "it with process_kill. The first call of a session may wait while the container starts.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> props = new LinkedHashMap<>();
         props.put("command", Map.of("type", "string", "description", "The bash command to execute. A server "
                 + "or watcher that keeps running needs background=true."));
@@ -67,6 +50,24 @@ public class RemoteBashTool implements Tool {
     }
 
     @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition("bash", "Runs a bash command in this session's own Linux container, in the working directory "
+                + runner.workingDirectory() + ", and returns its combined stdout and stderr (at most "
+                + BashTool.MAX_OUTPUT_CHARS + " characters — pipe long output through head, tail or grep). "
+                + "Files in " + runner.workingDirectory() + " are the ones the file tools read and write, and "
+                + "they stay for this session; anything installed elsewhere may be gone after a pause. Each "
+                + "call is a fresh shell: cd and variables do not carry over. Default timeout "
+                + BashTool.DEFAULT_TIMEOUT_SECONDS + "s, raise `timeout` (up to " + BashTool.MAX_TIMEOUT_SECONDS
+                + ") for a build or test run. A command that does not return on its own — a dev server, a "
+                + "watcher — must run with `background`: the call returns with the pid and a log file; end "
+                + "it with process_kill. The first call of a session may wait while the container starts.", parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String command = (String) arguments.get("command");
         if (command == null || command.isBlank()) {
