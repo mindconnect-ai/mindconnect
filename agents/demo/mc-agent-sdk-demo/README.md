@@ -11,7 +11,11 @@ and `runtime.ask(session, message)` returns the answer:
 
 ```java
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
-        .model(LlmConfig.openAi("gpt-5.4-mini", OpenAi.key()))
+        .model(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey(OpenAi.key())
+                .build())
         .tool(currentTime)
         .build()) {
     Session session = runtime.sessionService().open(SessionSpec.of(assistant));

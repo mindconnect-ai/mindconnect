@@ -1,6 +1,7 @@
 package ai.mindconnect.llm;
 
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -18,14 +19,24 @@ class LlmConfigAliasTest {
 
     @Test
     void nonAliasResolvesToItself() {
-        var concrete = LlmConfig.claude("real", "claude-sonnet-4-6", "key");
+        var concrete = LlmConfig.builder()
+                .name("real")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-4-6")
+                .apiKey("key")
+                .build();
         var byName = registry(concrete);
         assertThat(concrete.resolveAlias(byName::get)).isSameAs(concrete);
     }
 
     @Test
     void aliasResolvesToTarget() {
-        var concrete = LlmConfig.claude("real", "claude-sonnet-4-6", "key");
+        var concrete = LlmConfig.builder()
+                .name("real")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-4-6")
+                .apiKey("key")
+                .build();
         var alias = LlmConfig.alias("default", "real");
         var byName = registry(concrete, alias);
 
@@ -36,7 +47,12 @@ class LlmConfigAliasTest {
 
     @Test
     void aliasChainIsFollowedToConcreteConfig() {
-        var concrete = LlmConfig.claude("real", "claude-sonnet-4-6", "key");
+        var concrete = LlmConfig.builder()
+                .name("real")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-4-6")
+                .apiKey("key")
+                .build();
         var mid = LlmConfig.alias("mid", "real");
         var top = LlmConfig.alias("default", "mid");
         var byName = registry(concrete, mid, top);

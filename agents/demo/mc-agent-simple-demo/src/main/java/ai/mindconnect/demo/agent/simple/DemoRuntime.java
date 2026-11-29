@@ -6,7 +6,6 @@ import ai.mindconnect.llm.model.api.port.out.LlmModelBundle;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -35,20 +34,17 @@ import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
-import ai.mindconnect.agent.management.adapter.InMemoryAgentRepositoryPlugin;
-import ai.mindconnect.agent.tools.todo.adapter.InMemoryTodoListRepositoryPlugin;
-import ai.mindconnect.agent.tools.usermemory.adapter.InMemoryUserMemoryRepositoryPlugin;
-import ai.mindconnect.agent.trace.adapter.InMemoryLlmCallTraceRepositoryPlugin;
 import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmStorePlugin;
 import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
-import ai.mindconnect.agent.plugin.llm.LlmPlugin;
+import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
+import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
 import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
-import ai.mindconnect.agent.tools.todo.TodoPlugin;
-import ai.mindconnect.agent.tools.usermemory.UserMemoryPlugin;
+import ai.mindconnect.agent.tools.todo.plugin.TodoPlugin;
+import ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.jackson.JsonMapperCustomizer;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
@@ -89,25 +85,21 @@ final class DemoRuntime {
                         into.provide(ScopeSupplier.class, () -> scope);
                     }
                 })
-                // The runtime's mapper as the demos always had it.
-                .plugin(new JacksonPlugin(List.of(mapper -> mapper.addModule(new JavaTimeModule())
-                        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES))))
-                // Everything kept in memory, gone with the demo; the LLM configurations in the demo's namespace.
+                // The runtime's mapper as the demos always had it; everything kept in memory, gone with the demo.
+                .plugin(new JacksonPlugin())
                 .plugin(new LlmRepositoryPlugin())
-                .plugin(new InMemoryLlmStorePlugin(() -> scope.namespace().value()))
-                .plugin(new InMemoryAgentRepositoryPlugin())
-                .plugin(new InMemoryLlmCallTraceRepositoryPlugin())
-                .plugin(new InMemoryTodoListRepositoryPlugin())
-                .plugin(new InMemoryUserMemoryRepositoryPlugin())
                 // The model of the runtime: the stored LLM configuration an agent names.
                 // The process environment for a ${VAR}, our standard models, and the tools' settings.
                 .plugin(providing("demo-environment", into -> {
+                    into.contribute(JsonMapperCustomizer.class, mapper -> mapper.addModule(new JavaTimeModule())
+                            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES));
                     into.provide(EnvVarResolver.class, EnvVarResolver::system);
                     into.provide(LlmModelBundle.class, LlmStandardModelBundle::create);
                     into.provide(ToolSettingSource.class, () -> key -> Optional.ofNullable(toolSettings.get(key)));
                 }))
-                .plugin(new LlmPlugin())
+                .plugin(new LlmGatewayPlugin())
+                .plugin(new ModelGatewayPlugin())
                 // Every model call of a turn into the trace repository the stores provide.
                 .plugin(new LlmCallTracePlugin())
                 .plugin(new ToolRegistryPlugin())

@@ -48,7 +48,7 @@ method:
 | Bad | What the name hides | Better |
 | --- | --- | --- |
 | `ResourceUtil` | a bag of functions that belong to the types they operate on | move each function to its type |
-| `SessionTools`, `LlmPrices` | a plural says "several of something", not what the class is | `SessionToolRoster`, `LlmPriceList` |
+| `SessionTools`, `LlmPrices` | a plural says "several of something", not what the class is | `SessionToolList`, `LlmPriceList` |
 | `*Helper`, `*Support`, `*Holder`, `*Manager` | that the author did not find the role | the pattern names above |
 | `*Data`, `*Info` | whether it is configured or running, a value or a view | Definition, Instance, or the plain noun |
 
@@ -114,7 +114,7 @@ its cause.
 ## Assembling a component
 
 A user puts a component together with its builder; whoever does not want one wires the
-parts by hand. The builders are `LlmRuntimeBuilder` (`llm/mc-llm-builder`),
+parts by hand. The builders are `LlmGatewayBuilder` (`llm/mc-llm-builder`),
 `AgentLoopBuilder` (`agents/loop/mc-agent-loop-builder`) and `SessionRuntimeBuilder`
 (`agents/session/mc-agent-session-builder`), each in package `….builder`.
 

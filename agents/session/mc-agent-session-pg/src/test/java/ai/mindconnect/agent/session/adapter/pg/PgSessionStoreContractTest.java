@@ -22,6 +22,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.StoredMessage;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.service.SessionStoreContract;
@@ -52,12 +53,20 @@ class PgSessionStoreContractTest extends SessionStoreContract {
             assumeTrue(false, "no Postgres reachable — skipping");
         }
         sql = Sql.of(database);
-        sql.execute("DROP TABLE IF EXISTS mc_session, mc_session_message, mc_session_message_seq");
+        sql.execute("DROP TABLE IF EXISTS mc_session, mc_session_steering, mc_session_message, mc_session_message_seq");
+    }
+
+    private SessionRepository sessions;
+
+    @Override
+    protected SessionRepository sessions() {
+        return sessions;
     }
 
     @Override
     protected SessionStore store() {
-        return new DefaultSessionStore(new PgSessionRepository(sql, SCOPE).initSchema(),
+        sessions = new PgSessionRepository(sql, SCOPE).initSchema();
+        return new DefaultSessionStore(sessions,
                 new PgSessionMessageRepository(sql, SCOPE, Clock.systemUTC()).initSchema());
     }
 

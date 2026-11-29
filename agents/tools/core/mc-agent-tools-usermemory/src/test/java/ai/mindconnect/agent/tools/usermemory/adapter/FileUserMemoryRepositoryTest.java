@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.usermemory.adapter;
 
+import ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepository;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;

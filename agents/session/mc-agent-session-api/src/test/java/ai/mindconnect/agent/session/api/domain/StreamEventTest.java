@@ -45,7 +45,8 @@ class StreamEventTest {
                 new Told<>(EventType.TURN_USAGE, new TurnStreamEvent.TurnUsage(1200, 340)),
                 new Told<>(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.INCOMPLETE, "", "MAX_ROUNDS")),
                 new Told<>(EventType.ERROR, new SessionStreamEvent.Error(TurnStatus.FAILED, "The model did not answer")),
-                new Told<>(EventType.SUB_AGENT_STARTED, new SessionStreamEvent.SubAgentStarted("researcher")),
+                new Told<>(EventType.STEERED, new SessionStreamEvent.Steered("m7", "Skip vendor C.")),
+                new Told<>(EventType.SUB_AGENT_STARTED,new SessionStreamEvent.SubAgentStarted("researcher")),
                 new Told<>(EventType.SUB_AGENT_DONE, new SessionStreamEvent.SubAgentDone("researcher", "Paris.")));
     }
 

@@ -93,11 +93,26 @@ final class TurnTaskMapper {
         return MESSAGES.fromJson((Map<String, Object>) task.payload().get(USER_MESSAGE));
     }
 
-    /** The turn this one waits for, while that one has not ended; empty once the way is free. */
+    /**
+     * The turn this one waits for, while that one has not ended; empty once the way is free. A
+     * turn cancelled while it stood in line is passed over: it held its place, not the turns
+     * before it, which may still run.
+     */
     Optional<TurnId> stillAhead(TaskRecord task) {
-        return Optional.ofNullable((String) task.payload().get(AFTER))
-                .filter(previous -> queue.get(previous).map(ahead -> !ahead.status().terminal()).orElse(false))
-                .map(TurnId::of);
+        Optional<TaskRecord> ahead = Optional.ofNullable((String) task.payload().get(AFTER)).flatMap(queue::get);
+        while (ahead.isPresent() && cancelledInLine(ahead.get())) {
+            ahead = Optional.ofNullable((String) ahead.get().payload().get(AFTER)).flatMap(queue::get);
+        }
+        return ahead.filter(previous -> !previous.status().terminal()).map(previous -> TurnId.of(previous.id()));
+    }
+
+    /** Whether the turn was cancelled before it ever ran — a follow-up withdrawn while it waited for its turn. */
+    boolean cancelledInLine(TurnId turnId) {
+        return queue.get(turnId.value()).map(TurnTaskMapper::cancelledInLine).orElse(false);
+    }
+
+    private static boolean cancelledInLine(TaskRecord task) {
+        return task.status() == TaskStatus.CANCELLED && task.state().isEmpty();
     }
 
     /** What a finished turn task keeps in its state, next to what it decided about its calls. */

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.usermemory;
 
+import ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;

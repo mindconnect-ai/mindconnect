@@ -10,8 +10,8 @@ import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
-import ai.mindconnect.agent.plugin.llm.LlmGatewayModelPlugin;
-import ai.mindconnect.agent.session.service.SessionPlugin;
+import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -48,10 +48,10 @@ final class LocalAgentRuntime implements AutoCloseable {
             into.contribute(SessionAgentResolver.class,
                     SessionAgentResolver.of(AgentResolver.of(agents.toArray(AgentDefinition[]::new))));
         }));
-        registry.install(new JacksonPlugin(List.of()));
+        registry.install(new JacksonPlugin());
         registry.install(new SessionPlugin());
         registry.provide(LlmChatGateway.class, () -> chat);
-        registry.install(new LlmGatewayModelPlugin());
+        registry.install(new ModelGatewayPlugin());
         registry.install(new TaskQueuePlugin());
         capabilities.forEach(registry::install);
         registry.start();

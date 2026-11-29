@@ -14,6 +14,9 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
+import ai.mindconnect.agent.session.api.domain.AgentMetadata;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
@@ -66,7 +69,7 @@ public final class SubAgentPlugin implements Plugin {
         registry.contribute(SessionToolResolver.class, (caller, session) -> {
             ToolResolver sendToParent = ToolResolver.of(List.of(new SendToParentTool(turns, session)));
             return unlisted(caller.subAgents().isEmpty() ? sendToParent : ToolResolver.combineToolResolvers(List.of(sendToParent,
-                    new SubAgentToolResolver(new Roster(caller, agents, projects).forSession(session)))));
+                    new SubAgentToolResolver(subAgentsCallableBy(caller, session, agents, projects)))));
         });
         registry.provide(ChildSessionFactory.class, () -> new SubAgentSessionFactory(agents, projects,
                 registry.supplier(SessionService.class), registry.get(SubAgentInheritance.class)::inherits,
@@ -76,13 +79,45 @@ public final class SubAgentPlugin implements Plugin {
             List<ToolDefinition> offered = new ArrayList<>(tools);
             if (!context.agent().subAgents().isEmpty()) {
                 offered.addAll(new SubAgentToolResolver(
-                        new Roster(context.agent(), agents, projects).forSession(context.session())).toolDefinitions());
+                        subAgentsCallableBy(context.agent(), context.session(), agents, projects)).toolDefinitions());
             }
             if (context.session().parentId() != null) {
                 offered.add(SendToParentTool.DEFINITION);
             }
             return offered;
         });
+    }
+
+    /**
+     * Whom an agent may hand a task to in a session, as the sub-agent tools read
+     * them: the agents the session's project brings, then the ones the agent
+     * names and that may be called. A project's agent stands in for a named one
+     * of the same name — the project is right about its own reviewer.
+     *
+     * @param caller          the agent handing out the task
+     * @param session         the session it hands it out in
+     * @param agents          where the agents the caller names are looked up
+     * @param subAgentSources what contributes the sub-agents a session brings, each with the origin it set
+     */
+    static AgentResolver subAgentsCallableBy(AgentDefinition caller, Session session, SessionAgentResolver agents,
+                                             Supplier<List<SessionSubAgentSource>> subAgentSources) {
+        return () -> {
+            List<AgentDefinition> entries = new ArrayList<>();
+            subAgentSources.get().forEach(source -> source.subAgents(caller, session).stream()
+                    .filter(agent -> named(entries, agent.name()).isEmpty())
+                    .forEach(entries::add));
+            AgentResolver available = agents.forSession(session);
+            for (String name : caller.subAgents()) {
+                if (named(entries, name).isEmpty()) {
+                    available.resolve(name).filter(AgentMetadata::callable).ifPresent(entries::add);
+                }
+            }
+            return entries;
+        };
+    }
+
+    private static Optional<AgentDefinition> named(List<AgentDefinition> entries, String name) {
+        return entries.stream().filter(entry -> entry.name().equalsIgnoreCase(name)).findFirst();
     }
 
     /**

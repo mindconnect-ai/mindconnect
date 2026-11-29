@@ -6,6 +6,7 @@ import ai.mindconnect.llm.TestJson;
 import ai.mindconnect.llm.adapter.file.FileLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -29,7 +30,12 @@ class LlmConfigVersioningTest {
     }
 
     private static void versionsAreChecked(LlmConfigRepository repo) {
-        LlmConfig config = LlmConfig.lmStudio("local", "qwen", "http://localhost:1234");
+        LlmConfig config = LlmConfig.builder()
+                .name("local")
+                .provider(StandardLlmModelProvider.LM_STUDIO)
+                .model("qwen")
+                .baseUrl("http://localhost:1234")
+                .build();
         repo.save(config);
         LlmConfig stored = repo.findById(config.id()).orElseThrow();
         assertThat(stored.version()).isEqualTo(1L);

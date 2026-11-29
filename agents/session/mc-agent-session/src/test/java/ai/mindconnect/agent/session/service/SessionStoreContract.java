@@ -5,6 +5,12 @@ import ai.mindconnect.agent.session.api.domain.TurnId;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +23,10 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSteering;
+import ai.mindconnect.agent.session.api.domain.WaitingMessage;
 import ai.mindconnect.agent.session.api.domain.StoredMessage;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
 
 /**
@@ -30,6 +39,9 @@ public abstract class SessionStoreContract {
 
     /** A store of its own, empty, for the one test that asks. */
     protected abstract SessionStore store();
+
+    /** The session repository under the store {@link #store()} made last: where a session is deleted. */
+    protected abstract SessionRepository sessions();
 
     private static Session aSession(String id) {
         return new Session(SessionId.of(id), UserId.of("ada"), null, null, Map.of("cwd", "/tmp/project"),
@@ -252,6 +264,101 @@ public abstract class SessionStoreContract {
         store.create(session);
 
         assertThatThrownBy(() -> store.updateMessageMetadata(session.id(), "no-such-message", metadata -> metadata))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static WaitingMessage aSteering(String id, String turnId, String text) {
+        return new WaitingMessage(id, WaitingMessage.Kind.STEERING, TurnId.of(turnId), text,
+                Instant.parse("2026-11-29T10:00:00Z"));
+    }
+
+    @Test
+    void steering_messages_wait_in_order_until_they_are_taken() {
+        SessionStore store = store();
+        Session session = aSession("s1");
+        store.create(session);
+
+        assertThat(store.steering(session.id()).waiting()).isEmpty();
+        store.updateSteering(session.id(), steering -> steering.with(aSteering("m1", "t1", "Skip vendor C.")));
+        store.updateSteering(session.id(), steering -> steering.with(aSteering("m2", "t1", "And vendor D.")));
+
+        assertThat(store.steering(session.id()).waiting()).extracting(WaitingMessage::text)
+                .containsExactly("Skip vendor C.", "And vendor D.");
+        SessionSteering taken = store.updateSteering(session.id(), steering -> steering.without(message -> true));
+        assertThat(taken.waiting()).isEmpty();
+        assertThat(store.steering(session.id()).waiting()).isEmpty();
+    }
+
+    @Test
+    void a_closed_turn_takes_no_steering_message_and_drops_what_waited_for_it() {
+        SessionStore store = store();
+        Session session = aSession("s1");
+        store.create(session);
+        store.updateSteering(session.id(), steering -> steering.with(aSteering("m1", "t1", "late")));
+        store.updateSteering(session.id(), steering -> steering.with(aSteering("m2", "t2", "for the next")));
+
+        SessionSteering closed = store.updateSteering(session.id(), steering -> steering.closedFor(TurnId.of("t1")));
+
+        assertThat(closed.accepts(TurnId.of("t1"))).isFalse();
+        assertThat(closed.accepts(TurnId.of("t2"))).isTrue();
+        assertThat(store.steering(session.id()).waiting()).extracting(WaitingMessage::id).containsExactly("m2");
+    }
+
+    @Test
+    void two_who_take_the_steering_messages_at_once_each_get_a_message_only_once() throws Exception {
+        SessionStore store = store();
+        Session session = aSession("s1");
+        store.create(session);
+        for (int i = 0; i < 20; i++) {
+            WaitingMessage message = aSteering("m" + i, "t1", "message " + i);
+            store.updateSteering(session.id(), steering -> steering.with(message));
+        }
+        List<String> taken = Collections.synchronizedList(new ArrayList<>());
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        try {
+            List<Future<?>> takes = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                takes.add(pool.submit(() -> {
+                    AtomicReference<List<WaitingMessage>> mine = new AtomicReference<>(List.of());
+                    store.updateSteering(session.id(), steering -> {
+                        // Two at most per take, so the takes really share the messages out.
+                        List<WaitingMessage> some = steering.waiting().stream().limit(2).toList();
+                        mine.set(some);
+                        return steering.without(some::contains);
+                    });
+                    mine.get().forEach(message -> taken.add(message.id()));
+                }));
+            }
+            for (Future<?> take : takes) {
+                take.get();
+            }
+        } finally {
+            pool.shutdown();
+        }
+
+        assertThat(taken).hasSize(16).doesNotHaveDuplicates();
+        assertThat(store.steering(session.id()).waiting()).hasSize(4);
+    }
+
+    @Test
+    void a_deleted_session_takes_what_waited_for_it_along() {
+        SessionStore store = store();
+        Session session = aSession("s1");
+        store.create(session);
+        store.updateSteering(session.id(), steering -> steering.with(aSteering("m1", "t1", "Skip vendor C.")));
+
+        assertThat(sessions().delete(session.id())).isTrue();
+        store.create(session);
+
+        assertThat(store.steering(session.id()).waiting()).isEmpty();
+    }
+
+    @Test
+    void a_session_that_is_not_there_keeps_no_steering_message() {
+        SessionStore store = store();
+
+        assertThatThrownBy(() -> store.updateSteering(SessionId.of("nobody"),
+                steering -> steering.with(aSteering("m1", "t1", "lost"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

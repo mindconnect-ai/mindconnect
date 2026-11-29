@@ -6,6 +6,7 @@ import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.domain.LlmPrice;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,12 @@ class LlmPriceServiceTest {
         configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
         prices = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
         service = new LlmPriceService(prices, configs);
-        configs.save(LlmConfig.claude("claude", "claude-sonnet-5", "key"));
+        configs.save(LlmConfig.builder()
+                .name("claude")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-5")
+                .apiKey("key")
+                .build());
         configs.save(LlmConfig.alias("default", "claude"));
     }
 

@@ -74,6 +74,26 @@ public interface SessionStreamEvent extends StreamEvent {
         }
     }
 
+    /**
+     * A steering message was taken into the turn, right after it was written into the session:
+     * where a client shows it, in the place the model reads it.
+     *
+     * @param messageId the id of the user message it became, which is the id it waited under
+     */
+    record Steered(String messageId, String text) implements SessionStreamEvent {
+
+        /** The metadata key that marks a user message as a steering message taken into a running turn. */
+        public static final String STEERING = "steering";
+
+        @Override public String kind() {
+            return "steered";
+        }
+
+        @Override public Map<String, Object> toDetails() {
+            return StreamEvent.detailsOf("messageId", messageId, "text", text);
+        }
+    }
+
     /** A turn another turn started has begun: an agent that was called. */
     record SubAgentStarted(String agentName) implements SessionStreamEvent {
         @Override public String kind() {

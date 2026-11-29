@@ -4,10 +4,14 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.lang.EvaluationResult;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.junit.ArchTests;
 import com.tngtech.archunit.lang.ArchRule;
+
+import java.util.TreeSet;
 
 /** The shared rules over every module the agents aggregator lists; see mc-arch-rules. */
 @AnalyzeClasses(locations = AreaLocations.class)
@@ -15,6 +19,7 @@ class AgentsArchitectureTest {
 
     static final String VECTOR_STORE = "agents/vectorstore/mc-vector-store";
     static final String VECTOR_STORE_PGVECTOR = "agents/vectorstore/mc-vector-store-pgvector";
+    static final String PLATFORM_SPRING = LevelDependencyTest.PLATFORM_SPRING + "/";
 
     @ArchTest
     static final ArchTests conventions = ArchTests.in(McArchRules.class);
@@ -92,15 +97,13 @@ class AgentsArchitectureTest {
     /**
      * Delivery modules work with the product core through its API modules;
      * only starters and apps wire the implementations. Held for the areas
-     * where it is true today: users, credentials and extensions are still used
-     * through implementation classes by mc-agent-security and
-     * mc-agent-admin-ui-rest.
+     * where it is true today: credentials and extensions are still used
+     * through implementation classes by mc-agent-admin-ui-rest (the OAuth flow,
+     * the extension class path audit).
      */
     @ArchTest
     static final ArchRule deliveryKnowsNoNamespaceOrRegistryImplementation = noClasses()
-            .that(inModuleDirectory("agents/platform/responses-api/").or(inModuleDirectory("agents/platform/rest/"))
-                    .or(inModuleDirectory("agents/platform/ui/")).or(inModuleDirectory("agents/platform/cli/"))
-                    .or(inModuleDirectory("agents/platform/mc-agent-security/")))
+            .that(inDeliveryModule())
             .should().dependOnClassesThat(inModuleDirectory("agents/management/mc-namespace/")
                     .or(inModuleDirectory("agents/management/mc-namespace-file/"))
                     .or(inModuleDirectory("agents/management/mc-namespace-pg/"))
@@ -111,6 +114,57 @@ class AgentsArchitectureTest {
                     .or(inModuleDirectory("agents/management/mc-agent-registry-pg/"))
                     .or(inModuleDirectory("agents/management/mc-agent-registry-workflow/")))
             .as("Levels: no delivery module depends on an implementation of the namespaces or the registry");
+
+    /** The same for the users: the screens, the API and security see them through mc-user-api. */
+    @ArchTest
+    static final ArchRule deliveryKnowsNoUserImplementation = noClasses()
+            .that(inDeliveryModule())
+            .should().dependOnClassesThat(inModuleDirectory("agents/management/mc-user/")
+                    .or(inModuleDirectory("agents/management/mc-user-file/"))
+                    .or(inModuleDirectory("agents/management/mc-user-pg/")))
+            .as("Levels: no delivery module depends on an implementation of the users");
+
+    /**
+     * Spring lives in one folder: no class compiled in a module under agents/
+     * outside agents/platform/spring uses Spring, so that an embedded program
+     * never carries it. The bytecode half of the POM rule in
+     * {@link LevelDependencyTest}, with the same exceptions; the demos are
+     * covered, most of them show exactly that embedding.
+     */
+    @ArchTest
+    static final ArchRule springOnlyInPlatformSpring = noClasses()
+            .that(inModuleDirectory("agents/").and(DescribedPredicate.not(inModuleDirectory(PLATFORM_SPRING))))
+                    .and(DescribedPredicate.not(inSpringException()))
+            .should().dependOnClassesThat().resideInAPackage("org.springframework..")
+            .as("Levels: no module under agents/ outside agents/platform/spring depends on Spring");
+
+    /** The exception list only shrinks: a listed module that no longer uses Spring must leave it. */
+    @ArchTest
+    static void springExceptionsStillUseSpring(JavaClasses classes) {
+        for (String module : new TreeSet<>(LevelDependencyTest.SPRING_OUTSIDE_PLATFORM_SPRING.keySet())) {
+            EvaluationResult result = noClasses().that(McModule.inModuleWhere("in " + module, module::equals))
+                    .should().dependOnClassesThat().resideInAPackage("org.springframework..")
+                    .allowEmptyShould(true).evaluate(classes);
+            if (!result.hasViolation()) {
+                throw new AssertionError(module + " is listed as a Spring exception but uses no Spring any more"
+                        + " (or has no classes here) — remove it from LevelDependencyTest.SPRING_OUTSIDE_PLATFORM_SPRING");
+            }
+        }
+    }
+
+    private static DescribedPredicate<JavaClass> inSpringException() {
+        return McModule.inModuleWhere("in a listed Spring exception",
+                LevelDependencyTest.SPRING_OUTSIDE_PLATFORM_SPRING::containsKey);
+    }
+
+    /**
+     * The platform modules that are neither a starter nor an app, told by artifact id as in
+     * {@link LevelDependencyTest#isStarterOrApp}.
+     */
+    private static DescribedPredicate<JavaClass> inDeliveryModule() {
+        return inModuleDirectory("agents/platform/").and(McModule.inModuleWhere("neither a starter nor an app",
+                artifactId -> !LevelDependencyTest.isStarterOrApp(artifactId)));
+    }
 
     /**
      * The vector store is a side area that lies under agents/ for now: a

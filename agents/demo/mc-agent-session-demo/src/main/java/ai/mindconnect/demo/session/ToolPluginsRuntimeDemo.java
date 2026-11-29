@@ -13,7 +13,7 @@ import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.common.util.McEnv;
-import ai.mindconnect.llm.gateway.LlmRuntime;
+import ai.mindconnect.llm.gateway.LlmGatewayBundle;
 
 /**
  * An agent with our real tools on the runtime: it searches the web, writes what
@@ -41,7 +41,7 @@ public final class ToolPluginsRuntimeDemo {
                 ToolBinding.allOf("file_list", "file_read", "file_write", "bash", "web_search", "web_read"),
                 15, Map.of());
 
-        try (LlmRuntime llm = OpenAi.llmRuntime();
+        try (LlmGatewayBundle llm = OpenAi.llmGatewayBundle();
              SessionToolRegistryResolver tools = SessionToolRegistryResolver.load(workspace,
                      Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
                      List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains);

@@ -78,7 +78,7 @@ ai.mindconnect.agent.tools.virtualenv.RemoteWorkspaceFiles has 2 constructors
 ai.mindconnect.agent.tools.virtualenv.VirtualEnvClientException has 2 constructors
 ai.mindconnect.agent.tools.virtualenv.VirtualEnvWorkspaceProvider has 2 constructors
 ai.mindconnect.agent.trace.adapter.FileLlmCallTraceRepository has 2 constructors
-ai.mindconnect.agent.trace.adapter.InMemoryLlmCallTraceRepository has 2 constructors
+ai.mindconnect.agent.trace.adapter.memory.InMemoryLlmCallTraceRepository has 2 constructors
 ai.mindconnect.agent.trace.adapter.pg.PgLlmCallTraceRepository has 3 constructors
 ai.mindconnect.agentrest.controller.MemoryApiController has 2 constructors
 ai.mindconnect.agentrest.dto.StartSessionRequest has 3 constructors
@@ -146,7 +146,7 @@ ai.mindconnect.user.adapter.pg.PgNotificationRepository has 2 constructors
 ai.mindconnect.user.adapter.pg.PgPreferenceRepository has 2 constructors
 ai.mindconnect.user.adapter.pg.PgUserRepository has 2 constructors
 ai.mindconnect.user.adapter.pg.PgUserToolRepository has 2 constructors
-ai.mindconnect.user.adapter.tool.StoredUserToolRoster has 2 constructors
+ai.mindconnect.user.adapter.tool.StoredUserToolSource has 2 constructors
 ai.mindconnect.user.domain.User has 4 constructors
 ai.mindconnect.user.service.DefaultApiTokenService has 2 constructors
 ai.mindconnect.user.service.DefaultNotificationService has 2 constructors

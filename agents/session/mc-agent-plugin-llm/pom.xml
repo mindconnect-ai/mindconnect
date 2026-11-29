@@ -15,14 +15,13 @@
     <name>mc-agent-plugin-llm</name>
     <packaging>jar</packaging>
     <description>
-        The wiring of the LLM gateway into a session runtime, as plugins:
-        LlmPlugin puts the gateway behind an installation's stored
-        configurations, on the models of whichever model bundle it is given,
-        with every provider call going to the trace listener management
-        installs, if any; LlmGatewayModelPlugin installs a gateway a program
-        brings. Both put the loop's model port into the registry as the bridge
-        to the gateway, which itself lives in mc-agent-loop-llm. No adapter
-        and no HTTP client of its own: that comes with the bundle.
+        The bridge from the LLM gateway to the loop's model port, as a plugin:
+        ModelGatewayPlugin puts the loop's model port into the registry over
+        the LLM chat gateway it finds there, with every provider call going to
+        the trace listener management installs, if any, and a model resolved to
+        its stored configuration where there are configurations. The bridge
+        itself lives in mc-agent-loop-llm; the gateways are LlmGatewayPlugin's,
+        in mc-llm-gateway.
     </description>
 
     <dependencies>

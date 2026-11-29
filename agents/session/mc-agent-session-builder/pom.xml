@@ -20,7 +20,7 @@
         and skills handed over in code. What it builds is the runtime API's SessionRuntime.
         The turn service, the plugins and the loop builder are fixed dependencies; the adapters
         that bring more are optional and taken when the program adds them: the model of a
-        config (mc-llm-builder, mc-llm-model-standard), our tool plugins (mc-agent-loop-tools)
+        config (mc-llm-model-standard), our tool plugins (mc-agent-loop-tools)
         and MCP servers (mc-agent-tools-mcp). A builder method whose module is missing fails at
         once with the artifact to add. Knows no management.
     </description>
@@ -70,13 +70,7 @@
             <version>${project.version}</version>
         </dependency>
 
-        <!-- Optional: taken when the program adds them, see LoopAdapterFactory of mc-agent-loop-builder. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-builder</artifactId>
-            <version>${project.version}</version>
-            <optional>true</optional>
-        </dependency>
+        <!-- Optional: taken when the program adds them, see SessionAdapterFactory and LoopAdapterFactory of mc-agent-loop-builder. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tools</artifactId>
@@ -90,6 +84,12 @@
             <optional>true</optional>
         </dependency>
 
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-file</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

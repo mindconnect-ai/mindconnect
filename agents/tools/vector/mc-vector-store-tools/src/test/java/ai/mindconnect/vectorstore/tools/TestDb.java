@@ -5,6 +5,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.gateway.api.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
@@ -119,7 +120,12 @@ final class TestDb {
         LlmConfigRepository configs = new LlmConfigRepository() {
             @Override public Optional<LlmConfig> findById(LlmConfigId id) { return Optional.empty(); }
             @Override public Optional<LlmConfig> findByName(String name) {
-                return Optional.of(LlmConfig.lmStudio(name, "fake-model", "http://unused"));
+                return Optional.of(LlmConfig.builder()
+                        .name(name)
+                        .provider(StandardLlmModelProvider.LM_STUDIO)
+                        .model("fake-model")
+                        .baseUrl("http://unused")
+                        .build());
             }
             @Override public List<LlmConfig> findAll() { return List.of(); }
             @Override public void save(LlmConfig config) { }

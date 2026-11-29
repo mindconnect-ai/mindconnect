@@ -1,5 +1,7 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.vectorstore.tools.adapter.pg.PgVectorStoreRegistry;
+import ai.mindconnect.vectorstore.tools.adapter.file.FileVectorStoreRegistry;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;

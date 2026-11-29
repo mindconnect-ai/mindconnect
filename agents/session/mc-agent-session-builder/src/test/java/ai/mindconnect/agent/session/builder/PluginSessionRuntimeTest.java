@@ -20,7 +20,7 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.agent.plugin.title.SessionTitlePlugin;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.domain.Turn;
@@ -65,7 +65,7 @@ class PluginSessionRuntimeTest {
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.",
                         Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"))
-                .without(SessionTitlePlugin.class).build();
+                .without(SessionTitleGeneratorPlugin.class).build();
     }
 
     @Test

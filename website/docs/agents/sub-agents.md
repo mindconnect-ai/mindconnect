@@ -11,11 +11,11 @@ The model picks a sub-agent through a tool call:
 run_agent("web-researcher", "Research Qdrant")
 ```
 
-An agent can call the agents its `callableAgents` roster names, and no
-others: the roster is what gives it `run_agent`, `run_agents` and
+An agent can call the agents its `callableAgents` names, and no
+others: naming them is what gives it `run_agent`, `run_agents` and
 `list_agents` in the first place, and an agent without one has none of them.
 Agents marked `callableByAgents: false` — the runtime's own helpers, like the
-title generator — are never callable, whatever a roster says.
+title generator — are never callable, whatever an agent's `callableAgents` says.
 
 The sub-agent runs in its **own session** — own prompt, tools and model — does
 its work, and returns the result. Sub-agents can call sub-agents recursively,
@@ -73,10 +73,10 @@ look further tools up either.
 
 That is what makes opening someone else's repository safe: the file can only
 narrow what the agent calling it was already allowed to do. It is not subject
-to the caller's `callableAgents` roster, though — that roster curates the
+to the caller's `callableAgents`, though — that list curates the
 registry, and this agent comes from the same directory whose instructions the
 caller is already following. What it calls in turn is: it inherits the
-caller's roster along with its tools, so an agent limited to two others cannot
+caller's `callableAgents` along with its tools, so an agent limited to two others cannot
 reach a third by way of a file in the repository.
 :::
 

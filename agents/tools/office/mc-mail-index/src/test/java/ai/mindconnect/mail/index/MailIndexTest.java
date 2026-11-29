@@ -1,5 +1,6 @@
 package ai.mindconnect.mail.index;
 
+import ai.mindconnect.mail.index.adapter.memory.InMemoryMailIndexStore;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mail.Fetched;

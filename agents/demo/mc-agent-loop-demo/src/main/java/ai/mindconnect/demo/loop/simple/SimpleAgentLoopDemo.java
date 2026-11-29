@@ -8,6 +8,7 @@ import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
@@ -31,7 +32,11 @@ public final class SimpleAgentLoopDemo {
                         .format(DateTimeFormatter.RFC_1123_DATE_TIME));
 
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(OpenAiKey.find())
+                        .build())
                 .instructions("You are a helpful assistant. Use the tools for anything you cannot know.")
                 .tool(currentTime)
                 .build()) {

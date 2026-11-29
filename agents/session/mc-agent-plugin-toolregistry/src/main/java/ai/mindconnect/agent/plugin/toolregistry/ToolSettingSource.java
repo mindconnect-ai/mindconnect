@@ -3,9 +3,9 @@ package ai.mindconnect.agent.plugin.toolregistry;
 import java.util.Optional;
 
 /**
- * What a tool reads by key — a base directory, an API key — as the host names it. The keys are the
- * tools' own, an open set no plugin declares, which is why they are not settings of the registry.
- * Without one, a tool finds nothing set.
+ * What a tool reads by key — a base directory, an API key. The keys are the tools' own, an open set;
+ * without a source of the host's, a tool finds the installation's settings under the names they always
+ * had ({@code tavilyApiKey} is {@code tools.tavily-api-key}).
  */
 @FunctionalInterface
 public interface ToolSettingSource {

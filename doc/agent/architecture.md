@@ -130,8 +130,8 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
       `CalendarProvider` is the seam, CalDAV the open kind (its own card, its
       Test button, a small iCalendar reader/writer), and the tools name an
       account `provider.key` or `all`
-  - `platform/responses-api/` — the protocol a client talks to an agent with
-    - `mc-agent-protocol` (+ `-openai`, `-mc-runtime`): protocol vocabulary and backend adapters
+  - `platform/mc-agent-protocol` (+ `-openai`, `-runtime`) — the protocol a client talks to an
+    agent with: protocol vocabulary and backend adapters, no Spring
   - `tools/mcp/` — MCP servers as registered tools, split like the rest (ports in `-core`)
     - `mc-mcp-gateway-core` / `mc-mcp-gateway-local`: gateway ports and types / the in-process gateway
       (registrations on disk, discovery cache, Docker catalog; Postgres: `tools/mcp/mc-mcp-gateway-pg`)
@@ -144,7 +144,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     (`TenantScope`) and names owners with its own `OwnerId`
   - `adapter/` — alternative implementations of the core ports; `postgres/mc-*-pg`
     modules store domain objects as JSONB documents via `common/mc-jdbc`
-  - `platform/starter/` — Spring Boot starters: `mc-agent-starter-runtime` builds the runtime
+  - `platform/spring/mc-agent-starter-*` — Spring Boot starters: `mc-agent-starter-runtime` builds the runtime
     from the features and exports its beans; `mc-agent-starter-file` (default) and
     `mc-agent-starter-postgres` supply the `Persistence` (`mindconnect.persistence` picks)
     plus users and tokens; `mc-agent-starter-namespace` the per-request scope;
@@ -174,16 +174,23 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     contributions, content per namespace). No management module knows the platform; delivery
     modules use the `-api` modules, starters and apps wire the implementations
   - `platform/` — delivery only: the protocol, REST, the screens, security, the CLI, the starters
-    and the apps; no tools, session, loop or shared module knows it
-    - `app/`: `mc-agent-api-app` (agent server, streaming via SSE), `mc-agent-admin-ui-app`
-      (admin UI, port 9090)
-    - `rest/`: `mc-agent-api-rest` (the REST API as a library), `mc-agent-api-responses-rest`
-      (the OpenAI Responses API shape)
-    - `ui/`: `mc-agent-admin-ui-rest` (the admin UI as a library), `mc-agent-chat-ui-rest` (the
-      chat), `mc-agent-registry-admin-ui-rest` (`/registry`), `mc-mcp-gateway-admin-ui-rest`
-      (`/mcp-gateway`), each embedded by the admin app
-    - `mc-agent-security`: the login and API-token security both apps share
-  - `platform/cli/mc-agent-cli`: terminal REPL client
+    and the apps; no tools, session, loop or shared module knows it. Spring lives in
+    `platform/spring/` and nowhere else under `agents/` (rule `SpringOnlyInPlatformSpring…`;
+    the known exceptions are listed in `SpringDependencyTest`). Directly under `platform/` lie the
+    Spring-free modules: `mc-agent-protocol`, `mc-agent-protocol-openai`,
+    `mc-agent-protocol-runtime`, and `mc-agent-cli-local` (a coding harness on the session
+    builder alone)
+    - `spring/`, one flat folder per module:
+      - apps: `mc-agent-api-app` (agent server, streaming via SSE), `mc-agent-admin-ui-app`
+        (admin UI, port 9090)
+      - REST: `mc-agent-api-rest` (the REST API as a library), `mc-agent-api-responses-rest`
+        (the OpenAI Responses API shape)
+      - screens: `mc-agent-admin-ui-rest` (the admin UI as a library), `mc-agent-chat-ui-rest`
+        (the chat), `mc-agent-registry-admin-ui-rest` (`/registry`),
+        `mc-mcp-gateway-admin-ui-rest` (`/mcp-gateway`), each embedded by the admin app
+      - `mc-agent-security`: the login and API-token security both apps share
+      - the starters `mc-agent-starter-*` (above)
+      - `mc-agent-cli`: terminal REPL client
 
 ## Architecture notes
 
@@ -237,7 +244,7 @@ the thing to grep for.
   (`mc-agent-scope`) registered with `ThreadBoundScopeSupplier.onBind` (example: `NamespaceSeeding`);
   what a store does when a namespace is deleted is a `NamespacePurge` (`mc-namespace-api`). Decision: [0007](../decisions/0007-scope-supplier-per-call.md).
 - **Builders.** A component is assembled with one builder per level, a class of its own in a
-  module named `*-builder`: `LlmRuntimeBuilder` (`llm/mc-llm-builder`), `AgentLoopBuilder`
+  module named `*-builder`: `LlmGatewayBuilder` (`llm/mc-llm-builder`), `AgentLoopBuilder`
   (`agents/loop/mc-agent-loop-builder`), `SessionRuntimeBuilder`
   (`agents/session/mc-agent-session-builder`). `build()` returns the port, closes what it made,
   and takes the adapters with foreign jars as optional dependencies, failing at once with the

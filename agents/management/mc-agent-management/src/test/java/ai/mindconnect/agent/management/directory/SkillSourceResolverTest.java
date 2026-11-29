@@ -17,7 +17,7 @@ import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.skill.adapter.InMemorySkillRepository;
+import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 

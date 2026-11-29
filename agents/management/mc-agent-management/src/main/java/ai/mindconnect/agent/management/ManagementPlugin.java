@@ -5,6 +5,8 @@ import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.management.api.port.out.AgentRepository;
+import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
@@ -19,7 +21,8 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The agents and sessions of an installation, kept in the repositories the
  * runtime is given: the management API over them, the runtime's session
  * store on the same sessions, the stored agents as the agents another
- * agent finds by name, and what a user is told about their sessions.
+ * agent finds by name, and what a user is told about their sessions. The
+ * agents are kept where a store plugin says, in memory where none does.
  */
 public final class ManagementPlugin implements Plugin {
 
@@ -30,6 +33,7 @@ public final class ManagementPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        registry.provideDefault(AgentRepository.class, () -> new InMemoryAgentRepository(registry.get(ScopeSupplier.class)));
         registry.provide(SessionStore.class, () -> new DefaultSessionStore(registry.get(SessionRepository.class),
                 registry.get(SessionMessageRepository.class)));
         registry.provide(AgentManagement.class,

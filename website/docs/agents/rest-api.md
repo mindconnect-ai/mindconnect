@@ -10,7 +10,7 @@ runs on, as a plain JSON API under `/api`. It is what the desktop chat client
 talks to, and what your own front end would talk to.
 
 ```bash
-mvn -f agents/platform/app/mc-agent-api-app/pom.xml spring-boot:run
+mvn -f agents/platform/spring/mc-agent-api-app/pom.xml spring-boot:run
 ```
 
 Interactive documentation ships with the server: **http://localhost:8080/swagger-ui.html**,
@@ -229,6 +229,7 @@ Each event is one JSON frame with a `type`:
 | `tool_call_failed` | `toolName`, `error`, `durationMs` |
 | `sub_agent_started` / `sub_agent_event` / `sub_agent_done` / `sub_agent_error` | `agentName`, `taskId`, `subSessionId`; `sub_agent_event` wraps the sub-agent's own frame in `inner` |
 | `reviewing` / `reviewer_decision` / `response_revised` | the response-reviewer chain |
+| `steered` | `text`, `taskId` (the message's id) — a message of the user entered the running turn; show it as the user's |
 | `approval_requested` | a tool is waiting for a human — see below |
 | `incomplete` | `turnId`, `pendingApprovals` — the turn now waits for every question listed; it goes on once they are answered (see [Approvals](#approvals)) |
 | `done` | the turn ended |

@@ -1,10 +1,17 @@
 package ai.mindconnect.arch;
 
+import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
@@ -58,7 +65,7 @@ class LevelDependencyTest {
     }
 
     /**
-     * Delivery modules (REST, screens, protocol, CLI, security) work with the
+     * Delivery modules (REST, screens, protocol, CLI) work with the
      * product core through its API modules; only starters and apps wire the
      * implementations. Held for the areas where it is true today: users,
      * credentials and extensions are still used through implementation
@@ -66,7 +73,7 @@ class LevelDependencyTest {
      */
     @Test
     void no_delivery_module_declares_a_namespace_or_registry_implementation_as_dependency() {
-        PomDependencyRule rule = new PomDependencyRule(root, DELIVERY, Set.of(
+        PomDependencyRule rule = new PomDependencyRule(root, delivery(root), Set.of(
                 "agents/management/mc-namespace", "agents/management/mc-namespace-file",
                 "agents/management/mc-namespace-pg",
                 "agents/management/mc-agent-registry", "agents/management/mc-agent-registry-github",
@@ -76,7 +83,61 @@ class LevelDependencyTest {
                 "delivery modules that depend on an implementation of the namespaces or the registry");
     }
 
-    /** The platform modules that are neither a starter nor an app. */
-    static final Set<String> DELIVERY = Set.of("agents/platform/responses-api", "agents/platform/rest",
-            "agents/platform/ui", "agents/platform/cli", "agents/platform/mc-agent-security");
+    /**
+     * Spring lives in one folder: no module under agents/ outside
+     * agents/platform/spring declares a Spring artifact (any
+     * org.springframework groupId) as a direct dependency, test scope aside.
+     * The product core, the tools and the Spring-free delivery modules are
+     * plain Java, so that an embedded program never carries Spring. The demos
+     * are covered too: most of them show exactly that embedding.
+     */
+    @Test
+    void no_module_outside_platform_spring_declares_a_spring_dependency_and_the_exceptions_only_shrink() {
+        PomGroupDependencyRule rule = new PomGroupDependencyRule(root, Set.of("agents"), Set.of(PLATFORM_SPRING),
+                "org.springframework");
+        assertEquals(List.of(), rule.violations(SPRING_OUTSIDE_PLATFORM_SPRING),
+                "modules outside " + PLATFORM_SPRING + " that depend on Spring");
+    }
+
+    /** The one folder under agents/ whose modules may use Spring. */
+    static final String PLATFORM_SPRING = "agents/platform/spring";
+
+    /**
+     * The modules outside agents/platform/spring that use Spring today, by
+     * artifact id, each with why; held by the POM rule above and by the
+     * bytecode rule in {@link AgentsArchitectureTest}. The list only shrinks.
+     */
+    static final Map<String, String> SPRING_OUTSIDE_PLATFORM_SPRING = Map.ofEntries(
+            entry("mc-agent-tools-virtual-env", "carries its own Spring auto-configuration and a controller (known gap)"),
+            entry("mc-mcp-gateway-local", "carries its own Spring auto-configuration (known gap)"),
+            entry("mc-extension-demo", "an extension for the Spring admin app: it compiles against the host's Spring"));
+
+    /**
+     * The platform modules that are neither a starter nor an app: told by
+     * artifact id, since the layout is flat (one folder per module, named
+     * like it). Starters are mc-agent-starter-* and mc-agent-security, a
+     * starter by content (the Spring Security auto-configuration that builds
+     * core services); apps end in -app.
+     */
+    static Set<String> delivery(Path root) {
+        return Stream.of("agents/platform", PLATFORM_SPRING)
+                .flatMap(directory -> moduleDirectory(root, directory))
+                .filter(directory -> !isStarterOrApp(directory.substring(directory.lastIndexOf('/') + 1)))
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    static boolean isStarterOrApp(String artifactId) {
+        return artifactId.startsWith("mc-agent-starter-") || artifactId.equals("mc-agent-security")
+                || artifactId.endsWith("-app");
+    }
+
+    /** The modules directly in {@code directory}: its sub-folders with a pom.xml. */
+    private static Stream<String> moduleDirectory(Path root, String directory) {
+        try (Stream<Path> child = Files.list(root.resolve(directory))) {
+            return child.filter(each -> Files.isRegularFile(each.resolve("pom.xml")))
+                    .map(each -> directory + "/" + each.getFileName()).sorted().toList().stream();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot list " + root.resolve(directory), e);
+        }
+    }
 }

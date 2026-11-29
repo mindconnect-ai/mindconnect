@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.plugin.memory;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import java.util.ArrayList;
@@ -67,7 +66,6 @@ public final class MemoryPlugin implements Plugin {
         MemoryConfig.checked(setting);
     }
 
-
     @Override
     public String name() {
         return "memory";
@@ -75,8 +73,8 @@ public final class MemoryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        // Summaries kept in memory unless a plugin keeps them elsewhere, with the session, say.
-        registry.provideDefault(SummaryStore.class, () -> new InMemorySummaryStore(registry.get(ScopeSupplier.class)));
+        // A summary is kept with its session, wherever the sessions are kept: a resumed session finds it.
+        registry.provideDefault(SummaryStore.class, () -> new SessionSummaryStore(registry.supplier(SessionStore.class)));
         summaries = registry.supplier(SummaryStore.class);
         ConversationSummarizer summarizer = new ConversationSummarizer(registry.supplier(ModelGateway.class),
                 () -> registry.find(BackgroundModel.class));

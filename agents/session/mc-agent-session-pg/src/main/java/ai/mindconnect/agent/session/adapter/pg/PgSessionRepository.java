@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSteering;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -22,6 +23,8 @@ import ai.mindconnect.jdbc.Sql;
 public final class PgSessionRepository implements SessionRepository {
 
     private final DocumentTable<Session> sessions;
+    /** A row of its own per session, so a turn that takes its steering messages locks that row and not the session's. */
+    private final DocumentTable<SessionSteering> steering;
     private final ScopeSupplier scope;
 
     public PgSessionRepository(Sql sql, ScopeSupplier scope) {
@@ -36,11 +39,17 @@ public final class PgSessionRepository implements SessionRepository {
                 .index("namespace", "user_id", "created_at")
                 .index("namespace", "parent_id")
                 .build(sql);
+        this.steering = DocumentTable.of(SessionSteering.class)
+                .table("mc_session_steering")
+                .partitionKey("namespace", "TEXT", stored -> scope.namespace().value())
+                .id("session_id", "TEXT", stored -> stored.sessionId().value())
+                .build(sql);
     }
 
-    /** Creates the table and its indexes where they are missing. */
+    /** Creates the tables and their indexes where they are missing. */
     public PgSessionRepository initSchema() {
         sessions.createSchema();
+        steering.createSchema();
         return this;
     }
 
@@ -82,6 +91,20 @@ public final class PgSessionRepository implements SessionRepository {
 
     @Override
     public boolean delete(SessionId id) {
+        // What waited for the session goes with it.
+        steering.deleteById(scope.namespace().value(), id.value());
         return sessions.deleteById(scope.namespace().value(), id.value());
+    }
+
+    @Override
+    public SessionSteering findSteering(SessionId id) {
+        return steering.findById(scope.namespace().value(), id.value()).orElseGet(() -> SessionSteering.none(id));
+    }
+
+    /** An existing row is read {@code FOR UPDATE} and written in the same transaction; a missing one is inserted. */
+    @Override
+    public SessionSteering updateSteering(SessionId id, UnaryOperator<SessionSteering> change) {
+        return steering.compute(scope.namespace().value(), id.value(),
+                kept -> change.apply(kept.orElseGet(() -> SessionSteering.none(id))));
     }
 }

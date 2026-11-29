@@ -16,8 +16,8 @@
     <packaging>jar</packaging>
     <description>
         What an agent runtime can leave out, each as a plugin of its own:
-        memory, traces, response reviewers, attachments, tool results,
-        session titles and the prompt. Skills, tool search, sub-agents, guards
+        memory, response reviewers, attachments, tool results,
+        session titles and the date and time in the instructions. Skills, tool search, sub-agents, guards
         and permissions are part of the session core, mc-agent-session. Every one
         attaches to the runtime API's ports and hook points; none knows the
         turn service, so each can be left out or replaced.

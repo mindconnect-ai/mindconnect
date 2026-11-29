@@ -17,9 +17,10 @@ import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.out.ChildSessionFactory;
 
 /**
- * Opens a sub-agent's session: the agent a name stands for in the caller's
- * {@link Roster}, a session of its own so that the sub-agent starts from the
- * task alone and its messages do not land in the caller's history, and of
+ * Opens a sub-agent's session: the agent a name stands for among the
+ * sub-agents the caller may call ({@link SubAgentPlugin#subAgentsCallableBy}),
+ * a session of its own so that the sub-agent starts from the task alone and
+ * its messages do not land in the caller's history, and of
  * the caller's metadata what the application said a sub-agent shares.
  */
 final class SubAgentSessionFactory implements ChildSessionFactory {
@@ -41,7 +42,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
 
     @Override
     public Session open(AgentTask agentTask, AgentDefinition caller, Session callerSession, String callId) {
-        AgentResolver callable = new Roster(caller, agents, projects).forSession(callerSession);
+        AgentResolver callable = SubAgentPlugin.subAgentsCallableBy(caller, callerSession, agents, projects);
         AgentDefinition named = callable.resolve(agentTask.agentName()).orElseThrow(() ->
                 new IllegalArgumentException("there is no agent named " + agentTask.agentName() + " you can call"));
         // What the sub-agent leaves open of its model settings — all of them, for an agent file that names no

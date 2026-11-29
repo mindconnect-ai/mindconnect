@@ -14,7 +14,7 @@ import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.common.util.McEnv;
-import ai.mindconnect.llm.gateway.LlmRuntime;
+import ai.mindconnect.llm.gateway.LlmGatewayBundle;
 
 /**
  * An agent that hands a task to another: the assistant has no web access of its
@@ -45,7 +45,7 @@ public final class SubAgentRuntimeDemo {
 
         AgentDefinition assistant = AgentMetadata.withSubAgents(mainAssistant, List.of("web-researcher"));
 
-        try (LlmRuntime llm = OpenAi.llmRuntime();
+        try (LlmGatewayBundle llm = OpenAi.llmGatewayBundle();
              SessionToolRegistryResolver tools = SessionToolRegistryResolver.load(Files.createTempDirectory("runtime-subagent-demo"),
                      Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
                      List.of("web_search", "web_read")::contains);

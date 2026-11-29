@@ -15,6 +15,7 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
 /**
@@ -37,7 +38,11 @@ public final class AskUserAgentLoopDemo {
     public static void main(String[] args) {
         String unattendedAnswer = args.length > 0 ? String.join(" ", args) : "Lisbon";
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(OpenAiKey.find())
+                        .build())
                 .instructions("You are a helpful assistant. When you need to know something only the user knows, "
                         + "ask with the ask_user tool, never in your answer.")
                 .tool(new AskUserTool())

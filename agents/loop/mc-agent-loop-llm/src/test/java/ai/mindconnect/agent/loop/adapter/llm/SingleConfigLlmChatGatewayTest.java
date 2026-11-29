@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.model.api.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.api.domain.LlmModelEndpoint;
 import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
@@ -24,7 +25,12 @@ class SingleConfigLlmChatGatewayTest {
 
     @Test
     void sendsEveryRequestWithItsConfigToTheChatModel() {
-        LlmConfig config = LlmConfig.openAi("mini", "gpt-5.4-mini", "sk-test");
+        LlmConfig config = LlmConfig.builder()
+                .name("mini")
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey("sk-test")
+                .build();
         AtomicReference<LlmModelEndpoint> sentEndpoint = new AtomicReference<>();
         AtomicReference<LlmChatModelRequest> sentRequest = new AtomicReference<>();
         LlmChatModel chatModel = (endpoint, request, handler, cancellation, listener) -> {

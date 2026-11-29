@@ -53,6 +53,11 @@ public final class SessionLifecycle implements SessionEventListener {
     }
 
     /** What goes on in the session right now, read from its turn. */
+    /** The turn of the session that has not ended, if there is one. */
+    Optional<Turn> runningTurn(SessionId sessionId) {
+        return runningTurn.apply(sessionId);
+    }
+
     ManagedSession.Status statusOf(SessionId sessionId) {
         return runningTurn.apply(sessionId).map(turn -> switch (turn.status()) {
             case INTERRUPTED -> ManagedSession.Status.WAITING;

@@ -1,0 +1,5 @@
+- **agents:** The trace of a model call names the model when the runtime was given its models with `model(LlmConfig...)` instead of reading `null`.
+- **agents:** An unset `mindconnect.tools.tavily-api-key` no longer logs an error at start: `web_search` is skipped quietly, and an agent that names it gets one warning saying what to set.
+- **agents:** A runtime built with `SessionRuntimeBuilder` writes sessions to files with `FileSessionRepositoryPlugin` alone: the runtime's mapper knows the `java.time` types and writes them as ISO text, as the servers do.
+- **agents:** Deleting a session deletes the steering messages that waited for it, on files, in Postgres and in memory.
+- **agents:** A session's summary, the tools approved "for this session" and the tools it found through the tool search are kept with the session by default (`SessionSummaryStore`, `SessionApprovalMemory`, `SessionToolActivation`), so a runtime that keeps sessions on files or in Postgres resumes them whole; `InMemorySummaryStore`, `InMemoryApprovalMemory` and `InMemoryToolActivation` are gone. With `mindconnect.task-queue.store=jdbc` the order of a session's turns is kept in the database too.

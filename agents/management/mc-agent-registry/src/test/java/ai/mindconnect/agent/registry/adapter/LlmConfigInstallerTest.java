@@ -9,6 +9,7 @@ import ai.mindconnect.agent.registry.domain.RegistryEntry;
 import ai.mindconnect.agent.registry.domain.RegistryItemType;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,7 +70,12 @@ class LlmConfigInstallerTest {
 
     @Test
     void keeps_what_is_here_unless_the_mode_says_otherwise() throws Exception {
-        repository.save(LlmConfig.claude("default", "claude-opus-5", "my-key"));
+        repository.save(LlmConfig.builder()
+                .name("default")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-opus-5")
+                .apiKey("my-key")
+                .build());
 
         ImportedItem skipped = installer.install(ENTRY, JSON.formatted("${KEY}"),
                 ImportMode.SKIP_EXISTING);
@@ -80,7 +86,12 @@ class LlmConfigInstallerTest {
 
     @Test
     void an_overwrite_keeps_the_local_id_so_that_aliases_keep_pointing_at_it() throws Exception {
-        LlmConfig existing = LlmConfig.claude("default", "claude-opus-5", "my-key");
+        LlmConfig existing = LlmConfig.builder()
+                .name("default")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-opus-5")
+                .apiKey("my-key")
+                .build();
         repository.save(existing);
 
         ImportedItem item = installer.install(ENTRY, JSON.formatted("${KEY}"), ImportMode.OVERWRITE);
@@ -94,13 +105,23 @@ class LlmConfigInstallerTest {
     @Test
     void exists_asks_the_store_by_name() {
         assertThat(installer.exists("default")).isFalse();
-        repository.save(LlmConfig.claude("default", "claude-opus-5", "k"));
+        repository.save(LlmConfig.builder()
+                .name("default")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-opus-5")
+                .apiKey("k")
+                .build());
         assertThat(installer.exists("default")).isTrue();
     }
 
     @Test
     void references_are_the_aliases_delegating_to_a_config() throws Exception {
-        repository.save(LlmConfig.claude("default", "claude-opus-5", "k"));
+        repository.save(LlmConfig.builder()
+                .name("default")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-opus-5")
+                .apiKey("k")
+                .build());
         installer.install(new RegistryEntry("alias", RegistryItemType.LLM_CONFIG, "agent-default", null, null,
                         "llm-configs/agent-default.json", List.of(), null, null, List.of()),
                 "{\"name\":\"agent-default\",\"isAlias\":true,\"delegatesTo\":\"default\"}", ImportMode.OVERWRITE);
@@ -111,7 +132,12 @@ class LlmConfigInstallerTest {
 
     @Test
     void remove_deletes_the_config_of_the_entrys_name_and_skips_when_there_is_none() throws Exception {
-        repository.save(LlmConfig.claude("default", "claude-opus-5", "k"));
+        repository.save(LlmConfig.builder()
+                .name("default")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-opus-5")
+                .apiKey("k")
+                .build());
 
         assertThat(installer.remove(ENTRY).status()).isEqualTo(ImportStatus.REMOVED);
         assertThat(repository.findByName("default")).isEmpty();

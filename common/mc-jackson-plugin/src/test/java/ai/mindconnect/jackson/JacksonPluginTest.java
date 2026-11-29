@@ -2,7 +2,6 @@ package ai.mindconnect.jackson;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -33,7 +32,7 @@ class JacksonPluginTest {
     @Test
     void the_factory_and_the_shared_mapper_have_every_contributed_module() throws Exception {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new JacksonPlugin(List.of()));
+        registry.install(new JacksonPlugin());
         registry.install(CONTRIBUTING);
         registry.start();
 
@@ -44,7 +43,8 @@ class JacksonPluginTest {
     @Test
     void the_shared_mapper_is_built_as_the_host_says() throws Exception {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new JacksonPlugin(List.of(mapper -> mapper.enable(SerializationFeature.INDENT_OUTPUT))));
+        registry.contribute(JsonMapperCustomizer.class, mapper -> mapper.enable(SerializationFeature.INDENT_OUTPUT));
+        registry.install(new JacksonPlugin());
         registry.install(CONTRIBUTING);
         registry.start();
 

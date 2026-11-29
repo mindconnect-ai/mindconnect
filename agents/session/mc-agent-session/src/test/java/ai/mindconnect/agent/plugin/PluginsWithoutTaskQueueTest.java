@@ -167,7 +167,7 @@ class PluginsWithoutTaskQueueTest {
     }
 
     @Test
-    void an_agent_marked_not_callable_is_neither_listed_nor_called_whatever_the_roster_says() {
+    void an_agent_marked_not_callable_is_neither_listed_nor_called_even_when_the_caller_names_it() {
         AgentDefinition titles = new AgentDefinition("titles", "Names chats.", "You name.", ModelSettings.NONE,
                 List.of(), 5, Map.of(AgentMetadata.CALLABLE, false));
         AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.NONE, List.of(), 10,

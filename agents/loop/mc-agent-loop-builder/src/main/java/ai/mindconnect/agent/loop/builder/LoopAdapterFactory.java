@@ -13,7 +13,7 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tools.mcp.McpServer;
 import ai.mindconnect.agent.tools.mcp.McpToolResolver;
 import ai.mindconnect.common.assembly.OptionalModule;
-import ai.mindconnect.llm.builder.LlmRuntimeBuilder;
+import ai.mindconnect.llm.builder.LlmGatewayBuilder;
 import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 
@@ -29,7 +29,7 @@ public final class LoopAdapterFactory {
     private static final OptionalModule LOOP_LLM = OptionalModule.ours("mc-agent-loop-llm",
             "ai.mindconnect.agent.loop.adapter.llm.LlmModel");
     private static final OptionalModule LLM_BUILDER = OptionalModule.ours("mc-llm-builder",
-            "ai.mindconnect.llm.builder.LlmRuntimeBuilder");
+            "ai.mindconnect.llm.builder.LlmGatewayBuilder");
     private static final OptionalModule STANDARD_MODEL = OptionalModule.ours("mc-llm-model-standard",
             "ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle");
     private static final OptionalModule LOOP_TOOLS = OptionalModule.ours("mc-agent-loop-tools",
@@ -47,7 +47,7 @@ public final class LoopAdapterFactory {
      */
     public static LlmModel llmModel(List<LlmConfig> config, String defaultConfig) {
         requireLlmModel();
-        return new LlmModel(new LlmRuntimeBuilder().standardModelBundle().config(config.toArray(LlmConfig[]::new))
+        return new LlmModel(new LlmGatewayBuilder().standardModelBundle().config(config.toArray(LlmConfig[]::new))
                 .build(), config, defaultConfig);
     }
 

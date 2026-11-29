@@ -1,25 +1,21 @@
 package ai.mindconnect.agent.migration.plugin;
 
-import java.nio.file.Path;
+import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.migration.FileMigrationLog;
+import ai.mindconnect.agent.migration.adapter.file.FileMigrationLog;
 import ai.mindconnect.agent.migration.MigrationLog;
 import ai.mindconnect.agent.migration.earlier.EarlierRuntimeData;
-import ai.mindconnect.agent.migration.earlier.FileEarlierRuntimeData;
+import ai.mindconnect.agent.migration.adapter.file.FileEarlierRuntimeData;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.api.domain.InstallationSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
 
 /** The migration log and the earlier runtime's data of an installation on files, under its data directory. */
 public final class FileMigrationPlugin implements Plugin {
-
-    private final Path dataDir;
-
-    public FileMigrationPlugin(Path dataDir) {
-        this.dataDir = dataDir;
-    }
 
     @Override
     public String name() {
@@ -27,10 +23,16 @@ public final class FileMigrationPlugin implements Plugin {
     }
 
     @Override
+    public List<Setting<?>> settings() {
+        return List.of(InstallationSetting.DATA_DIRECTORY);
+    }
+
+    @Override
     public void install(PluginRegistry registry) {
-        registry.provide(MigrationLog.class, () -> new FileMigrationLog(dataDir, registry.get(ObjectMapper.class),
+        registry.provide(MigrationLog.class, () -> new FileMigrationLog(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
-        registry.provide(EarlierRuntimeData.class, () -> new FileEarlierRuntimeData(dataDir,
+        registry.provide(EarlierRuntimeData.class, () -> new FileEarlierRuntimeData(
+                registry.setting(InstallationSetting.DATA_DIRECTORY),
                 registry.get(ObjectMapper.class), registry.get(ScopeSupplier.class)));
     }
 }

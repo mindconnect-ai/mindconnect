@@ -74,6 +74,9 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
     public static final EventType<SessionStreamEvent.Error> ERROR = new EventType<>("error",
             details -> new SessionStreamEvent.Error(status(details), text(details, "message")));
 
+    public static final EventType<SessionStreamEvent.Steered> STEERED = new EventType<>("steered",
+            details -> new SessionStreamEvent.Steered(text(details, "messageId"), text(details, "text")));
+
     public static final EventType<SessionStreamEvent.SubAgentStarted> SUB_AGENT_STARTED =
             new EventType<>("sub_agent_started",
                     details -> new SessionStreamEvent.SubAgentStarted(text(details, "agentName")));
@@ -85,7 +88,7 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
     /** The runtime's own kinds: the loop's, then what the runtime adds. */
     public static final List<EventType<?>> TYPES = List.of(ASKING_LLM, TEXT_DELTA, THINKING, TOOL_CALL_STARTED,
             TOOL_CALL_RESULT, TOOL_CALL_FAILED, MESSAGE, TURN_USAGE, APPROVAL_REQUESTED, INPUT_REQUESTED, WAITING,
-            RESUMED, DONE, ERROR, SUB_AGENT_STARTED, SUB_AGENT_DONE);
+            RESUMED, DONE, ERROR, STEERED, SUB_AGENT_STARTED, SUB_AGENT_DONE);
 
     T read(Map<String, Object> details) {
         return reader.apply(details);

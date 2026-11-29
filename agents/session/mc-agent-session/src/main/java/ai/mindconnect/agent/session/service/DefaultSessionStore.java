@@ -10,6 +10,7 @@ import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSteering;
 import ai.mindconnect.agent.session.api.domain.StoredMessage;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
 
@@ -78,6 +79,17 @@ public final class DefaultSessionStore implements SessionStore {
     @Override
     public void deleteMessages(SessionId sessionId) {
         messages.deleteBySession(sessionId);
+    }
+
+    @Override
+    public SessionSteering steering(SessionId sessionId) {
+        return sessions.findSteering(sessionId);
+    }
+
+    @Override
+    public SessionSteering updateSteering(SessionId sessionId, UnaryOperator<SessionSteering> change) {
+        existing(sessionId);
+        return sessions.updateSteering(sessionId, change);
     }
 
     private void existing(SessionId sessionId) {

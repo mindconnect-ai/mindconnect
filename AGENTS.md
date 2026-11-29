@@ -72,9 +72,9 @@ state. Run `./after-branch-creation.sh` once per clone: builds install as
 `~/.m2`. Secrets live in the git-ignored `mc.env`.
 
 ```bash
-mvn -f agents/platform/app/mc-agent-admin-ui-app/pom.xml spring-boot:run   # admin UI, port 9090
-mvn -f agents/platform/app/mc-agent-api-app/pom.xml spring-boot:run        # REST + SSE
-mvn -f agents/platform/cli/mc-agent-cli/pom.xml spring-boot:run            # CLI
+mvn -f agents/platform/spring/mc-agent-admin-ui-app/pom.xml spring-boot:run   # admin UI, port 9090
+mvn -f agents/platform/spring/mc-agent-api-app/pom.xml spring-boot:run        # REST + SSE
+mvn -f agents/platform/spring/mc-agent-cli/pom.xml spring-boot:run            # CLI
 ```
 
 The admin UI needs `MINDCONNECT_ENCRYPTION_SECRET_KEY` (16, 24 or 32 chars).

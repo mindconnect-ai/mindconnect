@@ -26,7 +26,10 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
     OPENAI_CHAT_COMPLETIONS("https://api.openai.com",
             Set.of(LlmCapability.TOOL_CALLING, LlmCapability.VISION, LlmCapability.DOCUMENTS),
             ReasoningParams.CHAT),
-    /** No default: the endpoint is the customer's own resource, {@code https://<resource>.openai.azure.com}. */
+    /**
+     * No default: the endpoint is the customer's own resource, {@code https://<resource>.openai.azure.com}.
+     * A config's model is the Azure deployment name, which the URL carries in place of a model id.
+     */
     AZURE_OPENAI(null, Set.of(LlmCapability.TOOL_CALLING, LlmCapability.VISION), ReasoningParams.CHAT),
     GROQ("https://api.groq.com/openai", Set.of(LlmCapability.TOOL_CALLING),
             ReasoningParams.CHAT_AND_TRANSCRIPTION),
@@ -148,6 +151,44 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
     @Override
     public List<AdditionalParamSpec> additionalParams() {
         return additionalParams;
+    }
+
+    /** LM Studio's server keeps answers short by default; Anthropic and Gemini models write long ones. */
+    @Override
+    public int defaultMaxOutputTokens() {
+        return switch (this) {
+            case LM_STUDIO -> 2048;
+            case ANTHROPIC, GOOGLE_GEMINI -> 8192;
+            default -> 4096;
+        };
+    }
+
+    /**
+     * The window the provider's mainstream models share. Unknown for OpenAI, whose windows differ from
+     * one model to the next, and for hosts of arbitrary models, except LM Studio, whose server context
+     * a config should match.
+     */
+    @Override
+    public Integer defaultContextWindowTokens() {
+        return switch (this) {
+            case LM_STUDIO -> 131_072;
+            case ANTHROPIC -> 200_000;
+            case MISTRAL, AZURE_OPENAI, PERPLEXITY, MOONSHOT -> 128_000;
+            case DEEPSEEK -> 64_000;
+            case XAI -> 256_000;
+            case GOOGLE_GEMINI -> 1_000_000;
+            default -> null;
+        };
+    }
+
+    /** The local servers check no key, but the OpenAI-compatible client sends one. */
+    @Override
+    public String defaultApiKey() {
+        return switch (this) {
+            case LM_STUDIO -> "lm-studio";
+            case OLLAMA -> "ollama";
+            default -> null;
+        };
     }
 
 

@@ -15,7 +15,7 @@
     <name>mc-llm-builder</name>
     <packaging>jar</packaging>
     <description>
-        LlmRuntimeBuilder: the one way in for a program that wants an LlmRuntime without
+        LlmGatewayBuilder: the one way in for a program that wants an LlmGatewayBundle without
         wiring the gateway's services by hand. The gateway and the three APIs are fixed
         dependencies; the adapters that bring foreign jars are optional and taken when the
         program adds them: our models (okhttp), the file store and the Postgres store of
@@ -45,7 +45,7 @@
             <version>${project.version}</version>
         </dependency>
 
-        <!-- Optional: taken when the program adds them, see LlmRuntimeBuilder. -->
+        <!-- Optional: taken when the program adds them, see LlmGatewayBuilder. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-model-standard</artifactId>

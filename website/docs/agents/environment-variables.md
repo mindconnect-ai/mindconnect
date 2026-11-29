@@ -95,7 +95,7 @@ there is no key rotation.
 The lookup is pluggable: the gateways take an `EnvVarResolver`, the servers
 wire the chain above (`UserEnvVarResolver`, `NamespaceEnvVarResolver`,
 `EnvVarResolver.system()`), a library gets the process environment unless it
-hands its own to `LlmPlugin` — a vault, say — and any Spring
+provides its own to `LlmGatewayPlugin` — a vault, say — and any Spring
 host may define an `EnvVarResolver` bean of its own.
 
 ## Core

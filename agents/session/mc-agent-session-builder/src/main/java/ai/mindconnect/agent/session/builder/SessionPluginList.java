@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.session.builder;
 
 import java.util.ArrayList;
-import ai.mindconnect.agent.session.service.SessionPlugin;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
 import java.util.function.Supplier;
 import java.util.List;
@@ -48,7 +48,7 @@ final class SessionPluginList {
                 // A queue in this process unless a plugin brings one: a host's, on a database.
                 provides("host", into -> into.provideDefault(TaskQueue.class, queue)),
                 // The mappers, made when first asked for: after every plugin has contributed its modules.
-                new JacksonPlugin(List.of()),
+                new JacksonPlugin(),
                 new IdJsonPlugin(),
                 new LlmJsonPlugin(),
                 new SessionPlugin()));

@@ -1,7 +1,0 @@
-package ai.mindconnect.agent.plugin.trace;
-
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-
-/** Whose trace it is: what traces are filtered by. */
-public record TraceSubject(SessionId sessionId, TurnId turnId, String agent) { }

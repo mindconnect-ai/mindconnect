@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * {@link ToolRegistry} that discovers tool sources from the classpath via
@@ -73,6 +74,9 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     private static final long FIRST_ROUND_GRACE_MS = 200L;
 
     private final Map<String, ToolFactory> factoriesByName;
+    /** What each factory that reported itself unavailable lacks, by tool name; said once an agent names the tool. */
+    private final Map<String, String> unavailableByName;
+    private final Set<String> unavailableTold = ConcurrentHashMap.newKeySet();
     private final List<MultiToolProvider> providers;
     private final List<Thread> warmUpThreads = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final long[] retryDelays;
@@ -116,6 +120,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
         this.environment = environment;
         // 1) Single-tool ToolFactory SPI
         Map<String, ToolFactory> facMap = new LinkedHashMap<>();
+        Map<String, String> unavailable = new LinkedHashMap<>();
         for (ToolFactory factory : ServiceLoader.load(ToolFactory.class, classLoader)) {
             try {
                 factory.bind(environment);
@@ -125,8 +130,10 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
                 continue;
             }
             if (!factory.isAvailable()) {
-                log.warn("ToolFactory '{}' ({}) reports itself unavailable — tool will be skipped",
-                        factory.name(), factory.getClass().getSimpleName());
+                // Quiet: most installations name only some of the tools on the classpath.
+                log.debug("ToolFactory '{}' ({}) reports itself unavailable — tool will be skipped: {}",
+                        factory.name(), factory.getClass().getSimpleName(), factory.unavailableBecause());
+                unavailable.putIfAbsent(factory.name(), factory.unavailableBecause());
                 continue;
             }
             ToolFactory previous = facMap.putIfAbsent(factory.name(), factory);
@@ -138,6 +145,8 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
             }
         }
         this.factoriesByName = Map.copyOf(facMap);
+        facMap.keySet().forEach(unavailable::remove);
+        this.unavailableByName = Map.copyOf(unavailable);
 
         // 2) Multi-tool MultiToolProvider SPI. The provider SET is what the
         //    classpath offers — every one of them is kept. What changes over
@@ -475,6 +484,14 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
             return built.map(tool -> decorate(agentTool, bindConnection(spec, tool, caller)));
         }
 
+        String lacking = unavailableByName.get(registryName);
+        if (lacking != null) {
+            if (unavailableTold.add(registryName)) {
+                log.warn("Tool '{}' is named by an agent but unavailable: {} — agents run without it",
+                        agentTool.name(), lacking);
+            }
+            return Optional.empty();
+        }
         log.error("Tool '{}' is configured on agent but has no registered implementation — tool will be unavailable",
                 agentTool.name());
         return Optional.empty();

@@ -21,7 +21,7 @@ import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.port.out.UserToolRoster;
+import ai.mindconnect.agent.tool.port.out.UserToolSource;
 
 /**
  * In the session a user chats in, the tools they keep in their own account
@@ -53,7 +53,7 @@ class ManagedToolResolverTest {
     });
 
     /** Ada keeps a mail tool of her own, switched web_search off and wants to be asked about bash. */
-    private final UserToolRoster adas = (user, agent, named) -> {
+    private final UserToolSource adas = (user, agent, named) -> {
         List<AgentTool> own = new ArrayList<>();
         for (AgentTool tool : named) {
             if (tool.name().equals("web_search")) {
@@ -96,7 +96,7 @@ class ManagedToolResolverTest {
 
     @Test
     void where_nobody_keeps_tools_of_their_own_the_agents_are_all_there_is() {
-        ManagedToolResolver plain = new ManagedToolResolver(() -> everything, UserToolRoster::none);
+        ManagedToolResolver plain = new ManagedToolResolver(() -> everything, UserToolSource::none);
 
         assertThat(plain.forSession(HELPER, CHAT).toolDefinitions()).extracting(ToolDefinition::name).containsExactly("bash", "web_search");
         assertThat(plain.added(HELPER, CHAT)).isEmpty();

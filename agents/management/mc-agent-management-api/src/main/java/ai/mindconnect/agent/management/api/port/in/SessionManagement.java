@@ -53,6 +53,30 @@ public interface SessionManagement {
     ManagedSession open(UserId user, SessionId parent, SessionAgent agent, String type,
                         SessionDirectories directories);
 
+    /**
+     * A new session that starts where this one stands: with everything said so far, and from then on
+     * on its own — what is said in either is not seen in the other. It is the same kind of session as
+     * its source, under the same parent: the same owner, the same agent (a stored agent stays referred
+     * to), the same directories and attached files, and the source's title marked as a fork.
+     *
+     * <p>A turn of the source still under way is not taken along, and a conversation that ends in the
+     * middle of a tool call cannot be continued: the fork starts after the last turn that is whole.
+     * What waits for the source — steering messages, follow-ups — stays with it; its summary goes
+     * along only where the fork has the messages it sums up.
+     *
+     * <p>Whoever may read the source may fork it: the caller checks that, as for {@link #find}.
+     *
+     * @throws IllegalArgumentException if there is no such session
+     */
+    ManagedSession fork(SessionId sessionId);
+
+    /**
+     * Like {@link #fork}, but opened under this session: it starts with everything said so far and
+     * knows the session it came from as its parent — the whole context, and somewhere to report back to.
+     * It is among the source's {@link #children}.
+     */
+    ManagedSession forkAsChild(SessionId sessionId);
+
     /** The sessions under this one — its sub-agents' and its forks taken as children — oldest first. */
     List<ManagedSession> children(SessionId sessionId);
 

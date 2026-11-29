@@ -62,8 +62,8 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
 
     /**
      * The agent as the file has it, made the caller's: its tools cut from the
-     * caller's, its model the caller's unless the file names one, its roster
-     * and its owner the caller's.
+     * caller's, its model the caller's unless the file names one, the sub-agents
+     * it may call and its owner the caller's.
      */
     static AgentDefinition narrowed(AgentDefinition file, AgentDefinition caller) {
         String model = file.modelSettings().model();

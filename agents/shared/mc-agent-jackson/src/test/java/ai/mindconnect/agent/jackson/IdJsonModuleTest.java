@@ -13,7 +13,6 @@ import ai.mindconnect.jackson.JacksonPlugin;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import java.util.List;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,7 +31,7 @@ class IdJsonModuleTest {
     /** The factory as a runtime has it: from the modules its plugins contribute. */
     private static PluginRegistry runtime() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new JacksonPlugin(List.of()));
+        registry.install(new JacksonPlugin());
         registry.install(new IdJsonPlugin());
         registry.start();
         return registry;

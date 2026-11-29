@@ -18,14 +18,17 @@ The runtime starter (`mc-agent-starter-session`) builds every store of the runti
 by `mindconnect.persistence` — the persistence starters themselves keep only what is
 installation-wide: the users, their API tokens and credentials.
 
-Each area brings one **repository plugin** per place for the runtime's builder —
-`FileSessionRepositoryPlugin`, `InMemoryAgentRepositoryPlugin`, `PgSkillRepositoryPlugin`
-and so on — which provides its repositories as services, each built once, on first use.
-Whoever assembles a runtime installs the plugins of the backend it wants (the starter's
-`PersistencePlugin` does it by `mindconnect.persistence`); everything else asks the runtime
-for the repository (`runtime.service(LlmConfigRepository.class)`). The LLM configurations
-come from a store plugin (`FileLlmStorePlugin`, …) together with `LlmRepositoryPlugin`,
-which keeps their credentials encrypted when the host has a key. The domain modules with several
+Each area keeps its things in memory unless a **repository plugin** for another place
+is installed — `FileSessionRepositoryPlugin`, `PgSkillRepositoryPlugin` and so on — which
+provides its repositories as services, each built once, on first use. Every repository
+plugin has an empty constructor and reads the data directory (`mindconnect.data.base-dir`)
+as a setting and the `Sql` from the registry. Whoever assembles a runtime installs the
+plugins of the backend it wants (the starter picks a list by `mindconnect.persistence`);
+everything else asks the runtime for the repository (`runtime.service(LlmConfigRepository.class)`).
+The LLM configurations come from `LlmRepositoryPlugin` with a store plugin
+(`FileLlmStorePlugin`, …) beside it, and keep their credentials encrypted when the host
+has a key. The LLM configurations and the workflows know no agent scope: the starter
+derives their `LlmScopeSupplier` and `WorkflowPartition` from the agent's namespace. The domain modules with several
 repositories keep a **repository factory** per backend the plugins use —
 `LlmRepositoryFactory` (LLM configs and their prices),
 `WorkflowRepositoryFactory`.
@@ -191,9 +194,11 @@ Each area brings a repository plugin per place it can keep things in, for the
 builder of a plain-Java host: `PgSessionRepositoryPlugin`, `PgAgentRepositoryPlugin`,
 `PgSkillRepositoryPlugin`, `PgLlmCallTraceRepositoryPlugin`, `PgTodoListRepositoryPlugin`,
 `PgUserMemoryRepositoryPlugin`, `PgLlmStorePlugin` (with `LlmRepositoryPlugin`) and
-`PgWorkflowRepositoryPlugin`, beside their `File…` and `InMemory…` counterparts.
-The Postgres ones work on the `Sql` the host provides. The starter picks the set
-`mindconnect.persistence` names.
+`PgWorkflowRepositoryPlugin` (with `WorkflowRepositoryPlugin`), beside their `File…`
+counterparts; without one, an area keeps its things in memory. The Postgres ones work on
+the `Sql` the host provides. The starter picks the set `mindconnect.persistence` names.
+The uploads go where `mindconnect.file-store.backend` says — unset, into the database
+under Postgres persistence and onto the filesystem otherwise.
 
 ### Moving an installation
 

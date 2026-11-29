@@ -121,7 +121,12 @@ class ProviderModelCatalogTest {
 
     @Test
     void aProviderThatNeedsAKeyIsNotAskedWithoutOne() {
-        var answer = catalog.fetch(ai.mindconnect.llm.management.api.domain.LlmConfig.mistral("m", "x", null));
+        var answer = catalog.fetch(ai.mindconnect.llm.management.api.domain.LlmConfig.builder()
+                .name("m")
+                .provider(StandardLlmModelProvider.MISTRAL)
+                .model("x")
+                .apiKey(null)
+                .build());
 
         assertThat(answer.available()).isFalse();
         assertThat(answer.error()).contains("no API key");
@@ -157,7 +162,12 @@ class ProviderModelCatalogTest {
 
     @Test
     void aBaseUrlWithoutSchemeIsReportedInsteadOfThrown() {
-        var answer = catalog.fetch(ai.mindconnect.llm.management.api.domain.LlmConfig.ollama("o", "llama3", "localhost:11434"));
+        var answer = catalog.fetch(ai.mindconnect.llm.management.api.domain.LlmConfig.builder()
+                .name("o")
+                .provider(StandardLlmModelProvider.OLLAMA)
+                .model("llama3")
+                .baseUrl("localhost:11434")
+                .build());
 
         assertThat(answer.available()).isFalse();
         assertThat(answer.error()).contains("http://");
@@ -165,8 +175,12 @@ class ProviderModelCatalogTest {
 
     @Test
     void aKeyAnHttpHeaderCannotCarryIsReportedWithoutQuotingIt() {
-        var answer = catalog.fetch(ai.mindconnect.llm.management.api.domain.LlmConfig.claude("c", "claude-opus-5",
-                "sk-ant-SECRET\n"));
+        var answer = catalog.fetch(ai.mindconnect.llm.management.api.domain.LlmConfig.builder()
+                .name("c")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-opus-5")
+                .apiKey("sk-ant-SECRET\n")
+                .build());
 
         assertThat(answer.available()).isFalse();
         assertThat(answer.error()).contains("API key").doesNotContain("SECRET");

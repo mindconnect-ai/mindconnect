@@ -15,15 +15,23 @@ import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.extension.adapter.memory.InMemoryBrandActivationRepository;
+import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
+import ai.mindconnect.extension.adapter.memory.InMemoryInstalledSeedRepository;
 
 import ai.mindconnect.extension.port.in.ExtensionService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * The extensions of an installation, in the runtime they feed: the manifests
@@ -31,73 +39,58 @@ import java.util.function.Supplier;
  * over both, and the layer that lets those decisions reach the tool registry,
  * so a switched-off extension's tools are gone for that namespace. The stores
  * live where the runtime is built, because the runtime asks the service while
- * it resolves tools; a subclass says where they are kept.
+ * it resolves tools: the {@link ExtensionRepositoryFactory} a store plugin
+ * provides, in memory where none does.
  *
  * <p>{@code strict} decides what a problem with a manifest means: {@code false}
  * logs it, {@code true} refuses to start — for an installation that wants
  * nothing on its classpath it has not been told about.
  */
-public abstract class ExtensionPlugin implements Plugin {
+public final class ExtensionPlugin implements Plugin {
 
     private static final Logger log = LoggerFactory.getLogger(ExtensionPlugin.class);
 
-    /** The stores of one place; each is asked once, when the runtime first needs it. */
-    protected interface Stores {
+    /** Whether a problem with a manifest refuses the start. */
+    public static final Setting<Boolean> STRICT = Setting.flag("extensions.strict",
+            "whether a problem with a manifest refuses the start").defaultsTo(false);
 
-        /** A namespace's decisions, routed by the current scope. */
-        ExtensionActivationRepository activations();
+    /** The extensions the operator switched off everywhere, by id, comma-separated; blank for none. */
+    public static final Setting<String> DISABLED = Setting.text("extensions.disabled",
+            "the extensions the operator switched off everywhere, by id, comma-separated").defaultsTo("");
 
-        /** Which bundled records a namespace got once, so that a deleted one stays deleted. */
-        InstalledSeedRepository installedSeeds();
-
-        /** The brands' decisions, installation-wide. */
-        BrandActivationRepository brands();
-    }
-
-    private final boolean strict;
-    private final Set<String> disabledByOperator;
-
-    /**
-     * @param strict             whether a problem with a manifest refuses the start
-     * @param disabledByOperator extension ids the operator switched off everywhere
-     */
-    protected ExtensionPlugin(boolean strict, Set<String> disabledByOperator) {
-        this.strict = strict;
-        this.disabledByOperator = Set.copyOf(disabledByOperator);
-    }
+    /** The installation's data directory: the key every store on files of an installation reads. */
+    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
+            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
     @Override
     public String name() {
         return "extensions";
     }
 
-    /** The stores, made once the plugins are installed: what they need is in {@code registry} by then. */
-    protected abstract Stores stores(PluginRegistry registry);
+    @Override
+    public List<Setting<?>> settings() {
+        return List.of(STRICT, DISABLED);
+    }
 
     @Override
     public void install(PluginRegistry registry) {
         // The loader of the host that installs this, not of the thread that first asks.
         ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
-        Supplier<Stores> stores = new Supplier<>() {
-            private Stores made;
-
-            @Override
-            public synchronized Stores get() {
-                if (made == null) {
-                    made = stores(registry);
-                }
-                return made;
-            }
-        };
+        registry.provideDefault(ExtensionRepositoryFactory.class, () -> new ExtensionRepositoryFactory() {
+            @Override public ExtensionActivationRepository activations() { return new InMemoryExtensionActivationRepository(); }
+            @Override public InstalledSeedRepository installedSeeds() { return new InMemoryInstalledSeedRepository(); }
+            @Override public BrandActivationRepository brands() { return new InMemoryBrandActivationRepository(); }
+        });
+        Supplier<ExtensionRepositoryFactory> stores = registry.supplier(ExtensionRepositoryFactory.class);
         registry.provide(ExtensionRegistry.class,
-                () -> checked(ClasspathManifests.load(classLoader, registry.get(JsonMapperFactory.class))));
+                () -> checked(registry.setting(STRICT), ClasspathManifests.load(classLoader, registry.get(JsonMapperFactory.class))));
         registry.provide(ExtensionActivationRepository.class, () -> stores.get().activations());
         registry.provide(InstalledSeedRepository.class, () -> stores.get().installedSeeds());
         registry.provide(BrandActivationRepository.class, () -> stores.get().brands());
         // Told the brand of the namespace at hand per call; without a namespace service there are no brands.
         registry.provide(ExtensionService.class, () -> new DefaultExtensionService(registry.get(ExtensionRegistry.class),
                 registry.get(ExtensionActivationRepository.class), registry.get(BrandActivationRepository.class),
-                () -> currentBrand(registry), disabledByOperator));
+                () -> currentBrand(registry), disabledByOperator(registry.setting(DISABLED))));
         // Over the operator's settings and the classpath's offer, so this is the outermost
         // layer: a namespace's decision is the last word on a tool.
         registry.contribute(ToolRegistryPlugin.Layer.class,
@@ -111,7 +104,17 @@ public abstract class ExtensionPlugin implements Plugin {
                 .map(NamespaceDefinition::brand).map(Namespace::value);
     }
 
-    private ExtensionRegistry checked(ExtensionRegistry manifests) {
+    /** The ids in the setting; said once, so the operator sees what they switched off. */
+    private static Set<String> disabledByOperator(String disabled) {
+        Set<String> ids = Arrays.stream(disabled.split(",")).map(String::strip).filter(id -> !id.isEmpty())
+                .collect(Collectors.toSet());
+        if (!ids.isEmpty()) {
+            log.info("Extensions switched off by the operator: {}", ids);
+        }
+        return ids;
+    }
+
+    private static ExtensionRegistry checked(boolean strict, ExtensionRegistry manifests) {
         if (manifests.hasProblems()) {
             for (ExtensionRegistry.Problem problem : manifests.problems()) {
                 log.warn("Extension problem: {}", problem);

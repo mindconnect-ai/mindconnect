@@ -1,5 +1,6 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.Sql;
@@ -190,7 +191,12 @@ class IndexDefinitionsTest {
                 new ai.mindconnect.llm.management.api.port.out.LlmConfigRepository() {
                     @Override public java.util.Optional<ai.mindconnect.llm.management.api.domain.LlmConfig> findById(ai.mindconnect.llm.management.api.domain.LlmConfigId id) { return java.util.Optional.empty(); }
                     @Override public java.util.Optional<ai.mindconnect.llm.management.api.domain.LlmConfig> findByName(String name) {
-                        return java.util.Optional.of(ai.mindconnect.llm.management.api.domain.LlmConfig.lmStudio(name, "fake", "http://unused"));
+                        return java.util.Optional.of(ai.mindconnect.llm.management.api.domain.LlmConfig.builder()
+                                .name(name)
+                                .provider(StandardLlmModelProvider.LM_STUDIO)
+                                .model("fake")
+                                .baseUrl("http://unused")
+                                .build());
                     }
                     @Override public List<ai.mindconnect.llm.management.api.domain.LlmConfig> findAll() { return List.of(); }
                     @Override public void save(ai.mindconnect.llm.management.api.domain.LlmConfig config) { }

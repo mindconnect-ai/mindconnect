@@ -18,7 +18,7 @@ import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.service.ToolRegistryRef;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
-import ai.mindconnect.agent.tool.port.out.UserToolRoster;
+import ai.mindconnect.agent.tool.port.out.UserToolSource;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -59,13 +59,16 @@ public final class ToolRegistryPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(DISABLED);
+        List<Setting<?>> settings = new ArrayList<>(ToolSetting.all());
+        settings.add(DISABLED);
+        return settings;
     }
 
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
-        registry.provideDefault(ToolSettingSource.class, () -> key -> Optional.empty());
+        // The installation's settings under the tools' own keys, unless the host says otherwise.
+        registry.provideDefault(ToolSettingSource.class, () -> key -> ToolSetting.of(registry, key));
         registry.provideDefault(HostServiceSource.class, () -> type -> Optional.empty());
         registry.provide(ToolEnvironment.class, () -> new ToolEnvironment() {
             @Override
@@ -99,7 +102,7 @@ public final class ToolRegistryPlugin implements Plugin {
         });
         // Whoever keeps tools in their own account: a service of the runtime or of the host, or nobody.
         ManagedToolResolver resolver = new ManagedToolResolver(registry.supplier(ToolRegistry.class),
-                () -> registry.get(ToolEnvironment.class).get(UserToolRoster.class).orElseGet(UserToolRoster::none));
+                () -> registry.get(ToolEnvironment.class).get(UserToolSource.class).orElseGet(UserToolSource::none));
         registry.contribute(SessionToolResolver.class, resolver);
         // An offer starts from what the agent names; what its user brought along is added here.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {

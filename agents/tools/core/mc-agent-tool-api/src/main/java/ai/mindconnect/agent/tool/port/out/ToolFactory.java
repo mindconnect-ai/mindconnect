@@ -59,6 +59,12 @@ public interface ToolFactory {
     default boolean isAvailable() { return true; }
 
     /**
+     * What an unavailable factory lacks, said to whoever names its tool — such as the setting to set.
+     * A factory that is unavailable for nobody's fault but its own may keep the default.
+     */
+    default String unavailableBecause() { return "the tool reports itself unavailable"; }
+
+    /**
      * JSON-Schema-shaped description of the config overrides this tool
      * understands in {@link ai.mindconnect.agent.tool.domain.AgentTool#overrides()}
      * — operator-level settings the LLM never sees (e.g. {@code baseDir} for

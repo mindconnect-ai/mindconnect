@@ -11,7 +11,8 @@ import ai.mindconnect.agent.session.api.domain.Session;
  * they come with the session it is working in. The agents a project keeps in
  * its directory — a reviewer that knows this codebase's rules — are the
  * example. A source sets {@code SubAgentToolResolver.ORIGIN} on the agents it
- * returns, so a roster can say where each one comes from.
+ * returns, so the list of sub-agents a caller may call can say where each
+ * one comes from.
  *
  * <p>What makes that safe is the source's to keep: such a sub-agent may never
  * do more than the agent calling it, or opening someone else's repository

@@ -80,7 +80,7 @@
 - Stopping a turn while a tool runs answers the open call with "Cancelled by
   user before the tool finished"; the chat takes the next message as before.
 - "Callable by other agents" is back on the agent form: an agent switched off
-  there is offered in no roster and `run_agent` refuses it. Seed files that
+  there is offered to no agent as a sub-agent and `run_agent` refuses it. Seed files that
   say `callableByAgents: false` keep saying so.
 - An agent chooses when old tool results are shown as a note, with
   `toolResultPruning` in its memory setting: `when_full` (default, only once
@@ -96,8 +96,8 @@
   reads on with `offset` and `limit`. No limit cuts the result any more, the
   runtime-wide cap of 100,000 characters included: the session keeps it whole.
 - Agents a project keeps in `.mindconnect/agents/*.md` are found again:
-  `list_agents` shows them first, `run_agent` calls them without a roster
-  entry, and they may use no more than the agent calling them.
+  `list_agents` shows them first, `run_agent` calls them without their being
+  named in `callableAgents`, and they may use no more than the agent calling them.
 - A tool switched off in the tool catalog keeps its row, marked "(off)", so
   it can be switched on again there.
 - A tool card in the chat draws the first 10,000 characters of a long result

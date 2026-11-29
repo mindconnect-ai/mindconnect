@@ -25,7 +25,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * A {@link SessionRuntime} on a started plugin registry: the session and turn services are
  * what the registry's plugins provide, and closing stops the workers and closes the registry.
- * The waiting of {@link #start} and {@link #resume} lives here and not in the port, because it
+ * The waiting of {@link #start}, {@link #resume} and {@link #attach} lives here and not in the port, because it
  * follows the session's stream of this runtime and the stops its turn service tells.
  */
 public final class PluginSessionRuntime implements SessionRuntime {
@@ -65,6 +65,12 @@ public final class PluginSessionRuntime implements SessionRuntime {
             turnService().resume(turn.id(), answer);
             return turn.id();
         });
+    }
+
+    @Override
+    public Turn attach(Turn turn, TurnEventListener listener) {
+        // Nothing is set going: a turn that already stands still is looked at once, any other waited for.
+        return untilItStops(turn.sessionId(), listener, false, turn::id);
     }
 
     /**

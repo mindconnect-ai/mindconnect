@@ -2,6 +2,7 @@ package ai.mindconnect.demo.sdk;
 
 import ai.mindconnect.common.util.McEnv;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /** The model every demo here asks: one OpenAI config, {@value #CONFIG}, through our models. */
 final class OpenAi {
@@ -18,6 +19,11 @@ final class OpenAi {
 
     /** The config the agents of these demos name, {@value #CONFIG}. */
     static LlmConfig config() {
-        return LlmConfig.openAi(CONFIG, "gpt-5.4-mini", key());
+        return LlmConfig.builder()
+                .name(CONFIG)
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey(key())
+                .build();
     }
 }

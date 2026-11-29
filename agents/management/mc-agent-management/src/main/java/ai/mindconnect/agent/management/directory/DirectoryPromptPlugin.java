@@ -1,12 +1,14 @@
 package ai.mindconnect.agent.management.directory;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
 
 /**
  * Tells the model where its session works and what holds there: the working
@@ -16,11 +18,10 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 public final class DirectoryPromptPlugin implements Plugin {
 
-    private final InstructionFileReader instructions;
-
-    public DirectoryPromptPlugin(InstructionFileReader instructions) {
-        this.instructions = instructions;
-    }
+    /** Where a user's standing instructions are read from, with {@code {user}}; blank for the default, {@code off} for none. */
+    public static final Setting<String> USER_INSTRUCTIONS = Setting.text("agent.instructions.user-dir",
+            "where a user's standing instructions are read from, with {user}; blank for the default, off for none")
+            .defaultsTo("");
 
     @Override
     public String name() {
@@ -28,8 +29,25 @@ public final class DirectoryPromptPlugin implements Plugin {
     }
 
     @Override
+    public List<Setting<?>> settings() {
+        return List.of(USER_INSTRUCTIONS);
+    }
+
+    @Override
     public void install(PluginRegistry registry) {
+        Supplier<InstructionFileReader> reader = new Supplier<>() {
+            private InstructionFileReader made;
+
+            @Override
+            public synchronized InstructionFileReader get() {
+                if (made == null) {
+                    made = InstructionFileReader.of(registry.setting(USER_INSTRUCTIONS));
+                }
+                return made;
+            }
+        };
         registry.after(SessionHook.INSTRUCTIONS, (context, text) -> {
+            InstructionFileReader instructions = reader.get();
             Session session = context.session();
             String working = session.metadata().get(ManagedSession.WORKING_DIRECTORY) instanceof String dir
                     && !dir.isBlank() ? dir : null;

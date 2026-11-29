@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.trace.adapter.pg;
 
-import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 import java.util.List;
 import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
@@ -27,8 +26,5 @@ public final class PgLlmCallTraceRepositoryPlugin implements Plugin {
     public void install(PluginRegistry registry) {
         registry.provide(LlmCallTraceRepository.class, () -> new PgLlmCallTraceRepository(registry.get(Sql.class),
                 registry.setting(LlmCallTracePlugin.MAX_PER_SESSION), registry.get(ScopeSupplier.class)).initSchema());
-        // A session's traces go with it.
-        registry.contribute(SessionCleanup.class,
-                session -> registry.get(LlmCallTraceRepository.class).deleteBySession(session.id()));
     }
 }

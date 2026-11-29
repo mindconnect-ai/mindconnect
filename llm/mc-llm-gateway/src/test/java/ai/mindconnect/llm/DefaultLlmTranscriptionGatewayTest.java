@@ -9,6 +9,7 @@ import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.gateway.api.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.LlmConfigType;
 import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.gateway.api.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
@@ -41,8 +42,14 @@ class DefaultLlmTranscriptionGatewayTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
-        repository.save(LlmConfig.speechToText("whisper", StandardLlmModelProvider.OPENAI, "whisper-1",
-                "https://api.openai.com", "key"));
+        repository.save(LlmConfig.builder()
+                .name("whisper")
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("whisper-1")
+                .baseUrl("https://api.openai.com")
+                .apiKey("key")
+                .type(LlmConfigType.SPEECH_TO_TEXT)
+                .build());
 
         LlmTranscriptionModel transcriptionModel = (endpoint, request) -> {
             used.set(request);
@@ -79,7 +86,12 @@ class DefaultLlmTranscriptionGatewayTest {
 
     @Test
     void aChatConfigIsRefusedBeforeTheCall() {
-        repository.save(LlmConfig.lmStudio("local", "gpt-oss", "http://localhost:1234"));
+        repository.save(LlmConfig.builder()
+                .name("local")
+                .provider(StandardLlmModelProvider.LM_STUDIO)
+                .model("gpt-oss")
+                .baseUrl("http://localhost:1234")
+                .build());
 
         assertThatThrownBy(() -> service.transcribe("local", RECORDING))
                 .isInstanceOf(IllegalStateException.class)

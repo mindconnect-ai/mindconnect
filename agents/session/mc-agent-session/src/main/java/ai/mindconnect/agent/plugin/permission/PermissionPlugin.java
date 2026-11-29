@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.plugin.permission;
 
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.Locale;
 import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.api.domain.AgentMetadata;
 import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.api.port.out.PermissionRuleSource;
@@ -46,7 +46,6 @@ public final class PermissionPlugin implements Plugin {
 
     private Supplier<ApprovalMemory> approvals;
 
-
     @Override
     public String name() {
         return "permissions";
@@ -59,8 +58,8 @@ public final class PermissionPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        // "Allow for this session" kept in memory unless a plugin keeps it elsewhere, with the session, say.
-        registry.provideDefault(ApprovalMemory.class, () -> new InMemoryApprovalMemory(registry.get(ScopeSupplier.class)));
+        // "Allow for this session" is kept with the session, wherever the sessions are kept.
+        registry.provideDefault(ApprovalMemory.class, () -> new SessionApprovalMemory(registry.supplier(SessionStore.class)));
         approvals = registry.supplier(ApprovalMemory.class);
         registry.contribute(SessionToolResolver.class,
                 SessionToolResolver.of(ToolResolver.of(List.of(new AskUserTool()))));

@@ -19,7 +19,11 @@ Tool weather = Tool.of("get_weather", "The weather in a city.",
 AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.").withTool("get_weather");
 
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
-        .model(LlmConfig.openAi("gpt-5.4-mini"))   // key from OPENAI_API_KEY
+        .model(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey(System.getenv("OPENAI_API_KEY"))
+                .build())
         .tool(weather)
         .build()) {
     Session session = runtime.sessionService().open(SessionSpec.of(assistant));
@@ -46,8 +50,13 @@ The long way, for a program that keeps several models, follows each turn
 itself or submits turns in the background:
 
 ```java
-try (LlmRuntime llm = new LlmRuntimeBuilder()
-             .config(LlmConfig.openAi("gpt", "gpt-5.4-mini", key))
+try (LlmGatewayBundle llm = new LlmGatewayBuilder()
+             .config(LlmConfig.builder()
+                     .name("gpt")
+                     .provider(StandardLlmModelProvider.OPENAI)
+                     .model("gpt-5.4-mini")
+                     .apiKey(key)
+                     .build())
              .build();
      SessionRuntime runtime = new SessionRuntimeBuilder()
              .chatGateway(llm.chatGateway())  // an LlmChatGateway built elsewhere
@@ -60,6 +69,43 @@ try (LlmRuntime llm = new LlmRuntimeBuilder()
     // runtime.turnService().find(turn) says how it stands and, once it ended, what it answered
 }
 ```
+
+### Steering, follow-ups and turns under way
+
+A program that lets its user talk while a turn runs, or comes back to a session
+after a restart, has six more calls:
+
+```java
+Session session = runtime.openSession(assistant);                 // new session
+Session session = runtime.resumeSession(sessionId);               // continue after a restart
+Optional<Turn> open = runtime.unfinishedTurn(session);            // a turn still running or waiting
+Turn turn = runtime.attach(open.get(), listener);                 // follow a turn already under way
+runtime.steer(turn, "Skip vendor C, they went out of business."); // into the running turn
+runtime.followUp(session, "Then summarise it in three lines.");   // queued for after the turn
+```
+
+- `resumeSession` returns the stored session and throws an
+  `IllegalArgumentException` naming the id when there is none; it needs a
+  durable store (files, Postgres) to outlive the process.
+- `unfinishedTurn` finds the turn that runs, waits for its tools or waits for an
+  answer. `attach` waits for it like `start` does and returns at once for a turn
+  that already ended or waits for an answer.
+- `steer` takes effect between two rounds: after the tool calls of the model's
+  current answer are done and before the model is asked again; a model call under
+  way is not interrupted (that is `cancel`). Every steering message waiting then
+  goes in together, and the session stream tells each one as a `steered` event.
+  A turn that waits for an answer takes the message up after it is resumed; the
+  message answers nothing. Steering messages are kept by the session store, so
+  they survive a restart. `steer` returns `false` for a turn that has ended;
+  `followUp` is then the way.
+- `followUp` submits the next turn: the turns of a session run one after the
+  other, so it starts once the turn under way has ended, at once when none is.
+  It returns without waiting; `attach` follows it.
+
+`runtime.turnService().waitingMessages(sessionId)` lists the steering messages
+and follow-ups that wait; `withdraw(sessionId, messageId)` and
+`withdrawAll(sessionId)` take them back. Withdrawing returns `false` for a
+message already taken up or a follow-up that has started.
 
 An agent belongs to its session: a turn names the session and runs as the
 session's agent (`runtime.sessionService().changeAgent(…)` changes it). A host
@@ -106,33 +152,32 @@ more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, 
 | Plugin | Brings |
 |---|---|
 | `File…`, `InMemory…`, `Pg…RepositoryPlugin` of each area, `LlmRepositoryPlugin` | the repositories the others ask for — LLM configs and prices, messages, sessions, agents, skills, traces, todo lists, the users' memory, workflows — on files under a data directory, in memory, or in one Postgres database; one plugin per area and place, each from the area's own module |
-| `LlmPlugin` | the stored LLM configurations as models: a gateway per provider family behind one chat that routes by the configuration's name, embeddings, transcription, credentials encrypted with a key, a trace of every provider call — and the runtime's model on top |
+| `LlmGatewayPlugin`, `ModelGatewayPlugin` | the stored LLM configurations as models: a gateway per provider family behind one chat that routes by the configuration's name, embeddings, transcription, credentials encrypted — and the loop's model port over it with a key, a trace of every provider call — and the runtime's model on top |
 | `ToolRegistryPlugin` | the tool registry over the `mc-agent-tools-*` modules on the classpath, less the tools switched off, with the operator's settings laid over them; a tool asks its environment for a service of the runtime, a service of the host, or a setting |
-| `FilePlugin` | the file store uploads go into, the vector stores, and the reader that hands a model the bytes of a file |
+| `FileStorePlugin` | the file store uploads go into, the vector stores, and the reader that hands a model the bytes of a file |
 | `ManagementPlugin` | `AgentManagement` and `SessionManagement` over the stores, the stored agents as the agents found by name, a session's status (`IDLE`, `BUSY`, `WAITING`) and what a user is told about their sessions (`SessionManagement.lifecycle`) |
 | `DirectoryPlugin` | each user's home, the directories a session may work in, and what the model is told about them |
 | `SkillSourcePlugin` | [skills](./skills.md) from the store, the user's directory and the project |
-| `TokenizerPlugin` | token counts from a tokenizer instead of an estimate |
+| `JtokkitTokenizerPlugin` | token counts from a tokenizer instead of an estimate |
 | `AttachmentPlugin`, `ToolResultPlugin`, `TodoPlugin`, `UserMemoryPlugin` | files attached to a session, cutting long tool results and reading them again, the todo list, what agents remember about a user |
 
-The stores work in the namespace of the call: they are handed a
-`ScopeSupplier`, which the host provides as a service. A runnable example with
-in-memory stores, stored LLM configurations and the tools on the classpath is
-`DemoRuntime` in `agents/demo/mc-agent-simple-demo`:
+The stores work in the namespace of the call: they ask the registry for the
+`ScopeSupplier`, which the host provides as a service. Every area keeps its
+things in memory unless a store plugin says otherwise, so a runtime in the
+process needs no store plugin at all. A runnable example with stored LLM
+configurations and the tools on the classpath is `DemoRuntime` in
+`agents/demo/mc-agent-simple-demo`:
 
 ```java
 PluginRegistry registry = new DefaultPluginRegistry();
 SessionRuntime runtime = new SessionRuntimeBuilder()
         .registry(registry)                                  // the demo asks it for the management
-        .plugin(scope)                                       // provides the ScopeSupplier
+        .plugin(environment)                                 // provides the ScopeSupplier, the model bundle, the tool settings
         .plugin(new LlmRepositoryPlugin())
-        .plugin(new InMemoryLlmStorePlugin(() -> "demo"))
-        .plugin(new InMemoryAgentRepositoryPlugin())
-        .plugin(new InMemoryLlmCallTraceRepositoryPlugin(50))
-        .plugin(new InMemoryTodoListRepositoryPlugin())
-        .plugin(new InMemoryUserMemoryRepositoryPlugin())
-        .plugin(new LlmPlugin(null, EnvVarResolver.system(), json))
-        .plugin(new ToolRegistryPlugin(toolSettings, null, type -> Optional.empty()))
+        .plugin(new LlmGatewayPlugin())
+        .plugin(new ModelGatewayPlugin())
+        .plugin(new LlmCallTracePlugin())
+        .plugin(new ToolRegistryPlugin())
         .plugin(new ManagementPlugin())
         .plugin(new TodoPlugin())
         .plugin(new UserMemoryPlugin())

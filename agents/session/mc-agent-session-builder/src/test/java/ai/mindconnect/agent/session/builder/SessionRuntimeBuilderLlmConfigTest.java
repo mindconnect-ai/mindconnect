@@ -1,0 +1,76 @@
+package ai.mindconnect.agent.session.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.model.api.domain.FinishReason;
+import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.api.domain.LlmModelProviderId;
+import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.api.port.out.LlmModelBundle;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * A runtime given its models as configs: the LLM gateway's plugins over the configs, the first one for
+ * an agent that names none, the one an agent names otherwise — and the models closed once with the runtime.
+ */
+@Timeout(20)
+class SessionRuntimeBuilderLlmConfigTest {
+
+    private static final LlmConfig FAST = LlmConfig.builder().name("fast").provider(StandardLlmModelProvider.OPENAI)
+            .model("gpt-5.4-mini").apiKey("key").build();
+    private static final LlmConfig BIG = LlmConfig.builder().name("big").provider(StandardLlmModelProvider.ANTHROPIC)
+            .model("claude-opus-4-8").apiKey("key").build();
+
+    private final AtomicInteger closed = new AtomicInteger();
+    /** Our models as the test speaks them: each answers with the model it was asked as. */
+    private final LlmModelBundle models = new LlmModelBundle() {
+        @Override
+        public Map<LlmModelProviderId, LlmChatModel> chatModel() {
+            LlmChatModel answering = (endpoint, request, handler, cancellation, listener) -> {
+                handler.accept(new LlmChatStreamChunk.TextDelta("answered by " + request.model()));
+                handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+            };
+            return Map.of(StandardLlmModelProvider.OPENAI.providerId(), answering,
+                    StandardLlmModelProvider.ANTHROPIC.providerId(), answering);
+        }
+
+        @Override
+        public void close() {
+            closed.incrementAndGet();
+        }
+    };
+
+    @Test
+    void an_agent_naming_no_model_runs_on_the_first_config_and_one_naming_the_second_on_that() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        // The program's own models, in place of ours.
+        registry.provide(LlmModelBundle.class, () -> models);
+        AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.");
+        AgentDefinition expert = AgentDefinition.of("expert", "Knows more.", "You know.").withModel("big");
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).model(FAST, BIG)
+                .without(SessionTitleGeneratorPlugin.class).build()) {
+            Session helped = runtime.openSession(assistant);
+            Session advised = runtime.openSession(expert);
+
+            assertThat(runtime.ask(helped, "Hi?")).isEqualTo("answered by gpt-5.4-mini");
+            assertThat(runtime.ask(advised, "Hi?")).isEqualTo("answered by claude-opus-4-8");
+        }
+
+        assertThat(closed).hasValue(1);
+    }
+}

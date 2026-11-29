@@ -6,13 +6,12 @@ import ai.mindconnect.agent.plugin.guard.InputGuardPlugin;
 import ai.mindconnect.agent.plugin.guard.OutputGuardPlugin;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
-import ai.mindconnect.agent.plugin.prompt.PromptPlugin;
+import ai.mindconnect.agent.plugin.datetime.DateTimePlugin;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.plugin.skill.SkillPlugin;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.plugin.title.SessionTitlePlugin;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin;
-import ai.mindconnect.agent.plugin.trace.TracePlugin;
 import ai.mindconnect.plugin.Plugin;
 
 /**
@@ -25,8 +24,8 @@ final class DefaultPlugin {
     }
 
     static List<Plugin> of() {
-        return List.of(new PromptPlugin(), new SkillPlugin(), new ToolSearchPlugin(), new SubAgentPlugin(),
-                new PermissionPlugin(), new MemoryPlugin(), new TracePlugin(), new InputGuardPlugin(),
-                new OutputGuardPlugin(), new ResponseReviewPlugin(), new SessionTitlePlugin());
+        return List.of(new DateTimePlugin(), new SkillPlugin(), new ToolSearchPlugin(), new SubAgentPlugin(),
+                new PermissionPlugin(), new MemoryPlugin(), new InputGuardPlugin(),
+                new OutputGuardPlugin(), new ResponseReviewPlugin(), new SessionTitleGeneratorPlugin());
     }
 }

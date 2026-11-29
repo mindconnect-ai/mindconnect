@@ -41,6 +41,7 @@ import ai.mindconnect.agent.session.api.port.out.SessionRepository;
  */
 public final class RepositorySessionManagement implements SessionManagement {
 
+
     private final SessionRepository sessions;
     /** The runtime's store, for what was said in a session: the management reads it as a turn does. */
     private final SessionStore store;
@@ -48,6 +49,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     private final SessionDirectoryPolicy directoryPolicy;
     private final List<SessionCleanup> cleanups;
     private final SessionLifecycle lifecycle;
+    private final SessionFork fork;
 
     /** @param lifecycle where a session's status is read from and its users are told what changes */
     public RepositorySessionManagement(SessionRepository sessions, SessionStore store,
@@ -59,6 +61,7 @@ public final class RepositorySessionManagement implements SessionManagement {
         this.store = store;
         this.agents = agents;
         this.directoryPolicy = directoryPolicy;
+        this.fork = new SessionFork(sessions, store, lifecycle);
     }
 
     @Override
@@ -106,6 +109,17 @@ public final class RepositorySessionManagement implements SessionManagement {
             lifecycle.tell(user, new SessionLifecycleEvent.Opened(id, opened.agentId().orElse(null), opened.type()));
         }
         return opened;
+    }
+
+    @Override
+    public ManagedSession fork(SessionId sessionId) {
+        Session source = existing(sessionId);
+        return managed(fork.copyOf(source, source.parentId()));
+    }
+
+    @Override
+    public ManagedSession forkAsChild(SessionId sessionId) {
+        return managed(fork.copyOf(existing(sessionId), sessionId));
     }
 
     @Override

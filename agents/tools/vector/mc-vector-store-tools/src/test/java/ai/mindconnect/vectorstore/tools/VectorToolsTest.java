@@ -10,6 +10,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.gateway.api.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
@@ -52,7 +53,12 @@ class VectorToolsTest {
         @Override public Optional<LlmConfig> findById(LlmConfigId id) { return Optional.empty(); }
         @Override public Optional<LlmConfig> findByName(String name) {
             return "embeddings".equals(name)
-                    ? Optional.of(LlmConfig.lmStudio("embeddings", "fake-model", "http://unused"))
+                    ? Optional.of(LlmConfig.builder()
+                            .name("embeddings")
+                            .provider(StandardLlmModelProvider.LM_STUDIO)
+                            .model("fake-model")
+                            .baseUrl("http://unused")
+                            .build())
                     : Optional.empty();
         }
         @Override public List<LlmConfig> findAll() { return List.of(); }
@@ -322,7 +328,12 @@ class VectorToolsTest {
                 return switch (name) {
                     case "embeddings" -> Optional.of(LlmConfig.alias("embeddings", "openai-embeddings"));
                     case "openai-embeddings" -> Optional.of(
-                            LlmConfig.lmStudio("openai-embeddings", "text-embedding-3-small", "http://unused"));
+                            LlmConfig.builder()
+                                    .name("openai-embeddings")
+                                    .provider(StandardLlmModelProvider.LM_STUDIO)
+                                    .model("text-embedding-3-small")
+                                    .baseUrl("http://unused")
+                                    .build());
                     default -> Optional.empty();
                 };
             }

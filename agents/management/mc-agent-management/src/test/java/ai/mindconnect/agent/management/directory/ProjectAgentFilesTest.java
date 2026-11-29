@@ -45,7 +45,7 @@ class ProjectAgentFilesTest {
     }
 
     @Test
-    void a_file_with_only_a_body_is_an_agent_named_after_the_file_with_the_callers_tools_model_and_roster()
+    void a_file_with_only_a_body_is_an_agent_named_after_the_file_with_the_callers_tools_model_and_sub_agents()
             throws IOException {
         write("reader.md", "You read.");
 

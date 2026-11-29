@@ -23,6 +23,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /** What the builder adds to a loop: its checks, its rendering, and closing what it holds. */
 class AgentLoopBuilderTest {
@@ -86,7 +87,11 @@ class AgentLoopBuilderTest {
 
     @Test
     void a_model_from_a_config_needs_its_modules_and_says_which() {
-        assertThatThrownBy(() -> new AgentLoopBuilder().model(LlmConfig.openAi("gpt-test", "key")))
+        assertThatThrownBy(() -> new AgentLoopBuilder().model(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-test")
+                .apiKey("key")
+                .build()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("model(LlmConfig...)")
                 .hasMessageContaining("ai.mindconnect:mc-llm-model-standard");

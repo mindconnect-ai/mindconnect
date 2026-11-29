@@ -1,32 +1,29 @@
 package ai.mindconnect.workflow.persistence.pg;
 
-import java.nio.file.Path;
-import java.util.function.Supplier;
-
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
+import ai.mindconnect.workflow.persistence.port.WorkflowPartition;
 import ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory;
 
-/** The workflows and their instances in the Postgres database the registry's {@link Sql} works on. */
-public final class PgWorkflowRepositoryPlugin extends WorkflowRepositoryPlugin {
+/**
+ * The workflows and their instances in the Postgres database the registry's {@link Sql} works on, a
+ * partition column per table; workflows kept on files under the data directory before are taken over.
+ * The {@link WorkflowRepositoryPlugin} serves them.
+ */
+public final class PgWorkflowRepositoryPlugin implements Plugin {
 
-    private final Path importFrom;
-    private final Supplier<String> partition;
-
-    /**
-     * @param importFrom where workflows kept on files before are taken over from
-     * @param partition  the partition of the call, such as its namespace
-     */
-    public PgWorkflowRepositoryPlugin(Path importFrom, Supplier<String> partition) {
-        this.importFrom = importFrom;
-        this.partition = partition;
+    @Override
+    public String name() {
+        return "workflow-repository-pg";
     }
 
     @Override
-    protected WorkflowRepositoryFactory factory(PluginRegistry registry) {
-        return new PgWorkflowRepositoryFactory(registry.get(Sql.class), partition, importFrom,
-                registry.get(JsonMapperFactory.class));
+    public void install(PluginRegistry registry) {
+        registry.provide(WorkflowRepositoryFactory.class, () -> new PgWorkflowRepositoryFactory(registry.get(Sql.class),
+                registry.get(WorkflowPartition.class)::partition, registry.setting(WorkflowRepositoryPlugin.DATA_DIRECTORY),
+                registry.get(JsonMapperFactory.class)));
     }
 }

@@ -18,7 +18,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
-import ai.mindconnect.agent.plugin.title.SessionTitlePlugin;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 import ai.mindconnect.llm.model.api.domain.FinishReason;
 import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
@@ -53,7 +53,7 @@ class SessionRuntimeBuilderModelTest {
         AgentDefinition expert = AgentDefinition.of("expert", "Knows more.", "You know.").withModel("big");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().chatGateway(chatGateway).defaultModel("fast")
-                .without(SessionTitlePlugin.class).build()) {
+                .without(SessionTitleGeneratorPlugin.class).build()) {
             Session helped = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), assistant));
             Session advised = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), expert));
 

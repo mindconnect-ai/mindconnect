@@ -127,7 +127,7 @@ public final class ToolBundles {
         return List.copyOf(names);
     }
 
-    /** Whether {@code key} names a set rather than one tool — what a roster has to expand. */
+    /** Whether {@code key} names a set rather than one tool — what a list of tools has to expand. */
     public static boolean isSet(String key) {
         return key != null && (key.startsWith("group:") || key.startsWith("provider:"));
     }

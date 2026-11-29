@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.api.port.out;
 
+import ai.mindconnect.agent.loop.domain.TurnHistory;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -8,6 +10,7 @@ import java.util.stream.IntStream;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSteering;
 import ai.mindconnect.agent.session.api.domain.StoredMessage;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.api.domain.TurnId;
@@ -91,6 +94,22 @@ public interface SessionStore {
     }
 
     /**
+     * Copies what was said in one session into another, in one append, and returns the copies: the
+     * whole turns only. The turns named are left out — one still under way — and so is a last turn
+     * that ends in an open tool call, since no model accepts a history that ends there. The copies
+     * keep their ids and the turn they were written in: they are the same messages, in another session.
+     */
+    default List<TurnMessage> copyWholeTurns(SessionId from, SessionId to, Set<TurnId> leftOut) {
+        List<TurnMessage> said = messages(from).stream()
+                .filter(message -> message.turnId() == null || !leftOut.contains(TurnId.of(message.turnId())))
+                .toList();
+        List<TurnMessage> lastTurn = TurnHistory.currentTurn(said);
+        List<TurnMessage> whole = TurnHistory.allToolCallDone(lastTurn) ? said
+                : said.subList(0, said.size() - lastTurn.size());
+        return whole.isEmpty() ? List.of() : append(to, whole);
+    }
+
+    /**
      * Appends the messages and returns them as stored, each with its id.
      * What comes in one call belongs together and is written together.
      */
@@ -106,4 +125,20 @@ public interface SessionStore {
      */
     void updateMessageMetadata(SessionId sessionId, String messageId,
                                UnaryOperator<Map<String, Object>> change);
+
+    /** The steering messages waiting in the session; none when nothing was ever kept for it. */
+    default SessionSteering steering(SessionId sessionId) {
+        throw new UnsupportedOperationException(getClass().getSimpleName() + " keeps no steering messages");
+    }
+
+    /**
+     * Changes the session's steering messages and returns them as they then stand, read, changed
+     * and written as one step: a message is taken by exactly one round, also when two workers
+     * look at once.
+     *
+     * @throws IllegalArgumentException if there is no such session
+     */
+    default SessionSteering updateSteering(SessionId sessionId, UnaryOperator<SessionSteering> change) {
+        throw new UnsupportedOperationException(getClass().getSimpleName() + " keeps no steering messages");
+    }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.management.api.domain;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
@@ -177,124 +178,152 @@ public record LlmConfig(
     }
 
     /**
-     * An OpenAI model under its own name, the key from {@code OPENAI_API_KEY} in the environment —
-     * a program with one model has no use for a second name.
+     * The one way to write a config by hand: say what is set, the provider fills in the rest. Provider
+     * and model are required; everything else has a default, see {@link Builder}.
      */
-    public static LlmConfig openAi(String model) {
-        return openAi(model, "${OPENAI_API_KEY}");
-    }
-
-    /** An OpenAI model under its own name, with this key. */
-    public static LlmConfig openAi(String model, String apiKey) {
-        return openAi(model, model, apiKey);
-    }
-
-    /** The context window stays unknown: it differs from one OpenAI model to the next. */
-    public static LlmConfig openAi(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.OPENAI,
-                model, StandardLlmModelProvider.OPENAI.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
-    }
-
-    public static LlmConfig lmStudio(String name, String model, String baseUrl) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.LM_STUDIO,
-                model, baseUrl, "lm-studio", 0.7, 2048, Map.of(), 131_072, false, null, null, null, null, null);
-    }
-
-    /** An Anthropic model under its own name, the key from {@code ANTHROPIC_API_KEY} in the environment. */
-    public static LlmConfig claude(String model) {
-        return claude(model, "${ANTHROPIC_API_KEY}");
-    }
-
-    /** An Anthropic model under its own name, with this key. */
-    public static LlmConfig claude(String model, String apiKey) {
-        return claude(model, model, apiKey);
-    }
-
-    public static LlmConfig claude(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.ANTHROPIC,
-                model, StandardLlmModelProvider.ANTHROPIC.defaultBaseUrl(), apiKey, 0.7, 8192, Map.of(), 200_000, false, null, null, null, null, null);
-    }
-
-    public static LlmConfig ollama(String name, String model, String baseUrl) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.OLLAMA,
-                model, baseUrl, "ollama", 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
-    }
-
-    public static LlmConfig mistral(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.MISTRAL,
-                model, StandardLlmModelProvider.MISTRAL.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
+    public static Builder builder() {
+        return new Builder();
     }
 
     /**
-     * @param baseUrl    e.g. {@code https://my-resource.openai.azure.com}
-     * @param deployment Azure deployment name (used as the model identifier in the URL)
+     * Collects what a config sets and leaves the rest to its provider's description. Defaults for what is
+     * not set: the name is the model; base URL, key, output-token cap and context window are the
+     * provider's ({@link LlmModelProvider#defaultBaseUrl()}, {@link LlmModelProvider#defaultApiKey()},
+     * {@link LlmModelProvider#defaultMaxOutputTokens()}, {@link LlmModelProvider#defaultContextWindowTokens()});
+     * the temperature is 0.7; the type is CHAT. A model of another type has no sampling settings, so it
+     * gets temperature 0, no output-token cap and no context window. Nothing is read from the
+     * environment: a key is what {@link #apiKey} is given, a {@code ${…}} placeholder included.
      */
-    public static LlmConfig azureOpenAi(String name, String deployment, String baseUrl, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.AZURE_OPENAI,
-                deployment, baseUrl, apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
-    }
+    public static final class Builder {
+        private static final double CHAT_TEMPERATURE = 0.7;
 
-    public static LlmConfig deepSeek(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.DEEPSEEK,
-                model, StandardLlmModelProvider.DEEPSEEK.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 64_000, false, null, null, null, null, null);
-    }
+        private String name;
+        private LlmModelProvider provider;
+        private String model;
+        private String baseUrl;
+        private String apiKey;
+        private Double defaultTemperature;
+        private Integer maxOutputTokens;
+        private Integer contextWindowTokens;
+        private boolean contextWindowTokensSet;
+        private Map<String, Object> additionalParams = Map.of();
+        private RetryConfig retry;
+        private RateLimitConfig rateLimit;
+        private LlmConfigType type = LlmConfigType.CHAT;
+        private Set<LlmCapability> capabilities;
+        private List<String> fallbackModels = List.of();
 
-    public static LlmConfig together(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.TOGETHER,
-                model, StandardLlmModelProvider.TOGETHER.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
-    }
+        private Builder() {
+        }
 
-    public static LlmConfig openRouter(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.OPENROUTER,
-                model, StandardLlmModelProvider.OPENROUTER.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
-    }
+        /** The name callers route by; the model when not set. */
+        public Builder name(String name) {
+            this.name = name;
+            return this;
+        }
 
-    public static LlmConfig perplexity(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.PERPLEXITY,
-                model, StandardLlmModelProvider.PERPLEXITY.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
-    }
+        /** Who serves the model. Required. */
+        public Builder provider(LlmModelProvider provider) {
+            this.provider = provider;
+            return this;
+        }
 
-    public static LlmConfig fireworks(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.FIREWORKS,
-                model, StandardLlmModelProvider.FIREWORKS.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
-    }
+        /** The model id as the provider knows it; for Azure the deployment name. Required. */
+        public Builder model(String model) {
+            this.model = model;
+            return this;
+        }
 
-    /** xAI's Grok models — {@code grok-4}, {@code grok-4-fast}, {@code grok-3-mini}, … */
-    public static LlmConfig xai(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.XAI,
-                model, StandardLlmModelProvider.XAI.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 256_000, false, null, null, null, null, null);
-    }
+        /** Where the provider's API lives, without the {@code /v1/…} path; the provider's default when not set. */
+        public Builder baseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+            return this;
+        }
 
-    /**
-     * Moonshot AI's Kimi models — {@code kimi-k2-turbo-preview},
-     * {@code kimi-latest}, … For the mainland-China endpoint, override the base
-     * URL with {@code https://api.moonshot.cn}.
-     */
-    public static LlmConfig moonshot(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.MOONSHOT,
-                model, StandardLlmModelProvider.MOONSHOT.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
-    }
+        /** The key, or a {@code ${NAME}} placeholder the secret resolution replaces when the config is used. */
+        public Builder apiKey(String apiKey) {
+            this.apiKey = apiKey;
+            return this;
+        }
 
-    public static LlmConfig googleGemini(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.GOOGLE_GEMINI,
-                model, StandardLlmModelProvider.GOOGLE_GEMINI.defaultBaseUrl(), apiKey, 0.7, 8192, Map.of(), 1_000_000, false, null, null, null, null, null);
-    }
+        public Builder defaultTemperature(double defaultTemperature) {
+            this.defaultTemperature = defaultTemperature;
+            return this;
+        }
 
-    /**
-     * A speech-to-text config for the OpenAI-compatible transcription
-     * endpoint: OpenAI itself, Groq, or a local Whisper server behind its own
-     * base URL. Sampling settings and the context window stay empty — they do
-     * not apply to a transcription call.
-     *
-     * @param model   e.g. {@code whisper-1} or {@code gpt-4o-mini-transcribe}
-     * @param baseUrl the provider root, without the {@code /v1/…} path
-     * @param apiKey  the key, or {@code null} for a keyless local server
-     */
-    public static LlmConfig speechToText(String name, LlmModelProvider provider, String model,
-                                         String baseUrl, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, provider, model, baseUrl, apiKey,
-                0.0, 0, Map.of(), null, false, null, null, null,
-                LlmConfigType.SPEECH_TO_TEXT, null);
+        public Builder maxOutputTokens(int maxOutputTokens) {
+            this.maxOutputTokens = maxOutputTokens;
+            return this;
+        }
+
+        /** The model's context window in tokens; {@code null} declares it unknown. */
+        public Builder contextWindowTokens(Integer contextWindowTokens) {
+            this.contextWindowTokens = contextWindowTokens;
+            this.contextWindowTokensSet = true;
+            return this;
+        }
+
+        /** Provider-specific settings, see {@link LlmModelProvider#additionalParams()}. */
+        public Builder additionalParams(Map<String, Object> additionalParams) {
+            this.additionalParams = additionalParams;
+            return this;
+        }
+
+        /** {@code null}, the default: no retry. */
+        public Builder retry(RetryConfig retry) {
+            this.retry = retry;
+            return this;
+        }
+
+        /** {@code null}, the default: no limit. */
+        public Builder rateLimit(RateLimitConfig rateLimit) {
+            this.rateLimit = rateLimit;
+            return this;
+        }
+
+        /** CHAT when not set. */
+        public Builder type(LlmConfigType type) {
+            this.type = type;
+            return this;
+        }
+
+        /** What the model can do; not set, the provider's default capabilities apply. */
+        public Builder capabilities(Set<LlmCapability> capabilities) {
+            this.capabilities = capabilities;
+            return this;
+        }
+
+        /** Config names to try in order when the provider still answers 429 or 529. */
+        public Builder fallbackModels(List<String> fallbackModels) {
+            this.fallbackModels = fallbackModels;
+            return this;
+        }
+
+        /** @throws IllegalStateException naming what is missing */
+        public LlmConfig build() {
+            List<String> missing = new ArrayList<>();
+            if (provider == null) missing.add("provider");
+            if (model == null || model.isBlank()) missing.add("model");
+            if (provider != null && baseUrl == null && provider.defaultBaseUrl() == null) {
+                missing.add("baseUrl (" + provider.id() + " has no default)");
+            }
+            if (!missing.isEmpty()) {
+                throw new IllegalStateException("LlmConfig.builder() is missing: " + String.join(", ", missing));
+            }
+            LlmConfigType effectiveType = type != null ? type : LlmConfigType.CHAT;
+            boolean chat = effectiveType == LlmConfigType.CHAT;
+            return new LlmConfig(LlmConfigId.random(),
+                    name != null ? name : model,
+                    provider,
+                    model,
+                    baseUrl != null ? baseUrl : provider.defaultBaseUrl(),
+                    apiKey != null ? apiKey : provider.defaultApiKey(),
+                    defaultTemperature != null ? defaultTemperature : chat ? CHAT_TEMPERATURE : 0.0,
+                    maxOutputTokens != null ? maxOutputTokens : chat ? provider.defaultMaxOutputTokens() : 0,
+                    additionalParams,
+                    contextWindowTokensSet ? contextWindowTokens : chat ? provider.defaultContextWindowTokens() : null,
+                    false, null, retry, rateLimit, effectiveType, capabilities, fallbackModels, null);
+        }
     }
 
     /** Guards against runaway / circular alias chains. */

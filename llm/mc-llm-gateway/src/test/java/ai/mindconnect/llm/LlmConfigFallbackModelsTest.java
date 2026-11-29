@@ -1,6 +1,7 @@
 package ai.mindconnect.llm;
 
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +17,12 @@ class LlmConfigFallbackModelsTest {
 
     @Test
     void aConfigWithoutFallbacksHasAnEmptyListRatherThanNull() {
-        LlmConfig config = LlmConfig.claude("claude", "claude-sonnet-4-6", "key");
+        LlmConfig config = LlmConfig.builder()
+                .name("claude")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-4-6")
+                .apiKey("key")
+                .build();
 
         assertThat(config.fallbackModels()).isEmpty();
         assertThat(config.hasFallbackModels()).isFalse();
@@ -24,7 +30,12 @@ class LlmConfigFallbackModelsTest {
 
     @Test
     void blankAndDuplicateNamesAreDroppedAndOrderIsKept() {
-        LlmConfig config = LlmConfig.claude("claude", "claude-sonnet-4-6", "key")
+        LlmConfig config = LlmConfig.builder()
+                .name("claude")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-4-6")
+                .apiKey("key")
+                .build()
                 .withFallbackModels(Arrays.asList(" gpt ", "", null, "gemini", "gpt"));
 
         assertThat(config.fallbackModels()).containsExactly("gpt", "gemini");
@@ -33,7 +44,12 @@ class LlmConfigFallbackModelsTest {
 
     @Test
     void fallbackModelsSurviveAJsonRoundTrip() throws Exception {
-        LlmConfig config = LlmConfig.claude("claude", "claude-sonnet-4-6", "key")
+        LlmConfig config = LlmConfig.builder()
+                .name("claude")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-4-6")
+                .apiKey("key")
+                .build()
                 .withFallbackModels(List.of("gpt-default", "gemini-default"));
 
         String serialised = json.writeValueAsString(config);

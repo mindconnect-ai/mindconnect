@@ -4,6 +4,7 @@ import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.llm.adapter.env.EncryptingLlmConfigRepository;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +36,12 @@ class EncryptingLlmConfigRepositoryTest {
     }
 
     private static LlmConfig withKey(String apiKey) {
-        return LlmConfig.claude("test", "claude-sonnet-4-6", apiKey);
+        return LlmConfig.builder()
+                .name("test")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-4-6")
+                .apiKey(apiKey)
+                .build();
     }
 
     @Test

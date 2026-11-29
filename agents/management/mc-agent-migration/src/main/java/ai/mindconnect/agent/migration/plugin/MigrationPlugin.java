@@ -8,7 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.management.format.AgentJson;
 import ai.mindconnect.agent.management.api.port.out.AgentRepository;
-import ai.mindconnect.agent.migration.InMemoryMigrationLog;
+import ai.mindconnect.agent.migration.adapter.memory.InMemoryMigrationLog;
 import ai.mindconnect.agent.migration.Migration;
 import ai.mindconnect.agent.migration.MigrationLog;
 import ai.mindconnect.agent.migration.MigrationRunner;

@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.session.api.port.out.TokenCounter;
-import ai.mindconnect.agent.plugin.prompt.PromptPlugin;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -16,10 +16,10 @@ class TokenizerPluginTest {
     @Test
     void installed_after_the_capabilities_it_is_the_counter_that_answers() {
         PluginRegistry registry = new DefaultPluginRegistry()
-                .install(new PromptPlugin());
+                .install(new SessionPlugin());
         int estimated = registry.get(TokenCounter.class).count("hello world");
 
-        registry.install(new TokenizerPlugin());
+        registry.install(new JtokkitTokenizerPlugin());
         TokenCounter counter = registry.get(TokenCounter.class);
 
         assertThat(counter.count("hello world")).as("two words, two tokens").isEqualTo(2);

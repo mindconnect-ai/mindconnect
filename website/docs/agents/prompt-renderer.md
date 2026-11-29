@@ -52,7 +52,8 @@ What ships:
 
 | Contributed by | Variables |
 |----------------|-----------|
-| `PromptPlugin` | `current_date`, `current_datetime`, `current_time`, `time_zone` — the date and time in the [user's time zone](#the-users-time-zone), `current_datetime` as a UTC instant; `agent_name`, `user_id`, `session_id`; `tools`, a list of `name` and `description` |
+| the session core, always | `agent_name`, `user_id` (`null` for a session nobody owns), `session_id`; `tools`, a list of `name` and `description` |
+| `DateTimePlugin` | `current_date`, `current_datetime`, `current_time`, `time_zone` — the date and time in the [user's time zone](#the-users-time-zone), `current_datetime` as a UTC instant |
 | `TodoPlugin` | `todos`, `todo_list_md` |
 
 Use `snake_case` keys, prefer simple types (strings, numbers, lists, maps), and
@@ -177,8 +178,10 @@ Where the zone comes from:
 
 It is a `TimeZones` port in `mc-agent-tool-api` — `ZoneId zoneOf(UserId)` —
 which the Admin UI and the agent server fill from the user records. An
-embedding hands the builder a `new PromptPlugin(clock, user -> zone)` in place
-of the builder's own; without one, the JVM's zone applies, as before. A tool reaches it with
+embedding provides a `UserTimeZone` (and, for a test, a `Clock`) to the registry, which
+`DateTimePlugin` takes in place of its defaults; without one, the JVM's zone applies, as before.
+The section's last sentence, that the time of day is `get_current_datetime`'s to tell, is written
+only for an agent that has that tool. A tool reaches it with
 `TimeZones.of(env)` in `bind` and asks it per call with the scope's user — see
 [Creating a tool](./creating-a-tool.md).
 

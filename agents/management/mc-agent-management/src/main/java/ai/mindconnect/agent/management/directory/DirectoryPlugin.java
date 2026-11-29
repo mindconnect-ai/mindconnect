@@ -1,11 +1,14 @@
 package ai.mindconnect.agent.management.directory;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.api.domain.InstallationSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
 
 /**
  * Where the sessions of an installation work: each user's home, the
@@ -14,27 +17,18 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 public final class DirectoryPlugin implements Plugin {
 
-    private final Path dataDir;
-    private final String usersHome;
-    private final String workingDirRoot;
-    private final boolean choice;
-    private final String instructionsUserDir;
+    /** The template of a user's home, with {@code {user}}; blank: a folder per namespace under the data directory. */
+    public static final Setting<String> USERS_HOME = Setting.text("users.home",
+            "the template of a user's home, with {user}; blank for a folder per namespace under the data directory")
+            .defaultsTo("");
 
-    /**
-     * @param dataDir             where the homes go when no template is given: a folder per namespace
-     * @param usersHome           the template of a user's home, with {@code {user}}; {@code null} for the default
-     * @param workingDirRoot      the one tree sessions may work in; {@code null} for each user's home
-     * @param choice              whether a user may point a session at another directory
-     * @param instructionsUserDir where a user's standing instructions are read from; blank for the default
-     */
-    public DirectoryPlugin(Path dataDir, String usersHome, String workingDirRoot, boolean choice,
-                           String instructionsUserDir) {
-        this.dataDir = dataDir;
-        this.usersHome = usersHome;
-        this.workingDirRoot = workingDirRoot;
-        this.choice = choice;
-        this.instructionsUserDir = instructionsUserDir;
-    }
+    /** The one tree sessions may work in; blank: each user's home. */
+    public static final Setting<String> WORKING_DIR_ROOT = Setting.text("tools.working-dir-root",
+            "the one tree sessions may work in; blank for each user's home").defaultsTo("");
+
+    /** Whether a user may point a session at another directory. */
+    public static final Setting<Boolean> CHOICE = Setting.flag("working-dirs.choice",
+            "whether a user may point a session at another directory").defaultsTo(true);
 
     @Override
     public String name() {
@@ -42,24 +36,34 @@ public final class DirectoryPlugin implements Plugin {
     }
 
     @Override
+    public List<Setting<?>> settings() {
+        return List.of(InstallationSetting.DATA_DIRECTORY, USERS_HOME, WORKING_DIR_ROOT, CHOICE,
+                DirectoryPromptPlugin.USER_INSTRUCTIONS);
+    }
+
+    @Override
     public void install(PluginRegistry registry) {
         // Under the namespace the current call works in, so every namespace has its own homes.
-        registry.provide(UserHome.class, () -> usersHome != null && !usersHome.isBlank() ? UserHome.of(usersHome)
-                : UserHome.underCurrent(() -> dataDir.resolve(registry.get(ScopeSupplier.class).namespace().value())
-                        .toAbsolutePath()));
+        registry.provide(UserHome.class, () -> {
+            String usersHome = registry.setting(USERS_HOME);
+            Path dataDir = registry.setting(InstallationSetting.DATA_DIRECTORY);
+            return !usersHome.isBlank() ? UserHome.of(usersHome)
+                    : UserHome.underCurrent(() -> dataDir.resolve(registry.get(ScopeSupplier.class).namespace().value())
+                            .toAbsolutePath());
+        });
         registry.provide(WorkingDirPolicy.class, () -> {
+            String workingDirRoot = registry.setting(WORKING_DIR_ROOT);
             // The home template is asked per call, not now: there is no namespace yet.
-            WorkingDirPolicy policy = workingDirRoot == null || workingDirRoot.isBlank()
+            WorkingDirPolicy policy = workingDirRoot.isBlank()
                     ? WorkingDirPolicy.withinCurrent(registry.get(UserHome.class)::template)
                     : WorkingDirPolicy.within(workingDirRoot);
-            return policy.withChoice(choice);
+            return policy.withChoice(registry.setting(CHOICE));
         });
         registry.provide(WorkingDirBrowser.class, () -> new WorkingDirBrowser(registry.get(WorkingDirPolicy.class)));
         registry.provide(SessionDirectoryPolicy.class, () -> new RootedSessionDirectoryPolicy(
                 registry.get(WorkingDirPolicy.class), registry.get(UserHome.class)));
         // A deleted session leaves its directory: files are not this plugin's to remove.
         // A host that wants them gone contributes a SessionDirectoryCleanup (the starter: a property).
-        new DirectoryPromptPlugin(InstructionFileReader.of(instructionsUserDir == null ? "" : instructionsUserDir))
-                .install(registry);
+        new DirectoryPromptPlugin().install(registry);
     }
 }

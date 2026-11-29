@@ -54,11 +54,22 @@ class OpenAiConfigSeed implements ApplicationRunner {
     private static List<LlmConfig> seeds() {
         String baseUrl = StandardLlmModelProvider.OPENAI.defaultBaseUrl();
         return List.of(
-                LlmConfig.openAi("openai-chat", "gpt-5.4-mini", KEY),
+                LlmConfig.builder()
+                        .name("openai-chat")
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(KEY)
+                        .build(),
                 new LlmConfig(LlmConfigId.random(), "openai-embedding", StandardLlmModelProvider.OPENAI,
                         "text-embedding-3-small", baseUrl, KEY, 0.0, 0, Map.of(), null, false, null,
                         null, null, LlmConfigType.EMBEDDING, null),
-                LlmConfig.speechToText("openai-transcription", StandardLlmModelProvider.OPENAI,
-                        "gpt-4o-mini-transcribe", baseUrl, KEY));
+                LlmConfig.builder()
+                        .name("openai-transcription")
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-4o-mini-transcribe")
+                        .baseUrl(baseUrl)
+                        .apiKey(KEY)
+                        .type(LlmConfigType.SPEECH_TO_TEXT)
+                        .build());
     }
 }

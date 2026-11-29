@@ -7,14 +7,10 @@ import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import okhttp3.OkHttpClient;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.Optional;
 
 public final class WebSearchToolFactory implements ToolFactory {
-
-    private static final Logger log = LoggerFactory.getLogger(WebSearchToolFactory.class);
 
     /** Environment key for the Tavily API key. */
     public static final String TAVILY_API_KEY = "tavilyApiKey";
@@ -37,13 +33,13 @@ public final class WebSearchToolFactory implements ToolFactory {
         this.json = env.require(JsonMapperFactory.class);
     }
 
+    /** Without a key there is nothing to search with; said only where an agent names the tool. */
     @Override public boolean isAvailable() {
-        if (apiKey == null || apiKey.isBlank()) {
-            log.error("Tool 'web_search' is configured but '{}' is not set — tool will be unavailable",
-                    TAVILY_API_KEY);
-            return false;
-        }
-        return true;
+        return apiKey != null && !apiKey.isBlank();
+    }
+
+    @Override public String unavailableBecause() {
+        return "'" + TAVILY_API_KEY + "' is not set (on a server: mindconnect.tools.tavily-api-key)";
     }
 
     @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {

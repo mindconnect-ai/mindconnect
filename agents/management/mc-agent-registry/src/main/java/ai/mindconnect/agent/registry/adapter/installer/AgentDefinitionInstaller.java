@@ -29,7 +29,7 @@ import java.util.Optional;
  *
  * <p>Like the LLM config, the agent is re-addressed on the way in: a new agent
  * gets a fresh {@link AgentId}, a re-import keeps the local id and version so
- * that sessions, sub-agent rosters and tool bindings still point at the same
+ * that sessions, lists of sub-agents and tool bindings still point at the same
  * agent. Timestamps are this installation's — {@code createdAt} is when the
  * agent arrived here, not when its author wrote it.
  *

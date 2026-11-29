@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
-import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -37,13 +36,14 @@ import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
-import ai.mindconnect.agent.plugin.title.SessionTitlePlugin;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /** The session runtime the way a program would use it: build, open a session, submit a turn. */
 class SessionRuntimeBuilderTest {
@@ -72,7 +72,7 @@ class SessionRuntimeBuilderTest {
                 .modelGateway(model)
                 .agent(ASSISTANT)
                 .tool(weather())
-                .without(SessionTitlePlugin.class)
+                .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
             Session session = runtime.sessionService().open(
                     SessionSpec.of(UserId.of("ada"), ASSISTANT));
@@ -100,7 +100,7 @@ class SessionRuntimeBuilderTest {
                 .modelGateway(model)
                 .agent(ASSISTANT)
                 .toolResolver(resolver)
-                .without(SessionTitlePlugin.class)
+                .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
             TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"));
@@ -131,7 +131,11 @@ class SessionRuntimeBuilderTest {
 
     @Test
     void a_model_from_a_config_needs_its_modules_and_says_which() {
-        assertThatThrownBy(() -> new SessionRuntimeBuilder().model(LlmConfig.openAi("gpt-test", "key")))
+        assertThatThrownBy(() -> new SessionRuntimeBuilder().model(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-test")
+                .apiKey("key")
+                .build()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("model(LlmConfig...)")
                 .hasMessageContaining("ai.mindconnect:mc-llm-model-standard");
@@ -167,7 +171,7 @@ class SessionRuntimeBuilderTest {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .modelGateway(model)
                 .agentResolver(AgentResolver.of(researcher))
-                .without(SessionTitlePlugin.class)
+                .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), lead));
 
@@ -188,7 +192,7 @@ class SessionRuntimeBuilderTest {
                 .modelGateway(model)
                 .toolResolver(ToolResolver.of(weather()))
                 .permissionRule(PermissionRule.ask("get_weather"))
-                .without(SessionTitlePlugin.class)
+                .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
@@ -208,7 +212,7 @@ class SessionRuntimeBuilderTest {
         script.add(TurnMessage.assistant("Paris."));
         script.add(TurnMessage.assistant("Lyon."));
 
-        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).without(SessionTitlePlugin.class).build()) {
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).without(SessionTitleGeneratorPlugin.class).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
             assertThat(runtime.ask(session, "Capital of France?")).isEqualTo("Paris.");
@@ -227,7 +231,7 @@ class SessionRuntimeBuilderTest {
                 .modelGateway(model)
                 .toolResolver(ToolResolver.of(weather()))
                 .permissionRule(PermissionRule.ask("get_weather"))
-                .without(SessionTitlePlugin.class)
+                .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
@@ -264,7 +268,7 @@ class SessionRuntimeBuilderTest {
                 .toolResolver(ToolResolver.of(weather()))
                 .permissionRule(PermissionRule.ask("bash"))
                 .agentResolver(AgentResolver.of(researcher))
-                .without(SessionTitlePlugin.class)
+                .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), lead));
 

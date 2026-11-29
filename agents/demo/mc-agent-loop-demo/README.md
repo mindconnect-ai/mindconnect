@@ -22,7 +22,11 @@ Tool currentTime = Tool.of("current_time", "The current local time in a time zon
                 .format(DateTimeFormatter.RFC_1123_DATE_TIME));
 
 try (AgentLoop loop = new AgentLoopBuilder()
-        .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+        .model(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey(OpenAiKey.find())
+                .build())
         .instructions("You are a helpful assistant. Use the tools for anything you cannot know.")
         .tool(currentTime)
         .build()) {
@@ -42,8 +46,9 @@ In **Berlin**, it’s **7:15 PM on Sat, Nov 28, 2026**.
   through our models (`mc-llm-model-standard`): an agent or sub-agent runs on the config its model
   settings name, one that names none on the first; closing the loop ends their HTTP client.
   `chatGateway(LlmChatGateway)` with `defaultModel(String)` takes a gateway built elsewhere, and
-  `modelGateway(ModelGateway)` the loop's port written by the program; one of the three is given. `LlmConfig.openAi("gpt-5.4-mini")`
-  takes the key from `OPENAI_API_KEY`; the demo hands it the one `OpenAiKey` finds in the environment or `mc.env`.
+  `modelGateway(ModelGateway)` the loop's port written by the program; one of the three is given. `LlmConfig.builder()`
+  takes provider and model and fills in the rest from the provider; nothing is read from the environment,
+  so the demo hands it the key `OpenAiKey` finds in the environment or `mc.env`.
 - Given instructions and no agent, the loop may use every tool, skill and agent it was given; given an
   agent (`agent(...)`), the agent takes its share, as the demos below show.
 - A call whose arguments do not fit the `Schema` fails with what is wrong before the function runs.
@@ -124,7 +129,11 @@ I successfully deleted `a.tmp`, but the deletion of `b.tmp` was denied, so it re
 
 ```java
 AgentLoop loop = new AgentLoopBuilder()
-        .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+        .model(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey(OpenAiKey.find())
+                .build())
         .agent(AgentDefinition.of("cleaner", "Cleans up a directory.",
                 "You work in a directory of your own. Use the tools.")
                 .withTool("list_files", "delete_file"))
@@ -153,7 +162,11 @@ agent loads the one the task needs and follows it:
 
 ```java
 AgentLoop loop = new AgentLoopBuilder()
-        .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+        .model(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey(OpenAiKey.find())
+                .build())
         .agent(AgentDefinition.of("assistant", "Helps a software team.",
                 "You are a helpful assistant for a software team."))
         .skillDirectory(skillDirectory)
@@ -193,7 +206,11 @@ as a loop of its own, on the instructions, the model and the tools of the progra
 
 ```java
 AgentLoop loop = new AgentLoopBuilder()
-        .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+        .model(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey(OpenAiKey.find())
+                .build())
         .agent(AgentDefinition.of("assistant", "Hands tasks on.", "You are a helpful assistant. "
                 + "Hand what an agent knows better to that agent.").withSubAgent("time-keeper"))
         .tool(currentTime())

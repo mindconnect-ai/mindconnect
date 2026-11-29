@@ -11,6 +11,7 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
 /**
@@ -33,7 +34,11 @@ public final class SkillAgentLoopDemo {
     public static void main(String[] args) throws URISyntaxException {
         Path skillDirectory = Path.of(SkillAgentLoopDemo.class.getResource("/skills").toURI());
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(OpenAiKey.find())
+                        .build())
                 .agent(AgentDefinition.of("assistant", "Helps a software team.",
                         "You are a helpful assistant for a software team."))
                 .skillDirectory(skillDirectory)

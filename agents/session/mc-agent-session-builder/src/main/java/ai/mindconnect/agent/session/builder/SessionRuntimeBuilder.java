@@ -37,7 +37,11 @@ import ai.mindconnect.plugin.PluginRegistry;
  *
  * <pre>{@code
  * try (SessionRuntime runtime = new SessionRuntimeBuilder()
- *         .model(LlmConfig.openAi("gpt-5.4-mini"))
+ *         .model(LlmConfig.builder()
+ *                 .provider(StandardLlmModelProvider.OPENAI)
+ *                 .model("gpt-5.4-mini")
+ *                 .apiKey(System.getenv("OPENAI_API_KEY"))
+ *                 .build())
  *         .tool(currentTime)
  *         .build()) {
  *     Session session = runtime.sessionService().open(SessionSpec.of(assistant));
@@ -53,13 +57,15 @@ public final class SessionRuntimeBuilder {
     private final SessionPart part = new SessionPart();
 
     /**
-     * The models the configs describe, through our models on an LLM runtime of its own that the
-     * runtime closes: an agent or sub-agent runs on the config its model settings name, one that
-     * names none on the first config, or on the one {@link #defaultModel} names.
-     * Needs {@code mc-agent-loop-llm}, {@code mc-llm-builder} and {@code mc-llm-model-standard} on the class path.
+     * The models the configs describe, through the LLM gateway and our models, installed as a server
+     * installs them ({@code LlmGatewayPlugin}, {@code ModelGatewayPlugin}) with the configs in the
+     * configuration store the LLM area keeps in memory; the runtime closes the model bundle. An agent or
+     * sub-agent runs on the config its model settings name, one that names none on the first config, or
+     * on the one {@link #defaultModel} names. Needs {@code mc-llm-model-standard} on the class path,
+     * unless a plugin of the program provides an {@code LlmModelBundle}.
      */
     public SessionRuntimeBuilder model(LlmConfig... config) {
-        SessionAdapterFactory.requireLlmModel();
+        SessionAdapterFactory.requireLlmModel(part.registry);
         part.configs.addAll(List.of(config));
         return this;
     }

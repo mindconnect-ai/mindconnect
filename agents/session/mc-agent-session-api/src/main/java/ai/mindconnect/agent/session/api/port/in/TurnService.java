@@ -9,6 +9,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.domain.WaitingMessage;
 
 /**
  * Turns, without a handle: a turn is started, watched, resumed and
@@ -23,10 +24,53 @@ public interface TurnService {
      * agent it runs and how it ended is asked with {@link #find}, what
      * happens in it is followed with {@link #subscribe}.
      *
+     * <p>The turns of a session run one after the other, in the order they
+     * were submitted: a turn submitted while another runs or waits for an
+     * answer is a follow-up, and starts once that one has ended. With no
+     * turn underway it starts at once.
+     *
      * <p>What can be known at once is refused at once: a session or an agent
      * that does not exist is an exception here, not a failed turn later.
      */
     TurnId submit(TurnRequest request);
+
+    /**
+     * Says {@code message} into a turn that has not ended. It is taken up
+     * between two rounds — once the tool calls of the model's current answer
+     * are done, before the model is asked again — together with every other
+     * steering message waiting then. A model call underway is not
+     * interrupted, and a turn that waits for an answer takes it up only
+     * after it is resumed: the message answers nothing.
+     *
+     * @return whether the message was accepted; {@code false} when the turn
+     *         has ended, so the caller can submit it as a follow-up instead
+     * @throws IllegalArgumentException if there is no such turn
+     */
+    boolean steer(TurnId turnId, String message);
+
+    /**
+     * What waits in the session to be taken up, oldest first: the steering
+     * messages no round has taken yet, then the follow-ups that have not
+     * started.
+     */
+    List<WaitingMessage> waitingMessages(SessionId sessionId);
+
+    /**
+     * Takes a waiting message back before it is taken up: a steering
+     * message no round has taken, or a follow-up that has not started.
+     *
+     * @return whether it was withdrawn; {@code false} when it has already
+     *         been taken up or started, or is not known
+     */
+    boolean withdraw(SessionId sessionId, String messageId);
+
+    /**
+     * Takes back everything that waits in the session, as {@link #withdraw}
+     * does each message; what has already started goes on.
+     *
+     * @return how many messages were withdrawn
+     */
+    int withdrawAll(SessionId sessionId);
 
     /**
      * The turn as it stands now — its status while it runs, the

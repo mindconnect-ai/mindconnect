@@ -37,9 +37,14 @@ mvn -f llm/mc-llm-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect
 ```
 
 ```java
-try (LlmRuntime llm = new LlmRuntimeBuilder()
-        .standardModelBundle()                              // a chat model per provider family, closed with the runtime
-        .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"),
+try (LlmGatewayBundle llm = new LlmGatewayBuilder()
+        .standardModelBundle()                              // a chat model per provider family, closed with the gateway bundle
+        .config(LlmConfig.builder()
+                .name("openai-mini")
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey("${OPENAI_API_KEY}")
+                .build(),
                 LlmConfig.alias("agent-default", "openai-mini"))    // callers keep the name, the model may change
         .build()) {                                            // configs in memory, ${VAR} from the environment
     llm.chatGateway().chatStreaming(LlmChatGatewayRequest.of("agent-default",
@@ -114,5 +119,5 @@ does the same through `LlmChatGateway`.
   Kotlin, and only to whoever picks it. (This module carries both ways, so it has both
   sets of dependencies; `OpenAiSdkChatModel` itself imports nothing beyond the model API and the SDK.)
 - Our models bring their HTTP client and mapper: `LlmStandardModelBundle.create()` needs nothing
-  from the caller, and the `LlmRuntime` it is given to through `modelBundle(...)` closes the
+  from the caller, and the `LlmGatewayBundle` it is given to through `modelBundle(...)` closes the
   client, so a program ends without stopping okhttp by hand.

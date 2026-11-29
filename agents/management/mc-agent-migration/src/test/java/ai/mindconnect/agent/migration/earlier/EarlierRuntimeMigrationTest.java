@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.migration.earlier;
 
+import ai.mindconnect.agent.migration.adapter.file.FileEarlierRuntimeData;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

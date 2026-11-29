@@ -19,7 +19,11 @@ Tool currentTime = Tool.of("current_time", "The current local time in a time zon
         arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone"))).toString());
 
 try (AgentLoop loop = new AgentLoopBuilder()
-        .model(LlmConfig.openAi("gpt-5.4-mini"))   // key from OPENAI_API_KEY
+        .model(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey(System.getenv("OPENAI_API_KEY"))
+                .build())
         .instructions("You are a helpful assistant.")
         .tool(currentTime)
         .build()) {
@@ -111,7 +115,7 @@ away and logs you in as a fixed dev user (`mc_user`). With the variables above
 set:
 
 ```bash
-mvn -f agents/platform/app/mc-agent-admin-ui-app/pom.xml spring-boot:run
+mvn -f agents/platform/spring/mc-agent-admin-ui-app/pom.xml spring-boot:run
 ```
 
 Then open **http://localhost:9090**.

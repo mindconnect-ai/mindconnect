@@ -13,7 +13,7 @@ import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.plugin.skill.SkillPlugin;
-import ai.mindconnect.llm.gateway.LlmRuntime;
+import ai.mindconnect.llm.gateway.LlmGatewayBundle;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -56,7 +56,7 @@ public final class SkillRuntimeDemo {
                 ModelSettings.ofModel(OpenAi.CONFIG), List.of(), 10, Map.of());
         SkillResolver skills = SkillResolver.of(COMMIT_MESSAGE, RELEASE_NOTES);
 
-        try (LlmRuntime llm = OpenAi.llmRuntime();
+        try (LlmGatewayBundle llm = OpenAi.llmGatewayBundle();
              LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chatGateway(),
                      SessionToolResolver.of(ToolResolver.of(List.of())), List.of(),
                      List.of(new SkillPlugin(), contributing(skills)))) {

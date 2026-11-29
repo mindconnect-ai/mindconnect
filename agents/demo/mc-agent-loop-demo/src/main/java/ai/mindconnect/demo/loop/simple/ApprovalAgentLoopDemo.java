@@ -22,6 +22,7 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
 /**
@@ -45,7 +46,11 @@ public final class ApprovalAgentLoopDemo {
         System.out.println("workspace: " + workspace);
 
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(OpenAiKey.find())
+                        .build())
                 .agent(AgentDefinition.of("cleaner", "Cleans up a directory.",
                         "You work in a directory of your own. Use the tools.")
                         .withTool("list_files", "delete_file"))

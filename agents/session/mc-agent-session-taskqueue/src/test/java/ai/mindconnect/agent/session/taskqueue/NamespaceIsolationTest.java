@@ -39,7 +39,7 @@ import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin;
-import ai.mindconnect.agent.session.service.SessionPlugin;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -95,7 +95,7 @@ class NamespaceIsolationTest {
             });
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(LEAD, RESEARCHER)));
         }));
-        registry.install(new JacksonPlugin(List.of()));
+        registry.install(new JacksonPlugin());
         registry.install(new SessionPlugin());
         registry.install(new PebblePromptPlugin());
         registry.provide(TaskQueue.class, () -> queue);

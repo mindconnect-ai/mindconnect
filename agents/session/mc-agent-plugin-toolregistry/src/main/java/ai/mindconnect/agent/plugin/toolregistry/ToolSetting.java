@@ -1,0 +1,61 @@
+package ai.mindconnect.agent.plugin.toolregistry;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
+
+/**
+ * What the tools on the classpath read by key, each the installation's setting it always was: the
+ * tools' keys ({@code tavilyApiKey}) are their own, the settings keep the installation's names
+ * ({@code tools.tavily-api-key}). The data directory and the file store are the installation's.
+ */
+final class ToolSetting {
+
+    private static final Map<String, Setting<String>> BY_TOOL_KEY = new LinkedHashMap<>();
+
+    static {
+        text("defaultBaseDir", "tools.base-dir", "the directory a file tool works in without one",
+                System.getProperty("user.home", ""));
+        text("tavilyApiKey", "tools.tavily-api-key", "the Tavily API key web_search searches with", "");
+        text("codeExecRuntime", "code-exec.runtime", "the container runtime code runs in", "auto");
+        text("codeExecNetwork", "code-exec.network", "the network executed code may reach", "none");
+        text("codeExecLanguages", "code-exec.languages", "the languages code may be executed in", "");
+        text("codeExecMemory", "code-exec.memory", "the memory executed code may use", "512m");
+        text("codeExecCpus", "code-exec.cpus", "the CPUs executed code may use", "1");
+        text("codeExecTimeoutSeconds", "code-exec.timeout-seconds", "how long one execution may run", "60");
+        text("codeExecIdleSeconds", "code-exec.idle-seconds", "how long an idle sandbox is kept", "600");
+        // Blank: memory — or, under Postgres persistence, pgvector when the database has it.
+        text("vectorStoreBackend", "vector-store.backend", "the vector store backend; blank chooses", "");
+        text("vectorStoreUrl", "vector-store.url", "where the vector store is", "");
+        text("vectorStoreUser", "vector-store.user", "who the vector store is opened as", "");
+        text("vectorStorePassword", "vector-store.password", "the vector store's password", "");
+        text("vectorStoreEmbeddingConfig", "vector-store.embedding-config",
+                "the LLM configuration that embeds for the vector stores", "embeddings");
+    }
+
+    private ToolSetting() {
+    }
+
+    private static void text(String toolKey, String key, String description, String defaultValue) {
+        BY_TOOL_KEY.put(toolKey, Setting.text(key, description).defaultsTo(defaultValue));
+    }
+
+    /** Every setting a tool reads, for the registry to know and check. */
+    static List<Setting<?>> all() {
+        return List.copyOf(BY_TOOL_KEY.values());
+    }
+
+    /** The text set for a tool's key, the setting's default where nothing is; empty for a key no tool reads. */
+    static Optional<String> of(PluginRegistry registry, String toolKey) {
+        return switch (toolKey) {
+            case "dataBaseDir" -> Optional.of(registry.setting(InstallationSetting.DATA_DIRECTORY).toString());
+            case "fileStoreBackend" -> Optional.of(InstallationSetting.fileStoreBackend(registry));
+            default -> Optional.ofNullable(BY_TOOL_KEY.get(toolKey)).map(registry::setting);
+        };
+    }
+}

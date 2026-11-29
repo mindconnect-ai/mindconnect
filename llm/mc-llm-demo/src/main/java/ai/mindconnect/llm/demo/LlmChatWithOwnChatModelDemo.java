@@ -5,6 +5,7 @@ import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.demo.adapter.openaisdk.OpenAiSdkChatModel;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.model.api.domain.LlmMessage;
@@ -33,7 +34,12 @@ public final class LlmChatWithOwnChatModelDemo {
         // The configs of one namespace. The key stays a placeholder in the store and
         // resolves on every call, here from mc.env.
         LlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("demo"));
-        configs.save(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"));
+        configs.save(LlmConfig.builder()
+                .name("openai-mini")
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey("${OPENAI_API_KEY}")
+                .build());
         configs.save(LlmConfig.alias("agent-default", "openai-mini"));
 
         LlmChatGateway chat = new DefaultLlmChatGateway(configs,

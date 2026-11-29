@@ -33,7 +33,11 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
  *
  * <pre>{@code
  * try (AgentLoop loop = new AgentLoopBuilder()
- *         .model(LlmConfig.openAi("gpt-5.4-mini"))
+ *         .model(LlmConfig.builder()
+ *                 .provider(StandardLlmModelProvider.OPENAI)
+ *                 .model("gpt-5.4-mini")
+ *                 .apiKey(System.getenv("OPENAI_API_KEY"))
+ *                 .build())
  *         .instructions("You are a helpful assistant.")
  *         .tool(currentTime)
  *         .build()) {

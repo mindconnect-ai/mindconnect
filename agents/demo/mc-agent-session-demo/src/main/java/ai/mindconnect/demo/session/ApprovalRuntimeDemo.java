@@ -18,7 +18,7 @@ import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
-import ai.mindconnect.llm.gateway.LlmRuntime;
+import ai.mindconnect.llm.gateway.LlmGatewayBundle;
 
 /**
  * Tools that wait for a person: the agent may write files freely, but every bash
@@ -49,7 +49,7 @@ public final class ApprovalRuntimeDemo {
         PermissionPlugin permissions = new PermissionPlugin();
         BufferedReader console = new BufferedReader(new InputStreamReader(System.in));
 
-        try (LlmRuntime llm = OpenAi.llmRuntime();
+        try (LlmGatewayBundle llm = OpenAi.llmGatewayBundle();
              SessionToolRegistryResolver tools = SessionToolRegistryResolver.load(workspace, Map.of(),
                      List.of("file_write", "bash")::contains);
              LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chatGateway(), tools, List.of(), List.of(permissions))) {

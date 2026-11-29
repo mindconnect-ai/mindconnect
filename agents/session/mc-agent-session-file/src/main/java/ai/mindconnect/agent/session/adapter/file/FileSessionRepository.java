@@ -9,6 +9,7 @@ import java.util.function.UnaryOperator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSteering;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -29,13 +30,19 @@ public final class FileSessionRepository implements SessionRepository {
 
     private static final String SESSIONS = "sessions";
     private static final String FILE_NAME = "runtime-session.json";
+    private static final String STEERING_FILE_NAME = "steering.json";
 
     private final Documents<SessionId, Session> sessions;
+    /** Beside the session's file, so a turn that takes its steering messages locks this file and not the session's. */
+    private final Documents<SessionId, SessionSteering> steering;
 
     public FileSessionRepository(Path base, ObjectMapper json, ScopeSupplier scope) {
         this.sessions = Documents.of(Session.class)
                 .path((SessionId id) -> SESSIONS + "/" + id.value() + "/" + FILE_NAME)
                 // The partition of the namespace the current call works in.
+                .build(() -> FileRepo.open(base, scope.namespace().value()), json);
+        this.steering = Documents.of(SessionSteering.class)
+                .path((SessionId id) -> SESSIONS + "/" + id.value() + "/" + STEERING_FILE_NAME)
                 .build(() -> FileRepo.open(base, scope.namespace().value()), json);
     }
 
@@ -84,6 +91,18 @@ public final class FileSessionRepository implements SessionRepository {
     /** The session's file only: what else lies in its folder belongs to whoever put it there. */
     @Override
     public boolean delete(SessionId id) {
+        // What waited for the session goes with it.
+        steering.delete(id);
         return sessions.delete(id);
+    }
+
+    @Override
+    public SessionSteering findSteering(SessionId id) {
+        return steering.find(id).orElseGet(() -> SessionSteering.none(id));
+    }
+
+    @Override
+    public SessionSteering updateSteering(SessionId id, UnaryOperator<SessionSteering> change) {
+        return steering.compute(id, kept -> change.apply(kept.orElseGet(() -> SessionSteering.none(id))));
     }
 }

@@ -1,12 +1,9 @@
 package ai.mindconnect.agent.session.service;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import ai.mindconnect.agent.loop.domain.TurnHistory;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
@@ -51,17 +48,6 @@ public final class DefaultSessionService implements SessionService {
     }
 
     @Override
-    public Session fork(SessionId sessionId) {
-        Session source = existing(sessionId);
-        return copyOf(source, source.parentId());
-    }
-
-    @Override
-    public Session forkAsChild(SessionId sessionId) {
-        return copyOf(existing(sessionId), sessionId);
-    }
-
-    @Override
     public Subscription stream(SessionId sessionId, boolean includingChildSession, SessionEventListener listener) {
         return events.stream(sessionId, includingChildSession, listener);
     }
@@ -69,31 +55,6 @@ public final class DefaultSessionService implements SessionService {
     private Session existing(SessionId sessionId) {
         return sessions.find(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId));
-    }
-
-    /**
-     * The session first, then its messages in one append: a copy that was
-     * cut off is a session with nothing in it, never one with half a
-     * conversation. The messages keep the turn they were written in — they
-     * are the same messages, in another session.
-     */
-    private Session copyOf(Session source, SessionId parentId) {
-        Session copy = new Session(newId(), source.userId(), parentId, source.agent(),
-                source.metadata(), Instant.now());
-        sessions.create(copy);
-        List<TurnMessage> said = wholeTurns(sessions.messages(source.id()));
-        if (!said.isEmpty()) {
-            sessions.append(copy.id(), said);
-        }
-        return copy;
-    }
-
-    /** The messages without a last turn that has a tool call open: no model accepts a history that ends there. */
-    private static List<TurnMessage> wholeTurns(List<TurnMessage> messages) {
-        List<TurnMessage> lastTurn = TurnHistory.currentTurn(messages);
-        return TurnHistory.allToolCallDone(lastTurn)
-                ? messages
-                : messages.subList(0, messages.size() - lastTurn.size());
     }
 
     private static SessionId newId() {

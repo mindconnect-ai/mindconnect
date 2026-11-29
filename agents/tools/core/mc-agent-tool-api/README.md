@@ -13,7 +13,7 @@ domain    AgentTool · AgentToolId · ToolCallScope · ToolSettings · ToolVaria
           ConnectionSpec · ConnectionParam · ConnectionTest · ToolConnection
           BoundConnections · Acquisition · FileRoots · WorkspaceEntry
 port.out  ToolFactory · MultiToolProvider · ConnectedTool · ToolRegistry
-          ToolRepository · ToolAdvisor · ToolEnvironment · UserToolRoster
+          ToolRepository · ToolAdvisor · ToolEnvironment · UserToolSource
           Connections · ConnectionTester · TimeZones
           WorkspaceFiles · WorkspaceProvider · WorkspaceWalker · CommandRunner
           DocumentTextReader

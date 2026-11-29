@@ -6,14 +6,11 @@ import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
-/** The LLM configurations and prices in the Postgres database the registry's {@link Sql} works on. */
+/**
+ * The LLM configurations and prices in the Postgres database the registry's {@link Sql} works on, a
+ * namespace column per table, from the registry's {@link LlmScopeSupplier}.
+ */
 public final class PgLlmStorePlugin implements Plugin {
-
-    private final LlmScopeSupplier scope;
-
-    public PgLlmStorePlugin(LlmScopeSupplier scope) {
-        this.scope = scope;
-    }
 
     @Override
     public String name() {
@@ -22,6 +19,7 @@ public final class PgLlmStorePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(LlmRepositoryFactory.class, () -> new PgLlmRepositoryFactory(registry.get(Sql.class), scope));
+        registry.provide(LlmRepositoryFactory.class,
+                () -> new PgLlmRepositoryFactory(registry.get(Sql.class), registry.get(LlmScopeSupplier.class)));
     }
 }

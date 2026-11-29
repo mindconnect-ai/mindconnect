@@ -1,0 +1,179 @@
+package ai.mindconnect.agent.management;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
+import ai.mindconnect.agent.management.api.domain.ManagedAgent;
+import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.api.domain.SessionAgent;
+import ai.mindconnect.agent.management.api.domain.SessionDirectories;
+import ai.mindconnect.agent.management.api.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.api.port.out.AgentRepository;
+import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.plugin.memory.ConversationSummary;
+import ai.mindconnect.agent.plugin.memory.SessionSummaryStore;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.domain.WaitingMessage;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+
+/** A fork starts where its source stands, as the same kind of managed session, and goes its own way. */
+class SessionForkTest {
+
+    private static final UserId ADA = UserId.of("ada");
+    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
+            ModelSettings.NONE, List.of(), 5, Map.of());
+    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+
+    private final SessionRepository sessions = new InMemorySessionRepository(SCOPE);
+    private final DefaultSessionStore store = new DefaultSessionStore(sessions,
+            new InMemorySessionMessageRepository(SCOPE, Clock.systemUTC()));
+    private final AgentRepository agents = new InMemoryAgentRepository(SCOPE);
+    /** The turn under way, per session, as the turn service would tell. */
+    private final Map<SessionId, Turn> running = new HashMap<>();
+    private final SessionLifecycle lifecycle = new SessionLifecycle(sessions,
+            session -> Optional.ofNullable(running.get(session)));
+    private final SessionManagement management = new RepositorySessionManagement(sessions, store, agents,
+            SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
+    private final List<SessionLifecycleEvent> told = new ArrayList<>();
+
+    private ManagedSession chat() {
+        lifecycle.subscribe(ADA, told::add);
+        ManagedSession source = management.open(ADA, null, new SessionAgent.Own(HELPER, null), null,
+                new SessionDirectories("/work/project", List.of("/work/docs")));
+        management.rename(source.id(), "Vendor review");
+        return source;
+    }
+
+    private void turn(SessionId session, String turn, String asked, String answered) {
+        store.append(session, List.of(TurnMessage.user(asked).inTurn(turn), TurnMessage.assistant(answered).inTurn(turn)));
+    }
+
+    private List<String> texts(SessionId session) {
+        return store.messages(session).stream().map(TurnMessage::text).toList();
+    }
+
+    @Test
+    void a_fork_starts_with_every_whole_turn_and_is_the_same_kind_of_session() {
+        ManagedSession source = chat();
+        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        turn(source.id(), "t2", "Which is cheapest?", "B.");
+        told.clear();
+
+        ManagedSession fork = management.fork(source.id());
+
+        assertThat(texts(fork.id())).containsExactly("List the vendors.", "A, B, C.", "Which is cheapest?", "B.");
+        assertThat(fork.userId()).isEqualTo(ADA);
+        assertThat(fork.parentId()).isNull();
+        assertThat(fork.directories()).isEqualTo(new SessionDirectories("/work/project", List.of("/work/docs")));
+        assertThat(fork.title()).isEqualTo("Vendor review (fork)");
+        assertThat(told).singleElement().isInstanceOf(SessionLifecycleEvent.Opened.class);
+    }
+
+    @Test
+    void a_turn_still_under_way_is_not_taken_along() {
+        ManagedSession source = chat();
+        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        store.append(source.id(), List.of(TurnMessage.user("Check B's terms.").inTurn("t2"),
+                TurnMessage.toolCalls(List.of(new ToolCall("c1", "web_search", Map.of()))).inTurn("t2")));
+        running.put(source.id(), new Turn(TurnId.of("t2"), null, source.id(), HELPER, TurnStatus.RUNNING,
+                List.of(), null, null));
+
+        ManagedSession fork = management.fork(source.id());
+
+        assertThat(texts(fork.id())).containsExactly("List the vendors.", "A, B, C.");
+    }
+
+    @Test
+    void fork_and_source_go_their_own_ways() {
+        ManagedSession source = chat();
+        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        ManagedSession fork = management.fork(source.id());
+
+        turn(source.id(), "t2", "Drop A.", "B, C.");
+        turn(fork.id(), "t3", "Drop C.", "A, B.");
+
+        assertThat(texts(source.id())).containsExactly("List the vendors.", "A, B, C.", "Drop A.", "B, C.");
+        assertThat(texts(fork.id())).containsExactly("List the vendors.", "A, B, C.", "Drop C.", "A, B.");
+    }
+
+    @Test
+    void a_fork_as_child_has_its_source_as_parent_and_is_among_its_children() {
+        ManagedSession source = chat();
+        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        told.clear();
+
+        ManagedSession child = management.forkAsChild(source.id());
+
+        assertThat(child.parentId()).isEqualTo(source.id());
+        assertThat(management.children(source.id())).extracting(ManagedSession::id).containsExactly(child.id());
+        assertThat(texts(child.id())).containsExactly("List the vendors.", "A, B, C.");
+        // Under another session, as for open: no list of the user's grows by it.
+        assertThat(told).isEmpty();
+    }
+
+    @Test
+    void a_fork_of_a_session_on_a_stored_agent_stays_on_that_agent() {
+        ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, null, null, null,
+                ManagedAgent.Status.ACTIVE, null, null, 0));
+        ManagedSession source = management.open(ADA, null, new SessionAgent.Ref(stored.id()), null,
+                SessionDirectories.NONE);
+
+        ManagedSession fork = management.fork(source.id());
+
+        assertThat(fork.agent()).isEqualTo(new SessionAgent.Ref(stored.id()));
+        assertThat(fork.agentId()).contains(stored.id());
+    }
+
+    @Test
+    void the_summary_goes_along_only_where_the_fork_has_what_it_sums_up() {
+        ManagedSession source = chat();
+        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        String through = store.messages(source.id()).get(1).id();
+        SessionSummaryStore summaries = new SessionSummaryStore(() -> store);
+        summaries.save(source.id(), new ConversationSummary("Vendors listed.", through));
+
+        assertThat(summaries.find(management.fork(source.id()).id())).contains(new ConversationSummary("Vendors listed.", through));
+
+        summaries.save(source.id(), new ConversationSummary("More.", "a-message-nobody-has"));
+        assertThat(summaries.find(management.fork(source.id()).id())).isEmpty();
+    }
+
+    @Test
+    void what_waits_for_the_source_stays_with_it() {
+        ManagedSession source = chat();
+        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        store.updateSteering(source.id(), steering -> steering.with(new WaitingMessage(
+                "m1", WaitingMessage.Kind.STEERING, TurnId.of("t1"), "Skip C.",
+                Instant.now())));
+
+        ManagedSession fork = management.fork(source.id());
+
+        assertThat(store.steering(fork.id()).waiting()).isEmpty();
+        assertThat(store.steering(source.id()).waiting()).hasSize(1);
+    }
+}

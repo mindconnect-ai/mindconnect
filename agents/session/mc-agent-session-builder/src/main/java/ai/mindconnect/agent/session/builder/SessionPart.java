@@ -9,8 +9,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import ai.mindconnect.agent.loop.adapter.llm.LlmModel;
-import ai.mindconnect.agent.loop.builder.LoopAdapterFactory;
 import ai.mindconnect.agent.loop.builder.ModelChoice;
 import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -66,16 +64,13 @@ final class SessionPart {
     }
 
     /**
-     * The model as the plugins that provide it, made the way it was given; one made from configs is
-     * closed with the runtime. None where none was given and a plugin is to provide it.
+     * The model as the plugins that provide it, made the way it was given; the model bundle behind
+     * configs is closed with the runtime. None where none was given and a plugin is to provide it.
      */
     List<Plugin> modelPlugin() {
-        ModelChoice choice = modelChoice();
         if (modelGateway != null) return SessionAdapterFactory.modelGateway(modelGateway);
         if (chatGateway != null) return SessionAdapterFactory.llmChat(chatGateway);
         if (configs.isEmpty()) return List.of();
-        LlmModel model = LoopAdapterFactory.llmModel(configs, choice.defaultConfig());
-        owned.add(model);
-        return SessionAdapterFactory.modelGateway(model);
+        return SessionAdapterFactory.llmGateway(configs);
     }
 }

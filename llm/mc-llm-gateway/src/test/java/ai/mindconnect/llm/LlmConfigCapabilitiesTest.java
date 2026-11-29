@@ -72,7 +72,12 @@ class LlmConfigCapabilitiesTest {
 
     @Test
     void factoriesAndAliasesDeclareNothing() {
-        LlmConfig claude = LlmConfig.claude("c", "claude-sonnet-4-6", "k");
+        LlmConfig claude = LlmConfig.builder()
+                .name("c")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-4-6")
+                .apiKey("k")
+                .build();
         assertThat(claude.declaresCapabilities()).isFalse();
         assertThat(claude.supports(LlmCapability.DOCUMENTS)).isTrue();
 

@@ -24,6 +24,7 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
 /**
@@ -41,7 +42,11 @@ public final class ImageQuestionDemo {
     public static void main(String[] args) throws IOException {
         ContentPart.Image image = args.length > 0 ? fromFile(Path.of(args[0])) : drawn();
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(OpenAiKey.find())
+                        .build())
                 .instructions("Answer briefly.")
                 .build()) {
             ask(loop, image);

@@ -16,8 +16,8 @@ public final class AgentMetadata {
     /**
      * The key in an agent's metadata saying whether other agents may call
      * it. {@code false} is for agents the host calls on its own, like a title
-     * generator: no roster offers them and a call to them is refused. Absent
-     * means yes.
+     * generator: no agent is offered them as a sub-agent and a call to them is
+     * refused. Absent means yes.
      */
     public static final String CALLABLE = "callableByAgents";
 

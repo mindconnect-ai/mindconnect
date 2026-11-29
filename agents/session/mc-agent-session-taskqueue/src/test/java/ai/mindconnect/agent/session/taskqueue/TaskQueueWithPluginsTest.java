@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.session.taskqueue;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import ai.mindconnect.agent.plugin.trace.TraceSink;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
 import java.util.ArrayList;
@@ -11,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -40,6 +40,7 @@ import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.api.domain.Turn;
@@ -65,13 +66,11 @@ import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.plugin.skill.SkillPlugin;
 import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.plugin.title.SessionTitlePlugin;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin;
-import ai.mindconnect.agent.plugin.trace.TracePlugin;
-import ai.mindconnect.agent.plugin.trace.TraceRecord;
 import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin;
 import ai.mindconnect.agent.session.service.SessionEventHub;
-import ai.mindconnect.agent.session.service.SessionPlugin;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -122,7 +121,8 @@ class TaskQueueWithPluginsTest {
             10, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
 
     private final ScriptedGateway model = new ScriptedGateway();
-    private final List<TraceRecord> traces = new CopyOnWriteArrayList<>();
+    /** What a hook around the model and tool calls saw of each: which kind, and whether it went through. */
+    private final List<String> calls = new CopyOnWriteArrayList<>();
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private SessionService sessions;
@@ -142,7 +142,7 @@ class TaskQueueWithPluginsTest {
                 into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
             }
         });
-        registry.install(new JacksonPlugin(List.of()));
+        registry.install(new JacksonPlugin());
         registry.install(new SessionPlugin());
         registry.install(new PebblePromptPlugin());
         registry.install(new Plugin() {
@@ -167,12 +167,13 @@ class TaskQueueWithPluginsTest {
         registry.install(new ToolSearchPlugin());
         registry.install(new SubAgentPlugin());
         registry.install(new PermissionPlugin());
-        registry.provide(TraceSink.class, () -> traces::add);
-        registry.install(new TracePlugin());
+        registry.around(SessionHook.MODEL_CALL, (call, next) -> watched("model_call", () -> next.apply(call)));
+        registry.around(SessionHook.TOOL_CALL, (invocation, next) -> watched("tool_call " + invocation.call().toolName(),
+                () -> next.apply(invocation)));
         registry.install(new InputGuardPlugin());
         registry.install(new OutputGuardPlugin());
         registry.install(new ResponseReviewPlugin());
-        registry.install(new SessionTitlePlugin());
+        registry.install(new SessionTitleGeneratorPlugin());
         registry.contribute(PermissionRuleSource.class, any -> List.of(
                 new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
@@ -199,7 +200,7 @@ class TaskQueueWithPluginsTest {
         assertThat(asked.instructions()).startsWith("You lead.").contains("citations: How to cite sources.");
         assertThat(asked.tool()).extracting(ToolDefinition::name).containsExactlyInAnyOrder(
                 "bash", "ask_user", "skill", "tool_search", "run_agent", "run_agents", "list_agents");
-        assertThat(traces).extracting(TraceRecord::kind).containsExactly(TraceRecord.MODEL_CALL);
+        assertThat(calls).containsExactly("model_call ok");
     }
 
     @Test
@@ -645,5 +646,17 @@ class TaskQueueWithPluginsTest {
                 return ToolOutput.ok("ran " + name);
             }
         };
+    }
+
+    /** Runs the call and notes it, failed or not: the hook sees every model and tool call as it happens. */
+    private <R> R watched(String what, Supplier<R> call) {
+        try {
+            R result = call.get();
+            calls.add(what + " ok");
+            return result;
+        } catch (RuntimeException e) {
+            calls.add(what + " failed");
+            throw e;
+        }
     }
 }

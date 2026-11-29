@@ -48,8 +48,10 @@ final class SessionRuntimeFactory {
         part.settingValues.forEach((setting, value) -> set(registry, setting, value));
         SessionPluginList.of(part, model, queue).forEach(registry::install);
 
-        if (part.defaultModel != null) {
-            String defaultModel = part.defaultModel;
+        // The config an agent that names none runs on — defaultModel's, else the first of model(LlmConfig...) —
+        // named in its settings, so whoever reads them (the trace, the cost) sees the model it ran on.
+        String defaultModel = part.modelChoice().defaultConfig();
+        if (defaultModel != null) {
             // The weakest layer: an agent's own settings and the session's lie over it.
             registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.ofModel(defaultModel)));
         }

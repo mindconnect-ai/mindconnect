@@ -41,7 +41,7 @@ import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 import ai.mindconnect.agent.session.api.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
-import ai.mindconnect.agent.session.service.SessionPlugin;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -100,7 +100,7 @@ class TurnStopEventTest {
             into.provide(PromptRenderer.class, () -> (template, variables) -> template);
             into.provide(ModelGateway.class, () -> model);
         }));
-        registry.install(new JacksonPlugin(List.of()));
+        registry.install(new JacksonPlugin());
         registry.install(new SessionPlugin());
         registry.provide(TaskQueue.class, () -> queue);
         registry.install(new TaskQueuePlugin());

@@ -188,7 +188,7 @@ embed, `core/` the installation around the runtime (plain Java; Postgres adapter
 | `ui/mc-agent-chat-ui-rest` | The chat screens |
 | `ui/mc-agent-registry-admin-ui-rest` | The `/registry` screen |
 | `ui/mc-mcp-gateway-admin-ui-rest` | The `/mcp-gateway` screen |
-| `platform/mc-agent-security` | Login and API-token security shared by both apps |
+| `platform/spring/mc-agent-security` | Login and API-token security shared by both apps |
 
 `platform/` is delivery only: the protocol, REST, the screens, security, the CLI,
 the starters and the apps. What the product is lives one level down, in `management/`.
@@ -273,10 +273,10 @@ yet.
 mvn -f agents/pom.xml clean install -DskipTests
 
 # Start the agent server
-mvn -f agents/platform/app/mc-agent-api-app/pom.xml spring-boot:run
+mvn -f agents/platform/spring/mc-agent-api-app/pom.xml spring-boot:run
 
 # Start the CLI (connects to a running agent server)
-mvn -f agents/platform/cli/mc-agent-cli/pom.xml spring-boot:run
+mvn -f agents/platform/spring/mc-agent-cli/pom.xml spring-boot:run
 ```
 
 More diagrams live in [`doc/`](doc/).

@@ -16,7 +16,7 @@ import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.port.out.UserToolRoster;
+import ai.mindconnect.agent.tool.port.out.UserToolSource;
 
 /**
  * A session's tools from the tool registry of an installation, the managed
@@ -42,9 +42,9 @@ final class ManagedToolResolver implements SessionToolResolver {
     static final String ADDITIONAL_DIRECTORIES = "additionalDirs";
 
     private final Supplier<ToolRegistry> registered;
-    private final Supplier<UserToolRoster> userTools;
+    private final Supplier<UserToolSource> userTools;
 
-    ManagedToolResolver(Supplier<ToolRegistry> registered, Supplier<UserToolRoster> userTools) {
+    ManagedToolResolver(Supplier<ToolRegistry> registered, Supplier<UserToolSource> userTools) {
         this.registered = registered;
         this.userTools = userTools;
     }

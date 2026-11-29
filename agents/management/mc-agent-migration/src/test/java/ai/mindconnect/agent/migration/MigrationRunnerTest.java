@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.migration;
 
+import ai.mindconnect.agent.migration.adapter.memory.InMemoryMigrationLog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

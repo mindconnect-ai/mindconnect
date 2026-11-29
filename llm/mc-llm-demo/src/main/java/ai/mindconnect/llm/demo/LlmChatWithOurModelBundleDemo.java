@@ -1,16 +1,17 @@
 package ai.mindconnect.llm.demo;
 
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
-import ai.mindconnect.llm.gateway.LlmRuntime;
+import ai.mindconnect.llm.gateway.LlmGatewayBundle;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.model.api.domain.LlmMessage;
 import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
 
 import java.util.List;
-import ai.mindconnect.llm.builder.LlmRuntimeBuilder;
+import ai.mindconnect.llm.builder.LlmGatewayBuilder;
 
 /**
- * A chat through the gateway's {@code LlmChatGateway}, assembled by {@link LlmRuntime}'s builder
+ * A chat through the gateway's {@code LlmChatGateway}, assembled by {@link LlmGatewayBundle}'s builder
  * with our models behind it: the configs live in memory, and the caller names a
  * config, nothing else. Which
  * provider, model and key that means is the store's business; here an alias
@@ -26,15 +27,20 @@ public final class LlmChatWithOurModelBundleDemo {
     }
 
     public static void main(String[] args) {
-        // Our models, a chat model per provider family, with an HTTP client of their own that the runtime
+        // Our models, a chat model per provider family, with an HTTP client of their own that the gateway bundle
         // closes; the configs live in memory. The key stays a placeholder in the store and resolves
         // on every call, here from mc.env.
         LlmChatGatewayRequest request = LlmChatGatewayRequest.of("agent-default", List.of(
                 LlmMessage.system("Answer in one short paragraph."),
                 LlmMessage.user(DemoConsole.question(args))));
-        try (LlmRuntime llm = new LlmRuntimeBuilder()
+        try (LlmGatewayBundle llm = new LlmGatewayBuilder()
                 .standardModelBundle()
-                .config(LlmConfig.openAi("openai-mini", "gpt-5.4-mini", "${OPENAI_API_KEY}"),
+                .config(LlmConfig.builder()
+                        .name("openai-mini")
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey("${OPENAI_API_KEY}")
+                        .build(),
                         LlmConfig.alias("agent-default", "openai-mini"))
                 .secretResolver(config -> LlmConfigResolver.resolved(config, DemoConsole.environment()))
                 .build()) {

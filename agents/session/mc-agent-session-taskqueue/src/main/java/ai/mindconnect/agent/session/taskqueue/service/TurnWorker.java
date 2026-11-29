@@ -106,9 +106,10 @@ final class TurnWorker implements TaskWorker {
         taskContext.onCancel(() -> loop.cancel(turnId.value()));
         SessionEventTranslator sessionEvents =
                 new SessionEventTranslator(events, session, turn, turns.withTurnsAbove(taskContext.task()));
+        StoredSteeringInbox steering = new StoredSteeringInbox(sessions, turn);
         TurnContext context = new TurnContext(turnId.value(), turn.sessionId().value(),
                 new StoredTurnJournal(sessions, turn.sessionId(), taskContext::cancelRequested),
-                sessionEvents::report, List::of, List.of(new AnswerHookAdvisor(hooks, agentContext)));
+                sessionEvents::report, steering, List.of(new AnswerHookAdvisor(hooks, agentContext)));
 
         // Whether the turn has begun is what the session says, not how often
         // its task was woken: a turn that waited in line was woken and has
@@ -121,9 +122,22 @@ final class TurnWorker implements TaskWorker {
             } else {
                 outcome = loop.resume(context);
             }
+            // A steering message that came after the loop's last look is not left behind with
+            // the turn's end: the turn goes on with it.
+            while (outcome.status() == TurnOutcome.Status.COMPLETED && !steering.closeUnlessWaiting()) {
+                outcome = loop.resume(context);
+            }
+            if (!outcome.waits() && outcome.status() != TurnOutcome.Status.COMPLETED) {
+                steering.discard();
+            }
         } catch (RuntimeException e) {
             // A turn that dies under the loop ends too; that it broke off is
             // told once the task has failed (TurnStopReporter).
+            try {
+                steering.discard();
+            } catch (RuntimeException notDiscarded) {
+                e.addSuppressed(notDiscarded);      // why the turn broke off matters more
+            }
             TurnStatus status = taskContext.cancelRequested() ? TurnStatus.CANCELLED : TurnStatus.FAILED;
             ended(agentContext, turn, status, null, e.getMessage());
             throw e;

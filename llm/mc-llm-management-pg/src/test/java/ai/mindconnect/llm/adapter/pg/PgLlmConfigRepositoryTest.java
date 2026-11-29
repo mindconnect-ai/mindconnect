@@ -44,7 +44,12 @@ class PgLlmConfigRepositoryTest {
     @Test
     void aRepositoryBoundToAnotherNamespaceSeesNothing() {
         PgLlmConfigRepository other = new PgLlmConfigRepository(sql, LlmScopeSupplier.fixed("other")).initSchema();
-        LlmConfig config = LlmConfig.claude("claude", "claude-sonnet-5", "key");
+        LlmConfig config = LlmConfig.builder()
+                .name("claude")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-5")
+                .apiKey("key")
+                .build();
         repo.save(config);
 
         assertThat(other.findById(config.id())).isEmpty();
@@ -72,7 +77,12 @@ class PgLlmConfigRepositoryTest {
 
     @Test
     void savingAgainReplacesTheConfigAndItsName() {
-        LlmConfig first = LlmConfig.lmStudio("local", "qwen", "http://localhost:1234");
+        LlmConfig first = LlmConfig.builder()
+                .name("local")
+                .provider(StandardLlmModelProvider.LM_STUDIO)
+                .model("qwen")
+                .baseUrl("http://localhost:1234")
+                .build();
         repo.save(first);
         LlmConfig renamed = new LlmConfig(first.id(), "local-qwen", first.provider(), "qwen-2",
                 first.baseUrl(), first.apiKey(), 0.1, 1024, Map.of(), null, false, null, null, null, null, null);
@@ -85,8 +95,18 @@ class PgLlmConfigRepositoryTest {
 
     @Test
     void findAllIsSortedByNameAndDeleteRemovesOne() {
-        LlmConfig b = LlmConfig.ollama("b-ollama", "llama3", "http://localhost:11434");
-        LlmConfig a = LlmConfig.claude("a-claude", "claude-sonnet-5", "key");
+        LlmConfig b = LlmConfig.builder()
+                .name("b-ollama")
+                .provider(StandardLlmModelProvider.OLLAMA)
+                .model("llama3")
+                .baseUrl("http://localhost:11434")
+                .build();
+        LlmConfig a = LlmConfig.builder()
+                .name("a-claude")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-5")
+                .apiKey("key")
+                .build();
         repo.save(b);
         repo.save(a);
 
@@ -99,7 +119,12 @@ class PgLlmConfigRepositoryTest {
 
     @Test
     void anAliasResolvesThroughThePortsDefaultMethod() {
-        LlmConfig target = LlmConfig.claude("claude", "claude-sonnet-5", "key");
+        LlmConfig target = LlmConfig.builder()
+                .name("claude")
+                .provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-5")
+                .apiKey("key")
+                .build();
         repo.save(target);
         repo.save(LlmConfig.alias("agent-default", "claude"));
 

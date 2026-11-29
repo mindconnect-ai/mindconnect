@@ -9,6 +9,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
@@ -36,7 +37,11 @@ public final class SdkDemo {
                 "You are a helpful assistant. Use the tools for anything you cannot know.").withTool("current_time");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAi.key()))
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(OpenAi.key())
+                        .build())
                 .tool(currentTime)
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(assistant));

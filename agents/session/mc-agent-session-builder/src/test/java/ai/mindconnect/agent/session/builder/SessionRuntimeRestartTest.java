@@ -1,0 +1,103 @@
+package ai.mindconnect.agent.session.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
+import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.taskqueue.SharedStateStore;
+import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.local.LocalTaskQueue;
+import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
+import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
+
+/**
+ * A session continued by a runtime started anew: sessions on files, and the turns' tasks in a
+ * store both runtimes share, as a queue on a database would keep them.
+ */
+@Timeout(30)
+class SessionRuntimeRestartTest {
+
+    private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
+            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+
+    @TempDir
+    Path directory;
+
+    private final ScriptedModel model = new ScriptedModel();
+    private final InMemoryTaskStore tasks = new InMemoryTaskStore();
+    private final SharedStateStore sharedState = new InMemorySharedStateStore();
+
+    private SessionRuntime runtime(TaskQueue queue) {
+        return new SessionRuntimeBuilder().modelGateway(model)
+                .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
+                .permissionRule(PermissionRule.ask("bash"))
+                .plugin(new FileSessionRepositoryPlugin())
+                .setting(InstallationSetting.DATA_DIRECTORY, directory)
+                .plugin(new Plugin() {
+                    @Override
+                    public String name() {
+                        return "durable-queue";
+                    }
+
+                    @Override
+                    public void install(PluginRegistry registry) {
+                        registry.provide(TaskQueue.class, () -> queue);
+                        registry.provide(SharedStateStore.class, () -> sharedState);
+                    }
+                })
+                .without(SessionTitleGeneratorPlugin.class).build();
+    }
+
+    @Test
+    void a_session_and_a_steering_message_outlive_the_runtime_and_the_next_one_goes_on_with_them() throws Exception {
+        Session session;
+        Turn waiting;
+        try (LocalTaskQueue queue = new LocalTaskQueue(tasks); SessionRuntime before = runtime(queue)) {
+            session = before.openSession(ASSISTANT);
+            model.answer(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+            waiting = before.start(session, "Deploy it.");
+            assertThat(waiting.waitsForAnswer()).isTrue();
+            assertThat(before.steer(waiting, "Use the staging server.")).isTrue();
+        }
+
+        try (LocalTaskQueue queue = new LocalTaskQueue(tasks); SessionRuntime after = runtime(queue)) {
+            Session resumed = after.resumeSession(session.id());
+            Optional<Turn> open = after.unfinishedTurn(resumed);
+
+            assertThat(resumed.id()).isEqualTo(session.id());
+            assertThat(open).hasValueSatisfying(turn -> assertThat(turn.id()).isEqualTo(waiting.id()));
+            model.nextPrompt();
+            model.answer(TurnMessage.assistant("Deployed to staging."));
+            Turn ended = after.resume(open.get(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
+
+            assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(ScriptedModel.userTexts(model.nextPrompt())).containsExactly("Deploy it.", "Use the staging server.");
+        }
+    }
+}

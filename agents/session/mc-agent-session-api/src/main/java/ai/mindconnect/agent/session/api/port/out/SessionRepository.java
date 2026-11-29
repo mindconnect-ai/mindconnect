@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSteering;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 
@@ -38,4 +39,13 @@ public interface SessionRepository {
 
     /** Removes the session and nothing else; whether there was one. */
     boolean delete(SessionId id);
+
+    /** The session's waiting steering messages; none when nothing was ever kept for it. */
+    SessionSteering findSteering(SessionId id);
+
+    /**
+     * Reads, changes and writes the session's steering messages as one step, starting from none
+     * when nothing was kept yet, and returns them as they then stand.
+     */
+    SessionSteering updateSteering(SessionId id, UnaryOperator<SessionSteering> change);
 }

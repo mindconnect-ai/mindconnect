@@ -8,7 +8,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.mail.Location;
 import ai.mindconnect.mail.MailAccounts;
 import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.index.InMemoryMailIndexStore;
+import ai.mindconnect.mail.index.adapter.memory.InMemoryMailIndexStore;
 import ai.mindconnect.mail.index.MailIndex;
 import ai.mindconnect.mail.view.AgentView;
 import ai.mindconnect.mail.view.CurrentView;

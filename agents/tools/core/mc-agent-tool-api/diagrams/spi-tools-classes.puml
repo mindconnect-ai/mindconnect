@@ -387,9 +387,9 @@ package tool {
     +resolve(agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
     {static} ~decorate(agentTool: AgentTool, tool: Tool): Tool
   }
-  interface UserToolRoster {
+  interface UserToolSource {
     +apply(userId: UserId, agentId: AgentId, agentRefs: List<AgentTool>): List<AgentTool>
-    {static} +none(): UserToolRoster
+    {static} +none(): UserToolSource
   }
   class DescribedTool {
     -delegate: Tool
@@ -588,7 +588,7 @@ SpiToolRegistry ..> ConnectionSpec
 SpiToolRegistry ..> ConnectionTester
 SpiToolRegistry ..> Tool
 SpiToolRegistry ..> ToolVariable
-UserToolRoster ..> AgentTool
+UserToolSource ..> AgentTool
 DescribedTool --> Tool : delegate
 ToolBundles --> "*" Bundle : bundles
 ' @code:begin
@@ -641,7 +641,7 @@ ToolBundles --> "*" Bundle : bundles
 ' OverlayToolRegistry mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/OverlayToolRegistry.java#OverlayToolRegistry
 ' Snapshot mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/OverlayToolRegistry.java#Snapshot
 ' SpiToolRegistry mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/SpiToolRegistry.java#SpiToolRegistry
-' UserToolRoster mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/UserToolRoster.java#UserToolRoster
+' UserToolSource mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/UserToolSource.java#UserToolSource
 ' DescribedTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/DescribedTool.java#DescribedTool
 ' ToolBundles mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ToolBundles.java#ToolBundles
 ' Bundle mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ToolBundles.java#Bundle

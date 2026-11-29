@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -14,12 +13,12 @@ import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.domain.WaitingMessage;
 import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
-import ai.mindconnect.agent.session.service.SessionEventTranslator;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.taskqueue.SharedStateStore;
@@ -53,6 +52,8 @@ public final class DefaultTurnService implements TurnService {
     private final ScopeSupplier scopeSupplier;
     private final SessionTurnOrder order;
     private final SessionEventHub eventHub;
+    private final SessionInbox inbox;
+    private final InterruptionAnswerDispatcher answerDispatcher;
 
     /**
      * @param sharedState where the order of a session's turns is kept — the
@@ -70,6 +71,8 @@ public final class DefaultTurnService implements TurnService {
         this.scopeSupplier = scopeSupplier;
         this.order = new SessionTurnOrder(sharedState);
         this.eventHub = eventHub;
+        this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper, order, scopeSupplier);
+        this.answerDispatcher = new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, eventHub);
     }
 
     @Override
@@ -84,6 +87,27 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
+    public boolean steer(TurnId turnId, String message) {
+        return inbox.steer(turnTaskMapper.turn(turnId).orElseThrow(() ->
+                new IllegalArgumentException("There is no turn " + turnId)), message);
+    }
+
+    @Override
+    public List<WaitingMessage> waitingMessages(SessionId sessionId) {
+        return inbox.waitingMessages(sessionId);
+    }
+
+    @Override
+    public boolean withdraw(SessionId sessionId, String messageId) {
+        return inbox.withdraw(sessionId, messageId);
+    }
+
+    @Override
+    public int withdrawAll(SessionId sessionId) {
+        return inbox.withdrawAll(sessionId);
+    }
+
+    @Override
     public Optional<Turn> find(TurnId turnId) {
         return turnTaskMapper.turn(turnId);
     }
@@ -94,11 +118,14 @@ public final class DefaultTurnService implements TurnService {
         Optional<Turn> running = Optional.empty();
         Optional<TurnId> next = order.last(scopeSupplier.namespace().value(), sessionId);
         while (next.isPresent()) {
-            Optional<Turn> turn = turnTaskMapper.turn(next.get()).filter(found -> !found.status().isFinal());
-            if (turn.isEmpty()) {
+            Optional<Turn> turn = turnTaskMapper.turn(next.get());
+            // A turn cancelled while it stood in line ended without being run: the turns before it may still run.
+            if (turn.isEmpty() || turn.get().status().isFinal() && !turnTaskMapper.cancelledInLine(next.get())) {
                 break;
             }
-            running = turn;
+            if (!turn.get().status().isFinal()) {
+                running = turn;
+            }
             next = turnTaskMapper.before(next.get());
         }
         return running;
@@ -113,27 +140,8 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public void resume(TurnId turnId, List<InterruptionAnswer> answers) {
-        Turn turn = turnTaskMapper.turn(turnId).orElseThrow(() ->
-                new IllegalArgumentException("There is no turn " + turnId));
-        // All of them looked up first: an answers that fits nothing must not
-        // leave the ones before it half delivered.
-        List<Interruption> answered = answers.stream()
-                .map(given -> turn.interruptions().stream()
-                        .filter(open -> open.id().equals(given.interruptionId())).findFirst()
-                        .orElseThrow(() -> new IllegalArgumentException(
-                                "Turn " + turnId + " has no open interruption " + given.interruptionId())))
-                .toList();
-        for (int i = 0; i < answers.size(); i++) {
-            // To the task of the turn that asked — a sub-agent's when the
-            // call is one of its; the turns above it are woken as it ends.
-            queue.notify(answered.get(i).turnId(), TurnWorker.interruptionAnswer(answers.get(i)));
-        }
-        // Told here: what was answered runs now, and no worker of the turn is awake to say so.
-        if (!answered.isEmpty()) {
-            sessionStore.find(turn.sessionId()).ifPresent(session ->
-                    queue.get(turn.id().value()).ifPresent(task -> eventHub.publish(session,
-                            turnTaskMapper.withTurnsAbove(task), SessionEventTranslator.resumed(session, turn))));
-        }
+        answerDispatcher.dispatch(turnTaskMapper.turn(turnId).orElseThrow(() ->
+                new IllegalArgumentException("There is no turn " + turnId)), answers);
     }
 
     @Override
@@ -152,6 +160,7 @@ public final class DefaultTurnService implements TurnService {
         // was parked (TurnStopReporter). A parked one has no worker left to close its calls.
         for (Turn turn : parked) {
             closeOpenCalls(turn);
+            inbox.discardSteering(turn);
         }
     }
 

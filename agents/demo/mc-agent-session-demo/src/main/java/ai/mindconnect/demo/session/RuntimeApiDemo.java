@@ -15,7 +15,7 @@ import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
-import ai.mindconnect.llm.gateway.LlmRuntime;
+import ai.mindconnect.llm.gateway.LlmGatewayBundle;
 
 /**
  * An agent through the runtime's API alone: open a session for an agent, submit
@@ -35,7 +35,7 @@ public final class RuntimeApiDemo {
                 "You are a helpful assistant. Use the tools for anything you cannot know.",
                 ModelSettings.ofModel(OpenAi.CONFIG), ToolBinding.allOf("current_time"), 10, Map.of());
 
-        try (LlmRuntime llm = OpenAi.llmRuntime();
+        try (LlmGatewayBundle llm = OpenAi.llmGatewayBundle();
              LocalAgentRuntime runtime = new LocalAgentRuntime(llm.chatGateway(),
                      SessionToolResolver.of(ToolResolver.of(List.of(currentTime()))),
                      List.of(), List.of())) {

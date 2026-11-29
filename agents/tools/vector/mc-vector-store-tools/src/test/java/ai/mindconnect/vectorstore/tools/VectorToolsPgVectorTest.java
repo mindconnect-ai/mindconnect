@@ -7,6 +7,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.gateway.api.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
@@ -59,7 +60,12 @@ class VectorToolsPgVectorTest {
         @Override public Optional<LlmConfig> findById(LlmConfigId id) { return Optional.empty(); }
         @Override public Optional<LlmConfig> findByName(String name) {
             return "embeddings".equals(name)
-                    ? Optional.of(LlmConfig.lmStudio("embeddings", "fake-model", "http://unused"))
+                    ? Optional.of(LlmConfig.builder()
+                            .name("embeddings")
+                            .provider(StandardLlmModelProvider.LM_STUDIO)
+                            .model("fake-model")
+                            .baseUrl("http://unused")
+                            .build())
                     : Optional.empty();
         }
         @Override public List<LlmConfig> findAll() { return List.of(); }

@@ -6,8 +6,9 @@ import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.llm.builder.LlmRuntimeBuilder;
+import ai.mindconnect.llm.builder.LlmGatewayBuilder;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,8 +21,12 @@ class LlmModelTest {
     }
 
     private static LlmModel echoModel() {
-        LlmConfig config = LlmConfig.openAi("gpt-test", "secret");
-        return new LlmModel(new LlmRuntimeBuilder().modelBundle(new EchoModelBundle()).config(config).build(), List.of(config), config.name());
+        LlmConfig config = LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-test")
+                .apiKey("secret")
+                .build();
+        return new LlmModel(new LlmGatewayBuilder().modelBundle(new EchoModelBundle()).config(config).build(), List.of(config), config.name());
     }
 
     @Test
@@ -35,8 +40,16 @@ class LlmModelTest {
 
     @Test
     void the_key_comes_from_the_environment_unless_given() {
-        assertThat(LlmConfig.openAi("gpt-test").apiKey()).isEqualTo("${OPENAI_API_KEY}");
-        assertThat(LlmConfig.openAi("gpt-test").name()).as("one name: the model's").isEqualTo("gpt-test");
+        assertThat(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-test")
+                .apiKey("${OPENAI_API_KEY}")
+                .build().apiKey()).isEqualTo("${OPENAI_API_KEY}");
+        assertThat(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-test")
+                .apiKey("${OPENAI_API_KEY}")
+                .build().name()).as("one name: the model's").isEqualTo("gpt-test");
     }
 
     @Test

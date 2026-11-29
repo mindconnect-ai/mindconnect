@@ -18,7 +18,7 @@
         The services of mc-user-api (record logins, issue and check tokens,
         notifications, a user's own tools) with the stores in memory as their
         default, the encrypting user store, the users' plugin of the runtime
-        (UserPlugin) and the roster that turns a user's stored tools into tool
+        (UserPlugin) and the source that turns a user's stored tools into tool
         bindings. No framework and no storage library.
     </description>
 
@@ -35,12 +35,12 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-domain</artifactId>
         </dependency>
-        <!-- TimeZones and the UserToolRoster port: what a user keeps is a tool binding. -->
+        <!-- TimeZones and the UserToolSource port: what a user keeps is a tool binding. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
-        <!-- StoredUserToolRoster builds its tools from AliasTool, PinnedParamsTool and ToolBundles. -->
+        <!-- StoredUserToolSource builds its tools from AliasTool, PinnedParamsTool and ToolBundles. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool</artifactId>

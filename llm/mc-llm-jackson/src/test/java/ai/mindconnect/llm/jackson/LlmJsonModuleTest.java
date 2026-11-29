@@ -56,7 +56,12 @@ class LlmJsonModuleTest {
     void an_alias_and_a_minimal_config_are_written_as_before() throws Exception {
         assertThat(withoutId(mapper.writeValueAsString(LlmConfig.alias("default", "agent-default"))))
                 .isEqualTo("{\"id\":\"ID\",\"name\":\"default\",\"provider\":null,\"model\":null,\"baseUrl\":null,\"apiKey\":null,\"defaultTemperature\":0.0,\"maxOutputTokens\":0,\"additionalParams\":{},\"contextWindowTokens\":null,\"isAlias\":true,\"delegatesTo\":\"agent-default\",\"retry\":null,\"rateLimit\":null,\"type\":\"CHAT\",\"capabilities\":null,\"fallbackModels\":[],\"version\":null}");
-        assertThat(withoutId(mapper.writeValueAsString(LlmConfig.lmStudio("local", "qwen", "http://localhost:1234/v1"))))
+        assertThat(withoutId(mapper.writeValueAsString(LlmConfig.builder()
+                .name("local")
+                .provider(StandardLlmModelProvider.LM_STUDIO)
+                .model("qwen")
+                .baseUrl("http://localhost:1234/v1")
+                .build())))
                 .isEqualTo("{\"id\":\"ID\",\"name\":\"local\",\"provider\":\"LM_STUDIO\",\"model\":\"qwen\",\"baseUrl\":\"http://localhost:1234/v1\",\"apiKey\":\"lm-studio\",\"defaultTemperature\":0.7,\"maxOutputTokens\":2048,\"additionalParams\":{},\"contextWindowTokens\":131072,\"isAlias\":false,\"delegatesTo\":null,\"retry\":null,\"rateLimit\":null,\"type\":\"CHAT\",\"capabilities\":null,\"fallbackModels\":[],\"version\":null}");
     }
 

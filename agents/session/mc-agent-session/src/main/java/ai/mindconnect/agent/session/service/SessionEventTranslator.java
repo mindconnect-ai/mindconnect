@@ -41,9 +41,16 @@ public final class SessionEventTranslator {
         }
     }
 
-    /** One event of the loop: it is the session's as it is. */
+    /**
+     * One event of the loop: it is the session's as it is. A steering message the turn took is
+     * told as such once it is written, so a client shows it where the model reads it.
+     */
     public void report(TurnStreamEvent event) {
         publish(event);
+        if (event instanceof TurnStreamEvent.MessageWritten written
+                && Boolean.TRUE.equals(written.message().metadata().get(SessionStreamEvent.Steered.STEERING))) {
+            publish(new SessionStreamEvent.Steered(written.message().id(), written.message().text()));
+        }
     }
 
     /**
