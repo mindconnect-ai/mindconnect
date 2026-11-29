@@ -2,7 +2,6 @@ package ai.mindconnect.agent.responses.config;
 
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend;
 import ai.mindconnect.agent.responses.ModelResolver;
 import ai.mindconnect.agent.responses.ResponsesMapper;
@@ -15,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Wires the Responses API onto whatever runtime the host application already
@@ -43,10 +43,10 @@ public class ResponsesApiConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public AgentRuntimeBackend responsesRuntimeBackend(AgentRuntime runtime, CurrentUsers currentUsers,
+    public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, CurrentUsers currentUsers,
                                                        org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agentrest.service.SessionFileService> sessionFiles) {
-        AgentRuntimeBackend backend = AgentRuntimeBackend.on(runtime, currentUsers::require);
-        var store = runtime.find(ai.mindconnect.filestore.FileStore.class);
+        AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, currentUsers::require);
+        var store = registry.find(ai.mindconnect.filestore.FileStore.class);
         var attach = sessionFiles.getIfAvailable();
         if (store.isEmpty() || attach == null) {
             return backend;
@@ -62,16 +62,16 @@ public class ResponsesApiConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public ModelResolver responsesModelResolver(AgentRuntime runtime) {
-        return new ModelResolver(runtime.service(AgentManagement.class),
-                runtime.service(LlmConfigRepository.class), defaultAgent);
+    public ModelResolver responsesModelResolver(PluginRegistry registry) {
+        return new ModelResolver(registry.get(AgentManagement.class),
+                registry.get(LlmConfigRepository.class), defaultAgent);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public SessionBinder responsesSessionBinder(AgentRuntimeBackend backend, AgentRuntime runtime) {
-        return new SessionBinder(backend, runtime.service(SessionManagement.class),
-                runtime.service(AgentManagement.class));
+    public SessionBinder responsesSessionBinder(AgentRuntimeBackend backend, PluginRegistry registry) {
+        return new SessionBinder(backend, registry.get(SessionManagement.class),
+                registry.get(AgentManagement.class));
     }
 
     @Bean

@@ -3,7 +3,7 @@ package ai.mindconnect.adminui.ui.component;
 import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
+import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;

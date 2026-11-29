@@ -23,10 +23,10 @@
     </description>
 
     <dependencies>
-        <!-- AgentRuntime: the extensions live in the runtime, the beans here hand them out -->
+        <!-- SessionRuntimeBuilder: the extensions live in the runtime, the beans here hand them out of its registry -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-sdk</artifactId>
+            <artifactId>mc-agent-session-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -40,11 +40,15 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-extension-core</artifactId>
+            <artifactId>mc-extension-api</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-extension</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-extension-file</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -56,7 +60,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-namespace-core</artifactId>
+            <artifactId>mc-namespace-api</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

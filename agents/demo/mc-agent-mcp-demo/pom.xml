@@ -19,12 +19,13 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
-        <!-- The loop, its model on the LLM gateway, and the gateway with our providers. -->
+        <!-- The loop put together: AgentLoopBuilder, with the loop and its API. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop</artifactId>
+            <artifactId>mc-agent-loop-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- What model(LlmConfig...) needs, optional in the builder: the loop's model, the LLM runtime, our models. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-llm</artifactId>
@@ -32,15 +33,15 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-gateway</artifactId>
+            <artifactId>mc-llm-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-providers</artifactId>
+            <artifactId>mc-llm-model-standard</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- Our tool plugins through the tool SPI: files and bash. -->
+        <!-- What toolPlugin(...) needs: the loop's tools from the tool SPI, and the plugins for files and bash. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tools</artifactId>
@@ -51,10 +52,11 @@
             <artifactId>mc-agent-tools</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- MCP servers named in code: McpToolResolver and McpServer, with the gateway that starts them. -->
+        <!-- What mcpServer(...) needs: McpToolResolver and McpServer, with the gateway that starts them. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-mcp</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

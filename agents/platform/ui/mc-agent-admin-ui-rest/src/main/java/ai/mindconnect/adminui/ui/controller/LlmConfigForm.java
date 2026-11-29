@@ -6,8 +6,8 @@ import ai.mindconnect.llm.management.api.domain.LlmCapability;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
-import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
+import ai.mindconnect.llm.management.api.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.domain.RateLimitConfig;
 import ai.mindconnect.llm.management.api.domain.RetryConfig;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
@@ -39,7 +39,7 @@ final class LlmConfigForm {
         boolean isAlias = body.bool("isAlias", !isNew && existing.isAlias());
         // Hidden fields still submit (by design) — an alias must not absorb
         // the invisible provider fields, and vice versa.
-        LlmProvider provider = isAlias ? null : requiredProvider(body);
+        LlmModelProvider provider = isAlias ? null : requiredProvider(body);
         return new LlmConfig(
                 isNew ? LlmConfigId.random() : existing.id(),
                 body.str("name"),
@@ -69,30 +69,30 @@ final class LlmConfigForm {
      * key is ignored there, so a config just switched to LM Studio does not
      * carry its old provider's secret to a local server.
      */
-    static String apiKey(LlmConfig existing, LlmProvider provider, String formKey) {
+    static String apiKey(LlmConfig existing, LlmModelProvider provider, String formKey) {
         if (existing == null) {
             return LlmConfigService.storedKey(null, provider, MASKED_KEY.equals(formKey) ? null : formKey);
         }
-        if (provider == StandardLlmProvider.LM_STUDIO) {
+        if (provider == StandardLlmModelProvider.LM_STUDIO) {
             return LlmConfigService.storedKey(existing, provider, null);
         }
         return MASKED_KEY.equals(formKey) ? existing.apiKey() : formKey;
     }
 
     /** The form's provider, which a non-alias config must have. */
-    static LlmProvider requiredProvider(FormBody body) {
+    static LlmModelProvider requiredProvider(FormBody body) {
         String raw = body.str("provider");
         if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException("Provider is required — pick one before saving");
         }
-        return LlmProvider.of(raw);
+        return LlmModelProvider.of(raw);
     }
     /** The form's provider select, tolerant of missing/unknown values. */
-    static LlmProvider providerFrom(FormBody body) {
+    static LlmModelProvider providerFrom(FormBody body) {
         String raw = body.str("provider");
         if (raw == null || raw.isBlank()) return null;
         try {
-            return LlmProvider.of(raw);
+            return LlmModelProvider.of(raw);
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -131,14 +131,14 @@ final class LlmConfigForm {
      * catalog pass through untouched.
      */
     static Map<String, Object> additionalParamsFrom(FormBody body, Map<String, Object> existing,
-                                                            LlmProvider provider) {
+                                                            LlmModelProvider provider) {
         Map<String, Object> params = new java.util.HashMap<>(
                 existing != null ? existing : Map.of());
         java.util.Set<String> mine = provider == null ? java.util.Set.of()
                 : provider.additionalParams().stream()
                         .map(ai.mindconnect.llm.management.api.domain.AdditionalParamSpec::key)
                         .collect(java.util.stream.Collectors.toSet());
-        for (LlmProvider p : StandardLlmProvider.values()) {
+        for (LlmModelProvider p : StandardLlmModelProvider.values()) {
             for (var spec : p.additionalParams()) {
                 if (mine.contains(spec.key())) {
                     applyParam(body, params, spec.key());

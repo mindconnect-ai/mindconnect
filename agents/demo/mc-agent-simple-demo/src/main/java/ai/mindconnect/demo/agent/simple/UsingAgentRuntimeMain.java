@@ -1,8 +1,10 @@
 package ai.mindconnect.demo.agent.simple;
 
 import java.util.Map;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 
-import ai.mindconnect.agent.sdk.AgentRuntime;
 
 /**
  * The smallest agent runtime there is, embedded in a plain Java program — no
@@ -18,15 +20,16 @@ import ai.mindconnect.agent.sdk.AgentRuntime;
 public class UsingAgentRuntimeMain {
 
     public static void main(String[] args) {
-        try (AgentRuntime runtime = DemoRuntime.build(Map.of())) {
-            DemoRuntime.llmConfigFromClasspath(runtime, "demo-llm-config.json");
-            DemoRuntime.agentFromClasspath(runtime, "demo-agent.json");
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (SessionRuntime runtime = DemoRuntime.build(registry, Map.of())) {
+            DemoRuntime.llmConfigFromClasspath(registry, "demo-llm-config.json");
+            DemoRuntime.agentFromClasspath(registry, "demo-agent.json");
 
             String question = args.length > 0 ? String.join(" ", args)
                     : "In one sentence: what is a vector store?";
             System.out.println("Q: " + question);
 
-            String answer = DemoRuntime.ask(runtime, "demo-agent", "demo-user", question, event -> { });
+            String answer = DemoRuntime.ask(registry, "demo-agent", "demo-user", question, event -> { });
             System.out.println("A: " + answer);
         }
     }

@@ -10,7 +10,7 @@ import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.extension.domain.ExtensionManifest;
 import ai.mindconnect.extension.domain.InstalledSeed;
 import ai.mindconnect.extension.port.out.InstalledSeedRepository;
-import ai.mindconnect.extension.service.ExtensionService;
+import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.workflow.domain.WorkflowData;

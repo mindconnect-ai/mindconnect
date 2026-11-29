@@ -24,7 +24,7 @@ Swagger UI: <http://localhost:8095/swagger-ui.html>, the OpenAPI description at
 
 | Path | What it does |
 |------|--------------|
-| `POST /api/ns/{ns}/chat` | chat and wait for the whole answer (`LlmResponse`) |
+| `POST /api/ns/{ns}/chat` | chat and wait for the whole answer (`LlmChatResponse`) |
 | `POST /api/ns/{ns}/chat/stream` | the same as server-sent events, one per chunk, named after its type |
 | `GET/POST /api/ns/{ns}/configs`, `GET/DELETE …/configs/{name}` | list, create or replace, read, delete configs |
 | `GET/POST /api/ns/{ns}/prices`, `DELETE …/prices/{id}` | list (`?config=`), create or replace, delete price periods |

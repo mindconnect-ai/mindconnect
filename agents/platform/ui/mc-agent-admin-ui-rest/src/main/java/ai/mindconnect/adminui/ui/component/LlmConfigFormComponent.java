@@ -1,14 +1,14 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.chatui.ui.UiComponent;
-import ai.mindconnect.llm.providers.ModelListing;
-import ai.mindconnect.llm.providers.ProviderModelCatalog;
-import ai.mindconnect.llm.providers.lmstudio.LmStudioModel;
+import ai.mindconnect.llm.model.catalog.ModelListing;
+import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
+import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModel;
 import ai.mindconnect.llm.management.api.domain.LlmCapability;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
-import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
+import ai.mindconnect.llm.management.api.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiTrigger;
@@ -313,7 +313,7 @@ public final class LlmConfigFormComponent implements UiComponent {
      * anchored for the patch but renders nothing visible.
      */
     public static ai.mindconnect.ui.model.UiFieldGroup providerParamsGroup(
-            LlmProvider provider, ai.mindconnect.llm.management.api.domain.LlmConfigType type, LlmConfig config) {
+            LlmModelProvider provider, ai.mindconnect.llm.management.api.domain.LlmConfigType type, LlmConfig config) {
         var specs = provider == null
                 ? List.<ai.mindconnect.llm.management.api.domain.AdditionalParamSpec>of()
                 : provider.additionalParams(type);
@@ -380,8 +380,8 @@ public final class LlmConfigFormComponent implements UiComponent {
             ModelChoices models) {
         var group = ai.mindconnect.ui.model.UiFieldGroup.of("llm-base-cfg", null);
         if (isAlias) group.hidden();
-        LlmProvider picked = parseProvider(provider);
-        boolean isLmStudio = picked == StandardLlmProvider.LM_STUDIO;
+        LlmModelProvider picked = parseProvider(provider);
+        boolean isLmStudio = picked == StandardLlmModelProvider.LM_STUDIO;
         baseUrl = baseUrlOrDefault(picked, baseUrl);
         LlmConfigType configType = parseType(type);
         // A new config starts with no provider: the picker must not appear for
@@ -389,7 +389,7 @@ public final class LlmConfigFormComponent implements UiComponent {
         // has to move off before saving.
         List<UiField.Option> providerOptions = new ArrayList<>();
         if (provider == null) providerOptions.add(UiField.Option.of("", "— pick a provider —"));
-        Arrays.stream(StandardLlmProvider.values())
+        Arrays.stream(StandardLlmModelProvider.values())
                 // The stored value is the enum name; the label may also carry
                 // the name the models go by (Grok, Kimi), so they are findable.
                 .map(p -> UiField.Option.of(p.name(), p.label()))
@@ -439,12 +439,12 @@ public final class LlmConfigFormComponent implements UiComponent {
      * MISTRAL should not have to know that its API lives at
      * {@code https://api.mistral.ai}.
      */
-    static String baseUrlOrDefault(LlmProvider provider, String baseUrl) {
+    static String baseUrlOrDefault(LlmModelProvider provider, String baseUrl) {
         if (baseUrl != null && !baseUrl.isBlank()) return baseUrl;
         return provider == null ? null : provider.defaultBaseUrl();
     }
 
-    private static String baseUrlHint(LlmProvider provider, boolean listable) {
+    private static String baseUrlHint(LlmModelProvider provider, boolean listable) {
         if (provider == null) return "Filled in once a provider is picked; override it for a proxy.";
         if (provider.defaultBaseUrl() == null) {
             return "Your Azure resource, e.g. https://my-resource.openai.azure.com";
@@ -558,10 +558,10 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /** The form's provider select as an enum; missing or unknown reads as none. */
-    static LlmProvider parseProvider(String provider) {
+    static LlmModelProvider parseProvider(String provider) {
         if (provider == null || provider.isBlank()) return null;
         try {
-            return LlmProvider.of(provider);
+            return LlmModelProvider.of(provider);
         } catch (IllegalArgumentException e) {
             return null;
         }

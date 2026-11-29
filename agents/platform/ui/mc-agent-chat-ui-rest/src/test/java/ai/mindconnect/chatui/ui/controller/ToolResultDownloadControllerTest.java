@@ -10,13 +10,12 @@ import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.store.InMemorySessionRepository;
-import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
-import ai.mindconnect.agent.runtime.store.InMemorySessionMessageRepository;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.service.InMemorySessionRepository;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.service.InMemorySessionMessageRepository;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -70,8 +69,7 @@ class ToolResultDownloadControllerTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
         registry.start();
-        AgentRuntime runtime = new AgentRuntime(registry, () -> { });
-        controller = new ToolResultDownloadController(runtime, new SessionOwnership(runtime));
+        controller = new ToolResultDownloadController(registry, new SessionOwnership(registry));
     }
 
     @Test

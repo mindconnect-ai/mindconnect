@@ -14,17 +14,17 @@ import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
+import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.agent.tools.workflow.step.AgentInvoker;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Lets an agent-call workflow step run a turn of the runtime in this
@@ -35,26 +35,26 @@ final class RuntimeAgentInvoker implements AgentInvoker {
 
     private static final int DEFAULT_MAX_ROUNDS = 10;
 
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
     private final WorkflowCaller callers;
     private final WorkflowAgentCalls calls;
 
     /** @param timeout how long a step waits for the agent's answer */
-    RuntimeAgentInvoker(AgentRuntime runtime, WorkflowCaller callers, Duration timeout) {
-        this.runtime = runtime;
+    RuntimeAgentInvoker(PluginRegistry registry, WorkflowCaller callers, Duration timeout) {
+        this.registry = registry;
         this.callers = callers;
         this.calls = new WorkflowAgentCalls(
                 name -> agents().findByName(name).map(agent -> agent.id()),
-                (agent, user) -> SessionId.of(runtime.service(SessionManagement.class).open(
+                (agent, user) -> SessionId.of(registry.get(SessionManagement.class).open(
                         user, null, new SessionAgent.Ref(agent),
                         WorkflowAgentCalls.SESSION_TYPE, SessionDirectories.NONE).id().value()),
-                (session, message) -> new RuntimeChatTurn(runtime,
+                (session, message) -> new RuntimeChatTurn(registry,
                         session, message),
                 timeout);
     }
 
     private AgentManagement agents() {
-        return runtime.service(AgentManagement.class);
+        return registry.get(AgentManagement.class);
     }
 
     @Override

@@ -1,0 +1,18 @@
+package ai.mindconnect.agent.loop.adapter.annotation;
+
+import java.io.Serializable;
+
+/**
+ * A reference to a {@link ToolMethod} with one argument, for
+ * {@link MethodTool#of}. It is {@code Serializable} only so that {@code MethodTool} can read which
+ * method it refers to; nothing is ever serialized.
+ *
+ * <pre>{@code
+ * Tool tool = MethodTool.of(clock::currentTime);
+ * }</pre>
+ */
+@FunctionalInterface
+public interface OneArgumentMethod<A, R> extends Serializable {
+
+    R apply(A argument);
+}

@@ -6,16 +6,13 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
-import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
-import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.common.util.McEnv;
-import ai.mindconnect.llm.gateway.LlmRuntime;
+import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
 /**
  * An agent with our real tools: it searches the web, writes what it found to a
@@ -38,13 +35,12 @@ public final class AgentLoopWithToolPluginsDemo {
         Path workspace = Files.createTempDirectory("tools-demo");
         System.out.println("workspace: " + workspace);
 
-        try (LlmRuntime llm = OpenAi.llmRuntime();
-             AgentLoopPluginToolResolver tools = AgentLoopPluginToolResolver.load(workspace,
-                     Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
-                     List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)) {
-
-            AgentLoop loop = DefaultAgentLoop.of(LlmChatModelGateway.of(llm.chat(), "openai-mini"),
-                    "You are a helpful assistant working in a directory of your own. Use the tools.", tools);
+        try (AgentLoop loop = new AgentLoopBuilder()
+                .model(OpenAi.config())
+                .instructions("You are a helpful assistant working in a directory of your own. Use the tools.")
+                .toolPlugin(workspace, Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
+                        List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)
+                .build()) {
 
             TurnOutcome outcome = loop.start(
                     TurnContext.of(new InMemoryTurnJournal(), Console::print),

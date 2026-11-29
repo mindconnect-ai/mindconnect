@@ -4,17 +4,16 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.management.RepositorySessionManagement;
 import ai.mindconnect.agent.management.adapter.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.store.InMemorySessionRepository;
-import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
-import ai.mindconnect.agent.runtime.store.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.service.InMemorySessionRepository;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.service.InMemorySessionMessageRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
@@ -56,11 +55,11 @@ class SessionOwnershipTest {
         return management.find(id).orElseThrow();
     }
 
-    private static AgentRuntime runtimeOver(SessionManagement management) {
+    private static PluginRegistry runtimeOver(SessionManagement management) {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
         registry.start();
-        return new AgentRuntime(registry, () -> { });
+        return registry;
     }
 
     private static SessionId id(ManagedSession session) {

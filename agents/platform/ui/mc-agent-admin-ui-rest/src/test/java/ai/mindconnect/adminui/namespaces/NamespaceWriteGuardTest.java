@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.namespaces;
 
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
@@ -10,7 +11,7 @@ import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceRole;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
@@ -36,7 +37,7 @@ class NamespaceWriteGuardTest {
     private static final UserId DAVID = UserId.of("david");
     private static final UserId ALICE = UserId.of("alice");
 
-    private final NamespaceService namespaces = new NamespaceService(new InMemoryNamespaceRepository(),
+    private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
             id -> Optional.of(Email.of(id.value() + "@acme.example")), "acme.example", List.of());
 

@@ -4,7 +4,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import ai.mindconnect.user.service.NotificationService;
+import ai.mindconnect.user.port.in.NotificationService;
 
 /**
  * Puts {@link UserSetupInterceptor} in front of the requests this app handles.

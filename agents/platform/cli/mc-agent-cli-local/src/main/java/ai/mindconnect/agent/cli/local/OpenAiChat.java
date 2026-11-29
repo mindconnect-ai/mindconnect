@@ -11,14 +11,14 @@ import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.providers.openai.OpenAiResponsesGateway;
+import ai.mindconnect.llm.model.standard.openai.OpenAiResponsesChatModel;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
-import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
-import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.llm.model.api.domain.LlmModelProviderId;
+import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 
@@ -41,16 +41,16 @@ final class OpenAiChat {
         this.json = json;
     }
 
-    LlmChatService chat() {
+    LlmChatGateway chat() {
         InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
-        configs.save(new LlmConfig(LlmConfigId.random(), model, StandardLlmProvider.OPENAI, model, null, apiKey, 0.0,
+        configs.save(new LlmConfig(LlmConfigId.random(), model, StandardLlmModelProvider.OPENAI, model, null, apiKey, 0.0,
                 MAX_OUTPUT_TOKENS, Map.of(), null, false, null, null, null, LlmConfigType.CHAT, null));
         // No read timeout: a reasoning model sends its first byte after it has thought.
         OkHttpClient http = new OkHttpClient.Builder()
                 .readTimeout(Duration.ZERO).callTimeout(Duration.ofMinutes(10)).build();
         ObjectMapper json = this.json.create().registerModule(new JavaTimeModule());
-        return new RoutingLlmChatService(configs, new DefaultLlmGatewayRegistry(Map.of(
-                StandardLlmProvider.OPENAI, new OpenAiResponsesGateway(http, json))),
+        return new DefaultLlmChatGateway(configs, Map.of(
+                StandardLlmModelProvider.OPENAI.providerId(), new OpenAiResponsesChatModel(http, json)),
                 new LlmConfigResolver(EnvVarResolver.system(), EncryptionHelper.noEncryption()));
     }
 }

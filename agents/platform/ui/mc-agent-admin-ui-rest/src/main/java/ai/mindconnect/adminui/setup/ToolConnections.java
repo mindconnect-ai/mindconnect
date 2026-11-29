@@ -10,7 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.domain.Connection;
-import ai.mindconnect.credentials.service.ConnectionService;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;

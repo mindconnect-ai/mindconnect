@@ -2,7 +2,7 @@ package ai.mindconnect.agent.protocol.runtime;
 
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,15 +41,17 @@ import ai.mindconnect.agent.protocol.item.ContentPart;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.EventType;
-import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.Turn;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.EventType;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.filestore.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
 
 /**
  * The agent protocol on the runtime: a session is a managed session on a
@@ -67,7 +69,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
  */
 public final class AgentRuntimeBackend {
 
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
     private final Supplier<UserId> caller;
     private final FileStore fileStore;
     private final FileAttacher fileAttacher;
@@ -76,10 +78,10 @@ public final class AgentRuntimeBackend {
     private final Map<String, TurnId> turnOf;
     private final Map<String, UserId> owners;
 
-    private AgentRuntimeBackend(AgentRuntime runtime, Supplier<UserId> caller, FileStore fileStore,
+    private AgentRuntimeBackend(PluginRegistry registry, Supplier<UserId> caller, FileStore fileStore,
                                 FileAttacher fileAttacher, Map<String, ResponseAssembler> assemblers,
                                 Map<String, TurnId> turnOf, Map<String, UserId> owners) {
-        this.runtime = runtime;
+        this.registry = registry;
         this.caller = caller;
         this.fileStore = fileStore;
         this.fileAttacher = fileAttacher;
@@ -89,14 +91,14 @@ public final class AgentRuntimeBackend {
     }
 
     /** @param caller who is calling right now; asked with every call */
-    public static AgentRuntimeBackend on(AgentRuntime runtime, Supplier<UserId> caller) {
-        return new AgentRuntimeBackend(runtime, caller, null, null,
+    public static AgentRuntimeBackend on(PluginRegistry registry, Supplier<UserId> caller) {
+        return new AgentRuntimeBackend(registry, caller, null, null,
                 new ConcurrentHashMap<>(), new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
     }
 
     /** With file support: where an upload is stored, and how a stored file gets to a session. */
     public AgentRuntimeBackend withFiles(FileStore fileStore, FileAttacher fileAttacher) {
-        return new AgentRuntimeBackend(runtime, caller, fileStore, fileAttacher, assemblers, turnOf, owners);
+        return new AgentRuntimeBackend(registry, caller, fileStore, fileAttacher, assemblers, turnOf, owners);
     }
 
     public UserId currentUser() {
@@ -108,7 +110,7 @@ public final class AgentRuntimeBackend {
      * work that outlives the request it began in, such as a stream.
      */
     public AgentRuntimeBackend actingFor(UserId user) {
-        return new AgentRuntimeBackend(runtime, () -> user, fileStore, fileAttacher, assemblers, turnOf, owners);
+        return new AgentRuntimeBackend(registry, () -> user, fileStore, fileAttacher, assemblers, turnOf, owners);
     }
 
     // ── The protocol surfaces, by composition ───────────────────────────────
@@ -122,7 +124,7 @@ public final class AgentRuntimeBackend {
     public Response create(ResponseRequest request) { return responsesApi.create(request); }
 
     private SessionManagement sessionManagement() {
-        return runtime.service(SessionManagement.class);
+        return registry.get(SessionManagement.class);
     }
 
     private static SessionId runtimeId(String sessionId) {
@@ -164,7 +166,7 @@ public final class AgentRuntimeBackend {
 
         @Override
         public Session open(String agentName) {
-            ManagedAgent agent = runtime.service(AgentManagement.class).findByName(agentName)
+            ManagedAgent agent = registry.get(AgentManagement.class).findByName(agentName)
                     .orElseThrow(() -> new RuntimeBackendException("No agent named '" + agentName + "'"));
             return toProtocol(sessionManagement().open(
                     caller.get(), null,
@@ -205,8 +207,8 @@ public final class AgentRuntimeBackend {
             List<ConversationItem.ApprovalRequest> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
             // Followed before the turn goes on, and from now: a turn that is continued has said things
             // before, and those are in the response that was answered then.
-            ai.mindconnect.agent.runtime.api.port.in.Subscription following =
-                    runtime.sessionService().stream(session.id(), true, event -> {
+            ai.mindconnect.agent.session.api.port.in.Subscription following =
+                    registry.get(SessionService.class).stream(session.id(), true, event -> {
                         TurnId own = turn.join();
                         if (own != null && !settled.isDone()) {
                             heard(assembler, own, event, asked, settled);
@@ -242,19 +244,19 @@ public final class AgentRuntimeBackend {
             // A stored agent the session refers to holds as edited since.
             AgentDefinition agent = sessionManagement().agentOf(session.id()).orElseThrow(() ->
                     new RuntimeBackendException("Session " + session.id().value() + " has no agent"));
-            runtime.sessionService().changeAgent(session.id(), agent);
-            return runtime.turnService().submit(new TurnRequest(session.id(), input, Map.of()));
+            registry.get(SessionService.class).changeAgent(session.id(), agent);
+            return registry.get(TurnService.class).submit(new TurnRequest(session.id(), input, Map.of()));
         }
 
         /** The turn that waits for this answer, going on with it. */
         private TurnId answered(ManagedSession session, ConversationItem.ApprovalResponse answer) {
-            Turn waiting = runtime.turnService().runningTurn(session.id()).orElse(null);
-            Optional<String> asked = waiting == null ? Optional.empty() : waiting.interruption().stream()
+            Turn waiting = registry.get(TurnService.class).runningTurn(session.id()).orElse(null);
+            Optional<String> asked = waiting == null ? Optional.empty() : waiting.interruptions().stream()
                     .filter(open -> open.call() != null && open.call().callId().equals(answer.requestId()))
                     .map(Interruption::id).findFirst();
             String interruption = asked.orElseThrow(() -> new RuntimeBackendException("No open approval request "
                     + answer.requestId() + " in session " + session.id().value()));
-            runtime.turnService().resume(waiting.id(), List.of(answer.approved()
+            registry.get(TurnService.class).resume(waiting.id(), List.of(answer.approved()
                     ? InterruptionAnswer.approve(interruption) : InterruptionAnswer.reject(interruption, "")));
             return waiting.id();
         }
@@ -280,7 +282,7 @@ public final class AgentRuntimeBackend {
                 return;
             }
             // Of a called agent's turn only that it runs and how it ended: the rest is its own business.
-            switch (event.known()) {
+            switch (event.typed()) {
                 case SessionStreamEvent.SubAgentStarted started -> assembler.subAgentStarted(event.turnId().value(),
                         started.agentName(), event.sessionId().value());
                 case SessionStreamEvent.SubAgentDone ended ->
@@ -300,11 +302,11 @@ public final class AgentRuntimeBackend {
                 return false;
             }
             TurnId turnId = turnOf.get(responseId);
-            Optional<Turn> turn = turnId == null ? Optional.empty() : runtime.turnService().find(turnId);
+            Optional<Turn> turn = turnId == null ? Optional.empty() : registry.get(TurnService.class).find(turnId);
             if (turn.isEmpty() || turn.get().status().isFinal()) {
                 return false;
             }
-            runtime.turnService().cancel(turnId);
+            registry.get(TurnService.class).cancel(turnId);
             return true;
         }
 
@@ -475,7 +477,7 @@ public final class AgentRuntimeBackend {
         @Override
         public List<ConversationItemRecord> items(String conversationId, long afterSeq, int limit) {
             // Writes the tool calls of an item; nothing else here writes JSON.
-            com.fasterxml.jackson.databind.ObjectMapper json = runtime.service(JsonMapperFactory.class).create();
+            com.fasterxml.jackson.databind.ObjectMapper json = registry.get(JsonMapperFactory.class).create();
             return ownedSession(conversationId).map(session -> sessionManagement().messages(session.id()).stream()
                             .filter(m -> m.sequence() > afterSeq)
                             .limit(limit)

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.agent.tool.port.out.ChainedDocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import com.sun.net.httpserver.HttpServer;
 import okhttp3.OkHttpClient;
@@ -64,7 +65,7 @@ class WebReadToolTest {
     /** A reader that claims one type and answers with {@code text}. */
     private static DocumentTextReader claiming(String type, String text) {
         return new DocumentTextReader() {
-            @Override public boolean reads(String contentType) {
+            @Override public boolean canRead(String contentType) {
                 return HtmlTextReader.mediaType(contentType).equals(type);
             }
 

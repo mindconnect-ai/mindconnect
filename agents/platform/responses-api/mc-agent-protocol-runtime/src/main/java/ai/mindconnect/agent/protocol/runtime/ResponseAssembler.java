@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.protocol.runtime;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.protocol.IncompleteReason;
 import ai.mindconnect.agent.protocol.Response;
 import ai.mindconnect.agent.protocol.ResponseError;
@@ -117,7 +117,7 @@ public final class ResponseAssembler {
     /** An event of the response's own turn. */
     public synchronized void accept(SessionEvent event) {
         if (status.terminal()) return;
-        switch (event.known()) {
+        switch (event.typed()) {
             case TurnStreamEvent.TextDelta token -> onToken(token.text());
             case TurnStreamEvent.Thinking thinking -> onThinking(thinking.text());
             case TurnStreamEvent.MessageWritten written -> onMessage(written.message());

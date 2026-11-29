@@ -10,7 +10,7 @@ import ai.mindconnect.extension.domain.ExtensionActivation;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.domain.ExtensionManifest;
 import ai.mindconnect.extension.domain.ExtensionRegistry;
-import ai.mindconnect.extension.service.ExtensionService;
+import ai.mindconnect.extension.port.in.ExtensionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 

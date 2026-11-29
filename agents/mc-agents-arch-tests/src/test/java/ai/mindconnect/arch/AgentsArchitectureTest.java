@@ -30,26 +30,87 @@ class AgentsArchitectureTest {
             .as("Sessions: the agents know no conversations");
 
     /**
-     * The runtime runs sessions; management administers and stores them and
-     * builds on the runtime. A runtime that knew management would turn the
+     * The session level runs sessions; management administers and stores them and
+     * builds on the session level. A session module that knew management would turn the
      * layers into a circle and pull stores and their formats into every
-     * embedded program. Told apart by module directory, not by package: the
-     * file tool repository of management lives in a tool package.
+     * embedded program. Told apart by module directory, not by package: a
+     * package name does not always say the level its module belongs to.
      */
     @ArchTest
-    static final ArchRule runtimeKnowsNoManagement = noClasses().that(inModuleDirectory("agents/runtime/"))
+    static final ArchRule sessionKnowsNoManagement = noClasses().that(inModuleDirectory("agents/session/"))
             .should().dependOnClassesThat(inModuleDirectory("agents/management/"))
-            .as("Levels: no runtime module depends on a management module");
+            .as("Levels: no session module depends on a management module");
 
     /**
-     * The loop turns one agent's turns; the runtime runs sessions on it and
+     * Tools run inside a session; management administers sessions and builds on
+     * the tools. A tool module that knew management would pull its stores into
+     * every program that only wants the tool.
+     */
+    @ArchTest
+    static final ArchRule toolsKnowNoManagement = noClasses().that(inModuleDirectory("agents/tools/"))
+            .should().dependOnClassesThat(inModuleDirectory("agents/management/"))
+            .as("Levels: no tools module depends on a management module");
+
+    /**
+     * The loop turns one agent's turns; the session level runs sessions on it and
      * management administers them. A loop that knew either would drag sessions,
      * stores and their formats into whoever only wants to loop over a model.
      */
     @ArchTest
     static final ArchRule loopKnowsNoHigherLevel = noClasses().that(inModuleDirectory("agents/loop/"))
-            .should().dependOnClassesThat(inModuleDirectory("agents/runtime/").or(inModuleDirectory("agents/management/")))
-            .as("Levels: no loop module depends on a runtime or management module");
+            .should().dependOnClassesThat(inModuleDirectory("agents/session/").or(inModuleDirectory("agents/management/")))
+            .as("Levels: no loop module depends on a session or management module");
+
+    /**
+     * The platform delivers the levels below it: protocol, REST, screens,
+     * security, CLI, starters and apps. The product core (stored agents,
+     * sessions, users, namespaces, credentials, extensions, the registry) is
+     * management. A management, tools, session, loop or shared module that
+     * knew the platform would make every embedded program carry it.
+     */
+    @ArchTest
+    static final ArchRule managementKnowsNoPlatform = noClasses().that(inModuleDirectory("agents/management/"))
+            .should().dependOnClassesThat(inModuleDirectory("agents/platform/"))
+            .as("Levels: no management module depends on a platform module");
+
+    @ArchTest
+    static final ArchRule sessionLoopAndSharedKnowNoPlatform = noClasses().that(inModuleDirectory("agents/session/")
+                    .or(inModuleDirectory("agents/loop/")).or(inModuleDirectory("agents/shared/")))
+            .should().dependOnClassesThat(inModuleDirectory("agents/platform/"))
+            .as("Levels: no session, loop or shared module depends on a platform module");
+
+    /**
+     * A tool runs inside a session; the platform wires it into a server. A tool
+     * module that knew the platform would carry a server into every program
+     * that only wants the tool.
+     */
+    @ArchTest
+    static final ArchRule toolsKnowNoPlatform = noClasses().that(inModuleDirectory("agents/tools/"))
+            .should().dependOnClassesThat(inModuleDirectory("agents/platform/"))
+            .as("Levels: no tools module depends on a platform module");
+
+    /**
+     * Delivery modules work with the product core through its API modules;
+     * only starters and apps wire the implementations. Held for the areas
+     * where it is true today: users, credentials and extensions are still used
+     * through implementation classes by mc-agent-security and
+     * mc-agent-admin-ui-rest.
+     */
+    @ArchTest
+    static final ArchRule deliveryKnowsNoNamespaceOrRegistryImplementation = noClasses()
+            .that(inModuleDirectory("agents/platform/responses-api/").or(inModuleDirectory("agents/platform/rest/"))
+                    .or(inModuleDirectory("agents/platform/ui/")).or(inModuleDirectory("agents/platform/cli/"))
+                    .or(inModuleDirectory("agents/platform/mc-agent-security/")))
+            .should().dependOnClassesThat(inModuleDirectory("agents/management/mc-namespace/")
+                    .or(inModuleDirectory("agents/management/mc-namespace-file/"))
+                    .or(inModuleDirectory("agents/management/mc-namespace-pg/"))
+                    .or(inModuleDirectory("agents/management/mc-agent-registry/"))
+                    .or(inModuleDirectory("agents/management/mc-agent-registry-github/"))
+                    .or(inModuleDirectory("agents/management/mc-agent-registry-file/"))
+                    .or(inModuleDirectory("agents/management/mc-agent-registry-initialdata/"))
+                    .or(inModuleDirectory("agents/management/mc-agent-registry-pg/"))
+                    .or(inModuleDirectory("agents/management/mc-agent-registry-workflow/")))
+            .as("Levels: no delivery module depends on an implementation of the namespaces or the registry");
 
     /**
      * The vector store is a side area that lies under agents/ for now: a

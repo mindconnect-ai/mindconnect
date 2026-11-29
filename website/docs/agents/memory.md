@@ -135,9 +135,9 @@ thresholds beside them — is not read.
 ## How a plugin changes what the model is sent
 
 Memory is a plugin like any other (`MemoryPlugin`): it changes the request of
-a model call in the `RuntimeHook.MODEL_CALL` hook. That hook is the
+a model call in the `SessionHook.MODEL_CALL` hook. That hook is the
 extension point for whatever else has to shape the request — a plugin
-registers `registry.before(RuntimeHook.MODEL_CALL, …)` and returns the call
+registers `registry.before(SessionHook.MODEL_CALL, …)` and returns the call
 with another prompt — the loop's `LlmPrompt`: model settings, instructions,
 tools, history (see
 [Writing a plugin](./embedding.md#writing-a-plugin)). The working-memory view

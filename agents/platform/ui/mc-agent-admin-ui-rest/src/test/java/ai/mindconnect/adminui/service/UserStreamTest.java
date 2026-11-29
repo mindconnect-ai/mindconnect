@@ -1,6 +1,9 @@
 package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.service.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.service.InMemorySessionRepository;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.taskqueue.TaskOutcome;
@@ -74,10 +77,10 @@ class UserStreamTest {
         });
         monitor = new TaskMonitor(queue, TaskMonitorTest.runtimeWithAlicesSession(ALICE_SESSION,
                 ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test"))));
-        var stored = new ai.mindconnect.agent.runtime.store.InMemorySessionRepository(ScopeSupplier.local());
-        var messages = new ai.mindconnect.agent.runtime.store.InMemorySessionMessageRepository(ScopeSupplier.local(), java.time.Clock.systemUTC());
+        var stored = new InMemorySessionRepository(ScopeSupplier.local());
+        var messages = new InMemorySessionMessageRepository(ScopeSupplier.local(), java.time.Clock.systemUTC());
         sessions = new ai.mindconnect.agent.management.RepositorySessionManagement(stored,
-                new ai.mindconnect.agent.runtime.store.DefaultSessionStore(stored, messages),
+                new DefaultSessionStore(stored, messages),
                 new ai.mindconnect.agent.management.adapter.InMemoryAgentRepository(ScopeSupplier.local()),
                 ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy.unrestricted(), List.of(),
                 new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> Optional.empty()));

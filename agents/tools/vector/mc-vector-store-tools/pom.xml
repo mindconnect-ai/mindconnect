@@ -65,13 +65,6 @@
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
-        <!-- Optional: docx/pdf extraction for vector_ingest_file; plain-text
-             fallback without it. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools-document</artifactId>
-            <optional>true</optional>
-        </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
@@ -94,11 +87,6 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-namespace-core</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

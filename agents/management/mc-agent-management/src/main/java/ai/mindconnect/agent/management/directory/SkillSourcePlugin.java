@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.management.directory;
 
-import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
+import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;

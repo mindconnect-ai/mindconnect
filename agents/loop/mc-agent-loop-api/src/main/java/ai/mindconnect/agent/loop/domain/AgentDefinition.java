@@ -98,21 +98,21 @@ public record AgentDefinition(
 
     /** This agent with these skills in reach too; the first one picked ends "every skill". */
     public AgentDefinition withSkill(String... skillName) {
-        return with(SKILL, joined(skill().orElse(List.of()), skillName));
+        return with(SKILL, joined(skills().orElse(List.of()), skillName));
     }
 
     /** This agent able to hand a task to these agents too. */
     public AgentDefinition withSubAgent(String... agentName) {
-        return with(SUB_AGENT, joined(subAgent(), agentName));
+        return with(SUB_AGENT, joined(subAgents(), agentName));
     }
 
     /** The agents this one may hand a task to; none when it names none. */
-    public List<String> subAgent() {
+    public List<String> subAgents() {
         return metadata.get(SUB_AGENT) instanceof List<?> names ? names.stream().map(String::valueOf).toList() : List.of();
     }
 
     /** The skills this agent may load; empty when it may load every skill, an empty list when none. */
-    public Optional<List<String>> skill() {
+    public Optional<List<String>> skills() {
         return metadata.get(SKILL) instanceof List<?> picked
                 ? Optional.of(picked.stream().map(String::valueOf).toList()) : Optional.empty();
     }

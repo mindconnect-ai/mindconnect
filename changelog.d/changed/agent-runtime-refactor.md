@@ -41,7 +41,7 @@
   the tool registry, skills from disk, the tokenizer — is a plugin handed to
   it, and a plugin of a kind the builder installs itself takes its place. A
   Spring Boot application gets the same runtime from the one starter
-  `mc-agent-starter-runtime-engine`, with its services as beans, and adds to
+  `mc-agent-starter-session`, with its services as beans, and adds to
   it by defining a `Plugin` bean. See the Embedding page.
 - **extensions:** **an extension brings a runtime plugin instead of a runtime
   feature.** A class implementing `ai.mindconnect.plugin.Plugin`, registered in

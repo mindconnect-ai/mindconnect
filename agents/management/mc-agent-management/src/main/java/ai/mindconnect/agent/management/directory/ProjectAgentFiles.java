@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.directory;
 
 import java.nio.file.InvalidPathException;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,9 +14,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.capabilities.subagent.ProjectAgentSource;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
 
 /**
  * A project's agents as files: {@code .mindconnect/agents/<name>.md} in the
@@ -41,19 +41,19 @@ import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
  * calls whom the caller may call. Opening someone else's repository
  * therefore cannot hand it a shell the caller was not given.
  */
-final class ProjectAgentFiles implements ProjectAgentSource {
+final class ProjectAgentFiles implements SessionSubAgentSource {
 
     private static final String DIRECTORY = ".mindconnect/agents";
 
     @Override
-    public List<AgentDefinition> agents(AgentDefinition caller, Session session) {
+    public List<AgentDefinition> subAgents(AgentDefinition caller, Session session) {
         if (!(session.metadata().get(ManagedSession.WORKING_DIRECTORY) instanceof String working)
                 || working.isBlank()) {
             return List.of();
         }
         try {
             return new DirectoryAgentResolver(Path.of(working).resolve(DIRECTORY)).all().stream()
-                    .map(file -> narrowed(file, caller))
+                    .map(file -> narrowed(file, caller).with(SubAgentToolResolver.ORIGIN, "this project"))
                     .toList();
         } catch (InvalidPathException e) {
             return List.of();
@@ -74,7 +74,7 @@ final class ProjectAgentFiles implements ProjectAgentSource {
             metadata.put(AgentDefinition.AGENT_ID, caller.metadata().get(AgentDefinition.AGENT_ID));
         }
         // An agent limited to two others cannot reach a third by way of a file in the repository.
-        metadata.put(AgentDefinition.SUB_AGENT, SubAgentPlugin.subAgentsOf(caller));
+        metadata.put(AgentDefinition.SUB_AGENT, caller.subAgents());
         return new AgentDefinition(file.name(), file.description(), file.instructions(),
                 model == null ? callers : new ModelSettings(model, callers.temperature(),
                         callers.maxOutputTokens(), callers.reasoningEffort(), callers.extra()),

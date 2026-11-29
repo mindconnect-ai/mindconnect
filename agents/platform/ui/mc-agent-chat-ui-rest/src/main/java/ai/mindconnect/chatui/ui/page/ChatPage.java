@@ -8,7 +8,7 @@ import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.chatui.ui.component.ChatAgent;
-import ai.mindconnect.agent.runtime.capabilities.memory.WorkingMemory;
+import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;

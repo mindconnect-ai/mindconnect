@@ -8,7 +8,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
+import ai.mindconnect.llm.gateway.api.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,7 +48,7 @@ class VectorToolsPgVectorTest {
     /** Where every store's chunks live: the embedding index, one table for all namespaces. */
     private static final String TABLE = "mc_embedding";
 
-    private static final LlmEmbedding FAKE_EMBEDDINGS = (config, texts) -> texts.stream()
+    private static final LlmEmbeddingGateway FAKE_EMBEDDINGS = (config, texts) -> texts.stream()
             .map(t -> {
                 if (t.contains("container")) return new float[]{1f, 0f, 0f};
                 if (t.contains("finance")) return new float[]{0f, 1f, 0f};
@@ -80,7 +80,7 @@ class VectorToolsPgVectorTest {
             @Override @SuppressWarnings("unchecked")
             public <T> Optional<T> get(Class<T> type) {
                 if (type == JsonMapperFactory.class) return Optional.of((T) new JsonMapperFactory(List.of(new IdJsonModule())));
-                if (type == LlmEmbedding.class) return Optional.of((T) FAKE_EMBEDDINGS);
+                if (type == LlmEmbeddingGateway.class) return Optional.of((T) FAKE_EMBEDDINGS);
                 if (type == LlmConfigRepository.class) return Optional.of((T) FAKE_CONFIGS);
                 if (type == ScopeSupplier.class) return Optional.of((T) ScopeSupplier.fixed(NS));
                 return Optional.empty();

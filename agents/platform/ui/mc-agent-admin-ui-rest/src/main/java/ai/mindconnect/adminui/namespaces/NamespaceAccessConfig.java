@@ -1,8 +1,8 @@
 package ai.mindconnect.adminui.namespaces;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.extension.service.ExtensionService;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.extension.port.in.ExtensionService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;

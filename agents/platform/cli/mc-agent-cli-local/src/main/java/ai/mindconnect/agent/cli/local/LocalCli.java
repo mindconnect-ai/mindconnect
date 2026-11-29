@@ -10,14 +10,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.runtime.api.domain.EventType;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.Turn;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
-import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
-import ai.mindconnect.agent.runtime.api.port.in.Subscription;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.EventType;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.Subscription;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 
 /**
  * The conversation on the terminal: reads a line, submits it as a turn,
@@ -30,12 +30,12 @@ public final class LocalCli {
     private static final String EXIT = "/exit";
     private static final long POLL_MILLIS = 50;
 
-    private final AgentRuntime runtime;
+    private final SessionRuntime runtime;
     private final Session session;
     private final BufferedReader in;
     private final PrintStream out;
 
-    public LocalCli(AgentRuntime runtime, Session session, BufferedReader in, PrintStream out) {
+    public LocalCli(SessionRuntime runtime, Session session, BufferedReader in, PrintStream out) {
         this.runtime = runtime;
         this.session = session;
         this.in = in;
@@ -69,8 +69,8 @@ public final class LocalCli {
         })) {
             Turn turn = awaitRest(turnId);
             while (turn.status() == TurnStatus.INTERRUPTED) {
-                runtime.turnService().resume(turnId, answers(turn.interruption()));
-                turn = awaitResumed(turnId, turn.interruption());
+                runtime.turnService().resume(turnId, answers(turn.interruptions()));
+                turn = awaitResumed(turnId, turn.interruptions());
             }
             report(turn, streamed.get());
         }
@@ -128,7 +128,7 @@ public final class LocalCli {
     /** After a resume the turn still reads as interrupted until a worker takes the answers up: wait for that first. */
     private Turn awaitResumed(TurnId turnId, List<Interruption> answered) {
         Turn turn = awaitRest(turnId);
-        while (turn.status() == TurnStatus.INTERRUPTED && turn.interruption().equals(answered)) {
+        while (turn.status() == TurnStatus.INTERRUPTED && turn.interruptions().equals(answered)) {
             pause();
             turn = awaitRest(turnId);
         }

@@ -9,15 +9,15 @@ import ai.mindconnect.adminui.ui.page.LlmConfigDetailPage;
 import ai.mindconnect.adminui.ui.page.LlmConfigFormPage;
 import ai.mindconnect.adminui.ui.page.LlmConfigListPage;
 import ai.mindconnect.adminui.ui.component.LlmConfigFormComponent.ModelChoices;
-import ai.mindconnect.llm.providers.ModelListing;
-import ai.mindconnect.llm.providers.ProviderModelCatalog;
-import ai.mindconnect.llm.providers.lmstudio.LmStudioModel;
-import ai.mindconnect.llm.providers.lmstudio.LmStudioModelCatalog;
+import ai.mindconnect.llm.model.catalog.ModelListing;
+import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
+import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModel;
+import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModelCatalog;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
-import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
+import ai.mindconnect.llm.management.api.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
@@ -89,7 +89,7 @@ public class LlmConfigUiController {
             }
         }
         LlmConfigId id = idValue == null || idValue.isBlank() ? null : LlmConfigId.of(idValue);
-        LlmProvider provider = LlmConfigForm.providerFrom(new FormBody(raw));
+        LlmModelProvider provider = LlmConfigForm.providerFrom(new FormBody(raw));
         // The rebuilt field keeps the trigger that reloads the model list —
         // an encrypted key is exactly when the list becomes fetchable.
         String swapUrl = ProviderModelCatalog.supports(provider)
@@ -131,7 +131,7 @@ public class LlmConfigUiController {
         boolean isAlias = body.bool("isAlias",
                 config != null && config.isAlias());
         LlmConfigType type = LlmConfigForm.typeFrom(body, config != null ? config.type() : LlmConfigType.CHAT);
-        LlmProvider provider = LlmConfigForm.providerFrom(body);
+        LlmModelProvider provider = LlmConfigForm.providerFrom(body);
         if (provider == null && config != null) provider = config.provider();
         String model = or(body.str("model"), config == null ? null : config.model());
         String apiKey = or(body.str("apiKey"), config == null ? null : config.apiKey());
@@ -144,7 +144,7 @@ public class LlmConfigUiController {
         boolean modelPicked = "model".equals(reason);
         boolean contextEmpty = body.numOrNull("contextWindowTokens") == null;
         String pickedId = null;
-        if (!isAlias && provider == StandardLlmProvider.LM_STUDIO) {
+        if (!isAlias && provider == StandardLlmModelProvider.LM_STUDIO) {
             ModelListing<LmStudioModel> catalog = lmStudio.fetch(baseUrl);
             choices = ModelChoices.ofLmStudio(catalog);
             LmStudioModel picked = catalog.find(m -> m.id().equals(model));
@@ -216,10 +216,10 @@ public class LlmConfigUiController {
      *
      * @param providerSwitched whether the provider select triggered this render
      */
-    static String baseUrlFor(LlmProvider provider, String baseUrl, boolean providerSwitched) {
+    static String baseUrlFor(LlmModelProvider provider, String baseUrl, boolean providerSwitched) {
         if (provider == null) return baseUrl;
         boolean empty = baseUrl == null || baseUrl.isBlank();
-        if (empty || (providerSwitched && StandardLlmProvider.isADefaultBaseUrl(baseUrl))) {
+        if (empty || (providerSwitched && StandardLlmModelProvider.isADefaultBaseUrl(baseUrl))) {
             return provider.defaultBaseUrl();
         }
         return baseUrl;
@@ -267,7 +267,7 @@ public class LlmConfigUiController {
      */
     private ModelChoices modelChoicesFor(LlmConfig config) {
         if (config.isAlias()) return ModelChoices.none();
-        if (config.provider() == StandardLlmProvider.LM_STUDIO) {
+        if (config.provider() == StandardLlmModelProvider.LM_STUDIO) {
             return ModelChoices.ofLmStudio(lmStudio.fetch(config.baseUrl()));
         }
         if (!ProviderModelCatalog.supports(config.provider())) return ModelChoices.none();
@@ -279,7 +279,7 @@ public class LlmConfigUiController {
      * ${VAR}} expanded and {@code enc:} decrypted, exactly as before a call.
      * For a form that has a provider, an endpoint and a key but no config yet.
      */
-    private ModelListing<ProviderModelCatalog.Model> remoteModels(LlmProvider provider, String baseUrl, String apiKey) {
+    private ModelListing<ProviderModelCatalog.Model> remoteModels(LlmModelProvider provider, String baseUrl, String apiKey) {
         LlmConfig probe = new LlmConfig(LlmConfigId.random(), "probe", provider, null, baseUrl, apiKey,
                 0, 0, Map.of(), null, false, null, null, null, LlmConfigType.CHAT, null);
         LlmConfig asked = probe;

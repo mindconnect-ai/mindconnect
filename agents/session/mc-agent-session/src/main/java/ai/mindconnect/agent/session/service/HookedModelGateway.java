@@ -1,0 +1,55 @@
+package ai.mindconnect.agent.session.service;
+
+import java.util.List;
+import java.util.OptionalInt;
+
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.session.api.domain.AgentContext;
+import ai.mindconnect.agent.session.api.domain.ModelCall;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+
+/**
+ * The session's hooks around the one {@link ModelGateway}, for one turn: the
+ * loop asks this gateway as it would ask any other and never learns of the
+ * hooks. The instructions, the tools on offer and the call itself are each a
+ * hook point, run anew for every call — a skill loaded or a tool found
+ * mid-turn shows in the next one.
+ */
+public final class HookedModelGateway implements ModelGateway {
+
+    private final ModelGateway gateway;
+    private final HookRunner hooks;
+    private final AgentContext context;
+
+    public HookedModelGateway(ModelGateway gateway, HookRunner hooks, AgentContext context) {
+        this.gateway = gateway;
+        this.hooks = hooks;
+        this.context = context;
+    }
+
+    @Override
+    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener listener) {
+        String instructions = hooks.run(SessionHook.INSTRUCTIONS, context, asked -> prompt.instructions());
+        // Starts from what exists and the agent names; who may see what is the hooks' business.
+        List<ToolDefinition> offered = hooks.run(SessionHook.TOOL_OFFER, context, asked ->
+                prompt.tool().stream().filter(tool -> asked.agent().uses(tool.name())).toList());
+        LlmPrompt hooked = new LlmPrompt(prompt.modelSettings(), instructions, offered, prompt.history());
+        return hooks.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked),
+                call -> gateway.ask(requestId, sessionId, call.prompt(), listener));
+    }
+
+    @Override
+    public OptionalInt contextWindowTokens(ModelSettings settings) {
+        return gateway.contextWindowTokens(settings);
+    }
+
+    @Override
+    public void cancel(String requestId) {
+        gateway.cancel(requestId);
+    }
+}

@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.setup;
 
+import ai.mindconnect.credentials.service.DefaultConnectionService;
+import ai.mindconnect.user.service.DefaultNotificationService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -7,12 +9,12 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
-import ai.mindconnect.credentials.service.ConnectionService;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.user.adapter.memory.InMemoryNotificationRepository;
 import ai.mindconnect.user.domain.Notification;
 import ai.mindconnect.user.domain.NotificationLevel;
-import ai.mindconnect.user.service.NotificationService;
+import ai.mindconnect.user.port.in.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 
@@ -36,9 +38,9 @@ class ConnectionSetupCheckTest {
             .description("The mailbox the email tools read.")
             .allowingSeveral();
 
-    private final ConnectionService service = new ConnectionService(new InMemoryConnectionRepository());
+    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
     private final NotificationService notifications =
-            new NotificationService(new InMemoryNotificationRepository());
+            new DefaultNotificationService(new InMemoryNotificationRepository());
 
     @Test
     void a_user_with_nothing_attached_is_asked_once_per_provider() {

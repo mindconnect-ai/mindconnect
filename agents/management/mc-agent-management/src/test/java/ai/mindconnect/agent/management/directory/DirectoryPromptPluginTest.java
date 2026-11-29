@@ -12,12 +12,12 @@ import java.util.Map;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.api.hook.AgentContext;
-import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
+import ai.mindconnect.agent.session.api.domain.AgentContext;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
@@ -59,7 +59,7 @@ class DirectoryPromptPluginTest {
         PluginRegistry registry = new DefaultPluginRegistry()
                 .install(new DirectoryPromptPlugin(InstructionFileReader.of(home.toString())));
         Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null, metadata, Instant.EPOCH);
-        return registry.run(RuntimeHook.INSTRUCTIONS, new AgentContext(session, AGENT, TurnId.of("t1")),
+        return registry.run(SessionHook.INSTRUCTIONS, new AgentContext(session, AGENT, TurnId.of("t1")),
                 ignored -> "You code.");
     }
 }

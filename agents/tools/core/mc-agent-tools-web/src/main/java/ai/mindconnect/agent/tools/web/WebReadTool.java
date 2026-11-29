@@ -4,6 +4,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.port.out.ChainedDocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -101,7 +102,7 @@ public class WebReadTool implements Tool {
                     return httpError(response.code(), url);
                 }
                 String contentType = response.header("Content-Type", "");
-                if (!reader.reads(contentType)) {
+                if (!reader.canRead(contentType)) {
                     return "Error: " + url + " is " + contentType + ", which no installed reader turns into text; "
                             + "documents such as PDF and Word need mc-agent-tools-document. Use a different source.";
                 }

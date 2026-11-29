@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.adminui.setup.ToolConnections;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
@@ -11,7 +12,7 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.OAuth2UserCreds;
-import ai.mindconnect.credentials.service.ConnectionService;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,7 @@ class ConnectionUiControllerTest {
             .acquire(Acquisition.OAuth.of("ms-graph", "Mail.Read"))
             .allowingSeveral();
 
-    private final ConnectionService service = new ConnectionService(new InMemoryConnectionRepository());
+    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
     private final ConnectionUiController controller = new ConnectionUiController(
             new ToolConnections(provider(registry(EMAIL)), provider(service)));
 

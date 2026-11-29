@@ -1,11 +1,10 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.chatui.ui.UiComponent;
+import ai.mindconnect.agent.session.api.domain.AgentMetadata;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.capabilities.memory.MemoryPlugin;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
+import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 import ai.mindconnect.adminui.ui.controller.AgentUiController;
 import java.util.List;
 
@@ -120,8 +119,8 @@ public final class AgentDetailComponent implements UiComponent {
                 // the header above the tabs already shows the symbol itself.
                 .field(UiField.text("icon", "Icon", AgentSetting.icon(agent)))
                 .field(UiField.text("callableAgents", "Callable Agents", callableAgentsSummary()))
-                .field(UiField.text(SubAgentPlugin.CALLABLE, "Callable by other agents",
-                        SubAgentPlugin.callable(definition) ? "yes" : "no"))
+                .field(UiField.text(AgentMetadata.CALLABLE, "Callable by other agents",
+                        AgentMetadata.callable(definition) ? "yes" : "no"))
                 .field(UiField.text("skills", "Skills", skillsSummary()))
                 .field(UiField.text("llmConfigName", "LLM Config", definition.modelSettings().model()))
                 .field(UiField.text("status", "Status",
@@ -143,13 +142,13 @@ public final class AgentDetailComponent implements UiComponent {
         return switch (AgentSetting.skillsMode(definition)) {
             case AgentSetting.NONE -> "none";
             case AgentSetting.ALL -> "all skills";
-            default -> String.join(", ", SkillPlugin.skillsOf(definition).orElse(List.of()));
+            default -> String.join(", ", definition.skills().orElse(List.of()));
         };
     }
 
     /** The roster, or the word for having none — which means no other agent. */
     private String callableAgentsSummary() {
-        var roster = SubAgentPlugin.subAgentsOf(definition);
+        var roster = definition.subAgents();
         return roster.isEmpty() ? "none" : String.join(", ", roster);
     }
 

@@ -33,8 +33,13 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-user-core</artifactId>
+            <artifactId>mc-user-api</artifactId>
         </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-api</artifactId>
+        </dependency>
+        <!-- Constructs the connection service, the OAuth flow and the tool-level Connections -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-credentials</artifactId>
@@ -56,10 +61,10 @@
             <artifactId>slf4j-api</artifactId>
         </dependency>
 
+        <!-- Constructs the token, notification and user-tool services and StoredUserToolRoster -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-user</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

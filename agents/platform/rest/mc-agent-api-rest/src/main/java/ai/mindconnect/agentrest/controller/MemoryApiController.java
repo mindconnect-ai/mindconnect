@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * What agents remember about the caller across chats — read and delete, for
@@ -41,8 +42,8 @@ public class MemoryApiController {
     private final UserMemoryService memory;
 
     @Autowired
-    public MemoryApiController(ObjectProvider<ai.mindconnect.agent.sdk.AgentRuntime> runtime) {
-        this(runtime.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null));
+    public MemoryApiController(ObjectProvider<PluginRegistry> registry) {
+        this(registry.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null));
     }
 
     MemoryApiController(UserMemoryService memory) {

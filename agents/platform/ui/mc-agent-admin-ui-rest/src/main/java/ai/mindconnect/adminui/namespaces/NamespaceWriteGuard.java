@@ -4,7 +4,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Objects;

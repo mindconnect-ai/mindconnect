@@ -84,7 +84,7 @@ public final class McpToolResolver implements ToolResolver, AutoCloseable {
     }
 
     @Override
-    public List<ToolDefinition> toolDefinition() {
+    public List<ToolDefinition> toolDefinitions() {
         return provider.toolNames().stream()
                 .map(this::resolve)
                 .flatMap(Optional::stream)

@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui;
 
-import ai.mindconnect.extension.service.ExtensionService;
+import ai.mindconnect.extension.port.in.ExtensionService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Configuration;

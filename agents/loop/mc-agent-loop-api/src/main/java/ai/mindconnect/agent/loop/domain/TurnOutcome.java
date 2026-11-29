@@ -10,24 +10,24 @@ import java.util.Set;
  *
  * <p>An outcome is not necessarily the end: {@link #waits()} means the turn
  * goes on once what it waits for is there — an answer from a person to what
- * {@link #interruption()} lists, or a tool that is still running; the caller
+ * {@link #interruptions()} lists, or a tool that is still running; the caller
  * resumes it then instead of holding a thread.
  *
  * @param rounds     how many model rounds were turned; log and task-manager food
  * @param waitingFor the callIds being waited for — only for {@link Status#WAITING}
- * @param interruption of those, the ones that wait for someone outside — a
+ * @param interruptions of those, the ones that wait for someone outside — a
  *                   question, an approval — to be answered when the turn is
  *                   resumed; the others wait for a tool to finish
  * @param text       the final answer as persisted (reviewers applied) — only
  *                   for {@link Status#COMPLETED}, empty otherwise
  */
 public record TurnOutcome(Status status, IncompleteReason incompleteReason,
-                          Usage usage, int rounds, Set<String> waitingFor, List<Interruption> interruption,
+                          Usage usage, int rounds, Set<String> waitingFor, List<Interruption> interruptions,
                           String text) {
 
     public TurnOutcome {
         waitingFor = Set.copyOf(waitingFor);
-        interruption = List.copyOf(interruption);
+        interruptions = List.copyOf(interruptions);
     }
 
     public enum Status { COMPLETED, INCOMPLETE, CANCELLED, WAITING }
@@ -47,17 +47,17 @@ public record TurnOutcome(Status status, IncompleteReason incompleteReason,
     }
 
     /** Not the end — the turn resumes when these calls are done. */
-    public static TurnOutcome waiting(Set<String> callId, List<Interruption> interruption, Usage usage, int rounds) {
-        return new TurnOutcome(Status.WAITING, null, usage, rounds, callId, interruption, "");
+    public static TurnOutcome waiting(Set<String> callIds, List<Interruption> interruptions, Usage usage, int rounds) {
+        return new TurnOutcome(Status.WAITING, null, usage, rounds, callIds, interruptions, "");
     }
 
     public boolean waits() {
         return status == Status.WAITING;
     }
 
-    /** Whether the turn waits for someone to answer what {@link #interruption()} lists — a person, not a tool. */
+    /** Whether the turn waits for someone to answer what {@link #interruptions()} lists — a person, not a tool. */
     public boolean waitsForAnswer() {
-        return waits() && !interruption.isEmpty();
+        return waits() && !interruptions.isEmpty();
     }
 
     @Override

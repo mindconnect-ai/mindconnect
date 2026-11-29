@@ -16,8 +16,8 @@ import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.llm.management.api.domain.LlmCapability;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.runtime.api.domain.LlmContent;
-import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
+import ai.mindconnect.llm.model.api.domain.LlmContent;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /** A stored file in a user's message: shown to a model that reads it, in the turn that brought it. */
 class MediaPartsTest {
@@ -28,7 +28,7 @@ class MediaPartsTest {
             ? Optional.of(new MediaSource.Inline("b3ds", "image/png")) : Optional.empty();
 
     private static LlmConfig model(Set<LlmCapability> capabilities) {
-        return new LlmConfig(LlmConfigId.random(), "model", StandardLlmProvider.OPENAI, "some-model", "https://example",
+        return new LlmConfig(LlmConfigId.random(), "model", StandardLlmModelProvider.OPENAI, "some-model", "https://example",
                 "key", 0.7, 4096, Map.of(), null, false, null, null, null, null, capabilities);
     }
 

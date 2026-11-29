@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.security;
 
 import ai.mindconnect.user.domain.ApiToken;
-import ai.mindconnect.user.service.ApiTokenService;
+import ai.mindconnect.user.port.in.ApiTokenService;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;

@@ -1,0 +1,106 @@
+package ai.mindconnect.agent.plugin.subagent;
+
+import java.util.ArrayList;
+import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.agent.session.api.port.out.SubAgentInheritance;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
+import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
+import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.api.port.out.ChildSessionFactory;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * Sub-agents: an agent that names sub-agents gets {@code run_agent} to hand
+ * one of them a task, {@code run_agents} to hand out several at once and
+ * {@code list_agents} to see who there is, and a child session may write to
+ * the one it came from. All are ordinary tools; the turn service only knows that
+ * a tool may hand its call to other turns.
+ *
+ * <p>One tool with the agent as a parameter and not a tool per agent: the
+ * model learns once what delegating is, an agent may be named like a tool,
+ * and the list of tools stays the same when an agent comes or goes.
+ */
+public final class SubAgentPlugin implements Plugin {
+
+    /** How deep sub-agents may call sub-agents where nothing else is said. */
+    public static final int DEFAULT_MAX_DEPTH = 5;
+
+    /**
+     * How many sessions deep a sub-agent may be: 1 lets an agent call sub-agents that call nobody.
+     * A chain that never ends costs without limit, so there is one.
+     */
+    public static final Setting<Integer> MAX_DEPTH = Setting.number("agent.sub-agents.max-depth",
+            "how many sessions deep a sub-agent may be").defaultsTo(DEFAULT_MAX_DEPTH);
+
+
+    @Override
+    public String name() {
+        return "sub-agents";
+    }
+
+    @Override
+    public List<Setting<?>> settings() {
+        return List.of(MAX_DEPTH);
+    }
+
+    @Override
+    public void install(PluginRegistry registry) {
+        registry.provideDefault(SubAgentInheritance.class, () -> key -> true);
+        SessionAgentResolver agents = SessionAgentResolver.firstOf(() -> registry.all(SessionAgentResolver.class));
+        Supplier<List<SessionSubAgentSource>> projects = () -> registry.all(SessionSubAgentSource.class);
+        Supplier<TurnService> turns = registry.supplier(TurnService.class);
+
+        registry.contribute(SessionToolResolver.class, (caller, session) -> {
+            ToolResolver sendToParent = ToolResolver.of(List.of(new SendToParentTool(turns, session)));
+            return unlisted(caller.subAgents().isEmpty() ? sendToParent : ToolResolver.combineToolResolvers(List.of(sendToParent,
+                    new SubAgentToolResolver(new Roster(caller, agents, projects).forSession(session)))));
+        });
+        registry.provide(ChildSessionFactory.class, () -> new SubAgentSessionFactory(agents, projects,
+                registry.supplier(SessionService.class), registry.get(SubAgentInheritance.class)::inherits,
+                registry.setting(MAX_DEPTH)));
+
+        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
+            List<ToolDefinition> offered = new ArrayList<>(tools);
+            if (!context.agent().subAgents().isEmpty()) {
+                offered.addAll(new SubAgentToolResolver(
+                        new Roster(context.agent(), agents, projects).forSession(context.session())).toolDefinitions());
+            }
+            if (context.session().parentId() != null) {
+                offered.add(SendToParentTool.DEFINITION);
+            }
+            return offered;
+        });
+    }
+
+    /**
+     * The tools by name, but none of them listed: they are offered at the
+     * {@code TOOL_OFFER} hook, where the names a caller may call are known
+     * for its session, and only to an agent that names sub-agents.
+     */
+    private static ToolResolver unlisted(ToolResolver named) {
+        return new ToolResolver() {
+            @Override
+            public List<ToolDefinition> toolDefinitions() {
+                return List.of();
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                return named.resolve(name);
+            }
+        };
+    }
+}

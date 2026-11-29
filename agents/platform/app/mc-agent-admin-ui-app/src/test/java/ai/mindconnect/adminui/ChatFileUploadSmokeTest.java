@@ -10,7 +10,7 @@ import ai.mindconnect.agentrest.service.SessionFileService;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.chatui.service.SessionOwnership;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 

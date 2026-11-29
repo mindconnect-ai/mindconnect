@@ -6,7 +6,7 @@ import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.user.domain.NotificationId;
-import ai.mindconnect.user.service.NotificationService;
+import ai.mindconnect.user.port.in.NotificationService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;

@@ -11,8 +11,6 @@ import java.util.stream.Stream;
 
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
-import ai.mindconnect.agent.loop.adapter.memory.InMemoryAgentLoop;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -23,10 +21,8 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
+import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
 /**
  * A turn that stops for a person: the agent may list files freely, but every
@@ -48,28 +44,21 @@ public final class ApprovalAgentLoopDemo {
         for (String name : List.of("notes.md", "a.tmp", "b.tmp")) Files.writeString(workspace.resolve(name), name);
         System.out.println("workspace: " + workspace);
 
-        try (LlmRuntime llm = LlmRuntime.builder()
-                .gatewayProvider(LlmStandardProviders.create())
-                .configRepository(InMemoryLlmConfigRepository.of(
-                        LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
+        try (AgentLoop loop = new AgentLoopBuilder()
+                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+                .agent(AgentDefinition.of("cleaner", "Cleans up a directory.",
+                        "You work in a directory of your own. Use the tools.")
+                        .withTool("list_files", "delete_file"))
+                .tool(listFiles(workspace), deleteFile(workspace))
+                .permissionRule(PermissionRule.ask("delete_file"))
                 .build()) {
-
-            AgentLoop loop = InMemoryAgentLoop.builder()
-                    .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
-                    .agent(AgentDefinition.of("cleaner", "Cleans up a directory.",
-                            "You work in a directory of your own. Use the tools.")
-                            .withTool("list_files", "delete_file"))
-                    .tool(listFiles(workspace))
-                    .tool(deleteFile(workspace))
-                    .permissionRule(PermissionRule.ask("delete_file"))
-                    .build();
 
             BufferedReader console = new BufferedReader(new InputStreamReader(System.in));
             System.out.println("> " + TASK);
             TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), ApprovalAgentLoopDemo::print);
             TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
             while (outcome.waitsForAnswer()) {
-                InterruptionAnswer[] answer = outcome.interruption().stream()
+                InterruptionAnswer[] answer = outcome.interruptions().stream()
                         .map(waiting -> decision(waiting, console)).toArray(InterruptionAnswer[]::new);
                 outcome = loop.resume(turn, answer);
             }

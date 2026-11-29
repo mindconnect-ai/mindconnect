@@ -5,9 +5,9 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.domain.User;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.UserService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 

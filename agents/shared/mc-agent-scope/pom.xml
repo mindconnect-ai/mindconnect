@@ -19,7 +19,9 @@
         (the one storage partition), Scope (namespace, user and a host's own
         attributes) and ScopeSupplier, which every store and the runtime ask
         for the scope of the call at hand; PerNamespace for stores that keep
-        their data in memory. Builds on the ids of mc-agent-domain only.
+        their data in memory; ThreadBoundScopeSupplier, StartupScope and
+        NamespaceFirstUse for a server that binds the scope per thread.
+        Builds on the ids of mc-agent-domain only.
     </description>
 
     <dependencies>

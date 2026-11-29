@@ -13,10 +13,10 @@ import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.agent.management.api.domain.SessionAttachment;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
-import ai.mindconnect.agent.management.api.port.out.SessionCleanup;
+import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.api.port.out.SessionLifecycleListener;
-import ai.mindconnect.agent.runtime.api.port.in.Subscription;
+import ai.mindconnect.agent.session.api.port.in.Subscription;
 
 /**
  * What is done with sessions beside running turns in them. A session is

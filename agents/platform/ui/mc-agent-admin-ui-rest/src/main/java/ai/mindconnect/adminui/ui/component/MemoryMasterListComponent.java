@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.chatui.ui.UiComponent;
-import ai.mindconnect.agent.runtime.capabilities.memory.WorkingMemory;
+import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.ui.model.UiList;
 
 import ai.mindconnect.agent.SessionId;

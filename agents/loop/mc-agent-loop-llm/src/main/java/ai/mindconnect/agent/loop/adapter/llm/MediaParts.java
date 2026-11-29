@@ -11,7 +11,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.llm.management.api.domain.LlmCapability;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.runtime.api.domain.LlmContent;
+import ai.mindconnect.llm.model.api.domain.LlmContent;
 
 /**
  * The parts of a user's message as one model reads them in one request.

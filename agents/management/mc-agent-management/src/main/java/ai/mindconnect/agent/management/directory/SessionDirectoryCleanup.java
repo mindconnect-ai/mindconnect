@@ -8,8 +8,8 @@ import java.util.Comparator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.port.out.SessionCleanup;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 
 /**
  * Removes a deleted session's own directory under its user's home — its
@@ -33,7 +33,7 @@ public final class SessionDirectoryCleanup implements SessionCleanup {
     }
 
     @Override
-    public void deleted(ManagedSession session) {
+    public void deleted(Session session) {
         userHome.existingSessionDirOf(session.userId().value(),
                 session.id().value()).ifPresent(directory -> {
             try (var paths = Files.walk(directory)) {

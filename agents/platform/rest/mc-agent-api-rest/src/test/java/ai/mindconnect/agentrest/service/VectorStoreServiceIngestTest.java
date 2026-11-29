@@ -12,6 +12,7 @@ import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
@@ -42,7 +43,8 @@ class VectorStoreServiceIngestTest {
                 beans.getBeanProvider(FileStore.class), beans.getBeanProvider(WorkflowDataRepository.class),
                 dir.resolve("tools").toString(),
                 beans.getBeanProvider(ai.mindconnect.common.env.EnvVarResolver.class),
-                new JsonMapperFactory(List.of(new IdJsonModule())));
+                new JsonMapperFactory(List.of(new IdJsonModule())),
+                beans.getBeanProvider(DocumentTextReader.class));
 
         assertThatThrownBy(() -> service.ingestStoredFile("handbook", alices.id().value(), UserId.of("bob")))
                 .isInstanceOf(IllegalArgumentException.class)

@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.format;
 
 import java.time.Instant;
+import ai.mindconnect.agent.session.api.domain.AgentMetadata;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -14,15 +15,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
+import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.capabilities.memory.MemoryPlugin;
-import ai.mindconnect.agent.runtime.capabilities.permission.PermissionPlugin;
-import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
+import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
+import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 
 /**
  * Reads an agent file of the form the earlier runtime wrote: its fields
@@ -52,8 +50,8 @@ final class EarlierAgentJson {
         Map<String, Object> metadata = new HashMap<>();
         metadata.put(AgentDefinition.AGENT_ID, id);
         metadata.put(AgentDefinition.SUB_AGENT, names(agent.get("callableAgents")));
-        if (!agent.path(SubAgentPlugin.CALLABLE).asBoolean(true)) {
-            metadata.put(SubAgentPlugin.CALLABLE, false);
+        if (!agent.path(AgentMetadata.CALLABLE).asBoolean(true)) {
+            metadata.put(AgentMetadata.CALLABLE, false);
         }
         List<String> reviewers = names(agent.get("responseReviewers"));
         if (!reviewers.isEmpty()) {
@@ -102,7 +100,7 @@ final class EarlierAgentJson {
             metadata.put(AgentToolBinding.MAX_RESULT_CHARS, tool.get("maxResultChars").asInt());
         }
         if (tool.path("needsApproval").asBoolean(false)) {
-            metadata.put(PermissionPlugin.NEEDS_APPROVAL, true);
+            metadata.put(AgentMetadata.NEEDS_APPROVAL, true);
         }
         return new ToolBinding(text(tool, "name"), tool.path("deferred").asBoolean(false), metadata);
     }

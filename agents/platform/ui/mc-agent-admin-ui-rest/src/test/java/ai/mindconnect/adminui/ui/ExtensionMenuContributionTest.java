@@ -3,7 +3,7 @@ package ai.mindconnect.adminui.ui;
 import ai.mindconnect.extension.domain.Extension;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.domain.ExtensionManifest;
-import ai.mindconnect.extension.service.ExtensionService;
+import ai.mindconnect.extension.port.in.ExtensionService;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

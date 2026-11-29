@@ -12,11 +12,10 @@ import ai.mindconnect.extension.domain.ExtensionRegistry;
 import ai.mindconnect.extension.port.out.BrandActivationRepository;
 import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
 import ai.mindconnect.extension.port.out.InstalledSeedRepository;
-import ai.mindconnect.agent.sdk.AgentRuntime;
-import ai.mindconnect.extension.runtime.ExtensionPlugin;
-import ai.mindconnect.extension.runtime.FileExtensionPlugin;
-import ai.mindconnect.extension.runtime.pg.PgExtensionPlugin;
-import ai.mindconnect.extension.service.ExtensionService;
+import ai.mindconnect.extension.plugin.ExtensionPlugin;
+import ai.mindconnect.extension.adapter.file.FileExtensionPlugin;
+import ai.mindconnect.extension.adapter.pg.PgExtensionPlugin;
+import ai.mindconnect.extension.port.in.ExtensionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -31,6 +30,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Wires the extensions of an installation: the manifests on the classpath
@@ -91,14 +91,14 @@ public class ExtensionAutoConfiguration {
 
     // ── the runtime's extensions, for the application's own beans ───────────
 
-    @Bean ExtensionRegistry extensionRegistry(AgentRuntime r) { return r.service(ExtensionRegistry.class); }
-    @Bean ExtensionService extensionService(AgentRuntime r) { return r.service(ExtensionService.class); }
-    @Bean ExtensionActivationRepository extensionActivationRepository(AgentRuntime r) {
-        return r.service(ExtensionActivationRepository.class);
+    @Bean ExtensionRegistry extensionRegistry(PluginRegistry r) { return r.get(ExtensionRegistry.class); }
+    @Bean ExtensionService extensionService(PluginRegistry r) { return r.get(ExtensionService.class); }
+    @Bean ExtensionActivationRepository extensionActivationRepository(PluginRegistry r) {
+        return r.get(ExtensionActivationRepository.class);
     }
-    @Bean InstalledSeedRepository installedSeedRepository(AgentRuntime r) { return r.service(InstalledSeedRepository.class); }
-    @Bean BrandActivationRepository brandActivationRepository(AgentRuntime r) {
-        return r.service(BrandActivationRepository.class);
+    @Bean InstalledSeedRepository installedSeedRepository(PluginRegistry r) { return r.get(InstalledSeedRepository.class); }
+    @Bean BrandActivationRepository brandActivationRepository(PluginRegistry r) {
+        return r.get(BrandActivationRepository.class);
     }
 
     @Bean

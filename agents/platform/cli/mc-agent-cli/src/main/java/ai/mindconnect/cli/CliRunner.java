@@ -9,7 +9,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.cli.agentclient.AgentClient;
 import ai.mindconnect.cli.agentclient.LocalAgentClient;
 import ai.mindconnect.cli.agentclient.LocalClientFactory;

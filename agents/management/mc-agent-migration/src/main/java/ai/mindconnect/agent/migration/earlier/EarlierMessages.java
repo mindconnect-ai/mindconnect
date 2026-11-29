@@ -16,8 +16,8 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
-import ai.mindconnect.agent.runtime.api.domain.StoredMessage;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.api.domain.StoredMessage;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
 
 /**
  * A message of a conversation as the message repository kept it, read from

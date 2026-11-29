@@ -9,22 +9,22 @@ with MCP servers named in code. No harness, no server, no storage.
 ## What it shows
 
 [`McpAgentLoopDemo`](src/main/java/ai/mindconnect/demo/mcp/McpAgentLoopDemo.java) gives the loop bash from our
-plugins and the reference filesystem MCP server, started on this machine through `npx`, in one resolver. Both work
-in a fresh temporary directory:
+plugins and the reference filesystem MCP server, started on this machine through `npx`. Both work in a fresh
+temporary directory:
 
 ```java
-try (LlmRuntime llm = OpenAi.llmRuntime();
-     CompositeToolResolver tool = ToolResolver.firstOf(
-             AgentLoopPluginToolResolver.load(workspace, Map.of(), List.of("bash")::contains),
-             McpToolResolver.of(McpServer.process("fs",
-                     "npx", "-y", "@modelcontextprotocol/server-filesystem", workspace.toString())))) {
-    AgentLoop loop = DefaultAgentLoop.of(LlmChatModelGateway.of(llm.chat(), OpenAi.CONFIG), instructions, tool);
+try (AgentLoop loop = new AgentLoopBuilder()
+        .model(OpenAi.config())
+        .instructions(instructions)
+        .toolPlugin(workspace, Map.of(), List.of("bash")::contains)
+        .mcpServer(McpServer.process("fs",
+                "npx", "-y", "@modelcontextprotocol/server-filesystem", workspace.toString()))
+        .build()) {
     ...
 }
 ```
 
 ```
-tools: [bash, fs_read_file, fs_read_text_file, fs_write_file, fs_list_directory, ...]
   calls fs_read_text_file {path=.../todo.txt}
   fs_read_text_file -> water the plants answer the mail
   calls fs_write_file {path=.../done.txt, content=water the plants}
@@ -50,12 +50,13 @@ mvn -q -f agents/demo/mc-agent-mcp-demo/pom.xml compile exec:java -Dexec.mainCla
 
 - `McpServer.process(id, command…)` and `McpServer.http(id, url)` name a server; the id heads its tools' names
   (`fs_read_file`). `withEnvironment(name, value)` and `withHeader(name, value)` add what the server needs.
-- `McpToolResolver.of(server…)` builds the gateway, its connections and an in-memory registry itself. A server
-  starts the first time its tools are asked for; its connection lasts as long as the resolver.
-- `ToolResolver.firstOf(…)` makes one `CompositeToolResolver`: each name once, from the first part that has it,
-  and closing it closes every part — the plugin registry and the MCP servers — even when one fails.
+- `mcpServer(server…)` (it needs `mc-agent-tools-mcp`, optional in the builder) builds the gateway, its
+  connections and an in-memory registry through `McpToolResolver`. A server starts the first time its tools are
+  asked for; its connection lasts as long as the loop.
+- The builder offers each tool name once, from the first source that has it, and closing the loop closes every
+  source — the plugin registry and the MCP servers — even when one fails.
 
 ## What it pulls in
 
-49 jars at run time, no Spring among them: the loop and the LLM gateway, our file and bash plugins, and for MCP
+51 jars at run time, no Spring among them: the loop builder and the LLM gateway, our file and bash plugins, and for MCP
 the gateway, its proxy, the MCP SDK (with Jackson 3 and Reactor).

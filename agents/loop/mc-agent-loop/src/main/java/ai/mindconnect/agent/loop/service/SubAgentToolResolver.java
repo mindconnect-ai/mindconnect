@@ -45,7 +45,7 @@ public final class SubAgentToolResolver implements ToolResolver {
     }
 
     @Override
-    public List<ToolDefinition> toolDefinition() {
+    public List<ToolDefinition> toolDefinitions() {
         return agentResolver.all().isEmpty() ? List.of() : tools.stream().map(Tool::definition).toList();
     }
 

@@ -7,7 +7,7 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolId;
-import ai.mindconnect.user.service.UserToolService;
+import ai.mindconnect.user.port.in.UserToolService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 

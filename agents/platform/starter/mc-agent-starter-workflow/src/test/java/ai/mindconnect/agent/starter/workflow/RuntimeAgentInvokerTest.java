@@ -33,16 +33,17 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.runtime.store.InMemorySessionRepositoryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 
 /** An agent-call step against the runtime: a turn of a stored agent, in a session of the run's own. */
 class RuntimeAgentInvokerTest {
@@ -59,14 +60,16 @@ class RuntimeAgentInvokerTest {
         }
     };
 
-    private AgentRuntime runtime;
+    private final PluginRegistry pluginRegistry = new DefaultPluginRegistry();
+    private SessionRuntime runtime;
     private RuntimeAgentInvoker invoker;
 
     @BeforeEach
     void build() {
         ScopeSupplier scope = ScopeSupplier.fixed(Scope.of(new Namespace("test")));
-        runtime = AgentRuntime.builder()
-                .model(model)
+        runtime = new SessionRuntimeBuilder()
+                .registry(pluginRegistry)
+                .modelGateway(model)
                 .tool(sendMail())
                 // A tool nobody ruled on asks first: what the server does for a tool that needs approval.
                 .unruledTools(PermissionEffect.ASK)
@@ -81,11 +84,10 @@ class RuntimeAgentInvokerTest {
                         registry.provide(ScopeSupplier.class, () -> scope);
                     }
                 })
-                .plugin(new InMemorySessionRepositoryPlugin())
                 .plugin(new InMemoryAgentRepositoryPlugin())
                 .plugin(new ManagementPlugin())
                 .build();
-        invoker = new RuntimeAgentInvoker(runtime, new WorkflowCaller(null), Duration.ofSeconds(10));
+        invoker = new RuntimeAgentInvoker(pluginRegistry, new WorkflowCaller(null), Duration.ofSeconds(10));
     }
 
     @AfterEach
@@ -95,12 +97,12 @@ class RuntimeAgentInvokerTest {
 
     @Test
     void the_named_agent_answers_in_a_session_of_the_runs_own() {
-        runtime.service(AgentManagement.class).create(ManagedAgent.of(agent("writer", List.of())));
+        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(agent("writer", List.of())));
         script.add(TurnMessage.assistant("Done."));
 
         assertThat(invoker.call("writer", "Write it.", null)).isEqualTo("Done.");
 
-        List<ManagedSession> opened = runtime.service(SessionManagement.class)
+        List<ManagedSession> opened = pluginRegistry.get(SessionManagement.class)
                 .list(UserId.of(WorkflowAgentCalls.WORKFLOW_USER));
         assertThat(opened).as("kept out of a user's chats by its type").extracting(ManagedSession::type)
                 .containsExactly(WorkflowAgentCalls.SESSION_TYPE);
@@ -108,7 +110,7 @@ class RuntimeAgentInvokerTest {
 
     @Test
     void a_turn_that_asks_for_an_approval_fails_the_step_and_is_given_up() {
-        runtime.service(AgentManagement.class).create(
+        pluginRegistry.get(AgentManagement.class).create(
                 ManagedAgent.of(agent("mailer", ToolBinding.allOf("mail_send"))));
         script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "mail_send", Map.of()))));
 
@@ -127,7 +129,7 @@ class RuntimeAgentInvokerTest {
                 "tools", List.of(Map.of("name", "mail_send", "tool", "smtp"))));
         invoker.upsertAgent(Map.of("name", "inline", "systemPrompt", "Second."));
 
-        AgentDefinition stored = runtime.service(AgentManagement.class).findByName("inline").orElseThrow()
+        AgentDefinition stored = pluginRegistry.get(AgentManagement.class).findByName("inline").orElseThrow()
                 .definition();
         assertThat(stored.instructions()).isEqualTo("Second.");
         assertThat(stored.modelSettings().model()).as("what the spec leaves out stays").isEqualTo("small");

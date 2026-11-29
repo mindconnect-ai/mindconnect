@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui;
 
+import ai.mindconnect.extension.service.DefaultExtensionService;
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.adminui.namespaces.NamespaceAccessInterceptor;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
@@ -11,10 +13,10 @@ import ai.mindconnect.extension.domain.Extension;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.domain.ExtensionManifest;
 import ai.mindconnect.extension.domain.ExtensionRegistry;
-import ai.mindconnect.extension.service.ExtensionService;
+import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceRole;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiStack;
 import org.junit.jupiter.api.AfterEach;
@@ -57,7 +59,7 @@ class ExtensionApiRouteTest {
     private static final ExtensionId SCHEDULER = ExtensionId.of("scheduler");
 
     private final InMemoryExtensionActivationRepository decisions = new InMemoryExtensionActivationRepository();
-    private final ExtensionService extensions = new ExtensionService(new ExtensionRegistry(List.of(
+    private final ExtensionService extensions = new DefaultExtensionService(new ExtensionRegistry(List.of(
             new Extension(new ExtensionManifest(SCHEDULER, "Scheduler", "1.0", null, null, null, null, true, null,
                     new ExtensionManifest.Contributes(null, null, null, new ExtensionManifest.Ui(null, List.of(
                             new ExtensionManifest.Ui.Route("/admin/scheduler/**", List.of("ADMIN")),
@@ -65,7 +67,7 @@ class ExtensionApiRouteTest {
                             new ExtensionManifest.Ui.Route("/api/scheduler/admin/**", List.of("ADMIN"))), null),
                             null, null, null, null)), "scheduler.jar"))), decisions);
 
-    private final NamespaceService namespaces = new NamespaceService(new InMemoryNamespaceRepository(),
+    private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
             id -> Optional.of(Email.of(id.value() + "@acme.example")), "acme.example", List.of());
     private final NamespaceAccessInterceptor access = new NamespaceAccessInterceptor(namespaces,

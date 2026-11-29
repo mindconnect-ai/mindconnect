@@ -16,7 +16,7 @@ import java.util.function.Function;
 public record LlmConfig(
         LlmConfigId id,
         String name,
-        LlmProvider provider,
+        LlmModelProvider provider,
         String model,
         String baseUrl,
         String apiKey,
@@ -44,7 +44,7 @@ public record LlmConfig(
         /**
          * Per-config concurrency limit for in-flight LLM requests. {@code null}
          * (the default) means <em>no limit</em>. Enforced by
-         * {@link ai.mindconnect.llm.gateway.service.ThrottlingLlmGateway}. Use it to stay
+         * the chat gateway. Use it to stay
          * under a provider's rate limit when {@code run_agents} fans out many
          * parallel calls.
          */
@@ -63,7 +63,7 @@ public record LlmConfig(
          * an image or PDF sent with a message reaches the model as content or
          * as a placeholder line. {@code null} means <em>not declared</em> — a
          * config written before the field existed, or one that leaves the
-         * decision to the provider — and then {@link LlmProvider#defaultCapabilities()}
+         * decision to the provider — and then {@link LlmModelProvider#defaultCapabilities()}
          * applies; see {@link #effectiveCapabilities()}. A declared set, the
          * empty set included, always wins over that default.
          */
@@ -87,7 +87,7 @@ public record LlmConfig(
         Long version
 ) {
     /** Without a version: the config saves without a version check. */
-    public LlmConfig(LlmConfigId id, String name, LlmProvider provider, String model, String baseUrl,
+    public LlmConfig(LlmConfigId id, String name, LlmModelProvider provider, String model, String baseUrl,
                      String apiKey, double defaultTemperature, int maxOutputTokens,
                      Map<String, Object> additionalParams, Integer contextWindowTokens, boolean isAlias,
                      String delegatesTo, RetryConfig retry, RateLimitConfig rateLimit, LlmConfigType type,
@@ -191,12 +191,12 @@ public record LlmConfig(
 
     /** The context window stays unknown: it differs from one OpenAI model to the next. */
     public static LlmConfig openAi(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.OPENAI,
-                model, StandardLlmProvider.OPENAI.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.OPENAI,
+                model, StandardLlmModelProvider.OPENAI.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
     }
 
     public static LlmConfig lmStudio(String name, String model, String baseUrl) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.LM_STUDIO,
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.LM_STUDIO,
                 model, baseUrl, "lm-studio", 0.7, 2048, Map.of(), 131_072, false, null, null, null, null, null);
     }
 
@@ -211,18 +211,18 @@ public record LlmConfig(
     }
 
     public static LlmConfig claude(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.ANTHROPIC,
-                model, StandardLlmProvider.ANTHROPIC.defaultBaseUrl(), apiKey, 0.7, 8192, Map.of(), 200_000, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.ANTHROPIC,
+                model, StandardLlmModelProvider.ANTHROPIC.defaultBaseUrl(), apiKey, 0.7, 8192, Map.of(), 200_000, false, null, null, null, null, null);
     }
 
     public static LlmConfig ollama(String name, String model, String baseUrl) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.OLLAMA,
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.OLLAMA,
                 model, baseUrl, "ollama", 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
     }
 
     public static LlmConfig mistral(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.MISTRAL,
-                model, StandardLlmProvider.MISTRAL.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.MISTRAL,
+                model, StandardLlmModelProvider.MISTRAL.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
     }
 
     /**
@@ -230,39 +230,39 @@ public record LlmConfig(
      * @param deployment Azure deployment name (used as the model identifier in the URL)
      */
     public static LlmConfig azureOpenAi(String name, String deployment, String baseUrl, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.AZURE_OPENAI,
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.AZURE_OPENAI,
                 deployment, baseUrl, apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
     }
 
     public static LlmConfig deepSeek(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.DEEPSEEK,
-                model, StandardLlmProvider.DEEPSEEK.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 64_000, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.DEEPSEEK,
+                model, StandardLlmModelProvider.DEEPSEEK.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 64_000, false, null, null, null, null, null);
     }
 
     public static LlmConfig together(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.TOGETHER,
-                model, StandardLlmProvider.TOGETHER.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.TOGETHER,
+                model, StandardLlmModelProvider.TOGETHER.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
     }
 
     public static LlmConfig openRouter(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.OPENROUTER,
-                model, StandardLlmProvider.OPENROUTER.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.OPENROUTER,
+                model, StandardLlmModelProvider.OPENROUTER.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
     }
 
     public static LlmConfig perplexity(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.PERPLEXITY,
-                model, StandardLlmProvider.PERPLEXITY.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.PERPLEXITY,
+                model, StandardLlmModelProvider.PERPLEXITY.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
     }
 
     public static LlmConfig fireworks(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.FIREWORKS,
-                model, StandardLlmProvider.FIREWORKS.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.FIREWORKS,
+                model, StandardLlmModelProvider.FIREWORKS.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
     }
 
     /** xAI's Grok models — {@code grok-4}, {@code grok-4-fast}, {@code grok-3-mini}, … */
     public static LlmConfig xai(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.XAI,
-                model, StandardLlmProvider.XAI.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 256_000, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.XAI,
+                model, StandardLlmModelProvider.XAI.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 256_000, false, null, null, null, null, null);
     }
 
     /**
@@ -271,13 +271,13 @@ public record LlmConfig(
      * URL with {@code https://api.moonshot.cn}.
      */
     public static LlmConfig moonshot(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.MOONSHOT,
-                model, StandardLlmProvider.MOONSHOT.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.MOONSHOT,
+                model, StandardLlmModelProvider.MOONSHOT.defaultBaseUrl(), apiKey, 0.7, 4096, Map.of(), 128_000, false, null, null, null, null, null);
     }
 
     public static LlmConfig googleGemini(String name, String model, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), name, StandardLlmProvider.GOOGLE_GEMINI,
-                model, StandardLlmProvider.GOOGLE_GEMINI.defaultBaseUrl(), apiKey, 0.7, 8192, Map.of(), 1_000_000, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.GOOGLE_GEMINI,
+                model, StandardLlmModelProvider.GOOGLE_GEMINI.defaultBaseUrl(), apiKey, 0.7, 8192, Map.of(), 1_000_000, false, null, null, null, null, null);
     }
 
     /**
@@ -290,7 +290,7 @@ public record LlmConfig(
      * @param baseUrl the provider root, without the {@code /v1/…} path
      * @param apiKey  the key, or {@code null} for a keyless local server
      */
-    public static LlmConfig speechToText(String name, LlmProvider provider, String model,
+    public static LlmConfig speechToText(String name, LlmModelProvider provider, String model,
                                          String baseUrl, String apiKey) {
         return new LlmConfig(LlmConfigId.random(), name, provider, model, baseUrl, apiKey,
                 0.0, 0, Map.of(), null, false, null, null, null,

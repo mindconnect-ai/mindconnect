@@ -111,6 +111,36 @@ its cause.
 - **A file format never depends on a class name.** Persisted JSON carries a
   stable type id.
 
+## Assembling a component
+
+A user puts a component together with its builder; whoever does not want one wires the
+parts by hand. The builders are `LlmRuntimeBuilder` (`llm/mc-llm-builder`),
+`AgentLoopBuilder` (`agents/loop/mc-agent-loop-builder`) and `SessionRuntimeBuilder`
+(`agents/session/mc-agent-session-builder`), each in package `….builder`.
+
+1. **One builder per level, a class of its own, named `<Result>Builder`**, made with `new`.
+   No `X.builder()` on the result, no inner class.
+2. **`build()` returns the port**, the interface of the API the user would hold without
+   the builder (`AgentLoop`, `SessionRuntime`), not a facade.
+3. **The same part has the same name in every builder:** `model`, `agent`, `tool`,
+   `toolResolver`, `skill`, `skillResolver`, `agentResolver`, `permissionRule`,
+   `promptRenderer`, `mcpServer`. A part there is one of is set, one there are many of is added.
+4. **Convenience lives in the builder, not in the ports:** `model(LlmConfig...)`,
+   `skillDirectory(Path)`, `agentDirectory(Path)`, `toolPlugin(…)`, `mcpServer(…)`. The
+   ports stay narrow.
+5. **Optional dependencies only for adapters with foreign jars, and only in a module whose
+   artifact id ends in `-builder`** — or in a starter or an app, the end of the line
+   (`OptionalDependencyTest` of each area). What brings no
+   foreign jar is a fixed dependency. A builder method whose module is missing fails at
+   once and names the artifact (`OptionalModule.require`), never with a
+   `NoClassDefFoundError` later; the classes of an optional module are touched only in a
+   class of their own, after the check.
+6. **Cleaning up is in the result.** What `build()` returns is `AutoCloseable` once it
+   holds something, and closes what the builder made for it (`CloseableGroup`).
+7. **A builder module lies beside its level** and may know every module of it; the level
+   rules hold: the loop builder knows nothing of `session` or `management`, the session
+   builder nothing of `management`, the LLM builder nothing of `agents`.
+
 ## Logging, style, tests
 
 - SLF4J everywhere, never `java.util.logging`. One injected `ObjectMapper` per
@@ -142,7 +172,8 @@ one fails the build, and the store only shrinks.
 | D3 | a constructor takes at most 7 parameters, a record is exempt; a class has at most 30 methods; a class depends on at most 25 other classes of the project |
 | D4 | no class ending in Helper, Util(s), Support, Commons, Holder, Manager; no method starting with process, handle, do unless a supertype names it |
 | Conventions | one constructor per class; SLF4J, never `java.util.logging` |
-| Dependencies | the loop knows no runtime or management, the runtime no management; `llm/`, `conversation/`, `filestore/` and the vector store know nothing of `agents/`. Each is an ArchUnit rule and a POM check (`PomDependencyRule`, dependencies and parent), never frozen |
+| Dependencies | the loop knows no session or management, the session level no management; `llm/`, `conversation/`, `filestore/` and the vector store know nothing of `agents/`. Each is an ArchUnit rule and a POM check (`PomDependencyRule`, dependencies and parent), never frozen |
+| Optional dependencies | only a builder (artifact id ending in `-builder`), a starter (`-starter`) or an app (`-app`) declares `<optional>true</optional>`, besides the build tools lombok, spring-boot-devtools and spring-boot-configuration-processor (`OptionalDependencyRule`); the known exceptions are listed by module, each with why, in the area's `OptionalDependencyTest`, and the test fails when one no longer has an optional dependency, so the list only shrinks |
 
 The three size and coupling rules, and how they count:
 

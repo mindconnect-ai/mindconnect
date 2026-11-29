@@ -30,7 +30,7 @@ class CompositeToolResolverTest {
             this.fails = fails;
         }
 
-        @Override public List<ToolDefinition> toolDefinition() { return List.of(); }
+        @Override public List<ToolDefinition> toolDefinitions() { return List.of(); }
 
         @Override public Optional<Tool> resolve(String toolName) { return Optional.empty(); }
 
@@ -43,12 +43,12 @@ class CompositeToolResolverTest {
 
     @Test
     void a_name_two_parts_know_is_offered_once_from_the_part_a_call_reaches() {
-        CompositeToolResolver composite = ToolResolver.firstOf(
+        CompositeToolResolver composite = ToolResolver.combineToolResolvers(
                 ToolResolver.of(tool("read", "first"), tool("bash", "shell")),
                 ToolResolver.of(tool("read", "second"), tool("fetch", "web")));
 
-        assertThat(composite.toolDefinition()).extracting(ToolDefinition::name).containsExactly("read", "bash", "fetch");
-        assertThat(composite.toolDefinition().get(0).description()).isEqualTo("first");
+        assertThat(composite.toolDefinitions()).extracting(ToolDefinition::name).containsExactly("read", "bash", "fetch");
+        assertThat(composite.toolDefinitions().get(0).description()).isEqualTo("first");
         assertThat(composite.resolve("read").orElseThrow().definition().description()).isEqualTo("first");
         assertThat(composite.resolve("nothing")).isEmpty();
     }
@@ -56,7 +56,7 @@ class CompositeToolResolverTest {
     @Test
     void closing_closes_every_part_that_can_be_closed_even_after_one_failed() {
         List<String> closed = new ArrayList<>();
-        CompositeToolResolver composite = ToolResolver.firstOf(
+        CompositeToolResolver composite = ToolResolver.combineToolResolvers(
                 new Closing(closed, "plugins", true),
                 ToolResolver.of(tool("read", "first")),
                 new Closing(closed, "mcp", false),

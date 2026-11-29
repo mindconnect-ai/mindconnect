@@ -26,6 +26,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jackson</artifactId>
         </dependency>
+        <!-- The config form asks a provider which models it serves. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-model-catalog</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>
@@ -64,7 +69,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-user-core</artifactId>
+            <artifactId>mc-user-api</artifactId>
         </dependency>
         <!-- The tool catalog and the bundle forms read OverlayToolRegistry and ToolBundles. -->
         <dependency>
@@ -76,11 +81,22 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-namespace</artifactId>
         </dependency>
+        <!-- UserTimeZones (the profile page shows the zone in effect): a class of the implementation -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-user</artifactId>
-            <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-api</artifactId>
+        </dependency>
+        <!-- @Slf4j in a few classes; it used to arrive through mc-credentials, which does not use it -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- OAuthConnections, OAuthFlow, OAuthException (the OAuth callback and the tool connections): classes of the implementation -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-credentials</artifactId>
@@ -117,8 +133,13 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-registry-core</artifactId>
+            <artifactId>mc-agent-registry-api</artifactId>
         </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-extension-api</artifactId>
+        </dependency>
+        <!-- ClasspathAudit, ContributionChecker, ExtensionAudit (the extensions page): classes of the implementation -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-extension</artifactId>

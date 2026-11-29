@@ -8,13 +8,12 @@ import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
-import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
-import ai.mindconnect.llm.gateway.service.DefaultLlmGatewayRegistry;
+import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
+import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
-import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
+import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import com.fasterxml.jackson.databind.Module;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -68,17 +67,16 @@ class LlmGatewayConfiguration {
         return new LlmConfigService(configs, prices);
     }
 
-    /** Our standard providers, as the harness's LLM plugin takes them. */
+    /** Our standard chat models, as the harness's LLM plugin takes them. */
     @Bean
-    LlmChatService llmChat(LlmConfigRepository configs, ObjectMapper json) {
+    LlmChatGateway llmChat(LlmConfigRepository configs, ObjectMapper json) {
         OkHttpClient http = new OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(120, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
                 .build();
         LlmConfigResolver resolver = new LlmConfigResolver(EnvVarResolver.system(), EncryptionHelper.noEncryption());
-        return new RoutingLlmChatService(configs,
-                new DefaultLlmGatewayRegistry(new LlmStandardProviders(http, json).chatGateway()), resolver);
+        return new DefaultLlmChatGateway(configs, new LlmStandardModelBundle(http, json).chatModel(), resolver);
     }
 
     @Bean

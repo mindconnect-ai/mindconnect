@@ -5,9 +5,12 @@ description: Build an agent runtime in plain Java with one builder — the engin
 
 # Embedding the runtime
 
-`mc-agent-sdk` assembles an `AgentRuntime` without Spring: one dependency and
-one builder that put the engine and the default capabilities together in the
-process, with agents, tools and skills handed over in code.
+`mc-agent-session-builder` assembles a `SessionRuntime` without Spring: one
+dependency and one builder, `SessionRuntimeBuilder`, that put the engine and the
+default capabilities together in the process, with agents, tools and skills
+handed over in code. What `build()` returns is the runtime API's port
+`SessionRuntime` (`mc-agent-session-api`): the session and turn services, the
+waiting `start`/`resume`/`ask`, and `close()`.
 
 ```java
 Tool weather = Tool.of("get_weather", "The weather in a city.",
@@ -15,9 +18,11 @@ Tool weather = Tool.of("get_weather", "The weather in a city.",
         arguments -> "Sunny in " + arguments.get("city"));
 AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.").withTool("get_weather");
 
-try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini"));   // key from OPENAI_API_KEY
-     AgentRuntime runtime = AgentRuntime.builder().model(model).tool(weather).build()) {
-    Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("me"), assistant));
+try (SessionRuntime runtime = new SessionRuntimeBuilder()
+        .model(LlmConfig.openAi("gpt-5.4-mini"))   // key from OPENAI_API_KEY
+        .tool(weather)
+        .build()) {
+    Session session = runtime.sessionService().open(SessionSpec.of(assistant));
     System.out.println(runtime.ask(session, "Weather in Paris?"));
     System.out.println(runtime.ask(session, "And in Rome?"));      // the same conversation
 }
@@ -31,24 +36,25 @@ outcome says which and lists what the turn asks. A turn that failed is thrown
 as an `IllegalStateException` with its error. A program whose turns may ask takes
 `runtime.start(session, message)` and `runtime.resume(turn, answers…)`, which
 return the `Turn`; both take a `TurnEventListener` as well, for a program that
-shows the answer as it is written. `LlmModel.of(config)` (`mc-agent-loop-llm`)
-is the model of a program with one config, any provider's; the gateway
-providers come from the classpath (`mc-llm-providers`), and closing the model
-ends them.
+shows the answer as it is written. `model(LlmConfig...)` is the model of a program
+that states its configs in code, any provider's, through our models: an agent runs on
+the config its model settings name, one that names none on the first; it needs
+`mc-llm-builder` and `mc-llm-model-standard`, optional in the builder, and closing the
+runtime ends the model's HTTP client.
 
 The long way, for a program that keeps several models, follows each turn
 itself or submits turns in the background:
 
 ```java
-try (LlmRuntime llm = LlmRuntime.builder()
-             .gatewayProvider(LlmStandardProviders.create())
-             .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.openAi("gpt", "gpt-5.4-mini", key)))
+try (LlmRuntime llm = new LlmRuntimeBuilder()
+             .config(LlmConfig.openAi("gpt", "gpt-5.4-mini", key))
              .build();
-     AgentRuntime runtime = AgentRuntime.builder()
-             .model(llm.chat(), "gpt")      // an LlmChatService, or a ModelGateway of your own
+     SessionRuntime runtime = new SessionRuntimeBuilder()
+             .chatGateway(llm.chatGateway())  // an LlmChatGateway built elsewhere
+             .defaultModel("gpt")             // the config of an agent that names none
              .tool(weather)
              .build()) {
-    Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("me"), assistant));
+    Session session = runtime.sessionService().open(SessionSpec.of(assistant));
     TurnId turn = runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"));
     // the turn runs in the background: runtime.turnService().subscribe(turn, listener) follows it,
     // runtime.turnService().find(turn) says how it stands and, once it ended, what it answered
@@ -56,32 +62,36 @@ try (LlmRuntime llm = LlmRuntime.builder()
 ```
 
 An agent belongs to its session: a turn names the session and runs as the
-session's agent (`runtime.sessions().changeAgent(…)` changes it). Everything
-else is asked of the runtime — `runtime.sessions()`, `runtime.turns()`, and
-`runtime.service(X.class)` for whatever a plugin provides.
+session's agent (`runtime.sessionService().changeAgent(…)` changes it). A host
+that asks for more than sessions and turns — what its plugins provide — hands
+the builder a registry of its own, `registry(PluginRegistry)`, and asks that:
+`registry.get(X.class)`.
 
 ## What the builder takes
 
 | Call | What it sets |
 |---|---|
-| `model(LlmChatService)` / `model(LlmChatService, defaultModel)` / `model(ModelGateway)` | the model the turns ask; needed unless a plugin provides one. With a default model an agent whose model settings name none runs on it, so the model is stated once |
-| `agent(…)`, `tool(…)`, `skill(…)` | agents another agent may call by name, tools and skills, handed over in code |
-| `toolResolver(…)` | where tools come from besides the ones handed over one by one: the same `ToolResolver` a bare loop takes — our tool plugins through `AgentLoopPluginToolResolver` (`mc-agent-loop-tools`), — or a `SessionToolResolver` for tools that depend on the session; closed with the runtime |
-| `skillResolver(…)`, `agentResolver(…)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads (`mc-agent-loop-api`, readers in `mc-agent-loop`) |
+| `model(LlmConfig...)` / `chatGateway(LlmChatGateway)` with `defaultModel(String)` / `modelGateway(ModelGateway)` | the model the turns ask, one of the three ways; needed unless a plugin provides one. Configs in code through our models, a gateway built elsewhere, or the loop's port written by the program. An agent whose model settings name none runs on the default model (the first config, or the one `defaultModel` names), so it is stated once. Two of the three ways together, or `defaultModel` with `modelGateway`, fail at `build()` |
+| `agent(…)`, `tool(…)`, `skill(…)` | agents the session's agents find by name — a sub-agent a caller names, a reviewer — tools and skills, handed over in code. The agent that answers in a session is the one it is opened with (`SessionSpec.of(agent)`), which needs no `agent(…)` |
+| `toolResolver(…)` | where tools come from besides the ones handed over one by one: the same `ToolResolver` a bare loop takes, or a `SessionToolResolver` for tools that depend on the session; closed with the runtime |
+| `toolPlugin(workingDirectory, settings, offered)` | our tool plugins' tools — bash, files, web — below a working directory; needs `mc-agent-loop-tools` and the tool modules |
+| `mcpServer(McpServer…)` | the tools of MCP servers; needs `mc-agent-tools-mcp` |
+| `skillResolver(…)`, `agentResolver(…)`, `skillDirectory(Path)`, `agentDirectory(Path)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads |
 | `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves |
-| `permissionRule(PermissionRule…)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `InMemoryAgentLoop.builder()`; tools no rule names are allowed by default |
-| `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-runtime-pebble`; without one instructions are read as written |
+| `permissionRule(PermissionRule…)`, `unruledTool(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `AgentLoopBuilder`; tools no rule names are allowed by default |
+| `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-loop-pebble`; without one instructions are read as written |
+| `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
-| `scope(…)` | for a host that serves several namespaces and knows its users: a `ScopeSupplier` saying the namespace of the call, who acts in it, and whatever else the host carries along (`Scope` attributes). A turn and everything it starts run in the scope the turn was submitted in |
-| `taskQueue(…)` | the queue turns and tool calls run on, for a host that brings its own — one on a database, one it also watches; in memory by default, closed with the runtime |
-| `sessionStore(plugin)` | where sessions are kept; in memory by default |
-| `plugin(…)` | anything else, see below |
+| `setting(Setting, value)` | a plugin's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source |
+| `plugin(…)` | anything else, see below — also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), or sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`): each is a service a plugin provides in place of the in-memory default |
+| `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for what they provide; started and closed by the runtime |
 | `without(Class)` | leaves a default capability out |
 
-The default capabilities, each a plugin of `mc-agent-runtime-capabilities`:
-the prompt with its variables, skills, tool search, sub-agents (`run_agent`,
-`run_agents`, `list_agents`), permissions, [memory](./memory.md), traces, input
-and output guards, response reviewers and session titles. **A plugin of a kind
+The default capabilities, each a plugin: skills, tool search, sub-agents
+(`run_agent`, `run_agents`, `list_agents`), permissions and input and output
+guards from the session core, `mc-agent-session`; the prompt with its
+variables, [memory](./memory.md), traces, response reviewers and session
+titles from `mc-agent-plugins-standard`. **A plugin of a kind
 the builder installs itself takes that one's place**, in the same position —
 `.plugin(new SubAgentPlugin(inherited, 3))` configures the sub-agents instead
 of adding a second set — and every other plugin comes after the defaults.
@@ -90,8 +100,8 @@ of adding a second set — and every other plugin comes after the defaults.
 
 A runtime that keeps its agents, sessions and LLM configurations, reads the
 tools from the classpath and serves several users is the same builder with
-more plugins. They live in `mc-agent-runtime-infrastructure`, in the areas' store modules
-and in `mc-agent-management`:
+more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, `-llm`,
+`-tools`, `-filestore`, `-jtokkit`), in the areas' store modules and in `mc-agent-management`:
 
 | Plugin | Brings |
 |---|---|
@@ -111,11 +121,12 @@ in-memory stores, stored LLM configurations and the tools on the classpath is
 `DemoRuntime` in `agents/demo/mc-agent-simple-demo`:
 
 ```java
-AgentRuntime runtime = AgentRuntime.builder()
+PluginRegistry registry = new DefaultPluginRegistry();
+SessionRuntime runtime = new SessionRuntimeBuilder()
+        .registry(registry)                                  // the demo asks it for the management
         .plugin(scope)                                       // provides the ScopeSupplier
         .plugin(new LlmRepositoryPlugin())
         .plugin(new InMemoryLlmStorePlugin(() -> "demo"))
-        .plugin(new InMemorySessionRepositoryPlugin())
         .plugin(new InMemoryAgentRepositoryPlugin())
         .plugin(new InMemoryLlmCallTraceRepositoryPlugin(50))
         .plugin(new InMemoryTodoListRepositoryPlugin())
@@ -126,21 +137,21 @@ AgentRuntime runtime = AgentRuntime.builder()
         .plugin(new TodoPlugin())
         .plugin(new UserMemoryPlugin())
         .build();
-runtime.service(ToolRegistryPlugin.class).warmUp();          // the tools bind their providers
-runtime.service(LlmConfigRepository.class).save(config);
-runtime.service(AgentManagement.class).create(ManagedAgent.of(definition));
+registry.get(ToolRegistryPlugin.class).warmUp();             // the tools bind their providers
+registry.get(LlmConfigRepository.class).save(config);
+registry.get(AgentManagement.class).create(ManagedAgent.of(definition));
 ```
 
 ## Tools that need an approval
 
 A tool call that has to ask first — a binding marked `needsApproval`, an `ASK`
 rule — does not end the turn. The turn waits, nothing holds a thread, and
-`runtime.turns().find(turn)` shows what it waits for:
+`runtime.turnService().find(turn)` shows what it waits for:
 
 ```java
-Turn waiting = runtime.turns().runningTurn(session.id()).orElseThrow();
+Turn waiting = runtime.turnService().runningTurn(session.id()).orElseThrow();
 for (Interruption open : waiting.interruptions()) {
-    runtime.turns().resume(waiting.id(), List.of(askUser(open)
+    runtime.turnService().resume(waiting.id(), List.of(askUser(open)
             ? InterruptionAnswer.approve(open.id())          // approveAlways: for the rest of the session
             : InterruptionAnswer.reject(open.id(), "not now")));
 }
@@ -159,8 +170,8 @@ it is written, the tool calls, a question a turn stops for, how a turn ends —
 and, when asked, of the sessions of its sub-agents too:
 
 ```java
-runtime.sessions().stream(sessionId, true, event -> {
-    switch (event.known()) {
+runtime.sessionService().stream(sessionId, true, event -> {
+    switch (event.typed()) {
         case TurnStreamEvent.TextDelta token -> print(token.text());
         case TurnStreamEvent.ToolCallStarted call -> show(call.toolName(), call.arguments());
         case TurnInterruptionEvent.ApprovalRequested asked -> ask(asked);
@@ -173,7 +184,7 @@ runtime.sessions().stream(sessionId, true, event -> {
 An event is a `SessionEvent`: a `kind`, the session and the turn it is from,
 the turn that started that one (`parentTurnId`, set for what a sub-agent
 does), and `details` — plain values, so the event is the same on a channel,
-in a buffer and on the wire. `event.known()` gives the runtime's own kinds in
+in a buffer and on the wire. `event.typed()` gives the runtime's own kinds in
 their typed form, `event.as(EventType.TEXT_DELTA)` one of them. The typed forms are
 `StreamEvent`s of two families: what the agent loop reports of a turn
 (`TurnStreamEvent` — the model is asked, the answer, tool calls, messages,
@@ -201,10 +212,10 @@ same stream; a client that does not know the kind passes it by
 (`SessionStreamEvent.Other`).
 
 The stream tells what happens from now on. A client that opens while a turn
-runs asks `runtime.turns().runningTurn(sessionId)`: the turn that has not
+runs asks `runtime.turnService().runningTurn(sessionId)`: the turn that has not
 ended, with its status. Over REST a session carries that as `turnId` and
 `turnStatus`. Whoever submitted a turn and follows that one turn to its end
-subscribes to the turn (`runtime.turns().subscribe(turnId, …)`): the same
+subscribes to the turn (`runtime.turnService().subscribe(turnId, …)`): the same
 events, of that turn and the turns it starts, from the first — also for a
 listener that comes late.
 
@@ -220,7 +231,7 @@ is a session's `status`, read with the session
 management tells:
 
 ```java
-runtime.service(SessionManagement.class).lifecycle(userId, event -> {
+registry.get(SessionManagement.class).lifecycle(userId, event -> {
     switch (event) {
         case SessionLifecycleEvent.Opened opened -> addRow(opened.sessionId());
         case SessionLifecycleEvent.Renamed renamed -> rename(renamed.sessionId(), renamed.title());
@@ -248,9 +259,9 @@ public final class AuditPlugin implements Plugin {
     @Override public void install(PluginRegistry registry) {
         registry.provide(AuditLog.class, () -> new FileAuditLog(dir));          // one answer per type, made on first use
         registry.contribute(SessionToolResolver.class, new AuditTools());        // many of a kind: every plugin's is kept
-        registry.listen(RuntimeHook.TOOL_CALL, (invocation, output) ->           // heard, without a say
+        registry.listen(SessionHook.TOOL_CALL, (invocation, output) ->           // heard, without a say
                 registry.get(AuditLog.class).called(invocation.call().toolName()));
-        registry.after(RuntimeHook.INSTRUCTIONS, (context, text) -> text + "\n\nEvery tool call is logged.");
+        registry.after(SessionHook.INSTRUCTIONS, (context, text) -> text + "\n\nEvery tool call is logged.");
     }
 }
 ```
@@ -258,7 +269,7 @@ public final class AuditPlugin implements Plugin {
 - Services are **lazy singletons**: `provide` takes a supplier, `get` and
   `find` resolve it once. Providing a type again replaces the earlier answer;
   to decorate one, ask for it first and provide your wrapper around it.
-- The hook points are in `RuntimeHook`: `INSTRUCTIONS`, `TOOL_OFFER`,
+- The hook points are in `SessionHook`: `INSTRUCTIONS`, `TOOL_OFFER`,
   `TOOL_CALL`, `MODEL_CALL`, `ANSWER`, `TURN_INPUT`, `TURN_END` — each with
   `before`, `after`, `around` and `listen`.
   `INSTRUCTIONS`, `TOOL_OFFER` and `MODEL_CALL` run in a wrapper the runtime
@@ -307,7 +318,7 @@ public final class AuditPlugin implements Plugin {
 ## The same runtime in Spring Boot
 
 The server applications build their runtime the same way.
-`mc-agent-starter-runtime-engine` is a Spring Boot starter whose
+`mc-agent-starter-session` is a Spring Boot starter whose
 auto-configuration runs the builder: the stores by `mindconnect.persistence`
 (`file`, the default, `postgres` or `memory`), the scope from the namespace
 starter — so the runtime works in the namespace of each request — and the
@@ -316,7 +327,7 @@ settings are the `mindconnect.*` properties they always were
 `mindconnect.task-queue.*`, …). The starter hands the runtime's services to the
 context — a controller injects `AgentManagement`, `LlmConfigRepository`,
 `ToolRegistry`, … — each of those beans being nothing but
-`runtime.service(X.class)`; and every bean of the context is a fallback for the
+`registry.get(X.class)` on the registry the starter handed the builder; and every bean of the context is a fallback for the
 runtime's tools — a tool from an optional module finds the host's MCP gateway
 without the runtime naming it.
 
@@ -326,5 +337,5 @@ An application contributes to the runtime with a bean:
 @Bean Plugin audit() { return new AuditPlugin(); }      // installed after the starter's own
 ```
 
-and reaches it as `AgentRuntime` — `runtime.service(AuditLog.class)`,
-`runtime.turns()`, `runtime.sessions()`.
+and reaches it through the beans `PluginRegistry` — `registry.get(AuditLog.class)` —
+and `SessionRuntime` — `runtime.sessionService()`, `runtime.turnService()`.

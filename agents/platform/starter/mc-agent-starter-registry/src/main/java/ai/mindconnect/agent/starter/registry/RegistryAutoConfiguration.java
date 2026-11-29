@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.registry;
 
+import ai.mindconnect.agent.registry.service.DefaultRegistryService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.registry.adapter.file.FileRegistrySourceRepository;
@@ -13,15 +14,15 @@ import ai.mindconnect.agent.registry.domain.RegistrySource;
 import ai.mindconnect.agent.registry.port.out.RegistryClient;
 import ai.mindconnect.agent.registry.port.out.RegistryInstaller;
 import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
-import ai.mindconnect.agent.registry.service.RegistryService;
+import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.namespace.service.NamespaceFirstUse;
-import ai.mindconnect.namespace.service.StartupScope;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.scope.NamespaceFirstUse;
+import ai.mindconnect.agent.scope.StartupScope;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -70,7 +71,7 @@ import java.util.function.Consumer;
 @AutoConfiguration(afterName = {
         "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
         "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig",
-        "ai.mindconnect.agent.starter.runtime.engine.RuntimeEngineAutoConfiguration"})
+        "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration"})
 @ConditionalOnProperty(prefix = "mindconnect.registry", name = "enabled",
         havingValue = "true", matchIfMissing = true)
 public class RegistryAutoConfiguration {
@@ -204,6 +205,6 @@ public class RegistryAutoConfiguration {
                                            ObjectProvider<ScopeSupplier> scope,
                                            @Value("${mindconnect.namespace:local}") String defaultNamespace) {
         return StartupScope.call(scope.getIfAvailable(), new Namespace(defaultNamespace),
-                () -> new RegistryService(sources, client, installers.orderedStream().toList()));
+                () -> new DefaultRegistryService(sources, client, installers.orderedStream().toList()));
     }
 }

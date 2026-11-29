@@ -1,0 +1,116 @@
+package ai.mindconnect.agent.plugin.permission;
+
+import java.util.List;
+import java.util.function.Supplier;
+import java.util.Locale;
+import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.api.domain.AgentMetadata;
+import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
+import ai.mindconnect.agent.session.api.port.out.PermissionRuleSource;
+import java.util.Map;
+
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.service.AskUserTool;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.AgentContext;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.api.domain.ToolInvocation;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.plugin.BeforeOutcome;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * Permissions: which tools a session sees and which calls wait for the user.
+ * One set of rules, asked twice — when tools are offered, by name, and when
+ * a tool is called. A tool being installed therefore says nothing about it
+ * being usable.
+ */
+public final class PermissionPlugin implements Plugin {
+
+    /**
+     * What holds for a tool no rule covers. This is the whole difference between a command line,
+     * where it is {@link PermissionEffect#ALLOW}, and a server, where a tool must be switched on and
+     * it is {@link PermissionEffect#DENY}.
+     */
+    public static final Setting<PermissionEffect> UNRULED = Setting.of("agent.tools.unruled",
+            "what holds for a tool no permission rule covers: ALLOW, ASK or DENY",
+            text -> PermissionEffect.valueOf(text.strip().toUpperCase(Locale.ROOT)))
+            .defaultsTo(PermissionEffect.ALLOW);
+
+    private Supplier<ApprovalMemory> approvals;
+
+
+    @Override
+    public String name() {
+        return "permissions";
+    }
+
+    @Override
+    public List<Setting<?>> settings() {
+        return List.of(UNRULED);
+    }
+
+    @Override
+    public void install(PluginRegistry registry) {
+        // "Allow for this session" kept in memory unless a plugin keeps it elsewhere, with the session, say.
+        registry.provideDefault(ApprovalMemory.class, () -> new InMemoryApprovalMemory(registry.get(ScopeSupplier.class)));
+        approvals = registry.supplier(ApprovalMemory.class);
+        registry.contribute(SessionToolResolver.class,
+                SessionToolResolver.of(ToolResolver.of(List.of(new AskUserTool()))));
+
+        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> tools.stream()
+                .filter(tool -> effect(registry, tool.name(), context) != PermissionEffect.DENY)
+                .toList());
+
+        registry.before(SessionHook.TOOL_CALL, invocation ->
+                switch (effect(registry, invocation.call().toolName(), invocation.context())) {
+                    case ALLOW -> BeforeOutcome.proceed(invocation);
+                    case DENY -> BeforeOutcome.stop(ToolOutput.failed(
+                            "Error: " + invocation.call().toolName() + " is not permitted here"));
+                    case ASK -> asked(invocation);
+                });
+    }
+
+    private BeforeOutcome<ToolInvocation, ToolOutput> asked(ToolInvocation invocation) {
+        Session session = invocation.context().session();
+        String toolName = invocation.call().toolName();
+        if (approvals.get().approved(session.id(), toolName)) {
+            return BeforeOutcome.proceed(invocation);
+        }
+        if (invocation.answer().isEmpty()) {
+            return BeforeOutcome.stop(ToolOutput.interrupt(Interruption.TOOL_APPROVAL,
+                    Map.of("tool", toolName, "arguments", invocation.call().arguments())));
+        }
+        Map<String, Object> answer = invocation.answer().get().answer();
+        if (!Boolean.TRUE.equals(answer.get(InterruptionAnswer.APPROVED))) {
+            Object note = answer.get(InterruptionAnswer.TEXT);
+            return BeforeOutcome.stop(ToolOutput.failed(
+                    "The user did not approve this call" + (note == null ? "." : ": " + note)));
+        }
+        if (Boolean.TRUE.equals(answer.get(InterruptionAnswer.REMEMBER))) {
+            approvals.get().remember(session.id(), toolName);
+        }
+        return BeforeOutcome.proceed(invocation);
+    }
+
+    /**
+     * What holds for a tool: the rules, the same a bare loop is given, and —
+     * for a tool they allow — whether the agent's own binding asks.
+     */
+    private PermissionEffect effect(PluginRegistry registry, String toolName, AgentContext context) {
+        PermissionEffect ruled = PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
+                .flatMap(source -> source.rules(context.session()).stream())
+                .toList(), toolName, registry.setting(UNRULED));
+        boolean agentAsks = context.agent().binding(toolName)
+                .map(binding -> Boolean.TRUE.equals(binding.metadata().get(AgentMetadata.NEEDS_APPROVAL)))
+                .orElse(false);
+        return ruled == PermissionEffect.ALLOW && agentAsks ? PermissionEffect.ASK : ruled;
+    }
+}

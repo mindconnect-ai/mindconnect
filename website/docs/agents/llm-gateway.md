@@ -15,30 +15,39 @@ configuration.
 
 It is a **library** (a plain `jar`), not a server. The main ports:
 
-- **`LlmChatService`** (in-port) — what callers use to stream a chat completion.
-- **`LlmEmbeddings`** (in-port) — embeddings, used by the vector store.
-- **`LlmTranscription`** (in-port) — speech to text, since 0.5.3: name a
-  config, hand over one recording, get one transcript. Routing works as it
-  does for chat, so an alias is followed.
-- **`TranscriptionGateway`** (out-port) — what a provider's speech-to-text
-  adapter implements. `OpenAiTranscriptionGateway` calls the
+- **`LlmChatGateway`** (in-port) — what callers use to stream a chat
+  completion: they send an `LlmChatGatewayRequest` with a config's name, the
+  messages, the tools and what this call wants differently (temperature,
+  output limit, provider parameters).
+- **`LlmEmbeddingGateway`** (in-port) — embeddings, used by the vector store.
+- **`LlmTranscriptionGateway`** (in-port) — speech to text, since 0.5.3: name a
+  config, hand over one recording (`LlmTranscriptionGatewayRequest`), get one
+  transcript (`LlmTranscriptionResult`). Routing works as it does for chat, so
+  an alias is followed.
+- **`LlmChatModel`** (out-port) — the connection to one provider; an
+  `LlmModelBundle` hands out one per provider it serves, by the provider's id.
+  A model is called with an `LlmModelEndpoint` (base URL and key) and an
+  `LlmChatModelRequest` whose values are all resolved; it never sees a config.
+- **`LlmTranscriptionModel`** and **`LlmEmbeddingModel`** (out-ports) — the
+  same for speech-to-text and embeddings. `OpenAiTranscriptionModel` calls the
   OpenAI-compatible `/v1/audio/transcriptions` endpoint, which OpenAI, Groq
   and a local Whisper server all speak.
-- **`LlmGateway`** (out-port) — what each provider adapter implements.
 - **`LlmConfigRepository`** (out-port) — where configs are stored;
   `LlmCallListener` lets you observe every call (wire traces).
 
 Between them sits the routing layer:
 
 ```
-caller → LlmChatService (RoutingLlmChatService) → LlmGatewayRegistry → LlmGateway adapter → provider
-caller → LlmTranscription (RoutingLlmTranscriptionService) → TranscriptionGateway adapter → provider
+caller → LlmChatGateway (DefaultLlmChatGateway) → LlmChatModel of the config's provider → provider
+caller → LlmTranscriptionGateway (DefaultLlmTranscriptionGateway) → LlmTranscriptionModel → provider
 ```
 
-`RoutingLlmChatService` looks up the agent's `llmConfigName`, finds the matching
-`LlmConfig` (provider, model, endpoint, credentials, default params), and asks
-the `LlmGatewayRegistry` for the gateway registered against that provider. Every
-call is streamed — chunks arrive in order and end with a single `Done`.
+`DefaultLlmChatGateway` looks up the agent's `llmConfigName`, finds the matching
+`LlmConfig` (provider, model, endpoint, credentials, default params), resolves
+its secrets, lays the request's overrides over the config's defaults once, and
+hands the resulting endpoint and request to the chat model registered for that
+provider. Every call is streamed — chunks arrive in order and end with a single
+`Done`.
 
 ## Rate limits and fallbacks
 
@@ -67,7 +76,7 @@ itself:
 
 A fallback is only taken **before anything has streamed**. Once the first chunk
 has reached the caller, switching models would duplicate a partial answer, so
-the error propagates instead. Gateways report 429/529 before any content, so in
+the error propagates instead. Providers report 429/529 before any content, so in
 practice the whole chain happens before the user sees a single token.
 
 ### What a rate limit looks like in the log
@@ -95,29 +104,29 @@ for: it is the case an admin can fix from the Admin UI.
 
 ## Implementations
 
-### Provider gateways
+### Chat models
 
-| Gateway | Providers it serves |
+| Chat model | Providers it serves |
 |---------|---------------------|
-| `ClaudeGateway` | Anthropic (Claude) |
-| `OpenAiResponsesGateway` | OpenAI itself (`OPENAI`), through the Responses API (`/v1/responses`) |
-| `OpenAiCompatibleGateway` | OpenAI through Chat Completions (`OPENAI_CHAT_COMPLETIONS`) and every OpenAI-compatible API — LM Studio, Groq, Ollama, Mistral, DeepSeek, xAI (Grok), Moonshot (Kimi), Together, OpenRouter, Perplexity, Fireworks |
-| `AzureOpenAiGateway` | Azure OpenAI |
-| `GeminiGateway` | Google Gemini |
+| `ClaudeChatModel` | Anthropic (Claude) |
+| `OpenAiResponsesChatModel` | OpenAI itself (`OPENAI`), through the Responses API (`/v1/responses`) |
+| `OpenAiCompatibleChatModel` | OpenAI through Chat Completions (`OPENAI_CHAT_COMPLETIONS`) and every OpenAI-compatible API — LM Studio, Groq, Ollama, Mistral, DeepSeek, xAI (Grok), Moonshot (Kimi), Together, OpenRouter, Perplexity, Fireworks |
+| `AzureOpenAiChatModel` | Azure OpenAI |
+| `GeminiChatModel` | Google Gemini |
 
-The `LlmProvider` enum lists all wired providers: `OPENAI`,
+The `StandardLlmModelProvider` enum lists all wired providers: `OPENAI`,
 `OPENAI_CHAT_COMPLETIONS`, `ANTHROPIC`,
 `AZURE_OPENAI`, `GOOGLE_GEMINI`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`,
 `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY`,
 `FIREWORKS`, `LM_STUDIO`. Each constant also carries the provider's own
 endpoint, so a config may leave `baseUrl` out. Everything but OpenAI, Anthropic,
-Azure OpenAI and Gemini is served by the OpenAI-compatible gateway, which the apps
+Azure OpenAI and Gemini is served by the OpenAI-compatible chat model, which the apps
 register as the default for the whole enum — so another compatible vendor is
 one enum constant, not new wiring.
 
 OpenAI itself goes through the Responses API rather than Chat Completions:
 from gpt-5.6 on, OpenAI refuses function tools together with reasoning on
-Chat Completions. The gateway is stateless (`store: false`) — the history
+Chat Completions. The chat model is stateless (`store: false`) — the history
 travels in every request, so memory strategies work as with any provider — and
 asks for `reasoning.encrypted_content`: each reasoning item comes back as a
 `ThinkingBlock` of type `reasoning` and is replayed in front of the tool calls
@@ -128,30 +137,31 @@ refuses.
 
 A config that has to stay on Chat Completions — a proxy that knows nothing
 else, or a comparison — picks `OPENAI_CHAT_COMPLETIONS` instead: same endpoint
-host, same models, the OpenAI-compatible gateway. From gpt-5.6 on, tools and
+host, same models, the OpenAI-compatible chat model. From gpt-5.6 on, tools and
 reasoning do not go together there.
 
-### Decorator gateways
+### Decorator chat models
 
-Two `LlmGateway` implementations wrap another gateway to add cross-cutting
-behaviour without the provider adapters knowing about it:
+Two steps inside the gateway wrap the call to the chat model to add cross-cutting
+behaviour without the models knowing about it — they read the config, which a
+model never sees:
 
-- **`RetryingLlmGateway`** — retries transient failures (per the **LLM
+- **`RetryingLlmChatModel`** — retries transient failures (per the **LLM
   config's** `retry` block; no block means no retry).
-- **`ThrottlingLlmGateway`** — enforces rate limits (per the LLM config's
+- **`ThrottlingLlmChatModel`** — enforces rate limits (per the LLM config's
   `rateLimit` block).
 
-Switching to another model is *not* a decorator: a fallback means a different
+Switching to another model is *not* such a step: a fallback means a different
 config, possibly at a different provider, so it lives one level up in
-`RoutingLlmChatService`, which is the layer that maps a name to a config and a
-gateway.
+`DefaultLlmChatGateway`, which is the layer that maps a name to a config and a
+chat model.
 
-You don't compose them by hand: `DefaultLlmGatewayRegistry` wraps every
-registered gateway automatically as `Throttling( Retrying( adapter ) )`.
+You don't compose them by hand: `DefaultLlmChatGateway` wraps every call as
+`Throttling( Retrying( the provider's chat model ) )`.
 
 ## Configuration
 
-A gateway is selected per agent through its `llmConfigName`, which points at an
+A chat model is selected per agent through its `llmConfigName`, which points at an
 [LLM config](./llm-config-json.md). Switching model or provider — Claude to
 GPT to a local LM Studio model — is a config change, never a code change. See
 the [LLM configs reference](./llm-configs-reference.md) for every field.
@@ -167,7 +177,7 @@ and retry/throttle behaviour over a network API so several apps could share one
 gateway — is **designed but not built**. There is no runnable service yet.
 :::
 
-The shape it would take: wrap `RoutingLlmChatService` in a thin REST/SSE app
+The shape it would take: wrap `DefaultLlmChatGateway` in a thin REST/SSE app
 (the same way `mc-agent-api-app` wraps the runtime), point clients at its URL, and
 keep the provider credentials on the gateway server instead of in every app. The
 ports already make this a packaging exercise rather than a rewrite — the routing

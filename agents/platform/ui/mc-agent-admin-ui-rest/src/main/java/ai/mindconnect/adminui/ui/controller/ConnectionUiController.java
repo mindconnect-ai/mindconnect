@@ -8,7 +8,7 @@ import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionId;
-import ai.mindconnect.credentials.service.ConnectionService;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.ui.model.UiDialog;

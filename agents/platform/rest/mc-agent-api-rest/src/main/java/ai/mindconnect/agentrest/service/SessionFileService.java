@@ -6,8 +6,7 @@ import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionAttachment;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.runtime.capabilities.toolsearch.ToolActivation;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.port.out.ToolActivation;
 import ai.mindconnect.filestore.FileStore;
 import ai.mindconnect.filestore.StoredFile;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
@@ -34,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Attaches a stored file to a chat session — the one code path shared by the
@@ -64,7 +64,7 @@ public class SessionFileService {
     private final FileStore fileStore;
     private final ObjectProvider<VectorStores> storesProvider;
     private final ObjectProvider<ToolActivation> activationsProvider;
-    private final AgentRuntime runtime;
+    private final PluginRegistry pluginRegistry;
     private final ObjectProvider<WorkflowDataRepository> workflowsProvider;
     private final Path spoolBase;
     /** Where a call works — every store call names the namespace. */
@@ -75,7 +75,7 @@ public class SessionFileService {
     public SessionFileService(FileStore fileStore,
                               ObjectProvider<VectorStores> storesProvider,
                               ObjectProvider<ToolActivation> activationsProvider,
-                              AgentRuntime runtime,
+                              PluginRegistry pluginRegistry,
                               ObjectProvider<WorkflowDataRepository> workflowsProvider,
                               @Value("${mindconnect.tools.base-dir:#{systemProperties['user.home']}}") String toolsBaseDir,
                               ObjectProvider<ai.mindconnect.agent.management.directory.UserHome> userHome,
@@ -84,7 +84,7 @@ public class SessionFileService {
         this.fileStore = fileStore;
         this.storesProvider = storesProvider;
         this.activationsProvider = activationsProvider;
-        this.runtime = runtime;
+        this.pluginRegistry = pluginRegistry;
         this.workflowsProvider = workflowsProvider;
         this.spoolBase = Path.of(toolsBaseDir).toAbsolutePath().normalize();
         this.userHome = userHome.getIfAvailable(ai.mindconnect.agent.management.directory.UserHome::none);
@@ -92,7 +92,7 @@ public class SessionFileService {
 
     /** The copy of an attached file on disk: in the session's uploads directory when there is one. */
     private SessionManagement sessions() {
-        return runtime.service(SessionManagement.class);
+        return pluginRegistry.get(SessionManagement.class);
     }
 
     private java.util.Optional<Path> uploadsDir(ManagedSession session) {
@@ -356,7 +356,7 @@ public class SessionFileService {
                         new IllegalStateException("Ingestion workflow '" + instance.ingestionWorkflow()
                                 + "' not found"));
                 var executor = new WorkflowExecutorService(SpiWorkflowContextFactory.create(
-                        runtime.service(JsonMapperFactory.class)))
+                        pluginRegistry.get(JsonMapperFactory.class)))
                         .withEnvironment(environment.shared()::asMap);
                 WorkflowResult result;
                 // The workflow's tool steps run on behalf of this chat's user and

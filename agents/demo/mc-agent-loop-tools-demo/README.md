@@ -37,12 +37,12 @@ mvn -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mai
 ## How it reads
 
 ```java
-try (LlmRuntime llm = openAi();
-     AgentLoopPluginToolResolver tools = AgentLoopPluginToolResolver.load(workspace,
-             Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
-             List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)) {
-
-    AgentLoop loop = DefaultAgentLoop.of(LlmChatModelGateway.of(llm.chat(), "openai-mini"), "...", tools);
+try (AgentLoop loop = new AgentLoopBuilder()
+        .model(OpenAi.config())
+        .instructions("You are a helpful assistant working in a directory of your own. Use the tools.")
+        .toolPlugin(workspace, Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
+                List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)
+        .build()) {
 
     TurnOutcome outcome = loop.start(
             TurnContext.of(new InMemoryTurnJournal(), Console::print),
@@ -50,25 +50,25 @@ try (LlmRuntime llm = openAi();
 }
 ```
 
-- `AgentLoopPluginToolResolver.load` finds every tool plugin on the classpath through the tool SPI, gives
-  them the settings they read by key and offers those the filter lets through. A plugin tool is a
-  loop tool; the loop has no caller, so the tools are made for nobody in particular, and files and
-  bash work below the workspace, their base directory. The filter is asked on every call, so it may follow settings. Closing it closes the plugins.
-- `DefaultAgentLoop.of` puts the loop together: each round asks the model and runs the tools the
-  resolver names on the loop's thread.
+- `toolPlugin(...)` (it needs `mc-agent-loop-tools`, optional in the builder) finds every tool plugin on the
+  classpath through the tool SPI, gives them the settings they read by key and offers those the filter lets
+  through. A plugin tool is a loop tool; the loop has no caller, so the tools are made for nobody in particular,
+  and files and bash work below the workspace, their base directory. The filter is asked on every call, so it
+  may follow settings. Closing the loop closes the plugins.
+- Each round asks the model and runs the tools on the loop's thread.
 - `TurnContext.of` is a turn with a fresh request id and no steering; `Console` prints what the
   turn reports.
 
 ## What it pulls in
 
-Seven dependencies in `pom.xml` and a logger; 32 jars at run time, 18 of them mindconnect modules.
+Seven dependencies in `pom.xml` and a logger; 34 jars at run time, 20 of them mindconnect modules.
 `web_read` turns HTML into Markdown itself (jsoup); a PDF or Word file it reads only where
 `mc-agent-tools-document` (Tika, PDFBox, POI) is on the classpath as well, and says so otherwise.
 
 ```
 mc-agent-loop-tools-demo
-+- mc-agent-loop, mc-agent-loop-llm, mc-llm-gateway, mc-llm-providers   (as in mc-agent-loop-demo)
-+- mc-agent-loop-tools         -> mc-agent-loop-api, mc-agent-tool (AgentLoopPluginToolResolver)
++- mc-agent-loop-builder, mc-agent-loop-llm, mc-llm-builder, mc-llm-model-standard   (as in mc-agent-loop-demo)
++- mc-agent-loop-tools         -> mc-agent-loop-api, mc-agent-tool (ToolRegistryResolver)
 +- mc-agent-tools              -> mc-agent-tool -> mc-agent-tool-api -> mc-agent-domain, mc-schema
 +- mc-agent-tools-web          -> jsoup, okhttp
 \- slf4j-simple (runtime)
@@ -89,8 +89,8 @@ mc-agent-loop-tools-demo
 bare loop can do into one program: the real tools (bash, files, web), bash only after approval, a question
 to the user, a skill and a sub-agent read from directories in the resources, and two turns on one
 conversation. Tools, skills, agents and the agent itself are stated exactly as in the session demo
-`ToolboxSdkDemo` of `mc-agent-sdk-demo`, and `InMemoryAgentLoop.builder()` takes them with the same calls as
-`AgentRuntime.builder()` there — `model`, `agent`, `toolResolver`, `skillResolver`, `agentResolver`,
+`ToolboxSdkDemo` of `mc-agent-sdk-demo`, and `AgentLoopBuilder` takes them with the same calls as
+`SessionRuntimeBuilder` there — `model`, `agent`, `toolPlugin`, `tool`, `skillDirectory`, `agentDirectory`,
 `permissionRule` —, offering the agent only the tools, skills and sub-agents it names. It runs unattended: the user's answer is the program argument,
 every approval is given.
 
@@ -98,4 +98,4 @@ every approval is given.
 mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.ToolboxAgentLoopDemo -Dexec.args="the Java team"
 ```
 
-Tools from an MCP server beside these, in one resolver: [`mc-agent-mcp-demo`](../mc-agent-mcp-demo/README.md).
+Tools from an MCP server beside these: [`mc-agent-mcp-demo`](../mc-agent-mcp-demo/README.md).

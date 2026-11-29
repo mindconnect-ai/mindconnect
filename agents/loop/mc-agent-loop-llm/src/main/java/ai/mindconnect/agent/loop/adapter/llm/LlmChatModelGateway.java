@@ -24,23 +24,23 @@ import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.runtime.api.domain.Cancellation;
-import ai.mindconnect.llm.runtime.api.domain.FinishReason;
-import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
-import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
-import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
-import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
-import ai.mindconnect.llm.runtime.api.domain.ThinkingBlock;
-import ai.mindconnect.llm.runtime.api.domain.ToolCall;
-import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
+import ai.mindconnect.llm.model.api.domain.Cancellation;
+import ai.mindconnect.llm.model.api.domain.FinishReason;
+import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
+import ai.mindconnect.llm.model.api.domain.LlmMessage;
+import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.api.domain.ThinkingBlock;
+import ai.mindconnect.llm.model.api.domain.ToolCall;
+import ai.mindconnect.llm.model.api.domain.ToolDefinition;
+import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 
 /**
  * The one {@link ModelGateway} on the LLM gateway, for the bare loop and the
  * session alike. The chat is the routing gateway, which finds the LLM config
  * by the model name the agent's settings carry — which provider, key and
  * endpoint stand behind it is the gateway's knowledge — or
- * {@link LlmGatewayChatService} for one provider with the config in hand. An
+ * {@link SingleConfigLlmChatGateway} for one chat model with the config in hand. An
  * agent whose settings name no model runs on the default config.
  *
  * <p>The stream is reassembled here: text and reasoning go out as events
@@ -63,7 +63,7 @@ public final class LlmChatModelGateway implements ModelGateway {
     private static final String THINKING_BLOCKS = "llm.thinkingBlocks";
     private static final String THOUGHT_SIGNATURES = "llm.thoughtSignatures";
 
-    private final LlmChatService chat;
+    private final LlmChatGateway chat;
     private final String defaultConfig;
     private final LlmCallTraceListener traces;
     private final Function<String, Optional<LlmConfig>> configurations;
@@ -79,7 +79,7 @@ public final class LlmChatModelGateway implements ModelGateway {
      *                       the kinds of media it reads; empty where the model is not known
      * @param media          where images and documents kept in a file store are read
      */
-    public LlmChatModelGateway(LlmChatService chat, String defaultConfig, LlmCallTraceListener traces,
+    public LlmChatModelGateway(LlmChatGateway chat, String defaultConfig, LlmCallTraceListener traces,
                                Function<String, Optional<LlmConfig>> configurations, MediaReader media) {
         this.chat = chat;
         this.defaultConfig = defaultConfig;
@@ -92,7 +92,7 @@ public final class LlmChatModelGateway implements ModelGateway {
      * The model for a bare loop: the chat and the config an agent without a
      * model runs on; no traces, no file store, no configs to ask about media.
      */
-    public static LlmChatModelGateway of(LlmChatService chat, String defaultConfig) {
+    public static LlmChatModelGateway of(LlmChatGateway chat, String defaultConfig) {
         return new LlmChatModelGateway(chat, defaultConfig, LlmCallTraceListener.NONE, model -> Optional.empty(),
                 MediaReader.none());
     }
@@ -106,7 +106,7 @@ public final class LlmChatModelGateway implements ModelGateway {
         // from this one, where the turn's namespace is bound.
         List<LlmCallEvent> reported = new CopyOnWriteArrayList<>();
         try {
-            chat.chatStreaming(llmRequest(requestId, prompt), answer::accept, cancellation, reported::add);
+            chat.chatStreaming(gatewayRequest(requestId, prompt), answer::accept, cancellation, reported::add);
         } catch (RuntimeException e) {
             // A closed connection surfaces as a failed call; for a call that
             // was told to stop it is the expected end, and what arrived
@@ -143,7 +143,7 @@ public final class LlmChatModelGateway implements ModelGateway {
         return model == null ? Optional.empty() : configurations.apply(model);
     }
 
-    private LlmRequest llmRequest(String requestId, LlmPrompt prompt) {
+    private LlmChatGatewayRequest gatewayRequest(String requestId, LlmPrompt prompt) {
         ModelSettings settings = prompt.modelSettings();
         List<LlmMessage> messages = new ArrayList<>();
         if (!prompt.instructions().isBlank()) {
@@ -152,7 +152,7 @@ public final class LlmChatModelGateway implements ModelGateway {
         MediaParts mediaParts = new MediaParts(media, configuration(settings).orElse(null), requestId, prompt.tool());
         prompt.history().forEach(message -> llmMessage(message, mediaParts).ifPresent(messages::add));
 
-        return LlmRequestMapper.streaming(settings, defaultConfig, messages, prompt.tool().stream()
+        return LlmChatGatewayRequestMapper.request(settings, defaultConfig, messages, prompt.tool().stream()
                 .map(tool -> ToolDefinition.of(tool.name(), tool.description(), tool.parametersSchema()))
                 .toList());
     }
@@ -206,21 +206,21 @@ public final class LlmChatModelGateway implements ModelGateway {
             this.events = events;
         }
 
-        void accept(LlmStreamChunk chunk) {
+        void accept(LlmChatStreamChunk chunk) {
             switch (chunk) {
-                case LlmStreamChunk.TextDelta delta -> {
+                case LlmChatStreamChunk.TextDelta delta -> {
                     text.append(delta.text());
                     events.onEvent(new TurnStreamEvent.TextDelta(delta.text()));
                 }
-                case LlmStreamChunk.ThinkingDelta delta -> {
+                case LlmChatStreamChunk.ThinkingDelta delta -> {
                     thinking.computeIfAbsent(delta.index(), index -> new PartialThinkingBlock()).feed(delta);
                     if (delta.textFragment() != null && !delta.textFragment().isEmpty()) {
                         events.onEvent(new TurnStreamEvent.Thinking(delta.textFragment()));
                     }
                 }
-                case LlmStreamChunk.ToolCallDelta delta ->
+                case LlmChatStreamChunk.ToolCallDelta delta ->
                         toolCalls.computeIfAbsent(delta.index(), index -> new PartialToolCall()).feed(delta);
-                case LlmStreamChunk.Done done -> {
+                case LlmChatStreamChunk.Done done -> {
                     usage = new Usage(done.inputTokens(), done.outputTokens());
                     truncated = done.finishReason() == FinishReason.LENGTH;
                 }
@@ -283,7 +283,7 @@ public final class LlmChatModelGateway implements ModelGateway {
         private String name;
         private String thoughtSignature;
 
-        void feed(LlmStreamChunk.ToolCallDelta delta) {
+        void feed(LlmChatStreamChunk.ToolCallDelta delta) {
             if (delta.id() != null) id = delta.id();
             if (delta.name() != null) name = delta.name();
             if (delta.thoughtSignature() != null) thoughtSignature = delta.thoughtSignature();
@@ -310,7 +310,7 @@ public final class LlmChatModelGateway implements ModelGateway {
         private String data;
         private final StringBuilder text = new StringBuilder();
 
-        void feed(LlmStreamChunk.ThinkingDelta delta) {
+        void feed(LlmChatStreamChunk.ThinkingDelta delta) {
             if (delta.type() != null) type = delta.type();
             if (delta.signature() != null) signature = delta.signature();
             if (delta.data() != null) data = delta.data();

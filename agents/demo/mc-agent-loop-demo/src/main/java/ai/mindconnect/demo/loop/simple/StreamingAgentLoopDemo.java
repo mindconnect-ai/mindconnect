@@ -4,7 +4,6 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -12,13 +11,9 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
 /**
  * {@link SimpleAgentLoopDemo} the long way: the LLM runtime assembled by hand, each turn
@@ -34,14 +29,11 @@ public final class StreamingAgentLoopDemo {
     }
 
     public static void main(String[] args) {
-        try (LlmRuntime llm = LlmRuntime.builder()
-                .gatewayProvider(LlmStandardProviders.create())
-                .configRepository(InMemoryLlmConfigRepository.of(
-                        LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
+        try (AgentLoop loop = new AgentLoopBuilder()
+                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+                .instructions("You are a helpful assistant. Use the tools for anything you cannot know.")
+                .tool(currentTime())
                 .build()) {
-            AgentLoop loop = DefaultAgentLoop.of(LlmChatModelGateway.of(llm.chat(), "openai-mini"),
-                    "You are a helpful assistant. Use the tools for anything you cannot know.",
-                    ToolResolver.of(currentTime()));
 
             InMemoryTurnJournal conversation = new InMemoryTurnJournal();
             ask(loop, conversation, args.length > 0 ? String.join(" ", args)

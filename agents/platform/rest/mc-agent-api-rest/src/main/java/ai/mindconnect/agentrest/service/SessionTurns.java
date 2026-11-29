@@ -10,11 +10,13 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.Turn;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import org.springframework.stereotype.Service;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
 
 /**
  * The turns of a managed session, as the REST API and the chat page address
@@ -25,31 +27,31 @@ import org.springframework.stereotype.Service;
 @Service
 public class SessionTurns {
 
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
 
-    public SessionTurns(AgentRuntime runtime) {
-        this.runtime = runtime;
+    public SessionTurns(PluginRegistry registry) {
+        this.registry = registry;
     }
 
     /** Starts a turn in the session, as the agent the session has right now. */
     public TurnId submit(SessionId sessionId, List<ContentPart> input) {
         // A stored agent the session refers to holds as edited since.
-        AgentDefinition agent = runtime.service(SessionManagement.class).agentOf(sessionId).orElseThrow(() ->
+        AgentDefinition agent = registry.get(SessionManagement.class).agentOf(sessionId).orElseThrow(() ->
                 new IllegalStateException("Session " + sessionId.value() + " has no agent"));
-        runtime.sessionService().changeAgent(sessionId, agent);
-        return runtime.turnService().submit(new TurnRequest(sessionId, input, Map.of()));
+        registry.get(SessionService.class).changeAgent(sessionId, agent);
+        return registry.get(TurnService.class).submit(new TurnRequest(sessionId, input, Map.of()));
     }
 
     /** Whether there was a turn to cancel. */
     public boolean cancel(SessionId sessionId) {
-        Optional<Turn> running = runtime.turnService().runningTurn(sessionId);
-        running.ifPresent(turn -> runtime.turnService().cancel(turn.id()));
+        Optional<Turn> running = registry.get(TurnService.class).runningTurn(sessionId);
+        running.ifPresent(turn -> registry.get(TurnService.class).cancel(turn.id()));
         return running.isPresent();
     }
 
     /** What the session's turn waits for: its own questions and those of the sub-agents under it. */
     public List<Interruption> open(SessionId sessionId) {
-        return runtime.turnService().runningTurn(sessionId).map(Turn::interruption).orElse(List.of());
+        return registry.get(TurnService.class).runningTurn(sessionId).map(Turn::interruptions).orElse(List.of());
     }
 
     /**
@@ -59,12 +61,12 @@ public class SessionTurns {
      * @return the turn that goes on; empty for a card that is stale
      */
     public Optional<TurnId> answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        Optional<Turn> running = runtime.turnService().runningTurn(sessionId);
-        Optional<String> asked = running.map(Turn::interruption).orElse(List.of()).stream()
+        Optional<Turn> running = registry.get(TurnService.class).runningTurn(sessionId);
+        Optional<String> asked = running.map(Turn::interruptions).orElse(List.of()).stream()
                 .filter(interruption -> interruption.call() != null && callId.equals(interruption.call().callId()))
                 .map(Interruption::id)
                 .findFirst();
-        asked.ifPresent(id -> runtime.turnService().resume(running.orElseThrow().id(), List.of(
+        asked.ifPresent(id -> registry.get(TurnService.class).resume(running.orElseThrow().id(), List.of(
                 !approved ? InterruptionAnswer.reject(id, "")
                         : forSession ? InterruptionAnswer.approveAlways(id) : InterruptionAnswer.approve(id))));
         return asked.map(id -> running.orElseThrow().id());

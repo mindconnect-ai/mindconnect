@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui;
 
-import ai.mindconnect.extension.service.ExtensionService;
+import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import org.springframework.core.MethodParameter;

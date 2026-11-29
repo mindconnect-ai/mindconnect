@@ -1,6 +1,7 @@
 package ai.mindconnect.cli.agentclient;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -14,14 +15,13 @@ import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.Turn;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
-import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
-import ai.mindconnect.agent.runtime.capabilities.memory.MemoryCompaction;
-import ai.mindconnect.agent.runtime.capabilities.memory.MemoryInspection;
-import ai.mindconnect.agent.runtime.capabilities.memory.WorkingMemory;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
+import ai.mindconnect.agent.plugin.memory.MemoryInspection;
+import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,25 +29,28 @@ import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
 
 /**
- * The runtime in this process: every call asks the {@link AgentRuntime} the
+ * The runtime in this process: every call asks the {@link PluginRegistry} the
  * application built.
  */
 public class LocalAgentClient implements AgentClient {
 
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
 
-    public LocalAgentClient(AgentRuntime runtime) {
-        this.runtime = runtime;
+    public LocalAgentClient(PluginRegistry registry) {
+        this.registry = registry;
     }
 
     private AgentManagement agents() {
-        return runtime.service(AgentManagement.class);
+        return registry.get(AgentManagement.class);
     }
 
     private SessionManagement sessions() {
-        return runtime.service(SessionManagement.class);
+        return registry.get(SessionManagement.class);
     }
 
     // ── Agents ──────────────────────────────────────────────────────────────
@@ -121,14 +124,14 @@ public class LocalAgentClient implements AgentClient {
         // A stored agent the session refers to holds as edited since.
         AgentDefinition agent = sessions().agentOf(sessionId).orElseThrow(() ->
                 new IllegalStateException("Session " + sessionId.value() + " has no agent"));
-        runtime.sessionService().changeAgent(sessionId, agent);
+        registry.get(SessionService.class).changeAgent(sessionId, agent);
 
-        TurnId turnId = runtime.turnService().submit(TurnRequest.text(sessionId, userMessage));
+        TurnId turnId = registry.get(TurnService.class).submit(TurnRequest.text(sessionId, userMessage));
         CompletableFuture<String> answer = new CompletableFuture<>();
         TurnStreamEvents translator = new TurnStreamEvents(turnId);
         // The turn's own stream tells all of it: what it and its sub-agents do, that it asks, how it ends.
         // A turn that asks waits: whoever draws the question answers it through answerApproval.
-        var following = runtime.turnService().subscribe(turnId, event -> {
+        var following = registry.get(TurnService.class).subscribe(turnId, event -> {
             if (answer.isDone()) {
                 return;
             }
@@ -136,14 +139,14 @@ public class LocalAgentClient implements AgentClient {
             if (!turnId.equals(event.turnId())) {
                 return;
             }
-            event.as(ai.mindconnect.agent.runtime.api.domain.EventType.DONE).ifPresent(done -> {
+            event.as(EventType.DONE).ifPresent(done -> {
                 if (done.status() == TurnStatus.CANCELLED) {
                     answer.completeExceptionally(new CancellationException("The turn was cancelled"));
                 } else {
                     answer.complete(done.text() == null ? "" : done.text());
                 }
             });
-            event.as(ai.mindconnect.agent.runtime.api.domain.EventType.ERROR).ifPresent(error ->
+            event.as(EventType.ERROR).ifPresent(error ->
                     answer.completeExceptionally(error.status() == TurnStatus.CANCELLED
                             ? new CancellationException("The turn was cancelled")
                             : new RuntimeException(error.message())));
@@ -164,12 +167,12 @@ public class LocalAgentClient implements AgentClient {
 
     @Override
     public boolean answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        Optional<Turn> running = runtime.turnService().runningTurn(sessionId);
-        Optional<String> asked = running.map(Turn::interruption).orElse(List.of()).stream()
+        Optional<Turn> running = registry.get(TurnService.class).runningTurn(sessionId);
+        Optional<String> asked = running.map(Turn::interruptions).orElse(List.of()).stream()
                 .filter(open -> open.call() != null && callId.equals(open.call().callId()))
                 .map(Interruption::id)
                 .findFirst();
-        asked.ifPresent(id -> runtime.turnService().resume(running.orElseThrow().id(), List.of(
+        asked.ifPresent(id -> registry.get(TurnService.class).resume(running.orElseThrow().id(), List.of(
                 !approved ? InterruptionAnswer.reject(id, "")
                         : forSession ? InterruptionAnswer.approveAlways(id) : InterruptionAnswer.approve(id))));
         return asked.isPresent();
@@ -177,8 +180,8 @@ public class LocalAgentClient implements AgentClient {
 
     @Override
     public boolean cancelChat(SessionId sessionId) {
-        Optional<Turn> running = runtime.turnService().runningTurn(sessionId);
-        running.ifPresent(turn -> runtime.turnService().cancel(turn.id()));
+        Optional<Turn> running = registry.get(TurnService.class).runningTurn(sessionId);
+        running.ifPresent(turn -> registry.get(TurnService.class).cancel(turn.id()));
         return running.isPresent();
     }
 
@@ -186,7 +189,7 @@ public class LocalAgentClient implements AgentClient {
 
     @Override
     public MemoryView getWorkingMemory(SessionId sessionId) {
-        WorkingMemory memory = runtime.service(MemoryInspection.class).inspect(sessionId);
+        WorkingMemory memory = registry.get(MemoryInspection.class).inspect(sessionId);
         List<MemoryView.Entry> sent = new ArrayList<>();
         for (int i = 0; i < memory.messages().size(); i++) {
             WorkingMemory.Entry entry = memory.messages().get(i);
@@ -204,6 +207,6 @@ public class LocalAgentClient implements AgentClient {
 
     @Override
     public int compressMemory(SessionId sessionId) {
-        return runtime.service(MemoryCompaction.class).compact(sessionId);
+        return registry.get(MemoryCompaction.class).compact(sessionId);
     }
 }

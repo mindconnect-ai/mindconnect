@@ -14,7 +14,7 @@ the agents knows the difference.
 
 ## Ports and adapters
 
-The runtime starter (`mc-agent-starter-runtime-engine`) builds every store of the runtime
+The runtime starter (`mc-agent-starter-session`) builds every store of the runtime
 by `mindconnect.persistence` — the persistence starters themselves keep only what is
 installation-wide: the users, their API tokens and credentials.
 
@@ -22,7 +22,7 @@ Each area brings one **repository plugin** per place for the runtime's builder �
 `FileSessionRepositoryPlugin`, `InMemoryAgentRepositoryPlugin`, `PgSkillRepositoryPlugin`
 and so on — which provides its repositories as services, each built once, on first use.
 Whoever assembles a runtime installs the plugins of the backend it wants (the starter's
-`PersistenceStores` does it by `mindconnect.persistence`); everything else asks the runtime
+`PersistencePlugin` does it by `mindconnect.persistence`); everything else asks the runtime
 for the repository (`runtime.service(LlmConfigRepository.class)`). The LLM configurations
 come from a store plugin (`FileLlmStorePlugin`, …) together with `LlmRepositoryPlugin`,
 which keeps their credentials encrypted when the host has a key. The domain modules with several
@@ -161,7 +161,7 @@ The tables are named `mc_managed_agent`, `mc_session`, `mc_session_message` (wit
 index `mc_embedding` and `mc_embedding_field` when the database has pgvector. `mc_conversation`
 and `mc_message`, where sessions were kept before, are no longer written; the migrations read them. The small JDBC layer
 underneath — `Sql`, `Row`, `DocumentTable` — lives in `common/mc-jdbc`; the
-adapters are the `*-pg` modules beside their core module (`agents/platform/`, `agents/management/`, `agents/runtime/`, `agents/tools/`) and
+adapters are the `*-pg` modules beside their core module (`agents/platform/`, `agents/management/`, `agents/session/`, `agents/tools/`) and
 `workflow/mc-workflow-persistence-pg` modules, the Spring wiring is
 `mc-agent-starter-postgres`.
 

@@ -45,7 +45,7 @@ public interface AgentRoundToolExecutor {
      * a tool that asked instead of answering, a call that needs approval
      * first. They read as running until answered.
      */
-    default List<Interruption> waitingInterruption(String requestId) {
+    default List<Interruption> waitingInterruptions(String requestId) {
         return List.of();
     }
 

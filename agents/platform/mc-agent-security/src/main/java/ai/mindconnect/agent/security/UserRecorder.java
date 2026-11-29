@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.security;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

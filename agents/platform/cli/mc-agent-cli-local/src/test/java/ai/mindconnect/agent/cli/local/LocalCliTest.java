@@ -25,16 +25,15 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.runtime.capabilities.title.SessionTitlePlugin;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.plugin.title.SessionTitlePlugin;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 
 /** The harness with a scripted model and a scripted user, on real files in a temporary home and project. */
 class LocalCliTest {
@@ -47,12 +46,12 @@ class LocalCliTest {
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();
     private final ByteArrayOutputStream printed = new ByteArrayOutputStream();
-    private AgentRuntime runtime;
+    private SessionRuntime runtime;
 
     @BeforeEach
     void start() {
         runtime = new LocalRuntime(home, new JsonMapperFactory(List.of(new IdJsonModule()))).builder()
-                .model(new ModelGateway() {
+                .modelGateway(new ModelGateway() {
                     @Override
                     public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                         requests.add(request);

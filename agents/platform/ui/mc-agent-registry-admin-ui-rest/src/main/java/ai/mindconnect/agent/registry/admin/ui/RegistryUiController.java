@@ -7,7 +7,7 @@ import ai.mindconnect.agent.registry.domain.RegistryIndex;
 import ai.mindconnect.agent.registry.domain.RegistryItemType;
 import ai.mindconnect.agent.registry.domain.RegistrySource;
 import ai.mindconnect.agent.registry.domain.RegistrySourceId;
-import ai.mindconnect.agent.registry.service.RegistryService;
+import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.ui.model.UiPage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

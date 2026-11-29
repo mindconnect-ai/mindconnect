@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import ai.mindconnect.agent.runtime.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 

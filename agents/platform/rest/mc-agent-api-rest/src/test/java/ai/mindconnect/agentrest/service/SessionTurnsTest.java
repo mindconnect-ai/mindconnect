@@ -16,12 +16,11 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.runtime.api.domain.Turn;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
-import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
@@ -67,12 +66,12 @@ class SessionTurnsTest {
         return new Turn(TURN, null, SESSION, null, TurnStatus.INTERRUPTED, List.of(interruption), null, null);
     }
 
-    private static AgentRuntime runtimeWith(TurnService turns) {
+    private static PluginRegistry runtimeWith(TurnService turns) {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(TurnService.class, () -> turns);
         registry.provide(SessionStore.class, () -> mock(SessionStore.class));
         registry.provide(SessionManagement.class, () -> mock(SessionManagement.class));
         registry.start();
-        return new AgentRuntime(registry, () -> { });
+        return registry;
     }
 }

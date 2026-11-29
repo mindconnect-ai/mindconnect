@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.tools.todo;
 
 import ai.mindconnect.agent.loop.domain.ToolOutput;
-import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
-import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.api.port.out.PromptVariableProvider;
 import java.util.function.Supplier;
 
 import ai.mindconnect.plugin.Plugin;
@@ -28,7 +28,7 @@ public final class TodoPlugin implements Plugin {
         Supplier<TodoListService> service = registry.supplier(TodoListService.class);
         registry.contribute(PromptVariableProvider.class, (agent, session) ->
                 TodoPromptVariable.of(service.get().load(session.id())));
-        registry.after(RuntimeHook.TOOL_CALL, (invocation, output) -> {
+        registry.after(SessionHook.TOOL_CALL, (invocation, output) -> {
             String tool = invocation.call().toolName();
             // Not after a failure, and not after the todo tools: their own result already shows the list.
             if (!(output instanceof ToolOutput.Completed done) || done.failed()

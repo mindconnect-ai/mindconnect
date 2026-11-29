@@ -4,13 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -24,9 +22,6 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.AgentRound;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
-import ai.mindconnect.agent.loop.port.out.AgentRunner;
-import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
 /**
@@ -60,11 +55,6 @@ public final class DefaultAgentLoop implements AgentLoop {
     /** Those of them told to stop — set from any thread, read by the one that runs the turn. */
     private final Set<String> cancelled = ConcurrentHashMap.newKeySet();
 
-    /** What a loop given no runner answers a call that hands its work to other agents. */
-    private static final AgentRunner NO_AGENT = agentTask -> {
-        throw new IllegalArgumentException("this loop cannot hand a task to other agents");
-    };
-
     /**
      * @param maxRounds the model rounds a turn may turn before its tool calls
      *                  are refused: the request after that many rounds gets
@@ -74,27 +64,6 @@ public final class DefaultAgentLoop implements AgentLoop {
     public DefaultAgentLoop(AgentRound round, int maxRounds) {
         this.round = round;
         this.maxRounds = maxRounds;
-    }
-
-    /**
-     * The loop with its usual parts: each round asks {@code model} with
-     * {@code instructions} and the tools of {@code toolResolver}, and runs the
-     * calls on the loop's thread; at most {@value #DEFAULT_MAX_ROUNDS} model
-     * rounds a turn.
-     */
-    public static DefaultAgentLoop of(ModelGateway model, String instructions, ToolResolver toolResolver) {
-        return of(model, () -> instructions, toolResolver);
-    }
-
-    /**
-     * As {@link #of(ModelGateway, String, ToolResolver)}, with instructions
-     * asked for every model call — rendered from a template through a
-     * {@code PromptRenderer}, for instance, with what holds at that moment.
-     */
-    public static DefaultAgentLoop of(ModelGateway model, Supplier<String> instructions, ToolResolver toolResolver) {
-        return new DefaultAgentLoop(new DefaultAgentRound(model,
-                new SynchronousToolExecutor(toolResolver, NO_AGENT, List.of()),
-                instructions, toolResolver, ModelSettings.NONE), DEFAULT_MAX_ROUNDS);
     }
 
     @Override
@@ -253,7 +222,7 @@ public final class DefaultAgentLoop implements AgentLoop {
                 case TOOLS_ADVANCED -> { }
                 case WAITING -> {
                     return TurnOutcome.waiting(Set.copyOf(outcome.waitingFor()),
-                            round.waitingInterruption(requestId), total, modelRounds);
+                            round.waitingInterruptions(requestId), total, modelRounds);
                 }
             }
         }
@@ -284,7 +253,7 @@ public final class DefaultAgentLoop implements AgentLoop {
 
     /** An error result for every call still open in the turn: the cap refused them. */
     private static List<TurnMessage> refusedResults(List<TurnMessage> history, int maxRounds) {
-        return TurnHistory.failedResultForOpenToolCall(TurnHistory.currentTurn(history),
+        return TurnHistory.failedResultsForOpenToolCalls(TurnHistory.currentTurn(history),
                 "Error: not executed — this turn reached the agent's round cap of "
                         + maxRounds + " tool-call rounds (Max Iterations).");
     }

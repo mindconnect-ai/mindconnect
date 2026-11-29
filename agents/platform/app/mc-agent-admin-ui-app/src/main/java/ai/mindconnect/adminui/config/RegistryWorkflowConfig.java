@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.config;
 
-import ai.mindconnect.agent.registry.workflow.WorkflowRegistryInstaller;
+import ai.mindconnect.agent.registry.adapter.workflow.WorkflowRegistryInstaller;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;

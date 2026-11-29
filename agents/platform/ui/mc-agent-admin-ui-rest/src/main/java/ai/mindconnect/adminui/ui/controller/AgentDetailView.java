@@ -6,7 +6,6 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
@@ -14,6 +13,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Component;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Builds an agent's detail screen for the signed-in user. Saving the agent
@@ -29,9 +29,9 @@ class AgentDetailView {
     private final ObjectProvider<MemoryAdminUiController> memoryUi;
     private final JsonMapperFactory json;
 
-    AgentDetailView(AgentRuntime runtime, ObjectProvider<MemoryAdminUiController> memoryUi, JsonMapperFactory json) {
-        this.agents = runtime.service(AgentManagement.class);
-        this.sessions = runtime.service(SessionManagement.class);
+    AgentDetailView(PluginRegistry registry, ObjectProvider<MemoryAdminUiController> memoryUi, JsonMapperFactory json) {
+        this.agents = registry.get(AgentManagement.class);
+        this.sessions = registry.get(SessionManagement.class);
         this.memoryUi = memoryUi;
         this.json = json;
     }

@@ -567,4 +567,63 @@ class DefaultPluginRegistryTest {
         assertThat(registry.settings()).extracting(Setting::key)
                 .containsExactly("persistence", "skills.persistence");
     }
+
+    @Test
+    void a_default_gives_way_to_a_service_provided_after_it() {
+        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        registry.install(plugin("store", r -> r.provide(Greeter.class, () -> name -> "Moin " + name)));
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Moin Ada");
+    }
+
+    @Test
+    void a_default_gives_way_to_a_service_provided_before_it() {
+        registry.install(plugin("store", r -> r.provide(Greeter.class, () -> name -> "Moin " + name)));
+        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Moin Ada");
+    }
+
+    @Test
+    void of_two_defaults_the_first_stays_and_alone_it_is_the_service() {
+        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        registry.install(plugin("other", r -> r.provideDefault(Greeter.class, () -> name -> "Moin " + name)));
+
+        assertThat(registry.provides(Greeter.class)).isTrue();
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Hi Ada");
+    }
+
+    @Test
+    void a_service_a_plugin_requires_is_there_when_a_default_offers_it() {
+        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        registry.install(new Plugin() {
+            @Override
+            public String name() {
+                return "needy";
+            }
+
+            @Override
+            public Set<Class<?>> requires() {
+                return Set.of(Greeter.class);
+            }
+
+            @Override
+            public void install(PluginRegistry r) {
+            }
+        });
+
+        registry.start();
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Hi Ada");
+    }
+
+    @Test
+    void a_value_set_in_code_comes_before_what_a_source_holds() {
+        set(java.util.Map.of("persistence", "file"));
+        registry.install(declaring("store", PERSISTENCE));
+
+        registry.set(PERSISTENCE, "postgres");
+
+        assertThat(registry.setting(PERSISTENCE)).isEqualTo("postgres");
+    }
 }

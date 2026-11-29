@@ -10,7 +10,7 @@ class LlmConfigTest {
     void an_openai_config_points_at_openai_and_leaves_the_context_window_unknown() {
         LlmConfig config = LlmConfig.openAi("agent-default", "gpt-5.4-mini", "${OPENAI_API_KEY}");
 
-        assertThat(config.provider()).isEqualTo(StandardLlmProvider.OPENAI);
+        assertThat(config.provider()).isEqualTo(StandardLlmModelProvider.OPENAI);
         assertThat(config.baseUrl()).isEqualTo("https://api.openai.com");
         assertThat(config.model()).isEqualTo("gpt-5.4-mini");
         assertThat(config.apiKey()).isEqualTo("${OPENAI_API_KEY}");

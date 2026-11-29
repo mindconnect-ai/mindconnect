@@ -26,11 +26,17 @@ any other agent it discovers via `list_agents`. You create it by editing JSON in
 
 ```json
 {
-  "name": "research-lead",
-  "systemPrompt": "You are a research lead. …",
-  "llmConfigName": "agent-default",
-  "memoryConfig": { "kind": "auto_compact", "compactAtRatio": 0.8 },
-  "tools": [ { "name": "run_agents" }, { "name": "todo_write" } ]
+  "definition": {
+    "name": "research-lead",
+    "instructions": "You are a research lead. …",
+    "modelSettings": { "model": "agent-default" },
+    "tools": [ { "name": "run_agents" }, { "name": "todo_write" } ],
+    "maxRounds": 10,
+    "metadata": {
+      "memory": { "strategy": "compact", "maxConversationRatio": 0.8 },
+      "subAgents": [ "web-researcher", "verifier" ]
+    }
+  }
 }
 ```
 
@@ -49,9 +55,9 @@ With a library, each of those is something you wire up and compile yourself.
 | You ship | Your own app code | Your own app code | Configuration (JSON or UI) |
 | Define an agent | Write Java classes | Write Java/Spring beans | A JSON file or a UI form |
 | Add a tool | Annotate a Java method, register it | Define a `@Tool` bean | Add it to the agent's `tools` list |
-| Swap the model | Change code, recompile | Change config/bean | Change `llmConfigName` |
+| Swap the model | Change code, recompile | Change config/bean | Change `modelSettings.model` |
 | Multi-agent | Build the orchestration yourself | Build it yourself | Give an agent `run_agent`; sub-sessions are built in |
-| Memory / compaction | Hand-roll or use a module | Hand-roll or use a module | Pick a strategy in `memoryConfig` |
+| Memory / compaction | Hand-roll or use a module | Hand-roll or use a module | Pick a strategy in the agent's `memory` setting |
 | Server, streaming, UI | You build it | You build it | REST + SSE streaming + Admin UI included |
 | Runtime changes | Redeploy | Redeploy | Edit config, no redeploy |
 

@@ -2,7 +2,7 @@ package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
-import ai.mindconnect.agent.runtime.capabilities.attachment.AttachmentPlugin;
+import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.chatui.ui.controller.ChatUiController;

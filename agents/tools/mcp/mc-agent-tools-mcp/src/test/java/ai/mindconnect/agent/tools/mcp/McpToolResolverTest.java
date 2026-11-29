@@ -28,7 +28,7 @@ class McpToolResolverTest {
         FakeGateway gateway = new FakeGateway();
         McpToolResolver tool = McpToolResolver.over(gateway, ScopeSupplier.local(), List.of());
 
-        assertThat(tool.toolDefinition()).extracting(ToolDefinition::name).containsExactly("fs_read_file");
+        assertThat(tool.toolDefinitions()).extracting(ToolDefinition::name).containsExactly("fs_read_file");
         ToolOutput output = tool.resolve("fs_read_file").orElseThrow()
                 .execute(new ToolCall("c1", "fs_read_file", Map.of("path", "a.txt")));
 

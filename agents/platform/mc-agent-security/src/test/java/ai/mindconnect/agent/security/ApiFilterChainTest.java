@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.security;
 
+import ai.mindconnect.user.service.DefaultApiTokenService;
+import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.agentrest.auth.CurrentUserResolver;
@@ -8,8 +10,8 @@ import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.adapter.memory.InMemoryApiTokenRepository;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
-import ai.mindconnect.user.service.ApiTokenService;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.ApiTokenService;
+import ai.mindconnect.user.port.in.UserService;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
@@ -187,12 +189,12 @@ class ApiFilterChainTest {
 
         @Bean
         ApiTokenService apiTokenService() {
-            return new ApiTokenService(new InMemoryApiTokenRepository());
+            return new DefaultApiTokenService(new InMemoryApiTokenRepository());
         }
 
         @Bean
         UserRecorder userRecorder() {
-            return new UserRecorder(new UserService(new InMemoryUserRepository()));
+            return new UserRecorder(new DefaultUserService(new InMemoryUserRepository()));
         }
 
         @Bean

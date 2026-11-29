@@ -3,7 +3,7 @@ package ai.mindconnect.llm.management.api.domain;
 /**
  * What a chat model can take in and do, as declared on its {@link LlmConfig}
  * or, when the config declares nothing, taken from its provider's default
- * ({@link LlmProvider#defaultCapabilities()}). {@link #VISION} and
+ * ({@link LlmModelProvider#defaultCapabilities()}). {@link #VISION} and
  * {@link #DOCUMENTS} steer the runtime: the message mapper sends an image or
  * PDF to the model as content when the config has the capability, and as a
  * placeholder line when it does not. {@link #TOOL_CALLING} and

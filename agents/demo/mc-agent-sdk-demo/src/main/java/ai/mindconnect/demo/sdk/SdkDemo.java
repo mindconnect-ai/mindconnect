@@ -4,18 +4,17 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.adapter.llm.LlmModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 
 /**
- * An agent through the SDK: {@code AgentRuntime.builder()} puts the engine and its
+ * An agent in a session: {@code SessionRuntimeBuilder} puts the engine and its
  * capabilities together from a model and the tools; the program opens a session and
  * asks in it. Two questions in one session, the second leaning on the first.
  *
@@ -36,9 +35,11 @@ public final class SdkDemo {
         AgentDefinition assistant = AgentDefinition.of("assistant", "Answers with the tools it has.",
                 "You are a helpful assistant. Use the tools for anything you cannot know.").withTool("current_time");
 
-        try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini", OpenAi.key()));
-             AgentRuntime runtime = AgentRuntime.builder().model(model).tool(currentTime).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAi.key()))
+                .tool(currentTime)
+                .build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
 
             System.out.println(runtime.ask(session, "What time is it in Tokyo and in New York?"));
             System.out.println(runtime.ask(session, "And in Berlin?"));

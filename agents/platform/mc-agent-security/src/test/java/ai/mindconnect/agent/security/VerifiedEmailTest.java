@@ -1,9 +1,10 @@
 package ai.mindconnect.agent.security;
 
+import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 import ai.mindconnect.user.domain.User;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.UserService;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ class VerifiedEmailTest {
     private static final UserId BOB = UserId.of("bob");
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
-    private final UserService service = new UserService(users);
+    private final UserService service = new DefaultUserService(users);
 
     @AfterEach
     void clearContext() {

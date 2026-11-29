@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.setup;
 
+import ai.mindconnect.user.service.DefaultNotificationService;
+import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -11,8 +13,8 @@ import ai.mindconnect.user.adapter.memory.InMemoryNotificationRepository;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 import ai.mindconnect.user.domain.Notification;
 import ai.mindconnect.user.domain.NotificationLevel;
-import ai.mindconnect.user.service.NotificationService;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.NotificationService;
+import ai.mindconnect.user.port.in.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 
@@ -39,9 +41,9 @@ class UserSetupTest {
     private static final ToolVariable SMTP =
             ToolVariable.optional("MC_SMTP_HOST", "SMTP server", null);
 
-    private final UserService users = new UserService(new InMemoryUserRepository());
+    private final UserService users = new DefaultUserService(new InMemoryUserRepository());
     private final NotificationService notifications =
-            new NotificationService(new InMemoryNotificationRepository());
+            new DefaultNotificationService(new InMemoryNotificationRepository());
 
     @Test
     void a_variable_with_a_default_is_created_rather_than_asked_about() {

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-extension-api</artifactId>
+    <name>mc-extension-api</name>
+    <packaging>jar</packaging>
+    <description>
+        Extensions of an installation, as interfaces and values: the manifest a
+        jar on the classpath describes itself with (ExtensionManifest), the
+        registry of what was found at start (ExtensionRegistry), the inbound port
+        that answers whether an extension is on (ExtensionService) and the
+        outbound ports that record the decisions. No implementation: the service,
+        the classpath loader and the stores in memory live in mc-extension, the
+        stores on files in mc-extension-file and on Postgres in mc-extension-pg.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-domain</artifactId>
+        </dependency>
+        <!-- ExtensionId, ExtensionRuntime and ExtensionManifest are annotated: manifests on the classpath and stored decisions depend on it. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

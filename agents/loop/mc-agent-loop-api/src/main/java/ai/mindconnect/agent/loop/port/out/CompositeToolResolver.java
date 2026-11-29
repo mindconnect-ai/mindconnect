@@ -27,10 +27,10 @@ public final class CompositeToolResolver implements ToolResolver, AutoCloseable 
     }
 
     @Override
-    public List<ToolDefinition> toolDefinition() {
+    public List<ToolDefinition> toolDefinitions() {
         Set<String> offered = new HashSet<>();
         return part.stream()
-                .flatMap(each -> each.toolDefinition().stream())
+                .flatMap(each -> each.toolDefinitions().stream())
                 .filter(definition -> offered.add(definition.name()))
                 .toList();
     }

@@ -11,7 +11,7 @@ import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.filestore.FileId;
 import ai.mindconnect.filestore.FileStore;
 import ai.mindconnect.filestore.StoredFile;
-import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
+import ai.mindconnect.llm.gateway.api.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
 import ai.mindconnect.vectorstore.tools.VectorStores;
@@ -61,7 +61,7 @@ class SessionFileServiceWorkingDirTest {
             @Override @SuppressWarnings("unchecked")
             public <T> Optional<T> get(Class<T> type) {
                 if (type == JsonMapperFactory.class) return Optional.of((T) new JsonMapperFactory(List.of(new IdJsonModule())));
-                if (type == LlmEmbedding.class) return Optional.of((T) mock(LlmEmbedding.class));
+                if (type == LlmEmbeddingGateway.class) return Optional.of((T) mock(LlmEmbeddingGateway.class));
                 if (type == LlmConfigRepository.class) return Optional.of((T) mock(LlmConfigRepository.class));
                 if (type == ScopeSupplier.class) return Optional.of((T) ScopeSupplier.fixed(new Namespace("test")));
                 return Optional.empty();

@@ -1,15 +1,14 @@
 package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.ui.component.AgentFormComponent;
+import ai.mindconnect.agent.session.api.domain.AgentMetadata;
 import ai.mindconnect.adminui.ui.component.AgentSetting;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.capabilities.memory.MemoryPlugin;
-import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.runtime.capabilities.toolresult.ToolResultPlugin;
+import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
+import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
+import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.chatui.ui.controller.FormBody;
@@ -42,9 +41,9 @@ final class AgentForm {
      */
     ManagedAgent agent(ManagedAgent agent, FormBody body) {
         AgentDefinition stored = agent.definition();
-        AgentDefinition settings = SubAgentPlugin.withSubAgents(stored, body.strList("callableAgents"));
-        settings = SubAgentPlugin.withCallable(settings,
-                body.bool(SubAgentPlugin.CALLABLE, SubAgentPlugin.callable(stored)));
+        AgentDefinition settings = AgentMetadata.withSubAgents(stored, body.strList("callableAgents"));
+        settings = AgentMetadata.withCallable(settings,
+                body.bool(AgentMetadata.CALLABLE, AgentMetadata.callable(stored)));
         settings = ResponseReviewPlugin.withReviewers(settings, body.strList("responseReviewers"));
         // Blank is the default page: no entry, so a later default reaches this agent too.
         Integer page = body.numOrNull(AgentFormComponent.MAX_TOOL_RESULT_CHARS);
@@ -54,9 +53,9 @@ final class AgentForm {
             settings = settings.with(ToolResultPlugin.MAX_RESULT_CHARS, null);
         }
         settings = switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
-            case AgentSetting.NONE -> SkillPlugin.withSkills(settings, List.of());
-            case AgentSetting.SPECIFIC -> SkillPlugin.withSkills(settings, body.strList("skills"));
-            default -> SkillPlugin.withEverySkill(settings);
+            case AgentSetting.NONE -> AgentMetadata.withSkills(settings, List.of());
+            case AgentSetting.SPECIFIC -> AgentMetadata.withSkills(settings, body.strList("skills"));
+            default -> AgentMetadata.withEverySkill(settings);
         };
         Optional<Map<String, Object>> memory = memory(body);
         if (memory.isPresent()) {

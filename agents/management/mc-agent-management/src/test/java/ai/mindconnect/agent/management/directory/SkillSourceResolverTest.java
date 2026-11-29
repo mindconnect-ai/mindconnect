@@ -14,7 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.skill.adapter.InMemorySkillRepository;

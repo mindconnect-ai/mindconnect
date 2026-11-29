@@ -4,9 +4,9 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.filestore.FileId;
 import ai.mindconnect.filestore.FileStore;
 import ai.mindconnect.filestore.StoredFile;
-import ai.mindconnect.llm.runtime.api.domain.TranscriptionRequest;
-import ai.mindconnect.llm.runtime.api.domain.TranscriptionResult;
-import ai.mindconnect.llm.runtime.api.port.in.LlmTranscription;
+import ai.mindconnect.llm.gateway.api.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.gateway.api.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -72,12 +72,12 @@ public class TranscriptionJobService {
 
     private final TaskQueue queue;
     private final FileStore fileStore;
-    private final ObjectProvider<LlmTranscription> transcription;
+    private final ObjectProvider<LlmTranscriptionGateway> transcription;
     private final TranscriptionChannels channels;
     private final ObjectMapper objectMapper;
 
     public TranscriptionJobService(TaskQueue queue, FileStore fileStore,
-                                   ObjectProvider<LlmTranscription> transcription,
+                                   ObjectProvider<LlmTranscriptionGateway> transcription,
                                    TranscriptionChannels channels, ObjectMapper objectMapper) {
         this.queue = queue;
         this.fileStore = fileStore;
@@ -160,10 +160,10 @@ public class TranscriptionJobService {
     }
 
     /** The transcript of a completed job, parsed back out of the task's result. */
-    public Optional<TranscriptionResult> resultOf(TaskRecord task) {
+    public Optional<LlmTranscriptionResult> resultOf(TaskRecord task) {
         if (task.status() != TaskStatus.COMPLETED || task.result() == null) return Optional.empty();
         try {
-            return Optional.of(objectMapper.readValue(task.result(), TranscriptionResult.class));
+            return Optional.of(objectMapper.readValue(task.result(), LlmTranscriptionResult.class));
         } catch (Exception e) {
             log.warn("Transcription job {} has an unreadable result: {}", task.id(), e.toString());
             return Optional.empty();
@@ -212,7 +212,7 @@ public class TranscriptionJobService {
         FileId fileId = FileId.of(string(payload, "fileId"));
         channels.publish(taskId, TranscriptionEvent.status("running"));
 
-        LlmTranscription speech = transcription.getIfAvailable();
+        LlmTranscriptionGateway speech = transcription.getIfAvailable();
         if (speech == null) {
             throw new IllegalStateException("This server has no speech-to-text gateway");
         }
@@ -224,7 +224,7 @@ public class TranscriptionJobService {
         try (InputStream content = fileStore.content(fileId)) {
             audio = content.readAllBytes();
         }
-        TranscriptionRequest request = new TranscriptionRequest(audio,
+        LlmTranscriptionGatewayRequest request = new LlmTranscriptionGatewayRequest(audio,
                 string(payload, "filename"), string(payload, "contentType"),
                 string(payload, "language"), string(payload, "prompt"));
 
@@ -234,7 +234,7 @@ public class TranscriptionJobService {
         // client reads along instead of waiting for the end. A model that
         // answers in one piece publishes one delta — same events, same code
         // on the other side.
-        TranscriptionResult result = speech.transcribe(configName, request,
+        LlmTranscriptionResult result = speech.transcribe(configName, request,
                 fragment -> channels.publish(taskId, TranscriptionEvent.delta(fragment)));
 
         channels.publish(taskId, TranscriptionEvent.completed(result.text(), result.language()));

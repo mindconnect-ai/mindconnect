@@ -7,22 +7,15 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
-import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
-import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
-import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.loop.port.out.SkillResolver;
-import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.service.AskUserTool;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.runtime.api.domain.Turn;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.common.util.McEnv;
-import ai.mindconnect.llm.gateway.LlmRuntime;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 
 /**
  * The toolbox of {@code ToolboxAgentLoopDemo}, in a session: the same tools —
@@ -51,13 +44,6 @@ public final class ToolboxSdkDemo {
         String userAnswer = args.length > 0 ? String.join(" ", args) : "the Java team";
         Path workspace = Files.createTempDirectory("toolbox-sdk");
 
-        // What there is: tools, skills, sub-agents, and the agent itself.
-        ToolResolver tools = ToolResolver.firstOf(
-                AgentLoopPluginToolResolver.load(workspace, Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
-                        TOOL_NAMES::contains),
-                ToolResolver.of(new AskUserTool()));
-        SkillResolver skills = new DirectorySkillResolver(resource("skills"));
-        AgentResolver agents = new DirectoryAgentResolver(resource("agents"));
         AgentDefinition assistant = AgentDefinition.of("assistant", "Keeps notes for the team.",
                         "You keep notes in your working directory. You have no web access yourself: hand anything on "
                                 + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
@@ -65,22 +51,22 @@ public final class ToolboxSdkDemo {
                 .withTool("bash", "file_read", "file_write", "ask_user")
                 .withSubAgent("web-researcher");
 
-        try (LlmRuntime llm = OpenAi.llmRuntime();
-             // How it runs: a runtime with the model, the tools, skills and sub-agents — bash asks first.
-             AgentRuntime runtime = AgentRuntime.builder()
-                     .model(llm.chat(), OpenAi.CONFIG)
-                     .toolResolver(tools)
-                     .skillResolver(skills)
-                     .agentResolver(agents)
-                     .permissionRule(PermissionRule.ask("bash"))
-                     .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
+        // The model, the tools, skills and sub-agents there are — bash asks first.
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .model(OpenAi.config())
+                .toolPlugin(workspace, Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")), TOOL_NAMES::contains)
+                .tool(new AskUserTool())
+                .skillDirectory(resource("skills"))
+                .agentDirectory(resource("agents"))
+                .permissionRule(PermissionRule.ask("bash"))
+                .build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
 
             for (String question : QUESTIONS) {
                 System.out.println("> " + question);
                 Turn turn = runtime.start(session, question, Console::print);
                 while (turn.waitsForAnswer()) {
-                    turn = runtime.resume(turn, Console::print, turn.interruption().stream()
+                    turn = runtime.resume(turn, Console::print, turn.interruptions().stream()
                             .map(Console.answering(userAnswer)).toList());
                 }
                 System.out.printf("%n[%s]%n%n", turn.status());

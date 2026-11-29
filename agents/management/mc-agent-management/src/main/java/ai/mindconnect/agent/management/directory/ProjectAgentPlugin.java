@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.management.directory;
 
-import ai.mindconnect.agent.runtime.capabilities.subagent.ProjectAgentSource;
+import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -14,6 +14,6 @@ public final class ProjectAgentPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.contribute(ProjectAgentSource.class, new ProjectAgentFiles());
+        registry.contribute(SessionSubAgentSource.class, new ProjectAgentFiles());
     }
 }

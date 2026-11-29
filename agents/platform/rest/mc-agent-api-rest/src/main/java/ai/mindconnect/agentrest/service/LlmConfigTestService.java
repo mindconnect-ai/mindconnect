@@ -1,14 +1,14 @@
 package ai.mindconnect.agentrest.service;
 
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
-import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
-import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
-import ai.mindconnect.llm.runtime.api.domain.TranscriptionRequest;
-import ai.mindconnect.llm.runtime.api.domain.TranscriptionResult;
-import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
-import ai.mindconnect.llm.runtime.api.port.in.LlmTranscription;
-import ai.mindconnect.llm.gateway.service.RoutingLlmChatService;
+import ai.mindconnect.llm.model.api.domain.LlmMessage;
+import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.gateway.api.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.gateway.api.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.gateway.api.port.in.LlmTranscriptionGateway;
+import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import org.springframework.beans.factory.ObjectProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,7 +22,7 @@ import java.util.List;
  * admin can verify that an API key + model are wired correctly without
  * having to spin up a real agent session.
  *
- * <p>Routes through {@link RoutingLlmChatService} so the test exercises
+ * <p>Routes through {@link DefaultLlmChatGateway} so the test exercises
  * exactly the same path as production traffic — including alias
  * resolution ({@code delegatesTo}) — by config name. The streamed chunks
  * are accumulated into a single reply for the dialog.
@@ -32,21 +32,21 @@ public class LlmConfigTestService {
 
     private static final Logger log = LoggerFactory.getLogger(LlmConfigTestService.class);
 
-    private final RoutingLlmChatService chatService;
-    private final ObjectProvider<LlmEmbedding> embeddingsProvider;
-    private final ObjectProvider<LlmTranscription> transcriptionProvider;
+    private final DefaultLlmChatGateway chatGateway;
+    private final ObjectProvider<LlmEmbeddingGateway> embeddingsProvider;
+    private final ObjectProvider<LlmTranscriptionGateway> transcriptionProvider;
 
-    public LlmConfigTestService(RoutingLlmChatService chatService,
-                                ObjectProvider<LlmEmbedding> embeddingsProvider,
-                                ObjectProvider<LlmTranscription> transcriptionProvider) {
-        this.chatService = chatService;
+    public LlmConfigTestService(DefaultLlmChatGateway chatGateway,
+                                ObjectProvider<LlmEmbeddingGateway> embeddingsProvider,
+                                ObjectProvider<LlmTranscriptionGateway> transcriptionProvider) {
+        this.chatGateway = chatGateway;
         this.embeddingsProvider = embeddingsProvider;
         this.transcriptionProvider = transcriptionProvider;
     }
 
     /**
      * Sends {@code message} as a single user-turn to the config (resolved
-     * by name through the routing service, so aliases are followed) and
+     * by name through the chat gateway, so aliases are followed) and
      * returns the full assistant reply. Returns an error result on any
      * provider failure so the caller can render it in the dialog.
      */
@@ -62,14 +62,14 @@ public class LlmConfigTestService {
             return Result.error("A speech-to-text config is tested by uploading a recording", 0);
         }
         long t0 = System.currentTimeMillis();
-        LlmRequest req = LlmRequest.streaming(config.name(), List.of(LlmMessage.user(message)));
+        LlmChatGatewayRequest req = LlmChatGatewayRequest.of(config.name(), List.of(LlmMessage.user(message)));
         StringBuilder text = new StringBuilder();
-        var done = new LlmStreamChunk.Done[1];
+        var done = new LlmChatStreamChunk.Done[1];
         try {
-            chatService.chatStreaming(req, chunk -> {
-                if (chunk instanceof LlmStreamChunk.TextDelta td) {
+            chatGateway.chatStreaming(req, chunk -> {
+                if (chunk instanceof LlmChatStreamChunk.TextDelta td) {
                     text.append(td.text());
-                } else if (chunk instanceof LlmStreamChunk.Done d) {
+                } else if (chunk instanceof LlmChatStreamChunk.Done d) {
                     done[0] = d;
                 }
             });
@@ -99,7 +99,7 @@ public class LlmConfigTestService {
      */
     private Result testEmbedding(LlmConfig config, String message) {
         long t0 = System.currentTimeMillis();
-        LlmEmbedding embeddings = embeddingsProvider.getIfAvailable();
+        LlmEmbeddingGateway embeddings = embeddingsProvider.getIfAvailable();
         if (embeddings == null) {
             return Result.error("No embeddings gateway configured in this application", 0);
         }
@@ -136,7 +136,7 @@ public class LlmConfigTestService {
      */
     public Result testTranscription(LlmConfig config, byte[] audio, String filename, String contentType) {
         long t0 = System.currentTimeMillis();
-        LlmTranscription transcription = transcriptionProvider.getIfAvailable();
+        LlmTranscriptionGateway transcription = transcriptionProvider.getIfAvailable();
         if (transcription == null) {
             return Result.error("No transcription gateway configured in this application", 0);
         }
@@ -146,8 +146,8 @@ public class LlmConfigTestService {
         try {
             // By name, like the chat test — so the test follows an alias exactly
             // as production traffic does.
-            TranscriptionResult result = transcription.transcribe(config.name(),
-                    TranscriptionRequest.of(audio, filename, contentType));
+            LlmTranscriptionResult result = transcription.transcribe(config.name(),
+                    LlmTranscriptionGatewayRequest.of(audio, filename, contentType));
             long durMs = System.currentTimeMillis() - t0;
             log.info("Transcription test '{}' OK in {} ms ({} characters)",
                     config.name(), durMs, result.text().length());
@@ -163,7 +163,7 @@ public class LlmConfigTestService {
     }
 
     /** The meta line of a transcription test: file, detected language, length. */
-    private static String describeAudio(String filename, TranscriptionResult result) {
+    private static String describeAudio(String filename, LlmTranscriptionResult result) {
         StringBuilder sb = new StringBuilder(filename);
         if (result.language() != null) sb.append(" · ").append(result.language());
         if (result.durationSeconds() != null) {

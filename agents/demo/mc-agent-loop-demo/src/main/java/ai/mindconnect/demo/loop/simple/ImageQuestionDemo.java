@@ -16,7 +16,6 @@ import java.util.List;
 
 import javax.imageio.ImageIO;
 
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -24,13 +23,8 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
-import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
+import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
 /**
  * A question about a picture: the user message carries the image inline, next
@@ -46,18 +40,15 @@ public final class ImageQuestionDemo {
 
     public static void main(String[] args) throws IOException {
         ContentPart.Image image = args.length > 0 ? fromFile(Path.of(args[0])) : drawn();
-        try (LlmRuntime llm = LlmRuntime.builder()
-                .gatewayProvider(LlmStandardProviders.create())
-                .configRepository(InMemoryLlmConfigRepository.of(
-                        LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
+        try (AgentLoop loop = new AgentLoopBuilder()
+                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+                .instructions("Answer briefly.")
                 .build()) {
-            ask(llm.chat(), image);
+            ask(loop, image);
         }
     }
 
-    private static void ask(LlmChatService chat, ContentPart.Image image) {
-        AgentLoop loop = DefaultAgentLoop.of(LlmChatModelGateway.of(chat, "openai-mini"), "Answer briefly.",
-                ToolResolver.of(List.of()));
+    private static void ask(AgentLoop loop, ContentPart.Image image) {
 
         String question = "Describe the shape, its colour and any number written on it.";
         System.out.println("> " + question + " [image attached]");

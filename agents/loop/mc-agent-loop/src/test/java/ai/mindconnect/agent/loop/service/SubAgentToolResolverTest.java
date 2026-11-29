@@ -24,8 +24,8 @@ class SubAgentToolResolverTest {
 
     @Test
     void run_agent_hands_the_task_to_the_agent_by_name_and_names_who_there_is() {
-        assertThat(tools.toolDefinition()).extracting(ToolDefinition::name).containsExactly("run_agent", "run_agents", "list_agents");
-        assertThat(tools.toolDefinition().get(0).description()).endsWith("Available to you: researcher.");
+        assertThat(tools.toolDefinitions()).extracting(ToolDefinition::name).containsExactly("run_agent", "run_agents", "list_agents");
+        assertThat(tools.toolDefinitions().get(0).description()).endsWith("Available to you: researcher.");
         assertThat(execute("run_agent", Map.of("name", "Researcher", "message", "Find it.")))
                 .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Find it.")));
     }
@@ -50,7 +50,7 @@ class SubAgentToolResolverTest {
     @Test
     void list_agents_names_each_with_what_it_is_for_and_without_agents_nothing_is_offered() {
         assertThat(execute("list_agents", Map.of())).isEqualTo(ToolOutput.ok("- researcher: Looks things up."));
-        assertThat(new SubAgentToolResolver(AgentResolver.of()).toolDefinition()).isEmpty();
+        assertThat(new SubAgentToolResolver(AgentResolver.of()).toolDefinitions()).isEmpty();
     }
 
     private ToolOutput execute(String tool, Map<String, Object> arguments) {

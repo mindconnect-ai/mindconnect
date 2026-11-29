@@ -14,18 +14,29 @@
     <artifactId>mc-agent-sdk-demo</artifactId>
     <name>mc-agent-sdk-demo</name>
     <packaging>jar</packaging>
-    <description>The agent runtime through the SDK: AgentRuntime.builder() puts the engine and its capabilities
-        together, the program opens sessions and submits turns. The same agent as mc-agent-runtime-demo.</description>
+    <description>The agent runtime in a Java program: SessionRuntimeBuilder puts the engine and its capabilities
+        together, the program opens sessions and submits turns. The same agent as mc-agent-session-demo.</description>
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
-        <!-- The runtime with its capabilities, assembled. -->
+        <!-- The session runtime put together: SessionRuntimeBuilder, with the engine and the default capabilities. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-sdk</artifactId>
+            <artifactId>mc-agent-session-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- Our tool plugins and their resolver for the runtime: files and bash, and the web. -->
+        <!-- What model(LlmConfig...) needs, optional in the builder: the LLM runtime put together and our models. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-builder</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-model-standard</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- What toolPlugin(...) needs: the loop's tools from the tool SPI, and the plugins for files, bash and the web. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tools</artifactId>
@@ -39,17 +50,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-web</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- The model: the gateway with our providers. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-gateway</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-providers</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

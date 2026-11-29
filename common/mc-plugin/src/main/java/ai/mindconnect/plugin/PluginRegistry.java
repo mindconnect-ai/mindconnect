@@ -31,10 +31,20 @@ public interface PluginRegistry extends AutoCloseable {
     /** Offers a service as a lazy singleton; providing a type again replaces it. */
     <T> void provide(Class<T> type, Supplier<? extends T> factory);
 
+    /**
+     * Offers a service unless somebody provides the type otherwise, whether before or after:
+     * what an area brings when nobody chose — sessions in memory until a plugin keeps them
+     * elsewhere. Of two defaults for one type the first stays.
+     */
+    <T> void provideDefault(Class<T> type, Supplier<? extends T> factory);
+
     /** The service of the given type; missing is an error. */
     <T> T get(Class<T> type);
 
     <T> Optional<T> find(Class<T> type);
+
+    /** Whether a service of the given type is offered, without making it: for a check before the host starts. */
+    boolean provides(Class<?> type);
 
     /**
      * The service of the given type, looked up when it is asked for and not
@@ -54,6 +64,12 @@ public interface PluginRegistry extends AutoCloseable {
      *                               default, or what is set cannot be read
      */
     <T> T setting(Setting<T> setting);
+
+    /**
+     * A setting's value from code, ahead of every {@link SettingSource}: how a program sets what an
+     * installation sets in its properties, without typing the key.
+     */
+    <T> void set(Setting<T> setting, T value);
 
     /** Every setting a plugin declared or read, in the order they came up — what there is to set. */
     List<Setting<?>> settings();

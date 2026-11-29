@@ -3,23 +3,18 @@ package ai.mindconnect.demo.sdk;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.runtime.api.domain.Turn;
-import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.sdk.AgentRuntime;
-import ai.mindconnect.common.util.McEnv;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.gateway.LlmRuntime;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 
 /**
- * An agent with skills, through the SDK: {@code skill(...)} hands the builder a
- * skill, and the skill capability, which the SDK installs anyway, lists it in the
+ * An agent with skills, through the session builder: {@code skill(...)} hands the builder a
+ * skill, and the skill capability, which the builder installs anyway, lists it in the
  * agent's instructions and gives it {@code load_skill}. The agent loads the one
  * a task needs and follows it.
  *
@@ -53,18 +48,13 @@ public final class SdkSkillDemo {
         AgentDefinition assistant = new AgentDefinition("assistant", "Writes what developers need.",
                 "You are a helpful assistant for a software team.",
                 ModelSettings.ofModel("openai-mini"), List.of(), 10, Map.of());
-        try (LlmRuntime llm = LlmRuntime.builder()
-                     .gatewayProvider(LlmStandardProviders.create())
-                     .configRepository(InMemoryLlmConfigRepository.of(
-                             LlmConfig.openAi("openai-mini", "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", ""))))
-                     .build();
-             AgentRuntime runtime = AgentRuntime.builder()
-                     .model(llm.chat())
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                     .model(OpenAi.config())
                      .agent(assistant)
                      .skill(COMMIT_MESSAGE)
                      .skill(RELEASE_NOTES)
                      .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String question = args.length > 0 ? String.join(" ", args) : DEFAULT_TASK;
             System.out.println("> " + question);
             Turn turn = runtime.start(session, question, Console::print);

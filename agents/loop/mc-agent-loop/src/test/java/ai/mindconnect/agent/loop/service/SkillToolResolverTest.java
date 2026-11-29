@@ -23,7 +23,7 @@ class SkillToolResolverTest {
         SkillToolResolver skills = new SkillToolResolver(SkillResolver.of(CITATIONS));
 
         assertThat(skills.listing()).contains("## Skills").contains("- citations: Use when citing sources.");
-        assertThat(skills.toolDefinition()).extracting(ToolDefinition::name).containsExactly(SkillToolResolver.TOOL);
+        assertThat(skills.toolDefinitions()).extracting(ToolDefinition::name).containsExactly(SkillToolResolver.TOOL);
         assertThat(skills.resolve(SkillToolResolver.TOOL).orElseThrow()
                 .execute(new ToolCall("c1", SkillToolResolver.TOOL, Map.of("name", "citations"))))
                 .isEqualTo(ToolOutput.ok("Cite as [n] and list the URLs at the end."));
@@ -42,14 +42,14 @@ class SkillToolResolverTest {
     void without_a_skill_there_is_neither_the_tool_nor_a_line_in_the_instructions() {
         SkillToolResolver skills = new SkillToolResolver(SkillResolver.of());
 
-        assertThat(skills.toolDefinition()).isEmpty();
+        assertThat(skills.toolDefinitions()).isEmpty();
         assertThat(skills.listing()).isEmpty();
     }
 
     @Test
     void of_two_skills_of_the_same_name_the_resolver_named_first_wins() {
         SkillResolver project = SkillResolver.of(SkillDefinition.of("citations", "Project way.", "Cite inline."));
-        SkillResolver merged = SkillResolver.firstOf(List.of(project, SkillResolver.of(CITATIONS)));
+        SkillResolver merged = SkillResolver.combinedResolver(List.of(project, SkillResolver.of(CITATIONS)));
 
         assertThat(merged.all()).singleElement().extracting(SkillDefinition::instructions).isEqualTo("Cite inline.");
     }

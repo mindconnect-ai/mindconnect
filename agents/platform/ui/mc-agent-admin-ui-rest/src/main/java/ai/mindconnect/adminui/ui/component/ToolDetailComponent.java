@@ -1,6 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.chatui.ui.UiComponent;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 
@@ -8,7 +9,6 @@ import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
@@ -63,7 +63,7 @@ public final class ToolDetailComponent implements UiComponent {
         if (resolved.isPresent()) {
             schema = resolved.get().definition().parametersSchema();
         } else {
-            schema = SubAgentPlugin.delegationTools().stream()
+            schema = SubAgentToolResolver.catalogued().stream()
                     .filter(d -> d.name().equals(tool.name()))
                     .map(d -> (Object) d.parametersSchema())
                     .findFirst().orElse(null);

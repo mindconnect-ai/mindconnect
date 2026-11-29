@@ -5,7 +5,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 
 /**
  * On whose behalf a workflow step acts: the caller its run carries (an agent

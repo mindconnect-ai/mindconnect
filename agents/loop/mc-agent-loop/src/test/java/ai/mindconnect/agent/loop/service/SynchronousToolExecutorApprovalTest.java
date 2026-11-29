@@ -37,7 +37,7 @@ class SynchronousToolExecutorApprovalTest {
         executor.execute("r1", "s1", call("c1", "list_files"));
 
         assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("a.tmp"));
-        assertThat(executor.waitingInterruption("r1")).isEmpty();
+        assertThat(executor.waitingInterruptions("r1")).isEmpty();
     }
 
     @Test
@@ -45,7 +45,7 @@ class SynchronousToolExecutorApprovalTest {
         executor.execute("r1", "s1", call("c1", "delete_file"));
 
         assertThat(executor.result("s1", "c1")).isInstanceOf(ToolResult.Running.class);
-        assertThat(executor.waitingInterruption("r1")).singleElement().satisfies(waiting -> {
+        assertThat(executor.waitingInterruptions("r1")).singleElement().satisfies(waiting -> {
             assertThat(waiting.id()).isEqualTo("c1");
             assertThat(waiting.kind()).isEqualTo(Interruption.TOOL_APPROVAL);
             assertThat(waiting.turnId()).isEqualTo("r1");
@@ -61,7 +61,7 @@ class SynchronousToolExecutorApprovalTest {
         executor.answer(InterruptionAnswer.approve("c1"));
 
         assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("deleted a.tmp"));
-        assertThat(executor.waitingInterruption("r1")).isEmpty();
+        assertThat(executor.waitingInterruptions("r1")).isEmpty();
         assertThat(deletions).hasValue(1);
     }
 
@@ -98,7 +98,7 @@ class SynchronousToolExecutorApprovalTest {
 
         executor.cancel("r1");
 
-        assertThat(executor.waitingInterruption("r1")).isEmpty();
+        assertThat(executor.waitingInterruptions("r1")).isEmpty();
         assertThat(deletions).hasValue(0);
     }
 

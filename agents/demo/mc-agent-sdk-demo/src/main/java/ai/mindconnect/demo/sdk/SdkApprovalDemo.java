@@ -8,29 +8,23 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.runtime.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.adapter.tool.AgentLoopPluginToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.sdk.AgentRuntime;
-import ai.mindconnect.common.util.McEnv;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.gateway.LlmRuntime;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 
 /**
- * The approval demo through the SDK: the agent may write files freely, but every
+ * The approval demo through the session builder: the agent may write files freely, but every
  * bash command waits until someone at the console allows it — once ({@code y}),
  * for the rest of the session ({@code a}), or not at all (anything else, sent to
- * the model as the reason). The SDK installs the permission capability; one
+ * the model as the reason). The builder installs the permission capability; one
  * {@code permissionRule(PermissionRule.ask("bash"))} makes bash ask. Our tool plugins come in through
  * {@code toolResolver(...)}, and the runtime closes them with itself.
  *
@@ -52,26 +46,20 @@ public final class SdkApprovalDemo {
                 ModelSettings.ofModel("openai-mini"), ToolBinding.allOf("file_write", "bash"), 10, Map.of());
         BufferedReader console = new BufferedReader(new InputStreamReader(System.in));
 
-        try (LlmRuntime llm = LlmRuntime.builder()
-                     .gatewayProvider(LlmStandardProviders.create())
-                     .configRepository(InMemoryLlmConfigRepository.of(
-                             LlmConfig.openAi("openai-mini", "gpt-5.4-mini", McEnv.get("OPENAI_API_KEY", ""))))
-                     .build();
-             AgentRuntime runtime = AgentRuntime.builder()
-                     .model(llm.chat())
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                     .model(OpenAi.config())
                      .agent(assistant)
-                     .toolResolver(AgentLoopPluginToolResolver.load(workspace, Map.of(),
-                             List.of("file_write", "bash")::contains))
+                     .toolPlugin(workspace, Map.of(), List.of("file_write", "bash")::contains)
                      .permissionRule(PermissionRule.ask("bash"))
                      .build()) {
 
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String task = args.length > 0 ? String.join(" ", args) : DEFAULT_TASK;
             System.out.println("> " + task);
             Turn turn = runtime.start(session, task, Console::print);
             while (turn.waitsForAnswer()) {
                 turn = runtime.resume(turn, Console::print,
-                        turn.interruption().stream().map(waiting -> answerAt(console, waiting)).toList());
+                        turn.interruptions().stream().map(waiting -> answerAt(console, waiting)).toList());
             }
             System.out.printf("%n[%s]%n", turn.status());
         }

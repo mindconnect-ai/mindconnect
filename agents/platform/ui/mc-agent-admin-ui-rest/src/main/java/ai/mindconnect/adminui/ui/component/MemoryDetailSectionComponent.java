@@ -4,7 +4,7 @@ import ai.mindconnect.chatui.ui.UiComponent;
 
 import java.util.Map;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.runtime.capabilities.memory.WorkingMemory;
+import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.ui.ext.jsonviewer.UiJsonViewer;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiNode;

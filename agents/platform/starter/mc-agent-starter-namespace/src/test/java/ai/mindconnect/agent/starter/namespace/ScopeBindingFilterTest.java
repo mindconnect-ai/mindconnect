@@ -1,11 +1,12 @@
 package ai.mindconnect.agent.starter.namespace;
 
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
-import ai.mindconnect.namespace.service.NamespaceService;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ class ScopeBindingFilterTest {
     private static final Namespace ACME = new Namespace("acme");
 
     private final ThreadBoundScopeSupplier bound = ThreadBoundScopeSupplier.strict();
-    private final NamespaceService namespaces = new NamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
+    private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
     private final ScopeBindingFilter filter = new ScopeBindingFilter(bound, namespaces);
     private final AtomicReference<Scope> seen = new AtomicReference<>();
     private final MockFilterChain chain = freshChain();
@@ -159,7 +160,7 @@ class ScopeBindingFilterTest {
     @Test
     void anApiCallNeverFollowsTheSessionOrTheRememberedChoice() throws Exception {
         namespaces.create("acme", null, UserId.of("david"));
-        ai.mindconnect.user.service.UserService users = new ai.mindconnect.user.service.UserService(
+        ai.mindconnect.user.port.in.UserService users = new ai.mindconnect.user.service.DefaultUserService(
                 new ai.mindconnect.user.adapter.memory.InMemoryUserRepository());
         users.selectNamespace(UserId.of("david"), ACME);
         ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users);
@@ -181,7 +182,7 @@ class ScopeBindingFilterTest {
     @Test
     void theRememberedChoiceOnTheUserRecordIsUsedWhenTheSessionKnowsNothing() throws Exception {
         namespaces.create("acme", null, UserId.of("david"));
-        ai.mindconnect.user.service.UserService users = new ai.mindconnect.user.service.UserService(
+        ai.mindconnect.user.port.in.UserService users = new ai.mindconnect.user.service.DefaultUserService(
                 new ai.mindconnect.user.adapter.memory.InMemoryUserRepository());
         users.selectNamespace(UserId.of("david"), ACME);
         ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users);
@@ -198,7 +199,7 @@ class ScopeBindingFilterTest {
 
     @Test
     void aRememberedChoiceTheUserMayNoLongerUseIsIgnored() throws Exception {
-        ai.mindconnect.user.service.UserService users = new ai.mindconnect.user.service.UserService(
+        ai.mindconnect.user.port.in.UserService users = new ai.mindconnect.user.service.DefaultUserService(
                 new ai.mindconnect.user.adapter.memory.InMemoryUserRepository());
         users.selectNamespace(UserId.of("alice"), ACME);   // acme does not even exist
         ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users);
@@ -211,7 +212,7 @@ class ScopeBindingFilterTest {
 
     @Test
     void anInstallationThatClosedItsDefaultNamespaceRefusesSomebodyItListsNowhere() throws Exception {
-        NamespaceService closed = new NamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
+        NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
                 java.time.Clock.systemUTC(), List.of(), id -> java.util.Optional.empty(), "local",
                 List.of(ai.mindconnect.namespace.domain.Email.of("chief@example.com")));
         ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed);
@@ -227,7 +228,7 @@ class ScopeBindingFilterTest {
 
     @Test
     void whoeverIsListedInTheClosedDefaultNamespaceWorksThereAsBefore() throws Exception {
-        NamespaceService closed = new NamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
+        NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
                 java.time.Clock.systemUTC(), List.of(), id -> java.util.Optional.empty(), "example.com",
                 List.of(ai.mindconnect.namespace.domain.Email.of("chief@example.com")));
         ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed);
@@ -351,7 +352,7 @@ class ScopeBindingFilterTest {
 
     @Test
     void thePageThatSaysWhyTheyCannotGetInAnswersAnyway() throws Exception {
-        NamespaceService closed = new NamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
+        NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
                 java.time.Clock.systemUTC(), List.of(), id -> java.util.Optional.empty(), "local",
                 List.of(ai.mindconnect.namespace.domain.Email.of("chief@example.com")));
         ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed);

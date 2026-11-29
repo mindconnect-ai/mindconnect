@@ -21,11 +21,11 @@ import ai.mindconnect.agent.protocol.ResponseStatus;
 import ai.mindconnect.agent.protocol.event.ResponseEvent;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
-import ai.mindconnect.agent.runtime.api.domain.EventType;
-import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.domain.EventType;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
 
 /** The whole runtime→protocol translation, offline — no runtime, no LLM. */
 class ResponseAssemblerTest {

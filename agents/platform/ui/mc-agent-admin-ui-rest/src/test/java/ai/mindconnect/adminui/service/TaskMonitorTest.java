@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.service;
 
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.adminui.service.TaskMonitor.CancelResult;
 import ai.mindconnect.adminui.service.TaskMonitor.Snapshot;
 import ai.mindconnect.adminui.service.TaskMonitor.TaskView;
@@ -15,16 +16,15 @@ import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.store.InMemorySessionRepository;
-import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
-import ai.mindconnect.agent.runtime.store.InMemorySessionMessageRepository;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.service.InMemorySessionRepository;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.service.InMemorySessionMessageRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
-import ai.mindconnect.namespace.service.NamespaceService;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskStatus;
 import ai.mindconnect.taskqueue.TaskSubmission;
@@ -51,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class TaskMonitorTest {
 
-    /** The engine's turn task, as {@code RuntimeTask} reads it. */
+    /** The engine's turn task, as {@code SessionTask} reads it. */
     private static final String TURN = "turn";
     private static final Map<String, Object> SCOUT = Map.of("name", "Scout");
     private static final SessionId ALICE_SESSION = SessionId.random();
@@ -89,7 +89,7 @@ class TaskMonitorTest {
     }
 
     /** A runtime that knows sessions, with Alice's chat "Alice asks" in the namespace current when it is made. */
-    static AgentRuntime runtimeWithAlicesSession(SessionId alices, ScopeSupplier namespaces) {
+    static PluginRegistry runtimeWithAlicesSession(SessionId alices, ScopeSupplier namespaces) {
         var sessions = new InMemorySessionRepository(namespaces);
         var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
@@ -103,7 +103,7 @@ class TaskMonitorTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
         registry.start();
-        return new AgentRuntime(registry, () -> { });
+        return registry;
     }
 
     private String submitTurn() {
@@ -180,9 +180,9 @@ class TaskMonitorTest {
                 return scope.callIn(in, body);
             }
         };
-        var namespaces = new NamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
+        var namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
         Namespace acme = namespaces.create("acme", null, UserId.of("alice")).id();
-        AgentRuntime runtime = scope.runIn(Scope.of(acme), () -> runtimeWithAlicesSession(ALICE_SESSION, following));
+        PluginRegistry runtime = scope.runIn(Scope.of(acme), () -> runtimeWithAlicesSession(ALICE_SESSION, following));
         asked.clear();
         release.countDown();                                     // the stand-in worker finishes at once
         String live = queue.submit(TaskSubmission.of(TURN, Map.of(

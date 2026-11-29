@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.security;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.user.service.ApiTokenService;
+import ai.mindconnect.user.port.in.ApiTokenService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;

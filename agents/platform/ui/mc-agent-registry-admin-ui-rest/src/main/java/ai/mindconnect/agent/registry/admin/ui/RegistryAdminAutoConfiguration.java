@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.registry.admin.ui;
 
-import ai.mindconnect.agent.registry.service.RegistryService;
+import ai.mindconnect.agent.registry.port.in.RegistryService;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;

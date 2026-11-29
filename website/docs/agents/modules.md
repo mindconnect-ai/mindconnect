@@ -14,16 +14,21 @@ carry the implementations.
 | Module | Purpose |
 |--------|---------|
 | `mc-agent-loop-api` | The agent loop's API: the message type a turn is made of, the loop and round it runs, an agent (`AgentDefinition`), skills (`SkillDefinition`, `FrontMatter`), approval rules (`PermissionRule`), and the ports storage, the model, the tools on offer (`ToolResolver`), skills (`SkillResolver`), agents (`AgentResolver`) and tool execution sit behind; nothing but the JDK. |
-| `mc-agent-loop` | The agent loop on its own: one turn as rounds of asking the model and advancing tool calls, over `mc-agent-loop-api`; what an agent can do beyond its own tools, for the bare loop and the session alike — skills (`SkillToolResolver`), asking the user (`AskUserTool`), approval rules (`PermissionRule`, carried out by `SynchronousToolExecutor`), sub-agents (`SubAgentToolResolver` with `run_agent`, `run_agents`, `list_agents`) —, readers of a directory of `SKILL.md` files and of agent files (`DirectorySkillResolver`, `DirectoryAgentResolver`), and `InMemoryAgentLoop.builder()`, which puts a loop together from a model, an agent, tools, skills, sub-agents and rules the way `AgentRuntime.builder()` does a runtime; nothing but the JDK and SLF4J. |
-| `mc-agent-loop-llm` | The one model on the LLM gateway, for the loop and the session: `LlmChatModelGateway`, the `ModelGateway` of `mc-agent-loop-api`, on an `LlmChatService`, either the routing gateway by config name or `LlmGatewayChatService` for one provider with the config in hand. |
-| `mc-agent-loop-tools` | The loop's tools from our tool plugins: `AgentLoopPluginToolResolver` offers the tools of a tool registry that a filter lets through, made for nobody in particular, since the loop has no caller. |
-| `mc-agent-runtime-api` | The runtime's API and nothing else: the services a program opens sessions and submits turns with (`SessionService`, `TurnService`), the ports agents, tools, the model and the session store sit behind, and the hook points capabilities attach to. |
-| `mc-agent-runtime-tools` | The runtime's tools from our tool plugins: `AgentRuntimePluginToolResolver` offers an agent the plugin tools its bindings name and a filter lets through, for the session's user and one working directory. |
-| `mc-agent-runtime-capabilities` | What a runtime has by default, each a plugin of its own: skills, tool search, sub-agents, permissions, [memory](./memory.md), attachments, tool results, traces, guards, reviewers, session titles, the prompt. None knows the engine, so each can be left out or replaced. |
+| `mc-agent-loop` | The agent loop on its own: one turn as rounds of asking the model and advancing tool calls, over `mc-agent-loop-api`; what an agent can do beyond its own tools, for the bare loop and the session alike — skills (`SkillToolResolver`), asking the user (`AskUserTool`), approval rules (`PermissionRule`, carried out by `SynchronousToolExecutor`), sub-agents (`SubAgentToolResolver` with `run_agent`, `run_agents`, `list_agents`) —, readers of a directory of `SKILL.md` files and of agent files (`DirectorySkillResolver`, `DirectoryAgentResolver`), and the loop that runs a sub-agent's task in a conversation of its own (`LoopAgentRunner`); nothing but the JDK and SLF4J. |
+| `mc-agent-loop-builder` | `AgentLoopBuilder`, the one way to put a loop together: a model, instructions or an agent, tools, skills, sub-agents and rules, the agent taking its share; with the model of a config, our tool plugins and MCP servers taken from optional modules (`mc-agent-loop-llm` with `mc-llm-builder`, `mc-agent-loop-tools`, `mc-agent-tools-mcp`) when the program adds them. What it builds is the `AgentLoop` port, which closes what was made for it. |
+| `mc-agent-loop-pebble` | The loop's prompt renderer on Pebble (`PebblePromptRenderer`, `PebblePromptPlugin`), apart so that a program that takes its instructions as written carries no template engine. |
+| `mc-agent-loop-llm` | The one model on the LLM gateway, for the loop and the session: `LlmChatModelGateway`, the `ModelGateway` of `mc-agent-loop-api`, on an `LlmChatGateway`, either the routing gateway by config name or `SingleConfigLlmChatGateway` for one chat model with the config in hand. |
+| `mc-agent-loop-tool-annotation` | Annotated Java methods as loop tools: `@ToolMethod`, `@ToolParameter` and `MethodToolResolver.of(object)`, the schema taken from the signature. Depends on the loop's API only. |
+| `mc-agent-loop-tools` | The loop's tools from a tool registry: `ToolRegistryResolver` offers the tools of a tool registry that a filter lets through, made for nobody in particular, since the loop has no caller. |
+| `mc-agent-session-api` | The runtime's API and nothing else: the services a program opens sessions and submits turns with (`SessionService`, `TurnService`), the ports agents, tools, skills, sub-agents, guards, the model and the session store sit behind, and the hook points capabilities attach to. |
+| `mc-agent-plugin-toolregistry` | A session's tools from a tool registry: `SessionToolRegistryResolver` offers an agent the registry's tools its bindings name and a filter lets through, for the session's user and one working directory. |
+| `mc-agent-plugins-standard` | What a runtime can leave out, each a plugin of its own: [memory](./memory.md), attachments, tool results, traces, reviewers, session titles, the prompt. Skills, tool search, sub-agents, guards and permissions are part of the session core, `mc-agent-session`. None knows the engine, so each can be left out or replaced. |
 | `mc-agent-management-api` | What a user interface or an operator does beside running turns: agents (`AgentManagement`) and sessions (`SessionManagement`) — list, rename, move, delete, read what was said. Interfaces and values only. |
-| `mc-agent-skill`, `mc-agent-trace` | Skills and LLM call traces as domain types with their repositories on files and in memory. |
+| `mc-agent-management-skill`, `mc-agent-management-skill-file` | Stored skills (management): the domain type, its repository port and the store in memory; the store on files apart. |
+| `mc-agent-plugin-llmtrace`, `mc-agent-plugin-llmtrace-file` | LLM call traces (session level): the domain types, the listener that records them per turn, the repository port and the store in memory; the store on files apart. |
+| `mc-agent-tool-file` | The operator's tool settings on files, one JSON document per namespace. |
 | `mc-file-store-core` | The file store's ports: `FileStore`, `StoredFile`, the `FileStoreBackend` SPI. |
-| `mc-llm-gateway-core` | The [gateway's](./llm-gateway.md) core: chat/streaming types and the ports (`LlmChatService`, `LlmGateway`, `LlmConfigRepository`) — light enough to be a compile dependency of anything. |
+| `mc-llm-gateway-core` | The [gateway's](./llm-gateway.md) core: chat/streaming types and the ports (`LlmChatGateway`, `LlmChatModel`, `LlmConfigRepository`) — light enough to be a compile dependency of anything. |
 | `mc-llm-gateway` | The gateway implementation: provider adapters, routing, retry/throttle decorators. |
 | `mc-file-store` | The filesystem backend of the file store. |
 | `mc-agent-tool-api` | How a tool is bound: `ToolFactory`, `MultiToolProvider`, `ToolRegistry`, `ToolEnvironment`; a tool is the loop's `Tool` — the module a tool depends on; see [creating a tool](./creating-a-tool.md). |
@@ -77,8 +82,8 @@ See [vector store & file store](./vector-store.md).
 | Module | Purpose |
 |--------|---------|
 | `postgres/mc-llm-gateway-pg` | `LlmConfigRepository` on Postgres. |
-| `postgres/mc-agent-runtime-engine-pg`, `postgres/mc-agent-management-pg` | The session repository and the agent repository on Postgres — a JSONB document per session and per agent. |
-| `postgres/mc-agent-skill-pg`, `postgres/mc-agent-trace-pg`, `postgres/mc-agent-tools-todo-pg`, `postgres/mc-agent-tools-usermemory-pg` | Skills, LLM call traces, todo lists and the users' memory on Postgres. |
+| `session/mc-agent-session-pg`, `management/mc-agent-management-pg` | The session repository and the agent repository on Postgres — a JSONB document per session and per agent. |
+| `management/mc-agent-management-skill-pg`, `session/mc-agent-plugin-llmtrace-pg`, `postgres/mc-agent-tools-todo-pg`, `postgres/mc-agent-tools-usermemory-pg` | Skills, LLM call traces, todo lists and the users' memory on Postgres. |
 | `postgres/mc-file-store-pg` | `FileStore` on Postgres — uploads as `bytea` rows; also the `postgres` backend of the SPI. |
 
 All of them build on `common/mc-jdbc`, a tiny JDBC helper (JSONB document
@@ -88,7 +93,7 @@ tables, typed rows, transactions — no ORM). See [Persistence](./persistence.md
 
 | Module | Purpose |
 |--------|---------|
-| `mc-agent-starter-runtime-engine` | Builds the one `AgentRuntime` of a Spring Boot application through the SDK's builder, from the `mindconnect.*` properties, and hands its services out as beans; the namespace starter supplies the scope, the application adds `Plugin` beans. See [Embedding](./embedding.md#the-same-runtime-in-spring-boot). |
+| `mc-agent-starter-session` | Builds the one session runtime of a Spring Boot application with `SessionRuntimeBuilder`, on a plugin registry of its own, from the `mindconnect.*` properties, and hands the runtime, the registry and the registry's services out as beans; the namespace starter supplies the scope, the application adds `Plugin` beans. See [Embedding](./embedding.md#the-same-runtime-in-spring-boot). |
 | `mc-agent-starter-file` | What is installation-wide and not the runtime's on files, the default: users, API tokens, credentials. The runtime's own stores come from the runtime starter (`mindconnect.persistence=file`). |
 | `mc-agent-starter-postgres` | `mindconnect.persistence=postgres`: the pooled `DataSource` and the same installation-wide stores on Postgres; the runtime starter builds the runtime's stores on that database. |
 | `mc-agent-starter-registry` | The registry for a server: the store of configured registries (file or Postgres, seeded from `initial-data/registries/` and `mindconnect.registry.default-source`), the GitHub client, the installers and the `RegistryService`. |
@@ -101,21 +106,23 @@ An app has both persistence starters on the classpath; the property picks.
 
 | Module | Purpose |
 |--------|---------|
-| `runtime/mc-agent-runtime` | What the runtime API does whatever runs the turns: sessions opened, changed and forked over the session store, their events handed to whoever listens, a turn accepted before it runs, and the parts one turn's agent loop is put together from. Runs no turn itself. |
-| `runtime/mc-agent-runtime-taskengine` | Runs turns: the runtime API's services on the task queue, with the agent loop turning inside each turn task. A turn is a task, each tool call a child task. Installed as `EnginePlugin`; its one foreign dependency is the task queue. |
-| `runtime/mc-agent-runtime-adapters` | What the runtime API's ports are answered with by default, each a plugin: sessions in a session repository and the message repository (`RepositorySessionStore`), a model through the LLM gateway (`LlmGatewayModelPlugin`), No engine. Prompts are rendered with Pebble only where a host names `mc-agent-runtime-pebble` (`PebblePromptRenderer`). |
-| `management/mc-agent-management` | The management API on stores — sessions on the session repository of `mc-agent-runtime-adapters`, agents on a repository of their own — as `ManagementPlugin`; `DirectoryPlugin` for where sessions work; what a session finds in the user's and the project's directories — `SkillSourcePlugin` for skills, `ProjectAgentPlugin` for agents; `AgentJson` for an agent as a file. |
-| `runtime/mc-agent-runtime-infrastructure` | What a runtime that serves an installation is assembled from, as plugins: the stores on files or in memory, the LLM gateway, the tool registry, the file and vector stores, the tokenizer. |
-| `runtime/mc-agent-sdk` | The runtime for a Java program: one dependency and one builder, `AgentRuntime.builder()`, that put the engine and the default capabilities together — see [Embedding](./embedding.md). |
-| `platform/cli/mc-agent-cli-local` | A coding harness on the command line that runs wholly on this machine, on the SDK alone: no server and no Spring. |
-| `demo/mc-agent-simple-demo` | Runnable embedding examples: a minimal chat and agents delegating to agents, on a runtime built from the SDK's builder and the infrastructure plugins (`DemoRuntime`). |
+| `session/mc-agent-session` | What the runtime API does whatever runs the turns: sessions opened, changed and forked over the session store, their events handed to whoever listens, a turn accepted before it runs, and the parts one turn's agent loop is put together from; the core capabilities as plugins — skills, tool search, sub-agents, input and output guards, permissions — over the ports in `mc-agent-session-api`. Runs no turn itself. |
+| `session/mc-agent-session-taskqueue` | Runs turns: the runtime API's services on the task queue, with the agent loop turning inside each turn task. A turn is a task, each tool call a child task. Installed as `TaskQueuePlugin`; its one foreign dependency is the task queue. |
+| `session/mc-agent-session-file` | The session repositories on files, through `mc-file-repo`: a session as a JSON document, its messages as a record log (`FileSessionRepositoryPlugin`). The repositories in memory and the store over them (`DefaultSessionStore`) are in `mc-agent-session`. |
+| `session/mc-agent-plugin-llm` | The wiring of the LLM gateway into a session runtime, as plugins: `LlmPlugin` for the stored configurations of an installation, `LlmGatewayModelPlugin` for a gateway a program brings; both register the loop's model port as the bridge to the gateway, which lives in `mc-agent-loop-llm`. No adapter of its own, no engine. Prompts are rendered with Pebble only where a host names `mc-agent-loop-pebble` (`PebblePromptRenderer`). |
+| `session/mc-agent-plugin-filestore` | The files of an installation as `FilePlugin`: the store uploads go into, the vector stores, and the reader that hands a model the bytes of a file. |
+| `session/mc-agent-plugin-jtokkit` | Token counts from jtokkit instead of an estimate (`TokenizerPlugin`). |
+| `management/mc-agent-management` | The management API on stores — sessions on the session repository of `mc-agent-session`, agents on a repository of their own — as `ManagementPlugin`; `DirectoryPlugin` for where sessions work; what a session finds in the user's and the project's directories — `SkillSourcePlugin` for skills, `ProjectAgentPlugin` for agents; `AgentJson` for an agent as a file. |
+| `session/mc-agent-session-builder` | The runtime for a Java program: one dependency and one builder, `SessionRuntimeBuilder`, that put the engine and the default capabilities together and build the runtime API's `SessionRuntime` — see [Embedding](./embedding.md). |
+| `platform/cli/mc-agent-cli-local` | A coding harness on the command line that runs wholly on this machine, on the session builder alone: no server and no Spring. |
+| `demo/mc-agent-simple-demo` | Runnable embedding examples: a minimal chat and agents delegating to agents, on a runtime built with `SessionRuntimeBuilder` and the infrastructure plugins (`DemoRuntime`). |
 | `demo/mc-extension-demo` | The worked example of an [extension](./admin-ui/extensions.md): tools, a plugin, a page and seeds in one jar. |
 
 ## `server/` — what runs
 
-`app/` holds the Spring Boot applications, `rest/` and `ui/` the libraries they embed, `core/` the
-installation around the runtime: users, namespaces, credentials, registries and extensions as plain
-Java, with their Postgres adapters under `adapter/`.
+`platform/` is delivery only: `app/` holds the Spring Boot applications, `rest/` and `ui/` the
+libraries they embed, `starter/` their wiring. The installation around the runtime (users,
+namespaces, credentials, registries and extensions) is product core and lives in `management/`.
 
 | Module | Purpose |
 |--------|---------|
@@ -128,12 +135,23 @@ Java, with their Postgres adapters under `adapter/`.
 | `ui/mc-agent-registry-admin-ui-rest` | The *Registry* screen, embedded by the admin UI. |
 | `ui/mc-mcp-gateway-admin-ui-rest` | The *MCP Servers* screen, embedded by the admin UI. |
 | `platform/mc-agent-security` | Login and API-token security shared by both applications. |
-| `platform/mc-user-core` / `mc-user` | The users of an installation and their API tokens: domain, ports and services, with file and in-memory adapters. |
-| `platform/mc-namespace-core` / `mc-namespace` | The namespaces of an installation and who belongs to them, with file and in-memory adapters. |
-| `platform/mc-credentials` | User credentials store: OAuth2 tokens + API keys, encrypted at rest, with auto-refresh and a vendor OAuth handler SPI. |
-| `platform/mc-agent-registry-core` / `mc-agent-registry` | Importing LLM configs, agents, workflows and packages from a registry: a GitHub project with an index. |
-| `platform/mc-agent-registry-workflow` | The registry's workflow installer, a module of its own so the registry does not drag in the workflow engine. |
-| `platform/mc-extension-core` / `mc-extension` | What an extension is: manifest, API routes, menu contributions, content per namespace, and its adapters. |
+
+## `management/` — the product core
+
+The product core, plain Java without Spring: stored agents and sessions, skills, migration, and
+the installation around them — users, namespaces, credentials, extensions and the registry —
+each with its file and Postgres adapters beside it. `platform/` only delivers it: the protocol,
+REST, the screens, security, the CLI, the starters and the apps.
+
+| Module | Purpose |
+|--------|---------|
+| `management/mc-user-api` / `mc-user` / `mc-user-file` / `mc-user-pg` | The users of an installation and their API tokens: domain and ports (`UserService`, `ApiTokenService`, `NotificationService`, `UserToolService`) / the services, the stores in memory and the users' plugin / the stores on files / on Postgres. |
+| `management/mc-namespace-api` / `mc-namespace` / `mc-namespace-file` / `mc-namespace-pg` | The namespaces of an installation and who belongs to them: domain and ports (`NamespaceService`) / the service, the store in memory and the namespaces' plugin / the store on files / on Postgres. |
+| `management/mc-credentials-api` / `mc-credentials` / `mc-credentials-file` / `mc-credentials-pg` | A user's connections to external services, OAuth2 tokens and API keys encrypted at rest: domain and ports (`ConnectionService`) / the service, OAuth with auto-refresh and the registrations modules bring, the stores in memory / the stores on files / on Postgres. |
+| `management/mc-agent-registry-api` / `mc-agent-registry` | Importing LLM configs, agents, workflows and packages from a registry, a GitHub project with an index: domain and ports (`RegistryService`) / the import service and the installers for LLM configs, agents and skills. |
+| `management/mc-agent-registry-github` / `-file` / `-pg` / `-initialdata` | The registry's adapters: the GitHub client; the store of configured registries on files and on Postgres; the registries an installation starts with, from initial data. |
+| `management/mc-agent-registry-workflow` | The registry's workflow installer, a module of its own so the registry does not drag in the workflow engine. |
+| `management/mc-extension-api` / `mc-extension` / `mc-extension-file` / `mc-extension-pg` | What an extension is (manifest, API routes, menu contributions, content per namespace): domain and ports (`ExtensionService`) / the service, the classpath loader and audit, the stores in memory and the extensions' plugin / the stores on files / on Postgres. |
 
 ## `client/`
 

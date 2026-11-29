@@ -18,20 +18,20 @@ import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.agent.management.api.domain.SessionAttachment;
-import ai.mindconnect.agent.management.api.port.out.SessionCleanup;
+import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.api.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.management.api.port.out.SessionLifecycleListener;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.runtime.api.port.in.Subscription;
+import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.management.api.port.out.AgentRepository;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.store.SessionRepository;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 
 /**
  * Session management on the session repository and the runtime's session
@@ -245,8 +245,7 @@ public final class RepositorySessionManagement implements SessionManagement {
         sessions.find(sessionId).ifPresent(session -> {
             store.deleteMessages(sessionId);
             sessions.delete(sessionId);
-            ManagedSession deleted = managed(session);
-            cleanups.forEach(cleanup -> cleanup.deleted(deleted));
+            cleanups.forEach(cleanup -> cleanup.deleted(session));
             // As with opening: a session under another one was in no list of the user's.
             if (session.parentId() == null) {
                 lifecycle.tell(session.userId(), new SessionLifecycleEvent.Deleted(sessionId));

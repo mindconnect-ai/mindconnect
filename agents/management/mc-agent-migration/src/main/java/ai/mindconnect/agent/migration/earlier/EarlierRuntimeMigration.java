@@ -18,12 +18,12 @@ import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.format.AgentJson;
 import ai.mindconnect.agent.management.api.port.out.AgentRepository;
 import ai.mindconnect.agent.migration.Migration;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.StoredMessage;
-import ai.mindconnect.agent.runtime.capabilities.memory.ConversationSummary;
-import ai.mindconnect.agent.runtime.capabilities.memory.SessionSummaryStore;
-import ai.mindconnect.agent.runtime.store.SessionMessageRepository;
-import ai.mindconnect.agent.runtime.store.SessionRepository;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.StoredMessage;
+import ai.mindconnect.agent.plugin.memory.ConversationSummary;
+import ai.mindconnect.agent.plugin.memory.SessionSummaryStore;
+import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 
 /**
  * Takes over what the earlier runtime kept: its agents become managed agents,

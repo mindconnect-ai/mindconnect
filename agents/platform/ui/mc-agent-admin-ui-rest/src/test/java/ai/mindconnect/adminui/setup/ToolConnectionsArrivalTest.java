@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.setup;
 
+import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -11,7 +12,7 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionState;
-import ai.mindconnect.credentials.service.ConnectionService;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -28,7 +29,7 @@ class ToolConnectionsArrivalTest {
 
     private static final ConnectionSpec MICROSOFT = ConnectionSpec.form("microsoft", "Microsoft account", Schema.object());
 
-    private final ConnectionService service = new ConnectionService(new InMemoryConnectionRepository());
+    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
     private final UserId david = UserId.of("david");
 
     @Test

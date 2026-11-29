@@ -11,11 +11,10 @@ import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.store.InMemorySessionRepository;
-import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
-import ai.mindconnect.agent.runtime.store.InMemorySessionMessageRepository;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.service.InMemorySessionRepository;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.service.InMemorySessionMessageRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agentrest.auth.CurrentUserResolver;
@@ -83,7 +82,7 @@ class SessionFilesUiControllerTest {
         registry.provide(SessionManagement.class, () -> management);
         registry.start();
         var beans = new StaticListableBeanFactory();
-        controller = new SessionFilesUiController(new AgentRuntime(registry, () -> { }), currentUsers(), UserHome.none(),
+        controller = new SessionFilesUiController(registry, currentUsers(), UserHome.none(),
                 beans.getBeanProvider(ai.mindconnect.agent.tool.port.out.WorkspaceProvider.class));
     }
 

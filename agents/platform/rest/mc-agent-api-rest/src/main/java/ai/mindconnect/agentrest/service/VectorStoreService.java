@@ -1,6 +1,7 @@
 package ai.mindconnect.agentrest.service;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.filestore.FileId;
 import ai.mindconnect.filestore.FileStore;
 import ai.mindconnect.filestore.StoredFile;
@@ -10,6 +11,7 @@ import ai.mindconnect.vectorstore.embedding.MetadataFilter;
 import ai.mindconnect.vectorstore.tools.DirectIngestion;
 import ai.mindconnect.vectorstore.tools.IndexDefinition;
 import ai.mindconnect.vectorstore.tools.EntitySelector;
+import ai.mindconnect.vectorstore.tools.FileTextReader;
 import ai.mindconnect.vectorstore.tools.VectorStore;
 import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
 import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
@@ -73,6 +75,8 @@ public class VectorStoreService {
     private final ai.mindconnect.common.env.EnvVarResolver environment;
     /** The host's mapper factory, for an ingest workflow's JSON support. */
     private final JsonMapperFactory json;
+    /** How an upload becomes the text that is ingested, as {@code vector_ingest_file} reads a file. */
+    private final FileTextReader fileText;
 
     public VectorStoreService(ObjectProvider<VectorStores> storesProvider,
                               ObjectProvider<FileStore> fileStoreProvider,
@@ -80,8 +84,12 @@ public class VectorStoreService {
                               @Value("${mindconnect.tools.base-dir:#{systemProperties['user.home']}}")
                               String toolsBaseDir,
                               ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment,
-                              JsonMapperFactory json) {
+                              JsonMapperFactory json,
+                              ObjectProvider<DocumentTextReader> documentReader) {
         this.json = json;
+        // The app's own reader, if it has one, before the ones on the class path: Tika's where
+        // mc-agent-tools-document is there, plain text otherwise.
+        this.fileText = FileTextReader.chained(Optional.ofNullable(documentReader.getIfAvailable()));
         this.storesProvider = storesProvider;
         this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
         this.fileStoreProvider = fileStoreProvider;
@@ -338,7 +346,7 @@ public class VectorStoreService {
                     .executeWorkflow(workflow, params);
             return safeName + ": " + summarize(result);
         }
-        String text = extractText(uploadBase, target);
+        String text = fileText.read(target);
         String owner = store.settings().owner();
         return DirectIngestion.ingest(store, ref, owner == null ? null : UserId.of(owner),
                 stored != null ? "1" : VectorTools.version(List.of(new VectorStore.TextChunk(text, Map.of()))), safeName, text);
@@ -374,33 +382,6 @@ public class VectorStoreService {
         // The seed workflow assigns vector_upsert's confirmation to 'result'.
         Object confirmation = result.getInstance().getVariableScope().getVariableValue("result");
         return confirmation == null ? "ingested" : String.valueOf(confirmation);
-    }
-
-    /**
-     * Document extraction when the document module is present (headings stay
-     * with their sections); plain UTF-8 otherwise — the same rule the
-     * {@code vector_ingest_file} tool applies. The document module is an
-     * optional dependency, hence the reflective guard.
-     */
-    private static String extractText(Path base, Path file) throws IOException {
-        try {
-            Class.forName("ai.mindconnect.agent.tools.document.DocumentReader");
-            var model = new ai.mindconnect.agent.tools.document.DocumentReader().load(base, file);
-            StringBuilder text = new StringBuilder();
-            for (var section : model.sections()) {
-                if (section.title() != null && !section.title().isBlank()) {
-                    text.append(section.title()).append('\n');
-                }
-                text.append(section.content()).append("\n\n");
-            }
-            return text.toString();
-        } catch (ClassNotFoundException e) {
-            return Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Text extraction failed for " + file.getFileName(), e);
-        }
     }
 
     // ── guards ─────────────────────────────────────────────────────────────

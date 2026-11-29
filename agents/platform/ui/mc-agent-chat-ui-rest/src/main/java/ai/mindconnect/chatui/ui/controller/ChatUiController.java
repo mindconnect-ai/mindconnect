@@ -1,6 +1,12 @@
 package ai.mindconnect.chatui.ui.controller;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.plugin.attachment.Attachment;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.plugin.memory.MemoryInspection;
+import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.AgentMetadata;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -15,14 +21,13 @@ import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.port.in.SessionEventListener;
-import ai.mindconnect.agent.runtime.capabilities.memory.WorkingMemory;
-import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
+import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
+import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.tools.todo.TodoListService;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.chatui.service.SessionOwnership;
@@ -52,6 +57,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
 
 @RestController
 @RequestMapping("/chat/api")
@@ -63,13 +70,13 @@ public class ChatUiController {
     private final ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy;
     /** The chat on the runtime on the plugin kernel, behind the calls this page has always made. */
     private final ai.mindconnect.agentrest.service.SessionTurns sessionTurns;
-    private final ai.mindconnect.agent.runtime.api.port.in.SessionService runtimeSessions;
+    private final SessionService runtimeSessions;
     private final ai.mindconnect.agentrest.service.ChatOpening chatOpener;
     private final AgentManagement agents;
     /** What is done with sessions beside running turns in them: where the list of chats comes from. */
     private final SessionManagement sessionManagement;
     /** Asked for what the chat shows of the runtime beyond sessions and turns: how full the context is. */
-    private final ai.mindconnect.agent.sdk.AgentRuntime runtime;
+    private final PluginRegistry registry;
     private final TodoListService todoListService;
     private final ObjectMapper objectMapper;
     /** Optional — null in setups where trace persistence is disabled. */
@@ -87,7 +94,7 @@ public class ChatUiController {
 
     public ChatUiController(ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
                              ai.mindconnect.agentrest.service.SessionTurns sessionTurns,
-                             ai.mindconnect.agent.sdk.AgentRuntime runtime,
+                             PluginRegistry registry,
                              ai.mindconnect.agentrest.service.ChatOpening chatOpener,
                              SessionManagement sessionManagement,
                              TodoListService todoListService,
@@ -105,10 +112,10 @@ public class ChatUiController {
         this.workingDirPolicy = workingDirPolicy;
         this.sessionFiles = sessionFiles;
         this.sessionTurns = sessionTurns;
-        this.runtime = runtime;
-        this.runtimeSessions = runtime.sessionService();
+        this.registry = registry;
+        this.runtimeSessions = registry.get(SessionService.class);
         this.chatOpener = chatOpener;
-        this.agents = runtime.service(AgentManagement.class);
+        this.agents = registry.get(AgentManagement.class);
         this.sessionManagement = sessionManagement;
         this.todoListService = todoListService;
         this.objectMapper = objectMapper;
@@ -430,11 +437,11 @@ public class ChatUiController {
             if (!event.sessionId().equals(chat) || event.ofSubAgent()) {
                 return;
             }
-            switch (event.known()) {
+            switch (event.typed()) {
                 case SessionStreamEvent.Done done -> answer.complete(done.text() == null ? "" : done.text());
                 // A turn that dies does not end itself; its stream says how it broke off.
                 case SessionStreamEvent.Error error -> answer.completeExceptionally(
-                        error.status() == ai.mindconnect.agent.runtime.api.domain.TurnStatus.CANCELLED
+                        error.status() == TurnStatus.CANCELLED
                                 ? new java.util.concurrent.CancellationException("The turn was cancelled")
                                 : new IllegalStateException("The turn failed"));
                 default -> { }
@@ -1094,7 +1101,7 @@ public class ChatUiController {
     private List<ManagedAgent> delegatableAgents(ManagedAgent effective) {
         return agents.list().stream()
                 .filter(a -> a.status() != ManagedAgent.Status.DEPRECATED)
-                .filter(a -> SubAgentPlugin.callable(a.definition()))
+                .filter(a -> AgentMetadata.callable(a.definition()))
                 .filter(a -> !a.id().equals(effective.id()))
                 .toList();
     }
@@ -1235,7 +1242,7 @@ public class ChatUiController {
         // binding's approval flag or mount directory survives the next click.
         var changed = ChatAgent.withTools(effective.definition(), pickTools(effective, chosen));
         if (roster != null) {
-            changed = SubAgentPlugin.withSubAgents(changed, roster.names());
+            changed = AgentMetadata.withSubAgents(changed, roster.names());
         }
         // Switching a tool on and straight back off writes nothing: a chat that refers to its agent
         // keeps referring to it until something really differs.
@@ -1425,7 +1432,7 @@ public class ChatUiController {
         List<ManagedSession> children;
         try {
             children = sessionManagement.children(parentSessionId).stream()
-                    .filter(s -> toolCallId.equals(s.metadata().get(SubAgentPlugin.OPENED_BY_CALL)))
+                    .filter(s -> toolCallId.equals(s.metadata().get(Session.OPENED_BY_CALL)))
                     .sorted(java.util.Comparator.comparing(
                             ManagedSession::createdAt))
                     .toList();
@@ -1684,10 +1691,10 @@ public class ChatUiController {
         var id = session.id();
         var history = sessionManagement.messages(id).stream()
                 .map(ai.mindconnect.agent.management.api.domain.ManagedMessage::message).toList();
-        var attached = ai.mindconnect.agent.runtime.capabilities.attachment.Attachment.of(
+        var attached = Attachment.of(
                 sessionManagement.find(id).orElseThrow().metadata());
         return ai.mindconnect.chatui.ui.component.MessageComponent.userBubble(SessionOwnership.idOf(session),
-                ai.mindconnect.agent.runtime.capabilities.attachment.AttachmentPlugin.userMessage(
+                AttachmentPlugin.userMessage(
                         attached, history, parts, Map.of()));
     }
 
@@ -1868,7 +1875,7 @@ public class ChatUiController {
                 log.info("sub-agent started: {}", agentName);
                 // One the chat's own turn called has no card above it.
                 java.util.UUID caller = runtimeSessions.find(subSession)
-                        .map(ai.mindconnect.agent.runtime.api.domain.Session::parentId)
+                        .map(Session::parentId)
                         .map(ChatUiController::taskOf).orElse(null);
                 startSubAgentCard(liveView, liveTasks, openTaskNodeId, bus, taskToSession,
                         liveTasks.containsKey("sub-" + caller) ? caller : null,
@@ -1938,7 +1945,7 @@ public class ChatUiController {
         SessionId chat = sessionId;
         java.util.concurrent.CompletableFuture<String> answer = turnStarter.apply(event -> {
             boolean own = event.sessionId().equals(chat);
-            switch (event.known()) {
+            switch (event.typed()) {
                 // Whoever asks, the card stands in this chat.
                 case TurnInterruptionEvent.ApprovalRequested approval -> asked.accept(approval);
                 case SessionStreamEvent.SubAgentStarted started when !own ->
@@ -2440,7 +2447,7 @@ public class ChatUiController {
      */
     private WorkingMemory safeMemorySnapshot(SessionId sessionId) {
         try {
-            return runtime.service(ai.mindconnect.agent.runtime.capabilities.memory.MemoryInspection.class)
+            return registry.get(MemoryInspection.class)
                     .inspect(sessionId);
         } catch (Exception e) {
             log.warn("Failed to load working memory for session {}: {}", sessionId, e.getMessage());

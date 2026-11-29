@@ -3,8 +3,8 @@ package ai.mindconnect.agent.management.directory;
 import java.util.List;
 
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -29,7 +29,7 @@ public final class DirectoryPromptPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.after(RuntimeHook.INSTRUCTIONS, (context, text) -> {
+        registry.after(SessionHook.INSTRUCTIONS, (context, text) -> {
             Session session = context.session();
             String working = session.metadata().get(ManagedSession.WORKING_DIRECTORY) instanceof String dir
                     && !dir.isBlank() ? dir : null;

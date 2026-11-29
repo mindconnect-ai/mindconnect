@@ -14,7 +14,7 @@
     <artifactId>mc-agent-simple-demo</artifactId>
     <name>mc-agent-simple-demo</name>
     <packaging>jar</packaging>
-    <description>Embedding demos: the agent runtime in a plain Java main via AgentRuntimeBuilder —
+    <description>Embedding demos: the agent runtime in a plain Java main via SessionRuntimeBuilder —
         a minimal chat, and a chat with an attached file searched through the session's vector
         store. The optional capability modules are added here explicitly, exactly as a client
         application would.</description>
@@ -28,12 +28,12 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-runtime-adapters</artifactId>
+            <artifactId>mc-agent-session</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-trace</artifactId>
+            <artifactId>mc-agent-plugin-llmtrace</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -66,21 +66,21 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-sdk</artifactId>
+            <artifactId>mc-agent-session-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-runtime-llm</artifactId>
+            <artifactId>mc-agent-plugin-llm</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-providers</artifactId>
+            <artifactId>mc-llm-model-standard</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-runtime-tools</artifactId>
+            <artifactId>mc-agent-plugin-toolregistry</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- Opt-in capabilities, exactly as a client would pick them: -->

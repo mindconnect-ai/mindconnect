@@ -1,0 +1,265 @@
+package ai.mindconnect.agent.session.taskqueue;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import ai.mindconnect.taskqueue.TaskQueue;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.PromptRenderer;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.api.port.out.PermissionRuleSource;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.service.SessionPlugin;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.taskqueue.local.LocalTaskQueue;
+import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+/**
+ * Every stop of a turn is told once, after everything the turn said before it, and only once
+ * the turn stands as the event says: whoever hears it and asks finds the turn stopped.
+ */
+@Timeout(20)
+class TurnStopEventTest {
+
+    private static final List<String> STOP = List.of("done", "error", "waiting");
+    private static final AgentDefinition AGENT = new AgentDefinition("assistant", "Helps.", "You help.",
+            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+
+    /** The model's next steps: an answer, or a failure to throw. */
+    private final Deque<Object> script = new ArrayDeque<>();
+    private final AtomicBoolean toolsBroken = new AtomicBoolean();
+    private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
+    private final PluginRegistry registry = new DefaultPluginRegistry();
+    /** The session's events, each with how its turn stood when the event was heard. */
+    private final List<SessionEvent> heard = new CopyOnWriteArrayList<>();
+    private final List<TurnStatus> statusAtStop = new CopyOnWriteArrayList<>();
+    private TurnService turns;
+    private Session session;
+
+    @BeforeEach
+    void assemble_the_engine() {
+        ModelGateway model = new ModelGateway() {
+            @Override
+            public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request,
+                                              TurnEventListener events) {
+                Object next = script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop();
+                if (next instanceof RuntimeException failure) {
+                    throw failure;
+                }
+                return LlmAnswer.of(List.of((TurnMessage) next), new Usage(10, 1));
+            }
+
+            @Override
+            public void cancel(String requestId) {
+            }
+        };
+        registry.install(plugin("host", into -> {
+            into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+            into.provide(PromptRenderer.class, () -> (template, variables) -> template);
+            into.provide(ModelGateway.class, () -> model);
+        }));
+        registry.install(new JacksonPlugin(List.of()));
+        registry.install(new SessionPlugin());
+        registry.provide(TaskQueue.class, () -> queue);
+        registry.install(new TaskQueuePlugin());
+        registry.install(new PermissionPlugin());
+        Tool bash = new Tool() {
+            @Override
+            public ToolDefinition definition() {
+                return new ToolDefinition("bash", "Runs bash.", Map.of("type", "object"));
+            }
+
+            @Override
+            public ToolOutput execute(ToolCall call) {
+                return ToolOutput.ok("ran bash");
+            }
+        };
+        registry.contribute(SessionToolResolver.class, (agent, asked) -> {
+            if (toolsBroken.get()) {
+                throw new IllegalStateException("the tools cannot be read");
+            }
+            return ToolResolver.of(List.of(bash));
+        });
+        registry.contribute(PermissionRuleSource.class, any -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
+        registry.start();
+        turns = registry.get(TurnService.class);
+        SessionService sessions = registry.get(SessionService.class);
+        session = sessions.open(SessionSpec.of(UserId.of("ada"), AGENT));
+        sessions.stream(session.id(), false, event -> {
+            if (STOP.contains(event.kind())) {
+                statusAtStop.add(turns.find(event.turnId()).orElseThrow().status());
+            }
+            heard.add(event);
+        });
+    }
+
+    @AfterEach
+    void stop() {
+        queue.close();
+        registry.close();
+    }
+
+    @Test
+    void a_turn_that_answers_is_done_once_after_all_it_said_and_is_completed_when_that_is_heard()
+            throws InterruptedException {
+        script.add(TurnMessage.assistant("Hello."));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+
+        assertThat(stopsOf(turnId, 1)).containsExactly("done");
+        assertThat(statusAtStop).containsExactly(TurnStatus.COMPLETED);
+        assertThat(lastKindOf(turnId)).isEqualTo("done");
+    }
+
+    @Test
+    void a_turn_whose_model_fails_breaks_off_once_and_is_failed_when_that_is_heard() throws InterruptedException {
+        script.add(new IllegalStateException("the model is down"));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+
+        assertThat(stopsOf(turnId, 1)).containsExactly("error");
+        assertThat(statusAtStop).containsExactly(TurnStatus.FAILED);
+        assertThat(lastKindOf(turnId)).isEqualTo("error");
+    }
+
+    @Test
+    void a_turn_that_fails_before_its_loop_starts_is_told_to_have_broken_off() throws InterruptedException {
+        toolsBroken.set(true);
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+
+        assertThat(stopsOf(turnId, 1)).containsExactly("error");
+        assertThat(statusAtStop).containsExactly(TurnStatus.FAILED);
+    }
+
+    @Test
+    void a_turn_that_asks_waits_once_after_its_question_and_is_interrupted_when_that_is_heard()
+            throws InterruptedException {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+
+        assertThat(stopsOf(turnId, 1)).containsExactly("waiting");
+        assertThat(statusAtStop).containsExactly(TurnStatus.INTERRUPTED);
+        assertThat(kindsOf(turnId)).containsSubsequence("approval_requested", "waiting");
+        assertThat(lastKindOf(turnId)).isEqualTo("waiting");
+    }
+
+    @Test
+    void a_turn_resumed_after_waiting_is_done_once_and_has_waited_once() throws InterruptedException {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.assistant("Done."));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        stopsOf(turnId, 1);
+
+        turns.resume(turnId, List.of(InterruptionAnswer.approve(
+                turns.find(turnId).orElseThrow().interruptions().get(0).id())));
+
+        assertThat(stopsOf(turnId, 2)).containsExactly("waiting", "done");
+        assertThat(statusAtStop).containsExactly(TurnStatus.INTERRUPTED, TurnStatus.COMPLETED);
+        assertThat(kindsOf(turnId)).containsSubsequence("waiting", "resumed", "tool_call_result", "done");
+        assertThat(lastKindOf(turnId)).isEqualTo("done");
+    }
+
+    @Test
+    void a_waiting_turn_that_is_cancelled_breaks_off_once_as_cancelled() throws InterruptedException {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        stopsOf(turnId, 1);
+
+        turns.cancel(turnId);
+
+        assertThat(stopsOf(turnId, 2)).containsExactly("waiting", "error");
+        assertThat(statusAtStop).containsExactly(TurnStatus.INTERRUPTED, TurnStatus.CANCELLED);
+    }
+
+    @Test
+    void a_turn_cancelled_while_it_stands_in_line_breaks_off_once_as_cancelled() throws InterruptedException {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        TurnId first = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        stopsOf(first, 1);
+        TurnId second = turns.submit(TurnRequest.text(session.id(), "And then?"));
+
+        turns.cancel(second);
+
+        assertThat(stopsOf(second, 1)).containsExactly("error");
+        assertThat(turns.find(second).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
+    }
+
+    /**
+     * The stop events of the turn once it has stopped {@code count} times, and a moment after,
+     * so that a second event for one stop would be among them.
+     */
+    private List<String> stopsOf(TurnId turnId, int count) throws InterruptedException {
+        while (kindsOf(turnId).stream().filter(STOP::contains).count() < count) {
+            Thread.sleep(10);
+        }
+        Thread.sleep(300);
+        return kindsOf(turnId).stream().filter(STOP::contains).toList();
+    }
+
+    private List<String> kindsOf(TurnId turnId) {
+        return heard.stream().filter(event -> turnId.equals(event.turnId())).map(SessionEvent::kind).toList();
+    }
+
+    private String lastKindOf(TurnId turnId) {
+        List<String> kinds = kindsOf(turnId);
+        return kinds.get(kinds.size() - 1);
+    }
+
+    private static Plugin plugin(String name, Consumer<PluginRegistry> install) {
+        return new Plugin() {
+            @Override
+            public String name() {
+                return name;
+            }
+
+            @Override
+            public void install(PluginRegistry into) {
+                install.accept(into);
+            }
+        };
+    }
+}

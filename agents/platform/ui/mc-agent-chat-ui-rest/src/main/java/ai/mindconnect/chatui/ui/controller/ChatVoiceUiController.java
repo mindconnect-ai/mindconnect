@@ -1,9 +1,9 @@
 package ai.mindconnect.chatui.ui.controller;
 
 import ai.mindconnect.chatui.ui.component.ChatFormComponent;
-import ai.mindconnect.llm.runtime.api.domain.TranscriptionRequest;
-import ai.mindconnect.llm.runtime.api.domain.TranscriptionResult;
-import ai.mindconnect.llm.runtime.api.port.in.LlmTranscription;
+import ai.mindconnect.llm.gateway.api.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.gateway.api.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import org.slf4j.Logger;
@@ -48,11 +48,11 @@ public class ChatVoiceUiController {
 
     private static final Logger log = LoggerFactory.getLogger(ChatVoiceUiController.class);
 
-    private final ObjectProvider<LlmTranscription> transcription;
+    private final ObjectProvider<LlmTranscriptionGateway> transcription;
     private final ai.mindconnect.chatui.service.SessionOwnership ownership;
     private final ai.mindconnect.chatui.service.ActiveStreams activeStreams;
 
-    public ChatVoiceUiController(ObjectProvider<LlmTranscription> transcription,
+    public ChatVoiceUiController(ObjectProvider<LlmTranscriptionGateway> transcription,
                                  ai.mindconnect.chatui.service.SessionOwnership ownership,
                                  ai.mindconnect.chatui.service.ActiveStreams activeStreams) {
         this.transcription = transcription;
@@ -77,7 +77,7 @@ public class ChatVoiceUiController {
         if (!ownsSession(sessionId, user)) {
             return ResponseEntity.notFound().build();
         }
-        LlmTranscription speech = transcription.getIfAvailable();
+        LlmTranscriptionGateway speech = transcription.getIfAvailable();
         if (speech == null) {
             return ResponseEntity.ok(toast(UiToast.error(
                     "This server has no speech-to-text gateway.").title("Dictation unavailable")));
@@ -88,9 +88,9 @@ public class ChatVoiceUiController {
         }
 
         String filename = audio.getOriginalFilename() == null ? "recording.webm" : audio.getOriginalFilename();
-        TranscriptionResult result;
+        LlmTranscriptionResult result;
         try {
-            result = speech.transcribe(CONFIG_NAME, TranscriptionRequest.of(
+            result = speech.transcribe(CONFIG_NAME, LlmTranscriptionGatewayRequest.of(
                     audio.getBytes(), filename, audio.getContentType()));
         } catch (Exception e) {
             log.warn("Dictation in session {} failed: {}", sessionId, e.toString());

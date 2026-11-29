@@ -25,22 +25,22 @@ import ai.mindconnect.agent.management.api.port.out.AgentRepository;
 import java.util.Optional;
 import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.management.api.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.store.InMemorySessionRepository;
-import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
-import ai.mindconnect.agent.runtime.store.InMemorySessionMessageRepository;
-import ai.mindconnect.agent.runtime.store.SessionRepository;
+import ai.mindconnect.agent.session.service.InMemorySessionRepository;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.service.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 
 /** The management API over the same repositories the runtime's session store writes to. */
 class RepositorySessionManagementTest {
@@ -55,7 +55,7 @@ class RepositorySessionManagementTest {
     private final DefaultSessionStore runtime = new DefaultSessionStore(sessions, messages);
     private final AgentRepository agents = new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test")));
     /** The sessions a cleanup was told are gone. */
-    private final List<ManagedSession> cleanedUp = new java.util.ArrayList<>();
+    private final List<Session> cleanedUp = new java.util.ArrayList<>();
     private final SessionManagement management = new RepositorySessionManagement(sessions, runtime, agents,
             SessionDirectoryPolicy.unrestricted(), List.of(cleanedUp::add),
                 new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty()));

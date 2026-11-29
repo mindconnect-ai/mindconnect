@@ -16,7 +16,7 @@
     <packaging>jar</packaging>
     <description>
         The agent loop's model on the LLM gateway: an LlmProvider that asks an LlmChat,
-        either the routing gateway by config name or a single provider's LlmGateway with
+        either the routing gateway by config name or a single provider's LlmChatModel with
         a config in hand. Depends on the loop's API and the LLM APIs only, never on a provider.
     </description>
 
@@ -28,7 +28,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-runtime-api</artifactId>
+            <artifactId>mc-llm-gateway-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- LlmModel: one config with the runtime behind it. Our modules only (mc-plugin, mc-common). -->
@@ -37,13 +37,19 @@
             <artifactId>mc-llm-gateway</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- LlmGateway and LlmConfig, for asking one provider without the routing gateway. -->
+        <!-- LlmChatModel and LlmConfig, for asking one chat model without the routing gateway. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-provider-spi</artifactId>
+            <artifactId>mc-llm-model-api</artifactId>
             <version>${project.version}</version>
         </dependency>
 
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-builder</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

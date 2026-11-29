@@ -9,7 +9,6 @@ import ai.mindconnect.adminui.ui.page.ToolFormPage;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.tool.service.ToolBundles;
@@ -32,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The tools of an agent: adding one or a set, looking at one, changing,
@@ -52,9 +52,9 @@ public class AgentToolUiController {
     private final AgentDetailView detail;
     private final JsonMapperFactory json;
 
-    public AgentToolUiController(AgentRuntime runtime, ToolRegistry toolRegistry, ToolTestService toolTestService,
+    public AgentToolUiController(PluginRegistry registry, ToolRegistry toolRegistry, ToolTestService toolTestService,
                                  ObjectMapper objectMapper, AgentDetailView detail, JsonMapperFactory json) {
-        this.agents = runtime.service(AgentManagement.class);
+        this.agents = registry.get(AgentManagement.class);
         this.toolRegistry = toolRegistry;
         this.toolTestService = toolTestService;
         this.form = new AgentForm(objectMapper);

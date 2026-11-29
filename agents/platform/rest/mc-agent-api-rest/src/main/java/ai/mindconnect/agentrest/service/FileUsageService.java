@@ -3,7 +3,6 @@ package ai.mindconnect.agentrest.service;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agentrest.auth.VectorStoreAccess;
 import ai.mindconnect.vectorstore.embedding.EntityType;
 import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
@@ -17,6 +16,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Says where a user's stored files are used, so that nobody deletes a file a
@@ -44,12 +44,12 @@ public class FileUsageService {
 
     private final ObjectProvider<VectorStores> stores;
     private final VectorStoreAccess storeAccess;
-    private final AgentRuntime runtime;
+    private final PluginRegistry pluginRegistry;
 
-    public FileUsageService(ObjectProvider<VectorStores> stores, VectorStoreAccess storeAccess, AgentRuntime runtime) {
+    public FileUsageService(ObjectProvider<VectorStores> stores, VectorStoreAccess storeAccess, PluginRegistry pluginRegistry) {
         this.stores = stores;
         this.storeAccess = storeAccess;
-        this.runtime = runtime;
+        this.pluginRegistry = pluginRegistry;
     }
 
     /**
@@ -60,7 +60,7 @@ public class FileUsageService {
     public FileUsage of(UserId caller) {
         Map<String, Map<String, ManagedSession>> chats = new HashMap<>();
         Map<String, ManagedSession> ownChats = new HashMap<>();
-        for (ManagedSession session : runtime.service(SessionManagement.class).list(caller)) {
+        for (ManagedSession session : pluginRegistry.get(SessionManagement.class).list(caller)) {
             ownChats.put(session.id().value(), session);
             session.attachments().forEach(attached -> chats
                     .computeIfAbsent(attached.id(), id -> new LinkedHashMap<>()).put(session.id().value(), session));

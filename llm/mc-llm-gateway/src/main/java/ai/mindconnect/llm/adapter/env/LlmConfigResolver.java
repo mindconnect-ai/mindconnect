@@ -32,7 +32,7 @@ public final class LlmConfigResolver implements SecretResolver {
      * placeholders expanded across every string field ({@code name},
      * {@code model}, {@code baseUrl}, {@code apiKey}), from the process
      * environment alone — the library and desktop case. Call this at the point
-     * of use (e.g. in a gateway), not at save time, so the raw placeholder is
+     * of use (e.g. in a chat model), not at save time, so the raw placeholder is
      * preserved in storage.
      */
     public static LlmConfig resolved(LlmConfig config) {
@@ -96,7 +96,7 @@ public final class LlmConfigResolver implements SecretResolver {
     }
 
     /**
-     * Resolves against {@code env}, then decrypts the API key. Gateways call
+     * Resolves against {@code env}, then decrypts the API key. Chat models call
      * this once at the top of {@code chatStreaming}, with the
      * {@link EnvVarResolver} they were built with.
      */

@@ -14,7 +14,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 public interface ToolResolver {
 
     /** The tools there are, asked anew for every model call. */
-    List<ToolDefinition> toolDefinition();
+    List<ToolDefinition> toolDefinitions();
 
     /** The tool a call names; empty when there is none of that name. */
     Optional<Tool> resolve(String name);
@@ -29,7 +29,7 @@ public interface ToolResolver {
         List<Tool> fixed = List.copyOf(tools);
         return new ToolResolver() {
             @Override
-            public List<ToolDefinition> toolDefinition() {
+            public List<ToolDefinition> toolDefinitions() {
                 return fixed.stream().map(Tool::definition).toList();
             }
 
@@ -44,12 +44,12 @@ public interface ToolResolver {
      * Several resolvers as one: every tool of each, by name the first that
      * knows it. Closing it closes the parts that can be closed.
      */
-    static CompositeToolResolver firstOf(ToolResolver... resolver) {
-        return firstOf(List.of(resolver));
+    static CompositeToolResolver combineToolResolvers(ToolResolver... resolver) {
+        return combineToolResolvers(List.of(resolver));
     }
 
-    /** As {@link #firstOf(ToolResolver...)}, for resolvers gathered at run time. */
-    static CompositeToolResolver firstOf(List<ToolResolver> resolver) {
+    /** As {@link #combineToolResolvers(ToolResolver...)}, for resolvers gathered at run time. */
+    static CompositeToolResolver combineToolResolvers(List<ToolResolver> resolver) {
         return new CompositeToolResolver(resolver);
     }
 }

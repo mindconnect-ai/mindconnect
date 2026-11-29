@@ -34,7 +34,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-namespace-core</artifactId>
+            <artifactId>mc-namespace-api</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -42,17 +42,27 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-namespace-file</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace-pg</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- the purge of a deleted namespace in the in-process MCP gateway, when the host has the gateway -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-gateway-local</artifactId>
             <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-security</artifactId>
         </dependency>
-        <!-- AgentRuntime: the namespaces live in the runtime, the beans here hand them out -->
+        <!-- SessionRuntimeBuilder: the namespaces live in the runtime, the beans here hand them out of its registry -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-sdk</artifactId>
+            <artifactId>mc-agent-session-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -84,7 +94,12 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-user</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

@@ -19,12 +19,13 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
-        <!-- The loop, its model on the LLM gateway, and the gateway with our providers. -->
+        <!-- The loop put together: AgentLoopBuilder, with the loop and its API. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop</artifactId>
+            <artifactId>mc-agent-loop-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- What model(LlmConfig...) needs, optional in the builder: the loop's model, the LLM runtime, our models. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-llm</artifactId>
@@ -32,15 +33,15 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-gateway</artifactId>
+            <artifactId>mc-llm-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-providers</artifactId>
+            <artifactId>mc-llm-model-standard</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- The loop's tools from the tool SPI: PluginToolExecutor. -->
+        <!-- What toolPlugin(...) needs, optional in the builder: the loop's tools from the tool SPI. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tools</artifactId>

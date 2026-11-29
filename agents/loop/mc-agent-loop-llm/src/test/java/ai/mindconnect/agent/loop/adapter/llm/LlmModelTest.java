@@ -6,21 +6,27 @@ import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.llm.builder.LlmRuntimeBuilder;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** One config as the loop's model, in one statement: the providers come from the classpath, closing ends them. */
+/** One config as the loop's model, with the runtime behind it: closing the model ends the runtime's model bundles. */
 class LlmModelTest {
 
     private static LlmPrompt hello() {
         return new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(TurnMessage.user("Hi")));
     }
 
+    private static LlmModel echoModel() {
+        LlmConfig config = LlmConfig.openAi("gpt-test", "secret");
+        return new LlmModel(new LlmRuntimeBuilder().modelBundle(new EchoModelBundle()).config(config).build(), List.of(config), config.name());
+    }
+
     @Test
-    void an_agent_without_a_model_runs_on_the_one_config_through_a_provider_found_on_the_classpath() {
-        try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-test", "secret"))) {
+    void an_agent_without_a_model_runs_on_the_one_config_through_the_runtime_behind_it() {
+        try (LlmModel model = echoModel()) {
             LlmAnswer answer = model.ask("r1", "s1", hello(), event -> { });
 
             assertThat(answer.message()).extracting(TurnMessage::text).containsExactly("gpt-test with secret");
@@ -35,10 +41,10 @@ class LlmModelTest {
 
     @Test
     void closing_the_model_closes_the_providers_behind_it() {
-        int before = EchoGatewayProvider.closes.get();
+        int before = EchoModelBundle.closes.get();
 
-        LlmModel.of(LlmConfig.openAi("gpt-test", "secret")).close();
+        echoModel().close();
 
-        assertThat(EchoGatewayProvider.closes.get()).isEqualTo(before + 1);
+        assertThat(EchoModelBundle.closes.get()).isEqualTo(before + 1);
     }
 }

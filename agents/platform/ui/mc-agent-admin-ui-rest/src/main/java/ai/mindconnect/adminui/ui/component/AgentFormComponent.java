@@ -1,13 +1,12 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.chatui.ui.UiComponent;
+import ai.mindconnect.agent.session.api.domain.AgentMetadata;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.capabilities.memory.MemoryPlugin;
-import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.runtime.capabilities.toolresult.ToolResultPlugin;
+import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
+import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
+import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.adminui.ui.controller.AgentUiController;
 
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
@@ -104,10 +103,10 @@ public final class AgentFormComponent implements UiComponent {
         // Reviewer candidates: the agents filed under the reviewer group.
         // Roster candidates: every other agent.
         List<String> reviewers = isNew ? List.of() : ResponseReviewPlugin.reviewersOf(definition);
-        List<String> roster = isNew ? List.of() : SubAgentPlugin.subAgentsOf(definition);
+        List<String> roster = isNew ? List.of() : definition.subAgents();
         List<UiField.Option> reviewerOptions = candidates(
                 other -> AgentSetting.REVIEWER_GROUP.equals(AgentSetting.group(other)), reviewers);
-        List<UiField.Option> rosterOptions = candidates(other -> SubAgentPlugin.callable(other.definition()), roster);
+        List<UiField.Option> rosterOptions = candidates(other -> AgentMetadata.callable(other.definition()), roster);
 
         // Same bar as the list and the detail page. A form's title is a plain
         // escaped string, so the icon has to come from a header-only UiList
@@ -119,7 +118,7 @@ public final class AgentFormComponent implements UiComponent {
                 .icon(isNew ? AgentSetting.DEFAULT_ICON : AgentSetting.icon(agent));
 
         String skillsMode = isNew ? AgentSetting.ALL : AgentSetting.skillsMode(definition);
-        List<String> skillNames = isNew ? List.of() : SkillPlugin.skillsOf(definition).orElse(List.of());
+        List<String> skillNames = isNew ? List.of() : definition.skills().orElse(List.of());
         var form = UiForm.of(id(), null)
                 .field(UiField.text("name", "Name", isNew ? null : definition.name())
                         .asEditable().asRequired())
@@ -194,8 +193,8 @@ public final class AgentFormComponent implements UiComponent {
                         .asEditable()
                         .hint("The agents this one may hand work to. Naming any gives it run_agent, "
                                 + "run_agents and list_agents; naming none leaves it without"))
-                .field(UiField.bool(SubAgentPlugin.CALLABLE, "Callable by other agents",
-                        isNew || SubAgentPlugin.callable(definition))
+                .field(UiField.bool(AgentMetadata.CALLABLE, "Callable by other agents",
+                        isNew || AgentMetadata.callable(definition))
                         .asEditable()
                         .hint("Off for agents the host calls on its own, like a title generator "
                                 + "or a summarizer: they are not offered in any roster and "

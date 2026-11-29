@@ -1,11 +1,11 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.chatui.ui.UiComponent;
 
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -68,7 +68,7 @@ public final class ToolFormComponent implements UiComponent {
         // not the ToolRegistry. They are no longer bound by hand — the roster
         // brings them — but a schema lookup for an old row still finds them.
         Map<String, ToolDefinition> inlineDefs = new LinkedHashMap<>();
-        for (var def : SubAgentPlugin.delegationTools()) {
+        for (var def : SubAgentToolResolver.catalogued()) {
             inlineDefs.put(def.name(), def);
         }
 

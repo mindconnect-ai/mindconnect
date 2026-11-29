@@ -22,7 +22,11 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.port.in.AgentLoop;
+import ai.mindconnect.agent.loop.port.out.AgentRunner;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
+import ai.mindconnect.agent.loop.service.DefaultAgentRound;
+import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 
 class LoopAgentRunnerTest {
 
@@ -45,8 +49,17 @@ class LoopAgentRunnerTest {
 
     private final List<Tool> tools = List.of(tool("search"), tool("bash"));
     private final LoopAgentRunner runner = new LoopAgentRunner(AgentResolver.of(RESEARCHER),
-            agent -> DefaultAgentLoop.of(ECHO, agent.instructions(), ToolResolver.of(tools.stream()
+            agent -> loop(agent.instructions(), ToolResolver.of(tools.stream()
                     .filter(tool -> agent.uses(tool.definition().name())).toList())));
+
+    /** The plain loop the builder makes of an agent: the echo model, the agent's tools, nobody to hand a task to. */
+    private static AgentLoop loop(String instructions, ToolResolver tools) {
+        AgentRunner nobody = agentTask -> {
+            throw new IllegalArgumentException("no sub-agents here");
+        };
+        return new DefaultAgentLoop(new DefaultAgentRound(ECHO, new SynchronousToolExecutor(tools, nobody, List.of()),
+                () -> instructions, tools, ModelSettings.NONE), DefaultAgentLoop.DEFAULT_MAX_ROUNDS);
+    }
 
     @Test
     void the_agent_runs_in_a_loop_of_its_own_from_the_task_alone_with_the_tools_it_names() {

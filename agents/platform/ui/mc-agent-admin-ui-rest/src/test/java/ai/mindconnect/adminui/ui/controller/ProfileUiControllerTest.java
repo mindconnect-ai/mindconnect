@@ -1,5 +1,8 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.user.service.DefaultApiTokenService;
+import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.adminui.ui.page.NamespacesPage;
 import ai.mindconnect.adminui.ui.page.ProfilePage;
 import ai.mindconnect.adminui.service.NamespaceMembers;
@@ -8,12 +11,12 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceRole;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.adapter.memory.InMemoryApiTokenRepository;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 import ai.mindconnect.user.domain.ApiToken;
-import ai.mindconnect.user.service.ApiTokenService;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.ApiTokenService;
+import ai.mindconnect.user.port.in.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -43,11 +46,11 @@ class ProfileUiControllerTest {
     private static final Instant NOW = Instant.parse("2026-09-11T12:00:00Z");
     private static final Pattern SECRET = Pattern.compile("mct_[A-Za-z0-9_-]{43}");
 
-    private final ApiTokenService tokens = new ApiTokenService(new InMemoryApiTokenRepository(),
+    private final ApiTokenService tokens = new DefaultApiTokenService(new InMemoryApiTokenRepository(),
             Clock.fixed(NOW, ZoneOffset.UTC));
-    private final UserService users = new UserService(new InMemoryUserRepository());
+    private final UserService users = new DefaultUserService(new InMemoryUserRepository());
     private final NamespaceService namespaces =
-            new NamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC),
+            new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC),
                     java.util.List.of(),
                     // As the server wires it: a namespace lists addresses, the user store has them.
                     id -> users.find(id).map(ai.mindconnect.user.domain.User::email)

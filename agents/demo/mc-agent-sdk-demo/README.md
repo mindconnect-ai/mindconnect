@@ -1,18 +1,20 @@
 # mc-agent-sdk-demo
 
-**Runtime user, through the SDK:** A Java developer who wants the agent runtime with its
+**Runtime user, through the session builder:** A Java developer who wants the agent runtime with its
 capabilities — skills, sub-agents, memory, approvals, tool search, guards — inside their own
 program, assembled for them.
 
 [`SdkDemo`](src/main/java/ai/mindconnect/demo/sdk/SdkDemo.java) runs the same agent and the same two
-turns as [`mc-agent-runtime-demo`](../mc-agent-runtime-demo/README.md), the short way: the model in one
-statement, `AgentRuntime.builder()` puts the runtime together, and `runtime.ask(session, message)` returns
-the answer:
+turns as [`mc-agent-session-demo`](../mc-agent-session-demo/README.md), the short way:
+`SessionRuntimeBuilder` (`mc-agent-session-builder`) puts the runtime together from a model and a tool,
+and `runtime.ask(session, message)` returns the answer:
 
 ```java
-try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini", OpenAi.key()));
-     AgentRuntime runtime = AgentRuntime.builder().model(model).tool(currentTime).build()) {
-    Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("demo"), assistant));
+try (SessionRuntime runtime = new SessionRuntimeBuilder()
+        .model(LlmConfig.openAi("gpt-5.4-mini", OpenAi.key()))
+        .tool(currentTime)
+        .build()) {
+    Session session = runtime.sessionService().open(SessionSpec.of(assistant));
 
     System.out.println(runtime.ask(session, "What time is it in Tokyo and in New York?"));
     System.out.println(runtime.ask(session, "And in Berlin?"));
@@ -24,7 +26,8 @@ It’s **03:15 AM in Tokyo** and **01:15 PM in New York**.
 It’s **19:16 in Berlin**.
 ```
 
-`ask` throws a `TurnNotCompletedException` for a turn that ends without an answer, as the loop's `ask` does. The other demos take
+What `build()` returns is the runtime API's port `SessionRuntime`; `model(LlmConfig...)` needs `mc-llm-builder`
+and `mc-llm-model-standard`, optional in the builder. `ask` throws a `TurnNotCompletedException` for a turn that ends without an answer, as the loop's `ask` does. The other demos take
 `runtime.start(session, message, listener)` and `runtime.resume(turn, listener, answers)`, which return the
 `Turn` and show the turn as it runs; both have forms without a listener.
 
@@ -35,12 +38,12 @@ mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=
 ## An agent with skills
 
 [`SdkSkillDemo`](src/main/java/ai/mindconnect/demo/sdk/SdkSkillDemo.java) is the runtime demo's skill
-example through the SDK. The builder takes each skill with `skill(...)` and installs the skill
+example on the builder. The builder takes each skill with `skill(...)` and installs the skill
 capability itself; the agent loads `commit-message` when it is asked for a commit message:
 
 ```java
-AgentRuntime runtime = AgentRuntime.builder()
-        .model(llm.chat())
+SessionRuntime runtime = new SessionRuntimeBuilder()
+        .model(OpenAi.config())
         .agent(assistant)
         .skill(COMMIT_MESSAGE)
         .skill(RELEASE_NOTES)
@@ -61,21 +64,20 @@ loads cleanly in that case.
 mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.sdk.SdkSkillDemo
 ```
 
-What the SDK makes easier than the runtime by hand: no plugin to write, the skills go straight to the
+What the builder makes easier than the runtime by hand: no plugin to write, the skills go straight to the
 builder.
 
 ## A tool that waits for approval
 
 [`SdkApprovalDemo`](src/main/java/ai/mindconnect/demo/sdk/SdkApprovalDemo.java) is the runtime demo's
-approval example through the SDK. The agent writes files freely; every bash command waits for the
+approval example on the builder. The agent writes files freely; every bash command waits for the
 console — `y` once, `a` for the session, anything else refuses it and goes to the model as the reason:
 
 ```java
-AgentRuntime runtime = AgentRuntime.builder()
-        .model(llm.chat())
+SessionRuntime runtime = new SessionRuntimeBuilder()
+        .model(OpenAi.config())
         .agent(assistant)
-        .toolResolver(AgentLoopPluginToolResolver.load(workspace, Map.of(),
-                List.of("file_write", "bash")::contains))   // our tool plugins, closed with the runtime
+        .toolPlugin(workspace, Map.of(), List.of("file_write", "bash")::contains)   // closed with the runtime
         .permissionRule(PermissionRule.ask("bash"))
         .build();
 ```
@@ -93,9 +95,9 @@ I wrote `hello.txt` with `hello`, but I couldn’t run the bash command because 
 mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.sdk.SdkApprovalDemo
 ```
 
-What the SDK makes easier than the runtime by hand: the permission capability is installed,
-`permissionRule(PermissionRule.ask(tool))` asks without touching the agent's bindings, and `toolResolver(...)` takes our
-tool plugins and closes them with the runtime.
+What the builder makes easier than the runtime by hand: the permission capability is installed,
+`permissionRule(PermissionRule.ask(tool))` asks without touching the agent's bindings, and `toolPlugin(...)` takes our
+tool plugins (`mc-agent-loop-tools`, optional in the builder) and closes them with the runtime.
 
 What is still in the way:
 
@@ -106,17 +108,16 @@ What is still in the way:
 ## An agent that hands a task to a sub-agent
 
 [`SdkSubAgentDemo`](src/main/java/ai/mindconnect/demo/sdk/SdkSubAgentDemo.java) is the runtime demo's
-sub-agent example through the SDK. The assistant has no web access and names a researcher as its
-sub-agent; the SDK installs the sub-agent capability, `agent(...)` makes the researcher known by
+sub-agent example on the builder. The assistant has no web access and names a researcher as its
+sub-agent; the builder installs the sub-agent capability, `agent(...)` makes the researcher known by
 name, and the researcher's web tools come from our plugins:
 
 ```java
-AgentRuntime runtime = AgentRuntime.builder()
-        .model(llm.chat())
-        .agent(assistant)                              // SubAgentPlugin.withSubAgents(..., List.of("web-researcher"))
+SessionRuntime runtime = new SessionRuntimeBuilder()
+        .model(OpenAi.config())
+        .agent(assistant)                              // AgentMetadata.withSubAgents(..., List.of("web-researcher"))
         .agent(researcher)
-        .toolResolver(AgentLoopPluginToolResolver.load(workspace,
-                Map.of("tavilyApiKey", tavilyKey), List.of("web_search", "web_read")::contains))
+        .toolPlugin(workspace, Map.of("tavilyApiKey", tavilyKey), List.of("web_search", "web_read")::contains)
         .build();
 ```
 
@@ -133,9 +134,9 @@ The latest stable OpenJDK release I found is JDK 27.0.1.1, published on 2026-11-
 mvn -f agents/demo/mc-agent-sdk-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.sdk.SdkSubAgentDemo
 ```
 
-Compared with the runtime by hand, the SDK spares the capability and the `SessionAgentResolver`: the
+Compared with the runtime by hand, the builder spares the capability and the `SessionAgentResolver`: the
 sub-agent is one more `agent(...)`. The grant is still metadata on the caller
-(`SubAgentPlugin.withSubAgents`), a key of the capability inside the runtime API's type. The web
+(`AgentMetadata.withSubAgents`), a key the session level keeps in the runtime API. The web
 tools read HTML themselves; a PDF found on the web is read only with `mc-agent-tools-document` on
 the classpath, which this module does not take.
 
@@ -143,8 +144,8 @@ the classpath, which this module does not take.
 
 [`ToolboxSdkDemo`](src/main/java/ai/mindconnect/demo/sdk/ToolboxSdkDemo.java) is `ToolboxAgentLoopDemo` of
 `mc-agent-loop-tools-demo` in a session: the same tools, skills, sub-agents and agent, stated the same way,
-handed to `AgentRuntime.builder()` with the same calls the loop demo makes on `InMemoryAgentLoop.builder()`:
-`model`, `toolResolver`, `skillResolver`, `agentResolver`, `permissionRule`. The model is named once, on the
+handed to `SessionRuntimeBuilder` with the same calls the loop demo makes on `AgentLoopBuilder`:
+`model`, `toolPlugin`, `tool`, `skillDirectory`, `agentDirectory`, `permissionRule`. The model is named once, on the
 builder; the agent names none. A turn is
 started and resumed with `runtime.start(...)` and `runtime.resume(...)` the way a loop's is; what the
 session adds is that the runtime keeps the conversation, each sub-agent runs as a turn in a session of its

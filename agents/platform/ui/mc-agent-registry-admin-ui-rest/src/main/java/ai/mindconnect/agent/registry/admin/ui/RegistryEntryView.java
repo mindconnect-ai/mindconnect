@@ -5,7 +5,7 @@ import ai.mindconnect.agent.registry.domain.RegistryEntry;
 import ai.mindconnect.agent.registry.domain.RegistryIndex;
 import ai.mindconnect.agent.registry.domain.RegistryItemType;
 import ai.mindconnect.agent.registry.domain.RegistrySource;
-import ai.mindconnect.agent.registry.service.RegistryService;
+import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
 import ai.mindconnect.ui.model.UiField;

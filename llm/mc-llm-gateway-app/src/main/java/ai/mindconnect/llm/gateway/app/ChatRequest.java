@@ -1,10 +1,10 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.llm.runtime.api.domain.LlmMessage;
-import ai.mindconnect.llm.runtime.api.domain.LlmRequest;
-import ai.mindconnect.llm.runtime.api.domain.MessageRole;
-import ai.mindconnect.llm.runtime.api.domain.ToolCall;
-import ai.mindconnect.llm.runtime.api.domain.ToolDefinition;
+import ai.mindconnect.llm.model.api.domain.LlmMessage;
+import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.api.domain.MessageRole;
+import ai.mindconnect.llm.model.api.domain.ToolCall;
+import ai.mindconnect.llm.model.api.domain.ToolDefinition;
 
 import java.util.List;
 import java.util.Map;
@@ -42,17 +42,14 @@ record ChatRequest(
         }
     }
 
-    LlmRequest toLlmRequest(boolean stream) {
+    LlmChatGatewayRequest toLlmRequest() {
         if (configName == null || configName.isBlank()) {
             throw new IllegalArgumentException("A chat call names the config it goes to: configName");
         }
         if (messages == null || messages.isEmpty()) {
             throw new IllegalArgumentException("A chat call needs at least one message");
         }
-        return new LlmRequest(configName, messages.stream().map(Message::toLlmMessage).toList(),
-                tools == null ? List.of() : tools,
-                temperature == null ? -1 : temperature,
-                maxOutputTokens == null ? -1 : maxOutputTokens,
-                stream, additionalParams);
+        return new LlmChatGatewayRequest(configName, messages.stream().map(Message::toLlmMessage).toList(),
+                tools == null ? List.of() : tools, temperature, maxOutputTokens, additionalParams);
     }
 }

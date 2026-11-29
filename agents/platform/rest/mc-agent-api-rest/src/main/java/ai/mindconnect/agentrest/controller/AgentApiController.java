@@ -1,6 +1,11 @@
 package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.AgentMetadata;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -9,14 +14,12 @@ import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
+import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.capabilities.memory.MemoryInspection;
-import ai.mindconnect.agent.runtime.capabilities.review.ResponseReviewPlugin;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
+import ai.mindconnect.agent.plugin.memory.MemoryInspection;
+import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.agentrest.dto.AttachedFrame;
@@ -43,6 +46,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * External REST API for agents and their chat sessions: agent CRUD, session
@@ -71,9 +75,9 @@ public class AgentApiController {
     private final ai.mindconnect.agentrest.service.SessionTurns sessionTurns;
     private final ai.mindconnect.agentrest.service.TurnFrameStream frameStream;
     private final ai.mindconnect.agent.management.api.port.in.SessionManagement management;
-    private final ai.mindconnect.agent.runtime.capabilities.memory.MemoryCompaction compaction;
+    private final MemoryCompaction compaction;
     /** Asked for what only some assemblies have: a service is looked up when it is needed. */
-    private final ai.mindconnect.agent.sdk.AgentRuntime runtime;
+    private final PluginRegistry registry;
     private final ai.mindconnect.agentrest.service.ChatOpening chatOpener;
     private final ai.mindconnect.filestore.FileStore fileStore;
     private final SessionAccess sessionAccess;
@@ -83,8 +87,8 @@ public class AgentApiController {
     public AgentApiController(WorkingDirPolicy workingDirPolicy,
                             ai.mindconnect.agentrest.service.SessionTurns sessionTurns,
                             ai.mindconnect.agentrest.service.TurnFrameStream frameStream,
-                            ai.mindconnect.agent.sdk.AgentRuntime runtime,
-                            ai.mindconnect.agent.runtime.capabilities.memory.MemoryCompaction compaction,
+                            PluginRegistry registry,
+                            MemoryCompaction compaction,
                             ai.mindconnect.agentrest.service.ChatOpening chatOpener,
                             ai.mindconnect.filestore.FileStore fileStore,
                             SessionAccess sessionAccess,
@@ -98,9 +102,9 @@ public class AgentApiController {
         this.workingDirPolicy = workingDirPolicy;
         this.sessionTurns = sessionTurns;
         this.frameStream = frameStream;
-        this.management = runtime.service(ai.mindconnect.agent.management.api.port.in.SessionManagement.class);
+        this.management = registry.get(ai.mindconnect.agent.management.api.port.in.SessionManagement.class);
         this.compaction = compaction;
-        this.runtime = runtime;
+        this.registry = registry;
         this.chatOpener = chatOpener;
         this.fileStore = fileStore;
         this.sessionAccess = sessionAccess;
@@ -160,15 +164,15 @@ public class AgentApiController {
                 settings = ResponseReviewPlugin.withReviewers(settings, req.responseReviewers());
             }
             if (req.callableAgents() != null) {
-                settings = SubAgentPlugin.withSubAgents(settings, req.callableAgents());
+                settings = AgentMetadata.withSubAgents(settings, req.callableAgents());
             }
             if (req.skills() != null) {
                 settings = switch (req.skills().mode() == null ? "ALL"
                         : req.skills().mode().toUpperCase(java.util.Locale.ROOT)) {
-                    case "NONE" -> SkillPlugin.withSkills(settings, List.of());
-                    case "SPECIFIC" -> SkillPlugin.withSkills(settings,
+                    case "NONE" -> AgentMetadata.withSkills(settings, List.of());
+                    case "SPECIFIC" -> AgentMetadata.withSkills(settings,
                             req.skills().names() == null ? List.of() : req.skills().names());
-                    case "ALL" -> SkillPlugin.withEverySkill(settings);
+                    case "ALL" -> AgentMetadata.withEverySkill(settings);
                     default -> throw new IllegalArgumentException("There is no skills mode " + req.skills().mode());
                 };
             }
@@ -240,7 +244,7 @@ public class AgentApiController {
     }
 
     private AgentManagement agents() {
-        return runtime.service(AgentManagement.class);
+        return registry.get(AgentManagement.class);
     }
 
     /** @param version the agent's version as the caller read it; {@code null} applies to the agent as stored */
@@ -316,7 +320,7 @@ public class AgentApiController {
 
     /** The session with the turn underway in it: what a list of sessions shows as busy or waiting. */
     private SessionResponse answered(ManagedSession session) {
-        return SessionResponse.of(session, runtime.find(ai.mindconnect.agent.runtime.api.port.in.TurnService.class)
+        return SessionResponse.of(session, registry.find(TurnService.class)
                 .flatMap(turns -> turns.runningTurn(session.id())));
     }
 
@@ -428,7 +432,7 @@ public class AgentApiController {
             }
 
             @Override
-            public void asked(ai.mindconnect.agent.runtime.api.domain.TurnId turnId) {
+            public void asked(TurnId turnId) {
                 sendFrame(emitter, IncompleteFrame.of(turnId.value(), openApprovals(sessionId)));
             }
 
@@ -611,7 +615,7 @@ public class AgentApiController {
     public WorkingMemoryResponse getWorkingMemory(@PathVariable String sessionId, @CurrentUser UserId caller) {
         SessionId id = owned(sessionId, caller);
         log.info("GET /api/sessions/{}/memory", sessionId);
-        return WorkingMemoryResponse.of(runtime.service(MemoryInspection.class).inspect(
+        return WorkingMemoryResponse.of(registry.get(MemoryInspection.class).inspect(
                 id));
     }
 

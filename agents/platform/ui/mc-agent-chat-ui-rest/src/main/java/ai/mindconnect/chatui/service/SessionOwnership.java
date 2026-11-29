@@ -3,11 +3,11 @@ package ai.mindconnect.chatui.service;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The one question every session-addressed chat endpoint has to ask before
@@ -30,15 +30,15 @@ public class SessionOwnership {
     /** The user every request runs as when no principal is present. */
     public static final String ANONYMOUS_USER = "mc_user";
 
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
 
-    public SessionOwnership(AgentRuntime runtime) {
-        this.runtime = runtime;
+    public SessionOwnership(PluginRegistry registry) {
+        this.registry = registry;
     }
 
     /** The session, if it exists and belongs to the caller. */
     public Optional<ManagedSession> owned(SessionId sessionId, OidcUser user) {
-        return runtime.service(SessionManagement.class)
+        return registry.get(SessionManagement.class)
                 .find(sessionId)
                 .filter(session -> owns(session, user));
     }

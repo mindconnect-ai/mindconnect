@@ -11,6 +11,7 @@ import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpStoreFactory;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.port.out.McpCatalog;
 import ai.mindconnect.mcp.gateway.port.out.McpGateway;
@@ -18,8 +19,6 @@ import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
 import ai.mindconnect.mcp.proxy.McpProxy;
 import ai.mindconnect.mcp.proxy.McpSessionRegistry;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
-import ai.mindconnect.namespace.port.out.NamespacePurge;
-import ai.mindconnect.namespace.service.StartupScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -151,13 +150,6 @@ public class McpGatewayAutoConfiguration {
         // mindconnect.mcp.allow-process / allow-docker, unset following sign-in.
         return new LocalMcpGateway(repository, mcpProxy, sessions, discoveries, current,
                 containerRuntime, McpStartPolicy.from(environment));
-    }
-
-    /** A deleted namespace is forgotten by the gateway; its registrations went with its directory or its rows. */
-    @Bean
-    @ConditionalOnBean(LocalMcpGateway.class)
-    public NamespacePurge mcpGatewayPurge(LocalMcpGateway gateway) {
-        return gateway::forget;
     }
 
     /**

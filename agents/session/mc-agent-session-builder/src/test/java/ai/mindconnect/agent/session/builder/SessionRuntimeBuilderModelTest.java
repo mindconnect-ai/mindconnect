@@ -1,0 +1,82 @@
+package ai.mindconnect.agent.session.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.plugin.title.SessionTitlePlugin;
+import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.llm.model.api.domain.FinishReason;
+import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
+
+/** The three ways the session runtime is told its model, and how two of them together are refused. */
+class SessionRuntimeBuilderModelTest {
+
+    private final List<String> routedTo = new CopyOnWriteArrayList<>();
+
+    /** Notes the config each call names and answers with it. */
+    private final LlmChatGateway chatGateway = (request, handler, cancellation, listener) -> {
+        routedTo.add(request.configName());
+        handler.accept(new LlmChatStreamChunk.TextDelta("answered on " + request.configName()));
+        handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+    };
+
+    private final ModelGateway modelGateway = new ModelGateway() {
+        @Override
+        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+            throw new AssertionError("not asked");
+        }
+
+        @Override
+        public void cancel(String requestId) {
+        }
+    };
+
+    @Test
+    @Timeout(20)
+    void an_agent_naming_no_model_runs_on_the_default_config_and_a_second_agent_on_the_one_it_names() {
+        AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.");
+        AgentDefinition expert = AgentDefinition.of("expert", "Knows more.", "You know.").withModel("big");
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().chatGateway(chatGateway).defaultModel("fast")
+                .without(SessionTitlePlugin.class).build()) {
+            Session helped = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), assistant));
+            Session advised = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), expert));
+
+            assertThat(runtime.ask(helped, "Hi?")).isEqualTo("answered on fast");
+            assertThat(runtime.ask(advised, "Hi?")).isEqualTo("answered on big");
+        }
+        assertThat(routedTo).containsExactly("fast", "big");
+    }
+
+    @Test
+    void a_model_given_twice_is_refused_naming_both_ways() {
+        SessionRuntimeBuilder builder = new SessionRuntimeBuilder().chatGateway(chatGateway).modelGateway(modelGateway);
+
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("chatGateway(LlmChatGateway)")
+                .hasMessageContaining("modelGateway(ModelGateway)");
+    }
+
+    @Test
+    void a_default_model_with_a_model_gateway_of_ones_own_is_refused() {
+        SessionRuntimeBuilder builder = new SessionRuntimeBuilder().modelGateway(modelGateway).defaultModel("fast");
+
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("defaultModel(String)");
+    }
+}

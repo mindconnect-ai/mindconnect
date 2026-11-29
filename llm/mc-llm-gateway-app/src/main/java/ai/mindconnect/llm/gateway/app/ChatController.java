@@ -1,9 +1,9 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.llm.runtime.api.domain.Cancellation;
-import ai.mindconnect.llm.runtime.api.domain.LlmResponse;
-import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
-import ai.mindconnect.llm.runtime.api.port.in.LlmChatService;
+import ai.mindconnect.llm.model.api.domain.Cancellation;
+import ai.mindconnect.llm.model.api.domain.LlmChatResponse;
+import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
@@ -18,7 +18,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 
-/** The runtime API over HTTP: a client names the namespace and the config, nothing else. */
+/** The gateway API over HTTP: a client names the namespace and the config, nothing else. */
 @RestController
 @RequestMapping("/api/ns/{namespace}/chat")
 @Tag(name = "Chat", description = "Call a model by the name of its config")
@@ -26,18 +26,18 @@ class ChatController {
 
     private static final Logger log = LoggerFactory.getLogger(ChatController.class);
 
-    private final LlmChatService chat;
+    private final LlmChatGateway chat;
     private final ThreadBoundLlmScopeSupplier scope;
 
-    ChatController(LlmChatService chat, ThreadBoundLlmScopeSupplier scope) {
+    ChatController(LlmChatGateway chat, ThreadBoundLlmScopeSupplier scope) {
         this.chat = chat;
         this.scope = scope;
     }
 
     @Operation(summary = "Chat and wait for the whole answer")
     @PostMapping
-    LlmResponse chat(@PathVariable String namespace, @RequestBody ChatRequest request) {
-        return chat.chat(request.toLlmRequest(false));
+    LlmChatResponse chat(@PathVariable String namespace, @RequestBody ChatRequest request) {
+        return chat.chat(request.toLlmRequest());
     }
 
     /**
@@ -48,7 +48,7 @@ class ChatController {
     @Operation(summary = "Chat and stream the answer as server-sent events")
     @PostMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter stream(@PathVariable String namespace, @RequestBody ChatRequest request) {
-        var llmRequest = request.toLlmRequest(true);
+        var llmRequest = request.toLlmRequest();
         String bound = scope.namespace();
         SseEmitter emitter = new SseEmitter(0L);
         Cancellation cancellation = Cancellation.none();
@@ -67,7 +67,7 @@ class ChatController {
         return emitter;
     }
 
-    private static void send(SseEmitter emitter, LlmStreamChunk chunk) {
+    private static void send(SseEmitter emitter, LlmChatStreamChunk chunk) {
         try {
             emitter.send(SseEmitter.event().name(chunk.getClass().getSimpleName()).data(chunk, MediaType.APPLICATION_JSON));
         } catch (IOException e) {

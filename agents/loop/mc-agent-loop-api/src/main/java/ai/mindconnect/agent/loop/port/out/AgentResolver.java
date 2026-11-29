@@ -40,7 +40,7 @@ public interface AgentResolver {
      * the resolver named first wins: put the more specific source first — a
      * project's own reviewer over the one an installation keeps.
      */
-    static AgentResolver firstOf(List<AgentResolver> agentResolver) {
+    static AgentResolver combinedResolver(List<AgentResolver> agentResolver) {
         List<AgentResolver> fixed = List.copyOf(agentResolver);
         return new AgentResolver() {
             @Override

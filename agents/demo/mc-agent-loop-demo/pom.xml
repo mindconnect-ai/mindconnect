@@ -18,28 +18,34 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
-        <!-- The loop: the JDK and SLF4J only. -->
+        <!-- The loop put together: AgentLoopBuilder, with the loop and its API. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop</artifactId>
+            <artifactId>mc-agent-loop-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- The loop's model on the LLM gateway: LlmChatModelGateway. -->
+        <!-- AnnotatedToolAgentLoopDemo: annotated methods as tools. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-tool-annotation</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- What model(LlmConfig...) needs, optional in the builder: the loop's model on the LLM gateway, -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-llm</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- Calling a model by the name of its config: LlmRuntime, LlmChat. -->
+        <!-- the LLM runtime put together, -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-gateway</artifactId>
+            <artifactId>mc-llm-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- Our providers, with an HTTP client and a mapper of their own. -->
+        <!-- and our models, with an HTTP client and a mapper of their own. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-providers</artifactId>
+            <artifactId>mc-llm-model-standard</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

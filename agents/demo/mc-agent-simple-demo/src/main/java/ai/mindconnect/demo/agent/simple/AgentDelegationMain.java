@@ -5,12 +5,13 @@ import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 
 /**
  * One agent delegating to another, embedded: an orchestrator that names a
@@ -54,17 +55,18 @@ public class AgentDelegationMain {
                 Map.of(AgentDefinition.SUB_AGENT, List.of("web-researcher")));
 
         // tavilyApiKey: a plain setting the web_search tool reads.
-        try (AgentRuntime runtime = DemoRuntime.build(Map.of("tavilyApiKey", tavilyKey))) {
-            DemoRuntime.llmConfigFromClasspath(runtime, "demo-llm-config.json");
-            DemoRuntime.agent(runtime, researcher);
-            DemoRuntime.agent(runtime, orchestrator);
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (SessionRuntime runtime = DemoRuntime.build(registry, Map.of("tavilyApiKey", tavilyKey))) {
+            DemoRuntime.llmConfigFromClasspath(registry, "demo-llm-config.json");
+            DemoRuntime.agent(registry, researcher);
+            DemoRuntime.agent(registry, orchestrator);
 
             String question = args.length > 0 ? String.join(" ", args)
                     : "What is the latest stable OpenJDK release and when was it published? "
                             + "Search the web for current information.";
             System.out.println("Q: " + question);
 
-            String answer = DemoRuntime.ask(runtime, "orchestrator", "demo-user", question,
+            String answer = DemoRuntime.ask(registry, "orchestrator", "demo-user", question,
                     AgentDelegationMain::printEvent);
             System.out.println("A: " + answer);
         }
@@ -72,7 +74,7 @@ public class AgentDelegationMain {
 
     /** Makes the delegation visible: which agent runs, which tools it calls. */
     private static void printEvent(SessionEvent event) {
-        switch (event.known()) {
+        switch (event.typed()) {
             case SessionStreamEvent.SubAgentStarted started -> System.out.println("  [" + started.agentName() + "] turn started");
             case TurnStreamEvent.ToolCallStarted call -> System.out.println("  tool call: " + call.toolName());
             default -> { }

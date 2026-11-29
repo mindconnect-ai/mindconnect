@@ -3,9 +3,6 @@ package ai.mindconnect.demo.loop.simple;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 
-import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
-import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
-import ai.mindconnect.agent.loop.adapter.memory.InMemoryAgentLoop;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -13,10 +10,8 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.providers.standard.LlmStandardProviders;
+import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
 /**
  * An agent with skills in a plain Java program: the skills are {@code SKILL.md}
@@ -37,17 +32,12 @@ public final class SkillAgentLoopDemo {
 
     public static void main(String[] args) throws URISyntaxException {
         Path skillDirectory = Path.of(SkillAgentLoopDemo.class.getResource("/skills").toURI());
-        try (LlmRuntime llm = LlmRuntime.builder()
-                .gatewayProvider(LlmStandardProviders.create())
-                .configRepository(InMemoryLlmConfigRepository.of(
-                        LlmConfig.openAi("openai-mini", "gpt-5.4-mini", OpenAiKey.find())))
+        try (AgentLoop loop = new AgentLoopBuilder()
+                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+                .agent(AgentDefinition.of("assistant", "Helps a software team.",
+                        "You are a helpful assistant for a software team."))
+                .skillDirectory(skillDirectory)
                 .build()) {
-            AgentLoop loop = InMemoryAgentLoop.builder()
-                    .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
-                    .agent(AgentDefinition.of("assistant", "Helps a software team.",
-                            "You are a helpful assistant for a software team."))
-                    .skillResolver(new DirectorySkillResolver(skillDirectory))
-                    .build();
 
             String task = args.length > 0 ? String.join(" ", args) : DEFAULT_TASK;
             System.out.println("> " + task);

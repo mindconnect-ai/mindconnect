@@ -46,11 +46,13 @@ the finished report:
 
 | Module | Purpose |
 |--------|---------|
-| `mc-agent-runtime` | Execution engine: sessions, memory, tool dispatch, sub-agent calls |
+| `mc-agent-session` | Execution engine: sessions, memory, tool dispatch, sub-agent calls |
 | `mc-llm-gateway` | LLM abstraction — streaming chat, model routing |
 | `mc-file-store-core` / `mc-file-store` | The runtime's uploads, id-addressed: ports / filesystem backend |
 | `mc-agent-tool-api` | How a tool is bound: `ToolFactory`, `MultiToolProvider`, `ToolRegistry`, and where file tools read and write (`WorkspaceFiles`); a tool is the loop's `Tool`; interfaces and values only |
 | `mc-agent-tool` | The implementation of those ports: the ServiceLoader registry `SpiToolRegistry`, the configured and overlay registries, the tool decorators, `LocalWorkspaceFiles` |
+| `mc-agent-plugin-llmtrace` / `-file` / `-pg` | Session level: the traces of model calls, the listener that records them per turn and their repository port with the store in memory / on files / on Postgres |
+| `mc-agent-management-skill` / `-file` / `-pg` | Management: stored skills, their repository port and the store in memory / on files / on Postgres |
 
 ### `tools/core/` — the built-in tool providers
 
@@ -66,6 +68,7 @@ ones it wants.
 | `mc-agent-tools-web-browser` | Headless Chromium via Playwright for sites the plain fetch cannot see |
 | `mc-agent-tools-workflow` | Persisted workflows as tools, one per workflow |
 | `mc-agent-tools-virtual-env` | Binds the file tools, bash and code execution to a virtual environment server over its REST API |
+| `mc-agent-tool-file` | The operator's tool settings on files (`FileToolRepository`), one JSON document per namespace |
 
 ### `tools/vector/` — the knowledge tools
 
@@ -118,8 +121,10 @@ each one once.
 
 | Module | Purpose |
 |--------|---------|
-| `mc-agent-registry-core` | What a registry is: domain, the ports (`RegistryClient`, `RegistrySourceRepository`, `RegistryInstaller`), the import service |
-| `mc-agent-registry` | The GitHub client (raw files over HTTPS, optional token), the file-backed store of registries, the LLM-config and agent installers |
+| `mc-agent-registry-api` | What a registry is: domain, `RegistryService` and the outbound ports (`RegistryClient`, `RegistrySourceRepository`, `RegistryInstaller`) |
+| `mc-agent-registry` | The import service, the LLM-config, agent and skill installers |
+| `mc-agent-registry-github` | The GitHub client (raw files over HTTPS, optional token) |
+| `mc-agent-registry-file` / `mc-agent-registry-pg` / `mc-agent-registry-initialdata` | The store of configured registries on files / on Postgres; the registries an installation starts with |
 | `mc-agent-registry-admin-ui-rest` | The `/registry` screen |
 
 Installers are contributed next to the entity they install — the workflow one is
@@ -136,7 +141,7 @@ example: [`doc/registry-example/`](doc/registry-example/).
 | Module | Purpose |
 |--------|---------|
 | `postgres/mc-llm-gateway-pg` | `LlmConfigRepository` on Postgres — one JSONB document per config, via `mc-jdbc` |
-| `postgres/mc-agent-runtime-pg` | The runtime's seven ports on Postgres — definitions, sessions, LLM traces, todo lists, summaries, working memory |
+| `session/mc-agent-session-pg` | The session repository and the message repository on Postgres — a JSONB document per session |
 | `postgres/mc-file-store-pg` | `FileStore` on Postgres — uploads as `bytea` rows |
 
 The default stores are file-based and need no database. A `-pg` module is a
@@ -153,7 +158,7 @@ MC_POSTGRES_USER=mindconnect
 MC_POSTGRES_PASSWORD=…
 ```
 
-Embedding without Spring: `AgentRuntimeBuilder.usePostgres(dataSource, dataDir)`.
+Embedding without Spring: `SessionRuntimeBuilder` of `mc-agent-session-builder` with the Postgres store plugins (see `website/docs/agents/embedding.md`).
 
 ### `platform/starter/` — Spring Boot starters
 
@@ -184,12 +189,25 @@ embed, `core/` the installation around the runtime (plain Java; Postgres adapter
 | `ui/mc-agent-registry-admin-ui-rest` | The `/registry` screen |
 | `ui/mc-mcp-gateway-admin-ui-rest` | The `/mcp-gateway` screen |
 | `platform/mc-agent-security` | Login and API-token security shared by both apps |
-| `platform/mc-user-core` / `mc-user` | The users of an installation and their API tokens: domain, ports and services / file and in-memory adapters |
-| `platform/mc-namespace-core` / `mc-namespace` | The namespaces of an installation and who belongs to them / file and in-memory adapters |
-| `platform/mc-credentials` | Credential storage for tools and providers |
-| `platform/mc-agent-registry-core` / `mc-agent-registry` | Import LLM configs, agents, workflows and whole packages from a registry — a GitHub project with an index |
-| `platform/mc-agent-registry-workflow` | The registry's workflow installer, a module of its own so the registry does not drag in the workflow engine |
-| `platform/mc-extension-core` / `mc-extension` | What an extension is — manifest, API routes, menu contributions, content per namespace — and its adapters |
+
+`platform/` is delivery only: the protocol, REST, the screens, security, the CLI,
+the starters and the apps. What the product is lives one level down, in `management/`.
+
+### `management/` — the product core, without Spring
+
+Plain Java, each with its file and Postgres adapters beside it; a Spring Boot server
+gets the wiring from the starters in `platform/starter/`.
+
+| Module | Purpose |
+|--------|---------|
+| `management/mc-agent-management-api` / `mc-agent-management` / `-file` / `-pg` | Stored agents and their administration |
+| `management/mc-agent-migration` / `-pg` | Migrating stored data between versions and stores |
+| `management/mc-user-api` / `mc-user` / `-file` / `-pg` | The users of an installation and their API tokens: domain and ports / services, stores in memory and the users' plugin / files / Postgres |
+| `management/mc-namespace-api` / `mc-namespace` / `-file` / `-pg` | The namespaces of an installation and who belongs to them: domain and ports / service, store in memory and plugin / files / Postgres |
+| `management/mc-credentials-api` / `mc-credentials` / `-file` / `-pg` | Credential storage for tools and providers: domain and ports / service, OAuth, stores in memory / files / Postgres |
+| `management/mc-agent-registry-api` / `mc-agent-registry` / `-github` / `-file` / `-pg` / `-initialdata` | Import LLM configs, agents, workflows and whole packages from a registry — a GitHub project with an index |
+| `management/mc-agent-registry-workflow` | The registry's workflow installer, a module of its own so the registry does not drag in the workflow engine |
+| `management/mc-extension-api` / `mc-extension` / `-file` / `-pg` | What an extension is — manifest, API routes, menu contributions, content per namespace: domain and ports / service, classpath loader and audit, stores in memory and plugin / files / Postgres |
 
 ### `client/`
 

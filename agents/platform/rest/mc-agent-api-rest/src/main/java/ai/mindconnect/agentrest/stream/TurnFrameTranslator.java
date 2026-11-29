@@ -5,10 +5,10 @@ import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import java.util.Optional;
 import java.util.UUID;
 
-import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.api.domain.TurnId;
 
 /**
  * An event of a turn as the frame a client streams — one frame, or none for
@@ -32,7 +32,7 @@ public final class TurnFrameTranslator {
         boolean own = turnId.equals(event.turnId());
         String task = event.turnId() == null ? null : taskId(event.turnId());
         String session = event.sessionId().value();
-        return switch (event.known()) {
+        return switch (event.typed()) {
             case TurnStreamEvent.AskingLlm asking -> shown(own, task, TurnFrame.askingLlm());
             case TurnStreamEvent.TextDelta token -> shown(own, task, TurnFrame.token(token.text()));
             case TurnStreamEvent.Thinking thinking -> shown(own, task, TurnFrame.thinking(thinking.text()));

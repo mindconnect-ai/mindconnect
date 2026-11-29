@@ -10,8 +10,8 @@ import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 
@@ -41,7 +41,7 @@ final class SkillSourceResolver implements SessionSkillResolver {
 
     @Override
     public SkillResolver forSession(Session session) {
-        SkillResolver merged = SkillResolver.firstOf(List.of(
+        SkillResolver merged = SkillResolver.combinedResolver(List.of(
                 new DirectorySkillResolver(projectDirectory(session)),
                 userSkills.skillResolver(session.userId() == null ? null : session.userId().value()),
                 () -> stored.get().findAll().stream().filter(Skill::enabled).map(Skill::definition).toList()));

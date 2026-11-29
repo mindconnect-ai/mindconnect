@@ -36,7 +36,7 @@ public interface SkillResolver {
      * the resolver named first wins: put the more specific source first — a
      * project's own skill over the one an installation keeps.
      */
-    static SkillResolver firstOf(List<SkillResolver> skillResolver) {
+    static SkillResolver combinedResolver(List<SkillResolver> skillResolver) {
         List<SkillResolver> fixed = List.copyOf(skillResolver);
         return () -> {
             Map<String, SkillDefinition> byName = new LinkedHashMap<>();

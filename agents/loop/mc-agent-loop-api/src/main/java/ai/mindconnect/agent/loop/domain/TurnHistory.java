@@ -47,7 +47,7 @@ public final class TurnHistory {
     }
 
     /** The calls the turn requested that are neither dispatched nor answered: they may start. */
-    public static List<ToolCall> runnableToolCall(List<TurnMessage> turn) {
+    public static List<ToolCall> runnableToolCalls(List<TurnMessage> turn) {
         Reading reading = Reading.of(turn);
         return reading.requested().values().stream()
                 .filter(call -> !reading.answered().contains(call.callId())
@@ -56,7 +56,7 @@ public final class TurnHistory {
     }
 
     /** The calls the turn dispatched whose result is not there yet. */
-    public static List<ToolCall> runningToolCall(List<TurnMessage> turn) {
+    public static List<ToolCall> runningToolCalls(List<TurnMessage> turn) {
         Reading reading = Reading.of(turn);
         return reading.requested().values().stream()
                 .filter(call -> !reading.answered().contains(call.callId())
@@ -66,7 +66,7 @@ public final class TurnHistory {
 
     /** Whether every call the turn requested has its result: nothing runnable, nothing running. */
     public static boolean allToolCallDone(List<TurnMessage> turn) {
-        return runnableToolCall(turn).isEmpty() && runningToolCall(turn).isEmpty();
+        return runnableToolCalls(turn).isEmpty() && runningToolCalls(turn).isEmpty();
     }
 
     /**
@@ -74,7 +74,7 @@ public final class TurnHistory {
      * or not, in the order they were requested: what closes a turn that ends
      * with calls open — no provider accepts a call without its result.
      */
-    public static List<TurnMessage> failedResultForOpenToolCall(List<TurnMessage> turn, String error) {
+    public static List<TurnMessage> failedResultsForOpenToolCalls(List<TurnMessage> turn, String error) {
         Reading reading = Reading.of(turn);
         return reading.requested().values().stream()
                 .filter(call -> !reading.answered().contains(call.callId()))

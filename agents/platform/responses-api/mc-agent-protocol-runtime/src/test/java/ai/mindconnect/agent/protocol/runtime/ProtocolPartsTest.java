@@ -2,7 +2,7 @@ package ai.mindconnect.agent.protocol.runtime;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.protocol.item.ContentPart;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.Role;
 import ai.mindconnect.filestore.FileId;

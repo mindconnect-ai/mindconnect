@@ -1,13 +1,13 @@
 package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.adminui.ui.AdminLayoutFactory;
 import ai.mindconnect.adminui.ui.component.ToolCatalogComponent;
 import ai.mindconnect.adminui.ui.component.ToolCatalogTestComponent;
 import ai.mindconnect.adminui.ui.component.ToolSettingsComponent;
 import ai.mindconnect.adminui.ui.page.ToolListPage;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -127,7 +127,7 @@ public class ToolCatalogUiController {
         // the registry. They are agent functions, so they join the "Agents"
         // rubric. (putIfAbsent so a registry entry would win, though today
         // there is no overlap.)
-        for (var def : SubAgentPlugin.delegationTools()) {
+        for (var def : SubAgentToolResolver.catalogued()) {
             byName.putIfAbsent(def.name(), entryFromDefinition(def));
         }
 

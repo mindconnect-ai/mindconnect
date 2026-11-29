@@ -1,0 +1,126 @@
+package ai.mindconnect.agent.session.builder;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.EventType;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.in.Subscription;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * A {@link SessionRuntime} on a started plugin registry: the session and turn services are
+ * what the registry's plugins provide, and closing stops the workers and closes the registry.
+ * The waiting of {@link #start} and {@link #resume} lives here and not in the port, because it
+ * follows the session's stream of this runtime and the stops its turn service tells.
+ */
+public final class PluginSessionRuntime implements SessionRuntime {
+
+    private final PluginRegistry registry;
+    private final Runnable stopWorkers;
+
+    /**
+     * @param registry    the started registry the runtime's plugins were installed in
+     * @param stopWorkers stops the workers that run the turns, where they are this runtime's own,
+     *                    and closes what the builder made for the runtime
+     */
+    public PluginSessionRuntime(PluginRegistry registry, Runnable stopWorkers) {
+        this.registry = registry;
+        this.stopWorkers = stopWorkers;
+    }
+
+    @Override
+    public SessionService sessionService() {
+        return registry.get(SessionService.class);
+    }
+
+    @Override
+    public TurnService turnService() {
+        return registry.get(TurnService.class);
+    }
+
+    @Override
+    public Turn start(Session session, String message, TurnEventListener listener) {
+        return untilItStops(session.id(), listener, true,
+                () -> turnService().submit(TurnRequest.text(session.id(), message)));
+    }
+
+    @Override
+    public Turn resume(Turn turn, TurnEventListener listener, List<InterruptionAnswer> answer) {
+        return untilItStops(turn.sessionId(), listener, !answer.isEmpty(), () -> {
+            turnService().resume(turn.id(), answer);
+            return turn.id();
+        });
+    }
+
+    /**
+     * Follows the session's stream while {@code starting} sets the turn going, and returns the
+     * turn once it stands still: over, or waiting for an answer. The turn service tells a stop only
+     * after it has recorded it, so a stop on the stream is what wakes the wait, and the turn
+     * asked then is the stopped one. The sessions below count only where a sub-agent asks, which
+     * leaves this turn waiting too; that one ends is no stop of this turn, and asked late it may
+     * find this turn already ended with its own events still on their way. Decided on the stream's own thread, so every event before the stop
+     * has been handed on when the wait returns. A turn that nothing sets going — a resume with no
+     * answer — may stand still already, and no stop will come: it is looked at once.
+     */
+    private Turn untilItStops(SessionId sessionId, TurnEventListener listener, boolean setsGoing,
+                              Supplier<TurnId> starting) {
+        CompletableFuture<Turn> stopped = new CompletableFuture<>();
+        AtomicReference<TurnId> started = new AtomicReference<>();
+        Object beingStarted = new Object();
+        try (Subscription following = sessionService().stream(sessionId, true, event -> {
+            boolean own = event.sessionId().equals(sessionId) && !event.ofSubAgent();
+            if (own && event.typed() instanceof TurnStreamEvent reported) {
+                listener.onEvent(reported);
+            }
+            boolean stops = event.is(EventType.DONE) || event.is(EventType.ERROR) || event.is(EventType.WAITING);
+            if (stops) {
+                // Waits while the turn is set going: a stop heard before its id is known is not lost.
+                synchronized (beingStarted) {
+                    // A turn below that ends is no stop of this one; one that asks leaves it waiting too.
+                    if (event.is(EventType.WAITING) || started.get().equals(event.turnId())) {
+                        standingStill(started.get()).ifPresent(stopped::complete);
+                    }
+                }
+            }
+        })) {
+            synchronized (beingStarted) {
+                started.set(starting.get());
+                if (!setsGoing) {
+                    standingStill(started.get()).ifPresent(stopped::complete);
+                }
+            }
+            return stopped.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for the turn", e);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("The wait for the turn failed", e.getCause());
+        }
+    }
+
+    /** The turn when it is over or waits for an answer; empty while it still goes on. */
+    private Optional<Turn> standingStill(TurnId turnId) {
+        return Optional.ofNullable(turnId).flatMap(turnService()::find).filter(turn -> turn.status().isFinal() || turn.waitsForAnswer());
+    }
+
+    @Override
+    public void close() {
+        stopWorkers.run();
+        registry.close();
+    }
+}

@@ -1,0 +1,127 @@
+package ai.mindconnect.agent.session.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.plugin.title.SessionTitlePlugin;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+/** Waiting for a turn: start and resume come back once the turn stands still, however it stopped. */
+@Timeout(20)
+class PluginSessionRuntimeTest {
+
+    private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
+            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final TurnEventListener NOBODY = event -> { };
+
+    /** The model's next steps: an answer, or a failure to throw; each after a pause, so the wait begins first. */
+    private final Deque<Object> script = new ArrayDeque<>();
+    private final ModelGateway model = new ModelGateway() {
+        @Override
+        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request,
+                                          TurnEventListener events) {
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            Object next = script.pop();
+            if (next instanceof RuntimeException failure) {
+                throw failure;
+            }
+            return LlmAnswer.of(List.of((TurnMessage) next), new Usage(10, 1));
+        }
+
+        @Override
+        public void cancel(String requestId) {
+        }
+    };
+
+    private SessionRuntime runtime() {
+        return new SessionRuntimeBuilder().modelGateway(model)
+                .tool(Tool.of(new ToolDefinition("bash", "Runs bash.",
+                        Map.of("type", "object")), call -> "ran bash"))
+                .permissionRule(PermissionRule.ask("bash"))
+                .without(SessionTitlePlugin.class).build();
+    }
+
+    @Test
+    void a_turn_that_ends_after_the_wait_began_comes_back_completed() {
+        script.add(TurnMessage.assistant("Hello."));
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+
+            Turn turn = runtime.start(session, "Hi", NOBODY);
+
+            assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(turn.outcome().text()).isEqualTo("Hello.");
+        }
+    }
+
+    @Test
+    void a_turn_that_ended_before_the_wait_began_comes_back_at_once() {
+        script.add(TurnMessage.assistant("Hello."));
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Turn ended = runtime.start(session, "Hi", NOBODY);
+
+            // Nothing answered, nothing set going: the turn has long stood still when the wait begins.
+            Turn again = runtime.resume(ended, NOBODY, List.of());
+
+            assertThat(again.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(again.id()).isEqualTo(ended.id());
+        }
+    }
+
+    @Test
+    void a_turn_that_parks_on_a_question_comes_back_waiting_for_the_answer() {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+
+            Turn turn = runtime.start(session, "Run it", NOBODY);
+
+            assertThat(turn.waitsForAnswer()).isTrue();
+            assertThat(turn.interruptions()).hasSize(1);
+        }
+    }
+
+    @Test
+    void a_turn_that_fails_comes_back_failed() {
+        script.add(new IllegalStateException("the model is down"));
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+
+            Turn turn = runtime.start(session, "Hi", NOBODY);
+
+            assertThat(turn.status()).isEqualTo(TurnStatus.FAILED);
+        }
+    }
+}

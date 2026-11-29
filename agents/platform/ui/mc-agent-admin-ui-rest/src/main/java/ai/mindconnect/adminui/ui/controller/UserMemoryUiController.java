@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The profile's "Memory" tab: what agents remember about the signed-in user
@@ -47,9 +48,9 @@ public class UserMemoryUiController {
     private final AgentManagement agents;
 
     @Autowired
-    public UserMemoryUiController(ObjectProvider<ai.mindconnect.agent.sdk.AgentRuntime> runtime) {
-        this(runtime.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null),
-                runtime.stream().findFirst().flatMap(found -> found.find(AgentManagement.class)).orElse(null));
+    public UserMemoryUiController(ObjectProvider<PluginRegistry> registry) {
+        this(registry.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null),
+                registry.stream().findFirst().flatMap(found -> found.find(AgentManagement.class)).orElse(null));
     }
 
     UserMemoryUiController(UserMemoryService memory, AgentManagement agents) {

@@ -2,8 +2,8 @@ package ai.mindconnect.llm.gateway.service;
 
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
-import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
+import ai.mindconnect.llm.management.api.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 
 import java.util.Objects;
@@ -19,7 +19,7 @@ public class LlmConfigService {
 
     /**
      * What an LM Studio config stores as its key. LM Studio takes no key, and
-     * the OpenAI-compatible gateway still sends a bearer header — so it sends
+     * the OpenAI-compatible chat model still sends a bearer header — so it sends
      * this, as the bundled configs always have.
      */
     public static final String LM_STUDIO_KEY = "lm-studio";
@@ -81,11 +81,11 @@ public class LlmConfigService {
      *
      * @param existing the config as stored; {@code null} for a new one
      */
-    public static String storedKey(LlmConfig existing, LlmProvider provider, String given) {
-        if (provider != StandardLlmProvider.LM_STUDIO || (given != null && !given.isBlank())) {
+    public static String storedKey(LlmConfig existing, LlmModelProvider provider, String given) {
+        if (provider != StandardLlmModelProvider.LM_STUDIO || (given != null && !given.isBlank())) {
             return given;
         }
-        String kept = existing != null && existing.provider() == StandardLlmProvider.LM_STUDIO ? existing.apiKey() : null;
+        String kept = existing != null && existing.provider() == StandardLlmModelProvider.LM_STUDIO ? existing.apiKey() : null;
         return kept == null || kept.isBlank() ? LM_STUDIO_KEY : kept;
     }
 }

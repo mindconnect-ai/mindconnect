@@ -34,11 +34,11 @@ class TurnHistoryTest {
     }
 
     private static List<String> runnable(List<TurnMessage> turn) {
-        return TurnHistory.runnableToolCall(turn).stream().map(ToolCall::callId).toList();
+        return TurnHistory.runnableToolCalls(turn).stream().map(ToolCall::callId).toList();
     }
 
     private static List<String> running(List<TurnMessage> turn) {
-        return TurnHistory.runningToolCall(turn).stream().map(ToolCall::callId).toList();
+        return TurnHistory.runningToolCalls(turn).stream().map(ToolCall::callId).toList();
     }
 
     // ── the states ──────────────────────────────────────────────────────────
@@ -57,7 +57,7 @@ class TurnHistoryTest {
         List<TurnMessage> turn = List.of(user("hi"), toolCall("c1", "search"));
 
         assertThat(runnable(turn)).containsExactly("c1");
-        ToolCall call = TurnHistory.runnableToolCall(turn).get(0);
+        ToolCall call = TurnHistory.runnableToolCalls(turn).get(0);
         assertThat(call.toolName()).isEqualTo("search");
         assertThat(call.arguments()).containsEntry("q", "x");
     }
@@ -102,7 +102,7 @@ class TurnHistoryTest {
         List<TurnMessage> turn = List.of(user("hi"),
                 TurnMessage.toolCalls(List.of(new ToolCall("c1", "search", arguments))));
 
-        assertThat(TurnHistory.runnableToolCall(turn).get(0).arguments()).containsEntry("limit", null);
+        assertThat(TurnHistory.runnableToolCalls(turn).get(0).arguments()).containsEntry("limit", null);
     }
 
     @Test
@@ -113,7 +113,7 @@ class TurnHistoryTest {
                 new ToolCall("c3", "read", Map.of())));
         List<TurnMessage> turn = List.of(user("hi"), threeCalls, TurnMessage.dispatched("c1"), toolResult("c2"));
 
-        List<TurnMessage> closing = TurnHistory.failedResultForOpenToolCall(turn, "Error: cancelled");
+        List<TurnMessage> closing = TurnHistory.failedResultsForOpenToolCalls(turn, "Error: cancelled");
 
         assertThat(closing).extracting(m -> m.metadata().get("callId")).containsExactly("c1", "c3");
         assertThat(TurnHistory.allToolCallDone(new java.util.ArrayList<TurnMessage>(turn) {{ addAll(closing); }}))

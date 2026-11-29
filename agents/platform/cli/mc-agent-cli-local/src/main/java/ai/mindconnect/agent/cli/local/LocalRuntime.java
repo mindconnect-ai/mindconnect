@@ -18,19 +18,18 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.runtime.api.domain.SessionSpec;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
-import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
-import ai.mindconnect.agent.runtime.store.FileSessionMessageRepository;
-import ai.mindconnect.agent.runtime.store.FileSessionRepository;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.adapter.file.FileSessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.file.FileSessionRepository;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.sdk.AgentRuntime;
-import ai.mindconnect.agent.sdk.AgentRuntimeBuilder;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 
 /**
  * The runtime as the local harness wants it: the SDK's runtime with files
@@ -63,17 +62,19 @@ public final class LocalRuntime {
     }
 
     /** A builder that lacks only the model. */
-    public AgentRuntimeBuilder builder() {
+    public SessionRuntimeBuilder builder() {
         ObjectMapper json = this.json.create().registerModule(new JavaTimeModule());
         HarnessDirectories directories = new HarnessDirectories(home);
         ScopeSupplier scope = ScopeSupplier.fixed(new Namespace(NAMESPACE));
         Path data = home.resolve(".mc").resolve("data");
         SessionStore sessions = new DefaultSessionStore(new FileSessionRepository(data, json, scope),
                 new FileSessionMessageRepository(data, json, scope, Clock.systemUTC()));
-        return AgentRuntime.builder()
-                .scope(scope)
-                .sessionStore(provides("session-store-file", registry ->
-                        registry.provide(SessionStore.class, () -> sessions)))
+        return new SessionRuntimeBuilder()
+                // One namespace of its own, and the sessions on files in the user's home.
+                .plugin(provides("local", registry -> {
+                    registry.provide(ScopeSupplier.class, () -> scope);
+                    registry.provide(SessionStore.class, () -> sessions);
+                }))
                 .approvalMemory(new FileApprovalMemory(() -> sessions, directories, json))
                 // Writing is the one thing here that cannot be taken back by reading again.
                 .permissionRule(PermissionRule.ask("write_file"))

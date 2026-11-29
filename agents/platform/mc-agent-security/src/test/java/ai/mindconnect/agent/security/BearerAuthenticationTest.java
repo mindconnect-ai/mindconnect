@@ -1,13 +1,15 @@
 package ai.mindconnect.agent.security;
 
+import ai.mindconnect.user.service.DefaultApiTokenService;
+import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.adapter.memory.InMemoryApiTokenRepository;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.out.UserRepository;
-import ai.mindconnect.user.service.ApiTokenService;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.ApiTokenService;
+import ai.mindconnect.user.port.in.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -32,8 +34,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class BearerAuthenticationTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
-    private final ApiTokenService tokens = new ApiTokenService(new InMemoryApiTokenRepository());
-    private final UserRecorder recorder = new UserRecorder(new UserService(users));
+    private final ApiTokenService tokens = new DefaultApiTokenService(new InMemoryApiTokenRepository());
+    private final UserRecorder recorder = new UserRecorder(new DefaultUserService(users));
     private final ApiTokenAuthenticationProvider provider = new ApiTokenAuthenticationProvider(tokens, recorder);
 
     @Test
@@ -98,13 +100,13 @@ class BearerAuthenticationTest {
     void theRecorderCallsTheServiceOncePerResolutionAndSurvivesAFailingStore() {
         var counting = new CountingUsers(new InMemoryUserRepository(), false);
         var clock = Clock.fixed(Instant.parse("2026-09-11T12:00:00Z"), ZoneOffset.UTC);
-        var throttled = new UserRecorder(new UserService(counting, clock), clock);
+        var throttled = new UserRecorder(new DefaultUserService(counting, clock), clock);
 
         throttled.record(UserId.of("alice"), null, null, "Alice", null);
         throttled.record(UserId.of("alice"), null, null, "Alice Smith", null);
         assertThat(counting.saves).isEqualTo(1);
 
-        var broken = new UserRecorder(new UserService(new CountingUsers(new InMemoryUserRepository(), true)));
+        var broken = new UserRecorder(new DefaultUserService(new CountingUsers(new InMemoryUserRepository(), true)));
         broken.record(UserId.of("alice"), null, null, null, null);
     }
 

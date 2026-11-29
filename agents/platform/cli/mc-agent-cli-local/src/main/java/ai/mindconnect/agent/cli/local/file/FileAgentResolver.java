@@ -5,8 +5,8 @@ import java.util.List;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
 
 /**
  * Agents as files: {@code .mc/agents/<name>.md} in the working directory,
@@ -43,7 +43,7 @@ public final class FileAgentResolver implements SessionAgentResolver {
 
     /** The agents of the {@code .mc} folders, the first folder that has an agent winning its name. */
     public static AgentResolver in(List<Path> configDirectories) {
-        return AgentResolver.firstOf(configDirectories.stream()
+        return AgentResolver.combinedResolver(configDirectories.stream()
                 .<AgentResolver>map(config -> new DirectoryAgentResolver(config.resolve("agents")))
                 .toList());
     }

@@ -4,14 +4,13 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.runtime.taskengine.service.RuntimeTask;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.taskqueue.service.SessionTask;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelRegistry;
 import ai.mindconnect.channel.Subscription;
-import ai.mindconnect.namespace.service.NamespaceService;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.taskqueue.TaskListener;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
@@ -34,6 +33,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The task manager behind the header's task badge: what the task queue is
@@ -117,7 +117,7 @@ public class TaskMonitor implements TaskListener {
     public enum CancelResult { CANCELLED, NOT_OWNER, ALREADY_FINISHED, UNKNOWN }
 
     private final LocalTaskQueue queue;
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
 
     private final Channel<Snapshot> channel = new ChannelRegistry().channel(CHANNEL_ID);
     private final AtomicBoolean pending = new AtomicBoolean();
@@ -138,24 +138,24 @@ public class TaskMonitor implements TaskListener {
     private final NamespaceService namespaces;
 
     /** A host without namespaces — lookups run wherever the repositories are bound. */
-    public TaskMonitor(LocalTaskQueue queue, AgentRuntime runtime) {
-        this(queue, runtime, (ScopeSupplier) null, (NamespaceService) null);
+    public TaskMonitor(LocalTaskQueue queue, PluginRegistry registry) {
+        this(queue, registry, (ScopeSupplier) null, (NamespaceService) null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public TaskMonitor(LocalTaskQueue queue,
-                       AgentRuntime runtime,
+                       PluginRegistry registry,
                        org.springframework.beans.factory.ObjectProvider<ScopeSupplier> scope,
                        org.springframework.beans.factory.ObjectProvider<NamespaceService> namespaces) {
-        this(queue, runtime, scope.getIfAvailable(), namespaces.getIfAvailable());
+        this(queue, registry, scope.getIfAvailable(), namespaces.getIfAvailable());
     }
 
     TaskMonitor(LocalTaskQueue queue,
-                AgentRuntime runtime,
+                PluginRegistry registry,
                 ScopeSupplier scope,
                 NamespaceService namespaces) {
         this.queue = queue;
-        this.runtime = runtime;
+        this.registry = registry;
         this.scope = scope;
         this.namespaces = namespaces;
         queue.addListener(this);
@@ -227,7 +227,7 @@ public class TaskMonitor implements TaskListener {
 
     /** The namespace the task was submitted in; empty for a task that carries none. */
     private static Optional<ai.mindconnect.agent.scope.Namespace> namespaceOf(TaskRecord task) {
-        return RuntimeTask.of(task).map(RuntimeTask::namespace).map(ai.mindconnect.agent.scope.Namespace::new);
+        return SessionTask.of(task).map(SessionTask::namespace).map(ai.mindconnect.agent.scope.Namespace::new);
     }
 
     /** The board right now — for the dialog; the stream sends the same. */
@@ -257,7 +257,7 @@ public class TaskMonitor implements TaskListener {
     private TaskView view(TaskRecord task,
                           Map<SessionId, Optional<ManagedSession>> sessionCache,
                           Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing) {
-        Optional<RuntimeTask> known = RuntimeTask.of(task);
+        Optional<SessionTask> known = SessionTask.of(task);
         SessionId sessionId = sessionIdOf(known);
         // The session lives in the task's namespace: look it up there, whatever namespace the
         // monitor's own thread is in. The cache stays correct because a session id is a UUID —
@@ -272,7 +272,7 @@ public class TaskMonitor implements TaskListener {
         if (known.isEmpty()) {
             label = task.type();
             detail = null;
-        } else if (known.get().kind() == RuntimeTask.Kind.TURN) {
+        } else if (known.get().kind() == SessionTask.Kind.TURN) {
             String agentName = known.get().agentName();
             label = agentName == null ? "Agent turn" : agentName;
             detail = describeTurn(task, session.orElse(null));
@@ -304,7 +304,7 @@ public class TaskMonitor implements TaskListener {
     private <T> Optional<T> inScopeOf(TaskRecord task, Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing,
                                       java.util.function.Supplier<Optional<T>> body) {
         if (scope instanceof ThreadBoundScopeSupplier bound) {
-            Optional<RuntimeTask> stamped = RuntimeTask.of(task).filter(known -> known.namespace() != null);
+            Optional<SessionTask> stamped = SessionTask.of(task).filter(known -> known.namespace() != null);
             if (stamped.isEmpty()) return body.get();
             ai.mindconnect.agent.scope.Namespace namespace = new ai.mindconnect.agent.scope.Namespace(stamped.get().namespace());
             if (!existing.computeIfAbsent(namespace, this::exists)) return Optional.empty();
@@ -326,7 +326,7 @@ public class TaskMonitor implements TaskListener {
 
     private Optional<ManagedSession> findSession(SessionId id) {
         try {
-            return runtime.service(SessionManagement.class)
+            return registry.get(SessionManagement.class)
                     .find(id);
         } catch (RuntimeException e) {
             return Optional.empty();
@@ -335,16 +335,16 @@ public class TaskMonitor implements TaskListener {
 
     private Optional<String> agentNameOf(ManagedSession session) {
         try {
-            return runtime.service(SessionManagement.class).agentOf(session.id()).map(agent -> agent.name());
+            return registry.get(SessionManagement.class).agentOf(session.id()).map(agent -> agent.name());
         } catch (RuntimeException e) {
             return Optional.empty();
         }
     }
 
     /** The session a task runs for; a task that names none, or a value that is no id, has no session. */
-    private static SessionId sessionIdOf(Optional<RuntimeTask> task) {
+    private static SessionId sessionIdOf(Optional<SessionTask> task) {
         try {
-            return task.map(RuntimeTask::sessionId).map(SessionId::of).orElse(null);
+            return task.map(SessionTask::sessionId).map(SessionId::of).orElse(null);
         } catch (IllegalArgumentException e) {
             return null;
         }

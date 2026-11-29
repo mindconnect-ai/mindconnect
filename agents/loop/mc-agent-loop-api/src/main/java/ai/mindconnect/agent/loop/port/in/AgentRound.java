@@ -48,7 +48,7 @@ public interface AgentRound {
     void cancel(String requestId);
 
     /** The calls of the turn that wait for someone outside; none when every open call waits for a tool. */
-    default List<Interruption> waitingInterruption(String requestId) {
+    default List<Interruption> waitingInterruptions(String requestId) {
         return List.of();
     }
 

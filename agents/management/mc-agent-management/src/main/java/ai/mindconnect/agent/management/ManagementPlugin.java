@@ -1,17 +1,17 @@
 package ai.mindconnect.agent.management;
 
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.port.out.SessionCleanup;
+import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.management.api.port.out.AgentRepository;
-import ai.mindconnect.agent.runtime.api.port.in.SessionEventListener;
-import ai.mindconnect.agent.runtime.api.port.in.TurnService;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
-import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
-import ai.mindconnect.agent.runtime.store.SessionMessageRepository;
-import ai.mindconnect.agent.runtime.store.SessionRepository;
+import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

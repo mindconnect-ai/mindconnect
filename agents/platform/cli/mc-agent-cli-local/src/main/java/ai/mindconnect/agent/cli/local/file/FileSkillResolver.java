@@ -4,8 +4,8 @@ import java.util.List;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
 
 /**
  * Skills as folders: {@code .mc/skills/<name>/SKILL.md} in the working
@@ -33,6 +33,6 @@ public final class FileSkillResolver implements SessionSkillResolver {
         List<SkillResolver> byPlace = directories.configDirectories(session).stream()
                 .<SkillResolver>map(config -> new DirectorySkillResolver(config.resolve("skills")))
                 .toList();
-        return SkillResolver.firstOf(byPlace);
+        return SkillResolver.combinedResolver(byPlace);
     }
 }

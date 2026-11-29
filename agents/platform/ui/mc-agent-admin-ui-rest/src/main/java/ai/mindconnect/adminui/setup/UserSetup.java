@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.setup;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.user.domain.Notification;
-import ai.mindconnect.user.service.NotificationService;
+import ai.mindconnect.user.port.in.NotificationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;

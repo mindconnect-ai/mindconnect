@@ -1,13 +1,14 @@
 package ai.mindconnect.adminui.namespaces;
 
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.extension.service.ExtensionService;
+import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
@@ -90,7 +91,7 @@ class NamespaceAccessConfigTest {
         HandlerInterceptor guard = installed();          // built before the beans exist, as in the real app
 
         Namespace acme = new Namespace("acme");
-        NamespaceService namespaces = new NamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
+        NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
                 Clock.fixed(Instant.parse("2026-09-23T12:00:00Z"), ZoneOffset.UTC), List.of(),
                 id -> Optional.of(Email.of(id.value() + "@acme.example")), "acme.example", List.of());
         beans.addBean("namespaceService", namespaces);

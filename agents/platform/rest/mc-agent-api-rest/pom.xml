@@ -24,13 +24,13 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-starter-runtime-engine</artifactId>
+            <artifactId>mc-agent-starter-session</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- What is attached to a session is kept through the management API. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-sdk</artifactId>
+            <artifactId>mc-agent-session-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -58,13 +58,6 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-persistence</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <!-- Word/PDF text extraction for direct ingestion; optional — hosts
-             without it fall back to UTF-8 (reflective guard). -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools-document</artifactId>
-            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

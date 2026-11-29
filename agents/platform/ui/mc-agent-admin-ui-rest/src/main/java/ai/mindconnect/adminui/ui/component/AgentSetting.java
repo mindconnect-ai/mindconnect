@@ -2,8 +2,7 @@ package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.capabilities.skill.SkillPlugin;
-import ai.mindconnect.agent.runtime.adapter.tool.AgentToolBinding;
+import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 
 import java.util.HashMap;
@@ -67,7 +66,7 @@ public final class AgentSetting {
 
     /** {@link #ALL} without an entry, {@link #NONE} for an empty one, else {@link #SPECIFIC}. */
     public static String skillsMode(AgentDefinition definition) {
-        return SkillPlugin.skillsOf(definition).map(picked -> picked.isEmpty() ? NONE : SPECIFIC).orElse(ALL);
+        return definition.skills().map(picked -> picked.isEmpty() ? NONE : SPECIFIC).orElse(ALL);
     }
 
     /** The agent's tools as the tool pages edit them. */

@@ -4,9 +4,9 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.filestore.FileId;
 import ai.mindconnect.filestore.FileStore;
 import ai.mindconnect.filestore.StoredFile;
-import ai.mindconnect.llm.runtime.api.domain.TranscriptionRequest;
-import ai.mindconnect.llm.runtime.api.domain.TranscriptionResult;
-import ai.mindconnect.llm.runtime.api.port.in.LlmTranscription;
+import ai.mindconnect.llm.gateway.api.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.gateway.api.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
@@ -48,7 +48,7 @@ class TranscriptionJobServiceTest {
     private TranscriptionChannels channels;
     private TranscriptionJobService service;
     private final AtomicReference<String> usedConfig = new AtomicReference<>();
-    private volatile LlmTranscription gateway;
+    private volatile LlmTranscriptionGateway gateway;
 
     @BeforeEach
     void setUp() {
@@ -57,7 +57,7 @@ class TranscriptionJobServiceTest {
         channels = new TranscriptionChannels();
         gateway = (configName, request) -> {
             usedConfig.set(configName);
-            return new TranscriptionResult("what was said", "english", 1.5, 3, 4);
+            return new LlmTranscriptionResult("what was said", "english", 1.5, 3, 4);
         };
         service = new TranscriptionJobService(queue, files, provider(() -> gateway),
                 channels, new ObjectMapper());
@@ -93,7 +93,7 @@ class TranscriptionJobServiceTest {
 
         assertThat(done.status()).isEqualTo(TaskStatus.COMPLETED);
         assertThat(service.resultOf(done)).get()
-                .extracting(TranscriptionResult::text, TranscriptionResult::language)
+                .extracting(LlmTranscriptionResult::text, LlmTranscriptionResult::language)
                 .containsExactly("what was said", "english");
         assertThat(usedConfig.get()).as("the default config name serves when none is asked for")
                 .isEqualTo(TranscriptionJobService.DEFAULT_CONFIG_NAME);
@@ -171,7 +171,7 @@ class TranscriptionJobServiceTest {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            return new TranscriptionResult("eventually", null, null, 0, 0);
+            return new LlmTranscriptionResult("eventually", null, null, 0, 0);
         };
         String taskId = service.submit(AUDIO, "speech.webm", "audio/webm",
                 null, null, null, null).taskId();

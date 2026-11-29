@@ -1,6 +1,7 @@
 package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -49,8 +50,8 @@ class AgentApiControllerOwnershipTest {
     private final ai.mindconnect.agentrest.service.TurnFrameStream frameStream =
             org.mockito.Mockito.mock(ai.mindconnect.agentrest.service.TurnFrameStream.class);
     private final ai.mindconnect.agent.management.api.port.in.SessionManagement management = sessions.management();
-    private final ai.mindconnect.agent.runtime.capabilities.memory.MemoryCompaction compaction =
-            org.mockito.Mockito.mock(ai.mindconnect.agent.runtime.capabilities.memory.MemoryCompaction.class);
+    private final MemoryCompaction compaction =
+            org.mockito.Mockito.mock(MemoryCompaction.class);
     private MockMvc mvc;
 
     @BeforeEach

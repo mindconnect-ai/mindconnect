@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.loop.adapter.llm;
 
-import java.util.Optional;
+import java.util.List;
 import java.util.OptionalInt;
 
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
@@ -13,29 +13,28 @@ import ai.mindconnect.llm.gateway.LlmRuntime;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 
 /**
- * One model as the loop's model, with the LLM runtime behind it, which closing ends:
- * {@code try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini"))) { … }}.
- * Every agent runs on that config — its name is said once, in the config — and the gateway
- * providers are the ones on the classpath. Any provider's config fits.
+ * Configs as the loop's model, with the LLM runtime behind it, which closing ends. An agent
+ * runs on the config its model settings name, one that names none on the default config —
+ * the name is said once, in the config — and any provider's config fits.
+ * {@code AgentLoopBuilder.model(LlmConfig...)} of {@code mc-agent-loop-builder} makes one.
  *
- * <p>A program with several models, a store of configs or traces of its calls builds an
- * {@link LlmRuntime} itself and hands its chat to {@link LlmChatModelGateway}.
+ * <p>A program with several models, a store of configs or traces of its calls hands the chat gateway of
+ * its {@link LlmRuntime} to {@link LlmChatModelGateway} instead.
  */
 public final class LlmModel implements ModelGateway, AutoCloseable {
 
     private final LlmRuntime runtime;
     private final LlmChatModelGateway gateway;
 
-    private LlmModel(LlmRuntime runtime, LlmChatModelGateway gateway) {
+    /**
+     * @param runtime       the runtime that knows every one of {@code config}; the model owns it and closes it
+     * @param defaultConfig the name of the config an agent runs on when its model settings name none
+     */
+    public LlmModel(LlmRuntime runtime, List<LlmConfig> config, String defaultConfig) {
         this.runtime = runtime;
-        this.gateway = gateway;
-    }
-
-    /** The model {@code config} describes. */
-    public static LlmModel of(LlmConfig config) {
-        LlmRuntime runtime = LlmRuntime.of(config);
-        return new LlmModel(runtime, new LlmChatModelGateway(runtime.chat(), config.name(), LlmCallTraceListener.NONE,
-                name -> config.name().equals(name) ? Optional.of(config) : Optional.empty(), MediaReader.none()));
+        List<LlmConfig> known = List.copyOf(config);
+        this.gateway = new LlmChatModelGateway(runtime.chatGateway(), defaultConfig, LlmCallTraceListener.NONE,
+                name -> known.stream().filter(one -> one.name().equals(name)).findFirst(), MediaReader.none());
     }
 
     @Override
@@ -53,7 +52,7 @@ public final class LlmModel implements ModelGateway, AutoCloseable {
         gateway.cancel(requestId);
     }
 
-    /** Ends the runtime and with it the providers' HTTP clients. */
+    /** Ends the runtime and with it the model bundles' HTTP clients. */
     @Override
     public void close() {
         runtime.close();

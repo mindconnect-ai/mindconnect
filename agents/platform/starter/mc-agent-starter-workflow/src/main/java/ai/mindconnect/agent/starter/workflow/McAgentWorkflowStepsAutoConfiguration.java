@@ -8,7 +8,6 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -23,6 +22,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Publishes the {@link AgentInvoker} that lets agent-call workflow steps run a
@@ -41,12 +41,12 @@ public class McAgentWorkflowStepsAutoConfiguration {
      *                ({@code mindconnect.workflow.agent-call-timeout}, ISO-8601, default ten minutes)
      */
     @Bean
-    @ConditionalOnBean(AgentRuntime.class)
-    AgentInvoker workflowAgentInvoker(AgentRuntime runtime, ObjectProvider<ScopeSupplier> scope,
+    @ConditionalOnBean(PluginRegistry.class)
+    AgentInvoker workflowAgentInvoker(PluginRegistry pluginRegistry, ObjectProvider<ScopeSupplier> scope,
                                       @org.springframework.beans.factory.annotation.Value(
                                               "${mindconnect.workflow.agent-call-timeout:PT10M}")
                                       java.time.Duration timeout) {
-        AgentInvoker invoker = new RuntimeAgentInvoker(runtime, new WorkflowCaller(scope.getIfAvailable()), timeout);
+        AgentInvoker invoker = new RuntimeAgentInvoker(pluginRegistry, new WorkflowCaller(scope.getIfAvailable()), timeout);
         AgentInvokers.set(invoker);
         log.info("Agent-call workflow step wired to the in-process agent runtime");
         return invoker;

@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.namespaces;
 
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.adminui.branding.BrandingNamespace;
 import ai.mindconnect.adminui.branding.BrandingProperties;
 import ai.mindconnect.adminui.branding.BrandingVariant;
@@ -9,10 +11,10 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 import ai.mindconnect.user.domain.User;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.UserService;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -37,10 +39,10 @@ class NamespaceOnboardingTest {
     private static final String HOST = "erni.mindconnect.ai";
 
     private final InMemoryNamespaceRepository store = new InMemoryNamespaceRepository();
-    private final UserService users = new UserService(new InMemoryUserRepository(), Clock.fixed(NOW, ZoneOffset.UTC));
+    private final UserService users = new DefaultUserService(new InMemoryUserRepository(), Clock.fixed(NOW, ZoneOffset.UTC));
 
     /** An installation that named the admins of its default namespace: nobody is in it by default. */
-    private final NamespaceService namespaces = new NamespaceService(store, Namespace.DEFAULT,
+    private final NamespaceService namespaces = new DefaultNamespaceService(store, Namespace.DEFAULT,
             Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
             id -> users.find(id).map(User::email).flatMap(Email::parse),
             "erni.example", List.of(Email.of("chief@erni.example")));
@@ -176,7 +178,7 @@ class NamespaceOnboardingTest {
     @Test
     void anOpenDefaultNamespaceIsNotAMembership_soASingleUserInstallationStaysOneNamespace() {
         InMemoryNamespaceRepository open = new InMemoryNamespaceRepository();
-        NamespaceService service = new NamespaceService(open, Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC));
+        NamespaceService service = new DefaultNamespaceService(open, Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC));
         NamespaceOnboarding local = new NamespaceOnboarding(service, users, new BrandingProperties());
         UserId dev = signIn("mc_user", null);
 

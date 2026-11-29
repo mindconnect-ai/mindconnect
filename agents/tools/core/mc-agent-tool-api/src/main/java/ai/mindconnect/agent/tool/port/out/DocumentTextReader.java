@@ -7,7 +7,7 @@ import java.util.Optional;
 /**
  * Turns content fetched from somewhere — an HTML page, a PDF, a Word file — into Markdown, for a
  * tool that fetched it, as {@code web_read} does with every page it reads. A reader says which
- * content types it {@linkplain #reads serves}; whoever holds several asks the first that serves
+ * content types it {@linkplain #canRead serves}; whoever holds several asks the first that serves
  * the type. Shortening the text to what a caller asked for is the caller's business, not the
  * reader's, so it applies to every type alike.
  *
@@ -22,7 +22,7 @@ public interface DocumentTextReader {
      * Whether this reader turns content of {@code contentType} into text — a media type as an HTTP
      * response names it, parameters such as {@code charset} included; empty when none was named.
      */
-    boolean reads(String contentType);
+    boolean canRead(String contentType);
 
     /**
      * The content {@code body}, which came from {@code url} as {@code contentType}, as Markdown;

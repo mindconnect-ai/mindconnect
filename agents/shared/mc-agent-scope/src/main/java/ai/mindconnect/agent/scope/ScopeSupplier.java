@@ -20,7 +20,7 @@ import java.util.function.Supplier;
  *       life — {@link #fixed(Scope)};</li>
  *   <li>a server chooses the scope per request or per queued task and binds
  *       it to the executing thread ({@code ThreadBoundScopeSupplier} in
- *       {@code mc-namespace-core}).</li>
+ *       {@code mc-namespace-api}).</li>
  * </ul>
  *
  * <p>Work that leaves its thread — a queued task, its completion — is

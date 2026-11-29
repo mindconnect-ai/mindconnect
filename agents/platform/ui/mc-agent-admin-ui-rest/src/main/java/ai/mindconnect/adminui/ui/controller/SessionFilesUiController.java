@@ -11,7 +11,6 @@ import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.directory.UserHome;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.chatui.ui.component.DirectoryPickerComponent;
 import ai.mindconnect.ui.model.UiPage;
@@ -40,6 +39,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The session's Files dialog: browse the session's directories and view,
@@ -75,15 +75,15 @@ public class SessionFilesUiController {
             Map.entry("js", "text/plain;charset=UTF-8"), Map.entry("ts", "text/plain;charset=UTF-8"),
             Map.entry("sh", "text/plain;charset=UTF-8"), Map.entry("sql", "text/plain;charset=UTF-8"));
 
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
     private final CurrentUsers currentUsers;
     private final UserHome userHome;
     /** Where the tools keep a session's files when not on this machine — a virtual environment server. */
     private final ObjectProvider<WorkspaceProvider> workspaces;
 
-    public SessionFilesUiController(AgentRuntime runtime, CurrentUsers currentUsers, UserHome userHome,
+    public SessionFilesUiController(PluginRegistry registry, CurrentUsers currentUsers, UserHome userHome,
                                     ObjectProvider<WorkspaceProvider> workspaces) {
-        this.runtime = runtime;
+        this.registry = registry;
         this.currentUsers = currentUsers;
         this.userHome = userHome;
         this.workspaces = workspaces;
@@ -229,7 +229,7 @@ public class SessionFilesUiController {
     private Optional<SessionFileBrowser> directoriesOfOwned(SessionId sessionId) {
         var caller = currentUsers.current().orElse(null);
         if (caller == null) return Optional.empty();
-        return runtime.service(SessionManagement.class)
+        return registry.get(SessionManagement.class)
                 .find(sessionId)
                 .filter(session -> session.userId() != null && caller.value().equals(session.userId().value()))
                 .map(session -> {

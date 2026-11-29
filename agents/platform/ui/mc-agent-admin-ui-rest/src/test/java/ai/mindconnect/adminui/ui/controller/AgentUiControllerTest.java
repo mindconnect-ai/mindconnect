@@ -11,14 +11,13 @@ import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.store.InMemorySessionRepository;
-import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
-import ai.mindconnect.agent.runtime.store.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.service.InMemorySessionRepository;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.service.InMemorySessionMessageRepository;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -74,10 +73,9 @@ class AgentUiControllerTest {
         registry.provide(SessionManagement.class, () -> sessions);
         registry.start();
         var beans = new StaticListableBeanFactory();
-        AgentRuntime runtime = new AgentRuntime(registry, () -> { });
-        controller = new AgentUiController(runtime, null, json,
+        controller = new AgentUiController(registry, null, json,
                 beans.getBeanProvider(ai.mindconnect.agent.skill.port.out.SkillRepository.class),
-                new AgentDetailView(runtime, beans.getBeanProvider(MemoryAdminUiController.class),
+                new AgentDetailView(registry, beans.getBeanProvider(MemoryAdminUiController.class),
                         new JsonMapperFactory(List.of())));
     }
 

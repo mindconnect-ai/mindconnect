@@ -57,14 +57,14 @@ class TikaDocumentTextReaderTest {
     void it_claims_documents_and_never_html_or_plain_text() {
         TikaDocumentTextReader reader = new TikaDocumentTextReader();
 
-        assertThat(reader.reads("application/pdf")).isTrue();
-        assertThat(reader.reads("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).isTrue();
-        assertThat(reader.reads("application/vnd.oasis.opendocument.text")).isTrue();
-        assertThat(reader.reads("application/msword; charset=binary")).isTrue();
-        assertThat(reader.reads("application/octet-stream")).as("told from the bytes").isTrue();
-        assertThat(reader.reads("text/html; charset=utf-8")).isFalse();
-        assertThat(reader.reads("text/plain")).isFalse();
-        assertThat(reader.reads("application/xhtml+xml")).isFalse();
+        assertThat(reader.canRead("application/pdf")).isTrue();
+        assertThat(reader.canRead("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).isTrue();
+        assertThat(reader.canRead("application/vnd.oasis.opendocument.text")).isTrue();
+        assertThat(reader.canRead("application/msword; charset=binary")).isTrue();
+        assertThat(reader.canRead("application/octet-stream")).as("told from the bytes").isTrue();
+        assertThat(reader.canRead("text/html; charset=utf-8")).isFalse();
+        assertThat(reader.canRead("text/plain")).isFalse();
+        assertThat(reader.canRead("application/xhtml+xml")).isFalse();
     }
 
     @Test

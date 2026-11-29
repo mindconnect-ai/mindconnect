@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui;
 
 import ai.mindconnect.extension.domain.ExtensionManifest;
-import ai.mindconnect.extension.service.ExtensionService;
+import ai.mindconnect.extension.port.in.ExtensionService;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

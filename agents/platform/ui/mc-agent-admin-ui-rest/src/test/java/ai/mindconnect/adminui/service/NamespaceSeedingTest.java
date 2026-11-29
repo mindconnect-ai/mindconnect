@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.service;
 
+import ai.mindconnect.extension.service.DefaultExtensionService;
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.adminui.namespaces.GuardedRepositories;
@@ -22,13 +24,13 @@ import ai.mindconnect.extension.domain.ExtensionRegistry;
 import ai.mindconnect.extension.domain.InstalledSeed;
 import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
 import ai.mindconnect.extension.port.out.InstalledSeedRepository;
-import ai.mindconnect.extension.service.ExtensionService;
+import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
-import ai.mindconnect.namespace.service.NamespaceService;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.workflow.persistence.memory.InMemoryWorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -109,7 +111,7 @@ class NamespaceSeedingTest {
         scope = ThreadBoundScopeSupplier.strict();
         // Guarded as the admin app guards them: "plain-user" is an admin of nothing but the open default.
         NamespaceWriteGuard guard = new NamespaceWriteGuard(
-                new NamespaceService(new InMemoryNamespaceRepository(), LOCAL), scope);
+                new DefaultNamespaceService(new InMemoryNamespaceRepository(), LOCAL), scope);
         LlmConfigRepository llm = new GuardedRepositories.LlmConfigs(perNamespace(LlmConfigRepository.class,
                 ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(LlmScopeSupplier.local()))), guard);
         AgentManagement agents = new GuardedRepositories.ManagedAgents(perNamespace(
@@ -124,7 +126,7 @@ class NamespaceSeedingTest {
                 ns -> ledgers.computeIfAbsent(ns, n -> new InMemoryInstalledSeedRepository()));
         ExtensionActivationRepository activations = perNamespace(ExtensionActivationRepository.class,
                 ns -> decisions.computeIfAbsent(ns, n -> new InMemoryExtensionActivationRepository()));
-        ExtensionService extensions = new ExtensionService(new ExtensionRegistry(List.of(crmExtension())), activations);
+        ExtensionService extensions = new DefaultExtensionService(new ExtensionRegistry(List.of(crmExtension())), activations);
 
         NamespaceSeeder seeder = new NamespaceSeeder(new BundledSeeds(mapper, "classpath*:seed-test/", new JsonMapperFactory(List.of(new LlmJsonModule()))),
                 llm, agents, skills, workflows, installed, extensions) {
@@ -301,7 +303,7 @@ class NamespaceSeedingTest {
 
     @Test
     void a_namespace_bound_while_it_did_not_exist_is_seeded_once_it_is_created() {
-        namespaces = new NamespaceService(new InMemoryNamespaceRepository(), LOCAL);
+        namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), LOCAL);
         restart();
         // A request that outlived a delete: the namespace is bound, and is not there.
         use(ERNI);
@@ -315,7 +317,7 @@ class NamespaceSeedingTest {
 
     @Test
     void a_namespace_that_does_not_exist_is_not_seeded() {
-        namespaces = new NamespaceService(new InMemoryNamespaceRepository(), LOCAL);
+        namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), LOCAL);
         restart();
 
         use(new Namespace("deleted-meanwhile"));

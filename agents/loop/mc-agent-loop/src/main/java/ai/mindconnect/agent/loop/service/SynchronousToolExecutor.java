@@ -78,7 +78,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public List<Interruption> waitingInterruption(String requestId) {
+    public List<Interruption> waitingInterruptions(String requestId) {
         return waiting.values().stream().filter(interruption -> interruption.turnId().equals(requestId)).toList();
     }
 

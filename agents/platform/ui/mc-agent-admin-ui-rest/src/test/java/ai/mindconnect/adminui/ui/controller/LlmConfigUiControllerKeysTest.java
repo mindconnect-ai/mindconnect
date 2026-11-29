@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.ui.component.LlmConfigFormComponent;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import org.junit.jupiter.api.Test;
 
@@ -17,31 +17,31 @@ class LlmConfigUiControllerKeysTest {
 
     @Test
     void aNewLmStudioConfigGetsThePlaceholderKey() {
-        assertThat(LlmConfigForm.apiKey(null, StandardLlmProvider.LM_STUDIO, null))
+        assertThat(LlmConfigForm.apiKey(null, StandardLlmModelProvider.LM_STUDIO, null))
                 .isEqualTo(LlmConfigService.LM_STUDIO_KEY);
-        assertThat(LlmConfigForm.apiKey(null, StandardLlmProvider.LM_STUDIO, "  "))
+        assertThat(LlmConfigForm.apiKey(null, StandardLlmModelProvider.LM_STUDIO, "  "))
                 .isEqualTo(LlmConfigService.LM_STUDIO_KEY);
-        assertThat(LlmConfigForm.apiKey(null, StandardLlmProvider.OPENAI, null)).isNull();
-        assertThat(LlmConfigForm.apiKey(null, StandardLlmProvider.OPENAI, "sk-x")).isEqualTo("sk-x");
+        assertThat(LlmConfigForm.apiKey(null, StandardLlmModelProvider.OPENAI, null)).isNull();
+        assertThat(LlmConfigForm.apiKey(null, StandardLlmModelProvider.OPENAI, "sk-x")).isEqualTo("sk-x");
     }
 
     @Test
     void anUpdatedLmStudioConfigKeepsItsOwnKeyButNotAnotherProviders() {
         LlmConfig lm = LlmConfig.lmStudio("lm", "openai/gpt-oss-120b", "http://localhost:1234")
                 .withApiKey("${LM_KEY}");
-        assertThat(LlmConfigForm.apiKey(lm, StandardLlmProvider.LM_STUDIO, null))
+        assertThat(LlmConfigForm.apiKey(lm, StandardLlmModelProvider.LM_STUDIO, null))
                 .as("a placeholder on an LM Studio config stays")
                 .isEqualTo("${LM_KEY}");
 
         LlmConfig claude = LlmConfig.claude("c", "claude-sonnet-4-6", "sk-ant-secret");
-        assertThat(LlmConfigForm.apiKey(claude, StandardLlmProvider.LM_STUDIO, null))
+        assertThat(LlmConfigForm.apiKey(claude, StandardLlmModelProvider.LM_STUDIO, null))
                 .as("switching to LM Studio does not carry the cloud key along")
                 .isEqualTo(LlmConfigService.LM_STUDIO_KEY);
 
-        assertThat(LlmConfigForm.apiKey(claude, StandardLlmProvider.ANTHROPIC, "••••••••"))
+        assertThat(LlmConfigForm.apiKey(claude, StandardLlmModelProvider.ANTHROPIC, "••••••••"))
                 .as("the mask means: keep the stored key")
                 .isEqualTo("sk-ant-secret");
-        assertThat(LlmConfigForm.apiKey(claude, StandardLlmProvider.ANTHROPIC, "sk-new"))
+        assertThat(LlmConfigForm.apiKey(claude, StandardLlmModelProvider.ANTHROPIC, "sk-new"))
                 .isEqualTo("sk-new");
     }
 

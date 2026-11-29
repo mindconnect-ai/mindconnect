@@ -5,7 +5,7 @@
   `mc-agent-protocol-mc-runtime` no longer exist. An application that built
   its runtime with the earlier `AgentRuntimeBuilder` and `RuntimeFeature`s
   builds it with `AgentRuntime.builder()` from `mc-agent-sdk` and plugins; a
-  Spring Boot application depends on `mc-agent-starter-runtime-engine`.
+  Spring Boot application depends on `mc-agent-starter-session`.
 - **settings:** **`mindconnect.agent.tool-result.summarizer` is gone.** A tool
   result is no longer summarised by an agent; it is cut at its limit and, once
   old, replaced in the model's context by a note it can be read again from.

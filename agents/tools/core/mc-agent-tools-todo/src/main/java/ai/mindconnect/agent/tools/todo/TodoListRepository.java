@@ -5,7 +5,7 @@ import java.util.Optional;
 
 /**
  * Outbound port for persisting the working todo list of an
- * {@link ai.mindconnect.agent.runtime.domain.AgentSession}.
+ * {@link ai.mindconnect.agent.session.domain.AgentSession}.
  *
  * <p>Replace-only semantics: every {@link #save(TodoList)} overwrites the
  * previous snapshot. There is no append or patch — the LLM submits the

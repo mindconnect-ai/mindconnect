@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.adminui.service.NamespaceMembers;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -8,9 +10,9 @@ import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
@@ -37,8 +39,8 @@ class NamespaceUiControllerTest {
     private static final Namespace ACME = new Namespace("acme");
 
     private final InMemoryUserRepository userStore = new InMemoryUserRepository();
-    private final UserService users = new UserService(userStore);
-    private final NamespaceService namespaces = new NamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
+    private final UserService users = new DefaultUserService(userStore);
+    private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
     private final NamespaceUiController controller = new NamespaceUiController(namespaces, userStore, users,
             new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)), ScopeSupplier.fixed(Namespace.DEFAULT));
 

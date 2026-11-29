@@ -21,7 +21,7 @@ import java.util.Optional;
 public final class HtmlTextReader implements DocumentTextReader {
 
     @Override
-    public boolean reads(String contentType) {
+    public boolean canRead(String contentType) {
         String type = mediaType(contentType);
         return type.equals("application/xhtml+xml") || type.startsWith("text/");
     }

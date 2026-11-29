@@ -150,8 +150,8 @@ like a project's [`AGENTS.md`](./prompt-renderer.md).
 ## Embedding without Spring
 
 ```java
-AgentRuntime runtime = AgentRuntime.builder()          // mc-agent-sdk
-        .model(chat)
+SessionRuntime runtime = new SessionRuntimeBuilder()   // mc-agent-session-builder
+        .chatGateway(chat)
         .skill(new SkillDefinition("weekly-report", "How the weekly report is written here",
                 instructions, List.of()))
         .build();

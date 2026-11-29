@@ -60,7 +60,7 @@ public class UserStream {
     /** SSE comment keeping idle connections alive through proxies. */
     private static final long HEARTBEAT_SECONDS = 20;
 
-    private record Attached(Subscription tasks, ai.mindconnect.agent.runtime.api.port.in.Subscription events) {
+    private record Attached(Subscription tasks, ai.mindconnect.agent.session.api.port.in.Subscription events) {
         void close() {
             if (tasks != null) tasks.close();
             events.close();
@@ -86,8 +86,8 @@ public class UserStream {
 
     @org.springframework.beans.factory.annotation.Autowired
     public UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessions, ObjectMapper objectMapper,
-                      org.springframework.beans.factory.ObjectProvider<ai.mindconnect.user.service.UserService> users,
-                      org.springframework.beans.factory.ObjectProvider<ai.mindconnect.namespace.service.NamespaceService> namespaces) {
+                      org.springframework.beans.factory.ObjectProvider<ai.mindconnect.user.port.in.UserService> users,
+                      org.springframework.beans.factory.ObjectProvider<ai.mindconnect.namespace.port.in.NamespaceService> namespaces) {
         this(taskMonitor, sessions, objectMapper, activeNamespaceOf(users.getIfAvailable(), namespaces.getIfAvailable()));
     }
 
@@ -165,8 +165,8 @@ public class UserStream {
 
     /** The viewer's remembered namespace — while they may still work there; a member who was removed sees it no more. */
     private static java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> activeNamespaceOf(
-            ai.mindconnect.user.service.UserService users,
-            ai.mindconnect.namespace.service.NamespaceService namespaces) {
+            ai.mindconnect.user.port.in.UserService users,
+            ai.mindconnect.namespace.port.in.NamespaceService namespaces) {
         if (users == null) return user -> Optional.empty();
         return user -> users.activeNamespace(user)
                 .filter(namespace -> namespaces == null || namespaces.canAccess(user, namespace));

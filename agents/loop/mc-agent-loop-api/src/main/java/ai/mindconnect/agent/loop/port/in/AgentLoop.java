@@ -18,8 +18,13 @@ import ai.mindconnect.agent.loop.port.out.TurnJournal;
  * journal. A loop knows no task queue either. Running it in the background,
  * resuming it after a wait and starting the next turn are the caller's
  * business.
+ *
+ * <p>A loop is {@link AutoCloseable} because one put together for a program may
+ * hold what it was made with — the model's HTTP clients, the connections to MCP
+ * servers, the tool plugins — and closing it is how the program lets go of them.
+ * A loop that holds nothing has nothing to close.
  */
-public interface AgentLoop {
+public interface AgentLoop extends AutoCloseable {
 
     /**
      * Starts the turn: appends the user's message to the conversation and
@@ -85,4 +90,9 @@ public interface AgentLoop {
      * journal, which every start and resume asks first.
      */
     void cancel(String requestId);
+
+    /** Lets go of what the loop holds; nothing for a loop that holds nothing. A turn underway is not waited for. */
+    @Override
+    default void close() {
+    }
 }

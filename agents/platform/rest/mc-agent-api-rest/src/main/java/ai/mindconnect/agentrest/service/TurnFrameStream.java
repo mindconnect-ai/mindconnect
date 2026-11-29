@@ -10,12 +10,14 @@ import ai.mindconnect.agentrest.stream.StreamAttachment;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.agentrest.stream.TurnFrameTranslator;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.EventType;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.port.in.Subscription;
-import ai.mindconnect.agent.runtime.service.SessionEventHub;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.EventType;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.port.in.Subscription;
+import ai.mindconnect.agent.session.service.SessionEventHub;
 import org.springframework.stereotype.Service;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
 
 /**
  * A turn of the runtime as the frames a client of the REST API streams: to
@@ -37,10 +39,10 @@ public class TurnFrameStream {
         void ended(String error);
     }
 
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
 
-    public TurnFrameStream(AgentRuntime runtime) {
-        this.runtime = runtime;
+    public TurnFrameStream(PluginRegistry registry) {
+        this.registry = registry;
     }
 
     /**
@@ -56,7 +58,7 @@ public class TurnFrameStream {
         CompletableFuture<Void> over = new CompletableFuture<>();
         // Followed before the turn goes on, and from now: a turn that is continued has said things
         // before, and those were streamed to whoever asked then.
-        Subscription following = runtime.sessionService().stream(sessionId, true, event -> {
+        Subscription following = registry.get(SessionService.class).stream(sessionId, true, event -> {
             TurnId turnId = turn.join();
             if (over.isDone() || turnId == null) {
                 return;
@@ -100,10 +102,10 @@ public class TurnFrameStream {
      * event is a frame.
      */
     public StreamAttachment attach(SessionId sessionId, long afterSeq, Consumer<SessionStreamFrame> consumer) {
-        SessionEventHub events = runtime.service(SessionEventHub.class);
+        SessionEventHub events = registry.get(SessionEventHub.class);
         long firstBuffered = events.earliestBufferedSeq(sessionId);
         long latest = events.lastSeq(sessionId);
-        String liveTurnId = runtime.turnService().runningTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
+        String liveTurnId = registry.get(TurnService.class).runningTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
         Subscription attached = events.replay(sessionId, afterSeq, numbered -> {
             TurnId turnId = numbered.submittedTurn();
             if (turnId != null) {

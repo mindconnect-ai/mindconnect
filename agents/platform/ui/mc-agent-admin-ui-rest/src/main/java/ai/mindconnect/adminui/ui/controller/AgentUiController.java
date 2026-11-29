@@ -10,7 +10,6 @@ import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.controller.FormBody;
@@ -28,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Map;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The agent screens. Ids in paths are their plain values.
@@ -47,13 +47,13 @@ public class AgentUiController {
     private final AgentForm form;
     private final AgentDetailView detail;
 
-    public AgentUiController(AgentRuntime runtime,
+    public AgentUiController(PluginRegistry registry,
                              LlmConfigRepository llmConfigRepository,
                              ObjectMapper objectMapper,
                              ObjectProvider<SkillRepository> skillCatalog,
                              AgentDetailView detail) {
-        this.agents = runtime.service(AgentManagement.class);
-        this.sessions = runtime.service(SessionManagement.class);
+        this.agents = registry.get(AgentManagement.class);
+        this.sessions = registry.get(SessionManagement.class);
         this.llmConfigRepository = llmConfigRepository;
         this.objectMapper = objectMapper;
         this.skillCatalog = skillCatalog;

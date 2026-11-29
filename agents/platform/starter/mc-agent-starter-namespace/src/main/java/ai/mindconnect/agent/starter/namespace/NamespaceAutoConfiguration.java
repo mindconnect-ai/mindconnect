@@ -5,22 +5,21 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.namespace.adapter.pg.PgNamespacePurge;
-import ai.mindconnect.namespace.runtime.FileNamespacePlugin;
-import ai.mindconnect.namespace.runtime.NamespacePlugin;
-import ai.mindconnect.namespace.runtime.pg.PgNamespacePlugin;
+import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
+import ai.mindconnect.namespace.plugin.NamespacePlugin;
+import ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import java.util.List;
 import java.util.Optional;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePurge;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.port.out.UserEmails;
 import ai.mindconnect.user.domain.User;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.UserService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -35,6 +34,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
 import java.nio.file.Path;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Namespaces for a server: where the namespace of a request comes from, who
@@ -113,7 +113,7 @@ public class NamespaceAutoConfiguration {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(name = "ai.mindconnect.namespace.runtime.pg.PgNamespacePlugin")
+    @ConditionalOnClass(name = "ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin")
     @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "postgres")
     static class Postgres {
         /** One row per namespace in {@code mc_namespace}, on the runtime's {@code Sql}. */
@@ -136,8 +136,8 @@ public class NamespaceAutoConfiguration {
     }
 
     /** The runtime's namespaces, for the application's own beans. */
-    @Bean NamespaceRepository namespaceRepository(AgentRuntime r) { return r.service(NamespaceRepository.class); }
-    @Bean NamespaceService namespaceService(AgentRuntime r) { return r.service(NamespaceService.class); }
+    @Bean NamespaceRepository namespaceRepository(PluginRegistry r) { return r.get(NamespaceRepository.class); }
+    @Bean NamespaceService namespaceService(PluginRegistry r) { return r.get(NamespaceService.class); }
 
     /**
      * Namespaces list people by e-mail; a request carries a user id. The

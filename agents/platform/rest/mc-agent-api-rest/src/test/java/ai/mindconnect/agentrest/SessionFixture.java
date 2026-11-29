@@ -14,15 +14,14 @@ import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.api.port.in.SessionService;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.store.InMemorySessionRepository;
-import ai.mindconnect.agent.runtime.store.DefaultSessionStore;
-import ai.mindconnect.agent.runtime.store.InMemorySessionMessageRepository;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.service.InMemorySessionRepository;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.service.InMemorySessionMessageRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -34,7 +33,7 @@ public final class SessionFixture {
 
     private final DefaultSessionStore store;
     private final SessionManagement management;
-    private final AgentRuntime runtime;
+    private final PluginRegistry runtime;
 
     public SessionFixture() {
         var sessions = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
@@ -53,10 +52,10 @@ public final class SessionFixture {
                 .thenAnswer(call -> store.find(call.getArgument(0)));
         registry.provide(SessionService.class, () -> found);
         registry.start();
-        runtime = new AgentRuntime(registry, () -> { });
+        runtime = registry;
     }
 
-    public AgentRuntime runtime() {
+    public PluginRegistry runtime() {
         return runtime;
     }
 

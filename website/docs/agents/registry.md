@@ -284,8 +284,11 @@ The import screen says this above the buttons, once, before the click.
 
 | Module | Purpose |
 |--------|---------|
-| `mc-agent-registry-core` | What a registry is: domain, the three ports, the import service that walks packages and dependencies |
-| `mc-agent-registry` | The GitHub client, the file-backed store of registries, the installers for LLM configs, agents and skills |
+| `mc-agent-registry-api` | What a registry is: domain, `RegistryService` and the three outbound ports |
+| `mc-agent-registry` | The import service that walks packages and dependencies, the installers for LLM configs, agents and skills |
+| `mc-agent-registry-github` | The GitHub client: raw files over HTTPS, optional token |
+| `mc-agent-registry-file` / `mc-agent-registry-pg` | The store of configured registries on files / on Postgres |
+| `mc-agent-registry-initialdata` | The registries an installation starts with, from `initial-data/registries/` |
 | `mc-agent-registry-admin-ui-rest` | The `/registry` screen |
 
 Installers are contributed by the module that owns the entity, so an installation

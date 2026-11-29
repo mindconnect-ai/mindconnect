@@ -1,0 +1,101 @@
+package ai.mindconnect.agent.loop.builder;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
+
+import ai.mindconnect.agent.loop.adapter.memory.LoopAgentRunner;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.in.AgentLoop;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
+import ai.mindconnect.agent.loop.service.DefaultAgentRound;
+import ai.mindconnect.agent.loop.service.SkillToolResolver;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
+import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
+
+/**
+ * Makes a loop out of what the program said once — model, tools, skills, agents, rules — the way
+ * a session makes a turn: an agent takes its share, the tools it names, the skills it picks, the
+ * sub-agents it may call, and each sub-agent runs as a loop of its own made here the same way,
+ * with its conversation in memory. A loop without an agent takes everything there is.
+ */
+final class AgentLoopFactory {
+
+    private final ModelGateway model;
+    private final ToolResolver tool;
+    private final SkillResolver skill;
+    private final AgentResolver agent;
+    private final List<PermissionRule> permissionRule;
+    private final UnaryOperator<String> instructionRenderer;
+
+    /** @param instructionRenderer turns an agent's instructions into what the model reads, asked on every call */
+    AgentLoopFactory(ModelGateway model, ToolResolver tool, SkillResolver skill, AgentResolver agent,
+                     List<PermissionRule> permissionRule, UnaryOperator<String> instructionRenderer) {
+        this.model = model;
+        this.tool = tool;
+        this.skill = skill;
+        this.agent = agent;
+        this.permissionRule = List.copyOf(permissionRule);
+        this.instructionRenderer = instructionRenderer;
+    }
+
+    /** The loop of {@code runner}: the tools it names, the skills it picks and the sub-agents it names. */
+    AgentLoop loopFor(AgentDefinition runner) {
+        Optional<List<String>> picks = runner.skills();
+        SkillResolver picked = () -> skill.all().stream()
+                .filter(one -> picks.map(names -> names.contains(one.name())).orElse(true)).toList();
+        AgentResolver callable = () -> runner.subAgents().stream().map(agent::resolve).flatMap(Optional::stream)
+                .toList();
+        return loop(runner.instructions(), runner.modelSettings(), runner.maxRounds(), runner::uses, picked, callable);
+    }
+
+    /** The loop of a program that names no agent: these instructions, and every tool, skill and agent there is. */
+    AgentLoop loopFor(String instructions) {
+        return loop(instructions, ModelSettings.NONE, DefaultAgentLoop.DEFAULT_MAX_ROUNDS, name -> true, skill, agent);
+    }
+
+    private AgentLoop loop(String instructions, ModelSettings settings, int maxRounds, Predicate<String> named,
+                           SkillResolver picked, AgentResolver callable) {
+        SkillToolResolver skillTool = new SkillToolResolver(picked);
+        ToolResolver offered = ToolResolver.combineToolResolvers(allowed(named), skillTool,
+                new SubAgentToolResolver(callable));
+        // What a sub-agent leaves open of its model settings it runs with its caller's, as in a session.
+        LoopAgentRunner runner = new LoopAgentRunner(callable,
+                subAgent -> loopFor(subAgent.withModelSettings(subAgent.modelSettings().over(settings))));
+        return new DefaultAgentLoop(new DefaultAgentRound(model,
+                new SynchronousToolExecutor(offered, runner, permissionRule),
+                () -> withListing(instructionRenderer.apply(instructions), skillTool.listing()), offered, settings),
+                maxRounds);
+    }
+
+    /** The program's tools as far as {@code named} lets them through and no rule forbids them. */
+    private ToolResolver allowed(Predicate<String> named) {
+        Predicate<String> offered = name -> named.test(name)
+                && PermissionRule.effectOf(permissionRule, name, PermissionEffect.ALLOW) != PermissionEffect.DENY;
+        return new ToolResolver() {
+            @Override
+            public List<ToolDefinition> toolDefinitions() {
+                return tool.toolDefinitions().stream().filter(definition -> offered.test(definition.name())).toList();
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                return offered.test(name) ? tool.resolve(name) : Optional.empty();
+            }
+        };
+    }
+
+    private static String withListing(String instructions, String skillListing) {
+        return skillListing.isBlank() ? instructions : instructions + "\n\n" + skillListing;
+    }
+}

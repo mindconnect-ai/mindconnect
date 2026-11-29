@@ -1,0 +1,7 @@
+@startuml
+component "mc-agent-session"
+' @layout:begin
+' "mc-agent-session" x=-90 y=-140
+' viewport x=105 y=45 zoom=1
+' @layout:end
+@enduml

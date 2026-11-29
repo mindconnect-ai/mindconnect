@@ -9,13 +9,13 @@ import java.util.Map;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.api.hook.AgentContext;
-import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
+import ai.mindconnect.agent.session.api.domain.AgentContext;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
@@ -74,7 +74,7 @@ class UserMemoryPluginTest {
         AgentDefinition agent = new AgentDefinition("secretary", "Helps.", "You help.", ModelSettings.NONE, tools, 5,
                 Map.of(UserMemoryPlugin.AGENT_ID, SECRETARY));
         Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
-        return registry.run(RuntimeHook.INSTRUCTIONS, new AgentContext(session, agent, TurnId.of("t1")),
+        return registry.run(SessionHook.INSTRUCTIONS, new AgentContext(session, agent, TurnId.of("t1")),
                 ignored -> "You help.");
     }
 }

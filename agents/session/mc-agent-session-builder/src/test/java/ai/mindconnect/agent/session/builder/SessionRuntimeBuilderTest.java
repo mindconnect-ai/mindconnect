@@ -1,0 +1,305 @@
+package ai.mindconnect.agent.session.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.plugin.title.SessionTitlePlugin;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.Test;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
+
+/** The session runtime the way a program would use it: build, open a session, submit a turn. */
+class SessionRuntimeBuilderTest {
+
+    private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
+            ModelSettings.ofModel("any"), ToolBinding.allOf("get_weather"), 5, Map.of());
+
+    private final Deque<TurnMessage> script = new ArrayDeque<>();
+    private final ModelGateway model = new ModelGateway() {
+        @Override
+        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+            return LlmAnswer.of(List.of(script.pop()), new Usage(10, 1));
+        }
+
+        @Override
+        public void cancel(String requestId) {
+        }
+    };
+
+    @Test
+    void a_program_builds_a_runtime_and_runs_a_turn_with_a_tool_of_its_own() throws InterruptedException {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.assistant("It is sunny."));
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .modelGateway(model)
+                .agent(ASSISTANT)
+                .tool(weather())
+                .without(SessionTitlePlugin.class)
+                .build()) {
+            Session session = runtime.sessionService().open(
+                    SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"));
+
+            Turn turn = runtime.turnService().find(turnId).orElseThrow();
+            long deadline = System.currentTimeMillis() + 5_000;
+            while (!turn.status().isFinal() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10);
+                turn = runtime.turnService().find(turnId).orElseThrow();
+            }
+
+            assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(turn.outcome().text()).isEqualTo("It is sunny.");
+        }
+    }
+
+    @Test
+    void a_tool_resolver_given_to_the_builder_brings_its_tools_and_is_closed_with_the_runtime() throws InterruptedException {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.assistant("It is sunny."));
+        ClosableResolver resolver = new ClosableResolver(ToolResolver.of(List.of(weather())), new AtomicBoolean());
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .modelGateway(model)
+                .agent(ASSISTANT)
+                .toolResolver(resolver)
+                .without(SessionTitlePlugin.class)
+                .build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"));
+
+            Turn turn = runtime.turnService().find(turnId).orElseThrow();
+            long deadline = System.currentTimeMillis() + 5_000;
+            while (!turn.status().isFinal() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10);
+                turn = runtime.turnService().find(turnId).orElseThrow();
+            }
+
+            assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(runtime.turnService().messages(turnId)).anySatisfy(message ->
+                    assertThat(message.text()).isEqualTo("sunny"));
+            assertThat(resolver.closed()).isFalse();
+        }
+        assertThat(resolver.closed()).isTrue();
+    }
+
+    @Test
+    void a_host_that_brings_its_registry_asks_it_for_what_the_plugins_provide_and_the_runtime_closes_it() {
+        DefaultPluginRegistry registry = new DefaultPluginRegistry();
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).registry(registry).build()) {
+            assertThat(registry.get(SessionService.class)).isSameAs(runtime.sessionService());
+        }
+    }
+
+    @Test
+    void a_model_from_a_config_needs_its_modules_and_says_which() {
+        assertThatThrownBy(() -> new SessionRuntimeBuilder().model(LlmConfig.openAi("gpt-test", "key")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("model(LlmConfig...)")
+                .hasMessageContaining("ai.mindconnect:mc-llm-model-standard");
+    }
+
+    @Test
+    void a_runtime_without_a_model_is_not_built() {
+        assertThatThrownBy(() -> new SessionRuntimeBuilder().agent(ASSISTANT).build())
+                .isInstanceOf(IllegalStateException.class).hasMessageStartingWith("A runtime needs a model");
+    }
+
+    @Test
+    void a_session_of_a_program_without_users_belongs_to_the_local_user() {
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+
+            assertThat(session.userId()).isEqualTo(SessionSpec.LOCAL_USER);
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void start_waits_for_a_turn_that_hands_a_task_to_a_sub_agent_and_comes_back_with_the_answer() {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+                Map.of("name", "researcher", "message", "Capital of France?")))));
+        script.add(TurnMessage.assistant("Paris."));
+        script.add(TurnMessage.assistant("It is Paris."));
+        AgentDefinition researcher = new AgentDefinition("researcher", "Looks things up.", "You research.",
+                ModelSettings.ofModel("any"), List.of(), 5, Map.of());
+        AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.ofModel("any"),
+                List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .modelGateway(model)
+                .agentResolver(AgentResolver.of(researcher))
+                .without(SessionTitlePlugin.class)
+                .build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), lead));
+
+            Turn turn = runtime.start(session, "Capital of France?", event -> { });
+
+            assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(turn.outcome().text()).isEqualTo("It is Paris.");
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void a_tool_a_rule_asks_about_waits_for_the_answer_and_runs_once_approved() {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.assistant("It is sunny."));
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .modelGateway(model)
+                .toolResolver(ToolResolver.of(weather()))
+                .permissionRule(PermissionRule.ask("get_weather"))
+                .without(SessionTitlePlugin.class)
+                .build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+
+            Turn waiting = runtime.start(session, "Weather?", event -> { });
+            assertThat(waiting.waitsForAnswer()).isTrue();
+            Turn turn = runtime.resume(waiting, event -> { },
+                    List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())));
+
+            assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(turn.outcome().text()).isEqualTo("It is sunny.");
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void asking_returns_the_answer_and_a_second_question_continues_the_session() {
+        script.add(TurnMessage.assistant("Paris."));
+        script.add(TurnMessage.assistant("Lyon."));
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).without(SessionTitlePlugin.class).build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+
+            assertThat(runtime.ask(session, "Capital of France?")).isEqualTo("Paris.");
+            assertThat(runtime.ask(session, "And the second city?")).isEqualTo("Lyon.");
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void asking_a_turn_that_stops_to_ask_throws_and_start_and_resume_need_no_listener() {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.assistant("It is sunny."));
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c2", "get_weather", Map.of()))));
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .modelGateway(model)
+                .toolResolver(ToolResolver.of(weather()))
+                .permissionRule(PermissionRule.ask("get_weather"))
+                .without(SessionTitlePlugin.class)
+                .build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+
+            Turn waiting = runtime.start(session, "Weather?");
+            Turn turn = runtime.resume(waiting, InterruptionAnswer.approve(waiting.interruptions().get(0).id()));
+            assertThat(turn.outcome().text()).isEqualTo("It is sunny.");
+
+            Session other = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            assertThatThrownBy(() -> runtime.ask(other, "Weather again?"))
+                    .isInstanceOfSatisfying(TurnNotCompletedException.class, notCompleted -> {
+                        assertThat(notCompleted.outcome().waits()).isTrue();
+                        assertThat(notCompleted.outcome().interruptions()).extracting(asked -> asked.call().toolName())
+                                .containsExactly("get_weather");
+                    });
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void a_sub_agent_uses_the_tools_its_definition_names_out_of_the_tools_the_program_hands_over() {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+                Map.of("name", "researcher", "message", "Weather?")))));
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c2", "get_weather", Map.of()))));
+        script.add(TurnMessage.assistant("Sunny, says the tool."));
+        script.add(TurnMessage.assistant("It is sunny."));
+        AgentDefinition researcher = new AgentDefinition("researcher", "Looks things up.", "You research.",
+                ModelSettings.ofModel("any"), ToolBinding.allOf("get_weather"), 5, Map.of());
+        AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.ofModel("any"),
+                List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
+        List<String> said = new ArrayList<>();
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .modelGateway(model)
+                .toolResolver(ToolResolver.of(weather()))
+                .permissionRule(PermissionRule.ask("bash"))
+                .agentResolver(AgentResolver.of(researcher))
+                .without(SessionTitlePlugin.class)
+                .build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), lead));
+
+            Turn turn = runtime.start(session, "Weather?", event -> said.add(event.toString()));
+
+            assertThat(said).anySatisfy(event -> assertThat(event).contains("ToolCallResult").contains("Sunny"));
+            assertThat(turn.outcome().text()).isEqualTo("It is sunny.");
+        }
+    }
+
+    /** A resolver of fixed tools that says when it is closed. */
+    private record ClosableResolver(ToolResolver tools, AtomicBoolean closed)
+            implements SessionToolResolver, AutoCloseable {
+        @Override
+        public ToolResolver forSession(AgentDefinition agent, Session session) {
+            return tools;
+        }
+
+        @Override
+        public void close() {
+            closed.set(true);
+        }
+    }
+
+    private static Tool weather() {
+        return new Tool() {
+            @Override
+            public ToolDefinition definition() {
+                return new ToolDefinition("get_weather", "The weather.", Map.of("type", "object"));
+            }
+
+            @Override
+            public ToolOutput execute(ToolCall call) {
+                return ToolOutput.ok("sunny");
+            }
+        };
+    }
+}

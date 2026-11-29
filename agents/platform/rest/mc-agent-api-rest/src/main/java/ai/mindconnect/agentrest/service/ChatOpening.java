@@ -11,7 +11,7 @@ import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Opens a chat on a stored agent and tells the user's other pages about it:
@@ -20,10 +20,10 @@ import ai.mindconnect.agent.sdk.AgentRuntime;
 @Service
 public class ChatOpening {
 
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
 
-    public ChatOpening(AgentRuntime runtime) {
-        this.runtime = runtime;
+    public ChatOpening(PluginRegistry registry) {
+        this.registry = registry;
     }
 
     /**
@@ -33,7 +33,7 @@ public class ChatOpening {
      */
     public ManagedSession open(AgentId agent, UserId user, String type, String workingDirectory,
                                List<String> additionalDirectories) {
-        ManagedSession session = runtime.service(SessionManagement.class).open(
+        ManagedSession session = registry.get(SessionManagement.class).open(
                 user, null,
                 new SessionAgent.Ref(agent), type,
                 new SessionDirectories(workingDirectory,

@@ -29,7 +29,7 @@ public final class SkillToolResolver implements ToolResolver {
     }
 
     @Override
-    public List<ToolDefinition> toolDefinition() {
+    public List<ToolDefinition> toolDefinitions() {
         return skillResolver.all().isEmpty() ? List.of() : List.of(LoadSkillTool.DEFINITION);
     }
 

@@ -39,7 +39,7 @@ public final class TikaDocumentTextReader implements DocumentTextReader {
             .collect(Collectors.toUnmodifiableSet());
 
     @Override
-    public boolean reads(String contentType) {
+    public boolean canRead(String contentType) {
         String type = contentType == null ? "" : contentType.split(";")[0].strip().toLowerCase(Locale.ROOT);
         return type.isEmpty() || type.equals("application/octet-stream") || DOCUMENT_TYPE.contains(type);
     }

@@ -5,7 +5,7 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.domain.LlmPrice;
 import ai.mindconnect.llm.management.api.domain.LlmPriceId;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.api.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.api.domain.RateLimitConfig;
 import ai.mindconnect.llm.management.api.domain.RetryConfig;
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -33,7 +33,7 @@ public class LlmJsonModule extends SimpleModule {
         super("mindconnect-llm");
         setMixInAnnotation(LlmConfigId.class, IdMixin.class);
         setMixInAnnotation(LlmPriceId.class, IdMixin.class);
-        setMixInAnnotation(LlmProvider.class, ProviderMixin.class);
+        setMixInAnnotation(LlmModelProvider.class, ProviderMixin.class);
         setMixInAnnotation(LlmConfig.class, ConfigMixin.class);
         setMixInAnnotation(LlmPrice.class, PriceMixin.class);
         setMixInAnnotation(RetryConfig.class, RetryMixin.class);

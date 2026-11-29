@@ -10,7 +10,7 @@ Every dependency in `pom.xml` is one this user has to take; the demo shows the s
 ## What it shows
 
 [`SimpleAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/SimpleAgentLoopDemo.java) asks two
-questions in one conversation, the short way: the model in one statement, a tool whose arguments are a
+questions in one conversation, the short way: one builder for the loop, a tool whose arguments are a
 `Schema`, and `loop.ask(conversation, question)`, which returns the answer. The model calls the Java
 function `current_time`, the loop runs it and asks the model again until there is an answer:
 
@@ -21,10 +21,11 @@ Tool currentTime = Tool.of("current_time", "The current local time in a time zon
         arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
                 .format(DateTimeFormatter.RFC_1123_DATE_TIME));
 
-try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))) {
-    AgentLoop loop = DefaultAgentLoop.of(model,
-            "You are a helpful assistant. Use the tools for anything you cannot know.",
-            ToolResolver.of(currentTime));
+try (AgentLoop loop = new AgentLoopBuilder()
+        .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+        .instructions("You are a helpful assistant. Use the tools for anything you cannot know.")
+        .tool(currentTime)
+        .build()) {
     InMemoryTurnJournal conversation = new InMemoryTurnJournal();
 
     System.out.println(loop.ask(conversation, "What time is it in Tokyo and in New York?"));
@@ -37,16 +38,37 @@ It’s **03:15 AM on Sun, Nov 29, 2026 in Tokyo** and **01:15 PM on Sat, Nov 28,
 In **Berlin**, it’s **7:15 PM on Sat, Nov 28, 2026**.
 ```
 
-- `LlmModel.of(config)` is the model of a program with one config, any provider's; the providers come
-  from the classpath (`mc-llm-providers`), and closing the model ends them. `LlmConfig.openAi("gpt-5.4-mini")`
+- `model(LlmConfig...)` is the model of a program that states its configs in code, any provider's,
+  through our models (`mc-llm-model-standard`): an agent or sub-agent runs on the config its model
+  settings name, one that names none on the first; closing the loop ends their HTTP client.
+  `chatGateway(LlmChatGateway)` with `defaultModel(String)` takes a gateway built elsewhere, and
+  `modelGateway(ModelGateway)` the loop's port written by the program; one of the three is given. `LlmConfig.openAi("gpt-5.4-mini")`
   takes the key from `OPENAI_API_KEY`; the demo hands it the one `OpenAiKey` finds in the environment or `mc.env`.
+- Given instructions and no agent, the loop may use every tool, skill and agent it was given; given an
+  agent (`agent(...)`), the agent takes its share, as the demos below show.
 - A call whose arguments do not fit the `Schema` fails with what is wrong before the function runs.
 - `loop.ask` throws a `TurnNotCompletedException` for a turn that ends without an answer — it waits for a
   person, reached the round cap, was cancelled; its outcome says which, and what to answer to resume it.
 
+[`AnnotatedToolAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/AnnotatedToolAgentLoopDemo.java) is
+the same conversation with the tool written as an annotated method of a class of one's own; the schema
+comes from the signature, and `MethodToolResolver` of `mc-agent-loop-tool-annotation` hands the tools to
+the loop:
+
+```java
+class Clock {
+    @ToolMethod(name = "current_time", description = "The current local time in a time zone.")
+    String currentTime(@ToolParameter(name = "zone", description = "IANA time zone, such as Europe/Paris") String zone) {
+        return ZonedDateTime.now(ZoneId.of(zone)).format(DateTimeFormatter.RFC_1123_DATE_TIME);
+    }
+}
+
+new AgentLoopBuilder().model(...).toolResolver(MethodToolResolver.of(new Clock())).build();
+```
+
 [`StreamingAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/simple/StreamingAgentLoopDemo.java) is the
-same conversation the long way: the LLM runtime assembled by hand, and each turn started with a
-`TurnContext` whose listener prints the answer as it streams and every tool call as it happens:
+same conversation with each turn started by hand: a `TurnContext` whose listener prints the answer as
+it streams and every tool call as it happens:
 
 ```
 > What time is it in Tokyo and in New York?
@@ -63,6 +85,7 @@ Run them (a paid call to OpenAI; the key comes from `OPENAI_API_KEY` or the repo
 
 ```bash
 mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.SimpleAgentLoopDemo
+mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.AnnotatedToolAgentLoopDemo
 mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.StreamingAgentLoopDemo
 ```
 
@@ -100,19 +123,18 @@ I successfully deleted `a.tmp`, but the deletion of `b.tmp` was denied, so it re
 ```
 
 ```java
-AgentLoop loop = InMemoryAgentLoop.builder()
-        .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
+AgentLoop loop = new AgentLoopBuilder()
+        .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
         .agent(AgentDefinition.of("cleaner", "Cleans up a directory.",
                 "You work in a directory of your own. Use the tools.")
                 .withTool("list_files", "delete_file"))
-        .tool(listFiles(workspace))
-        .tool(deleteFile(workspace))
+        .tool(listFiles(workspace), deleteFile(workspace))
         .permissionRule(PermissionRule.ask("delete_file"))   // deleting waits for a person
         .build();
 
 TurnOutcome outcome = loop.start(turn, TurnMessage.user(TASK));
 while (outcome.waitsForAnswer()) {              // the turn stopped for a person
-    InterruptionAnswer[] answer = outcome.interruption().stream()
+    InterruptionAnswer[] answer = outcome.interruptions().stream()
             .map(waiting -> decision(waiting, console)).toArray(InterruptionAnswer[]::new);
     outcome = loop.resume(turn, answer);                // the same turn goes on
 }
@@ -130,11 +152,11 @@ The builder offers the agent the tool that loads a skill and lists the skills in
 agent loads the one the task needs and follows it:
 
 ```java
-AgentLoop loop = InMemoryAgentLoop.builder()
-        .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
+AgentLoop loop = new AgentLoopBuilder()
+        .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
         .agent(AgentDefinition.of("assistant", "Helps a software team.",
                 "You are a helpful assistant for a software team."))
-        .skillResolver(new DirectorySkillResolver(skillDirectory))
+        .skillDirectory(skillDirectory)
         .build();
 ```
 
@@ -157,7 +179,7 @@ mvn -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass
 agent ask the person: `AskUserTool` holds its call open as an interruption of kind `user_input`, the turn
 ends waiting, the program reads the answer — from the console, or from the first program argument when
 nobody types — and resumes the same turn with it. A question and an approval are listed and answered the
-same way: `outcome.interruption()` and `loop.resume(turn, answer)`.
+same way: `outcome.interruptions()` and `loop.resume(turn, answer)`.
 
 ```bash
 mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.simple.AskUserAgentLoopDemo -Dexec.args=Porto
@@ -167,15 +189,15 @@ mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainCl
 task to a sub-agent read from a Markdown file ([`src/main/resources/agents`](src/main/resources/agents)). The
 main agent gets `run_agent`, `run_agents` and `list_agents` for the sub-agents it names; each sub-agent runs
 as a loop of its own, on the instructions, the model and the tools of the program that its file names.
-`InMemoryAgentLoop.builder()` takes the same calls as `AgentRuntime.builder()`:
+`AgentLoopBuilder` takes the same calls as `SessionRuntimeBuilder`:
 
 ```java
-AgentLoop loop = InMemoryAgentLoop.builder()
-        .model(LlmChatModelGateway.of(llm.chat(), "openai-mini"))
+AgentLoop loop = new AgentLoopBuilder()
+        .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
         .agent(AgentDefinition.of("assistant", "Hands tasks on.", "You are a helpful assistant. "
                 + "Hand what an agent knows better to that agent.").withSubAgent("time-keeper"))
         .tool(currentTime())
-        .agentResolver(new DirectoryAgentResolver(agentDirectory))
+        .agentDirectory(agentDirectory)
         .build();
 ```
 
@@ -187,40 +209,41 @@ mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainCl
 
 | Class | What it is | Lines |
 |-------|------------|-------|
-| `SimpleAgentLoopDemo` | the program: gateway, tools, loop, two turns | ~70 without the key lookup |
+| `SimpleAgentLoopDemo` | the program: a tool, the loop, two turns | ~50 without the key lookup |
 | `ImageQuestionDemo` | a question with an image attached | ~50 without drawing the picture |
 | `ApprovalAgentLoopDemo` | a turn that waits for a person to allow each deletion | ~60 without the two tools |
 | `AskUserAgentLoopDemo` | the agent asks the person a question and the turn goes on with the answer | ~50 |
 | `SubAgentAgentLoopDemo` | a sub-agent from an agent file, run as a loop of its own | ~55 without the tool |
 | `SkillAgentLoopDemo` | skills from a directory of `SKILL.md` files, loaded when the task needs one | ~45 |
 
-The programs are all the user writes. `Tool` and `ToolResolver` come from `mc-agent-loop-api`,
-`SynchronousToolExecutor`, `InMemoryTurnJournal`, `InMemoryAgentLoop`, `SkillToolResolver` and
-`DirectorySkillResolver` from `mc-agent-loop`. The bridge from the
-loop to the gateway comes from `mc-agent-loop-llm`: `LlmChatModelGateway`, the one `ModelGateway` on the LLM
-gateway that the session uses too, on an `LlmChatService`, either the
-routing gateway by config name or `LlmGatewayChatService` for one provider with the config in hand.
+The programs are all the user writes. `AgentLoopBuilder` comes from `mc-agent-loop-builder`, `Tool` from
+`mc-agent-loop-api`, `InMemoryTurnJournal` and `AskUserTool` from `mc-agent-loop`. The bridge from the
+loop to the gateway, which `model(LlmConfig...)` and `chatGateway(...)` take, comes from `mc-agent-loop-llm`: `LlmChatModelGateway`, the one `ModelGateway` on the LLM
+gateway that the session uses too, on an `LlmChatGateway`, either the
+routing gateway by config name or `SingleConfigLlmChatGateway` for one chat model with the config in hand.
 
 ## What it pulls in
 
-Four dependencies in `pom.xml`, and a logger to see the output; the rest comes with them:
+Four dependencies in `pom.xml`, and a logger to see the output; the rest comes with them. The builder
+takes the three after it only when they are there (optional dependencies), so a program that brings its
+own `ModelGateway` leaves them out:
 
 ```
 mc-agent-loop-demo
-+- mc-agent-loop               -> mc-agent-loop-api, slf4j-api
-+- mc-agent-loop-llm           -> mc-llm-runtime-api, mc-llm-provider-spi -> mc-llm-management-api
-+- mc-llm-gateway              -> mc-common
-+- mc-llm-providers            -> mc-jackson, okhttp 4.12 (-> okio, kotlin-stdlib, 4 jars),
++- mc-agent-loop-builder       -> mc-agent-loop -> mc-agent-loop-api, slf4j-api; mc-common
++- mc-agent-loop-llm           -> mc-llm-gateway, mc-llm-gateway-api, mc-llm-model-api -> mc-llm-management-api
++- mc-llm-builder              -> mc-llm-gateway
++- mc-llm-model-standard       -> mc-jackson, okhttp 4.12 (-> okio, kotlin-stdlib, 4 jars),
 |                                 jackson-databind 2.16.1 (-> annotations 2.21, core 2.21.2)
 \- slf4j-simple (runtime)
 ```
 
-The user's code touches neither okhttp nor Jackson: `LlmStandardProviders.create()` brings its own HTTP
-client and mapper, and the `LlmRuntime` it is given to closes them at the end of the `try` block.
+The user's code touches neither okhttp nor Jackson: our models bring their own HTTP client and mapper,
+and the loop closes them at the end of the `try` block.
 
 ## What is in the way
 
-- **okhttp brings Kotlin.** The providers run on okhttp, which brings four Kotlin jars.
+- **okhttp brings Kotlin.** Our models run on okhttp, which brings four Kotlin jars.
 - **`mc-common` comes with the gateway.**
 - **Media inline in the bare loop.** `LlmChatModelGateway.of(chat, config)` sends images and documents
   the user message carries inline. Media in a file store is read only where a `MediaReader` and the

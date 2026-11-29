@@ -1,7 +1,7 @@
 package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agentrest.service.LlmConfigTestService;
-import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import io.swagger.v3.oas.annotations.Operation;
@@ -50,17 +50,17 @@ public class LlmConfigApiController {
         this.configs = configs;
     }
 
-    /** One provider with the additional-parameter fields its gateway understands. */
+    /** One provider with the additional-parameter fields its chat model understands. */
     public record ProviderInfo(String name,
                                List<ai.mindconnect.llm.management.api.domain.AdditionalParamSpec> additionalParams) {}
 
     @Operation(summary = "List providers and their additional parameters",
-            description = "Every supported provider plus the catalog of keys its gateway reads "
+            description = "Every supported provider plus the catalog of keys its chat model reads "
                     + "from a config's generic additionalParams map (label, kind, allowed "
                     + "values, config type they apply to).")
     @GetMapping("/providers")
     public List<ProviderInfo> providers() {
-        return java.util.Arrays.stream(ai.mindconnect.llm.management.api.domain.StandardLlmProvider.values())
+        return java.util.Arrays.stream(ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider.values())
                 .map(p -> new ProviderInfo(p.name(), p.additionalParams()))
                 .toList();
     }

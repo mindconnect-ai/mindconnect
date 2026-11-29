@@ -19,13 +19,15 @@
     </description>
 
     <modules>
-        <module>mc-llm-runtime-api</module>
+        <module>mc-llm-model-api</module>
+        <module>mc-llm-gateway-api</module>
         <module>mc-llm-management-api</module>
-        <module>mc-llm-provider-spi</module>
-        <module>mc-llm-providers</module>
+        <module>mc-llm-model-standard</module>
+        <module>mc-llm-model-catalog</module>
         <module>mc-llm-gateway</module>
-        <module>mc-llm-store-file</module>
-        <module>mc-llm-store-pg</module>
+        <module>mc-llm-management-file</module>
+        <module>mc-llm-management-pg</module>
+        <module>mc-llm-builder</module>
         <module>mc-llm-jackson</module>
         <module>mc-llm-demo</module>
         <module>mc-llm-gateway-app</module>

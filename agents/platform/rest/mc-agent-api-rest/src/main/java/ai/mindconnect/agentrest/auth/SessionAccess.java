@@ -4,12 +4,12 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The one question every session-addressed REST endpoint asks before it does
@@ -21,15 +21,15 @@ import java.util.Optional;
 @Component
 public class SessionAccess {
 
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
 
-    public SessionAccess(AgentRuntime runtime) {
-        this.runtime = runtime;
+    public SessionAccess(PluginRegistry registry) {
+        this.registry = registry;
     }
 
     /** The session, if it exists and belongs to {@code caller}. */
     public Optional<ManagedSession> owned(SessionId sessionId, UserId caller) {
-        return runtime.service(SessionManagement.class)
+        return registry.get(SessionManagement.class)
                 .find(sessionId)
                 .filter(session -> session.userId() != null && caller.value().equals(session.userId().value()));
     }

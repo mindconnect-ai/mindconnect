@@ -18,10 +18,10 @@
         builds every store from, and the installation-wide users and API tokens on files.</description>
 
     <dependencies>
-        <!-- AgentRuntime: the users live in the runtime, the beans here hand them out -->
+        <!-- SessionRuntimeBuilder: the users live in the runtime, the beans here hand them out of its registry -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-sdk</artifactId>
+            <artifactId>mc-agent-session-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -30,7 +30,15 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user-file</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-credentials</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-file</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

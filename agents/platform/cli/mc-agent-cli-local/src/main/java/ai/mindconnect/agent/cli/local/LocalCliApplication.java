@@ -8,15 +8,11 @@ import java.util.List;
 
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.api.port.out.ModelSettingsResolver;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.common.util.McEnv;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 
 /**
  * Starts the harness in the directory it is called from.
@@ -48,9 +44,10 @@ public final class LocalCliApplication {
         // Built before the runtime, whose factory does not exist yet; the id module keeps the session files as they were.
         JsonMapperFactory json = new JsonMapperFactory(List.of(new IdJsonModule(), new LlmJsonModule()));
         LocalRuntime local = new LocalRuntime(home, json);
-        try (AgentRuntime runtime = local.builder()
-                .model(new OpenAiChat(apiKey, model, json).chat())
-                .plugin(modelOfLastResort(model))
+        try (SessionRuntime runtime = local.builder()
+                // The model to use where no agent and no settings file names one: the weakest layer.
+                .chatGateway(new OpenAiChat(apiKey, model, json).chat())
+                .defaultModel(model)
                 .build()) {
             Session session = runtime.sessionService().open(local.sessionIn(
                     Path.of(""), UserId.of(System.getProperty("user.name")), agent));
@@ -62,21 +59,6 @@ public final class LocalCliApplication {
                 cli.ask(prompt);
             }
         }
-    }
-
-    /** The weakest layer of the model settings: the model to use where no agent and no settings file names one. */
-    private static Plugin modelOfLastResort(String model) {
-        return new Plugin() {
-            @Override
-            public String name() {
-                return "model-of-last-resort";
-            }
-
-            @Override
-            public void install(PluginRegistry registry) {
-                registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.ofModel(model)));
-            }
-        };
     }
 
     private static String option(String[] args, String name, String otherwise) {

@@ -4,14 +4,12 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
-import ai.mindconnect.agent.loop.adapter.llm.LlmModel;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 
 /**
  * An agent in a plain Java program: the loop asks the model, runs the tool the
@@ -32,10 +30,11 @@ public final class SimpleAgentLoopDemo {
                 arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone")))
                         .format(DateTimeFormatter.RFC_1123_DATE_TIME));
 
-        try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))) {
-            AgentLoop loop = DefaultAgentLoop.of(model,
-                    "You are a helpful assistant. Use the tools for anything you cannot know.",
-                    ToolResolver.of(currentTime));
+        try (AgentLoop loop = new AgentLoopBuilder()
+                .model(LlmConfig.openAi("gpt-5.4-mini", OpenAiKey.find()))
+                .instructions("You are a helpful assistant. Use the tools for anything you cannot know.")
+                .tool(currentTime)
+                .build()) {
             InMemoryTurnJournal conversation = new InMemoryTurnJournal();
 
             System.out.println(loop.ask(conversation, "What time is it in Tokyo and in New York?"));

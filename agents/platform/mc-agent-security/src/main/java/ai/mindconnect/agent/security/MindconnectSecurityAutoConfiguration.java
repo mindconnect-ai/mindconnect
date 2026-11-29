@@ -1,5 +1,9 @@
 package ai.mindconnect.agent.security;
 
+import ai.mindconnect.credentials.service.DefaultConnectionService;
+import ai.mindconnect.user.service.DefaultUserToolService;
+import ai.mindconnect.user.service.DefaultNotificationService;
+import ai.mindconnect.user.service.DefaultApiTokenService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agentrest.auth.CurrentUserResolver;
 import ai.mindconnect.agent.tool.port.out.Connections;
@@ -7,7 +11,7 @@ import ai.mindconnect.agent.tool.port.out.UserToolRoster;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.adapter.tool.StoredUserToolRoster;
 import ai.mindconnect.user.port.out.UserToolRepository;
-import ai.mindconnect.user.service.UserToolService;
+import ai.mindconnect.user.port.in.UserToolService;
 import ai.mindconnect.credentials.adapter.tool.RefreshingConnections;
 import ai.mindconnect.credentials.adapter.tool.ServiceConnections;
 import ai.mindconnect.credentials.oauth.OAuthConnections;
@@ -17,13 +21,13 @@ import ai.mindconnect.credentials.port.out.OAuthProviderRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.ObjectProvider;
 import ai.mindconnect.credentials.port.out.ConnectionRepository;
-import ai.mindconnect.credentials.service.ConnectionService;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.user.port.out.ApiTokenRepository;
 import ai.mindconnect.user.port.out.NotificationRepository;
 import ai.mindconnect.user.port.out.UserRepository;
-import ai.mindconnect.user.service.ApiTokenService;
-import ai.mindconnect.user.service.NotificationService;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.ApiTokenService;
+import ai.mindconnect.user.port.in.NotificationService;
+import ai.mindconnect.user.port.in.UserService;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springdoc.core.customizers.OpenApiCustomizer;
@@ -67,7 +71,7 @@ public class MindconnectSecurityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     ApiTokenService apiTokenService(ApiTokenRepository tokens) {
-        return new ApiTokenService(tokens);
+        return new DefaultApiTokenService(tokens);
     }
 
     /**
@@ -79,7 +83,7 @@ public class MindconnectSecurityAutoConfiguration {
     @ConditionalOnMissingBean
     @ConditionalOnBean(NotificationRepository.class)
     NotificationService notificationService(NotificationRepository notifications) {
-        return new NotificationService(notifications);
+        return new DefaultNotificationService(notifications);
     }
 
     /**
@@ -105,7 +109,7 @@ public class MindconnectSecurityAutoConfiguration {
     @ConditionalOnMissingBean
     @ConditionalOnBean(UserToolRepository.class)
     UserToolService userToolService(UserToolRepository userTools) {
-        return new UserToolService(userTools);
+        return new DefaultUserToolService(userTools);
     }
 
     @Bean
@@ -125,7 +129,7 @@ public class MindconnectSecurityAutoConfiguration {
     @ConditionalOnMissingBean
     @ConditionalOnBean(ConnectionRepository.class)
     ConnectionService connectionService(ConnectionRepository connections) {
-        return new ConnectionService(connections);
+        return new DefaultConnectionService(connections);
     }
 
     /**

@@ -5,8 +5,8 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.port.out.ModelSettingsResolver;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.port.out.ModelSettingsResolver;
 
 /**
  * Model settings from {@code .mc/settings.json}: the working directory's as

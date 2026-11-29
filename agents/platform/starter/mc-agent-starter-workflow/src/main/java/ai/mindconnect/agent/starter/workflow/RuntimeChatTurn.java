@@ -7,13 +7,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.domain.TurnRequest;
-import ai.mindconnect.agent.runtime.api.domain.TurnStatus;
-import ai.mindconnect.agent.runtime.api.port.in.Subscription;
-import ai.mindconnect.agent.sdk.AgentRuntime;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
 
 /**
  * A turn of the runtime as an agent-call step waits for it: its first
@@ -23,19 +24,19 @@ import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
  */
 final class RuntimeChatTurn implements WorkflowAgentCalls.PendingAnswer {
 
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
     private final TurnId turnId;
     private final CompletableFuture<WorkflowAgentCalls.Outcome> outcome = new CompletableFuture<>();
 
     /** Submits the message as a turn of the session and follows it. */
-    RuntimeChatTurn(AgentRuntime runtime, SessionId session, String message) {
-        this.runtime = runtime;
-        this.turnId = runtime.turnService().submit(TurnRequest.text(session, message));
+    RuntimeChatTurn(PluginRegistry registry, SessionId session, String message) {
+        this.registry = registry;
+        this.turnId = registry.get(TurnService.class).submit(TurnRequest.text(session, message));
         // The tools the turn, or a turn it started, asks an approval for at this stop.
         List<String> toolsWaiting = new CopyOnWriteArrayList<>();
-        Subscription following = runtime.turnService().subscribe(turnId, event -> {
+        Subscription following = registry.get(TurnService.class).subscribe(turnId, event -> {
             boolean own = turnId.equals(event.turnId());
-            switch (event.known()) {
+            switch (event.typed()) {
                 case TurnInterruptionEvent asked -> {
                     if (asked.toolName() != null) {
                         toolsWaiting.add(asked.toolName());
@@ -67,6 +68,6 @@ final class RuntimeChatTurn implements WorkflowAgentCalls.PendingAnswer {
 
     @Override
     public void cancel() {
-        runtime.turnService().cancel(turnId);
+        registry.get(TurnService.class).cancel(turnId);
     }
 }

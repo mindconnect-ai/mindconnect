@@ -7,8 +7,10 @@ sidebar_position: 1
 
 ## An agent in your own Java program
 
-The agent loop is a library. With `mc-agent-loop`, `mc-agent-loop-llm` and
-`mc-llm-providers` on the classpath, a program with one tool is this:
+The agent loop is a library, put together with one builder. With
+`mc-agent-loop-builder` on the classpath, and for the model of a config
+`mc-agent-loop-llm`, `mc-llm-builder` and `mc-llm-model-standard` (optional in
+the builder: it takes them when they are there), a program with one tool is this:
 
 ```java
 Tool currentTime = Tool.of("current_time", "The current local time in a time zone.",
@@ -16,13 +18,20 @@ Tool currentTime = Tool.of("current_time", "The current local time in a time zon
                 .require("zone"),
         arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone"))).toString());
 
-try (LlmModel model = LlmModel.of(LlmConfig.openAi("gpt-5.4-mini"))) {   // key from OPENAI_API_KEY
-    AgentLoop loop = DefaultAgentLoop.of(model, "You are a helpful assistant.", ToolResolver.of(currentTime));
+try (AgentLoop loop = new AgentLoopBuilder()
+        .model(LlmConfig.openAi("gpt-5.4-mini"))   // key from OPENAI_API_KEY
+        .instructions("You are a helpful assistant.")
+        .tool(currentTime)
+        .build()) {
     InMemoryTurnJournal conversation = new InMemoryTurnJournal();
     System.out.println(loop.ask(conversation, "What time is it in Tokyo?"));
     System.out.println(loop.ask(conversation, "And in Berlin?"));   // the same conversation
 }
 ```
+
+Closing the loop closes what the builder made for it, here the model's HTTP
+client. A builder method whose optional module is missing fails at once and
+names the artifact to add.
 
 `loop.ask` returns the answer; a turn that ends without one (it waits for a
 person, reaches the round cap, is cancelled) is thrown as a

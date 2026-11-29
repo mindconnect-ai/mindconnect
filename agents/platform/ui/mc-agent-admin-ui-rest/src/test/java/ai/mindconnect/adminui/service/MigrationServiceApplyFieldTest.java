@@ -10,7 +10,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.workflow.persistence.memory.InMemoryWorkflowDataRepository;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -55,7 +55,7 @@ class MigrationServiceApplyFieldTest {
     }
 
     private LlmConfig stored() {
-        return new LlmConfig(RECORD_ID, NAME, StandardLlmProvider.ANTHROPIC,
+        return new LlmConfig(RECORD_ID, NAME, StandardLlmModelProvider.ANTHROPIC,
                 "old-model", "https://api.anthropic.com", "my-real-secret",
                 0.7, 8192, Map.of(), 200_000, false, null, null, null, null, null, null, null);
     }
@@ -120,7 +120,7 @@ class MigrationServiceApplyFieldTest {
         llmConfigs.save(stored());
         // The bundle has no "delegatesTo"; stored has one. Applying that field
         // takes the bundle's absence.
-        llmConfigs.save(new LlmConfig(RECORD_ID, NAME, StandardLlmProvider.ANTHROPIC,
+        llmConfigs.save(new LlmConfig(RECORD_ID, NAME, StandardLlmModelProvider.ANTHROPIC,
                 "old-model", "https://api.anthropic.com", "my-real-secret",
                 0.7, 8192, Map.of(), 200_000, false, "somewhere-else", null, null, null, null, null, null));
 

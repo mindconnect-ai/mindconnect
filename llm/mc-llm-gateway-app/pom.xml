@@ -30,7 +30,7 @@
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-runtime-api</artifactId>
+            <artifactId>mc-llm-gateway-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -50,12 +50,12 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-providers</artifactId>
+            <artifactId>mc-llm-model-standard</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-store-pg</artifactId>
+            <artifactId>mc-llm-management-pg</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

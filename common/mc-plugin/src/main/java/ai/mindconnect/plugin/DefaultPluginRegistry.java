@@ -38,6 +38,14 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     private final Map<String, Plugin> plugins = new LinkedHashMap<>();
     private final Set<Class<? extends Plugin>> required = new LinkedHashSet<>();
     private final Map<Class<?>, Supplier<?>> factories = new ConcurrentHashMap<>();
+    private final Map<Class<?>, Supplier<?>> defaults = new ConcurrentHashMap<>();
+    /** Which plugin provided each service, to say at the start which one a later one replaced. */
+    private final Map<Class<?>, String> providedBy = new ConcurrentHashMap<>();
+    private final List<String> replaced = new CopyOnWriteArrayList<>();
+    /** Values set from code, by key; ahead of every setting source. */
+    private final Map<String, Object> values = new ConcurrentHashMap<>();
+    /** The plugin whose install runs now; {@code null} for what the host does around them. */
+    private String installing;
     private final Map<Class<?>, Object> services = new ConcurrentHashMap<>();
     private final Map<Class<?>, List<Object>> contributions = new ConcurrentHashMap<>();
     private final Map<String, Hooks> hooks = new ConcurrentHashMap<>();
@@ -63,7 +71,13 @@ public final class DefaultPluginRegistry implements PluginRegistry {
                 declaredBy.put(setting.key(), plugin.name());
             }
         }
-        plugin.install(this);
+        String outer = installing;
+        installing = plugin.name();
+        try {
+            plugin.install(this);
+        } finally {
+            installing = outer;
+        }
         return this;
     }
 
@@ -82,8 +96,23 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     @Override
     public <T> void provide(Class<T> type, Supplier<? extends T> factory) {
+        String by = installing != null ? installing : "the host";
+        String before = providedBy.put(type, by);
+        if (factories.containsKey(type) && before != null && !before.equals(by)) {
+            replaced.add(type.getSimpleName() + " from " + by + " in place of the one from " + before);
+        }
         factories.put(type, factory);
         services.remove(type);
+    }
+
+    @Override
+    public <T> void provideDefault(Class<T> type, Supplier<? extends T> factory) {
+        defaults.putIfAbsent(type, factory);
+    }
+
+    @Override
+    public boolean provides(Class<?> type) {
+        return services.containsKey(type) || factories.containsKey(type) || defaults.containsKey(type);
     }
 
     @Override
@@ -95,7 +124,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     public <T> Optional<T> find(Class<T> type) {
         Object service = services.get(type);
         if (service == null) {
-            Supplier<?> factory = factories.get(type);
+            Supplier<?> factory = factories.containsKey(type) ? factories.get(type) : defaults.get(type);
             if (factory == null) {
                 return Optional.empty();
             }
@@ -126,6 +155,12 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     }
 
     @Override
+    public <T> void set(Setting<T> setting, T value) {
+        settings.putIfAbsent(setting.key(), setting);
+        values.put(setting.key(), value);
+    }
+
+    @Override
     public List<Setting<?>> settings() {
         synchronized (settings) {
             return List.copyOf(settings.values());
@@ -133,7 +168,11 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     }
 
     /** What is set for it, read; empty when nothing is. */
+    @SuppressWarnings("unchecked")
     private <T> Optional<T> read(Setting<T> setting) {
+        if (values.containsKey(setting.key())) {
+            return Optional.of((T) values.get(setting.key()));
+        }
         SettingSource source = find(SettingSource.class).orElse(key -> Optional.empty());
         for (String key : setting.keys()) {
             Optional<String> text = source.get(key);
@@ -286,7 +325,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         List<String> missing = new ArrayList<>();
         for (Plugin plugin : plugins.values()) {
             for (Class<?> service : plugin.requires()) {
-                if (!factories.containsKey(service)) {
+                if (!factories.containsKey(service) && !defaults.containsKey(service)) {
                     missing.add(plugin.name() + " needs " + service.getSimpleName());
                 }
             }
@@ -295,6 +334,8 @@ public final class DefaultPluginRegistry implements PluginRegistry {
             throw new IllegalStateException("No plugin provides a required service: "
                     + missing.stream().collect(Collectors.joining("; ")));
         }
+        // Said once, where it is decided: which plugin's service another plugin's took the place of.
+        replaced.forEach(line -> log.info("Service {}", line));
         List<String> problems = settingProblems();
         if (!problems.isEmpty()) {
             throw new IllegalStateException("The settings do not let the host start: "

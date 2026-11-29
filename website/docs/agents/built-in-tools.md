@@ -8,8 +8,10 @@ sidebar_position: 9
 Tools are the capabilities you grant to an agent. Most ship in a
 `mc-agent-tools-*` module and register via the `ToolFactory` SPI — add the
 module to the runtime and the tool is available to assign. Some come with a
-capability of the runtime in `mc-agent-runtime-capabilities` (`tool_search`,
-`skill`, `fetch_tool_result`, and `run_agent`/`run_agents`), and dynamic bundles like Gmail or workflow tools use
+capability of the runtime — `skill`, `run_agent`/`run_agents` and
+`tool_search` with the skills, sub-agents and tool search of
+`mc-agent-session`, `fetch_tool_result` with the plugins of
+`mc-agent-plugins-standard` — and dynamic bundles like Gmail or workflow tools use
 the second SPI, `MultiToolProvider`. This page lists the built-in tools, what
 they do, and any configuration or environment keys they need.
 
@@ -36,7 +38,7 @@ Always available; no API keys required.
 | `grep` | Searches file contents for a regular expression under a directory or in one file, `file:line: text`, with `glob`, `ignore_case`, `context`, `files_only` and a result cap; binary files and build directories skipped. | Working dir |
 | `fetch_tool_result` | Reads again a tool result that [memory](./memory.md#how-a-history-is-made-to-fit) replaced with a note, by the id the note names. | — |
 
-## Orchestration tools (`mc-agent-runtime-capabilities`)
+## Orchestration tools (`mc-agent-session`, `mc-agent-plugins-standard`)
 
 | Tool | Description | Needs |
 |------|-------------|-------|
@@ -246,7 +248,7 @@ with prefix `gmail` turns its `search_emails` into `gmail_search_emails`.
   started for a user outside any chat still gets no MCP call.
 - **In a bare agent loop** a server is named in code, without registering it anywhere:
   `McpToolResolver.of(McpServer.process("fs", "npx", "-y", "@modelcontextprotocol/server-filesystem", dir))`
-  (or `McpServer.http(id, url)`), combined with other tools by `ToolResolver.firstOf(…)`
+  (or `McpServer.http(id, url)`), combined with other tools by `ToolResolver.combineToolResolvers(…)`
   into one resolver that closes them all (`agents/demo/mc-agent-mcp-demo`).
 - **The prefix is fixed** once a server is registered: agents bind the tool names it
   produces. Register a new server to use a different one.

@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Disabled("API showcase — no implementation behind the interfaces yet")
 class ApiUsageExampleTest {
 
-    // In real use: AgentRuntime.builder()...build() or new HttpAgentClient(url)
+    // In real use: new SessionRuntimeBuilder()...build() or new HttpAgentClient(url)
     Sessions sessions;
     AgentResponses responses;
     Conversations conversations;

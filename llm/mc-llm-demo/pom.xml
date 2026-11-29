@@ -15,8 +15,8 @@
     <name>mc-llm-demo</name>
     <packaging>jar</packaging>
     <description>
-        How a library user calls a model through the LLM gateway: with our providers, and
-        with a provider of their own built on the official OpenAI Java SDK.
+        How a library user calls a model through the LLM gateway: with our models, and
+        with a chat model of their own built on the official OpenAI Java SDK.
     </description>
 
     <properties>
@@ -30,7 +30,12 @@
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-provider-spi</artifactId>
+            <artifactId>mc-llm-builder</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-model-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -50,10 +55,10 @@
             <artifactId>mc-llm-gateway</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- Our providers, for the two demos that use them; they bring their HTTP client and mapper. -->
+        <!-- Our models, for the two demos that use them; they bring their HTTP client and mapper. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-providers</artifactId>
+            <artifactId>mc-llm-model-standard</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

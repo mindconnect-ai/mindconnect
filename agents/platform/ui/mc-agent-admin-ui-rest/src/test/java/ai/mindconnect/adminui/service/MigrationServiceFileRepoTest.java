@@ -13,7 +13,7 @@ import ai.mindconnect.llm.adapter.env.EncryptingLlmConfigRepository;
 import ai.mindconnect.llm.adapter.file.FileLlmConfigRepository;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.StandardLlmProvider;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.workflow.persistence.memory.InMemoryWorkflowDataRepository;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -57,7 +57,7 @@ class MigrationServiceFileRepoTest {
     }
 
     private static LlmConfig stored(String model, String apiKey) {
-        return new LlmConfig(RECORD_ID, NAME, StandardLlmProvider.ANTHROPIC,
+        return new LlmConfig(RECORD_ID, NAME, StandardLlmModelProvider.ANTHROPIC,
                 model, "https://api.anthropic.com", apiKey,
                 0.7, 8192, Map.of(), 200_000, false, null, null, null, null, null, null, null);
     }

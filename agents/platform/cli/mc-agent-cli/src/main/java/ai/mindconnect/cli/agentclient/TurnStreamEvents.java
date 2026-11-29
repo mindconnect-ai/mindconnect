@@ -1,11 +1,12 @@
 package ai.mindconnect.cli.agentclient;
 
 import java.nio.charset.StandardCharsets;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import java.util.Optional;
 import java.util.UUID;
 
-import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.TurnId;
 
 /**
  * An event of a turn of the runtime as the stream event the CLI draws — one,
@@ -26,7 +27,7 @@ final class TurnStreamEvents {
         boolean own = turnId.equals(event.turnId());
         UUID task = event.turnId() == null ? null
                 : UUID.nameUUIDFromBytes(event.turnId().value().getBytes(StandardCharsets.UTF_8));
-        return switch (event.known()) {
+        return switch (event.typed()) {
             case ai.mindconnect.agent.loop.domain.TurnStreamEvent.AskingLlm asking ->
                     shown(own, task, new StreamEvent.AskingLlm());
             case ai.mindconnect.agent.loop.domain.TurnStreamEvent.TextDelta token ->
@@ -48,13 +49,13 @@ final class TurnStreamEvents {
             case ai.mindconnect.agent.loop.domain.TurnStreamEvent.TurnUsage usage -> own
                     ? Optional.of(new StreamEvent.TurnUsage(usage.inputTokens(), usage.outputTokens()))
                     : Optional.empty();
-            case ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent.Done done ->
+            case SessionStreamEvent.Done done ->
                     own ? Optional.of(new StreamEvent.Done()) : Optional.empty();
-            case ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent.SubAgentStarted started -> own
+            case SessionStreamEvent.SubAgentStarted started -> own
                     ? Optional.empty()
                     : Optional.of(new StreamEvent.SubAgentStarted(task, started.agentName(), 1,
                             event.sessionId(), null));
-            case ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent.SubAgentDone ended -> own
+            case SessionStreamEvent.SubAgentDone ended -> own
                     ? Optional.empty()
                     : Optional.of(new StreamEvent.SubAgentDone(task, ended.agentName(), event.sessionId(),
                             ended.finalText()));

@@ -1,0 +1,262 @@
+package ai.mindconnect.agent.session.builder;
+
+import java.nio.file.Path;
+import java.util.function.Supplier;
+import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.plugin.Setting;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
+
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.PromptRenderer;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.api.port.out.InputGuard;
+import ai.mindconnect.agent.session.api.port.out.OutputGuard;
+import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
+import ai.mindconnect.agent.tools.mcp.McpServer;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * Puts a session runtime together in this process. Without a word it is complete but for the
+ * model: sessions kept in memory, every default plugin on, tools allowed unless a rule says
+ * otherwise. Everything a caller says here either hands something over — an agent, a tool, a
+ * rule — or swaps a part. The parts a loop has are named as {@code AgentLoopBuilder} names them.
+ *
+ * <pre>{@code
+ * try (SessionRuntime runtime = new SessionRuntimeBuilder()
+ *         .model(LlmConfig.openAi("gpt-5.4-mini"))
+ *         .tool(currentTime)
+ *         .build()) {
+ *     Session session = runtime.sessionService().open(SessionSpec.of(assistant));
+ *     System.out.println(runtime.ask(session, "What time is it in Tokyo?"));
+ * }
+ * }</pre>
+ *
+ * <p>The adapters that bring more than the runtime are optional dependencies of this module; a
+ * method that needs a missing one fails at once, naming the artifact to add.
+ */
+public final class SessionRuntimeBuilder {
+
+    private final SessionPart part = new SessionPart();
+
+    /**
+     * The models the configs describe, through our models on an LLM runtime of its own that the
+     * runtime closes: an agent or sub-agent runs on the config its model settings name, one that
+     * names none on the first config, or on the one {@link #defaultModel} names.
+     * Needs {@code mc-agent-loop-llm}, {@code mc-llm-builder} and {@code mc-llm-model-standard} on the class path.
+     */
+    public SessionRuntimeBuilder model(LlmConfig... config) {
+        SessionAdapterFactory.requireLlmModel();
+        part.configs.addAll(List.of(config));
+        return this;
+    }
+
+    /**
+     * The model through an LLM chat gateway built elsewhere, over a store of configs, say; an agent
+     * runs on the config its model settings name, one that names none on {@link #defaultModel}.
+     * Needs nothing more: the gateway's adapter comes with this module.
+     */
+    public SessionRuntimeBuilder chatGateway(LlmChatGateway gateway) {
+        part.chatGateway = gateway;
+        return this;
+    }
+
+    /**
+     * The config an agent runs on when its model settings name none — the model stated once, for every
+     * agent — with {@link #chatGateway}, {@link #model} or a model a plugin provides.
+     */
+    public SessionRuntimeBuilder defaultModel(String configName) {
+        part.defaultModel = configName;
+        return this;
+    }
+
+    /**
+     * The model behind the loop's own port, written by the program: a test's script, an adapter of
+     * one's own; an agent's model settings travel with each call. Needs nothing more.
+     */
+    public SessionRuntimeBuilder modelGateway(ModelGateway gateway) {
+        part.modelGateway = gateway;
+        return this;
+    }
+
+    /**
+     * An agent the session's agents can find by name: one an agent may hand a task to as a
+     * sub-agent when it names it, and one an agent may name as its reviewer. It is not what
+     * answers in a session — that is the agent a session is opened with ({@code SessionSpec}),
+     * which needs no giving here.
+     */
+    public SessionRuntimeBuilder agent(AgentDefinition agent) {
+        part.agents.add(agent);
+        return this;
+    }
+
+    public SessionRuntimeBuilder tool(Tool... tool) {
+        part.tools.addAll(List.of(tool));
+        return this;
+    }
+
+    /**
+     * Tools that are the same in every session: the very resolver a bare loop is given. An agent
+     * is offered the ones its definition names; which calls ask first is said with
+     * {@link #permissionRule}. Closed with the runtime when it can be.
+     */
+    public SessionRuntimeBuilder toolResolver(ToolResolver resolver) {
+        part.toolResolvers.add(SessionToolResolver.of(resolver));
+        part.owned.add(closing(resolver));
+        return this;
+    }
+
+    /**
+     * Where tools come from per session, such as a tool registry through
+     * {@code SessionToolRegistryResolver}. The runtime asks each for the tools an agent may
+     * use, and closes each that can be closed when it is closed.
+     */
+    public SessionRuntimeBuilder toolResolver(SessionToolResolver... resolver) {
+        for (SessionToolResolver given : resolver) {
+            part.toolResolvers.add(given);
+            part.owned.add(closing(given));
+        }
+        return this;
+    }
+
+    /**
+     * Our tool plugins' tools — bash, files, web — that {@code offered} lets through, working below
+     * {@code workingDirectory}, the same in every session; {@code settings} are what the plugins read
+     * by key, such as {@code tavilyApiKey}. Needs {@code mc-agent-loop-tools}.
+     */
+    public SessionRuntimeBuilder toolPlugin(Path workingDirectory, Map<String, String> settings,
+                                            Predicate<String> offered) {
+        return toolResolver(SessionAdapterFactory.pluginTool(workingDirectory, settings, offered));
+    }
+
+    /** The tools of MCP servers, the same in every session; needs {@code mc-agent-tools-mcp}. */
+    public SessionRuntimeBuilder mcpServer(McpServer... server) {
+        return toolResolver(SessionAdapterFactory.mcpTool(List.of(server)));
+    }
+
+    public SessionRuntimeBuilder skill(SkillDefinition skill) {
+        part.skills.add(skill);
+        return this;
+    }
+
+    /** Skills from somewhere other than code, as a bare loop reads them. */
+    public SessionRuntimeBuilder skillResolver(SkillResolver resolver) {
+        part.skillResolvers.add(resolver);
+        return this;
+    }
+
+    /** Skills from a directory of {@code SKILL.md} files, one directory per skill. */
+    public SessionRuntimeBuilder skillDirectory(Path directory) {
+        return skillResolver(SessionAdapterFactory.skillDirectory(directory));
+    }
+
+    /** Agents from somewhere other than code, as a bare loop reads them. */
+    public SessionRuntimeBuilder agentResolver(AgentResolver resolver) {
+        part.agentResolvers.add(resolver);
+        return this;
+    }
+
+    /** Agents from a directory of agent files. */
+    public SessionRuntimeBuilder agentDirectory(Path directory) {
+        return agentResolver(SessionAdapterFactory.agentDirectory(directory));
+    }
+
+    public SessionRuntimeBuilder inputGuard(InputGuard guard) {
+        part.inputGuards.add(guard);
+        return this;
+    }
+
+    public SessionRuntimeBuilder outputGuard(OutputGuard guard) {
+        part.outputGuards.add(guard);
+        return this;
+    }
+
+    /** Whether a tool runs, waits for a person or is not there; the first rule that covers a tool decides. */
+    public SessionRuntimeBuilder permissionRule(PermissionRule... rule) {
+        part.permissionRules.addAll(List.of(rule));
+        return this;
+    }
+
+    /** What holds for a tool no rule covers. Allowed unless said otherwise: the program chose its tools itself. */
+    public SessionRuntimeBuilder unruledTools(PermissionEffect effect) {
+        return setting(PermissionPlugin.UNRULED, effect);
+    }
+
+    /**
+     * A plugin's setting given in code, such as {@code setting(SubAgentPlugin.MAX_DEPTH, 3)}: what an
+     * installation says in its properties, said by the program, ahead of every setting source.
+     */
+    public <T> SessionRuntimeBuilder setting(Setting<T> setting, T value) {
+        part.settingValues.put(setting, value);
+        return this;
+    }
+
+    /**
+     * How an agent's instructions, written as a template, become what the model reads —
+     * {@code new PebblePromptRenderer()} of {@code mc-agent-loop-pebble}, say. Without one the
+     * instructions are read as they are written.
+     */
+    public SessionRuntimeBuilder promptRenderer(PromptRenderer renderer) {
+        part.promptRenderer = renderer;
+        return this;
+    }
+
+    /** A value the instructions may name, asked whenever they are rendered: the date, the user's name. */
+    public SessionRuntimeBuilder promptVariable(String name, Supplier<?> value) {
+        part.promptVariables.put(name, value);
+        return this;
+    }
+
+    /** Where "allow for good" is kept, in place of the memory of this process. */
+    public SessionRuntimeBuilder approvalMemory(ApprovalMemory approvalMemory) {
+        part.approvalMemory = approvalMemory;
+        return this;
+    }
+
+    /** One more plugin: another source of agents, a plugin of one's own. */
+    public SessionRuntimeBuilder plugin(Plugin plugin) {
+        part.plugins.add(plugin);
+        return this;
+    }
+
+    /** Leaves a default plugin out, e.g. {@code SessionTitlePlugin.class} to save its model call. */
+    public SessionRuntimeBuilder without(Class<? extends Plugin> plugin) {
+        part.left.add(plugin);
+        return this;
+    }
+
+    /**
+     * The registry the runtime's plugins are installed in, for a host that asks it for more than
+     * sessions and turns — the services its own plugins provide, an application's beans. The
+     * runtime starts it and closes it with itself. A program that only runs sessions leaves it out.
+     */
+    public SessionRuntimeBuilder registry(PluginRegistry registry) {
+        part.registry = registry;
+        return this;
+    }
+
+    /** @throws IllegalStateException when nothing provides a model, or it was given more than one way */
+    public SessionRuntime build() {
+        return SessionRuntimeFactory.create(part);
+    }
+
+    /** Closes {@code resolver} with the runtime where it can be closed. */
+    private static AutoCloseable closing(Object resolver) {
+        return () -> {
+            if (resolver instanceof AutoCloseable closeable) closeable.close();
+        };
+    }
+}

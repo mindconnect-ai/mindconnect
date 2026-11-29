@@ -1,8 +1,8 @@
 package ai.mindconnect.adminui.ui.controller;
 
-import ai.mindconnect.agent.runtime.capabilities.memory.MemoryCompaction;
-import ai.mindconnect.agent.runtime.capabilities.memory.MemoryInspection;
-import ai.mindconnect.agent.runtime.capabilities.memory.WorkingMemory;
+import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
+import ai.mindconnect.agent.plugin.memory.MemoryInspection;
+import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.adminui.ui.page.MemoryPage;
 import ai.mindconnect.adminui.ui.page.TodosPage;
 import ai.mindconnect.adminui.ui.page.TracesPage;
@@ -17,7 +17,6 @@ import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
@@ -28,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ai.mindconnect.plugin.PluginRegistry;
 
 @RestController
 @RequestMapping("/admin/api")
@@ -39,21 +39,21 @@ public class SessionUiController {
     private static final Logger log = LoggerFactory.getLogger(SessionUiController.class);
 
     /** The runtime's: the dialogs keep no way of their own to the sessions. */
-    private final AgentRuntime runtime;
+    private final PluginRegistry registry;
     private final SessionManagement sessions;
     private final TodoListService todoListService;
     /** Optional — null in setups where trace persistence is disabled. */
     private final LlmCallTraceRepository traceRepository;
     private final ObjectMapper json;
 
-    public SessionUiController(AgentRuntime runtime,
+    public SessionUiController(PluginRegistry registry,
                              TodoListService todoListService,
                              LlmCallTraceRepository traceRepository) {
-        this.runtime = runtime;
-        this.sessions = runtime.service(SessionManagement.class);
+        this.registry = registry;
+        this.sessions = registry.get(SessionManagement.class);
         this.todoListService = todoListService;
         this.traceRepository = traceRepository;
-        this.json = runtime.service(ObjectMapper.class);
+        this.json = registry.get(ObjectMapper.class);
     }
 
     /** The agent the session runs as, for a dialog's heading; a session without one is still shown. */
@@ -86,7 +86,7 @@ public class SessionUiController {
     /** What the session's agent would be sent now, or null when that cannot be told. */
     private WorkingMemory safeMemorySnapshot(SessionId sessionId) {
         try {
-            return runtime.service(MemoryInspection.class).inspect(sessionId);
+            return registry.get(MemoryInspection.class).inspect(sessionId);
         } catch (Exception e) {
             log.warn("Failed to load working memory for session {}: {}", sessionId, e.getMessage());
             return null;
@@ -120,7 +120,7 @@ public class SessionUiController {
     public ResponseEntity<?> compressMemory(@PathVariable("sessionId") String sessionIdValue) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         try {
-            runtime.service(MemoryCompaction.class).compact(sessionId);
+            registry.get(MemoryCompaction.class).compact(sessionId);
         } catch (Exception e) {
             log.warn("Failed to compress memory for session {}: {}", sessionId, e.getMessage());
             return ResponseEntity.status(500).body("Compression failed: " + e.getMessage());

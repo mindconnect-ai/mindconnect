@@ -5,11 +5,11 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.runtime.api.port.out.ModelSettingsResolver;
-import ai.mindconnect.agent.runtime.api.port.out.SessionToolResolver;
-import ai.mindconnect.agent.runtime.capabilities.permission.PermissionRuleSource;
-import ai.mindconnect.agent.runtime.capabilities.skill.SessionSkillResolver;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SessionAgentResolver;
+import ai.mindconnect.agent.session.api.port.out.ModelSettingsResolver;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.api.port.out.PermissionRuleSource;
+import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
+import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

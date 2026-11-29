@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.namespaces;
 
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -7,7 +8,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceRole;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -41,7 +42,7 @@ class NamespaceAccessInterceptorTest {
     private static final UserId ALICE = UserId.of("alice");
 
     private final InMemoryNamespaceRepository store = new InMemoryNamespaceRepository();
-    private final NamespaceService namespaces = new NamespaceService(store, Namespace.DEFAULT,
+    private final NamespaceService namespaces = new DefaultNamespaceService(store, Namespace.DEFAULT,
             Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
             id -> Optional.of(Email.of(id.value() + "@acme.example")), "acme.example", List.of());
     private final NamespaceAccessInterceptor interceptor =

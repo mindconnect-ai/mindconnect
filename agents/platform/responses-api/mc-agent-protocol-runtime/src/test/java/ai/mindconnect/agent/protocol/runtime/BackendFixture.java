@@ -18,18 +18,20 @@ import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.port.out.AgentRepository;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.runtime.capabilities.title.SessionTitlePlugin;
-import ai.mindconnect.agent.runtime.store.InMemorySessionMessageRepository;
-import ai.mindconnect.agent.runtime.store.InMemorySessionRepository;
-import ai.mindconnect.agent.runtime.store.SessionMessageRepository;
-import ai.mindconnect.agent.runtime.store.SessionRepository;
+import ai.mindconnect.agent.plugin.title.SessionTitlePlugin;
+import ai.mindconnect.agent.session.service.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.service.InMemorySessionRepository;
+import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 
 /**
  * A runtime in memory with agents kept in the management, a model that says
@@ -39,15 +41,17 @@ import ai.mindconnect.plugin.PluginRegistry;
 final class BackendFixture implements AutoCloseable {
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
-    private final AgentRuntime runtime;
+    private final PluginRegistry pluginRegistry = new DefaultPluginRegistry();
+    private final SessionRuntime runtime;
 
     BackendFixture(List<Tool> tools) {
         ScopeSupplier namespaces = ScopeSupplier.fixed(new Namespace("test"));
         SessionRepository sessions = new InMemorySessionRepository(namespaces);
         AgentRepository agents = new InMemoryAgentRepository(namespaces);
-        var builder = AgentRuntime.builder()
-                .scope(namespaces)
-                .model(new ModelGateway() {
+        pluginRegistry.provide(ScopeSupplier.class, () -> namespaces);
+        var builder = new SessionRuntimeBuilder()
+                .registry(pluginRegistry)
+                .modelGateway(new ModelGateway() {
                     @Override
                     public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                         synchronized (script) {
@@ -79,8 +83,8 @@ final class BackendFixture implements AutoCloseable {
         runtime = builder.build();
     }
 
-    AgentRuntime runtime() {
-        return runtime;
+    PluginRegistry registry() {
+        return pluginRegistry;
     }
 
     /** What the model says next, in order. */
@@ -91,11 +95,11 @@ final class BackendFixture implements AutoCloseable {
     }
 
     ManagedAgent agent(AgentDefinition definition) {
-        return runtime.service(AgentManagement.class).create(ManagedAgent.of(definition));
+        return pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(definition));
     }
 
     AgentRuntimeBackend backend(Supplier<UserId> caller) {
-        return AgentRuntimeBackend.on(runtime, caller);
+        return AgentRuntimeBackend.on(pluginRegistry, caller);
     }
 
     @Override

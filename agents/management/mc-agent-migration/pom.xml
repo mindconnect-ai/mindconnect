@@ -34,7 +34,12 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-runtime-adapters</artifactId>
+            <artifactId>mc-agent-session</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-file</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -50,7 +55,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-runtime-capabilities</artifactId>
+            <artifactId>mc-agent-plugins-standard</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

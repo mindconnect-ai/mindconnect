@@ -1,10 +1,11 @@
 package ai.mindconnect.agent.security;
 
+import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.TimeZones;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 import ai.mindconnect.user.domain.User;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.user.service.UserTimeZones;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
@@ -37,7 +38,7 @@ class BrowserTimeZoneTest {
             return super.findById(id);
         }
     };
-    private final UserService users = new UserService(store);
+    private final UserService users = new DefaultUserService(store);
     private final UserRecorder recorder = new UserRecorder(users);
 
     @AfterEach

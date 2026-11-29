@@ -1,13 +1,15 @@
 package ai.mindconnect.adminui.service;
 
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceRole;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.port.in.UserService;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,8 +28,8 @@ class NamespaceMembersTest {
     private static final UserId BOB = UserId.of("bob");
     private static final UserId MALLORY = UserId.of("mallory");
 
-    private final NamespaceService namespaces = new NamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
-    private final NamespaceMembers members = new NamespaceMembers(namespaces, new UserService(new InMemoryUserRepository()), new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class));
+    private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
+    private final NamespaceMembers members = new NamespaceMembers(namespaces, new DefaultUserService(new InMemoryUserRepository()), new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class));
 
     NamespaceMembersTest() {
         namespaces.create("acme", "ACME", ALICE);

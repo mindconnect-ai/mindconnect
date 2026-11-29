@@ -82,8 +82,8 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     @Override
-    public List<Interruption> waitingInterruption(String requestId) {
-        return agentRoundToolExecutor.waitingInterruption(requestId);
+    public List<Interruption> waitingInterruptions(String requestId) {
+        return agentRoundToolExecutor.waitingInterruptions(requestId);
     }
 
     @Override
@@ -100,7 +100,7 @@ public final class DefaultAgentRound implements AgentRound {
 
     private LlmPrompt prompt(List<TurnMessage> history) {
         String text = instructions.get();
-        return new LlmPrompt(modelSettings, text == null ? "" : text, toolResolver.toolDefinition(), history);
+        return new LlmPrompt(modelSettings, text == null ? "" : text, toolResolver.toolDefinitions(), history);
     }
 
     private static RoundOutcome.Outcome outcomeOf(LlmAnswer answer) {
@@ -115,7 +115,7 @@ public final class DefaultAgentRound implements AgentRound {
         List<String> running = new ArrayList<>();
         boolean advanced = false;
 
-        for (ToolCall call : TurnHistory.runningToolCall(turn)) {
+        for (ToolCall call : TurnHistory.runningToolCalls(turn)) {
             TurnMessage output = collect(sessionId, call);
             if (output == null) {
                 running.add(call.callId());
@@ -124,7 +124,7 @@ public final class DefaultAgentRound implements AgentRound {
                 advanced = true;
             }
         }
-        for (ToolCall call : TurnHistory.runnableToolCall(turn)) {
+        for (ToolCall call : TurnHistory.runnableToolCalls(turn)) {
             // Marker BEFORE the dispatch reaches anyone — the caller
             // persists `added` in this order before the next round.
             // Approval is the TOOL TASK's business (the gate): a

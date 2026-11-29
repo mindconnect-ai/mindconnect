@@ -14,7 +14,7 @@ import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolId;
-import ai.mindconnect.user.service.UserToolService;
+import ai.mindconnect.user.port.in.UserToolService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.DeleteMapping;

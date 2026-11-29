@@ -4,7 +4,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -16,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * What a tool returned, whole, as a file. A tool card draws only the
@@ -34,8 +34,8 @@ public class ToolResultDownloadController {
     private final SessionManagement sessions;
     private final SessionOwnership ownership;
 
-    public ToolResultDownloadController(AgentRuntime runtime, SessionOwnership ownership) {
-        this.sessions = runtime.service(SessionManagement.class);
+    public ToolResultDownloadController(PluginRegistry registry, SessionOwnership ownership) {
+        this.sessions = registry.get(SessionManagement.class);
         this.ownership = ownership;
     }
 

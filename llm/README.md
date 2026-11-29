@@ -1,26 +1,53 @@
 # llm — the LLM gateway
 
 Talking to a model by the name of its config, and managing those configs. Usable
-without the rest of mindconnect: nothing here depends on `agents/`. The APIs, the
-provider SPI and the providers need nothing of `common/` either; the gateway and
+without the rest of mindconnect: nothing here depends on `agents/`. The APIs and our standard models need nothing of `common/` either; the gateway and
 the stores take the light shared libraries (`mc-common`, and for the
 stores `mc-file-repo` or `mc-jdbc`), as the conversation area does.
 
 | Module | Depends on | What it is |
 |--------|------------|------------|
-| `mc-llm-runtime-api` | the JDK, SLF4J | calling a model: request, streamed answer, tool definitions and calls on the wire; `LlmChatService`, `LlmEmbedding`, `LlmTranscription` (`port.in`), `LlmCallListener` (`port.out`) |
-| `mc-llm-management-api` | the runtime API, SLF4J | managing models: `LlmConfig`, prices, the stores they are kept in and how a stored config's secrets are resolved (`port.out`: `LlmConfigRepository`, `LlmPriceRepository`, `LlmRepositoryFactory`, `SecretResolver`) |
-| `mc-llm-provider-spi` | the management API | what a provider implements, called with the config itself: `LlmGateway`, `EmbeddingGateway`, `TranscriptionGateway`, and `LlmGatewayProvider`, which hands out the chat gateway of each provider it serves (`port.out`) |
-| `mc-llm-providers` | the provider SPI, `mc-jackson`, okhttp, Jackson, SLF4J | our providers: OpenAI (Chat Completions and Responses), Azure OpenAI, the OpenAI-compatible servers, Claude, Gemini, embeddings, transcription and the model catalogs; each receives a resolved config; `LlmStandardProviders` hands out one per provider family, and `LlmStandardProviders.create()` brings its own HTTP client and mapper |
-| `mc-llm-gateway` | the provider SPI, `mc-common`, SLF4J | the gateway itself: routes a call by config name through aliases and fallbacks, resolves the config's secrets and calls the provider, with retry and rate limiting; implements the runtime API's ports and has none of its own. Also the stores in memory and `LlmConfigResolver`, the `SecretResolver` from environment variables and the encryption key. `LlmRuntime.builder()` assembles all of it for a library user, with the stores in memory and secrets from the process environment as defaults; its chat gateways come from `LlmGatewayProvider`s (`gatewayProvider(...)`), which it closes when it is closed |
-| `mc-llm-store-file` | the management API, `mc-common`, `mc-file-repo` | configs and prices as JSON files, one directory per namespace |
-| `mc-llm-store-pg` | the management API, `mc-common`, `mc-jdbc` | configs and prices in Postgres, one JSONB document per row |
+| `mc-llm-model-api` | the JDK alone | the bottom of the area. What a model implements, called with an `LlmModelEndpoint` (base URL and key) and a resolved request (`LlmChatModelRequest`, `LlmTranscriptionModelRequest`), never with a config: `LlmChatModel` (one per provider), `LlmEmbeddingModel`, `LlmTranscriptionModel`, and `LlmModelBundle`, the models one jar contributes, keyed by the provider's identity `LlmModelProviderId`, closed by whoever was given it (`port.out`). And every value the two layers share (`domain`): messages and content (`LlmMessage`, `LlmContent`, `MessageRole`, `ThinkingBlock`), tool definitions and calls, the streamed answer and the result (`LlmChatStreamChunk`, `LlmChatResponse`, `FinishReason`, `LlmTranscriptionResult`), `Cancellation`, `LlmTransientException`, `LlmCallEvent`; the `LlmCallListener` is in `port.out` |
+| `mc-llm-gateway-api` | the model API | calling a model by a config's name: the gateways `LlmChatGateway`, `LlmEmbeddingGateway`, `LlmTranscriptionGateway` (`port.in`), their requests `LlmChatGatewayRequest`, `LlmTranscriptionGatewayRequest` and `UnknownLlmConfigException` (`domain`) |
+| `mc-llm-management-api` | the model API, SLF4J | managing models: `LlmConfig`, prices, the stores they are kept in, how a stored config's secrets are resolved (`port.out`: `LlmConfigRepository`, `LlmPriceRepository`, `LlmRepositoryFactory`, `SecretResolver`), and what the admin form shows of a provider (`LlmModelProvider`, whose `providerId()` is the model API's identity) |
+| `mc-llm-model-standard` | the model API, `mc-jackson`, okhttp, Jackson, SLF4J | our models: OpenAI (Chat Completions and Responses), Azure OpenAI, the OpenAI-compatible servers, Claude, Gemini, embeddings and transcription; each receives an endpoint and a resolved request and knows nothing of the management API; `LlmStandardModelBundle` hands out a chat model per provider, each OpenAI-compatible one bound to its provider's quirks, and `LlmStandardModelBundle.create()` brings its own HTTP client and mapper |
+| `mc-llm-model-catalog` | the management API, okhttp, Jackson, SLF4J | asks a provider which models it serves, for the config form: `ProviderModelCatalog` and LM Studio's `LmStudioModelCatalog` |
+| `mc-llm-gateway` | the three APIs, `mc-common`, SLF4J | the gateways themselves (`DefaultLlmChatGateway`, `DefaultLlmEmbeddingGateway`, `DefaultLlmTranscriptionGateway`): route a call by config name through aliases and fallbacks, resolve the config's secrets, merge its defaults with the request's overrides once (`LlmModelRequestMapper`) and call the provider's model, with retry and rate limiting around it; implement the gateway API's ports and have none of their own. Also the stores in memory and `LlmConfigResolver`, the `SecretResolver` from environment variables and the encryption key. `LlmRuntime` is all of it in one piece for a library user; it closes the `LlmModelBundle`s it was given when it is closed |
+| `mc-llm-builder` | the gateway, the three APIs, `mc-common`; optional: `mc-llm-model-standard`, `mc-llm-management-file`, `mc-llm-management-pg`, `mc-llm-jackson`, `mc-jackson`, `jackson-datatype-jsr310` | `LlmRuntimeBuilder`, the one way to put an `LlmRuntime` together: configs in memory (`config(...)`), our models when `mc-llm-model-standard` is on the class path, the file store (`configDirectory(Path)`) or Postgres (`dataSource(DataSource)`); stores in memory and secrets from the process environment as defaults. A method whose optional module is missing fails at once with the artifact to add |
+| `mc-llm-management-file` | the management API, `mc-common`, `mc-file-repo` | configs and prices as JSON files, one directory per namespace |
+| `mc-llm-management-pg` | the management API, `mc-common`, `mc-jdbc` | configs and prices in Postgres, one JSONB document per row |
 | `mc-llm-jackson` | the management API, Jackson | the stored JSON form of configs and prices, as a Jackson module |
-| `mc-llm-demo` | the provider SPI, the OpenAI Java SDK | how a library user calls a model; a provider of one's own on the OpenAI SDK |
+| `mc-llm-demo` | the model API, the OpenAI Java SDK | how a library user calls a model; a chat model of one's own on the OpenAI SDK |
 | `mc-llm-arch-tests` | — | the area's ArchUnit rules |
 
-A caller needs the runtime API only: it names a config, never a provider, model
+A caller needs the gateway API only (it brings the model API with it): it names a config, never a provider, model
 or key. A store asks the management API's `LlmScopeSupplier` for the namespace of each
 call; the agents hand theirs in as `() -> scope.namespace().value()`, a library
 user takes `LlmScopeSupplier.local()`. The file and
 Postgres stores serialise with the host's mapper, which needs `mc-llm-jackson`'s module.
+
+## The three layers
+
+| Word | What it is | Type |
+|------|------------|------|
+| Provider | the vendor: OpenAI, Anthropic … | `LlmModelProvider` (management API, with what the admin form shows); its identity alone is `LlmModelProviderId` (model API) |
+| Model | the connection to one provider, speaking its protocol | `LlmChatModel`, `LlmEmbeddingModel`, `LlmTranscriptionModel` |
+| Config | a stored setting for a model at a provider | `LlmConfig` |
+| Gateway | the router: takes a config's name, resolves it and sends the call to the right model | `LlmChatGateway`, `LlmEmbeddingGateway`, `LlmTranscriptionGateway` |
+
+```
+caller ── LlmChatGateway.chat(LlmChatGatewayRequest)        config name, messages, tools, overrides
+             │  DefaultLlmChatGateway                       name → config, alias, fallback, secrets,
+             │                                              rate limit, retry; merges defaults and overrides
+             ▼
+          LlmChatModel.chatStreaming(LlmModelEndpoint,       base URL and key
+                                     LlmChatModelRequest)    model, messages, tools, temperature,
+             │                                              output limit, parameters — all resolved
+             ▼
+          the provider's HTTP API
+```
+
+A model never sees a config: what routes a call (alias, fallback, retry, rate limit)
+stays in the gateway. The ArchUnit and POM rules of `mc-llm-arch-tests` hold the order:
+the model API on the JDK alone, the gateway API and the management API on it side by side,
+the standard models on the model API alone.

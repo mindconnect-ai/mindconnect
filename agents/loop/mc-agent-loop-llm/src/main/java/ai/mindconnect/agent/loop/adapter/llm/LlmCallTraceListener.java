@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.loop.adapter.llm;
 
-import ai.mindconnect.llm.runtime.api.domain.LlmCallEvent;
+import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
 
 /**
  * Hears every provider call as the LLM gateway reports it — the request as

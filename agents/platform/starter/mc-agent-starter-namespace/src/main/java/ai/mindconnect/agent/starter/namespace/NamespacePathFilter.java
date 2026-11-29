@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.starter.namespace;
 
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.namespace.service.NamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

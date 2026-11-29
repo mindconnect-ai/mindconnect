@@ -13,12 +13,12 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
-import ai.mindconnect.agent.runtime.api.hook.AgentContext;
-import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
-import ai.mindconnect.agent.runtime.api.hook.ToolInvocation;
-import ai.mindconnect.agent.runtime.api.port.out.PromptVariableProvider;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.AgentContext;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.api.domain.ToolInvocation;
+import ai.mindconnect.agent.session.api.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tools.todo.adapter.InMemoryTodoListRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -82,6 +82,6 @@ class TodoPluginTest {
         TurnId turn = TurnId.of("t1");
         ToolInvocation invocation = new ToolInvocation(new AgentContext(SESSION, AGENT, turn),
                 new ToolCall("c1", tool, Map.of()), Optional.empty());
-        return registry.run(RuntimeHook.TOOL_CALL, invocation, ignored -> output);
+        return registry.run(SessionHook.TOOL_CALL, invocation, ignored -> output);
     }
 }

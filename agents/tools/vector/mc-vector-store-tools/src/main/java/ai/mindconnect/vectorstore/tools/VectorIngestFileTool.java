@@ -8,10 +8,10 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 
 import java.util.Optional;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -23,9 +23,10 @@ import java.util.Map;
  * one-call ingestion for workflows ({@code glob → ForEach → vector_ingest_file}).
  * Reads the file from the session's directories — relative to the working
  * directory, or absolute into an additional one, the sandbox every file tool
- * shares — extracts text (via the document reader when
- * {@code mc-agent-tools-document} is on the classpath — docx/pdf/markdown —
- * else plain UTF-8), chunks OpenAI-style (800/400) and embeds into the store,
+ * shares — extracts text through the {@link FileTextReader} it is handed
+ * (Word, PDF and the other documents where {@code mc-agent-tools-document} is
+ * on the classpath, plain UTF-8 for the rest), chunks OpenAI-style (800/400)
+ * and embeds into the store,
  * replacing previous chunks of the same path. A chat's upload store follows
  * the same rule as for the other knowledge tools
  * ({@link VectorTools#refusedStore}).
@@ -35,11 +36,14 @@ public final class VectorIngestFileTool implements Tool {
     private final VectorStores stores;
     private final FileRoots roots;
     private final ToolCallScope callScope;
+    private final FileTextReader reader;
 
-    VectorIngestFileTool(VectorStores stores, FileRoots roots, ToolCallScope callScope) {
+    /** @param reader turns a file into text; see {@link FileTextReader#chained} */
+    VectorIngestFileTool(VectorStores stores, FileRoots roots, ToolCallScope callScope, FileTextReader reader) {
         this.stores = stores;
         this.roots = roots;
         this.callScope = callScope;
+        this.reader = reader;
     }
 
     private String name() {
@@ -90,7 +94,7 @@ public final class VectorIngestFileTool implements Tool {
             return "Error: no such file: " + relative;
         }
         try {
-            String text = extractText(file);
+            String text = reader.read(file);
             String template = arguments.get("template") instanceof String t && !t.isBlank() ? t : null;
             // The chat's own upload store is registered as the chat's, owned by its user.
             SessionId ownChat = VectorTools.ownChatStore(storeName, callScope);
@@ -110,54 +114,26 @@ public final class VectorIngestFileTool implements Tool {
         }
     }
 
-    /**
-     * Document extraction when the document module is present (sections keep
-     * their headings as context); plain UTF-8 otherwise. The reader names the
-     * document relative to a directory: the working directory when the file
-     * is in it, else the file's own directory.
-     */
-    private String extractText(Path file) throws Exception {
-        try {
-            Class.forName("ai.mindconnect.agent.tools.document.DocumentReader");
-            Path base = file.startsWith(roots.base()) ? roots.base() : file.getParent();
-            return DocumentExtraction.sectionsAsText(base, file);
-        } catch (ClassNotFoundException e) {
-            return Files.readString(file, StandardCharsets.UTF_8);
-        }
-    }
-
-    /** Isolated so the optional document types link only when present. */
-    private static final class DocumentExtraction {
-        static String sectionsAsText(Path base, Path file) throws Exception {
-            var model = new ai.mindconnect.agent.tools.document.DocumentReader()
-                    .load(base, file);
-            StringBuilder text = new StringBuilder();
-            for (var section : model.sections()) {
-                if (section.title() != null && !section.title().isBlank()) {
-                    text.append(section.title()).append('\n');
-                }
-                text.append(section.content()).append("\n\n");
-            }
-            return text.toString();
-        }
-    }
-
     /** Factory — same availability rules as the other knowledge tools. */
     public static final class Factory extends VectorTools.BaseFactory {
         private String baseDir;
+        /** Plain text only until {@link #bind}. */
+        private FileTextReader reader = FileTextReader.plainText();
 
         @Override public String name() { return "vector_ingest_file"; }
 
+        /** Files are read through {@link FileTextReader#chained}, the host's reader from the environment first. */
         @Override public void bind(ToolEnvironment env) {
             super.bind(env);
             this.baseDir = env.getString("defaultBaseDir").orElse(null);
+            this.reader = FileTextReader.chained(env.get(DocumentTextReader.class));
         }
 
         @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
             // The session's directories are where the files are; without a session, the configured default.
             String fallback = baseDir == null || baseDir.isBlank() ? System.getProperty("user.home") : baseDir;
             FileRoots roots = caller.map(scope -> scope.fileRoots(fallback)).orElse(FileRoots.of(Path.of(fallback)));
-            return new VectorIngestFileTool(stores, roots, caller.orElse(null));
+            return new VectorIngestFileTool(stores, roots, caller.orElse(null), reader);
         }
     }
 }

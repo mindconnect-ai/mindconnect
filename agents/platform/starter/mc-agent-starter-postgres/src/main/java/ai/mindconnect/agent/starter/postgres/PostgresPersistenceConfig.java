@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.starter.postgres;
 
-import ai.mindconnect.agent.sdk.AgentRuntime;
 import ai.mindconnect.agent.tool.port.out.TimeZones;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -10,9 +9,9 @@ import ai.mindconnect.user.port.out.NotificationRepository;
 import ai.mindconnect.user.port.out.PreferenceRepository;
 import ai.mindconnect.user.port.out.UserRepository;
 import ai.mindconnect.user.port.out.UserToolRepository;
-import ai.mindconnect.user.runtime.UserPlugin;
-import ai.mindconnect.user.runtime.pg.PgUserPlugin;
-import ai.mindconnect.user.service.UserService;
+import ai.mindconnect.user.plugin.UserPlugin;
+import ai.mindconnect.user.adapter.pg.PgUserPlugin;
+import ai.mindconnect.user.port.in.UserService;
 import org.springframework.beans.factory.ObjectProvider;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -27,6 +26,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 
 import javax.sql.DataSource;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Every repository port on Postgres, switched on by
@@ -87,14 +87,14 @@ public class PostgresPersistenceConfig {
         return new PgUserPlugin(encryption.getIfAvailable(), installationZone);
     }
 
-    @Bean UserRepository userRepository(AgentRuntime r) { return r.service(UserRepository.class); }
-    @Bean ApiTokenRepository apiTokenRepository(AgentRuntime r) { return r.service(ApiTokenRepository.class); }
-    @Bean UserToolRepository userToolRepository(AgentRuntime r) { return r.service(UserToolRepository.class); }
-    @Bean NotificationRepository notificationRepository(AgentRuntime r) { return r.service(NotificationRepository.class); }
-    @Bean PreferenceRepository preferenceRepository(AgentRuntime r) { return r.service(PreferenceRepository.class); }
-    @Bean UserService userService(AgentRuntime r) { return r.service(UserService.class); }
+    @Bean UserRepository userRepository(PluginRegistry r) { return r.get(UserRepository.class); }
+    @Bean ApiTokenRepository apiTokenRepository(PluginRegistry r) { return r.get(ApiTokenRepository.class); }
+    @Bean UserToolRepository userToolRepository(PluginRegistry r) { return r.get(UserToolRepository.class); }
+    @Bean NotificationRepository notificationRepository(PluginRegistry r) { return r.get(NotificationRepository.class); }
+    @Bean PreferenceRepository preferenceRepository(PluginRegistry r) { return r.get(PreferenceRepository.class); }
+    @Bean UserService userService(PluginRegistry r) { return r.get(UserService.class); }
     /** The zone each user lives in, for the profile page as for the runtime's prompt and tools. */
-    @Bean TimeZones timeZones(AgentRuntime r) { return r.service(TimeZones.class); }
+    @Bean TimeZones timeZones(PluginRegistry r) { return r.get(TimeZones.class); }
 
     /** Says what the start-up rewrite of earlier ciphertexts changed — nothing on every start after the first. */
     private static void logRewritten(int records, String what) {

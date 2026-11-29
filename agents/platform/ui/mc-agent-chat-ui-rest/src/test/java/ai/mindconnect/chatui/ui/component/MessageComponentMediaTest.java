@@ -1,6 +1,7 @@
 package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource.FileId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -50,7 +51,7 @@ class MessageComponentMediaTest {
     void anAttachmentShownAgainIsOneMutedLineWithoutThumbnailOrActions() throws Exception {
         ManagedMessage m = userMessage(2, java.util.Map.of(
                         "insertedBy",
-                        ai.mindconnect.agent.runtime.capabilities.attachment.AttachmentPlugin.VIEW_TOOL,
+                        AttachmentPlugin.VIEW_TOOL,
                         "attachment", "photo.png"),
                 new ContentPart.Text("[photo.png — image shown again at the assistant's request]"),
                 new ContentPart.Image(new FileId("f-1"), ContentPart.Image.Detail.AUTO, "photo.png"));

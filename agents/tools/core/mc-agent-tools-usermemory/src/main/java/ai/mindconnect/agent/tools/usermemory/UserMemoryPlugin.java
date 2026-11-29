@@ -8,8 +8,8 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.hook.AgentContext;
-import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
+import ai.mindconnect.agent.session.api.domain.AgentContext;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -52,7 +52,7 @@ public final class UserMemoryPlugin implements Plugin {
                 return made;
             }
         };
-        registry.after(RuntimeHook.INSTRUCTIONS,
+        registry.after(SessionHook.INSTRUCTIONS,
                 (context, instructions) -> instructions + section(index.get(), context));
     }
 

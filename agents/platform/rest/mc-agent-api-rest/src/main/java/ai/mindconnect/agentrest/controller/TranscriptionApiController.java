@@ -9,7 +9,7 @@ import ai.mindconnect.agentrest.service.TranscriptionEvent;
 import ai.mindconnect.agentrest.service.TranscriptionJobService;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.Subscription;
-import ai.mindconnect.llm.runtime.api.domain.TranscriptionResult;
+import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -165,7 +165,7 @@ public class TranscriptionApiController {
     }
 
     private TranscriptionJobResult describe(TaskRecord task) {
-        TranscriptionResult result = jobs.resultOf(task).orElse(null);
+        LlmTranscriptionResult result = jobs.resultOf(task).orElse(null);
         return new TranscriptionJobResult(
                 task.id(),
                 task.status().name().toLowerCase(java.util.Locale.ROOT),
@@ -191,7 +191,7 @@ public class TranscriptionApiController {
     private TranscriptionEvent fromRecord(TaskRecord task) {
         String status = task.status().name().toLowerCase(java.util.Locale.ROOT);
         if (task.status() == TaskStatus.COMPLETED) {
-            TranscriptionResult result = jobs.resultOf(task).orElse(null);
+            LlmTranscriptionResult result = jobs.resultOf(task).orElse(null);
             return result == null ? TranscriptionEvent.status(status)
                     : TranscriptionEvent.completed(result.text(), result.language());
         }

@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * The admin UI. The agent runtime — repositories, LLM layer, tools, turn
- * loop — comes from {@code mc-agent-starter-runtime-engine}, built through the
+ * loop — comes from {@code mc-agent-starter-session}, built through the
  * SDK's builder and configured from the
  * {@code mindconnect.*} properties; what is left here is the UI's own.
  */

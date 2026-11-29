@@ -8,7 +8,6 @@ import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import ai.mindconnect.common.DomainException;
 
 import java.time.Instant;
@@ -98,7 +97,7 @@ public final class ChatAgent {
 
     /** The agents this one may hand work to, empty when it may call nobody. */
     public static List<String> roster(ManagedAgent agent) {
-        return SubAgentPlugin.subAgentsOf(agent.definition());
+        return agent.definition().subAgents();
     }
 
     /** The definition on another prompt and another model, everything else as it is. */

@@ -38,7 +38,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-starter-runtime-engine</artifactId>
+            <artifactId>mc-agent-starter-session</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

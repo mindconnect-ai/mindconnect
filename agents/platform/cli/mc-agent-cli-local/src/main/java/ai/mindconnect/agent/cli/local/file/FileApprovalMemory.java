@@ -5,8 +5,8 @@ import java.util.function.Supplier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.port.out.SessionStore;
-import ai.mindconnect.agent.runtime.capabilities.permission.ApprovalMemory;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
 
 /**
  * "Allow for good" as a line in the settings file of the working directory:

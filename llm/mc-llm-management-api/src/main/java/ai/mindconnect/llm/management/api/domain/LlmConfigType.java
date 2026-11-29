@@ -14,7 +14,7 @@ public enum LlmConfigType {
     /**
      * Speech-to-text model: turns recorded audio into text (Whisper and the
      * OpenAI-compatible transcription endpoint). Reached through
-     * {@link ai.mindconnect.llm.runtime.api.port.in.LlmTranscription}; sampling settings
+     * {@code LlmTranscriptionGateway}; sampling settings
      * and the context window do not apply.
      */
     SPEECH_TO_TEXT

@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.todo.adapter.pg;
 
-import ai.mindconnect.agent.management.api.port.out.SessionCleanup;
+import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tools.todo.TodoListRepository;
 import ai.mindconnect.jdbc.Sql;

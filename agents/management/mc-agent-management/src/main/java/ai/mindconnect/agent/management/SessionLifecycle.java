@@ -11,14 +11,14 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.management.api.port.out.SessionLifecycleListener;
-import ai.mindconnect.agent.runtime.api.domain.Session;
-import ai.mindconnect.agent.runtime.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.runtime.api.domain.Turn;
-import ai.mindconnect.agent.runtime.api.port.in.SessionEventListener;
-import ai.mindconnect.agent.runtime.api.port.in.Subscription;
-import ai.mindconnect.agent.runtime.store.SessionRepository;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.api.port.in.Subscription;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.channel.ChannelRegistry;
 
 /**
@@ -76,7 +76,7 @@ public final class SessionLifecycle implements SessionEventListener {
     @Override
     public void onEvent(SessionEvent event) {
         // What a turn says while it runs is nothing a list shows: only that it begins, asks and ends.
-        switch (event.known()) {
+        switch (event.typed()) {
             case TurnStreamEvent.AskingLlm asking -> status(event, ManagedSession.Status.BUSY);
             case SessionStreamEvent.Waiting waiting -> status(event, ManagedSession.Status.WAITING);
             case SessionStreamEvent.Resumed resumed -> status(event, ManagedSession.Status.BUSY);

@@ -10,13 +10,13 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.capabilities.subagent.SubAgentPlugin;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,7 +49,7 @@ class ProjectAgentFilesTest {
             throws IOException {
         write("reader.md", "You read.");
 
-        AgentDefinition reader = files.agents(CALLER, session).get(0);
+        AgentDefinition reader = files.subAgents(CALLER, session).get(0);
 
         assertThat(reader.name()).isEqualTo("reader");
         assertThat(reader.instructions()).isEqualTo("You read.");
@@ -57,7 +57,8 @@ class ProjectAgentFilesTest {
         assertThat(reader.modelSettings()).isEqualTo(CALLER.modelSettings());
         assertThat(reader.maxRounds()).isEqualTo(12);
         assertThat(reader.metadata()).isEqualTo(
-                Map.of(AgentDefinition.AGENT_ID, "a1", AgentDefinition.SUB_AGENT, List.of("explorer")));
+                Map.of(AgentDefinition.AGENT_ID, "a1", AgentDefinition.SUB_AGENT, List.of("explorer"),
+                        SubAgentToolResolver.ORIGIN, "this project"));
     }
 
     @Test
@@ -76,7 +77,7 @@ class ProjectAgentFilesTest {
         write("quiet.md", "---\ntools: []\n---\nYou think.");
         write("careful.md", "---\ndisallowedTools: bash\n---\nYou read.");
 
-        List<AgentDefinition> agents = files.agents(CALLER, session);
+        List<AgentDefinition> agents = files.subAgents(CALLER, session);
 
         AgentDefinition checker = agents.stream().filter(a -> a.name().equals("checker")).findFirst().orElseThrow();
         assertThat(checker.description()).isEqualTo("Checks the build");
@@ -93,8 +94,8 @@ class ProjectAgentFilesTest {
         write("empty.md", "---\nname: nothing\n---\n");
         write("notes.txt", "not an agent");
 
-        assertThat(files.agents(CALLER, session)).isEmpty();
-        assertThat(files.agents(CALLER, new Session(SessionId.of("s2"), UserId.of("ada"), null, CALLER, Map.of(),
+        assertThat(files.subAgents(CALLER, session)).isEmpty();
+        assertThat(files.subAgents(CALLER, new Session(SessionId.of("s2"), UserId.of("ada"), null, CALLER, Map.of(),
                 Instant.EPOCH))).isEmpty();
     }
 

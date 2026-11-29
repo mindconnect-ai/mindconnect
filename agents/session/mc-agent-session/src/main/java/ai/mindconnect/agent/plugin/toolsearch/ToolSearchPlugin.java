@@ -1,0 +1,58 @@
+package ai.mindconnect.agent.plugin.toolsearch;
+
+import java.util.ArrayList;
+import java.util.function.Supplier;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.api.port.out.ToolActivation;
+import java.util.List;
+import java.util.Set;
+
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * Tool search: an agent's held-back tools are left out of the model call
+ * until the agent has searched for them. Without this plugin a held-back
+ * tool is offered like any other — the binding is a wish, this is what
+ * grants it.
+ */
+public final class ToolSearchPlugin implements Plugin {
+
+    private Supplier<ToolActivation> activation;
+
+
+    @Override
+    public String name() {
+        return "tool-search";
+    }
+
+    @Override
+    public void install(PluginRegistry registry) {
+        // Activated tools kept in memory unless a plugin keeps them elsewhere, with the session, say.
+        registry.provideDefault(ToolActivation.class, () -> new InMemoryToolActivation(registry.get(ScopeSupplier.class)));
+        activation = registry.supplier(ToolActivation.class);
+        SessionToolResolver everyTool = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        // Asked only when the tool runs: binding every resolver here would bind this one again, without end.
+        registry.contribute(SessionToolResolver.class, (agent, session) -> ToolResolver.of(List.of(
+                new ToolSearchTool(agent, session, () -> everyTool.forSession(agent, session), activation.get()))));
+
+        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
+            List<String> deferred = context.agent().tools().stream()
+                    .filter(ToolBinding::deferred).map(ToolBinding::name).toList();
+            if (deferred.isEmpty()) {
+                return tools;
+            }
+            Set<String> found = activation.get().activated(context.session().id());
+            List<ToolDefinition> offered = new ArrayList<>(tools.stream()
+                    .filter(tool -> !deferred.contains(tool.name()) || found.contains(tool.name()))
+                    .toList());
+            offered.add(ToolSearchTool.DEFINITION);
+            return offered;
+        });
+    }
+}

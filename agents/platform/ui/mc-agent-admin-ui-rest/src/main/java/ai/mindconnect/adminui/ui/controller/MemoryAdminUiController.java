@@ -36,6 +36,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import ai.mindconnect.plugin.PluginRegistry;
 
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
@@ -65,9 +66,9 @@ public class MemoryAdminUiController {
     private final AgentManagement agents;
 
     @Autowired
-    public MemoryAdminUiController(ObjectProvider<ai.mindconnect.agent.sdk.AgentRuntime> runtime) {
-        this(runtime.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null),
-                runtime.stream().findFirst().flatMap(found -> found.find(AgentManagement.class)).orElse(null));
+    public MemoryAdminUiController(ObjectProvider<PluginRegistry> registry) {
+        this(registry.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null),
+                registry.stream().findFirst().flatMap(found -> found.find(AgentManagement.class)).orElse(null));
     }
 
     MemoryAdminUiController(UserMemoryService memory, AgentManagement agents) {
