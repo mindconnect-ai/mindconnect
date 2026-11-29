@@ -117,7 +117,8 @@ An app has both persistence starters on the classpath; the property picks.
 | `management/mc-agent-management` | The management API on stores — sessions on the session repository of `mc-agent-session`, agents on a repository of their own — as `ManagementPlugin`; `DirectoryPlugin` for where sessions work; what a session finds in the user's and the project's directories — `SkillSourcePlugin` for skills, `ProjectAgentPlugin` for agents; `AgentJson` for an agent as a file. |
 | `session/mc-agent-session-builder` | The runtime for a Java program: one dependency and one builder, `SessionRuntimeBuilder`, that put the engine and the default capabilities together and build the runtime API's `SessionRuntime` — see [Embedding](./embedding.md). |
 | `platform/mc-agent-cli-local` | A coding harness on the command line that runs wholly on this machine, on the session builder alone: no server and no Spring. |
-| `demo/mc-agent-simple-demo` | Runnable embedding examples: a minimal chat and agents delegating to agents, on a runtime built with `SessionRuntimeBuilder` and the infrastructure plugins (`DemoRuntime`). |
+| `demo/mc-agent-loop-demo`, `demo/mc-agent-loop-tools-demo`, `demo/mc-agent-mcp-demo` | Runnable examples of the bare agent loop on `AgentLoopBuilder`: a tool from an annotated method, an image, approvals, a question to the user, skills, sub-agents, the shipped tools and MCP servers. |
+| `demo/mc-agent-session-demo` | Runnable examples of sessions on `SessionRuntimeBuilder`: approvals, skills, sub-agents, steering and follow-ups, guards, hooks, streaming, sessions kept on files across a restart, and the same agent on the loop and in a session. |
 | `demo/mc-extension-demo` | The worked example of an [extension](./admin-ui/extensions.md): tools, a plugin, a page and seeds in one jar. |
 
 ## `server/` — what runs

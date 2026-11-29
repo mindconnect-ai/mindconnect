@@ -174,15 +174,11 @@
         <module>agents/management/mc-agent-management</module>
         <module>agents/management/mc-agent-management-file</module>
         <module>agents/management/mc-agent-management-pg</module>
-        <module>agents/demo/mc-agent-simple-demo</module>
         <module>agents/demo/mc-extension-demo</module>
         <module>agents/demo/mc-agent-loop-demo</module>
         <module>agents/demo/mc-agent-loop-tools-demo</module>
         <module>agents/demo/mc-agent-mcp-demo</module>
         <module>agents/demo/mc-agent-session-demo</module>
-        <module>agents/demo/mc-agent-sdk-demo</module>
-        <module>agents/demo/mc-harness-demo</module>
-        <module>agents/demo/mc-harness-extension-demo</module>
         <module>agents/session/mc-agent-plugin-llm</module>
         <module>agents/session/mc-agent-plugin-jtokkit</module>
         <module>agents/session/mc-agent-session-pg</module>

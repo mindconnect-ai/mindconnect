@@ -14,7 +14,12 @@
     <artifactId>mc-agent-loop-demo</artifactId>
     <name>mc-agent-loop-demo</name>
     <packaging>jar</packaging>
-    <description>The agent loop as a plain library: a Java program that calls a model with tools and keeps the conversation itself. No harness, no server, no storage.</description>
+    <description>The agent loop as a plain library: a Java program that calls a model with tools and keeps the conversation itself. No server, no storage.</description>
+
+    <properties>
+        <!-- exec:java leaves the class loader open, so the HTTP client can finish closing after main returns. -->
+        <exec.keepClassLoaderOpen>true</exec.keepClassLoaderOpen>
+    </properties>
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
@@ -24,7 +29,7 @@
             <artifactId>mc-agent-loop-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- AnnotatedToolAgentLoopDemo: annotated methods as tools. -->
+        <!-- Tools written as annotated methods: @ToolMethod, MethodTool, MethodToolResolver. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tool-annotation</artifactId>

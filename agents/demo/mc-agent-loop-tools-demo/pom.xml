@@ -15,7 +15,12 @@
     <name>mc-agent-loop-tools-demo</name>
     <packaging>jar</packaging>
     <description>The agent loop as a plain library with our real tool plugins: files, bash and the web,
-        found on the classpath through the tool SPI. No harness, no server, no storage.</description>
+        found on the classpath through the tool SPI. No server, no storage.</description>
+
+    <properties>
+        <!-- exec:java leaves the class loader open, so the HTTP client can finish closing after main returns. -->
+        <exec.keepClassLoaderOpen>true</exec.keepClassLoaderOpen>
+    </properties>
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>

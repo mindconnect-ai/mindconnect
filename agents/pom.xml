@@ -103,15 +103,11 @@
         <module>management/mc-agent-management</module>
         <module>management/mc-agent-management-file</module>
         <module>management/mc-agent-management-pg</module>
-        <module>demo/mc-agent-simple-demo</module>
         <module>demo/mc-extension-demo</module>
         <module>demo/mc-agent-loop-demo</module>
         <module>demo/mc-agent-loop-tools-demo</module>
         <module>demo/mc-agent-mcp-demo</module>
         <module>demo/mc-agent-session-demo</module>
-        <module>demo/mc-agent-sdk-demo</module>
-        <module>demo/mc-harness-demo</module>
-        <module>demo/mc-harness-extension-demo</module>
         <module>session/mc-agent-plugin-llm</module>
         <module>session/mc-agent-plugin-jtokkit</module>
         <module>session/mc-agent-session-pg</module>

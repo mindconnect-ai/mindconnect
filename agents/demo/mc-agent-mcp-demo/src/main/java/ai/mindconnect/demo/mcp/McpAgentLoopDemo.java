@@ -3,53 +3,61 @@ package ai.mindconnect.demo.mcp;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
+import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.tools.mcp.McpServer;
-import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /**
- * An agent loop with our tool plugins and the tools of an MCP server: bash
- * from the plugins, the reference filesystem server started on this machine
- * through {@code npx}, both working in a fresh temporary directory. Closing
- * the loop closes both — the plugin registry and the server's connection.
+ * An agent loop with the tools of a local MCP server: the reference filesystem server, started on this
+ * machine through {@code npx} over a fresh temporary directory. Its tools are named after the id given
+ * ({@code fs_read_text_file}); closing the loop ends the server.
  *
- * <p>Needs {@code npx} on the path; makes paid calls to OpenAI, the key comes
- * from the environment or the repository's {@code mc.env} ({@code OPENAI_API_KEY}).
+ * <p>Needs {@code npx}; run with {@code OPENAI_API_KEY} set (paid calls):
+ * {@code mvn -q -f agents/demo/mc-agent-mcp-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.mcp.McpAgentLoopDemo}
  */
 public final class McpAgentLoopDemo {
-
-    private static final String DEFAULT_TASK = "Read todo.txt with the fs tools, write its first item to done.txt "
-            + "with the fs tools, then show both files with their line counts using bash.";
 
     private McpAgentLoopDemo() {
     }
 
     public static void main(String[] args) throws IOException {
-        Path workspace = Files.createTempDirectory("mcp-loop-demo").toRealPath();
+        Path workspace = Files.createTempDirectory("mcp-demo").toRealPath();
         Files.writeString(workspace.resolve("todo.txt"), "water the plants\nanswer the mail\n");
-        System.out.println("workspace: " + workspace);
 
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(OpenAi.config())
-                .instructions("You are a helpful assistant working in the directory " + workspace
-                        + ". Use absolute paths with the fs tools.")
-                .toolPlugin(workspace, Map.of(), List.of("bash")::contains)
-                .mcpServer(McpServer.process("fs",
-                        "npx", "-y", "@modelcontextprotocol/server-filesystem", workspace.toString()))
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(System.getenv("OPENAI_API_KEY"))
+                        .build())
+                .instructions("You work in the directory " + workspace + ". Use absolute paths with the tools, "
+                        + "then answer in one sentence.")
+                .mcpServer(McpServer.process("fs", "npx", "-y", "@modelcontextprotocol/server-filesystem",
+                        workspace.toString()))
                 .build()) {
 
-            TurnOutcome outcome = loop.start(
-                    TurnContext.of(new InMemoryTurnJournal(), Console::print),
-                    TurnMessage.user(args.length > 0 ? String.join(" ", args) : DEFAULT_TASK));
+            String task = "Read todo.txt and write its first item to done.txt.";
+            System.out.println("> " + task);
+            TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal(), McpAgentLoopDemo::print),
+                    TurnMessage.user(task));
+            System.out.printf("%n[%s]%n", outcome);
+            System.out.println("done.txt: " + Files.readString(workspace.resolve("done.txt")).strip());
+        }
+    }
 
-            System.out.println("\n[" + outcome + "]");
+    private static void print(TurnStreamEvent event) {
+        switch (event) {
+            case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
+            case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName());
+            default -> { }
         }
     }
 }

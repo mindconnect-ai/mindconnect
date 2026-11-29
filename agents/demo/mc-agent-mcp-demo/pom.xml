@@ -14,8 +14,13 @@
     <artifactId>mc-agent-mcp-demo</artifactId>
     <name>mc-agent-mcp-demo</name>
     <packaging>jar</packaging>
-    <description>The agent loop as a plain library with the tools of an MCP server beside our tool
-        plugins, in one closeable resolver. No harness, no server, no storage.</description>
+    <description>The agent loop as a plain library with the tools of MCP servers, local and remote.
+        No server, no storage.</description>
+
+    <properties>
+        <!-- exec:java leaves the class loader open, so the HTTP client can finish closing after main returns. -->
+        <exec.keepClassLoaderOpen>true</exec.keepClassLoaderOpen>
+    </properties>
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
@@ -39,17 +44,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-model-standard</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- What toolPlugin(...) needs: the loop's tools from the tool SPI, and the plugins for files and bash. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-tools</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- What mcpServer(...) needs: McpToolResolver and McpServer, with the gateway that starts them. -->

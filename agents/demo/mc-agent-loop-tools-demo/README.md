@@ -3,99 +3,59 @@
 **Library user with our tools:** A Java developer who wants an agent loop inside their own program,
 with the tools mindconnect ships: files, bash and the web.
 
-The agent loop as a plain library, like [`mc-agent-loop-demo`](../mc-agent-loop-demo/README.md),
-but its tools are the real plugins, found on the classpath through the tool SPI. No harness, no
-server, no storage.
+The agent loop as a plain library, like [`mc-agent-loop-demo`](../mc-agent-loop-demo/README.md), with
+the shipped tools found on the classpath. No server, no storage.
 
 ## What it shows
 
-[`AgentLoopWithToolPluginsDemo`](src/main/java/ai/mindconnect/demo/loop/tools/AgentLoopWithToolPluginsDemo.java) asks for a web
-search, a note written to a file and the file shown with bash. Files and bash work in a fresh
-temporary directory, which stays for a look:
-
-```
-workspace: /var/folders/.../T/mc-agent-loop-tools-demo9338344981918993854
-tools: [file_list, file_read, file_write, grep, glob, bash, web_search, web_read]
-> Search the web for the current Java LTS release and its release date. Write a short note ...
-  calls web_search {query=current Java LTS release release date ..., max_results=5, include_content=true}
-  web_search -> Provider answer (generated — treat as a lead, cite the sources below): The current Java LTS ...
-  calls file_write {path=notes.md, content=Current Java LTS release: Java 25. ...}
-  file_write -> Written 224 chars to /var/folders/.../notes.md
-  calls bash {command=cat -n notes.md && echo '---' && wc -l notes.md}
-  bash -> 1 Current Java LTS release: Java 25. ...
-Done — I wrote the note to `notes.md` and showed it with its line count.
-[COMPLETED after 4 round(s), 12999 tokens in, 190 out]
-```
-
-Run it (paid calls to OpenAI and Tavily; the keys come from `OPENAI_API_KEY` and `TAVILY_API_KEY`
-in the environment or the repository's `mc.env`; without a Tavily key there is no `web_search`):
-
-```bash
-mvn -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.AgentLoopWithToolPluginsDemo
-```
-
-## How it reads
+[`BuiltInToolsAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/tools/BuiltInToolsAgentLoopDemo.java)
+writes a file and checks it with bash, in a fresh temporary directory:
 
 ```java
 try (AgentLoop loop = new AgentLoopBuilder()
-        .model(OpenAi.config())
-        .instructions("You are a helpful assistant working in a directory of your own. Use the tools.")
-        .toolPlugin(workspace, Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")),
-                List.of("file_list", "file_read", "file_write", "bash", "web_search", "web_read")::contains)
+        .model(LlmConfig.builder()
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-5.4-mini")
+                .apiKey(System.getenv("OPENAI_API_KEY"))
+                .build())
+        .instructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
+        .toolPlugin(workspace, Map.of(), List.of("file_write", "file_read", "bash")::contains)
         .build()) {
-
-    TurnOutcome outcome = loop.start(
-            TurnContext.of(new InMemoryTurnJournal(), Console::print),
-            TurnMessage.user(DEFAULT_TASK));
-}
 ```
 
-- `toolPlugin(...)` (it needs `mc-agent-loop-tools`, optional in the builder) finds every tool plugin on the
-  classpath through the tool SPI, gives them the settings they read by key and offers those the filter lets
-  through. A plugin tool is a loop tool; the loop has no caller, so the tools are made for nobody in particular,
-  and files and bash work below the workspace, their base directory. The filter is asked on every call, so it
-  may follow settings. Closing the loop closes the plugins.
-- Each round asks the model and runs the tools on the loop's thread.
-- `TurnContext.of` is a turn with a fresh request id and no steering; `Console` prints what the
-  turn reports.
+```
+  calls file_write {path=numbers.txt, content=1 2 3 4 5}
+  calls bash {command=wc -l < numbers.txt && awk '{s+=$1} END {print s}' numbers.txt, timeout=120}
+Done: wrote `numbers.txt`, and the bash output shows 5 lines and a sum of 15.
+[COMPLETED after 3 round(s)]
+```
+
+- `toolPlugin(workingDirectory, settings, filter)` (needs `mc-agent-loop-tools`, optional in the
+  builder) finds the tools of the `mc-agent-tools-*` modules on the classpath, gives them the settings
+  they read by key (`tavilyApiKey` for `web_search`) and offers those the filter lets through. A loop
+  with instructions and no agent offers every tool it has, so the filter picks them; a loop that runs
+  an agent offers what the agent names.
+
+[`ToolboxAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/tools/ToolboxAgentLoopDemo.java) puts
+everything a bare loop can do into one program: the shipped tools (bash, files, web), bash only after
+approval, a question to the user, a skill and a sub-agent read from directories in the resources, and
+two turns on one conversation. It runs unattended. The same program in a session is `ToolboxDemo` of
+[`mc-agent-session-demo`](../mc-agent-session-demo/README.md), with the same builder calls.
+
+## Run
+
+Paid calls to OpenAI, and for the toolbox to Tavily (without a Tavily key there is no `web_search`):
+
+```bash
+export OPENAI_API_KEY=... TAVILY_API_KEY=...
+mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.BuiltInToolsAgentLoopDemo
+mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.ToolboxAgentLoopDemo
+```
 
 ## What it pulls in
 
-Seven dependencies in `pom.xml` and a logger; 34 jars at run time, 20 of them mindconnect modules.
-`web_read` turns HTML into Markdown itself (jsoup); a PDF or Word file it reads only where
-`mc-agent-tools-document` (Tika, PDFBox, POI) is on the classpath as well, and says so otherwise.
+The loop of `mc-agent-loop-demo`, plus `mc-agent-loop-tools` (the tools from the tool SPI),
+`mc-agent-tools` (files, bash) and `mc-agent-tools-web` (web search and read; it brings the document
+converter, see `doc/known-gaps.md`).
 
-```
-mc-agent-loop-tools-demo
-+- mc-agent-loop-builder, mc-agent-loop-llm, mc-llm-builder, mc-llm-model-standard   (as in mc-agent-loop-demo)
-+- mc-agent-loop-tools         -> mc-agent-loop-api, mc-agent-tool (ToolRegistryResolver)
-+- mc-agent-tools              -> mc-agent-tool -> mc-agent-tool-api -> mc-agent-domain, mc-schema
-+- mc-agent-tools-web          -> jsoup, okhttp
-\- slf4j-simple (runtime)
-```
-
-## What is in the way
-
-- **A setting is found by trial.** That `web_search` reads `tavilyApiKey` shows only in its
-  factory's code.
-- **The web tools bring a document converter.** 87 jars for `web_read`; a program that only
-  searches takes them too.
-- **Log4j complains.** Something in the document converter's tree logs through the Log4j API and
-  finds no provider; the demo runs anyway.
-
-## The whole toolbox
-
-[`ToolboxAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/tools/ToolboxAgentLoopDemo.java) puts everything a
-bare loop can do into one program: the real tools (bash, files, web), bash only after approval, a question
-to the user, a skill and a sub-agent read from directories in the resources, and two turns on one
-conversation. Tools, skills, agents and the agent itself are stated exactly as in the session demo
-`ToolboxSdkDemo` of `mc-agent-sdk-demo`, and `AgentLoopBuilder` takes them with the same calls as
-`SessionRuntimeBuilder` there — `model`, `agent`, `toolPlugin`, `tool`, `skillDirectory`, `agentDirectory`,
-`permissionRule` —, offering the agent only the tools, skills and sub-agents it names. It runs unattended: the user's answer is the program argument,
-every approval is given.
-
-```bash
-mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.ToolboxAgentLoopDemo -Dexec.args="the Java team"
-```
-
-Tools from an MCP server beside these: [`mc-agent-mcp-demo`](../mc-agent-mcp-demo/README.md).
+Tools from an MCP server: [`mc-agent-mcp-demo`](../mc-agent-mcp-demo/README.md).

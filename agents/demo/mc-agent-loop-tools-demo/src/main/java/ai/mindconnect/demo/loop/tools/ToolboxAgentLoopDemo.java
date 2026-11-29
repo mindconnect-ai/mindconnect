@@ -8,43 +8,37 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
+import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.service.AskUserTool;
-import ai.mindconnect.common.util.McEnv;
-import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /**
- * Everything a bare loop can do, in one program: our real tools (bash, files,
- * web), a tool that waits for approval, a question to the user, skills and
- * sub-agents read from directories, and two turns on one conversation. The
- * tools, skills, agents and the agent itself are stated exactly as the session
- * demo {@code ToolboxSdkDemo} states them; only running them differs.
+ * Everything a bare loop can do, in one program: the shipped tools (bash, files, web), bash only after
+ * approval, a question to the user, a skill and a sub-agent read from directories
+ * ({@code src/main/resources}), and two turns on one conversation. The agent takes its share of the
+ * tools by naming them. It runs unattended: every approval is given, and the user's answer is fixed.
+ * The session level states the same with {@code SessionRuntimeBuilder}: {@code ToolboxDemo}.
  *
- * <p>Runs unattended: the user's answer is the first program argument (or a
- * default), and every approval is given. Makes paid calls to OpenAI and Tavily
- * ({@code OPENAI_API_KEY}, {@code TAVILY_API_KEY} in {@code mc.env}).
+ * <p>Run with {@code OPENAI_API_KEY} and {@code TAVILY_API_KEY} set (paid calls):
+ * {@code mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.ToolboxAgentLoopDemo}
  */
 public final class ToolboxAgentLoopDemo {
-
-    private static final List<String> TOOL_NAMES = List.of("bash", "file_read", "file_write", "web_search", "web_read");
-
-    private static final List<String> QUESTIONS = List.of(
-            "Find out what the latest stable Java LTS release is, write a note about it to notes.md, "
-                    + "and show me the directory listing with bash.",
-            "Add to the note when the next LTS release is expected, then show me the note with bash.");
 
     private ToolboxAgentLoopDemo() {
     }
 
     public static void main(String[] args) throws IOException, URISyntaxException {
-        String userAnswer = args.length > 0 ? String.join(" ", args) : "the Java team";
-        Path workspace = Files.createTempDirectory("toolbox-loop");
-
+        Path workspace = Files.createTempDirectory("toolbox-loop-demo");
         AgentDefinition assistant = AgentDefinition.of("assistant", "Keeps notes for the team.",
                         "You keep notes in your working directory. You have no web access yourself: hand anything on "
                                 + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
@@ -52,11 +46,15 @@ public final class ToolboxAgentLoopDemo {
                 .withTool("bash", "file_read", "file_write", "ask_user")
                 .withSubAgent("web-researcher");
 
-        // The model, the agent, the tools, skills and sub-agents there are — bash asks first.
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(OpenAi.config())
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(System.getenv("OPENAI_API_KEY"))
+                        .build())
                 .agent(assistant)
-                .toolPlugin(workspace, Map.of("tavilyApiKey", McEnv.get("TAVILY_API_KEY", "")), TOOL_NAMES::contains)
+                .toolPlugin(workspace, Map.of("tavilyApiKey", System.getenv().getOrDefault("TAVILY_API_KEY", "")),
+                        tool -> true)
                 .tool(new AskUserTool())
                 .skillDirectory(resource("skills"))
                 .agentDirectory(resource("agents"))
@@ -64,16 +62,35 @@ public final class ToolboxAgentLoopDemo {
                 .build()) {
             InMemoryTurnJournal conversation = new InMemoryTurnJournal();
 
-            for (String question : QUESTIONS) {
+            for (String question : List.of(
+                    "In which year was Java 1.0 released? Write a note about it to notes.md and show the file with bash.",
+                    "Add to the note who created Java, then show the note with bash.")) {
                 System.out.println("> " + question);
-                TurnContext turn = TurnContext.of(conversation, Console::print);
+                TurnContext turn = TurnContext.of(conversation, ToolboxAgentLoopDemo::print);
                 TurnOutcome outcome = loop.start(turn, TurnMessage.user(question));
                 while (outcome.waitsForAnswer()) {
-                    outcome = loop.resume(turn, outcome.interruptions().stream()
-                            .map(Console.answering(userAnswer)).toList());
+                    outcome = loop.resume(turn, outcome.interruptions().stream().map(ToolboxAgentLoopDemo::answer).toList());
                 }
                 System.out.printf("%n[%s]%n%n", outcome);
             }
+        }
+    }
+
+    /** Every approval is given; a question to the user gets the same answer. */
+    private static InterruptionAnswer answer(Interruption waiting) {
+        if (Interruption.TOOL_APPROVAL.equals(waiting.kind())) {
+            System.out.println("Allow " + waiting.call().toolName() + " " + waiting.call().arguments() + "? yes");
+            return InterruptionAnswer.approve(waiting.id());
+        }
+        System.out.println("? " + waiting.details().get(AskUserTool.QUESTION) + " the Java team");
+        return InterruptionAnswer.text(waiting.id(), "the Java team");
+    }
+
+    private static void print(TurnStreamEvent event) {
+        switch (event) {
+            case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
+            case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName());
+            default -> { }
         }
     }
 

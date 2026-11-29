@@ -1,0 +1,57 @@
+package ai.mindconnect.demo.session;
+
+import java.util.Map;
+
+import ai.mindconnect.agent.loop.adapter.annotation.MethodToolResolver;
+import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+
+/**
+ * An agent in a session: {@code SessionRuntimeBuilder} puts the runtime together from a model and the
+ * tools, the program opens a session for an agent and asks in it. The session keeps the conversation,
+ * so the second question leans on the first.
+ *
+ * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
+ * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.SessionDemo}
+ */
+public final class SessionDemo {
+
+    private SessionDemo() {
+    }
+
+    /** What the model cannot know: the stock of a small warehouse. */
+    static final class Warehouse {
+
+        private final Map<String, Integer> stock = Map.of("chair", 12, "desk", 3, "lamp", 0);
+
+        @ToolMethod("How many pieces of an item are in stock.")
+        int inStock(@ToolParameter("the item in the singular, such as chair") String item) {
+            return stock.getOrDefault(item, 0);
+        }
+    }
+
+    public static void main(String[] args) {
+        AgentDefinition assistant = AgentDefinition.of("assistant", "Knows the warehouse.",
+                "You answer questions about the warehouse in one sentence. Use the tools.").withTool("in_stock");
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(System.getenv("OPENAI_API_KEY"))
+                        .build())
+                .toolResolver(MethodToolResolver.of(new Warehouse()))
+                .build()) {
+            Session session = runtime.openSession(assistant);
+
+            System.out.println(runtime.ask(session, "How many chairs and desks are in stock?"));
+            System.out.println(runtime.ask(session, "And how many of both together?"));
+        }
+    }
+}

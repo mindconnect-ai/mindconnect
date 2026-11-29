@@ -1,53 +1,53 @@
 package ai.mindconnect.demo.mcp;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
-
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
+import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.tools.mcp.McpServer;
-import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /**
- * The same loop with a remote MCP server: DeepWiki, which answers questions
- * about public GitHub repositories over streamable HTTP and needs no account,
- * beside bash from our plugins. A server that wants a token gets it with
- * {@code McpServer.http(id, url).withHeader("Authorization", "Bearer " + token)}.
+ * An agent loop with the tools of a remote MCP server: DeepWiki, which answers questions about public
+ * GitHub repositories over streamable HTTP and needs no account. A server that wants a token gets it
+ * with {@code McpServer.http(id, url).withHeader("Authorization", "Bearer " + token)}.
  *
- * <p>Makes paid calls to OpenAI, the key comes from the environment or the
- * repository's {@code mc.env} ({@code OPENAI_API_KEY}).
+ * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
+ * {@code mvn -q -f agents/demo/mc-agent-mcp-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.mcp.RemoteMcpAgentLoopDemo}
  */
 public final class RemoteMcpAgentLoopDemo {
-
-    private static final String DEFAULT_TASK = "Ask DeepWiki which transports the repository "
-            + "modelcontextprotocol/java-sdk supports, write a two-line answer to transports.md, "
-            + "then show the file with bash.";
 
     private RemoteMcpAgentLoopDemo() {
     }
 
-    public static void main(String[] args) throws IOException {
-        Path workspace = Files.createTempDirectory("remote-mcp-demo").toRealPath();
-        System.out.println("workspace: " + workspace);
-
+    public static void main(String[] args) {
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(OpenAi.config())
-                .instructions("You are a helpful assistant working in the directory " + workspace + ".")
-                .toolPlugin(workspace, Map.of(), List.of("bash")::contains)
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(System.getenv("OPENAI_API_KEY"))
+                        .build())
+                .instructions("Use the DeepWiki tools, then answer in two sentences.")
                 .mcpServer(McpServer.http("deepwiki", "https://mcp.deepwiki.com/mcp"))
                 .build()) {
 
-            TurnOutcome outcome = loop.start(
-                    TurnContext.of(new InMemoryTurnJournal(), Console::print),
-                    TurnMessage.user(args.length > 0 ? String.join(" ", args) : DEFAULT_TASK));
+            String task = "Which transports does the repository modelcontextprotocol/java-sdk support?";
+            System.out.println("> " + task);
+            TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal(), RemoteMcpAgentLoopDemo::print),
+                    TurnMessage.user(task));
+            System.out.printf("%n[%s]%n", outcome);
+        }
+    }
 
-            System.out.println("\n[" + outcome + "]");
+    private static void print(TurnStreamEvent event) {
+        switch (event) {
+            case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
+            case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName());
+            default -> { }
         }
     }
 }

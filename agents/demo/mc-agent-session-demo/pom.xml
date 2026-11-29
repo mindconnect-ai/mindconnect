@@ -14,47 +14,49 @@
     <artifactId>mc-agent-session-demo</artifactId>
     <name>mc-agent-session-demo</name>
     <packaging>jar</packaging>
-    <description>The agent runtime in a plain Java program: agents and sessions the runtime keeps, turns its
-        engine runs, with the capabilities on top of the loop. One step up from mc-agent-loop-demo.</description>
+    <description>Agents in sessions inside a plain Java program: SessionRuntimeBuilder puts the runtime and its
+        capabilities together, the program opens sessions and talks in them. One step up from mc-agent-loop-demo.</description>
+
+    <properties>
+        <!-- exec:java leaves the class loader open, so the HTTP client can finish closing after main returns. -->
+        <exec.keepClassLoaderOpen>true</exec.keepClassLoaderOpen>
+    </properties>
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
+        <!-- The session runtime put together: SessionRuntimeBuilder, with the default capabilities. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-builder</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- What model(LlmConfig...) needs, optional in the builders: the LLM runtime and our models, -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- What the program talks to: SessionService and TurnService. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-api</artifactId>
+            <artifactId>mc-llm-model-standard</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- What runs the turns, and the plugins it is put together from. -->
+        <!-- and, for the loop of LoopAndSessionDemo, the loop's model on the LLM gateway. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-taskqueue</artifactId>
+            <artifactId>mc-agent-loop-llm</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Tools written as annotated methods: @ToolMethod, MethodTool, MethodToolResolver. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session</artifactId>
+            <artifactId>mc-agent-loop-tool-annotation</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- What toolPlugin(...) needs: the tools from the tool SPI, and the shipped files, bash and web tools. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-plugin-llm</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jackson-plugin</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- Our tool plugins, and their resolver for the runtime: PluginToolResolver. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-plugin-toolregistry</artifactId>
+            <artifactId>mc-agent-loop-tools</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -67,15 +69,10 @@
             <artifactId>mc-agent-tools-web</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- The model: the gateway with our models. -->
+        <!-- RestartDemo: sessions kept on files, FileSessionRepositoryPlugin. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-gateway</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-model-standard</artifactId>
+            <artifactId>mc-agent-session-file</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

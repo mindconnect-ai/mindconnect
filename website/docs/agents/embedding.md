@@ -165,9 +165,8 @@ more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, 
 The stores work in the namespace of the call: they ask the registry for the
 `ScopeSupplier`, which the host provides as a service. Every area keeps its
 things in memory unless a store plugin says otherwise, so a runtime in the
-process needs no store plugin at all. A runnable example with stored LLM
-configurations and the tools on the classpath is `DemoRuntime` in
-`agents/demo/mc-agent-simple-demo`:
+process needs no store plugin at all. A runtime with stored LLM configurations,
+the management and the tools on the classpath is put together like this:
 
 ```java
 PluginRegistry registry = new DefaultPluginRegistry();

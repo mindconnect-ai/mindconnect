@@ -153,7 +153,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     the gateway's purge of a deleted namespace, since it knows both; `mc-agent-starter-workflow`
     the workflow stores per namespace and the agent and tool steps (`mc-agent-tools-workflow`
     carries none either)
-  - `session/mc-agent-session-builder` + `demo/mc-agent-simple-demo` — Spring-free
+  - `session/mc-agent-session-builder` + `demo/mc-agent-session-demo` — Spring-free
     embedding facade and runnable examples. The builder installs the session level as plugins in
     one plugin registry: the turn service on the task queue, the default plugins (`DefaultPlugin`)
     and what the program hands over in code; `without(Class)` leaves a default plugin out,
