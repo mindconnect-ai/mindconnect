@@ -86,6 +86,31 @@ class AgentLoopBuilderTest {
     }
 
     @Test
+    void a_tool_given_by_hand_is_not_asked_of_a_resolver() {
+        List<String> asked = new java.util.ArrayList<>();
+        ToolResolver registry = new ToolResolver() {
+            @Override
+            public List<ToolDefinition> toolDefinitions() {
+                return List.of(tool("bash").definition());
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                asked.add(name);
+                return name.equals("bash") ? Optional.of(tool("bash")) : Optional.empty();
+            }
+        };
+        AgentLoop loop = new AgentLoopBuilder().modelGateway(echo)
+                .agent(ai.mindconnect.agent.loop.domain.AgentDefinition.of("a", "A.", "Go.").withTool("ask_user", "bash"))
+                .toolResolver(registry)
+                .tool(tool("ask_user"))
+                .build();
+
+        assertThat(loop.ask(new InMemoryTurnJournal(), "Hi")).isEqualTo("Go. [ask_user, bash]");
+        assertThat(asked).doesNotContain("ask_user");
+    }
+
+    @Test
     void a_model_from_a_config_needs_its_modules_and_says_which() {
         assertThatThrownBy(() -> new AgentLoopBuilder().model(LlmConfig.builder()
                 .provider(StandardLlmModelProvider.OPENAI)

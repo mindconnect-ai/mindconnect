@@ -22,8 +22,14 @@ import ai.mindconnect.plugin.SettingSource;
  * and its value lives in the runtime's plugin registry. Two ways to give one: in code with
  * {@code setting(...)}, or many at once as text under their keys from a {@code SettingSource} — a map
  * here, a properties file or the environment in a program — provided in the registry the runtime is
- * built on. What is set in code comes first; what nobody sets has its default. The registry says
- * which settings there are: every one an installed plugin declared or a tool read, printed below.
+ * built on. What is set in code comes first; what nobody sets has its default.
+ *
+ * <p>The list printed is {@code PluginRegistry.settings()}: the settings the installed plugins declare
+ * ({@code Plugin.settings()}, such as the sub-agents' and the permissions' plugins) and those read so
+ * far without being declared, such as {@code WebSearchToolFactory.API_KEY}, which the built-in tools
+ * read when the runtime is built. A plugin that declares nothing and has not read a setting yet is not
+ * in it, so the list is what this runtime knows, not every setting there is: the constants of the
+ * plugins and tools are, each with its Javadoc.
  *
  * <p>Makes no model call. Run with:
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.SettingsDemo}
@@ -54,11 +60,14 @@ public final class SettingsDemo {
                 .build()) {
 
             System.out.println("The settings of this runtime:");
+            System.out.printf("  %-36s %-12s %s%n", "KEY", "VALUE", "WHAT IT DECIDES");
             for (Setting<?> setting : registry.settings()) {
                 String value;
                 try {
                     Object read = registry.setting(setting);
-                    value = setting.key().endsWith("api-key") ? (read.toString().isBlank() ? "(not set)" : "(set)")
+                    // A key or a password is said to be set, never shown.
+                    value = setting.key().matches(".*(key|password|secret).*")
+                            ? (read.toString().isBlank() ? "(not set)" : "(set)")
                             : String.valueOf(read);
                 } catch (IllegalStateException notSet) {
                     value = "(not set, needed only where it is read)";

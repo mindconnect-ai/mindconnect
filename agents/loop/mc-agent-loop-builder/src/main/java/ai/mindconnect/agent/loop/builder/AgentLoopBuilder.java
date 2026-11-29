@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
@@ -54,7 +55,11 @@ public final class AgentLoopBuilder {
 
     private final List<ToolResolver> toolResolvers = new ArrayList<>();
     private final List<Tool> tools = new ArrayList<>();
-    private final List<BuiltInTools> builtInTools = new ArrayList<>();
+    /**
+     * The built-in tools, each as what makes its resolver from the settings: not as {@code BuiltInTools},
+     * whose module is optional and must stay untouched unless {@link #tools} is called.
+     */
+    private final List<Function<Function<Setting<?>, Object>, ToolResolver>> builtInTools = new ArrayList<>();
     /** The values of settings given in code, by key: what the built-in tools read. */
     private final Map<String, Object> settingValues = new LinkedHashMap<>();
     private final List<SkillResolver> skillResolvers = new ArrayList<>();
@@ -142,7 +147,7 @@ public final class AgentLoopBuilder {
      * as {@code WebSearchToolFactory.API_KEY}, is said with {@link #setting}. Needs {@code mc-agent-loop-tools}.
      */
     public AgentLoopBuilder tools(BuiltInTools tools) {
-        builtInTools.add(tools);
+        builtInTools.add(tools::resolver);
         return this;
     }
 
@@ -229,10 +234,13 @@ public final class AgentLoopBuilder {
             throw new IllegalStateException("A loop needs an agent or instructions: call agent(...) or "
                     + "instructions(...) before build()");
         }
-        builtInTools.forEach(given -> toolResolver(given.resolver(setting ->
+        builtInTools.forEach(made -> toolResolver(made.apply(setting ->
                 settingValues.getOrDefault(setting.key(), setting.defaultValue()))));
-        List<ToolResolver> every = new ArrayList<>(toolResolvers);
+        // The tools given one by one first, as in a session: a resolver over a registry is asked only for
+        // the names nobody gave by hand, and does not report those as missing.
+        List<ToolResolver> every = new ArrayList<>();
         every.add(ToolResolver.of(List.copyOf(tools)));
+        every.addAll(toolResolvers);
         List<SkillResolver> everySkill = new ArrayList<>(skillResolvers);
         everySkill.add(SkillResolver.of(skills.toArray(SkillDefinition[]::new)));
         PromptRenderer renderer = promptRenderer;

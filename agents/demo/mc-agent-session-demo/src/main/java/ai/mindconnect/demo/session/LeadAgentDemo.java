@@ -1,16 +1,22 @@
 package ai.mindconnect.demo.session;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.adapter.annotation.MethodTool;
+import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
@@ -19,16 +25,20 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /**
  * A lead agent and its sub-agents: the lead works out a plan, hands the parts to a copywriter and a
- * translator ({@code run_agent}), checks what comes back against house rules only the lead knows, and
- * asks for rework where a rule is broken. The copywriter tells the lead which angle it chose while it
- * works ({@code send_to_parent}). Everything printed comes from the session's events, the lead's and
- * its sub-agents' ({@code stream(session, true, ...)}): the plan, each hand-out, the sub-agent's
- * message, each result, the check, the rework request and the final result.
+ * translator ({@code run_agent}), checks the copywriter's text with a tool only the lead has
+ * ({@code house_rule_violations}) and asks for rework while the check finds something. The house rules
+ * live in that tool and nowhere in an agent's instructions, so the lead cannot pass them on in the
+ * first hand-out, and the copywriter's first text breaks at least one of them. The copywriter tells the
+ * lead which angle it chose while it works ({@code send_to_parent}).
+ *
+ * <p>Everything printed comes from the events of the lead's session and its sub-agents'
+ * ({@code stream(session, true, ...)}): the plan, each hand-out, the sub-agent's message, each result,
+ * each check, the rework request and the final result.
  *
  * <p>Each {@code run_agent} call opens a new session for the sub-agent: a rework request is a fresh
- * call that restates the earlier draft (the marked step in the lead's instructions). A message a
- * sub-agent sends with {@code send_to_parent} is a turn of its own for the lead, taken up after the
- * lead's running turn has ended.
+ * call that restates the earlier text (the marked step in the lead's instructions). A message a
+ * sub-agent sends with {@code send_to_parent} is a turn of its own for the lead, which starts once the
+ * lead's turn on the task has ended: it is printed as a second lead turn.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.LeadAgentDemo}
@@ -38,30 +48,43 @@ public final class LeadAgentDemo {
     private LeadAgentDemo() {
     }
 
+    @ToolMethod("Checks an English product text against the house rules. Lists every rule the text breaks; "
+            + "'none' when it keeps them all.")
+    static String houseRuleViolations(@ToolParameter("the English product text, exactly as written") String text) {
+        List<String> broken = new ArrayList<>();
+        String[] lines = text.strip().split("\\R");
+        int words = text.strip().split("\\s+").length;
+        if (words > 25) {
+            broken.add("it has " + words + " words; at most 25 are allowed");
+        }
+        if (!lines[lines.length - 1].strip().equals("Made in Bremen.")) {
+            broken.add("its last line must be exactly \"Made in Bremen.\"");
+        }
+        return broken.isEmpty() ? "none" : String.join("; ", broken);
+    }
+
     public static void main(String[] args) throws InterruptedException {
         AgentDefinition copywriter = AgentDefinition.of("copywriter", "Writes short English product texts.",
-                "You write short English product texts from the facts you are given. Before you write, tell the "
+                "You write short English product texts from what you are given. Before you write, tell the "
                         + "lead in one sentence with send_to_parent which angle you chose. Then answer with the "
                         + "text only.");
         AgentDefinition translator = AgentDefinition.of("translator", "Translates English texts into German.",
                 "You translate the text you are given into German. Answer with the translation only.");
         AgentDefinition lead = AgentDefinition.of("lead", "Plans the work and has it done by sub-agents.",
                 """
-                You lead a small team: the sub-agents copywriter and translator. You do no writing yourself.
+                You lead a small team: the sub-agents copywriter and translator. You write no text yourself.
+                For a task:
                 1. Start your answer with "PLAN:" and the steps, one per line.
-                2. Hand each step to its sub-agent with run_agent. Give only the facts of the task: the house
-                   rules below are for your check, so leave them out of the first hand-out.
-                3. Check each result against the house rules. Write "CHECK:", the sub-agent's name and, rule by
-                   rule, kept or broken.
-                4. REWORK STEP: where a rule is broken, call run_agent again for the same sub-agent. It starts
-                   without memory of the earlier call, so put into the message its earlier result word for word
-                   and which rule to fix. Check the new result as in step 3.
-                5. When every result keeps every rule, answer with "FINAL:" and the English and the German text.
-
-                House rules:
-                - An English product text has at most 25 words.
-                - An English product text ends with the line "Made in Bremen."
+                2. Hand the English text to the copywriter with run_agent.
+                3. Check the copywriter's text with house_rule_violations. Write "CHECK:" and what it says.
+                4. REWORK STEP: while the check finds something, call run_agent again for the copywriter. It
+                   starts without memory of the earlier call, so put into the message its earlier text word
+                   for word and what the check found. Then check the new text as in step 3.
+                5. Once the check says none, hand the English text to the translator.
+                6. Answer with "FINAL:", the English and the German text.
+                For a message from a sub-agent: answer in one sentence; do not plan or hand out again.
                 """)
+                .withTool("house_rule_violations")
                 .withSubAgent("copywriter", "translator");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
@@ -72,13 +95,21 @@ public final class LeadAgentDemo {
                         .build())
                 .agent(copywriter)
                 .agent(translator)
+                // Offered only to the agent that names it: the lead.
+                .tool(MethodTool.of(LeadAgentDemo::houseRuleViolations))
                 .build()) {
 
             Session session = runtime.openSession(lead);
             Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.id(), "lead"));
             Set<String> handedOut = ConcurrentHashMap.newKeySet();
+            Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             try (Subscription events = runtime.sessionService().stream(session.id(), true, event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
+                if (fromLead && event.turnId() != null && !leadTurns.containsKey(event.turnId())) {
+                    leadTurns.put(event.turnId(), leadTurns.size() + 1);
+                    System.out.printf("%n[lead's turn %d: %s]%n", leadTurns.get(event.turnId()),
+                            leadTurns.size() == 1 ? "the task" : "a message a sub-agent sent while it worked");
+                }
                 switch (event.typed()) {
                     case SessionStreamEvent.SubAgentStarted started ->
                             roleBySession.put(event.sessionId(), "sub-agent " + started.agentName());
@@ -88,14 +119,17 @@ public final class LeadAgentDemo {
                         System.out.printf("%n[%s] lead -> sub-agent %s: %s%n",
                                 handedOut.add(name) ? "hand-out" : "rework request", name, call.arguments().get("message"));
                     }
+                    case TurnStreamEvent.ToolCallResult result when fromLead
+                            && result.toolName().equals("house_rule_violations") ->
+                            System.out.printf("%n[check] house rules broken: %s%n", result.result());
                     case TurnStreamEvent.ToolCallStarted call when call.toolName().equals("send_to_parent") ->
                             System.out.printf("%n[message while working] %s -> lead: %s%n",
                                     roleBySession.getOrDefault(event.sessionId(), "sub-agent"),
                                     call.arguments().get("message"));
                     case SessionStreamEvent.SubAgentDone done ->
                             System.out.printf("%n[result] sub-agent %s: %s%n", done.agentName(), done.finalText());
-                    case SessionStreamEvent.Done done when fromLead ->
-                            System.out.printf("%n[lead's turn %s]%n", done.status());
+                    case SessionStreamEvent.Done done when fromLead && event.turnId() != null ->
+                            System.out.printf("%n[lead's turn %d %s]%n", leadTurns.get(event.turnId()), done.status());
                     default -> { }
                 }
             })) {
