@@ -1,6 +1,5 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.vectorstore.tools.adapter.file.FileVectorStoreRegistry;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
 import org.junit.jupiter.api.Test;

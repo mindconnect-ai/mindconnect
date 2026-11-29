@@ -22,8 +22,10 @@ working there. How the areas fit, the seams and the patterns with a name:
 
 - Everything that lands in the repository is English: code, comments, javadoc,
   docs, commit messages, PR titles and bodies. Conversation can be German.
-- No framework in a `-core` module or an engine; Spring wiring only in
-  `platform/starter/`, an `-app`, `-rest` or `-ui` module. Controllers are thin.
+- No framework in a `-core` module or an engine. In `agents/`, Spring lives
+  under `agents/platform/spring/` and nowhere else (the few known exceptions are
+  listed in `LevelDependencyTest`); elsewhere Spring wiring only in a starter,
+  an `-app`, `-rest` or `-ui` module. Controllers are thin.
 - One responsibility per class; a name says what the thing is for (no
   `Helper`, `Util`, `Manager`); one constructor per class; Javadoc says why,
   never what or history. The full conventions, with examples:

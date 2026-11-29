@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.plugin;
 
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import static org.assertj.core.api.Assertions.assertThat;
 import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
 import ai.mindconnect.agent.session.api.domain.AgentMetadata;
@@ -75,12 +77,15 @@ class PluginsWithoutTaskQueueTest {
                 SessionToolResolver.of(ToolResolver.of(List.of(tool("web_search"), tool("bash"), tool("read_pdf")))));
         registry.install(new SkillPlugin());
         registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+        // What the plugins keep of a session they keep with it: the session's store, and the session in it.
+        registry.install(new SessionPlugin());
         registry.install(new ToolSearchPlugin());
         registry.install(new SubAgentPlugin());
         registry.install(new PermissionPlugin());
         registry.contribute(PermissionRuleSource.class, session -> List.of(
                 new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
+        registry.get(SessionStore.class).create(SESSION);
     }
 
     @Test

@@ -34,7 +34,9 @@ carry the implementations.
 | `mc-agent-tool-api` | How a tool is bound: `ToolFactory`, `MultiToolProvider`, `ToolRegistry`, `ToolEnvironment`; a tool is the loop's `Tool` — the module a tool depends on; see [creating a tool](./creating-a-tool.md). |
 | `mc-agent-tool` | The implementation of those ports: the ServiceLoader registry `SpiToolRegistry`, the configured and overlay registries, `MapToolEnvironment`, `LocalWorkspaceFiles`. |
 
-## `platform/responses-api/` — the protocol a client talks to an agent with
+## `platform/mc-agent-protocol*` — the protocol a client talks to an agent with
+
+Plain Java, no Spring: these modules lie directly under `platform/`.
 
 | Module | Purpose |
 |--------|---------|
@@ -89,7 +91,7 @@ See [vector store & file store](./vector-store.md).
 All of them build on `common/mc-jdbc`, a tiny JDBC helper (JSONB document
 tables, typed rows, transactions — no ORM). See [Persistence](./persistence.md#postgres).
 
-## `platform/starter/` — Spring Boot starters
+## `platform/spring/mc-agent-starter-*` — Spring Boot starters
 
 | Module | Purpose |
 |--------|---------|
@@ -120,20 +122,22 @@ An app has both persistence starters on the classpath; the property picks.
 
 ## `server/` — what runs
 
-`platform/` is delivery only: `app/` holds the Spring Boot applications, `rest/` and `ui/` the
-libraries they embed, `starter/` their wiring. The installation around the runtime (users,
+`platform/` is delivery only. Spring lives in `platform/spring/` and nowhere else under
+`agents/`: the Spring Boot applications, the REST and UI libraries they embed, security, the
+Spring CLI and the starters, one flat folder per module. The Spring-free delivery modules (the
+protocol and `mc-agent-cli-local`) lie directly under `platform/`. The installation around the runtime (users,
 namespaces, credentials, registries and extensions) is product core and lives in `management/`.
 
 | Module | Purpose |
 |--------|---------|
-| `app/mc-agent-api-app` | Agent server (REST, streaming via SSE) — embeds `mc-agent-api-rest` |
-| `app/mc-agent-admin-ui-app` | Admin UI Spring Boot application |
-| `rest/mc-agent-api-rest` | The REST controllers and DTOs as a library (no Boot main) |
-| `rest/mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime |
-| `ui/mc-agent-admin-ui-rest` | The [Admin UI](./admin-ui/index.md) itself as an embeddable library: controllers serving UiNode JSON under `/admin/api/**`, pages, components, SPA assets |
-| `ui/mc-agent-chat-ui-rest` | The chat screens, embedded by the admin UI |
-| `ui/mc-agent-registry-admin-ui-rest` | The *Registry* screen, embedded by the admin UI. |
-| `ui/mc-mcp-gateway-admin-ui-rest` | The *MCP Servers* screen, embedded by the admin UI. |
+| `platform/spring/mc-agent-api-app` | Agent server (REST, streaming via SSE) — embeds `mc-agent-api-rest` |
+| `platform/spring/mc-agent-admin-ui-app` | Admin UI Spring Boot application |
+| `platform/spring/mc-agent-api-rest` | The REST controllers and DTOs as a library (no Boot main) |
+| `platform/spring/mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime |
+| `platform/spring/mc-agent-admin-ui-rest` | The [Admin UI](./admin-ui/index.md) itself as an embeddable library: controllers serving UiNode JSON under `/admin/api/**`, pages, components, SPA assets |
+| `platform/spring/mc-agent-chat-ui-rest` | The chat screens, embedded by the admin UI |
+| `platform/spring/mc-agent-registry-admin-ui-rest` | The *Registry* screen, embedded by the admin UI. |
+| `platform/spring/mc-mcp-gateway-admin-ui-rest` | The *MCP Servers* screen, embedded by the admin UI. |
 | `platform/spring/mc-agent-security` | Login and API-token security shared by both applications. |
 
 ## `management/` — the product core

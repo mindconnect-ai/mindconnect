@@ -128,8 +128,9 @@ class AgentsArchitectureTest {
      * Spring lives in one folder: no class compiled in a module under agents/
      * outside agents/platform/spring uses Spring, so that an embedded program
      * never carries it. The bytecode half of the POM rule in
-     * {@link LevelDependencyTest}, with the same exceptions; the demos are
-     * covered, most of them show exactly that embedding.
+     * {@link LevelDependencyTest}; its exceptions add the modules that reach
+     * Spring through a library without declaring it. The demos are covered,
+     * most of them show exactly that embedding.
      */
     @ArchTest
     static final ArchRule springOnlyInPlatformSpring = noClasses()
@@ -141,20 +142,20 @@ class AgentsArchitectureTest {
     /** The exception list only shrinks: a listed module that no longer uses Spring must leave it. */
     @ArchTest
     static void springExceptionsStillUseSpring(JavaClasses classes) {
-        for (String module : new TreeSet<>(LevelDependencyTest.SPRING_OUTSIDE_PLATFORM_SPRING.keySet())) {
+        for (String module : new TreeSet<>(LevelDependencyTest.SPRING_USED_OUTSIDE_PLATFORM_SPRING.keySet())) {
             EvaluationResult result = noClasses().that(McModule.inModuleWhere("in " + module, module::equals))
                     .should().dependOnClassesThat().resideInAPackage("org.springframework..")
                     .allowEmptyShould(true).evaluate(classes);
             if (!result.hasViolation()) {
                 throw new AssertionError(module + " is listed as a Spring exception but uses no Spring any more"
-                        + " (or has no classes here) — remove it from LevelDependencyTest.SPRING_OUTSIDE_PLATFORM_SPRING");
+                        + " (or has no classes here) — remove it from LevelDependencyTest.SPRING_USED_OUTSIDE_PLATFORM_SPRING");
             }
         }
     }
 
     private static DescribedPredicate<JavaClass> inSpringException() {
         return McModule.inModuleWhere("in a listed Spring exception",
-                LevelDependencyTest.SPRING_OUTSIDE_PLATFORM_SPRING::containsKey);
+                LevelDependencyTest.SPRING_USED_OUTSIDE_PLATFORM_SPRING::containsKey);
     }
 
     /**

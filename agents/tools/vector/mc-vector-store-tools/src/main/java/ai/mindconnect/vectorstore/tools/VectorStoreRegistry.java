@@ -1,7 +1,5 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.vectorstore.tools.adapter.pg.PgVectorStoreRegistry;
-import ai.mindconnect.vectorstore.tools.adapter.file.FileVectorStoreRegistry;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 
 import java.util.List;

@@ -135,11 +135,12 @@ the builder a registry of its own, `registry(PluginRegistry)`, and asks that:
 
 The default capabilities, each a plugin: skills, tool search, sub-agents
 (`run_agent`, `run_agents`, `list_agents`), permissions and input and output
-guards from the session core, `mc-agent-session`; the prompt with its
-variables, [memory](./memory.md), traces, response reviewers and session
+guards from the session core, `mc-agent-session`, which also gives every template
+the plain facts (`agent_name`, `user_id`, `session_id`, `tools`); the date and time
+(`DateTimePlugin`), [memory](./memory.md), response reviewers and session
 titles from `mc-agent-plugins-standard`. **A plugin of a kind
 the builder installs itself takes that one's place**, in the same position —
-`.plugin(new SubAgentPlugin(inherited, 3))` configures the sub-agents instead
+`.plugin(new SubAgentPlugin())` with its settings configures the sub-agents instead
 of adding a second set — and every other plugin comes after the defaults.
 
 ## What an installation adds
@@ -151,7 +152,7 @@ more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, 
 
 | Plugin | Brings |
 |---|---|
-| `File…`, `InMemory…`, `Pg…RepositoryPlugin` of each area, `LlmRepositoryPlugin` | the repositories the others ask for — LLM configs and prices, messages, sessions, agents, skills, traces, todo lists, the users' memory, workflows — on files under a data directory, in memory, or in one Postgres database; one plugin per area and place, each from the area's own module |
+| `File…`, `Pg…RepositoryPlugin` of each area, `LlmRepositoryPlugin` | the repositories the others ask for, in memory where none is installed — LLM configs and prices, messages, sessions, agents, skills, traces, todo lists, the users' memory, workflows — on files under a data directory, in memory, or in one Postgres database; one plugin per area and place, each from the area's own module |
 | `LlmGatewayPlugin`, `ModelGatewayPlugin` | the stored LLM configurations as models: a gateway per provider family behind one chat that routes by the configuration's name, embeddings, transcription, credentials encrypted — and the loop's model port over it with a key, a trace of every provider call — and the runtime's model on top |
 | `ToolRegistryPlugin` | the tool registry over the `mc-agent-tools-*` modules on the classpath, less the tools switched off, with the operator's settings laid over them; a tool asks its environment for a service of the runtime, a service of the host, or a setting |
 | `FileStorePlugin` | the file store uploads go into, the vector stores, and the reader that hands a model the bytes of a file |

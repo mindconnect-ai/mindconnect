@@ -95,7 +95,7 @@ class LevelDependencyTest {
     void no_module_outside_platform_spring_declares_a_spring_dependency_and_the_exceptions_only_shrink() {
         PomGroupDependencyRule rule = new PomGroupDependencyRule(root, Set.of("agents"), Set.of(PLATFORM_SPRING),
                 "org.springframework");
-        assertEquals(List.of(), rule.violations(SPRING_OUTSIDE_PLATFORM_SPRING),
+        assertEquals(List.of(), rule.violations(SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING),
                 "modules outside " + PLATFORM_SPRING + " that depend on Spring");
     }
 
@@ -103,14 +103,26 @@ class LevelDependencyTest {
     static final String PLATFORM_SPRING = "agents/platform/spring";
 
     /**
-     * The modules outside agents/platform/spring that use Spring today, by
-     * artifact id, each with why; held by the POM rule above and by the
-     * bytecode rule in {@link AgentsArchitectureTest}. The list only shrinks.
+     * The modules outside agents/platform/spring that declare a Spring
+     * artifact today, by artifact id, each with why; held by the POM rule
+     * above. The list only shrinks.
      */
-    static final Map<String, String> SPRING_OUTSIDE_PLATFORM_SPRING = Map.ofEntries(
+    static final Map<String, String> SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING = Map.ofEntries(
             entry("mc-agent-tools-virtual-env", "carries its own Spring auto-configuration and a controller (known gap)"),
             entry("mc-mcp-gateway-local", "carries its own Spring auto-configuration (known gap)"),
             entry("mc-extension-demo", "an extension for the Spring admin app: it compiles against the host's Spring"));
+
+    /**
+     * The modules outside agents/platform/spring whose classes use Spring
+     * today, held by the bytecode rule in {@link AgentsArchitectureTest}:
+     * those that declare it, and those that reach it through a library of
+     * common/ without declaring it. The list only shrinks.
+     */
+    static final Map<String, String> SPRING_USED_OUTSIDE_PLATFORM_SPRING = Stream.concat(
+                    SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING.entrySet().stream(),
+                    Stream.of(entry("mc-agent-registry-initialdata",
+                            "reads seeds as Spring Resources through common/mc-initial-data (spring-core)")))
+            .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
 
     /**
      * The platform modules that are neither a starter nor an app: told by

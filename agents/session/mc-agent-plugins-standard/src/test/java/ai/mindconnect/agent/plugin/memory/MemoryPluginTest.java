@@ -63,6 +63,8 @@ class MemoryPluginTest {
     @BeforeEach
     void install_memory() {
         registry = new DefaultPluginRegistry();
+        // A fresh store too: what a session kept, the summary among it, goes with the store.
+        stored = null;
         registry.provide(TokenCounter.class, () -> String::length);
         registry.provide(PromptRenderer.class, () -> (template, variables) -> template);
         registry.provide(ModelGateway.class, () -> new ModelGateway() {
@@ -100,7 +102,9 @@ class MemoryPluginTest {
 
             @Override
             public Session update(SessionId sessionId, UnaryOperator<Session> change) {
-                throw new UnsupportedOperationException();
+                // Where the summary is kept: with the session — the turn's own where no other is stored.
+                stored = change.apply(stored == null ? SESSION : stored);
+                return stored;
             }
 
             @Override

@@ -105,7 +105,9 @@ its cause.
   A service depends on ports, never on an adapter.
 - **No framework in the core.** `-core` modules and the engines (`mc-workflow`,
   `mc-task-queue`) import neither Spring nor Jackson databind nor JDBC. Spring
-  wiring lives in `platform/starter/`, an `-app`, `-rest` or `-ui` module.
+  wiring lives in a starter, an `-app`, `-rest` or `-ui` module; in `agents/`,
+  Spring lives under `agents/platform/spring/` and nowhere else (the known
+  exceptions, each with its reason, are listed in `LevelDependencyTest`).
 - **Controllers are thin**: routing, request mapping, rendering. A controller
   never injects another controller.
 - **A file format never depends on a class name.** Persisted JSON carries a

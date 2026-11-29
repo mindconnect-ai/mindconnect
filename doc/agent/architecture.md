@@ -175,8 +175,11 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     modules use the `-api` modules, starters and apps wire the implementations
   - `platform/` — delivery only: the protocol, REST, the screens, security, the CLI, the starters
     and the apps; no tools, session, loop or shared module knows it. Spring lives in
-    `platform/spring/` and nowhere else under `agents/` (rule `SpringOnlyInPlatformSpring…`;
-    the known exceptions are listed in `SpringDependencyTest`). Directly under `platform/` lie the
+    `platform/spring/` and nowhere else under `agents/` (held by `LevelDependencyTest` on the
+    POMs and `AgentsArchitectureTest` on the bytecode; the known exceptions,
+    `mc-agent-tools-virtual-env`, `mc-mcp-gateway-local`, the Spring extension
+    `mc-extension-demo` and, in the bytecode only, `mc-agent-registry-initialdata` through
+    `common/mc-initial-data`, are listed there). Directly under `platform/` lie the
     Spring-free modules: `mc-agent-protocol`, `mc-agent-protocol-openai`,
     `mc-agent-protocol-runtime`, and `mc-agent-cli-local` (a coding harness on the session
     builder alone)

@@ -1,6 +1,5 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.vectorstore.tools.adapter.file.FileVectorStoreRegistry;
 import ai.mindconnect.common.StaleVersionException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

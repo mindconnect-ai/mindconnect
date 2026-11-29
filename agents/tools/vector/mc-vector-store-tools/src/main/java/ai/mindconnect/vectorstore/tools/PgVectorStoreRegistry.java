@@ -1,9 +1,5 @@
-package ai.mindconnect.vectorstore.tools.adapter.pg;
+package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.vectorstore.tools.IndexDefinition;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
-import ai.mindconnect.vectorstore.tools.VectorStoreRegistry;
-import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;

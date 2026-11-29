@@ -122,7 +122,7 @@ The `start.sh` scripts read these from the git-ignored `mc.env`; as Spring
 properties they are `mindconnect.persistence` and `mindconnect.postgres.url` /
 `username` / `password` / `pool-size`. The Admin UI, the agent server and the
 standalone workflow admin app all honour the same switch. Behind it stand two
-Spring Boot starters in `agents/platform/starter/` — `mc-agent-starter-file` and
+Spring Boot starters in `agents/platform/spring/` — `mc-agent-starter-file` and
 `mc-agent-starter-postgres`; an application has both on the classpath and the
 property decides which one configures the repositories.
 

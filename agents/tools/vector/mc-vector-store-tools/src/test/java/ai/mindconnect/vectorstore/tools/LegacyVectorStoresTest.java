@@ -1,6 +1,5 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.vectorstore.tools.adapter.file.FileVectorStoreRegistry;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex;

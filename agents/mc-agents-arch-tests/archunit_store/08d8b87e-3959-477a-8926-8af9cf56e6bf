@@ -77,7 +77,7 @@ ai.mindconnect.agent.tools.virtualenv.OnBehalfTokens has 3 constructors
 ai.mindconnect.agent.tools.virtualenv.RemoteWorkspaceFiles has 2 constructors
 ai.mindconnect.agent.tools.virtualenv.VirtualEnvClientException has 2 constructors
 ai.mindconnect.agent.tools.virtualenv.VirtualEnvWorkspaceProvider has 2 constructors
-ai.mindconnect.agent.trace.adapter.FileLlmCallTraceRepository has 2 constructors
+ai.mindconnect.agent.trace.adapter.file.FileLlmCallTraceRepository has 2 constructors
 ai.mindconnect.agent.trace.adapter.memory.InMemoryLlmCallTraceRepository has 2 constructors
 ai.mindconnect.agent.trace.adapter.pg.PgLlmCallTraceRepository has 3 constructors
 ai.mindconnect.agentrest.controller.MemoryApiController has 2 constructors

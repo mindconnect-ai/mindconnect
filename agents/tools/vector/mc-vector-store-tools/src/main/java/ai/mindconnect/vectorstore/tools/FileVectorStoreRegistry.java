@@ -1,9 +1,5 @@
-package ai.mindconnect.vectorstore.tools.adapter.file;
+package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.vectorstore.tools.IndexDefinition;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
-import ai.mindconnect.vectorstore.tools.VectorStoreRegistry;
-import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
 import ai.mindconnect.filerepo.FileWrites;
 import ai.mindconnect.filerepo.PathLocks;
 import ai.mindconnect.jackson.JsonMapperFactory;

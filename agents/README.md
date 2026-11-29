@@ -76,7 +76,9 @@ ones it wants.
 |--------|---------|
 | `mc-vector-store-tools` | The `knowledge` tool group (`vector_upsert`, `vector_search`, …) over the stores in `vectorstore/` |
 
-### `platform/responses-api/` — the protocol a client talks to an agent with
+### `platform/mc-agent-protocol*` — the protocol a client talks to an agent with
+
+Plain Java, no Spring: these modules lie directly under `platform/`.
 
 | Module | Purpose |
 |--------|---------|
@@ -160,7 +162,7 @@ MC_POSTGRES_PASSWORD=…
 
 Embedding without Spring: `SessionRuntimeBuilder` of `mc-agent-session-builder` with the Postgres store plugins (see `website/docs/agents/embedding.md`).
 
-### `platform/starter/` — Spring Boot starters
+### `platform/spring/mc-agent-starter-*` — Spring Boot starters
 
 | Module | Purpose |
 |--------|---------|
@@ -175,19 +177,25 @@ are plain libraries — a Spring Boot server gets their wiring from the two star
 
 ### `server/` — what runs
 
-Four subdirectories: `app/` the Spring Boot applications, `rest/` and `ui/` the libraries they
-embed, `core/` the installation around the runtime (plain Java; Postgres adapters under `adapter/`).
+Spring lives in `platform/spring/` and nowhere else under `agents/`: the Spring Boot
+applications, the REST and UI libraries they embed, security, the Spring CLI and the starters,
+one flat folder per module. The Spring-free delivery modules (the protocol and
+`mc-agent-cli-local`) lie directly under `platform/`. The rule is held on the POMs
+(`LevelDependencyTest`) and on the bytecode (`AgentsArchitectureTest`); its known exceptions are
+`mc-agent-tools-virtual-env` and `mc-mcp-gateway-local` (their own Spring auto-configuration, a
+known gap), `mc-extension-demo` (an extension compiled against the admin app's Spring) and, in the
+bytecode only, `mc-agent-registry-initialdata` (Spring `Resource`s through `common/mc-initial-data`).
 
 | Module | Purpose |
 |--------|---------|
-| `app/mc-agent-api-app` | Agent server (REST, streaming via SSE) |
-| `app/mc-agent-admin-ui-app` | Admin UI application, port 9090 |
-| `rest/mc-agent-api-rest` | The REST API as a library |
-| `rest/mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime |
-| `ui/mc-agent-admin-ui-rest` | The admin UI as an embeddable library |
-| `ui/mc-agent-chat-ui-rest` | The chat screens |
-| `ui/mc-agent-registry-admin-ui-rest` | The `/registry` screen |
-| `ui/mc-mcp-gateway-admin-ui-rest` | The `/mcp-gateway` screen |
+| `platform/spring/mc-agent-api-app` | Agent server (REST, streaming via SSE) |
+| `platform/spring/mc-agent-admin-ui-app` | Admin UI application, port 9090 |
+| `platform/spring/mc-agent-api-rest` | The REST API as a library |
+| `platform/spring/mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime |
+| `platform/spring/mc-agent-admin-ui-rest` | The admin UI as an embeddable library |
+| `platform/spring/mc-agent-chat-ui-rest` | The chat screens |
+| `platform/spring/mc-agent-registry-admin-ui-rest` | The `/registry` screen |
+| `platform/spring/mc-mcp-gateway-admin-ui-rest` | The `/mcp-gateway` screen |
 | `platform/spring/mc-agent-security` | Login and API-token security shared by both apps |
 
 `platform/` is delivery only: the protocol, REST, the screens, security, the CLI,
@@ -196,7 +204,7 @@ the starters and the apps. What the product is lives one level down, in `managem
 ### `management/` — the product core, without Spring
 
 Plain Java, each with its file and Postgres adapters beside it; a Spring Boot server
-gets the wiring from the starters in `platform/starter/`.
+gets the wiring from the starters in `platform/spring/`.
 
 | Module | Purpose |
 |--------|---------|
