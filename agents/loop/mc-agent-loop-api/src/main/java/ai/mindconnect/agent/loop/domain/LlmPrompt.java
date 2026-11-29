@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
  * Everything one model call is given: the model settings of the agent, the
@@ -24,5 +26,25 @@ public record LlmPrompt(ModelSettings modelSettings, String instructions, List<T
         instructions = instructions == null ? "" : instructions;
         tool = List.copyOf(tool);
         history = List.copyOf(history);
+    }
+
+    /** Copy that sends this conversation instead; settings, instructions and tools stay. */
+    public LlmPrompt withHistory(List<TurnMessage> changed) {
+        return new LlmPrompt(modelSettings, instructions, tool, changed);
+    }
+
+    /**
+     * Copy with the last user message of the conversation changed by {@code change} — where a hook
+     * adds to what the user asked, for the model only. Unchanged when there is no user message.
+     */
+    public LlmPrompt withLastUserMessage(UnaryOperator<TurnMessage> change) {
+        List<TurnMessage> changed = new ArrayList<>(history);
+        for (int i = changed.size() - 1; i >= 0; i--) {
+            if (changed.get(i).type() == TurnMessage.Type.USER) {
+                changed.set(i, change.apply(changed.get(i)));
+                return withHistory(changed);
+            }
+        }
+        return this;
     }
 }

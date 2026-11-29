@@ -91,6 +91,49 @@ This makes the runtime zero-dependency: it boots and persists with nothing but a
 writable folder — no database, no migrations, ideal for local development and
 single-node deployments.
 
+### Turns on files
+
+The sessions and their messages are not all a restart has to find: a turn that waits
+for an approval, or is queued behind another, lives in the task queue, and the queue
+keeps its tasks in memory unless a plugin brings another one. `FileTaskQueuePlugin`
+(module `mc-agent-session-taskqueue-file`) is that plugin for files: installed beside
+`FileSessionRepositoryPlugin`, it provides a queue over `mc-task-queue-file`'s stores
+in place of the queue in memory, under the same data directory:
+
+```java
+new SessionRuntimeBuilder()
+        .plugin(new FileSessionRepositoryPlugin())
+        .plugin(new FileTaskQueuePlugin())
+        .setting(InstallationSetting.DATA_DIRECTORY, dataDirectory)
+        // …
+        .build();
+```
+
+```
+<data.base-dir>/task-queue/tasks/<task id>.json        one file per task
+<data.base-dir>/task-queue/tasks/.lock
+<data.base-dir>/task-queue/shared-state/<id>.json      the order of each session's turns
+<data.base-dir>/task-queue/shared-state/.lock
+```
+
+A runtime started anew over the same directory finds a waiting turn with
+`runtime.unfinishedTurn(session)` and goes on with it through `runtime.resume(…)`
+(`RestartDemo`). What happens to a turn that was in the middle of a model call:
+
+- **The runtime was closed**: the queue hands the turn back as queued, and the next
+  runtime runs it again from its start once its turn service is first used — the
+  model is asked the same question once more.
+- **The process died**: the turn is found running with nobody running it, and the next
+  runtime fails it ("interrupted by restart"); the session goes on with its next turn.
+
+Every file is written to a temporary file beside it and moved into place, so a crash in
+the middle of a write leaves the previous version whole. The stores keep their state in
+memory and write through, which is right only for **one process per data directory**:
+each directory is held by its `.lock` while the runtime is open, and a second process is
+refused. Several nodes on one queue need the Postgres task store
+(`mindconnect.task-queue.store=jdbc`). The queue on files keeps finished tasks as the
+queue in memory does — until the host purges them.
+
 Besides the file adapters there is a full **in-memory** family
 (`InMemorySessionRepository`, `InMemorySessionMessageRepository`, …) behind
 the `InMemory…RepositoryPlugin`s — `mindconnect.persistence=memory` in a Spring app, the

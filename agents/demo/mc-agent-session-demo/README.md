@@ -45,12 +45,15 @@ may stop to ask.
 | [`ApprovalDemo`](src/main/java/ai/mindconnect/demo/session/ApprovalDemo.java) | `permissionRule(PermissionRule.ask("bash"))`: each bash call waits for `y`/`n`, `runtime.resume` carries the answers |
 | [`SkillDemo`](src/main/java/ai/mindconnect/demo/session/SkillDemo.java) | skills written in code, `skill(...)`; the agent loads the one it needs |
 | [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `withSubAgent(...)` and `agent(...)`: a web researcher in a session of its own, with the shipped web tools |
-| [`SteeringDemo`](src/main/java/ai/mindconnect/demo/session/SteeringDemo.java) | `followUp`, `steer` into a running turn, `attach` |
+| [`LeadAgentDemo`](src/main/java/ai/mindconnect/demo/session/LeadAgentDemo.java) | a lead agent plans, hands the parts to sub-agents, hears from one while it works (`send_to_parent`), checks the results against its own rules and asks for rework; printed from the events of the lead's session and its sub-agents' |
+| [`SteeringDemo`](src/main/java/ai/mindconnect/demo/session/SteeringDemo.java) | a listener of `start` steers the running turn with `steer(session, …)` when the first tool result arrives; the session stream tells when the turn takes the message up |
+| [`FollowUpDemo`](src/main/java/ai/mindconnect/demo/session/FollowUpDemo.java) | `followUp` queues a second question as the next turn while the first runs, `attach` follows each |
 | [`StreamingDemo`](src/main/java/ai/mindconnect/demo/session/StreamingDemo.java) | the answer token by token through the listener of `start`, and its cost |
-| [`GuardDemo`](src/main/java/ai/mindconnect/demo/session/GuardDemo.java) | `inputGuard` refuses a rude message before a turn exists, `outputGuard` adds a disclaimer |
-| [`ModelCallHookDemo`](src/main/java/ai/mindconnect/demo/session/ModelCallHookDemo.java) | a plugin on `SessionHook.MODEL_CALL` changes what the model reads, not what the session stores |
-| [`RedactionDemo`](src/main/java/ai/mindconnect/demo/session/RedactionDemo.java) + [`RedactionPlugin`](src/main/java/ai/mindconnect/demo/session/RedactionPlugin.java) | names, e-mail addresses and phone numbers as placeholders for the model, the originals for tools, session and user |
+| [`GuardDemo`](src/main/java/ai/mindconnect/demo/session/GuardDemo.java) | `inputGuard` refuses a rude message before a turn exists (`TurnRefusedException` with its reason), `outputGuard` adds a disclaimer with `withText` |
+| [`ModelCallHookDemo`](src/main/java/ai/mindconnect/demo/session/ModelCallHookDemo.java) | a hook on `SessionHook.MODEL_CALL`, `plugin(Plugin.before(...))`, changes what the model reads, not what the session stores |
+| [`RedactionDemo`](src/main/java/ai/mindconnect/demo/session/RedactionDemo.java) + [`RedactionPlugin`](src/main/java/ai/mindconnect/demo/session/RedactionPlugin.java) | names (and the session owner's), e-mail addresses and phone numbers as placeholders for every model call of the session — turn, title, summary — the originals for tools, session and user, also in the streamed answer |
 | [`RestartDemo`](src/main/java/ai/mindconnect/demo/session/RestartDemo.java) | `FileSessionRepositoryPlugin` and a data directory: a second runtime resumes the session with `resumeSession` |
+| [`SettingsDemo`](src/main/java/ai/mindconnect/demo/session/SettingsDemo.java) | plugin and tool settings in code (`setting(SubAgentPlugin.MAX_DEPTH, 3)`, `setting(WebSearchToolFactory.API_KEY, …)`) and from a `SettingSource`, and the list of every setting the runtime has; no model call |
 | [`LoopAndSessionDemo`](src/main/java/ai/mindconnect/demo/session/LoopAndSessionDemo.java) | one `AgentDefinition` on the bare loop and in a session |
 | [`ToolboxDemo`](src/main/java/ai/mindconnect/demo/session/ToolboxDemo.java) | everything at once: shipped tools, approval, a question to the user, a skill and a sub-agent from directories ([`src/main/resources`](src/main/resources)) |
 
@@ -72,7 +75,7 @@ mc-agent-session-demo
 +- mc-agent-session-builder       -> the session runtime, the task queue, the default plugins, mc-agent-loop-builder
 +- mc-llm-builder, mc-llm-model-standard, mc-agent-loop-llm   (the model, optional in the builders)
 +- mc-agent-loop-tool-annotation  (@ToolMethod)
-+- mc-agent-loop-tools, mc-agent-tools, mc-agent-tools-web    (toolPlugin and the shipped tools)
++- mc-agent-loop-tools, mc-agent-tools, mc-agent-tools-web    (BuiltInTools and the shipped tools)
 +- mc-agent-session-file          (RestartDemo)
 \- slf4j-simple (runtime; simplelogger.properties keeps the libraries at WARN)
 ```

@@ -16,11 +16,6 @@
     <packaging>jar</packaging>
     <description>The agent loop as a plain library: a Java program that calls a model with tools and keeps the conversation itself. No server, no storage.</description>
 
-    <properties>
-        <!-- exec:java leaves the class loader open, so the HTTP client can finish closing after main returns. -->
-        <exec.keepClassLoaderOpen>true</exec.keepClassLoaderOpen>
-    </properties>
-
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
         <!-- The loop put together: AgentLoopBuilder, with the loop and its API. -->

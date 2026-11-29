@@ -45,6 +45,7 @@ import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.session.api.domain.TurnAdmission;
@@ -167,7 +168,8 @@ class TaskQueueWithPluginsTest {
         registry.install(new ToolSearchPlugin());
         registry.install(new SubAgentPlugin());
         registry.install(new PermissionPlugin());
-        registry.around(SessionHook.MODEL_CALL, (call, next) -> watched("model_call", () -> next.apply(call)));
+        registry.around(SessionHook.MODEL_CALL, (call, next) -> watched("model_call " + call.purpose(),
+                () -> next.apply(call)));
         registry.around(SessionHook.TOOL_CALL, (invocation, next) -> watched("tool_call " + invocation.call().toolName(),
                 () -> next.apply(invocation)));
         registry.install(new InputGuardPlugin());
@@ -196,11 +198,15 @@ class TaskQueueWithPluginsTest {
 
         assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turn.outcome().text()).isEqualTo("Hello.");
+        // read back from the finished task's state: the stored message, with its id
+        assertThat(turn.outcome().answer()).contains(turns.messages(turn.id()).getLast());
         LlmPrompt asked = model.requests.get(0);
         assertThat(asked.instructions()).startsWith("You lead.").contains("citations: How to cite sources.");
         assertThat(asked.tool()).extracting(ToolDefinition::name).containsExactlyInAnyOrder(
                 "bash", "ask_user", "skill", "tool_search", "run_agent", "run_agents", "list_agents");
-        assertThat(calls).containsExactly("model_call ok");
+        // The session's title is asked through the same hook, in the background: it may or may not be there yet.
+        assertThat(calls).filteredOn(call -> !call.startsWith("model_call session-title"))
+                .containsExactly("model_call turn ok");
     }
 
     @Test
@@ -532,7 +538,8 @@ class TaskQueueWithPluginsTest {
         });
 
         assertThatThrownBy(() -> turns.submit(TurnRequest.text(session.id(), "Hi")))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not here");
+                .isInstanceOfSatisfying(TurnRefusedException.class,
+                        refused -> assertThat(refused.reason()).isEqualTo("not here"));
         assertThat(model.requests).isEmpty();
     }
 
@@ -541,8 +548,7 @@ class TaskQueueWithPluginsTest {
         registry.contribute(GuardResolver.class, new GuardResolver() {
             @Override
             public List<OutputGuard> outputGuards(Session in) {
-                return List.of((context, answer) ->
-                        TurnMessage.assistant(answer.text() + " This is not investment advice."));
+                return List.of((context, answer) -> answer.withText(answer.text() + " This is not investment advice."));
             }
         });
         model.script.add(TurnMessage.assistant("Buy."));

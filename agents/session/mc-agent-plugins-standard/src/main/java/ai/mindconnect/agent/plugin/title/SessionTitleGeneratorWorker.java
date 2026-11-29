@@ -14,14 +14,22 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.session.api.domain.AgentContext;
 import ai.mindconnect.agent.session.api.domain.BackgroundModel;
+import ai.mindconnect.agent.session.api.domain.ModelCall;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.agent.session.api.port.out.BackgroundWorker;
 import ai.mindconnect.agent.session.api.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.plugin.PluginRegistry;
 
-/** Asks the model for a title of a session's first exchange and keeps it on the session. */
+/**
+ * Asks the model for a title of a session's first exchange and keeps it on the session. Asked
+ * through the session's {@link SessionHook#MODEL_CALL} hooks like every round of a turn: the
+ * exchange is what the user said, and a hook that keeps personal data from the model has to see it.
+ */
 final class SessionTitleGeneratorWorker implements BackgroundWorker {
 
     static final String NAME = "session-title";
@@ -35,14 +43,15 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
     private static final int LONGEST_TITLE = 80;
 
     private final Supplier<SessionStore> sessions;
-    private final Supplier<ModelGateway> model;
+    private final PluginRegistry registry;
     private final Supplier<SessionEventPublisher> events;
     private final Supplier<Optional<BackgroundModel>> background;
 
-    SessionTitleGeneratorWorker(Supplier<SessionStore> sessions, Supplier<ModelGateway> model,
+    /** @param registry where the model and the hooks around it are found */
+    SessionTitleGeneratorWorker(Supplier<SessionStore> sessions, PluginRegistry registry,
                                 Supplier<SessionEventPublisher> events, Supplier<Optional<BackgroundModel>> background) {
         this.sessions = sessions;
-        this.model = model;
+        this.registry = registry;
         this.events = events;
         this.background = background;
     }
@@ -68,11 +77,14 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
                 .limit(2)
                 .map(message -> message.type().name().toLowerCase(Locale.ROOT) + ": " + message.text())
                 .collect(Collectors.joining("\n\n", "The conversation starts like this:\n\n", ""));
-        LlmAnswer answer = model.get().ask(NAME + "-" + sessionId.value(), sessionId.value(), new LlmPrompt(
+        LlmPrompt prompt = new LlmPrompt(
                 background.get().map(BackgroundModel::settings).orElseGet(() ->
                         session.agent() == null ? ModelSettings.NONE : session.agent().modelSettings()),
-                INSTRUCTIONS, List.of(),
-                List.of(TurnMessage.user(List.of(new ContentPart.Text(exchange))))), event -> { });
+                INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(exchange)))));
+        LlmAnswer answer = registry.run(SessionHook.MODEL_CALL,
+                new ModelCall(new AgentContext(session, session.agent(), null), prompt, NAME, event -> { }),
+                call -> registry.get(ModelGateway.class).ask(NAME + "-" + sessionId.value(), sessionId.value(),
+                        call.prompt(), call.listener()::accept));
         String found = answer.message().stream().map(TurnMessage::text).findFirst().orElse("").strip();
         String title = found.length() <= LONGEST_TITLE ? found : found.substring(0, LONGEST_TITLE).strip() + "…";
         if (title.isEmpty()) {

@@ -15,12 +15,18 @@ import ai.mindconnect.llm.model.standard.openai.OpenAiEmbeddingModel;
 import ai.mindconnect.llm.model.standard.openai.OpenAiResponsesChatModel;
 import ai.mindconnect.llm.model.standard.openai.OpenAiTranscriptionModel;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import okhttp3.Cache;
 import okhttp3.OkHttpClient;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -29,11 +35,18 @@ import java.util.concurrent.TimeUnit;
  * share one HTTP client and one mapper: okhttp wants one client per program, for its connection pool
  * and its dispatcher threads.
  *
- * <p>{@link #close()} shuts the HTTP client down, so its threads do not keep a
- * finished program alive. Close only bundles that own their client, as those
+ * <p>{@link #close()} shuts the HTTP client down and waits briefly for its threads, so they
+ * neither keep a finished program alive nor outlive its class loader. Close only bundles that own their client, as those
  * from {@link #create()} do; a client shared with others is closed by its owner.
  */
 public final class LlmStandardModelBundle implements LlmModelBundle {
+
+    /** How long {@link #close()} waits for okhttp's threads, at most: long enough to wind down, short enough to exit. */
+    private static final Duration CLOSE_WAIT = Duration.ofSeconds(2);
+    private static final String OKHTTP_THREAD = "OkHttp ";
+    private static final String IDLE_RUNNER_THREAD = "OkHttp TaskRunner";
+    /** This client's dispatcher threads are awaited through its executor; another client's are none of ours. */
+    private static final String DISPATCHER_THREAD = "OkHttp Dispatcher";
 
     private final OkHttpClient http;
     private final ObjectMapper json;
@@ -88,10 +101,54 @@ public final class LlmStandardModelBundle implements LlmModelBundle {
         return Optional.of(new OpenAiTranscriptionModel(http, json));
     }
 
-    /** Stops the HTTP client's dispatcher threads and drops its idle connections. */
+    /**
+     * Stops the HTTP client and waits, a short while at most, until its threads have stopped too.
+     * Shutting down and evicting alone return while okhttp's threads still wind down: a dispatcher
+     * thread finishing a call, an HTTP/2 reader noticing its socket closed. A program whose class
+     * loader goes when {@code main} returns — {@code mvn exec:java} — then sees them fail to load
+     * okhttp's or Kotlin's classes. A call still running after the wait is left to finish on its own.
+     */
     @Override
     public void close() {
-        http.dispatcher().executorService().shutdown();
-        http.connectionPool().evictAll();
+        ExecutorService dispatcher = http.dispatcher().executorService();
+        dispatcher.shutdown();
+        Instant deadline = Instant.now().plus(CLOSE_WAIT);
+        try {
+            dispatcher.awaitTermination(CLOSE_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+            http.connectionPool().evictAll();
+            awaitConnectionThreads(deadline);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            http.connectionPool().evictAll();
+        }
+        closeCache();
+    }
+
+    /**
+     * Waits until the evicted connections' threads have let go. okhttp has no call for that: its
+     * connection work runs on a runner shared by every client of the program, on threads named
+     * after the peer while they work ({@code OkHttp api.openai.com}) and {@code OkHttp TaskRunner}
+     * again once the work is done, so the name is all there is to wait by. A connection of another
+     * client in this program may be waited for too, never past the deadline.
+     */
+    private static void awaitConnectionThreads(Instant deadline) throws InterruptedException {
+        while (Instant.now().isBefore(deadline) && Thread.getAllStackTraces().keySet().stream()
+                .map(Thread::getName).anyMatch(LlmStandardModelBundle::isConnectionThread)) {
+            Thread.sleep(10);
+        }
+    }
+
+    private static boolean isConnectionThread(String name) {
+        return name.startsWith(OKHTTP_THREAD) && !name.equals(IDLE_RUNNER_THREAD) && !name.equals(DISPATCHER_THREAD);
+    }
+
+    private void closeCache() {
+        Cache cache = http.cache();
+        if (cache == null) return;
+        try {
+            cache.close();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot close the HTTP cache", e);
+        }
     }
 }

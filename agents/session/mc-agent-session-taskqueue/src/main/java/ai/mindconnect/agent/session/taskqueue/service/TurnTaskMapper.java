@@ -124,7 +124,7 @@ final class TurnTaskMapper {
         outcomeJson.put("inputTokens", outcome.usage().inputTokens());
         outcomeJson.put("outputTokens", outcome.usage().outputTokens());
         outcomeJson.put("rounds", outcome.rounds());
-        outcomeJson.put("text", outcome.text());
+        outcomeJson.put("answer", outcome.answer().map(MESSAGES::toJson).orElse(null));
         return Map.of(STATUS, status.name(), OUTCOME, outcomeJson);
     }
 
@@ -252,6 +252,19 @@ final class TurnTaskMapper {
                 json.get("incompleteReason") == null ? null
                         : TurnOutcome.IncompleteReason.valueOf((String) json.get("incompleteReason")),
                 new Usage(((Number) json.get("inputTokens")).longValue(), ((Number) json.get("outputTokens")).longValue()),
-                ((Number) json.get("rounds")).intValue(), Set.of(), List.of(), (String) json.get("text"));
+                ((Number) json.get("rounds")).intValue(), Set.of(), List.of(), answerFromJson(json));
+    }
+
+    /**
+     * The stored answer message; a turn stored before the outcome kept the whole
+     * message has only its text, which reads back as an assistant message without id.
+     */
+    @SuppressWarnings("unchecked")
+    private static Optional<TurnMessage> answerFromJson(Map<String, Object> json) {
+        if (json.get("answer") instanceof Map<?, ?> answer) {
+            return Optional.of(MESSAGES.fromJson((Map<String, Object>) answer));
+        }
+        return json.get("text") instanceof String text && "COMPLETED".equals(json.get("status"))
+                ? Optional.of(TurnMessage.assistant(text)) : Optional.empty();
     }
 }

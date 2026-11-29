@@ -1,0 +1,124 @@
+package ai.mindconnect.agent.plugin.title;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.function.UnaryOperator;
+
+import org.junit.jupiter.api.Test;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.session.api.domain.ModelCall;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.api.port.out.BackgroundWorker;
+import ai.mindconnect.agent.session.api.port.out.SessionEventPublisher;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/** The title is asked of the model like every other call of the session: through its hooks. */
+class SessionTitleGeneratorPluginTest {
+
+    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
+            ModelSettings.NONE, List.of(), 5, Map.of());
+
+    private final List<LlmPrompt> asked = new ArrayList<>();
+    private Session stored = new Session(SessionId.of("s1"), UserId.of("ada"), null, HELPER, Map.of(), Instant.EPOCH);
+
+    @Test
+    void a_model_call_hook_sees_the_title_call_and_what_it_changes_is_what_the_model_reads() {
+        PluginRegistry registry = registry();
+        List<ModelCall> seen = new ArrayList<>();
+        registry.around(SessionHook.MODEL_CALL, (call, next) -> {
+            seen.add(call);
+            LlmAnswer answer = next.apply(call.with(call.prompt().withLastUserMessage(message ->
+                    message.withText(message.text().replace("Ada Lovelace", "[NAME_1]")))));
+            return answer.withMessages(answer.message().stream()
+                    .map(message -> message.withText(message.text().replace("[NAME_1]", "Ada Lovelace")))
+                    .toList());
+        });
+        registry.start();
+
+        registry.all(BackgroundWorker.class).getFirst().run(Map.of("sessionId", "s1"));
+
+        assertThat(seen).singleElement().satisfies(call -> {
+            assertThat(call.purpose()).isEqualTo("session-title");
+            assertThat(call.context().session().id()).isEqualTo(SessionId.of("s1"));
+            assertThat(call.context().turnId()).as("no turn asks for the title").isNull();
+        });
+        assertThat(asked).singleElement().satisfies(prompt ->
+                assertThat(prompt.history().getLast().text()).contains("[NAME_1]").doesNotContain("Ada Lovelace"));
+        assertThat(stored.metadata()).containsEntry(SessionTitleGeneratorPlugin.TITLE, "Greeting Ada Lovelace");
+    }
+
+    private PluginRegistry registry() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(ModelGateway.class, () -> new ModelGateway() {
+            @Override
+            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+                asked.add(prompt);
+                return LlmAnswer.of(List.of(TurnMessage.assistant("Greeting [NAME_1]")), new Usage(1, 1));
+            }
+
+            @Override
+            public OptionalInt contextWindowTokens(ModelSettings settings) {
+                return OptionalInt.empty();
+            }
+
+            @Override
+            public void cancel(String requestId) {
+            }
+        });
+        registry.provide(SessionEventPublisher.class, () -> event -> { });
+        registry.provide(SessionStore.class, () -> new SessionStore() {
+            @Override
+            public void create(Session session) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Optional<Session> find(SessionId sessionId) {
+                return Optional.of(stored);
+            }
+
+            @Override
+            public Session update(SessionId sessionId, UnaryOperator<Session> change) {
+                stored = change.apply(stored);
+                return stored;
+            }
+
+            @Override
+            public List<TurnMessage> messages(SessionId sessionId) {
+                return List.of(TurnMessage.user("Hello, I am Ada Lovelace."), TurnMessage.assistant("Hello Ada."));
+            }
+
+            @Override
+            public List<TurnMessage> append(SessionId sessionId, List<TurnMessage> messages) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void updateMessageMetadata(SessionId sessionId, String messageId,
+                                              UnaryOperator<Map<String, Object>> change) {
+                throw new UnsupportedOperationException();
+            }
+        });
+        registry.install(new SessionTitleGeneratorPlugin());
+        return registry;
+    }
+}

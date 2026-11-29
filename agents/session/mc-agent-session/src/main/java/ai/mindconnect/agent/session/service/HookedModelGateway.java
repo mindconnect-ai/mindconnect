@@ -39,8 +39,8 @@ public final class HookedModelGateway implements ModelGateway {
         List<ToolDefinition> offered = hooks.run(SessionHook.TOOL_OFFER, context, asked ->
                 prompt.tool().stream().filter(tool -> asked.agent().uses(tool.name())).toList());
         LlmPrompt hooked = new LlmPrompt(prompt.modelSettings(), instructions, offered, prompt.history());
-        return hooks.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked),
-                call -> gateway.ask(requestId, sessionId, call.prompt(), listener));
+        return hooks.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked, ModelCall.TURN, listener::onEvent),
+                call -> gateway.ask(requestId, sessionId, call.prompt(), call.listener()::accept));
     }
 
     @Override

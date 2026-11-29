@@ -2,12 +2,10 @@ package ai.mindconnect.agent.session.builder;
 
 import java.nio.file.Path;
 import java.util.function.Supplier;
-import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.plugin.Setting;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Predicate;
 
+import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
@@ -121,7 +119,7 @@ public final class SessionRuntimeBuilder {
      */
     public SessionRuntimeBuilder toolResolver(ToolResolver resolver) {
         part.toolResolvers.add(SessionToolResolver.of(resolver));
-        part.owned.add(closing(resolver));
+        part.own(resolver);
         return this;
     }
 
@@ -133,19 +131,20 @@ public final class SessionRuntimeBuilder {
     public SessionRuntimeBuilder toolResolver(SessionToolResolver... resolver) {
         for (SessionToolResolver given : resolver) {
             part.toolResolvers.add(given);
-            part.owned.add(closing(given));
+            part.own(given);
         }
         return this;
     }
 
     /**
-     * Our tool plugins' tools — bash, files, web — that {@code offered} lets through, working below
-     * {@code workingDirectory}, the same in every session; {@code settings} are what the plugins read
-     * by key, such as {@code tavilyApiKey}. Needs {@code mc-agent-loop-tools}.
+     * Our tools — bash, files, web — working below a directory, the same in every session:
+     * {@code BuiltInTools.in(workspace)}. An agent is offered the ones its definition names; what
+     * they read, such as {@code WebSearchToolFactory.API_KEY}, is a {@link #setting} like any
+     * plugin's. Closed with the runtime. Needs {@code mc-agent-loop-tools}.
      */
-    public SessionRuntimeBuilder toolPlugin(Path workingDirectory, Map<String, String> settings,
-                                            Predicate<String> offered) {
-        return toolResolver(SessionAdapterFactory.pluginTool(workingDirectory, settings, offered));
+    public SessionRuntimeBuilder tools(BuiltInTools tools) {
+        part.addTools(tools);
+        return this;
     }
 
     /** The tools of MCP servers, the same in every session; needs {@code mc-agent-tools-mcp}. */
@@ -198,15 +197,23 @@ public final class SessionRuntimeBuilder {
 
     /** What holds for a tool no rule covers. Allowed unless said otherwise: the program chose its tools itself. */
     public SessionRuntimeBuilder unruledTools(PermissionEffect effect) {
-        return setting(PermissionPlugin.UNRULED, effect);
+        part.unruledTools(effect);
+        return this;
     }
 
     /**
      * A plugin's setting given in code, such as {@code setting(SubAgentPlugin.MAX_DEPTH, 3)}: what an
      * installation says in its properties, said by the program, ahead of every setting source.
+     * {@code null} — an environment variable that is not set — leaves it to the sources and the default.
+     * Which settings there are: the {@code Setting} constants of the plugins and tools, and
+     * {@code PluginRegistry.settings()} of a started runtime's {@link #registry}.
      */
     public <T> SessionRuntimeBuilder setting(Setting<T> setting, T value) {
-        part.settingValues.put(setting, value);
+        if (value == null) {
+            part.settingValues.remove(setting);
+        } else {
+            part.settingValues.put(setting, value);
+        }
         return this;
     }
 
@@ -257,12 +264,5 @@ public final class SessionRuntimeBuilder {
     /** @throws IllegalStateException when nothing provides a model, or it was given more than one way */
     public SessionRuntime build() {
         return SessionRuntimeFactory.create(part);
-    }
-
-    /** Closes {@code resolver} with the runtime where it can be closed. */
-    private static AutoCloseable closing(Object resolver) {
-        return () -> {
-            if (resolver instanceof AutoCloseable closeable) closeable.close();
-        };
     }
 }

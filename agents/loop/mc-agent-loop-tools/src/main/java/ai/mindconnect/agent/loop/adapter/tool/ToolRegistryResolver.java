@@ -1,8 +1,6 @@
 package ai.mindconnect.agent.loop.adapter.tool;
 
-import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -11,9 +9,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.service.MapToolEnvironment;
-import ai.mindconnect.agent.tool.service.SpiToolRegistry;
-import ai.mindconnect.jackson.JsonMapperFactory;
 
 /**
  * The loop's tools from a tool registry: the tools the registry knows — the
@@ -26,7 +21,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
  * is not offered.
  *
  * <p>Closing the resolver closes the registry when it can be closed, as the
- * one {@link #load} makes, and with it what the plugins hold for the
+ * one {@link BuiltInTools} makes, and with it what the plugins hold for the
  * resolver's lifetime, such as the connections of MCP tools; give the
  * constructor only a registry it may close.
  */
@@ -41,22 +36,6 @@ public final class ToolRegistryResolver implements ToolResolver, AutoCloseable {
     public ToolRegistryResolver(ToolRegistry plugins, Predicate<String> offered) {
         this.plugins = plugins;
         this.offered = offered;
-    }
-
-    /**
-     * The tools of every plugin on the classpath that {@code offered} lets
-     * through, working below {@code workingDir} — {@code List.of("bash", "file_read")::contains}
-     * for a fixed set. {@code settings} are what the plugins read by key, such
-     * as {@code tavilyApiKey} for {@code web_search}; a blank one counts as not set.
-     */
-    public static ToolRegistryResolver load(Path workingDir, Map<String, String> settings, Predicate<String> offered) {
-        MapToolEnvironment.Builder environment = MapToolEnvironment.builder()
-                .service(JsonMapperFactory.class, new JsonMapperFactory(List.of()))
-                .string(BASE_DIRECTORY, workingDir.toString());
-        settings.forEach((key, value) -> {
-            if (value != null && !value.isBlank()) environment.string(key, value);
-        });
-        return new ToolRegistryResolver(new SpiToolRegistry(environment.build()), offered);
     }
 
     @Override

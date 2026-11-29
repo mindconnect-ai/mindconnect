@@ -2,14 +2,15 @@ package ai.mindconnect.demo.session;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.Map;
 
+import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
@@ -42,8 +43,8 @@ public final class SubAgentDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .agent(researcher)
-                .toolPlugin(Files.createTempDirectory("sub-agent-demo"),
-                        Map.of("tavilyApiKey", System.getenv().getOrDefault("TAVILY_API_KEY", "")), tool -> true)
+                .tools(BuiltInTools.in(Files.createTempDirectory("sub-agent-demo")))
+                .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
                 .build()) {
 
             Session session = runtime.openSession(assistant);

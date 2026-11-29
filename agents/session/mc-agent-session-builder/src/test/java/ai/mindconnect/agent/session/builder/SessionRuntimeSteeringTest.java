@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.List;
 import java.util.Map;
@@ -175,7 +176,7 @@ class SessionRuntimeSteeringTest {
         Turn turn = runtime.followUp(session, "Compare the vendors.");
         model.nextPrompt();
 
-        assertThat(runtime.steer(turn, "Skip vendor C, they went out of business.")).isTrue();
+        assertThat(runtime.steer(session, "Skip vendor C, they went out of business.")).isTrue();
         model.answer(calls("lookup"));
 
         LlmPrompt next = model.nextPrompt();
@@ -197,6 +198,59 @@ class SessionRuntimeSteeringTest {
     }
 
     @Test
+    void a_listener_of_start_steers_the_turn_it_follows_and_the_turn_reads_the_message_before_it_ends()
+            throws Exception {
+        Session session = runtime.openSession(ASSISTANT);
+        CountDownLatch steered = new CountDownLatch(1);
+        List<Boolean> accepted = new CopyOnWriteArrayList<>();
+        // The listener is told on the session stream's thread while start waits on this one.
+        CompletableFuture<Turn> started = CompletableFuture.supplyAsync(() ->
+                runtime.start(session, "Compare the vendors.", event -> {
+                    if (event instanceof TurnStreamEvent.ToolCallResult) {
+                        accepted.add(runtime.steer(session, "Skip vendor C."));
+                        steered.countDown();
+                    }
+                }));
+        model.nextPrompt();
+        model.answer(calls("lookup"));
+        assertThat(steered.await(10, TimeUnit.SECONDS)).as("the listener steered without blocking").isTrue();
+
+        // Read in the round after the tool, or — where the model was asked before the listener heard
+        // of the result — in one more round: the turn does not end while a steering message waits.
+        LlmPrompt next = model.nextPrompt();
+        while (!ScriptedModel.userTexts(next).contains("Skip vendor C.")) {
+            model.answer(TurnMessage.assistant("A, B and C."));
+            next = model.nextPrompt();
+        }
+        model.answer(TurnMessage.assistant("A and B."));
+
+        Turn ended = started.get(10, TimeUnit.SECONDS);
+        assertThat(accepted).containsExactly(true);
+        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(runtime.turnService().messages(ended.id())).filteredOn(m -> m.type() == TurnMessage.Type.USER)
+                .extracting(TurnMessage::text).containsExactly("Compare the vendors.", "Skip vendor C.");
+    }
+
+    @Test
+    void the_messages_of_a_session_are_those_of_all_its_turns_in_order() {
+        Session session = runtime.openSession(ASSISTANT);
+        model.answer(TurnMessage.assistant("Hello."));
+        runtime.start(session, "Hi");
+        model.answer(calls("lookup"));
+        model.answer(TurnMessage.assistant("A, B and C."));
+        runtime.start(session, "Which vendors are there?");
+
+        assertThat(runtime.messages(session)).extracting(TurnMessage::type, TurnMessage::text).containsExactly(
+                tuple(TurnMessage.Type.USER, "Hi"),
+                tuple(TurnMessage.Type.ASSISTANT, "Hello."),
+                tuple(TurnMessage.Type.USER, "Which vendors are there?"),
+                tuple(TurnMessage.Type.TOOL_CALL, ""),
+                tuple(TurnMessage.Type.TOOL_DISPATCHED, ""),
+                tuple(TurnMessage.Type.TOOL_RESULT, "vendors A, B, C"),
+                tuple(TurnMessage.Type.ASSISTANT, "A, B and C."));
+    }
+
+    @Test
     void a_steering_message_said_while_a_tool_runs_is_taken_up_once_the_tool_is_done() throws Exception {
         Session session = runtime.openSession(ASSISTANT);
         Turn turn = runtime.followUp(session, "Take your time.");
@@ -204,7 +258,7 @@ class SessionRuntimeSteeringTest {
         model.answer(calls("slow"));
         assertThat(slowToolStarted.await(10, TimeUnit.SECONDS)).isTrue();
 
-        assertThat(runtime.steer(turn, "Hurry up.")).isTrue();
+        assertThat(runtime.steer(session, "Hurry up.")).isTrue();
         assertThat(model.isAskedSoon()).isFalse();
         slowToolMayEnd.countDown();
 
@@ -221,8 +275,8 @@ class SessionRuntimeSteeringTest {
         Turn turn = runtime.followUp(session, "Compare the vendors.");
         model.nextPrompt();
 
-        runtime.steer(turn, "Skip vendor C.");
-        runtime.steer(turn, "And keep it short.");
+        runtime.steer(session, "Skip vendor C.");
+        runtime.steer(session, "And keep it short.");
         model.answer(TurnMessage.assistant("A long comparison."));
 
         // The answer came while both waited: the turn goes on instead of ending.
@@ -242,9 +296,9 @@ class SessionRuntimeSteeringTest {
     void a_turn_that_has_ended_takes_no_steering_message() {
         Session session = runtime.openSession(ASSISTANT);
         model.answer(TurnMessage.assistant("Hello."));
-        Turn ended = runtime.start(session, "Hi");
+        runtime.start(session, "Hi");
 
-        assertThat(runtime.steer(ended, "Too late.")).isFalse();
+        assertThat(runtime.steer(session, "Too late.")).isFalse();
         assertThat(runtime.turnService().waitingMessages(session.id())).isEmpty();
     }
 
@@ -255,7 +309,7 @@ class SessionRuntimeSteeringTest {
         Turn waiting = runtime.start(session, "Clean up.");
         model.nextPrompt();
 
-        assertThat(runtime.steer(waiting, "Keep the logs.")).isTrue();
+        assertThat(runtime.steer(session, "Keep the logs.")).isTrue();
 
         // It answers nothing: the turn still asks, and the model is not asked.
         assertThat(model.isAskedSoon()).isFalse();
@@ -318,7 +372,7 @@ class SessionRuntimeSteeringTest {
         Session session = runtime.openSession(ASSISTANT);
         Turn first = runtime.followUp(session, "Compare the vendors.");
         model.nextPrompt();
-        runtime.steer(first, "Skip vendor C.");
+        runtime.steer(session, "Skip vendor C.");
         Turn followUp = runtime.followUp(session, "Then summarise it.");
         Turn afterIt = runtime.followUp(session, "And translate it.");
         String steering = runtime.turnService().waitingMessages(session.id()).getFirst().id();
@@ -360,7 +414,7 @@ class SessionRuntimeSteeringTest {
         Session session = runtime.openSession(ASSISTANT);
         Turn first = runtime.followUp(session, "Compare the vendors.");
         model.nextPrompt();
-        runtime.steer(first, "Skip vendor C.");
+        runtime.steer(session, "Skip vendor C.");
         runtime.followUp(session, "Then summarise it.");
 
         assertThat(runtime.turnService().withdrawAll(session.id())).isEqualTo(2);

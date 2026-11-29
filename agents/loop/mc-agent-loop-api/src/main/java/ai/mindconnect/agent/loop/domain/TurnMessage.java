@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -129,6 +130,33 @@ public record TurnMessage(
         Map<String, Object> extended = new LinkedHashMap<>(metadata);
         extended.put(key, value);
         return new TurnMessage(id, turnId, type, content, toolCalls, extended);
+    }
+
+    /**
+     * Copy that says {@code text} instead: the text parts give way to one text part where the first
+     * of them stood, at the end where there was none. Id, turn, tool calls, metadata and the media
+     * parts stay — what a guard or a hook that rewrites a message must not lose.
+     */
+    public TurnMessage withText(String text) {
+        List<ContentPart> changed = new ArrayList<>();
+        boolean placed = false;
+        for (ContentPart part : content) {
+            if (!(part instanceof ContentPart.Text)) {
+                changed.add(part);
+            } else if (!placed) {
+                changed.add(new ContentPart.Text(text));
+                placed = true;
+            }
+        }
+        if (!placed) {
+            changed.add(new ContentPart.Text(text));
+        }
+        return withContent(changed);
+    }
+
+    /** Copy with these parts instead; id, turn, tool calls and metadata stay. */
+    public TurnMessage withContent(List<ContentPart> changed) {
+        return new TurnMessage(id, turnId, type, changed, toolCalls, metadata);
     }
 
     /** Copy as part of the turn that writes it. */

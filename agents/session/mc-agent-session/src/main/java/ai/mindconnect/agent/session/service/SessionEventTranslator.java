@@ -61,7 +61,7 @@ public final class SessionEventTranslator {
     public void ended(TurnOutcome outcome) {
         if (turn.parent() != null) {
             publish(new SessionStreamEvent.SubAgentDone(turn.agent().name(),
-                    outcome.text() == null ? "" : outcome.text()));
+                    outcome.text()));
         }
     }
 

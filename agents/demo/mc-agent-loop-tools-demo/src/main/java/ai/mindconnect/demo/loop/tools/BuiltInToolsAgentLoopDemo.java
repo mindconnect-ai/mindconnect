@@ -3,10 +3,9 @@ package ai.mindconnect.demo.loop.tools;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
+import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -17,8 +16,8 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /**
- * An agent loop with the tools mindconnect ships: {@code toolPlugin} finds them on the classpath
- * ({@code mc-agent-tools}) and lets through the ones named; files and bash work in a fresh temporary
+ * An agent loop with the tools mindconnect ships: {@code BuiltInTools} finds them on the classpath
+ * ({@code mc-agent-tools}), and {@code only} lets through the ones named, since the loop names no agent; files and bash work in a fresh temporary
  * directory, which stays for a look.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
@@ -40,7 +39,7 @@ public final class BuiltInToolsAgentLoopDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .instructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
-                .toolPlugin(workspace, Map.of(), List.of("file_write", "file_read", "bash")::contains)
+                .tools(BuiltInTools.in(workspace).only("file_write", "file_read", "bash"))
                 .build()) {
 
             String task = "Write the numbers 1 to 5 to numbers.txt, one per line, then use bash to print the "

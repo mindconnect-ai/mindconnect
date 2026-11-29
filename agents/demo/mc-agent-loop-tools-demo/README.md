@@ -19,7 +19,7 @@ try (AgentLoop loop = new AgentLoopBuilder()
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build())
         .instructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
-        .toolPlugin(workspace, Map.of(), List.of("file_write", "file_read", "bash")::contains)
+        .tools(BuiltInTools.in(workspace).only("file_write", "file_read", "bash"))
         .build()) {
 ```
 
@@ -30,11 +30,12 @@ Done: wrote `numbers.txt`, and the bash output shows 5 lines and a sum of 15.
 [COMPLETED after 3 round(s)]
 ```
 
-- `toolPlugin(workingDirectory, settings, filter)` (needs `mc-agent-loop-tools`, optional in the
-  builder) finds the tools of the `mc-agent-tools-*` modules on the classpath, gives them the settings
-  they read by key (`tavilyApiKey` for `web_search`) and offers those the filter lets through. A loop
-  with instructions and no agent offers every tool it has, so the filter picks them; a loop that runs
-  an agent offers what the agent names.
+- `tools(BuiltInTools.in(workingDirectory))` (needs `mc-agent-loop-tools`, optional in the builder)
+  finds the tools of the `mc-agent-tools-*` modules on the classpath. A loop with instructions and no
+  agent offers every tool it has, so `only(...)` picks them; a loop that runs an agent offers what the
+  agent names. What a tool reads is a typed setting of the tool, given with `setting(...)`:
+  `setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))` in `ToolboxAgentLoopDemo`;
+  without it `web_search` is not offered.
 
 [`ToolboxAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/tools/ToolboxAgentLoopDemo.java) puts
 everything a bare loop can do into one program: the shipped tools (bash, files, web), bash only after

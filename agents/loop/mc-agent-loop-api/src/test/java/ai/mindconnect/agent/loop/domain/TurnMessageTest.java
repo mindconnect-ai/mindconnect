@@ -77,4 +77,33 @@ class TurnMessageTest {
 
         assertThat(reloaded.usage()).contains(new Usage(120, 15));
     }
+
+    @Test
+    void a_new_text_keeps_id_turn_metadata_and_media_and_stands_where_the_first_text_stood() {
+        ContentPart image = ContentPart.Image.of(new ContentPart.MediaSource.Url("https://example.org/a.png"));
+        TurnMessage said = new TurnMessage("m1", "t1", TurnMessage.Type.USER,
+                List.of(image, new ContentPart.Text("first"), new ContentPart.Text("second")), List.of(),
+                Map.of("source", "mail"));
+
+        TurnMessage changed = said.withText("rewritten");
+
+        assertThat(changed.content()).containsExactly(image, new ContentPart.Text("rewritten"));
+        assertThat(changed.id()).isEqualTo("m1");
+        assertThat(changed.turnId()).isEqualTo("t1");
+        assertThat(changed.metadata()).isEqualTo(Map.of("source", "mail"));
+        assertThat(user(image).withText("caption").content()).containsExactly(image, new ContentPart.Text("caption"));
+    }
+
+    @Test
+    void a_prompt_changes_only_its_last_user_message() {
+        LlmPrompt prompt = new LlmPrompt(ModelSettings.NONE, "You help.", List.of(), List.of(
+                TurnMessage.user("first"), TurnMessage.assistant("answer"), TurnMessage.user("second"),
+                TurnMessage.toolResult("c1", "lookup", "found", false)));
+
+        LlmPrompt changed = prompt.withLastUserMessage(message -> message.withText(message.text() + " In German."));
+
+        assertThat(changed.history()).extracting(TurnMessage::text)
+                .containsExactly("first", "answer", "second In German.", "found");
+        assertThat(changed.instructions()).isEqualTo("You help.");
+    }
 }

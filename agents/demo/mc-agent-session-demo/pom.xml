@@ -17,11 +17,6 @@
     <description>Agents in sessions inside a plain Java program: SessionRuntimeBuilder puts the runtime and its
         capabilities together, the program opens sessions and talks in them. One step up from mc-agent-loop-demo.</description>
 
-    <properties>
-        <!-- exec:java leaves the class loader open, so the HTTP client can finish closing after main returns. -->
-        <exec.keepClassLoaderOpen>true</exec.keepClassLoaderOpen>
-    </properties>
-
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
         <!-- The session runtime put together: SessionRuntimeBuilder, with the default capabilities. -->
@@ -53,7 +48,7 @@
             <artifactId>mc-agent-loop-tool-annotation</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- What toolPlugin(...) needs: the tools from the tool SPI, and the shipped files, bash and web tools. -->
+        <!-- What tools(BuiltInTools) needs: the tools from the tool SPI, and the shipped files, bash and web tools. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tools</artifactId>
@@ -69,10 +64,15 @@
             <artifactId>mc-agent-tools-web</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- RestartDemo: sessions kept on files, FileSessionRepositoryPlugin. -->
+        <!-- RestartDemo: sessions kept on files, FileSessionRepositoryPlugin, and the turns, FileTaskQueuePlugin. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-file</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-taskqueue-file</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

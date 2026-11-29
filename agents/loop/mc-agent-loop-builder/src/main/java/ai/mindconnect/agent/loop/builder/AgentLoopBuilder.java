@@ -5,11 +5,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
+import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
@@ -24,6 +24,7 @@ import ai.mindconnect.agent.tools.mcp.McpServer;
 import ai.mindconnect.common.assembly.CloseableGroup;
 import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.plugin.Setting;
 
 /**
  * Puts an agent loop together. The program says once which model, tools, skills, agents and
@@ -53,6 +54,9 @@ public final class AgentLoopBuilder {
 
     private final List<ToolResolver> toolResolvers = new ArrayList<>();
     private final List<Tool> tools = new ArrayList<>();
+    private final List<BuiltInTools> builtInTools = new ArrayList<>();
+    /** The values of settings given in code, by key: what the built-in tools read. */
+    private final Map<String, Object> settingValues = new LinkedHashMap<>();
     private final List<SkillResolver> skillResolvers = new ArrayList<>();
     private final List<SkillDefinition> skills = new ArrayList<>();
     private final List<AgentResolver> agentResolvers = new ArrayList<>();
@@ -133,13 +137,27 @@ public final class AgentLoopBuilder {
     }
 
     /**
-     * The tools of a tool registry over the {@code mc-agent-tools-*} modules on the classpath — bash,
-     * files, web — that {@code offered} lets through, working below {@code workingDirectory}, such as
-     * {@code List.of("bash", "file_read")::contains}; {@code settings} are what the tools read by key,
-     * such as {@code tavilyApiKey}. Built as a {@code ToolRegistryResolver}; needs {@code mc-agent-loop-tools}.
+     * Our tools — bash, files, web — working below a directory: {@code BuiltInTools.in(workspace)},
+     * with {@code .only("bash", "file_read")} for a loop that names no agent. What they read, such
+     * as {@code WebSearchToolFactory.API_KEY}, is said with {@link #setting}. Needs {@code mc-agent-loop-tools}.
      */
-    public AgentLoopBuilder toolPlugin(Path workingDirectory, Map<String, String> settings, Predicate<String> offered) {
-        return toolResolver(LoopAdapterFactory.pluginTool(workingDirectory, settings, offered));
+    public AgentLoopBuilder tools(BuiltInTools tools) {
+        builtInTools.add(tools);
+        return this;
+    }
+
+    /**
+     * A setting the built-in tools read, such as {@code setting(WebSearchToolFactory.API_KEY, key)}:
+     * the loop has no plugin registry, so the values are kept here. One not given, or given as
+     * {@code null} — an environment variable that is not set — has its default.
+     */
+    public <T> AgentLoopBuilder setting(Setting<T> setting, T value) {
+        if (value == null) {
+            settingValues.remove(setting.key());
+        } else {
+            settingValues.put(setting.key(), value);
+        }
+        return this;
     }
 
     /** The tools of MCP servers, such as {@code McpServer.process("fs", "npx", …)}; needs {@code mc-agent-tools-mcp}. */
@@ -211,6 +229,8 @@ public final class AgentLoopBuilder {
             throw new IllegalStateException("A loop needs an agent or instructions: call agent(...) or "
                     + "instructions(...) before build()");
         }
+        builtInTools.forEach(given -> toolResolver(given.resolver(setting ->
+                settingValues.getOrDefault(setting.key(), setting.defaultValue()))));
         List<ToolResolver> every = new ArrayList<>(toolResolvers);
         every.add(ToolResolver.of(List.copyOf(tools)));
         List<SkillResolver> everySkill = new ArrayList<>(skillResolvers);

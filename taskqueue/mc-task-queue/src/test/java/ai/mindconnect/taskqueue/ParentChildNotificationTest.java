@@ -33,7 +33,12 @@ class ParentChildNotificationTest {
 
     @BeforeEach
     void setUp() {
-        queue = new LocalTaskQueue(new InMemoryTaskStore());
+        queue = new LocalTaskQueue(newStore());
+    }
+
+    /** A new, empty store; the stores of other modules extend this class and answer with their own. */
+    TaskStore newStore() {
+        return new InMemoryTaskStore();
     }
 
     @AfterEach

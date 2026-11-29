@@ -16,6 +16,24 @@ import java.util.Set;
  */
 public interface Plugin {
 
+    /**
+     * A plugin that only wraps {@code point} with {@code hook}: one hook without a class of its
+     * own, such as {@code builder.plugin(Plugin.around(SessionHook.MODEL_CALL, (call, next) -> ...))}.
+     */
+    static <C, R> Plugin around(HookPoint<C, R> point, AroundHook<C, R> hook) {
+        return new HookPlugin("around", point, registry -> registry.around(point, hook));
+    }
+
+    /** A plugin that only steps in before {@code point} with {@code hook}; see {@link #around}. */
+    static <C, R> Plugin before(HookPoint<C, R> point, BeforeHook<C, R> hook) {
+        return new HookPlugin("before", point, registry -> registry.before(point, hook));
+    }
+
+    /** A plugin that only steps in after {@code point} with {@code hook}; see {@link #around}. */
+    static <C, R> Plugin after(HookPoint<C, R> point, AfterHook<C, R> hook) {
+        return new HookPlugin("after", point, registry -> registry.after(point, hook));
+    }
+
     /** Stable name; installing a second plugin under the same name replaces the first. */
     String name();
 

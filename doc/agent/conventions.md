@@ -128,7 +128,7 @@ parts by hand. The builders are `LlmGatewayBuilder` (`llm/mc-llm-builder`),
    `toolResolver`, `skill`, `skillResolver`, `agentResolver`, `permissionRule`,
    `promptRenderer`, `mcpServer`. A part there is one of is set, one there are many of is added.
 4. **Convenience lives in the builder, not in the ports:** `model(LlmConfig...)`,
-   `skillDirectory(Path)`, `agentDirectory(Path)`, `toolPlugin(…)`, `mcpServer(…)`. The
+   `skillDirectory(Path)`, `agentDirectory(Path)`, `tools(BuiltInTools)`, `mcpServer(…)`. The
    ports stay narrow.
 5. **Optional dependencies only for adapters with foreign jars, and only in a module whose
    artifact id ends in `-builder`** — or in a starter or an app, the end of the line

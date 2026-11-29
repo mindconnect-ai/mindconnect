@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.loop.domain;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -18,12 +19,15 @@ import java.util.Set;
  * @param interruptions of those, the ones that wait for someone outside — a
  *                   question, an approval — to be answered when the turn is
  *                   resumed; the others wait for a tool to finish
- * @param text       the final answer as persisted (reviewers applied) — only
- *                   for {@link Status#COMPLETED}, empty otherwise
+ * @param answer     the final assistant message as the journal stored it — with
+ *                   its id, reviewers and advisors applied, every content part
+ *                   kept — only for {@link Status#COMPLETED}, empty otherwise;
+ *                   the whole message, so that what the model answered beyond
+ *                   text reaches the caller as it was stored
  */
 public record TurnOutcome(Status status, IncompleteReason incompleteReason,
                           Usage usage, int rounds, Set<String> waitingFor, List<Interruption> interruptions,
-                          String text) {
+                          Optional<TurnMessage> answer) {
 
     public TurnOutcome {
         waitingFor = Set.copyOf(waitingFor);
@@ -34,21 +38,26 @@ public record TurnOutcome(Status status, IncompleteReason incompleteReason,
 
     public enum IncompleteReason { MAX_ROUNDS, MAX_OUTPUT_TOKENS }
 
-    public static TurnOutcome completed(Usage usage, int rounds, String text) {
-        return new TurnOutcome(Status.COMPLETED, null, usage, rounds, Set.of(), List.of(), text);
+    public static TurnOutcome completed(Usage usage, int rounds, TurnMessage answer) {
+        return new TurnOutcome(Status.COMPLETED, null, usage, rounds, Set.of(), List.of(), Optional.of(answer));
     }
 
     public static TurnOutcome incomplete(IncompleteReason reason, Usage usage, int rounds) {
-        return new TurnOutcome(Status.INCOMPLETE, reason, usage, rounds, Set.of(), List.of(), "");
+        return new TurnOutcome(Status.INCOMPLETE, reason, usage, rounds, Set.of(), List.of(), Optional.empty());
     }
 
     public static TurnOutcome cancelled(Usage usage, int rounds) {
-        return new TurnOutcome(Status.CANCELLED, null, usage, rounds, Set.of(), List.of(), "");
+        return new TurnOutcome(Status.CANCELLED, null, usage, rounds, Set.of(), List.of(), Optional.empty());
     }
 
     /** Not the end — the turn resumes when these calls are done. */
     public static TurnOutcome waiting(Set<String> callIds, List<Interruption> interruptions, Usage usage, int rounds) {
-        return new TurnOutcome(Status.WAITING, null, usage, rounds, callIds, interruptions, "");
+        return new TurnOutcome(Status.WAITING, null, usage, rounds, callIds, interruptions, Optional.empty());
+    }
+
+    /** The answer's text, empty when the turn did not complete; the whole message is {@link #answer()}. */
+    public String text() {
+        return answer.map(TurnMessage::text).orElse("");
     }
 
     public boolean waits() {

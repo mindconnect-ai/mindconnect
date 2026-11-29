@@ -5,19 +5,26 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.session.api.domain.AgentContext;
 import ai.mindconnect.agent.session.api.domain.BackgroundModel;
-import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.ModelCall;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Asks the model for a summary of the part of a conversation that no longer
  * fits. The conversation goes out as one text, not as its messages: a tool
  * call without the tools it names is something no provider accepts.
+ *
+ * <p>Asked through the session's {@link SessionHook#MODEL_CALL} hooks like every round of a turn:
+ * the conversation is what the user said, and a hook that keeps personal data from the model has to
+ * see it.
  */
 final class ConversationSummarizer {
 
@@ -26,32 +33,36 @@ final class ConversationSummarizer {
             Keep what the user wants, what was decided, what was found out and what is still open. \
             Keep names, numbers and file paths exactly. Answer with the summary only.""";
 
-    private final Supplier<ModelGateway> model;
+    private final PluginRegistry registry;
     private final Supplier<Optional<BackgroundModel>> background;
 
-    ConversationSummarizer(Supplier<ModelGateway> model, Supplier<Optional<BackgroundModel>> background) {
-        this.model = model;
+    /** @param registry where the model and the hooks around it are found */
+    ConversationSummarizer(PluginRegistry registry, Supplier<Optional<BackgroundModel>> background) {
+        this.registry = registry;
         this.background = background;
     }
 
     /**
-     * @param turnId   the turn this is done for: a cancel of the turn ends
-     *                 the summarising too
+     * @param context   for whom the summary is made, and in which turn, if any
+     * @param requestId the id the model is asked under: the turn's, so a cancel of the turn
+     *                  ends the summarising too
      * @param settings the model that summarises where the assembly names none for such tasks — the agent's own
      * @param earlier  the summary so far, which the new one has to contain
      */
-    String summarize(TurnId turnId, SessionId sessionId, ModelSettings settings, Optional<ConversationSummary> earlier,
-                     List<TurnMessage> messages) {
+    String summarize(AgentContext context, String requestId, ModelSettings settings,
+                     Optional<ConversationSummary> earlier, List<TurnMessage> messages) {
         String conversation = earlier.map(summary -> "Summary of what came before:\n" + summary.text() + "\n\n")
                 .orElse("")
                 + messages.stream()
                         .filter(message -> !message.text().isBlank())
                         .map(message -> message.type().name().toLowerCase() + ": " + message.text())
                         .collect(Collectors.joining("\n\n"));
-        return model.get().ask(turnId.value(), sessionId.value(), new LlmPrompt(
-                        background.get().map(BackgroundModel::settings).orElse(settings), INSTRUCTIONS, List.of(),
-                        List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation))))),
-                        event -> { })
-                .message().stream().map(TurnMessage::text).collect(Collectors.joining("\n")).strip();
+        LlmPrompt prompt = new LlmPrompt(background.get().map(BackgroundModel::settings).orElse(settings),
+                INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation)))));
+        LlmAnswer answer = registry.run(SessionHook.MODEL_CALL,
+                new ModelCall(context, prompt, MemoryPlugin.NAME, event -> { }),
+                call -> registry.get(ModelGateway.class).ask(requestId, context.session().id().value(),
+                        call.prompt(), call.listener()::accept));
+        return answer.message().stream().map(TurnMessage::text).collect(Collectors.joining("\n")).strip();
     }
 }

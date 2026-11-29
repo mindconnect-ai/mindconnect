@@ -44,6 +44,8 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
   - `mc-task-queue`: core — ports + local implementation, plus the channel (observation) package
   - `mc-task-queue-schedule`: cron addon
   - `mc-task-queue-jdbc`: Postgres-backed stores (SKIP LOCKED claims, leases)
+  - `mc-task-queue-file`: file-backed stores, a JSON file per task and per shared-state id, one process
+    per directory (lock file); the in-memory store's transitions, written through
   - `mc-taskqueue-demo-app`, `mc-taskqueue-cluster-demo`: runnable demos
 
 - **`workflow/`** — small, fast workflow engine, embeddable as a library into any Java app
@@ -88,7 +90,8 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
       services sessions and turns run through, the ports and the hook points (`SessionHook`) plugins
       attach to / the session service, the store over a session and a message repository, and the
       core plugins: skills, tool search, sub-agents, guards, permissions. `mc-agent-session-taskqueue`
-      runs the turns on the task queue (`TaskQueuePlugin`); `mc-agent-plugins-standard` holds the
+      runs the turns on the task queue (`TaskQueuePlugin`), `mc-agent-session-taskqueue-file` keeps that
+      queue on files (`FileTaskQueuePlugin`, so turns survive a restart); `mc-agent-plugins-standard` holds the
       plugins a runtime can leave out — memory, prompt, trace, review, title, attachments, tool results
     - `mc-llm-model-api` / `mc-llm-model-standard` / `mc-llm-gateway` (in `llm/`): what a model implements, called with an endpoint and a resolved request, never a config / our chat, embedding and transcription models per provider / the gateways (one per kind), which route by config name and merge the config's defaults with the request's overrides once
     - `mc-llm-model-catalog` (in `llm/`): which models a provider serves, for the config form

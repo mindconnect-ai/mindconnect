@@ -197,7 +197,7 @@ public final class DefaultAgentLoop implements AgentLoop {
                     // What the user said while the model was answering is not
                     // answered yet: the turn goes on instead of ending here.
                     if (!appendSteering(turn, history)) {
-                        return TurnOutcome.completed(total, modelRounds, answerText(outcome.added()));
+                        return TurnOutcome.completed(total, modelRounds, answerIn(persisted));
                     }
                 }
                 case TRUNCATED -> {
@@ -306,12 +306,15 @@ public final class DefaultAgentLoop implements AgentLoop {
         return events;
     }
 
-    /** The final answer's text as it went into the store (advisors applied). */
-    private static String answerText(List<TurnMessage> added) {
-        return added.stream()
+    /**
+     * The final answer as the journal returned it: stored, so it carries its
+     * id, and after the advisors, so it is what a reload shows. An answered
+     * round always ends with an assistant message.
+     */
+    private static TurnMessage answerIn(List<TurnMessage> persisted) {
+        return persisted.stream()
                 .filter(m -> m.type() == TurnMessage.Type.ASSISTANT)
-                .map(TurnMessage::text)
                 .reduce((first, second) -> second)
-                .orElse("");
+                .orElseThrow(() -> new IllegalStateException("an answered round stored no assistant message"));
     }
 }

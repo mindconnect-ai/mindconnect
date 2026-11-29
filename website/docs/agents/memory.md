@@ -140,7 +140,11 @@ extension point for whatever else has to shape the request — a plugin
 registers `registry.before(SessionHook.MODEL_CALL, …)` and returns the call
 with another prompt — the loop's `LlmPrompt`: model settings, instructions,
 tools, history (see
-[Writing a plugin](./embedding.md#writing-a-plugin)). The working-memory view
+[Writing a plugin](./embedding.md#writing-a-plugin)). The summary memory asks
+for goes through the same hook, with `ModelCall.purpose()` `memory`, so a hook
+that keeps personal data from the model keeps it from the summary too; memory
+itself, the tool-result pages and the attachments leave every call alone that is
+not a round of the turn (`ModelCall.TURN`). The working-memory view
 in the Admin UI counts tokens with the same counter memory uses. It makes no
 model call, so it does not run that hook: a plugin that adds to a message on
 its way to the model — the note the attachments put ahead of the user's text —

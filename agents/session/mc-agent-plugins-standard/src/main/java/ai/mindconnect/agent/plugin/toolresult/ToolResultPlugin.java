@@ -82,6 +82,10 @@ public final class ToolResultPlugin implements Plugin {
 
     private static LlmPrompt paged(ModelCall call) {
         LlmPrompt prompt = call.prompt();
+        // A title or a summary asked on the side has no tool results to page.
+        if (!ModelCall.TURN.equals(call.purpose())) {
+            return prompt;
+        }
         AgentDefinition agent = call.context().agent();
         List<TurnMessage> shown = new ArrayList<>(prompt.history());
         for (int i = 0; i < shown.size(); i++) {

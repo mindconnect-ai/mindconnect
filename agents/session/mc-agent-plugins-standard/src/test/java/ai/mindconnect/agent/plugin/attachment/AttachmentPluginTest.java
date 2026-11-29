@@ -100,7 +100,7 @@ class AttachmentPluginTest {
 
     private List<TurnMessage> asked(Session session, String turnId, List<ToolDefinition> tools) {
         ModelCall call = new ModelCall(new AgentContext(session, HELPER, TurnId.of(turnId)),
-                new LlmPrompt(ModelSettings.NONE, "You help.", tools, history));
+                new LlmPrompt(ModelSettings.NONE, "You help.", tools, history), ModelCall.TURN, event -> { });
         List<TurnMessage> sent = new ArrayList<>();
         registry.run(SessionHook.MODEL_CALL, call, reached -> {
             sent.addAll(reached.prompt().history());

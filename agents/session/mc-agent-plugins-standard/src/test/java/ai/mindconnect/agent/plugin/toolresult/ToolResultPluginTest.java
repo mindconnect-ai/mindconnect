@@ -154,7 +154,8 @@ class ToolResultPluginTest {
     /** The texts of the messages the model call goes out with. */
     private List<String> shownToTheModel(LlmPrompt request) {
         List<LlmPrompt> sent = new ArrayList<>();
-        registry.run(SessionHook.MODEL_CALL, new ModelCall(new AgentContext(SESSION, AGENT, TurnId.of("t1")), request),
+        registry.run(SessionHook.MODEL_CALL, new ModelCall(new AgentContext(SESSION, AGENT, TurnId.of("t1")), request,
+                        ModelCall.TURN, event -> { }),
                 call -> {
                     sent.add(call.prompt());
                     return LlmAnswer.of(List.of(), new Usage(0, 0));

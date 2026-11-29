@@ -79,9 +79,9 @@ class ToolRegistryResolverTest {
     }
 
     @Test
-    void loadFindsThePluginsOnTheClasspathAndOffersWhatTheFilterAllows() {
-        try (ToolRegistryResolver resolver = ToolRegistryResolver.load(Path.of("/work"), Map.of("someKey", ""),
-                List.of("no_such_tool")::contains)) {
+    void builtInToolsFindThePluginsOnTheClasspathAndOfferOnlyTheNamedOnes() {
+        try (ToolRegistryResolver resolver = BuiltInTools.in(Path.of("/work")).only("no_such_tool")
+                .resolver(setting -> setting.defaultValue())) {
             assertThat(resolver.toolDefinitions()).isEmpty();
         }
     }

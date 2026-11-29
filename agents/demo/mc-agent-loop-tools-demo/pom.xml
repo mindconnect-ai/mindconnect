@@ -17,11 +17,6 @@
     <description>The agent loop as a plain library with our real tool plugins: files, bash and the web,
         found on the classpath through the tool SPI. No server, no storage.</description>
 
-    <properties>
-        <!-- exec:java leaves the class loader open, so the HTTP client can finish closing after main returns. -->
-        <exec.keepClassLoaderOpen>true</exec.keepClassLoaderOpen>
-    </properties>
-
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
         <!-- The loop put together: AgentLoopBuilder, with the loop and its API. -->
@@ -46,7 +41,7 @@
             <artifactId>mc-llm-model-standard</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- What toolPlugin(...) needs, optional in the builder: the loop's tools from the tool SPI. -->
+        <!-- What tools(BuiltInTools) needs, optional in the builder: the loop's tools from the tool SPI. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tools</artifactId>

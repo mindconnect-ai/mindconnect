@@ -2,8 +2,6 @@ package ai.mindconnect.agent.session.builder;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Predicate;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
@@ -114,11 +112,6 @@ final class SessionAdapterFactory {
     /** Agents from a directory of agent files, as a bare loop reads them. */
     static AgentResolver agentDirectory(Path directory) {
         return new DirectoryAgentResolver(directory);
-    }
-
-    /** Our tool plugins' tools; needs {@code mc-agent-loop-tools}. */
-    static ToolResolver pluginTool(Path workingDirectory, Map<String, String> settings, Predicate<String> offered) {
-        return LoopAdapterFactory.pluginTool(workingDirectory, settings, offered);
     }
 
     /** The tools of MCP servers; needs {@code mc-agent-tools-mcp}. */

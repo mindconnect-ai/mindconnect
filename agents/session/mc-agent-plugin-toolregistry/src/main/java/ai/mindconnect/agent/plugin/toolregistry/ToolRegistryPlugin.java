@@ -81,6 +81,11 @@ public final class ToolRegistryPlugin implements Plugin {
             public Optional<String> getString(String key) {
                 return registry.get(ToolSettingSource.class).get(key).filter(value -> !value.isBlank());
             }
+
+            @Override
+            public <T> T setting(Setting<T> setting) {
+                return registry.setting(setting);
+            }
         });
         registry.provide(ToolRegistryPlugin.class, () -> this);
         registry.provide(ToolRegistryRef.class, ToolRegistryRef::new);

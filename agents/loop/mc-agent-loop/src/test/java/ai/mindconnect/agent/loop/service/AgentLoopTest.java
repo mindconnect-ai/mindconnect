@@ -429,6 +429,50 @@ class AgentLoopTest {
         assertThat(outcome.incompleteReason()).isEqualTo(TurnOutcome.IncompleteReason.MAX_OUTPUT_TOKENS);
     }
 
+    // ── the answer ──────────────────────────────────────────────────────────
+
+    @Test
+    void a_completed_turn_returns_the_answer_as_the_journal_stored_it_with_its_id() {
+        Fixture f = Fixture.create();
+        f.llm.answer(TurnMessage.assistant("hello"));
+
+        TurnOutcome outcome = f.start();
+
+        assertThat(outcome.answer()).contains(f.log.last());
+        assertThat(outcome.answer().orElseThrow().id()).isEqualTo("m2");
+        assertThat(outcome.answer().orElseThrow().turnId()).isEqualTo(REQUEST);
+    }
+
+    @Test
+    void a_turn_that_waits_is_cancelled_or_ends_incomplete_has_no_answer() {
+        Fixture waiting = Fixture.create();
+        waiting.llm.answer(modelToolCall("c1", "slow"));
+        waiting.executor.stillRunning("c1");
+
+        Fixture cancelled = Fixture.create();
+        cancelled.log.cancelRequested = true;
+
+        Fixture incomplete = Fixture.create();
+        incomplete.llm.script.add(new LlmAnswer(List.of(TurnMessage.assistant("half an ans")), new Usage(10, 5), true));
+
+        assertThat(waiting.start().answer()).isEmpty();
+        assertThat(cancelled.start().answer()).isEmpty();
+        assertThat(incomplete.start().answer()).isEmpty();
+    }
+
+    @Test
+    void an_answer_with_an_image_reaches_the_caller_with_every_part() {
+        Fixture f = Fixture.create();
+        ContentPart image = ContentPart.Image.of(new ContentPart.MediaSource.FileId("chart-1"));
+        f.llm.answer(new TurnMessage(null, null, TurnMessage.Type.ASSISTANT,
+                List.of(new ContentPart.Text("here is the chart"), image), List.of(), Map.of()));
+
+        TurnOutcome outcome = f.start();
+
+        assertThat(outcome.answer().orElseThrow().content())
+                .containsExactly(new ContentPart.Text("here is the chart"), image);
+    }
+
     // ── start, resume and the events ────────────────────────────────────────
 
     @Test

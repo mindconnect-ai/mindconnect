@@ -2,6 +2,8 @@ package ai.mindconnect.agent.tool.port.out;
 
 import java.util.Optional;
 
+import ai.mindconnect.plugin.Setting;
+
 /**
  * Typed registry of runtime-level dependencies that {@link ToolFactory}
  * instances may request at bind time. The runtime populates it with whatever
@@ -20,6 +22,17 @@ public interface ToolEnvironment {
 
     /** Look up a named string value (e.g. an API key or base directory). */
     Optional<String> getString(String key);
+
+    /**
+     * The value of a setting the tool declares as a constant of its own, such as
+     * {@code WebSearchToolFactory.API_KEY}: typed, so a program sets it without typing a key.
+     * An environment over the settings of a plugin registry reads it there; this default
+     * reads the text set under the setting's key, else the setting's default
+     * ({@code null} for a setting without one).
+     */
+    default <T> T setting(Setting<T> setting) {
+        return getString(setting.key()).map(setting.parser()).orElse(setting.defaultValue());
+    }
 
     /** Required-type accessor; throws if no service of the given type is registered. */
     default <T> T require(Class<T> type) {

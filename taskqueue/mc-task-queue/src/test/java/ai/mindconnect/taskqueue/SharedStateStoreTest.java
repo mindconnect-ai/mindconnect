@@ -20,7 +20,12 @@ class SharedStateStoreTest {
 
     @BeforeEach
     void setUp() {
-        shared = new InMemorySharedStateStore();
+        shared = newStore();
+    }
+
+    /** A new, empty store; the stores of other modules extend this class and answer with their own. */
+    SharedStateStore newStore() {
+        return new InMemorySharedStateStore();
     }
 
     @Test

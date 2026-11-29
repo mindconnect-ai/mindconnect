@@ -626,4 +626,14 @@ class DefaultPluginRegistryTest {
 
         assertThat(registry.setting(PERSISTENCE)).isEqualTo("postgres");
     }
+
+    @Test
+    void hook_plugins_at_one_point_are_each_installed_and_each_runs() {
+        registry.install(Plugin.before(GREET, name -> BeforeOutcome.proceed(name.trim())));
+        registry.install(Plugin.around(GREET, (name, next) -> "[" + next.apply(name) + "]"));
+        registry.install(Plugin.around(GREET, (name, next) -> next.apply(name) + "?"));
+        registry.install(Plugin.after(GREET, (name, result) -> result + "!"));
+
+        assertThat(greet(" Ada ")).isEqualTo("[Hello Ada?]!");
+    }
 }

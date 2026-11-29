@@ -21,6 +21,8 @@ import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.session.api.domain.AgentContext;
+import ai.mindconnect.agent.session.api.domain.ModelCall;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.agent.session.api.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.session.api.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
@@ -63,6 +65,9 @@ public final class ResponseReviewPlugin implements Plugin {
     /** In a {@link #REVIEW_FINISHED} notice: {@code PASSED}, {@code MODIFIED}, {@code BLOCKED} or {@code FAILED}. */
     public static final String VERDICT = "verdict";
 
+    /** The plugin's name, and the {@link ModelCall#purpose()} of the reviewers' calls. */
+    private static final String NAME = "response-review";
+
     private static final Logger LOG = LoggerFactory.getLogger(ResponseReviewPlugin.class);
     private static final int MESSAGES_BEFORE = 10;
     /** {@code PASS}, {@code PASS:}, {@code PASS - reason}, in quotes or backticks too: all mean "leave it". */
@@ -72,7 +77,7 @@ public final class ResponseReviewPlugin implements Plugin {
 
     @Override
     public String name() {
-        return "response-review";
+        return NAME;
     }
 
     @Override
@@ -145,8 +150,7 @@ public final class ResponseReviewPlugin implements Plugin {
         if (response.strip().equals(answer.text().strip())) {
             return answer;
         }
-        return new TurnMessage(answer.id(), answer.turnId(), answer.type(),
-                List.of(new ContentPart.Text(response)), answer.toolCalls(), answer.metadata());
+        return answer.withText(response);
     }
 
     /** Tells whoever follows the session; nobody, where the runtime has no one to tell. */
@@ -174,10 +178,13 @@ public final class ResponseReviewPlugin implements Plugin {
         variables.put("agent_response", draft);
         variables.put("last_messages", new ArrayList<>(before));
         String instructions = registry.get(PromptRenderer.class).render(reviewer.instructions(), variables);
-        // In the turn the answer belongs to: a cancel of the turn ends the review too.
-        return registry.get(ModelGateway.class).ask(context.turnId().value(),
-                        context.session().id().value(), new LlmPrompt(reviewer.modelSettings(), instructions, List.of(),
-                        List.of(TurnMessage.user(List.of(new ContentPart.Text(task(question, draft)))))), event -> { })
+        LlmPrompt prompt = new LlmPrompt(reviewer.modelSettings(), instructions, List.of(),
+                List.of(TurnMessage.user(List.of(new ContentPart.Text(task(question, draft))))));
+        // Through the hooks, as every model call: the draft and the question are what the user said and
+        // was told. In the turn the answer belongs to: a cancel of the turn ends the review too.
+        return registry.run(SessionHook.MODEL_CALL, new ModelCall(context, prompt, NAME, event -> { }),
+                        call -> registry.get(ModelGateway.class).ask(context.turnId().value(),
+                                context.session().id().value(), call.prompt(), call.listener()::accept))
                 .message().stream().map(TurnMessage::text).collect(Collectors.joining("\n"));
     }
 

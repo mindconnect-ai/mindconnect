@@ -21,6 +21,8 @@ final class ToolSetting {
     static {
         text("defaultBaseDir", "tools.base-dir", "the directory a file tool works in without one",
                 System.getProperty("user.home", ""));
+        // WebSearchToolFactory.API_KEY, which web_search reads typed: declared here too, since this plugin
+        // knows no tool module, so that the installation knows the key before the tools are bound.
         text("tavilyApiKey", "tools.tavily-api-key", "the Tavily API key web_search searches with", "");
         text("codeExecRuntime", "code-exec.runtime", "the container runtime code runs in", "auto");
         text("codeExecNetwork", "code-exec.network", "the network executed code may reach", "none");

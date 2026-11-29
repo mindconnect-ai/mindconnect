@@ -32,6 +32,7 @@
         <module>../common/mc-plugin</module>
         <module>../taskqueue/mc-task-queue</module>
         <module>../taskqueue/mc-task-queue-jdbc</module>
+        <module>../taskqueue/mc-task-queue-file</module>
         <module>shared/mc-agent-domain</module>
         <module>shared/mc-agent-scope</module>
         <module>shared/mc-agent-jackson</module>
@@ -89,6 +90,7 @@
         <module>loop/mc-agent-loop-builder</module>
         <module>management/mc-agent-migration</module>
         <module>session/mc-agent-session-taskqueue</module>
+        <module>session/mc-agent-session-taskqueue-file</module>
         <module>session/mc-agent-plugin-llmtrace</module>
         <module>session/mc-agent-plugin-llmtrace-file</module>
         <module>session/mc-agent-plugin-llmtrace-pg</module>

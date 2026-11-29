@@ -217,6 +217,10 @@ public final class AttachmentPlugin implements Plugin {
      * what was said.
      */
     private static LlmPrompt forModel(ModelCall call) {
+        // A title or a summary asked on the side is told of no attachments.
+        if (!ModelCall.TURN.equals(call.purpose())) {
+            return call.prompt();
+        }
         Session session = call.context().session();
         List<Attachment> attached = Attachment.of(session);
         String turnId = call.context().turnId().value();

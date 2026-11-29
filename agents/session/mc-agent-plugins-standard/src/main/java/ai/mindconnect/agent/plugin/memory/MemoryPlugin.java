@@ -2,7 +2,6 @@ package ai.mindconnect.agent.plugin.memory;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.TurnId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -49,6 +48,9 @@ public final class MemoryPlugin implements Plugin {
     /** The key in an agent's metadata that holds its memory settings. */
     public static final String MEMORY = "memory";
 
+    /** The plugin's name, and the {@link ModelCall#purpose()} of the summaries it asks for. */
+    static final String NAME = "memory";
+
     /** The window assumed for a model whose gateway does not know it. */
     private static final int DEFAULT_CONTEXT_WINDOW_TOKENS = 128_000;
 
@@ -68,7 +70,7 @@ public final class MemoryPlugin implements Plugin {
 
     @Override
     public String name() {
-        return "memory";
+        return NAME;
     }
 
     @Override
@@ -76,7 +78,7 @@ public final class MemoryPlugin implements Plugin {
         // A summary is kept with its session, wherever the sessions are kept: a resumed session finds it.
         registry.provideDefault(SummaryStore.class, () -> new SessionSummaryStore(registry.supplier(SessionStore.class)));
         summaries = registry.supplier(SummaryStore.class);
-        ConversationSummarizer summarizer = new ConversationSummarizer(registry.supplier(ModelGateway.class),
+        ConversationSummarizer summarizer = new ConversationSummarizer(registry,
                 () -> registry.find(BackgroundModel.class));
         Supplier<SessionStore> sessions = registry.supplier(SessionStore.class);
         registry.provide(MemoryCompaction.class, () -> sessionId -> compact(sessions.get(), sessionId, summarizer));
@@ -107,8 +109,8 @@ public final class MemoryPlugin implements Plugin {
             return 0;
         }
         summaries.get().save(sessionId, new ConversationSummary(
-                summarizer.summarize(TurnId.of("compaction-" + UUID.randomUUID()), sessionId, session.agent().modelSettings(),
-                        summary, left),
+                summarizer.summarize(new AgentContext(session, session.agent(), null), "compaction-" + UUID.randomUUID(),
+                        session.agent().modelSettings(), summary, left),
                 left.get(left.size() - 1).id()));
         return left.size();
     }
@@ -123,6 +125,10 @@ public final class MemoryPlugin implements Plugin {
     private LlmPrompt fitted(ModelCall call, TokenCounter counter, ModelGateway model,
                                 ConversationSummarizer summarizer, BiConsumer<TurnMessage, String> remember) {
         LlmPrompt prompt = call.prompt();
+        // A title or a summary asked on the side is no conversation of the agent's to fit.
+        if (!ModelCall.TURN.equals(call.purpose())) {
+            return prompt;
+        }
         MemoryConfig config = MemoryConfig.of(call.context().agent());
         if (config.strategy() == MemoryConfig.Strategy.FULL) {
             return prompt;
@@ -133,7 +139,7 @@ public final class MemoryPlugin implements Plugin {
         if (!fit.toSummarise().isEmpty()) {
             List<TurnMessage> left = fit.toSummarise();
             summary = Optional.of(new ConversationSummary(
-                    summarizer.summarize(call.context().turnId(), call.context().session().id(), prompt.modelSettings(), summary, left),
+                    summarizer.summarize(call.context(), call.context().turnId().value(), prompt.modelSettings(), summary, left),
                     left.get(left.size() - 1).id()));
             summaries.get().save(call.context().session().id(), summary.get());
         }

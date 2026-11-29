@@ -38,6 +38,12 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-common</artifactId>
         </dependency>
+        <!-- Setting: how a tool names a value of the installation it reads, such as an API key. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Schema: how a tool declares the form a user fills in to connect an account. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

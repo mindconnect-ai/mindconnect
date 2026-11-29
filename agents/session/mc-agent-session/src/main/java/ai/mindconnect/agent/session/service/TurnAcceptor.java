@@ -16,6 +16,7 @@ import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.agent.session.api.domain.TurnAdmission;
 import ai.mindconnect.agent.session.api.domain.TurnInput;
+import ai.mindconnect.agent.session.api.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.api.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
 
@@ -48,7 +49,7 @@ public final class TurnAcceptor {
         TurnAdmission admission = hooks.run(SessionHook.TURN_INPUT, new TurnInput(session, submitted),
                 input -> new TurnAdmission.Admitted(input.request()));
         if (admission instanceof TurnAdmission.Refused refused) {
-            throw new IllegalArgumentException("The turn was refused: " + refused.reason());
+            throw new TurnRefusedException(refused.reason());
         }
         TurnRequest request = ((TurnAdmission.Admitted) admission).request();
         AgentDefinition agent = agentOf(session);

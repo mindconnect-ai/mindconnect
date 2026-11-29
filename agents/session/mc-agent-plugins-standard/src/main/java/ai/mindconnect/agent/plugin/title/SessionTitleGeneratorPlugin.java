@@ -7,7 +7,6 @@ import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.agent.session.api.port.out.BackgroundWork;
 import ai.mindconnect.agent.session.api.port.out.BackgroundWorker;
-import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.session.api.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.plugin.Plugin;
@@ -31,7 +30,7 @@ public final class SessionTitleGeneratorPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.contribute(BackgroundWorker.class, new SessionTitleGeneratorWorker(
-                registry.supplier(SessionStore.class), registry.supplier(ModelGateway.class),
+                registry.supplier(SessionStore.class), registry,
                 registry.supplier(SessionEventPublisher.class), () -> registry.find(BackgroundModel.class)));
 
         registry.listen(SessionHook.TURN_END, (context, turn) -> {

@@ -60,14 +60,16 @@ public final class ApprovalAgentLoopDemo {
                         .model("gpt-5.4-mini")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .agent(AgentDefinition.of("cleaner", "Cleans up a folder.", "You keep a folder tidy. Use the tools.")
+                .agent(AgentDefinition.of("cleaner", "Cleans up a folder.", "You keep a folder tidy. Use the tools. "
+                                + "Report only what the tool results say: a deletion that was refused deleted nothing.")
                         .withTool("list_files", "delete_file"))
                 .toolResolver(MethodToolResolver.of(new Folder()))
                 .permissionRule(PermissionRule.ask("delete_file"))
                 .build()) {
 
             BufferedReader console = new BufferedReader(new InputStreamReader(System.in));
-            String task = "Delete the .tmp files, then tell me in one sentence what you did.";
+            String task = "Delete the .tmp files. Then list the files again and tell me, file by file, "
+                    + "which were deleted and which were refused.";
             System.out.println("> " + task);
             TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), ApprovalAgentLoopDemo::print);
             TurnOutcome outcome = loop.start(turn, TurnMessage.user(task));

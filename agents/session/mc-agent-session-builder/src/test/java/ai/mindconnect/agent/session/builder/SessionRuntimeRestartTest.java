@@ -83,7 +83,7 @@ class SessionRuntimeRestartTest {
             model.answer(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
             waiting = before.start(session, "Deploy it.");
             assertThat(waiting.waitsForAnswer()).isTrue();
-            assertThat(before.steer(waiting, "Use the staging server.")).isTrue();
+            assertThat(before.steer(session, "Use the staging server.")).isTrue();
         }
 
         try (LocalTaskQueue queue = new LocalTaskQueue(tasks); SessionRuntime after = runtime(queue)) {

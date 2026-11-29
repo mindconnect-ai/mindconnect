@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 
 /**
  * What a user asks in a session. Who answers is the session's business: a
@@ -29,5 +30,13 @@ public record TurnRequest(
     /** A text question, with nothing more known of it. */
     public static TurnRequest text(SessionId sessionId, String text) {
         return new TurnRequest(sessionId, List.of(new ContentPart.Text(text)), Map.of());
+    }
+
+    /**
+     * The text of the input — its text parts joined in order, as {@code TurnMessage.text()} joins
+     * them. Media parts contribute nothing.
+     */
+    public String text() {
+        return TurnMessage.user(input).text();
     }
 }

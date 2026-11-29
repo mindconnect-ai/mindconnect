@@ -31,6 +31,9 @@ public interface TurnService {
      *
      * <p>What can be known at once is refused at once: a session or an agent
      * that does not exist is an exception here, not a failed turn later.
+     *
+     * @throws ai.mindconnect.agent.session.api.domain.TurnRefusedException if a guard refuses the
+     *         input; its reason is what the user is told
      */
     TurnId submit(TurnRequest request);
 

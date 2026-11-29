@@ -17,10 +17,19 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * The queue's contract on a store: in memory here, and the stores of other modules extend this
+ * class and answer {@link #newStore} with their own, so that each keeps the same contract.
+ */
 class LocalTaskQueueTest {
 
-    private final InMemoryTaskStore store = new InMemoryTaskStore();
+    private final TaskStore store = newStore();
     private LocalTaskQueue queue = new LocalTaskQueue(store);
+
+    /** A new, empty store; called once per test and again where a test needs a second one. */
+    TaskStore newStore() {
+        return new InMemoryTaskStore();
+    }
 
     @AfterEach
     void tearDown() {
@@ -191,7 +200,7 @@ class LocalTaskQueueTest {
 
     @Test
     void startupSweepFailsOrphanedRunningTasks() {
-        InMemoryTaskStore crashed = new InMemoryTaskStore();
+        TaskStore crashed = newStore();
         crashed.save(TaskRecord.queued("task_orphan", TaskSubmission.of("job", Map.of())).claimed("local"));
         assertThat(crashed.find("task_orphan").orElseThrow().status()).isEqualTo(TaskStatus.RUNNING);
 

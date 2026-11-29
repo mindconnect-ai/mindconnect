@@ -5,8 +5,8 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 
+import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -17,6 +17,7 @@ import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
@@ -50,8 +51,8 @@ public final class ToolboxDemo {
                         .model("gpt-5.4-mini")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .toolPlugin(workspace, Map.of("tavilyApiKey", System.getenv().getOrDefault("TAVILY_API_KEY", "")),
-                        tool -> true)
+                .tools(BuiltInTools.in(workspace))
+                .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
                 .tool(new AskUserTool())
                 .skillDirectory(resource("skills"))
                 .agentDirectory(resource("agents"))

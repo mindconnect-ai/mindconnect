@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.builder;
 
 import java.util.ArrayList;
 import ai.mindconnect.plugin.Setting;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.Map;
 import java.util.LinkedHashMap;
@@ -11,7 +12,9 @@ import java.util.Set;
 
 import ai.mindconnect.agent.loop.builder.ModelChoice;
 import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
@@ -19,6 +22,8 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.api.port.out.InputGuard;
 import ai.mindconnect.agent.session.api.port.out.OutputGuard;
@@ -37,6 +42,8 @@ final class SessionPart {
     final List<AgentDefinition> agents = new ArrayList<>();
     final List<Tool> tools = new ArrayList<>();
     final List<SessionToolResolver> toolResolvers = new ArrayList<>();
+    /** The built-in tools, each made once the registry can say what their settings are. */
+    final List<Function<PluginRegistry, ToolResolver>> builtInTools = new ArrayList<>();
     final List<SkillDefinition> skills = new ArrayList<>();
     final List<SkillResolver> skillResolvers = new ArrayList<>();
     final List<AgentResolver> agentResolvers = new ArrayList<>();
@@ -57,6 +64,23 @@ final class SessionPart {
     /** Values of plugins' settings given in code; set on the registry before anything is installed. */
     final Map<Setting<?>, Object> settingValues = new LinkedHashMap<>();
     final Map<String, Supplier<?>> promptVariables = new LinkedHashMap<>();
+
+    /** The built-in tools, made at the start with the settings the registry holds for them. */
+    void addTools(BuiltInTools tools) {
+        builtInTools.add(registry -> tools.resolver(registry::setting));
+    }
+
+    /** What holds for a tool no rule covers: the permission plugin's setting. */
+    void unruledTools(PermissionEffect effect) {
+        settingValues.put(PermissionPlugin.UNRULED, effect);
+    }
+
+    /** Closes {@code resolver} with the runtime where it can be closed. */
+    void own(Object resolver) {
+        owned.add(() -> {
+            if (resolver instanceof AutoCloseable closeable) closeable.close();
+        });
+    }
 
     /** The way the model was given, to be checked before the runtime is made. */
     ModelChoice modelChoice() {

@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.builder;
 import java.util.ArrayList;
 import ai.mindconnect.agent.session.api.port.out.PromptVariableProvider;
 import ai.mindconnect.plugin.Setting;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.Map;
@@ -12,6 +13,7 @@ import java.util.List;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.api.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
@@ -58,6 +60,13 @@ final class SessionRuntimeFactory {
         List<PermissionRule> given = List.copyOf(part.permissionRules);
         registry.contribute(PermissionRuleSource.class, session -> given);
         part.toolResolvers.forEach(resolver -> registry.contribute(SessionToolResolver.class, resolver));
+        // The built-in tools read their settings as they are made: once every plugin is installed and
+        // before the start, which checks every setting read so far.
+        for (Function<PluginRegistry, ToolResolver> tools : part.builtInTools) {
+            ToolResolver resolver = tools.apply(registry);
+            registry.contribute(SessionToolResolver.class, SessionToolResolver.of(resolver));
+            part.own(resolver);
+        }
         part.skillResolvers.forEach(resolver ->
                 registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(resolver)));
         part.agentResolvers.forEach(resolver ->

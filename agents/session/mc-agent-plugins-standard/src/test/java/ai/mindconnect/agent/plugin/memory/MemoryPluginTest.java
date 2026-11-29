@@ -218,6 +218,25 @@ class MemoryPluginTest {
     }
 
     @Test
+    void the_summary_is_asked_through_the_model_call_hooks_and_what_a_hook_changes_is_what_the_model_reads() {
+        List<String> purposes = new ArrayList<>();
+        registry.around(SessionHook.MODEL_CALL, (call, next) -> {
+            purposes.add(call.purpose());
+            return next.apply(call.with(call.prompt().withLastUserMessage(message ->
+                    message.withText(message.text().replace("first question", "[REDACTED]")))));
+        });
+
+        sent(Map.of("strategy", "compact"), 0.9);
+
+        // The summary is asked while the turn's call is being prepared, so its hooks run first.
+        assertThat(purposes).containsExactly("memory", ModelCall.TURN);
+        assertThat(summaryRequests.get(0).history().get(0).text()).contains("[REDACTED]")
+                .doesNotContain("first question");
+        assertThat(summaryRequests.get(0).instructions()).as("memory leaves a summary call alone")
+                .doesNotContain("SUMMARY");
+    }
+
+    @Test
     void asked_to_a_session_is_summarised_up_to_its_last_turn_and_only_what_no_summary_covers() {
         MemoryCompaction compaction = registry.get(MemoryCompaction.class);
         stored = new Session(SESSION.id(), SESSION.userId(), null, new AgentDefinition("helper", "Helps.",
@@ -349,7 +368,7 @@ class MemoryPluginTest {
         List<LlmPrompt> sent = new ArrayList<>();
         registry.run(SessionHook.MODEL_CALL,
                 new ModelCall(new AgentContext(SESSION, agent, TurnId.of("t3")),
-                        new LlmPrompt(ModelSettings.NONE, "You help.", List.of(), history)),
+                        new LlmPrompt(ModelSettings.NONE, "You help.", List.of(), history), ModelCall.TURN, event -> { }),
                 call -> {
                     sent.add(call.prompt());
                     return LlmAnswer.of(List.of(), new Usage(0, 0));

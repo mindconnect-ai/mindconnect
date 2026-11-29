@@ -30,7 +30,12 @@ public final class SessionHook {
      */
     public static final HookPoint<AgentContext, List<ToolDefinition>> TOOL_OFFER = HookPoint.of("tool.offer");
 
-    /** The model is asked. A {@code before} hook may rewrite the request — this is where memory works. */
+    /**
+     * The model is asked — in a round of the turn, and wherever the session asks it on its own: a
+     * title, a summary, a review ({@link ModelCall#purpose()} says which). A {@code before} hook may
+     * rewrite the request — this is where memory works; an {@code around} hook may change the
+     * request, the answer and, through the call's listener, what is streamed of it.
+     */
     public static final HookPoint<ModelCall, LlmAnswer> MODEL_CALL = HookPoint.of("model.call");
 
     /** A tool is run. A {@code before} hook that stops it answers in the tool's place. */

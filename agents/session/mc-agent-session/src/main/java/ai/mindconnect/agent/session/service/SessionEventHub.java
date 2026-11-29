@@ -180,7 +180,7 @@ public final class SessionEventHub implements SessionEventPublisher {
                             : "The turn " + (turn.status() == TurnStatus.CANCELLED ? "was cancelled" : "failed")));
         }
         return SessionEvent.of(turn.sessionId(), turn.id(), turn.parent(), new SessionStreamEvent.Done(
-                turn.status(), turn.outcome().text() == null ? "" : turn.outcome().text(),
+                turn.status(), turn.outcome().text(),
                 turn.outcome().incompleteReason() == null ? null : turn.outcome().incompleteReason().name()));
     }
 

@@ -73,20 +73,25 @@ try (LlmGatewayBundle llm = new LlmGatewayBuilder()
 ### Steering, follow-ups and turns under way
 
 A program that lets its user talk while a turn runs, or comes back to a session
-after a restart, has six more calls:
+after a restart, has seven more calls:
 
 ```java
 Session session = runtime.openSession(assistant);                 // new session
 Session session = runtime.resumeSession(sessionId);               // continue after a restart
 Optional<Turn> open = runtime.unfinishedTurn(session);            // a turn still running or waiting
 Turn turn = runtime.attach(open.get(), listener);                 // follow a turn already under way
-runtime.steer(turn, "Skip vendor C, they went out of business."); // into the running turn
-runtime.followUp(session, "Then summarise it in three lines.");   // queued for after the turn
+runtime.steer(session, "Skip vendor C, they went out of business."); // into the running turn
+runtime.followUp(session, "Then summarise it in three lines.");      // queued for after the turn
+List<TurnMessage> stored = runtime.messages(session);               // what the session stored, oldest first
 ```
 
 - `resumeSession` returns the stored session and throws an
   `IllegalArgumentException` naming the id when there is none; it needs a
   durable store (files, Postgres) to outlive the process.
+- A turn outlives the process only on a durable queue: with sessions on files,
+  install `FileTaskQueuePlugin` beside `FileSessionRepositoryPlugin`, and a turn
+  waiting for an approval is found by `unfinishedTurn` after a restart and
+  answered with `resume` (see [Persistence](./persistence.md#turns-on-files)).
 - `unfinishedTurn` finds the turn that runs, waits for its tools or waits for an
   answer. `attach` waits for it like `start` does and returns at once for a turn
   that already ended or waits for an answer.
@@ -96,11 +101,17 @@ runtime.followUp(session, "Then summarise it in three lines.");   // queued for 
   goes in together, and the session stream tells each one as a `steered` event.
   A turn that waits for an answer takes the message up after it is resumed; the
   message answers nothing. Steering messages are kept by the session store, so
-  they survive a restart. `steer` returns `false` for a turn that has ended;
-  `followUp` is then the way.
+  they survive a restart. A session runs one turn at a time, so `steer` names the
+  session, not the turn — a listener of `start`, which has no `Turn` in hand yet,
+  steers the turn it follows (`SteeringDemo`). `steer` returns `false` when no
+  turn runs in the session; `followUp` is then the way.
 - `followUp` submits the next turn: the turns of a session run one after the
   other, so it starts once the turn under way has ended, at once when none is.
-  It returns without waiting; `attach` follows it.
+  It returns without waiting; `attach` follows it. Unlike a steered message, the
+  turn under way never reads it (`FollowUpDemo`).
+- `messages` returns every message the session stored — the user's, the tool
+  calls and results, the answers of all its turns — in order; a hook on
+  `MODEL_CALL` changes what the model reads, not this.
 
 `runtime.turnService().waitingMessages(sessionId)` lists the steering messages
 and follow-ups that wait; `withdraw(sessionId, messageId)` and
@@ -120,16 +131,16 @@ the builder a registry of its own, `registry(PluginRegistry)`, and asks that:
 | `model(LlmConfig...)` / `chatGateway(LlmChatGateway)` with `defaultModel(String)` / `modelGateway(ModelGateway)` | the model the turns ask, one of the three ways; needed unless a plugin provides one. Configs in code through our models, a gateway built elsewhere, or the loop's port written by the program. An agent whose model settings name none runs on the default model (the first config, or the one `defaultModel` names), so it is stated once. Two of the three ways together, or `defaultModel` with `modelGateway`, fail at `build()` |
 | `agent(…)`, `tool(…)`, `skill(…)` | agents the session's agents find by name — a sub-agent a caller names, a reviewer — tools and skills, handed over in code. The agent that answers in a session is the one it is opened with (`SessionSpec.of(agent)`), which needs no `agent(…)` |
 | `toolResolver(…)` | where tools come from besides the ones handed over one by one: the same `ToolResolver` a bare loop takes, or a `SessionToolResolver` for tools that depend on the session; closed with the runtime |
-| `toolPlugin(workingDirectory, settings, offered)` | our tool plugins' tools — bash, files, web — below a working directory; needs `mc-agent-loop-tools` and the tool modules |
+| `tools(BuiltInTools.in(workspace))` | our tools — bash, files, web — below a working directory; an agent is offered the ones it names. What they read is a `setting(…)` like any plugin's: `setting(WebSearchToolFactory.API_KEY, key)`; without it `web_search` is not offered. Needs `mc-agent-loop-tools` and the tool modules |
 | `mcpServer(McpServer…)` | the tools of MCP servers; needs `mc-agent-tools-mcp` |
 | `skillResolver(…)`, `agentResolver(…)`, `skillDirectory(Path)`, `agentDirectory(Path)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads |
-| `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves |
+| `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves. A refused message throws a `TurnRefusedException` from `start`, `ask` and `followUp`, whose `reason()` is what the guard said; it is an `IllegalArgumentException`, so the REST APIs answer it with 400 as before. An input guard reads the text with `request().text()`; an output guard changes the answer with `answer.withText(…)`, which keeps its id and metadata |
 | `permissionRule(PermissionRule…)`, `unruledTool(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `AgentLoopBuilder`; tools no rule names are allowed by default |
 | `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-loop-pebble`; without one instructions are read as written |
 | `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
-| `setting(Setting, value)` | a plugin's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source |
-| `plugin(…)` | anything else, see below — also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), or sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`): each is a service a plugin provides in place of the in-memory default |
+| `setting(Setting, value)` | a plugin's or tool's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source; `null` leaves it to the sources and the default. Many values at once come from a `SettingSource` (`SettingSource.of(map)`) provided in the registry handed to `registry(…)`; `registry.settings()` lists every setting the plugins declared or the tools read (`SettingsDemo`) |
+| `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`), or the turns' queue on files (`FileTaskQueuePlugin`): each is a service a plugin provides in place of the in-memory default |
 | `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for what they provide; started and closed by the runtime |
 | `without(Class)` | leaves a default capability out |
 
@@ -316,10 +327,27 @@ public final class AuditPlugin implements Plugin {
   to decorate one, ask for it first and provide your wrapper around it.
 - The hook points are in `SessionHook`: `INSTRUCTIONS`, `TOOL_OFFER`,
   `TOOL_CALL`, `MODEL_CALL`, `ANSWER`, `TURN_INPUT`, `TURN_END` — each with
-  `before`, `after`, `around` and `listen`.
+  `before`, `after`, `around` and `listen`. One hook needs no class of its
+  own: `builder.plugin(Plugin.before(SessionHook.MODEL_CALL, call -> …))`, and
+  likewise `Plugin.around(…)` and `Plugin.after(…)`.
   `INSTRUCTIONS`, `TOOL_OFFER` and `MODEL_CALL` run in a wrapper the runtime
   puts around the one `ModelGateway` for each turn; the same port a bare loop
   asks, so a loop never sees a hook.
+- `MODEL_CALL` runs for every model call the session makes, not only the rounds
+  of a turn: the session title, the summary memory makes of a history, a
+  response reviewer. `ModelCall.purpose()` says which — `ModelCall.TURN`, or the
+  name of the plugin that asks (`session-title`, `memory`, `response-review`) —
+  and the context names no turn for a call that belongs to none. A hook that
+  keeps data from the model therefore keeps it from every call; one that shapes
+  the agent's conversation checks the purpose. `call.prompt().withLastUserMessage(…)`,
+  `withHistory(…)`, `TurnMessage.withText(…)` and `LlmAnswer.withMessages(…)`
+  change a prompt or an answer without rebuilding it.
+- An `around` hook on `MODEL_CALL` reaches what is streamed as well:
+  `call.listener()` is where the pieces of the answer go, and
+  `next.apply(call.with(listener))` hands the model a listener that changes them
+  on their way. A piece may end in the middle of a word the hook replaces; the
+  hook holds such a tail back until the next piece completes it, and hands on
+  what is left once `next.apply` returns (`RedactionPlugin` in the session demos).
 - What a plugin needs of another it asks the registry for, on first use — so
   the order of installation matters only where one replaces another's service
   or adds to the prompt after it.
@@ -357,6 +385,11 @@ public final class AuditPlugin implements Plugin {
   its plugins: `registry.provide(SettingSource.class, () -> SettingSource.of(map))`.
   Without one every setting has its default. A key that is set and that no
   installed plugin declared is logged as a warning when the host starts.
+- A tool reads settings too, typed constants of the tool such as
+  `WebSearchToolFactory.API_KEY` (`tools.tavily-api-key`), through
+  `ToolEnvironment.setting(…)`; with `tools(BuiltInTools.in(workspace))` the
+  builder's `setting(…)` and the `SettingSource` reach them like any plugin's.
+  `registry.settings()` lists every setting a plugin declared or a tool read.
 - Settings are text, numbers, switches and paths, fixed when the host starts.
   An object — a data source, a clock — is a service, not a setting.
 

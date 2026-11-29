@@ -6,14 +6,19 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.plugin.Setting;
 import okhttp3.OkHttpClient;
 
 import java.util.Optional;
 
 public final class WebSearchToolFactory implements ToolFactory {
 
-    /** Environment key for the Tavily API key. */
-    public static final String TAVILY_API_KEY = "tavilyApiKey";
+    /**
+     * The Tavily API key {@code web_search} searches with; without one the tool is not offered.
+     * On a server it is {@code mindconnect.tools.tavily-api-key}.
+     */
+    public static final Setting<String> API_KEY = Setting.text("tools.tavily-api-key",
+            "the Tavily API key web_search searches with").defaultsTo("");
 
     /**
      * Module-owned client with bounded timeouts (see
@@ -29,7 +34,7 @@ public final class WebSearchToolFactory implements ToolFactory {
     @Override public String group() { return "web"; }
 
     @Override public void bind(ToolEnvironment env) {
-        this.apiKey = env.getString(TAVILY_API_KEY).orElse(null);
+        this.apiKey = env.setting(API_KEY);
         this.json = env.require(JsonMapperFactory.class);
     }
 
@@ -39,7 +44,8 @@ public final class WebSearchToolFactory implements ToolFactory {
     }
 
     @Override public String unavailableBecause() {
-        return "'" + TAVILY_API_KEY + "' is not set (on a server: mindconnect.tools.tavily-api-key)";
+        return API_KEY.key() + " is not set (WebSearchToolFactory.API_KEY; on a server: mindconnect."
+                + API_KEY.key() + ")";
     }
 
     @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {

@@ -71,6 +71,7 @@
         <module>taskqueue/mc-task-queue</module>
         <module>taskqueue/mc-task-queue-schedule</module>
         <module>taskqueue/mc-task-queue-jdbc</module>
+        <module>taskqueue/mc-task-queue-file</module>
         <module>taskqueue/mc-taskqueue-demo-app</module>
         <module>taskqueue/mc-taskqueue-cluster-demo</module>
 
@@ -160,6 +161,7 @@
         <module>agents/loop/mc-agent-loop-builder</module>
         <module>agents/management/mc-agent-migration</module>
         <module>agents/session/mc-agent-session-taskqueue</module>
+        <module>agents/session/mc-agent-session-taskqueue-file</module>
         <module>agents/session/mc-agent-plugin-llmtrace</module>
         <module>agents/session/mc-agent-plugin-llmtrace-file</module>
         <module>agents/session/mc-agent-plugin-llmtrace-pg</module>

@@ -9,6 +9,7 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.api.domain.Session;
@@ -20,6 +21,7 @@ import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -51,6 +53,11 @@ public final class PluginSessionRuntime implements SessionRuntime {
     @Override
     public TurnService turnService() {
         return registry.get(TurnService.class);
+    }
+
+    @Override
+    public List<TurnMessage> messages(Session session) {
+        return registry.get(SessionStore.class).messages(session.id());
     }
 
     @Override

@@ -8,6 +8,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -16,6 +17,7 @@ import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
 
@@ -66,18 +68,32 @@ public interface SessionRuntime extends AutoCloseable {
     Turn attach(Turn turn, TurnEventListener listener);
 
     /**
-     * Says {@code message} into the running turn; it is taken up after the tool calls underway,
-     * before the model is asked again. A turn that waits for an answer takes it up once resumed.
-     *
-     * @return {@code false} when the turn has already ended; then {@link #followUp} is the way
+     * The messages stored in the session, oldest first: what every turn of it wrote — the user's
+     * messages, the tool calls and results, the answers — as the session keeps them. A hook on the
+     * model call changes what the model reads, not this.
      */
-    default boolean steer(Turn turn, String message) {
-        return turnService().steer(turn.id(), message);
+    List<TurnMessage> messages(Session session);
+
+    /**
+     * Says {@code message} into the turn that runs in the session now: it becomes part of that
+     * turn, taken up after the tool calls underway, before the model is asked again. A session runs
+     * one turn at a time, so the session names the turn — also from inside a listener of
+     * {@link #start}, which has no turn in hand yet. A turn that waits for an answer takes it up
+     * once resumed.
+     *
+     * @return {@code false} when no turn runs in the session, or it ended meanwhile; then
+     *         {@link #followUp} is the way
+     */
+    default boolean steer(Session session, String message) {
+        return unfinishedTurn(session).map(turn -> turnService().steer(turn.id(), message)).orElse(false);
     }
 
     /**
-     * Queues {@code message} as the session's next turn, which starts once the turn underway has
-     * ended — at once when none is. Returns without waiting; {@link #attach} follows it.
+     * Queues {@code message} as a turn of its own, the session's next: it starts once the turn
+     * underway has ended — at once when none is; unlike a {@linkplain #steer steered} message, the
+     * turn underway never reads it. Returns without waiting; {@link #attach} follows it.
+     *
+     * @throws TurnRefusedException if a guard refuses the message
      */
     default Turn followUp(Session session, String message) {
         TurnId turnId = turnService().submit(TurnRequest.text(session.id(), message));
@@ -89,6 +105,8 @@ public interface SessionRuntime extends AutoCloseable {
      * the session's counterpart of a loop's {@code start}. What the turn reports on the way goes to
      * {@code events}; a turn that {@linkplain Turn#waitsForAnswer() waits for an answer} lists what
      * it asks in its interruptions, for {@link #resume}.
+     *
+     * @throws TurnRefusedException if a guard refuses the message; no turn exists then
      */
     Turn start(Session session, String message, TurnEventListener listener);
 
@@ -113,6 +131,8 @@ public interface SessionRuntime extends AutoCloseable {
      * says which and lists what the turn asks; a turn that failed is thrown as an
      * {@link IllegalStateException} with its error. A program whose turns may ask uses
      * {@link #start(Session, String)} and {@link #resume(Turn, InterruptionAnswer...)}.
+     *
+     * @throws TurnRefusedException if a guard refuses the message
      */
     default String ask(Session session, String message) {
         Turn turn = start(session, message);

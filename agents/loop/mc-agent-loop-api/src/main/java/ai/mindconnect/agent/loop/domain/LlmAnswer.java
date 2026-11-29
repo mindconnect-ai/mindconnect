@@ -16,4 +16,9 @@ public record LlmAnswer(List<TurnMessage> message, Usage usage, boolean truncate
     public static LlmAnswer of(List<TurnMessage> message, Usage usage) {
         return new LlmAnswer(message, usage, false);
     }
+
+    /** Copy with these messages instead — what a hook that rewrites the answer returns; usage and truncation stay. */
+    public LlmAnswer withMessages(List<TurnMessage> changed) {
+        return new LlmAnswer(changed, usage, truncated);
+    }
 }
