@@ -1,9 +1,11 @@
 package ai.mindconnect.agent.management.builder;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.api.domain.InstallationSetting;
@@ -17,8 +19,8 @@ import ai.mindconnect.plugin.Setting;
  * Puts one installation together in this process: sessions, stored agents, stored skills, users,
  * namespaces and the tools each user keeps in their own account, on files under the
  * {@link #dataDirectory data directory}; the management API over them; the tool registry with the
- * tools of the class path; and the built-in tools — bash, files — working in each session's working
- * directory. The model is said as {@link SessionRuntimeBuilder} says it.
+ * tools of the class path and the program's own; and the built-in tools — bash, files — working in
+ * each session's working directory. The model is said as {@link SessionRuntimeBuilder} says it.
  *
  * <pre>{@code
  * try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
@@ -133,6 +135,19 @@ public final class ManagementRuntimeBuilder {
         return this;
     }
 
+    /**
+     * Tools in the tool registry, beside the ones of the class path: offered to an agent that names
+     * one, and switched on for one user alone through the user's own tools; tool settings and
+     * permission rules apply to them as to any registry tool. Unlike {@link SessionRuntimeBuilder#tool},
+     * which offers a tool to the agents that name it and nothing more.
+     *
+     * <p>{@link #build()} fails when a tool of the class path has the same name.
+     */
+    public ManagementRuntimeBuilder registryTool(Tool... tool) {
+        part.registryTools.addAll(List.of(tool));
+        return this;
+    }
+
     /** As {@link SessionRuntimeBuilder#permissionRule}. */
     public ManagementRuntimeBuilder permissionRule(PermissionRule... rule) {
         sessions.permissionRule(rule);
@@ -151,7 +166,10 @@ public final class ManagementRuntimeBuilder {
         return this;
     }
 
-    /** @throws IllegalStateException without a data directory, or when nothing provides a model */
+    /**
+     * @throws IllegalStateException without a data directory, or when nothing provides a model
+     * @throws IllegalArgumentException when a {@link #registryTool} has the name of a tool of the class path
+     */
     public ManagementRuntime build() {
         return ManagementRuntimeFactory.create(sessions, part);
     }

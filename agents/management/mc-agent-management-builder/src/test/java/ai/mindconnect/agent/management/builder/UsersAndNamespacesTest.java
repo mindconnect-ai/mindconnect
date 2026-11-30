@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,12 +19,14 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.domain.UserTool;
 
@@ -36,6 +39,10 @@ class UsersAndNamespacesTest {
     private static final UserId BOB = UserId.of("bob");
     private static final Namespace ACME = new Namespace("acme");
     private static final Namespace GLOBEX = new Namespace("globex");
+    private static final String ORDER_STATUS_NAME = "order_status";
+    /** A tool of the program's own that the assistant does not name: it reaches a session as a user's own. */
+    private static final Tool ORDER_STATUS = Tool.of(ORDER_STATUS_NAME, "The status of an order.",
+            Schema.object().prop("order", Schema.string()).require("order"), arguments -> "shipped");
 
     @TempDir
     Path data;
@@ -43,16 +50,38 @@ class UsersAndNamespacesTest {
     private final AnsweringModel model = new AnsweringModel();
 
     private ManagementRuntime runtime() {
-        return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build();
+        return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).registryTool(ORDER_STATUS).build();
+    }
+
+    @Test
+    void a_registry_tool_is_offered_to_an_agent_that_names_it() {
+        try (ManagementRuntime runtime = runtime()) {
+            runtime.runIn(Scope.of(ACME, ANNA), () -> {
+                Session session = runtime.sessionRuntime().sessionService()
+                        .open(SessionSpec.of(ANNA, ASSISTANT.withTool(ORDER_STATUS_NAME)));
+                runtime.sessionRuntime().ask(session, "What is the status of order A-1002?");
+            });
+
+            assertThat(model.prompts.getLast().tool()).extracting(ToolDefinition::name).contains(ORDER_STATUS_NAME);
+        }
+    }
+
+    @Test
+    void a_registry_tool_with_the_name_of_a_tool_of_the_class_path_is_refused() {
+        Tool bash = Tool.of("bash", "Not the real bash.", Schema.object(), arguments -> "");
+
+        assertThatThrownBy(() -> new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .registryTool(bash).build())
+                .hasStackTraceContaining("There is a tool named 'bash' already");
     }
 
     @Test
     void a_tool_a_user_enabled_is_offered_in_that_users_session_and_not_in_another_users() {
         try (ManagementRuntime runtime = runtime()) {
-            runtime.userToolService().add(ANNA, null, OrderStatusToolFactory.NAME, null, null, Map.of(), null);
+            runtime.userToolService().add(ANNA, null, ORDER_STATUS_NAME, null, null, Map.of(), null);
 
-            assertThat(offered(runtime, Scope.of(ACME, ANNA))).contains(OrderStatusToolFactory.NAME);
-            assertThat(offered(runtime, Scope.of(ACME, BOB))).doesNotContain(OrderStatusToolFactory.NAME);
+            assertThat(offered(runtime, Scope.of(ACME, ANNA))).contains(ORDER_STATUS_NAME);
+            assertThat(offered(runtime, Scope.of(ACME, BOB))).doesNotContain(ORDER_STATUS_NAME);
         }
     }
 
@@ -60,22 +89,22 @@ class UsersAndNamespacesTest {
     void a_tool_the_user_disabled_is_no_longer_offered() {
         try (ManagementRuntime runtime = runtime()) {
             UserTool orderStatus = runtime.userToolService()
-                    .add(ANNA, null, OrderStatusToolFactory.NAME, null, null, Map.of(), null);
+                    .add(ANNA, null, ORDER_STATUS_NAME, null, null, Map.of(), null);
 
             runtime.userToolService().setEnabled(ANNA, orderStatus.id(), false);
 
-            assertThat(offered(runtime, Scope.of(ACME, ANNA))).doesNotContain(OrderStatusToolFactory.NAME);
+            assertThat(offered(runtime, Scope.of(ACME, ANNA))).doesNotContain(ORDER_STATUS_NAME);
         }
     }
 
     @Test
     void a_tool_a_user_enabled_is_still_offered_after_a_rebuild_on_the_same_data_directory() {
         try (ManagementRuntime before = runtime()) {
-            before.userToolService().add(ANNA, null, OrderStatusToolFactory.NAME, null, null, Map.of(), null);
+            before.userToolService().add(ANNA, null, ORDER_STATUS_NAME, null, null, Map.of(), null);
         }
 
         try (ManagementRuntime after = runtime()) {
-            assertThat(offered(after, Scope.of(ACME, ANNA))).contains(OrderStatusToolFactory.NAME);
+            assertThat(offered(after, Scope.of(ACME, ANNA))).contains(ORDER_STATUS_NAME);
         }
     }
 

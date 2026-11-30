@@ -52,6 +52,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Adding a new tool source is purely additive: implement the SPI, list it
  * in {@code META-INF/services/...ToolFactory} or
  * {@code META-INF/services/...MultiToolProvider}. No runtime code change.
+ *
+ * <p>A program that builds its runtime in code gives its own factories to
+ * {@link #deferred} instead: they sit beside the classpath's, and a name the
+ * classpath already has is refused, since one name has to mean one tool.
  */
 public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
 
@@ -91,7 +95,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     public SpiToolRegistry(ToolEnvironment environment, ClassLoader classLoader) {
-        this(environment, classLoader, RETRY_DELAYS, true);
+        this(environment, classLoader, RETRY_DELAYS, true, List.of());
     }
 
     /**
@@ -103,19 +107,23 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
      * that is still starting would have the warm-up queue behind its own
      * startup — the Spring runtime hands this registry its providers once the
      * context is up rather than while it is coming up.
+     *
+     * <p>{@code given} are the program's own factories, beside the classpath's.
+     *
+     * @throws IllegalArgumentException when a given factory's name is taken already
      */
-    public static SpiToolRegistry deferred(ToolEnvironment environment) {
+    public static SpiToolRegistry deferred(ToolEnvironment environment, List<ToolFactory> given) {
         return new SpiToolRegistry(environment, Thread.currentThread().getContextClassLoader(),
-                RETRY_DELAYS, false);
+                RETRY_DELAYS, false, given);
     }
 
     /** For tests: the same registry with its own patience. */
     SpiToolRegistry(ToolEnvironment environment, ClassLoader classLoader, long[] retryDelays) {
-        this(environment, classLoader, retryDelays, true);
+        this(environment, classLoader, retryDelays, true, List.of());
     }
 
     private SpiToolRegistry(ToolEnvironment environment, ClassLoader classLoader,
-                            long[] retryDelays, boolean warmUpNow) {
+                            long[] retryDelays, boolean warmUpNow, List<ToolFactory> given) {
         this.retryDelays = retryDelays;
         this.environment = environment;
         // 1) Single-tool ToolFactory SPI
@@ -143,6 +151,15 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
                         previous.getClass().getName(),
                         factory.getClass().getName());
             }
+        }
+        // The program's own, beside the classpath's: one name is one tool.
+        for (ToolFactory factory : given) {
+            if (facMap.containsKey(factory.name()) || unavailable.containsKey(factory.name())) {
+                throw new IllegalArgumentException("There is a tool named '" + factory.name()
+                        + "' already: give the program's tool another name");
+            }
+            factory.bind(environment);
+            facMap.put(factory.name(), factory);
         }
         this.factoriesByName = Map.copyOf(facMap);
         facMap.keySet().forEach(unavailable::remove);

@@ -32,6 +32,21 @@ import java.util.Optional;
  */
 public interface ToolFactory {
 
+    /** The factory of a tool a program made itself: every binding of its name gets that tool. */
+    static ToolFactory of(Tool tool) {
+        return new ToolFactory() {
+            @Override
+            public String name() {
+                return tool.definition().name();
+            }
+
+            @Override
+            public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+                return tool;
+            }
+        };
+    }
+
     /** Unique tool name this factory produces (e.g. {@code "web_search"}). */
     String name();
 

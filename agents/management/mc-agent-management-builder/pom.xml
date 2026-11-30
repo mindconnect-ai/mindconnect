@@ -77,6 +77,12 @@
             <artifactId>mc-agent-plugin-toolregistry</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- registryTool(Tool...) hands each tool to the registry as a ToolFactory. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tool-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-file</artifactId>

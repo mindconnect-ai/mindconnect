@@ -16,6 +16,7 @@ import ai.mindconnect.agent.tool.service.ConfiguredToolRegistry;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.service.ToolRegistryRef;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
@@ -31,6 +32,9 @@ import ai.mindconnect.plugin.PluginRegistry;
  *
  * <p>A tool asks its environment for what it works with: a service of the
  * runtime, a service of the host, a setting.
+ *
+ * <p>A program that builds its runtime in code contributes its own tools under
+ * {@link ToolFactory}: they join the classpath's, as if found there.
  */
 public final class ToolRegistryPlugin implements Plugin {
 
@@ -100,7 +104,8 @@ public final class ToolRegistryPlugin implements Plugin {
         registry.provide(ToolRegistryRef.class, ToolRegistryRef::new);
         registry.provide(ToolRegistry.class, () -> {
             // Deferred: the tools bind their providers on warmUp, once the host is up.
-            tools = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class));
+            tools = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class),
+                    registry.all(ToolFactory.class));
             ToolRegistry offered = ConfiguredToolRegistry.of(tools, blankToNull(registry.setting(DISABLED)));
             for (Layer layer : registry.all(Layer.class)) {
                 offered = layer.over(offered);

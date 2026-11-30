@@ -11,6 +11,7 @@ import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.skill.adapter.file.FileSkillRepositoryPlugin;
 import ai.mindconnect.agent.tool.adapter.file.FileToolRepositoryPlugin;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePurge;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
@@ -44,6 +45,7 @@ final class ManagementRuntimeFactory {
         sessions.registry(registry).tools(BuiltInTools.all())
                 // Binds its tools when the runtime starts: a program has no container that is still starting.
                 .plugin(new ToolRegistryPlugin());
+        part.registryTools.forEach(tool -> registry.contribute(ToolFactory.class, ToolFactory.of(tool)));
         DirectoryPlugins.install(sessions, registry, part);
         sessions.plugin(new ManagementPlugin())
                 .plugin(new FileSessionRepositoryPlugin())

@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
-import java.util.Optional;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -15,44 +14,30 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
-import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.user.domain.UserToolId;
 
 /**
- * A tool switched on for one user alone. The agent names no tool; {@code order_status} is on the class
- * path, and a row in anna's own tool account brings it into her sessions. Bob asks the same agent the
- * same question and has no tool to look it up with. The row is kept on files: a runtime built anew on the
- * same data directory still offers anna the tool, until she switches it off.
+ * A tool switched on for one user alone. The agent names no tool; {@code order_status} is the program's
+ * own tool in the tool registry, and a row in anna's own tool account brings it into her sessions. Bob
+ * asks the same agent the same question and has no tool to look it up with. The row is kept on files: a
+ * runtime built anew on the same data directory still offers anna the tool, until she switches it off.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-management-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.management.UserToolDemo}
  */
 public final class UserToolDemo {
 
+    /** The program's own tool, in the tool registry; it says when it is called. */
+    private static final Tool ORDER_STATUS = Tool.of("order_status", "The status of an order, by its number.",
+            Schema.object().prop("order", Schema.string()).require("order"), arguments -> {
+                System.out.println("   (order_status called for " + arguments.get("order") + ")");
+                return "Order " + arguments.get("order") + " was shipped yesterday.";
+            });
+
     private UserToolDemo() {
-    }
-
-    /** The tool, found by the tool registry through {@code META-INF/services}; it says when it is called. */
-    public static final class OrderStatusTool implements ToolFactory {
-
-        @Override
-        public String name() {
-            return "order_status";
-        }
-
-        @Override
-        public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
-            return Tool.of("order_status", "The status of an order, by its number.",
-                    Schema.object().prop("order", Schema.string()).require("order"), arguments -> {
-                        System.out.println("   (order_status called for " + arguments.get("order") + ")");
-                        return "Order " + arguments.get("order") + " was shipped yesterday.";
-                    });
-        }
     }
 
     public static void main(String[] args) throws IOException {
@@ -90,6 +75,7 @@ public final class UserToolDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .dataDirectory(data)
+                .registryTool(ORDER_STATUS)
                 .build();
     }
 

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
@@ -116,7 +117,7 @@ class SpiToolRegistryWarmUpTest {
     void aDeferredRegistryBindsNothingUntilItIsAsked() throws Exception {
         WarmUpProviders.slowBindMillis = 10;
 
-        registry = SpiToolRegistry.deferred(EMPTY);
+        registry = SpiToolRegistry.deferred(EMPTY, List.of());
         Thread.sleep(200);
 
         assertThat(registry.knownToolNames())

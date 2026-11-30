@@ -229,6 +229,8 @@ switched on (below), `ManagementPlugin`, the stores on files (`FileSessionReposi
 with `FileUserPlugin`, `NamespacePlugin` with `FileNamespacePlugin`, then the program's own
 `plugin(…)`. Deleting a namespace removes its folder below the data directory, as on a server.
 
+`registryTool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: unlike the session builder's `tool(…)`, which only offers it to the agents that name it, a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`.
+
 One runtime serves many namespaces. Sessions, agents, skills and the operator's tool settings are
 kept per namespace, and the namespace is that of the `Scope` the calling thread works in:
 `runIn(Scope.of(namespace, user), body)` binds it for the body, and the turns submitted there run in
