@@ -31,6 +31,7 @@ import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.user.adapter.file.FileUserPlugin;
+import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.plugin.UserPlugin;
 import ai.mindconnect.user.port.in.UserToolService;
@@ -72,7 +73,7 @@ class UserMcpToolsTest {
             register(registry.get(McpRegistryAdmin.class));
             UserToolService userTools = registry.get(UserToolService.class);
 
-            UserTool row = userTools.add(ADA, null, "group:mcp/orders", null, null, Map.of(), null);
+            UserTool row = userTools.add(ADA, NewUserTool.of("group:mcp/orders").build());
             assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
                     .contains("orders_order_status");
             assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(BOB, ASSISTANT))))
@@ -89,7 +90,7 @@ class UserMcpToolsTest {
         PluginRegistry first = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(first)) {
             register(first.get(McpRegistryAdmin.class));
-            first.get(UserToolService.class).add(ADA, null, "group:mcp/orders", null, null, Map.of(), null);
+            first.get(UserToolService.class).add(ADA, NewUserTool.of("group:mcp/orders").build());
         }
 
         PluginRegistry second = new DefaultPluginRegistry();

@@ -253,7 +253,7 @@ installation, under `<data>/system`.
 ```java
 try (ManagementRuntime runtime = new ManagementRuntimeBuilder().model(config).dataDirectory(data).build()) {
     Scope anna = Scope.of(new Namespace("acme"), UserId.of("anna"));
-    runtime.userToolService().add(anna.user(), null, "order_status", null, null, Map.of(), null);
+    runtime.userToolService().add(anna.user(), NewUserTool.of("order_status").build());
     String answer = runtime.runIn(anna, () -> runtime.sessionRuntime().ask(
             runtime.sessionRuntime().sessionService().open(SessionSpec.of(anna.user(), assistant)),
             "What is the status of order A-1002?"));

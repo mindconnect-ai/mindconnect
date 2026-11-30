@@ -3,7 +3,9 @@ package ai.mindconnect.user.service;
 import ai.mindconnect.user.port.in.UserToolService;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
+import ai.mindconnect.user.domain.UserToolChange;
 import ai.mindconnect.user.domain.UserToolId;
 import ai.mindconnect.user.port.out.UserToolRepository;
 
@@ -51,39 +53,31 @@ public class DefaultUserToolService implements UserToolService {
     }
 
     @Override
-    public UserTool add(UserId userId, AgentId agentId, String toolName, String alias,
-                        String description, Map<String, Object> params, Boolean needsApproval) {
-        return add(userId, agentId, toolName, alias, description, params, needsApproval, Map.of());
-    }
-
-    @Override
-    public UserTool add(UserId userId, AgentId agentId, String toolName, String alias,
-                        String description, Map<String, Object> params, Boolean needsApproval,
-                        Map<String, UserTool.Member> members) {
+    public UserTool add(UserId userId, NewUserTool tool) {
         Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(tool, "tool");
         synchronized (lockFor(userId)) {
-            String name = alias == null || alias.isBlank() ? toolName : alias.strip();
-            requireNameFree(userId, agentId, name, null);
+            String alias = stripped(tool.alias());
+            requireNameFree(userId, tool.agentId(), alias == null ? tool.toolName() : alias, null);
             Instant now = clock.instant();
-            UserTool created = new UserTool(UserToolId.random(), userId, agentId, toolName,
-                    alias == null || alias.isBlank() ? null : alias.strip(), description,
-                    params, true, tighten(needsApproval), members, now, now);
+            UserTool created = new UserTool(UserToolId.random(), userId, tool.agentId(), tool.toolName(),
+                    alias, tool.description(), tool.params(), true, tighten(tool.needsApproval()),
+                    tool.members(), now, now);
             tools.save(created);
             return created;
         }
     }
 
     @Override
-    public Optional<UserTool> update(UserId userId, UserToolId id, String alias, String description,
-                                     Map<String, Object> params, Boolean enabled, Boolean needsApproval) {
+    public Optional<UserTool> update(UserId userId, UserToolId id, UserToolChange change) {
         Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(change, "change");
         synchronized (lockFor(userId)) {
             return find(userId, id).map(stored -> {
-                String name = alias == null || alias.isBlank() ? stored.toolName() : alias.strip();
-                requireNameFree(userId, stored.agentId(), name, id);
-                UserTool updated = stored.with(
-                        alias == null || alias.isBlank() ? null : alias.strip(),
-                        description, params, enabled, tighten(needsApproval), clock.instant());
+                String alias = stripped(change.alias());
+                requireNameFree(userId, stored.agentId(), alias == null ? stored.toolName() : alias, id);
+                UserTool updated = stored.with(new UserToolChange(alias, change.description(), change.params(),
+                        change.enabled(), tighten(change.needsApproval())), clock.instant());
                 tools.save(updated);
                 return updated;
             });
@@ -115,8 +109,7 @@ public class DefaultUserToolService implements UserToolService {
     public Optional<UserTool> setEnabled(UserId userId, UserToolId id, boolean enabled) {
         synchronized (lockFor(userId)) {
             return find(userId, id).map(stored -> {
-                UserTool updated = stored.with(stored.alias(), stored.description(), stored.params(),
-                        enabled, stored.needsApproval(), clock.instant());
+                UserTool updated = stored.with(UserToolChange.of(stored).enabled(enabled).build(), clock.instant());
                 tools.save(updated);
                 return updated;
             });
@@ -142,6 +135,11 @@ public class DefaultUserToolService implements UserToolService {
     /** Two bindings collide when they can be offered in the same chat. */
     private static boolean sameScope(AgentId one, AgentId other) {
         return one == null || other == null || one.equals(other);
+    }
+
+    /** Null for a missing or blank alias, else the alias without surrounding blanks. */
+    private static String stripped(String alias) {
+        return alias == null || alias.isBlank() ? null : alias.strip();
     }
 
     /** True stays true; false and null both mean "say nothing" — see the class note. */

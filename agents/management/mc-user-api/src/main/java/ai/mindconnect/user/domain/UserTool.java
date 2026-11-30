@@ -147,10 +147,10 @@ public record UserTool(
                 newMembers, createdAt, now);
     }
 
-    public UserTool with(String newAlias, String newDescription, Map<String, Object> newParams,
-                         Boolean newEnabled, Boolean newApproval, Instant now) {
-        return new UserTool(id, userId, agentId, toolName, newAlias, newDescription, newParams,
-                newEnabled, newApproval, members, createdAt, now);
+    /** This row with the five values of {@code change}, all of them, as of {@code now}. */
+    public UserTool with(UserToolChange change, Instant now) {
+        return new UserTool(id, userId, agentId, toolName, change.alias(), change.description(), change.params(),
+                change.enabled(), change.needsApproval(), members, createdAt, now);
     }
 
     public UserTool forAgent(AgentId agent, Instant now) {

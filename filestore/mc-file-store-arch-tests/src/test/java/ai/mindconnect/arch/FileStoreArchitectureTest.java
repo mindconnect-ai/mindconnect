@@ -14,6 +14,10 @@ class FileStoreArchitectureTest {
     @ArchTest
     static final ArchTests conventions = ArchTests.in(McArchRules.class);
 
+    /** Not part of {@code conventions}: asserted here because this area holds no violation; see the rule. */
+    @ArchTest
+    static final ArchRule narrowMethods = McArchRules.narrowMethods;
+
     /**
      * File stores know no agents: an agent is one user of stored files among
      * others, and the agents depend on the file store, never the other way

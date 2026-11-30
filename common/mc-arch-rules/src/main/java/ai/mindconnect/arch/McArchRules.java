@@ -13,6 +13,8 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.freeze.FreezingArchRule;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -37,7 +39,8 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
  * <p>Every rule is frozen: the violations of today are recorded in the area's
  * {@code archunit_store/} and tolerated, a new one fails the build, and the
  * store may only shrink. The rule text is the key into the store, so it
- * changes only together with the store.
+ * changes only together with the store. {@link #narrowMethods} is the one
+ * exception: it has no store and is asserted where it already holds.
  */
 public final class McArchRules {
 
@@ -53,6 +56,8 @@ public final class McArchRules {
     private static final Set<String> SPRING_WIRING = Set.of(
         "Component", "Service", "Repository", "Controller", "RestController",
         "Configuration", "AutoConfiguration", "ControllerAdvice", "RestControllerAdvice");
+
+    private static final Logger LOG = LoggerFactory.getLogger(McArchRules.class);
 
     private static final String PROJECT_PACKAGE = "ai.mindconnect.";
 
@@ -138,6 +143,22 @@ public final class McArchRules {
     static final ArchRule narrowConstructors = FreezingArchRule.freeze(
         classes().should(haveConstructorsWithAtMostParameters(7))
             .as("D3: a constructor takes at most 7 parameters (a record is exempt)"));
+
+    /**
+     * D3: a method with seven or more parameters asks its caller to line up
+     * values by position; they belong in a parameter object, or in an object
+     * the caller already has. Five or six are reported as a warning in the test
+     * output and never fail. A demo is exempt as for {@link #lowFanOut}, and a
+     * synthetic method (a lambda body, a bridge) is the compiler's, not ours.
+     *
+     * <p>Not frozen and not an {@code @ArchTest} here: an area's arch-tests
+     * module asserts it by name once the area holds no violation, so that no
+     * store is created for it.
+     */
+    static final ArchRule narrowMethods =
+        classes().that(DescribedPredicate.not(IN_DEMO_MODULE))
+            .should(haveMethodsWithFewerParameters(7, 5))
+            .as("D3: a method takes at most 6 parameters (5 or 6 is a warning)");
 
     /**
      * D3: a class with more than 30 methods has more than one responsibility. A
@@ -310,6 +331,45 @@ public final class McArchRules {
                         events.add(SimpleConditionEvent.violated(javaClass,
                             constructor.getFullName() + " takes " + count + " parameters"));
                     }
+                }
+            }
+        };
+    }
+
+    /**
+     * Violated by a method with {@code failAt} parameters or more; the methods
+     * from {@code warnAt} up are collected and logged once, when all classes are seen.
+     */
+    private static ArchCondition<JavaClass> haveMethodsWithFewerParameters(int failAt, int warnAt) {
+        return new ArchCondition<>("have methods with fewer than " + failAt + " parameters") {
+            private final Set<String> warnings = new TreeSet<>();
+
+            @Override
+            public void init(Collection<JavaClass> allClasses) {
+                warnings.clear();
+            }
+
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                for (JavaMethod method : javaClass.getMethods()) {
+                    if (method.getModifiers().contains(JavaModifier.SYNTHETIC)) {
+                        continue;
+                    }
+                    int count = method.getRawParameterTypes().size();
+                    if (count >= failAt) {
+                        events.add(SimpleConditionEvent.violated(javaClass,
+                            method.getFullName() + " takes " + count + " parameters"));
+                    } else if (count >= warnAt) {
+                        warnings.add(method.getFullName() + " takes " + count + " parameters");
+                    }
+                }
+            }
+
+            @Override
+            public void finish(ConditionEvents events) {
+                if (!warnings.isEmpty()) {
+                    LOG.warn("{} methods take {} to {} parameters, consider a parameter object:\n  {}",
+                        warnings.size(), warnAt, failAt - 1, String.join("\n  ", warnings));
                 }
             }
         };

@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -27,6 +26,7 @@ import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.user.adapter.file.FileUserPlugin;
+import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.plugin.UserPlugin;
 import ai.mindconnect.user.port.in.UserToolService;
@@ -65,7 +65,7 @@ public final class UserMcpDemo {
             System.out.println("1. Registered " + servers.all().stream().map(server -> server.id().value()).toList()
                     + " under " + dataDirectory);
 
-            UserTool ordersForAda = userTools.add(ada, null, "group:mcp/orders", null, null, Map.of(), null);
+            UserTool ordersForAda = userTools.add(ada, NewUserTool.of("group:mcp/orders").build());
             Session adaSession = runtime.sessionService().open(SessionSpec.of(ada, assistant));
             System.out.println("2. Switched on for ada; her session is offered " + offered(registry, adaSession, assistant));
             String question = "What is the status of order A-1002?";

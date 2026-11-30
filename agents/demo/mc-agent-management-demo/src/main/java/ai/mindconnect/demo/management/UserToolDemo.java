@@ -3,7 +3,6 @@ package ai.mindconnect.demo.management;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -17,6 +16,7 @@ import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserToolId;
 
 /**
@@ -51,7 +51,7 @@ public final class UserToolDemo {
         UserToolId orderStatus;
         try (ManagementRuntime runtime = runtime(data)) {
             orderStatus = runtime.userToolService()
-                    .add(anna.user(), null, "order_status", null, null, Map.of(), null).id();
+                    .add(anna.user(), NewUserTool.of("order_status").build()).id();
             System.out.println("1. order_status switched on for anna, not for bob");
             System.out.println("   anna: " + ask(runtime, anna, assistant, question));
             System.out.println("   bob:  " + ask(runtime, bob, assistant, question));

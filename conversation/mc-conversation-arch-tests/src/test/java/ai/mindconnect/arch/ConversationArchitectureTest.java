@@ -15,6 +15,10 @@ class ConversationArchitectureTest {
     @ArchTest
     static final ArchTests conventions = ArchTests.in(McArchRules.class);
 
+    /** Not part of {@code conventions}: asserted here because this area holds no violation; see the rule. */
+    @ArchTest
+    static final ArchRule narrowMethods = McArchRules.narrowMethods;
+
     /**
      * Conversations know no agents: an agent is one kind of participant, and
      * agents will depend on conversations, never the other way round. The

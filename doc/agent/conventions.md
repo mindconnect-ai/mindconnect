@@ -171,13 +171,23 @@ one fails the build, and the store only shrinks.
 | --- | --- |
 | D1 | no framework in a `-core` module or an engine; no `adapter` package in a `-core` module; Spring wiring only at the edge |
 | D2 | `domain` ← `port` ← `service` ← `adapter`; an adapter does not import another module's adapter; no cycles between packages; only a `pg`, `jdbc` or `pgvector` package uses JDBC |
-| D3 | a constructor takes at most 7 parameters, a record is exempt; a class has at most 30 methods; a class depends on at most 25 other classes of the project, a demo is exempt |
+| D3 | a constructor takes at most 7 parameters, a record is exempt; a method takes at most 6 parameters, 5 or 6 is a warning, a demo is exempt; a class has at most 30 methods; a class depends on at most 25 other classes of the project, a demo is exempt |
 | D4 | no class ending in Helper, Util(s), Support, Commons, Holder, Manager; no method starting with process, handle, do unless a supertype names it |
 | Conventions | one constructor per class; SLF4J, never `java.util.logging` |
 | Dependencies | the loop knows no session or management, the session level no management; `llm/`, `conversation/`, `filestore/` and the vector store know nothing of `agents/`. Each is an ArchUnit rule and a POM check (`PomDependencyRule`, dependencies and parent), never frozen |
 | Optional dependencies | only a builder (artifact id ending in `-builder`), a starter (`-starter`) or an app (`-app`) declares `<optional>true</optional>`, besides the build tools lombok, spring-boot-devtools and spring-boot-configuration-processor (`OptionalDependencyRule`); the known exceptions are listed by module, each with why, in the area's `OptionalDependencyTest`, and the test fails when one no longer has an optional dependency, so the list only shrinks |
 
-The three size and coupling rules, and how they count:
+The size and coupling rules, and how they count:
+
+- **At most 6 method parameters.** Every declared method, static or not,
+  constructors and lambdas not (constructors have their own limit above). A
+  method with 7 or more fails: the values belong in a parameter object, or in
+  an object the caller already has. 5 or 6 are listed as a warning in the test
+  output and never fail. A demo is exempt. The rule has no store: it is
+  asserted by name (`McArchRules.narrowMethods`) in the arch-tests modules of
+  the areas that hold no violation (common, conversation, filestore,
+  workflow); agents, llm and taskqueue still have violations and do not
+  assert it yet.
 
 - **At most 30 methods.** Declared methods of a class, interface or enum,
   private ones included, lambdas not. A record is exempt: its accessors come

@@ -2,7 +2,9 @@ package ai.mindconnect.user.port.in;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
+import ai.mindconnect.user.domain.UserToolChange;
 import ai.mindconnect.user.domain.UserToolId;
 import java.util.List;
 import java.util.Map;
@@ -35,25 +37,23 @@ public interface UserToolService {
     Optional<UserTool> find(UserId userId, UserToolId id);
 
     /**
-     * Adds a tool to {@code userId}'s account.
+     * Adds a tool to {@code userId}'s account, switched on.
      *
-     * @param agentId only for this agent, or null for every one they chat with
-     * @param alias   the name it appears under; null uses the tool's own name,
-     *                which makes this a change to the agent's binding rather
-     *                than an extra tool
-     * @throws IllegalArgumentException when that name is already taken
+     * <pre>{@code
+     * userTools.add(user, NewUserTool.of("group:mcp/orders").alias("orders").build());
+     * }</pre>
+     *
+     * @throws IllegalArgumentException when the name it appears under is already taken
      */
-    UserTool add(UserId userId, AgentId agentId, String toolName, String alias,
-                        String description, Map<String, Object> params, Boolean needsApproval);
+    UserTool add(UserId userId, NewUserTool tool);
 
-    /** A set row with its members set: which tools are in, and which ask first. */
-    UserTool add(UserId userId, AgentId agentId, String toolName, String alias,
-                        String description, Map<String, Object> params, Boolean needsApproval,
-                        Map<String, UserTool.Member> members);
-
-    /** Changes one of {@code userId}'s own; empty when the id is not theirs. */
-    Optional<UserTool> update(UserId userId, UserToolId id, String alias, String description,
-                                     Map<String, Object> params, Boolean enabled, Boolean needsApproval);
+    /**
+     * Changes one of {@code userId}'s own, replacing all five values of
+     * {@code change}; empty when the id is not theirs.
+     *
+     * @throws IllegalArgumentException when the name it would appear under is already taken
+     */
+    Optional<UserTool> update(UserId userId, UserToolId id, UserToolChange change);
 
     /** Sets a set row's members anew; empty when the id is not theirs. */
     Optional<UserTool> updateMembers(UserId userId, UserToolId id, Map<String, UserTool.Member> members);

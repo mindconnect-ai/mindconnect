@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
@@ -28,6 +27,7 @@ import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.user.domain.User;
+import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
 
 /** One runtime on files for several users and namespaces, with a model the test speaks for. */
@@ -78,7 +78,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_offered_in_that_users_session_and_not_in_another_users() {
         try (ManagementRuntime runtime = runtime()) {
-            runtime.userToolService().add(ANNA, null, ORDER_STATUS_NAME, null, null, Map.of(), null);
+            runtime.userToolService().add(ANNA, NewUserTool.of(ORDER_STATUS_NAME).build());
 
             assertThat(offered(runtime, Scope.of(ACME, ANNA))).contains(ORDER_STATUS_NAME);
             assertThat(offered(runtime, Scope.of(ACME, BOB))).doesNotContain(ORDER_STATUS_NAME);
@@ -89,7 +89,7 @@ class UsersAndNamespacesTest {
     void a_tool_the_user_disabled_is_no_longer_offered() {
         try (ManagementRuntime runtime = runtime()) {
             UserTool orderStatus = runtime.userToolService()
-                    .add(ANNA, null, ORDER_STATUS_NAME, null, null, Map.of(), null);
+                    .add(ANNA, NewUserTool.of(ORDER_STATUS_NAME).build());
 
             runtime.userToolService().setEnabled(ANNA, orderStatus.id(), false);
 
@@ -100,7 +100,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_still_offered_after_a_rebuild_on_the_same_data_directory() {
         try (ManagementRuntime before = runtime()) {
-            before.userToolService().add(ANNA, null, ORDER_STATUS_NAME, null, null, Map.of(), null);
+            before.userToolService().add(ANNA, NewUserTool.of(ORDER_STATUS_NAME).build());
         }
 
         try (ManagementRuntime after = runtime()) {

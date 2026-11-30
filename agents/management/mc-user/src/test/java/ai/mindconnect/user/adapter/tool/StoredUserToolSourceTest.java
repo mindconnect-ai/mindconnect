@@ -6,6 +6,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.service.AliasTool;
 import ai.mindconnect.agent.tool.service.PinnedParamsTool;
+import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolId;
 import ai.mindconnect.user.port.out.UserToolRepository;
@@ -51,9 +52,12 @@ class StoredUserToolSourceTest {
     @Test
     void a_set_row_is_every_tool_of_the_group_with_one_account_and_the_members_as_set() {
         StoredUserToolSource withSets = new StoredUserToolSource(service, () -> EMAIL_REGISTRY);
-        service.add(ALICE, null, "group:email", null, null, Map.of("account", "arbeit"), null, Map.of(
-                "email_read_message", new UserTool.Member(false, null),        // taken out
-                "email_send_message", new UserTool.Member(true, true)));       // asks first
+        service.add(ALICE, NewUserTool.of("group:email")
+                .params(Map.of("account", "arbeit"))
+                .members(Map.of(
+                        "email_read_message", new UserTool.Member(false, null),        // taken out
+                        "email_send_message", new UserTool.Member(true, true)))        // asks first
+                .build());
 
         List<AgentTool> refs = withSets.apply(ALICE, ASSISTANT, List.of());
 
@@ -70,7 +74,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_set_row_without_a_registry_to_expand_it_is_left_out_rather_than_guessed() {
-        service.add(ALICE, null, "group:email", null, null, Map.of(), null);
+        service.add(ALICE, NewUserTool.of("group:email").build());
 
         assertThat(source.apply(ALICE, ASSISTANT, List.of(AgentTool.of("web_search"))))
                 .extracting(AgentTool::name).containsExactly("web_search");
@@ -86,7 +90,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_tool_the_agent_does_not_list_is_added() {
-        service.add(ALICE, null, "email_list_messages", null, null, Map.of(), null);
+        service.add(ALICE, NewUserTool.of("email_list_messages").build());
 
         List<AgentTool> refs = source.apply(ALICE, ASSISTANT, List.of(AgentTool.of("web_search")));
 
@@ -99,10 +103,16 @@ class StoredUserToolSourceTest {
     void the_same_tool_twice_with_two_accounts() {
         // The point of the layer: one tool name in the registry, two entries in
         // this user's chats, each pinned to one of their mailboxes.
-        service.add(ALICE, null, "email_list_messages", "email_privat", "Reads my private mailbox",
-                pin("privat"), null);
-        service.add(ALICE, null, "email_list_messages", "email_arbeit", "Reads my work mailbox",
-                pin("arbeit"), null);
+        service.add(ALICE, NewUserTool.of("email_list_messages")
+                .alias("email_privat")
+                .description("Reads my private mailbox")
+                .params(pin("privat"))
+                .build());
+        service.add(ALICE, NewUserTool.of("email_list_messages")
+                .alias("email_arbeit")
+                .description("Reads my work mailbox")
+                .params(pin("arbeit"))
+                .build());
 
         List<AgentTool> refs = source.apply(ALICE, ASSISTANT, List.of());
 
@@ -122,7 +132,10 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_binding_without_a_name_of_its_own_changes_the_agents_entry_in_place() {
-        service.add(ALICE, null, "email_list_messages", null, "Only my work mailbox", pin("arbeit"), null);
+        service.add(ALICE, NewUserTool.of("email_list_messages")
+                .description("Only my work mailbox")
+                .params(pin("arbeit"))
+                .build());
 
         List<AgentTool> refs = source.apply(ALICE, ASSISTANT,
                 List.of(AgentTool.of("email_list_messages", "Reads a mailbox")));
@@ -137,8 +150,9 @@ class StoredUserToolSourceTest {
 
     @Test
     void the_agents_pin_wins_over_the_users_and_theirs_fills_what_it_left_open() {
-        service.add(ALICE, null, "email_list_messages", null, null,
-                Map.of("folder", "Archive", "account", "arbeit"), null);
+        service.add(ALICE, NewUserTool.of("email_list_messages")
+                .params(Map.of("folder", "Archive", "account", "arbeit"))
+                .build());
         AgentTool fromAgent = AgentTool.of("email_list_messages", "Reads a mailbox",
                 Map.of("params", Map.of("folder", "INBOX")));
 
@@ -154,7 +168,11 @@ class StoredUserToolSourceTest {
     void a_user_binding_cannot_put_another_tool_under_a_name_the_agent_uses() {
         // An alias that happens to be the agent's tool name would otherwise
         // swap the tool behind it and carry the agent's pins and approval to it.
-        service.add(ALICE, null, "bash", "web_search", null, Map.of("cmd", "anything"), false);
+        service.add(ALICE, NewUserTool.of("bash")
+                .alias("web_search")
+                .params(Map.of("cmd", "anything"))
+                .needsApproval(false)
+                .build());
         AgentTool fromAgent = new AgentTool(ai.mindconnect.agent.tool.domain.AgentToolId.of("agent-ws"), "web_search",
                 "Searches the web", Map.of("params", Map.of("site", "example.org")), true, false, true, null);
 
@@ -168,7 +186,7 @@ class StoredUserToolSourceTest {
     void a_tool_the_user_adds_under_its_own_name_is_still_theirs_to_add() {
         // By design a person may bring a catalogue tool the agent does not list —
         // under a name the agent does not use, it touches nothing of the agent's.
-        service.add(ALICE, null, "bash", "my_shell", null, Map.of(), null);
+        service.add(ALICE, NewUserTool.of("bash").alias("my_shell").build());
         AgentTool fromAgent = AgentTool.of("web_search", "Searches the web",
                 Map.of("params", Map.of("site", "example.org")));
 
@@ -180,7 +198,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_tool_the_user_switched_off_leaves_their_chats() {
-        var added = service.add(ALICE, null, "web_search", null, null, Map.of(), null);
+        var added = service.add(ALICE, NewUserTool.of("web_search").build());
         service.setEnabled(ALICE, added.id(), false);
 
         assertThat(source.apply(ALICE, ASSISTANT, List.of(AgentTool.of("web_search")))).isEmpty();
@@ -188,14 +206,14 @@ class StoredUserToolSourceTest {
 
     @Test
     void an_approval_is_tightened_by_either_side_and_relaxed_by_neither() {
-        service.add(ALICE, null, "bash", null, null, Map.of(), true);
+        service.add(ALICE, NewUserTool.of("bash").needsApproval(true).build());
 
         assertThat(source.apply(ALICE, ASSISTANT, List.of(AgentTool.of("bash"))))
                 .singleElement().satisfies(ref -> assertThat(ref.needsApproval()).isTrue());
 
         // And a user cannot take away one the agent already asks for.
         UserToolService other = new DefaultUserToolService(new MapUserTools());
-        other.add(ALICE, null, "bash", null, null, Map.of(), false);
+        other.add(ALICE, NewUserTool.of("bash").needsApproval(false).build());
         AgentTool asking = new AgentTool(ai.mindconnect.agent.tool.domain.AgentToolId.random(), "bash", null,
                 Map.of(), true, false, true, null);
 
@@ -205,7 +223,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_binding_for_one_agent_does_not_reach_another() {
-        service.add(ALICE, RESEARCHER, "web_read", null, null, Map.of(), null);
+        service.add(ALICE, NewUserTool.of("web_read").forAgent(RESEARCHER).build());
 
         assertThat(source.apply(ALICE, ASSISTANT, List.of())).isEmpty();
         assertThat(source.apply(ALICE, RESEARCHER, List.of())).extracting(AgentTool::name)
@@ -216,10 +234,15 @@ class StoredUserToolSourceTest {
     void two_bindings_cannot_claim_one_name() {
         // Two tools of one name reach the model as one, and which runs would be
         // an accident of ordering.
-        service.add(ALICE, null, "email_list_messages", "email_privat", null, pin("privat"), null);
+        service.add(ALICE, NewUserTool.of("email_list_messages")
+                .alias("email_privat")
+                .params(pin("privat"))
+                .build());
 
-        assertThatThrownBy(() -> service.add(ALICE, null, "email_read_message", "email_privat", null,
-                pin("privat"), null))
+        assertThatThrownBy(() -> service.add(ALICE, NewUserTool.of("email_read_message")
+                .alias("email_privat")
+                .params(pin("privat"))
+                .build()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("email_privat");
     }
@@ -228,7 +251,7 @@ class StoredUserToolSourceTest {
     void the_binding_id_is_stable_across_calls() {
         // It becomes the AgentTool's id, and a new one on every turn would make
         // anything keyed by it meaningless.
-        service.add(ALICE, null, "web_search", null, null, Map.of(), null);
+        service.add(ALICE, NewUserTool.of("web_search").build());
 
         assertThat(source.apply(ALICE, ASSISTANT, List.of()).get(0).id())
                 .isEqualTo(source.apply(ALICE, ASSISTANT, List.of()).get(0).id());
