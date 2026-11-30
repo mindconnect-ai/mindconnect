@@ -39,6 +39,12 @@
             <artifactId>mc-common</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- setting(Setting, value) names the plugin API's type. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- model(LlmConfig...) and chatGateway(LlmChatGateway) name the APIs' types; neither brings a foreign jar. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -137,7 +143,6 @@
                             <classpathDependencyExcludes>
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-llm</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-llm-gateway</classpathDependencyExclude>
-                                <classpathDependencyExclude>ai.mindconnect:mc-plugin</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-llm-builder</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-tools</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-tool-api</classpathDependencyExclude>

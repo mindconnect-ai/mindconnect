@@ -8,6 +8,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 /**
@@ -15,7 +16,8 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
  * ones the {@code mc-agent-tools-*} modules on the classpath bring — that a
  * filter lets through. A registry's tool is a loop tool already; the loop has no
  * caller, so the tools are made for nobody in particular, and a file tool
- * works below the base directory its environment names. The filter is asked
+ * works below the base directory its environment names — unless they are made
+ * for a caller, as a session does ({@link #forCaller}). The filter is asked
  * on every call, by tool name, so it can follow settings that change while
  * the program runs; a tool no plugin answers, or one that is not available,
  * is not offered.
@@ -40,17 +42,44 @@ public final class ToolRegistryResolver implements ToolResolver, AutoCloseable {
 
     @Override
     public List<ToolDefinition> toolDefinitions() {
+        return toolDefinitions(Optional.empty());
+    }
+
+    @Override
+    public Optional<Tool> resolve(String name) {
+        return resolve(name, Optional.empty());
+    }
+
+    /**
+     * The same tools made for one caller: a file tool works in the caller's
+     * working directory when it has one, else below the environment's base
+     * directory. What a session hands its tools; closing stays with this resolver.
+     */
+    public ToolResolver forCaller(ToolCallScope caller) {
+        return new ToolResolver() {
+            @Override
+            public List<ToolDefinition> toolDefinitions() {
+                return ToolRegistryResolver.this.toolDefinitions(Optional.of(caller));
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                return ToolRegistryResolver.this.resolve(name, Optional.of(caller));
+            }
+        };
+    }
+
+    private List<ToolDefinition> toolDefinitions(Optional<ToolCallScope> caller) {
         return plugins.knownToolNames().stream()
-                .map(this::resolve)
+                .map(name -> resolve(name, caller))
                 .flatMap(Optional::stream)
                 .map(Tool::definition)
                 .toList();
     }
 
-    @Override
-    public Optional<Tool> resolve(String name) {
+    private Optional<Tool> resolve(String name, Optional<ToolCallScope> caller) {
         if (!offered.test(name)) return Optional.empty();
-        return plugins.resolve(AgentTool.of(name), Optional.empty());
+        return plugins.resolve(AgentTool.of(name), caller);
     }
 
     @Override

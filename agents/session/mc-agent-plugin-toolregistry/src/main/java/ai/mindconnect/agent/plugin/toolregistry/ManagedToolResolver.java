@@ -36,8 +36,6 @@ import ai.mindconnect.agent.tool.port.out.UserToolSource;
  */
 final class ManagedToolResolver implements SessionToolResolver {
 
-    /** Metadata of a session: the directory its tools work in. */
-    static final String WORKING_DIRECTORY = "workingDir";
     /** Metadata of a session: further directories its tools may reach. */
     static final String ADDITIONAL_DIRECTORIES = "additionalDirs";
 
@@ -120,7 +118,7 @@ final class ManagedToolResolver implements SessionToolResolver {
                 sessionId,
                 agentId(agent),
                 sessionId,
-                session.metadata().get(WORKING_DIRECTORY) instanceof String directory ? directory : null,
+                session.metadata().get(Session.WORKING_DIRECTORY) instanceof String directory ? directory : null,
                 session.metadata().get(ADDITIONAL_DIRECTORIES) instanceof List<?> more
                         ? more.stream().map(String::valueOf).toList() : List.of());
     }

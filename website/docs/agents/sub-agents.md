@@ -13,7 +13,8 @@ run_agent("web-researcher", "Research Qdrant")
 
 An agent can call the agents its `callableAgents` names, and no
 others: naming them is what gives it `run_agent`, `run_agents` and
-`list_agents` in the first place, and an agent without one has none of them.
+`list_agents` in the first place, and an agent without one has none of them —
+unless its session brings agents of its own, as a project does (below).
 Agents marked `callableByAgents: false` — the runtime's own helpers, like the
 title generator — are never callable, whatever an agent's `callableAgents` says.
 
@@ -70,9 +71,14 @@ tools:
   - file_read
 ```
 
+With `ProjectAgentPlugin` installed (`mc-agent-management`), an agent working
+in such a directory is offered `run_agent` — and on the session level
+`send_to_agent` — for them without naming them in `callableAgents`.
 `run_agent` finds them by name,
 `list_agents` shows them first, and a project agent shadows a registered one
-of the same name for that session.
+of the same name for that session. A program opens a session in a directory
+with `SessionSpec.of(agent).inDirectory(path)`; the directory is kept under
+`Session.WORKING_DIRECTORY` (`workingDir`).
 
 They are read from the directory each time a call resolves one, so an edit
 lands on the next call. A sub-agent already running keeps the definition it

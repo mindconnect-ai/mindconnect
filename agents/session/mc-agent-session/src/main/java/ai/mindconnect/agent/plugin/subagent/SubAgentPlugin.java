@@ -27,7 +27,8 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Sub-agents: an agent that names sub-agents gets {@code run_agent} to hand
+ * Sub-agents: an agent that names sub-agents, or works in a session that
+ * brings some ({@link SessionSubAgentSource}), gets {@code run_agent} to hand
  * one of them a task, {@code run_agents} to hand out several at once,
  * {@code send_to_agent} to continue a sub-agent in the session it has and
  * {@code list_agents} to see who there is, and a child session may write to
@@ -72,7 +73,7 @@ public final class SubAgentPlugin implements Plugin {
 
         registry.contribute(SessionToolResolver.class, (caller, session) -> {
             ToolResolver sendToParent = ToolResolver.of(List.of(new SendToParentTool(turns, session)));
-            return unlisted(caller.subAgents().isEmpty() ? sendToParent : ToolResolver.combineToolResolvers(List.of(
+            return unlisted(!delegates(caller, session, projects) ? sendToParent : ToolResolver.combineToolResolvers(List.of(
                     sendToParent, ToolResolver.of(List.of(new SendToAgentTool(children, session))),
                     new SubAgentToolResolver(subAgentsCallableBy(caller, session, agents, projects), true))));
         });
@@ -82,7 +83,7 @@ public final class SubAgentPlugin implements Plugin {
 
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
             List<ToolDefinition> offered = new ArrayList<>(tools);
-            if (!context.agent().subAgents().isEmpty()) {
+            if (delegates(context.agent(), context.session(), projects)) {
                 List<ToolDefinition> subAgentTools = new SubAgentToolResolver(
                         subAgentsCallableBy(context.agent(), context.session(), agents, projects), true).toolDefinitions();
                 offered.addAll(subAgentTools);
@@ -126,6 +127,16 @@ public final class SubAgentPlugin implements Plugin {
         };
     }
 
+    /**
+     * Whether an agent has anyone to hand a task to in a session: the agents it names, or the
+     * ones the session brings — a project's reviewer is there without the program naming it.
+     */
+    private static boolean delegates(AgentDefinition caller, Session session,
+                                     Supplier<List<SessionSubAgentSource>> subAgentSources) {
+        return !caller.subAgents().isEmpty()
+                || subAgentSources.get().stream().anyMatch(source -> !source.subAgents(caller, session).isEmpty());
+    }
+
     private static Optional<AgentDefinition> named(List<AgentDefinition> entries, String name) {
         return entries.stream().filter(entry -> entry.name().equalsIgnoreCase(name)).findFirst();
     }
@@ -133,7 +144,7 @@ public final class SubAgentPlugin implements Plugin {
     /**
      * The tools by name, but none of them listed: they are offered at the
      * {@code TOOL_OFFER} hook, where the names a caller may call are known
-     * for its session, and only to an agent that names sub-agents.
+     * for its session, and only to an agent that has sub-agents to call.
      */
     private static ToolResolver unlisted(ToolResolver named) {
         return new ToolResolver() {

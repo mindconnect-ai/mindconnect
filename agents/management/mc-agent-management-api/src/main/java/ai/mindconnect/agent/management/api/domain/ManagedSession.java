@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.session.api.domain.Session;
 
 /**
  * A session as a list of sessions shows it and an operator handles it. The
@@ -51,8 +52,8 @@ public record ManagedSession(
     public static final String TITLE = "title";
     /** Metadata key of a session's type. */
     public static final String TYPE = "type";
-    /** Metadata key of the directory a session's tools work in. */
-    public static final String WORKING_DIRECTORY = "workingDir";
+    /** Metadata key of the directory a session's tools work in: the session API's key, listed here with the others. */
+    public static final String WORKING_DIRECTORY = Session.WORKING_DIRECTORY;
     /** Metadata key of the further directories a session's tools may reach: a list of paths. */
     public static final String ADDITIONAL_DIRECTORIES = "additionalDirs";
 

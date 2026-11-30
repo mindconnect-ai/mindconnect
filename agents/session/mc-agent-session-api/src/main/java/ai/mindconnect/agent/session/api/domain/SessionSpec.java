@@ -5,6 +5,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 
+import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -42,5 +44,16 @@ public record SessionSpec(
     /** A session for a program that has no users: one of {@link #LOCAL_USER}, with no parent and no metadata. */
     public static SessionSpec of(AgentDefinition agent) {
         return of(LOCAL_USER, agent);
+    }
+
+    /**
+     * This session working in {@code directory}: its tools work there and what the directory
+     * brings — instructions, skills, agents — is read from there, by whichever plugin reads it.
+     * Kept in the metadata under {@link Session#WORKING_DIRECTORY}.
+     */
+    public SessionSpec inDirectory(Path directory) {
+        Map<String, Object> changed = new HashMap<>(metadata);
+        changed.put(Session.WORKING_DIRECTORY, directory.toString());
+        return new SessionSpec(userId, parentId, agent, changed);
     }
 }

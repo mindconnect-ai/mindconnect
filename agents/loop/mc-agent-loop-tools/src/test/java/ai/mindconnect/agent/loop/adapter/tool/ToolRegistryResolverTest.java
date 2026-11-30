@@ -17,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
@@ -67,6 +68,17 @@ class ToolRegistryResolverTest {
                 .hasValueSatisfying(tool -> assertThat(tool.execute(new ToolCall("c1", "echo", Map.of("text", "hi"))))
                         .isEqualTo(ToolOutput.ok("echo: hi")));
         assertThat(resolvedFor.get()).isEmpty();
+    }
+
+    @Test
+    void toolsMadeForACallerAreResolvedForThatCaller() {
+        ToolCallScope caller = ToolCallScope.ofSession(null, null, "/work/owls");
+        ToolResolver forCaller = new ToolRegistryResolver(plugins, List.of("echo")::contains).forCaller(caller);
+
+        assertThat(forCaller.toolDefinitions()).extracting(ToolDefinition::name).containsExactly("echo");
+        assertThat(forCaller.resolve("echo")).isPresent();
+        assertThat(resolvedFor.get()).contains(caller);
+        assertThat(forCaller.resolve("shout")).isEmpty();
     }
 
     @Test

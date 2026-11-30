@@ -96,6 +96,13 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- The file tools, for the test of the built-in tools in a session (SessionRuntimeWithBuiltInToolsTest). -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
@@ -112,16 +119,38 @@
         <plugins>
             <!-- The tests run as a program that leaves both optional modules out, which no test needs: the
                  builder must not touch BuiltInTools unless tools(...) is called, nor the MCP classes unless
-                 mcpServer(...) is (SessionRuntimeWithoutLoopToolsTest, SessionRuntimeWithoutMcpTest). -->
+                 mcpServer(...) is (SessionRuntimeWithoutLoopToolsTest, SessionRuntimeWithoutMcpTest). Only
+                 SessionRuntimeWithBuiltInToolsTest runs with the built-in tools, in an execution of its own. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <configuration>
-                    <classpathDependencyExcludes>
-                        <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-tools</classpathDependencyExclude>
-                        <classpathDependencyExclude>ai.mindconnect:mc-agent-tools-mcp</classpathDependencyExclude>
-                    </classpathDependencyExcludes>
-                </configuration>
+                <executions>
+                    <execution>
+                        <id>default-test</id>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/SessionRuntimeWithBuiltInToolsTest.java</exclude>
+                            </excludes>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-tools</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-tools</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-tools-mcp</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>with-built-in-tools</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <test>SessionRuntimeWithBuiltInToolsTest</test>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-tools-mcp</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

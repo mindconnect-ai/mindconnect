@@ -1,0 +1,80 @@
+package ai.mindconnect.agent.session.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * The built-in tools in a session work in its working directory; the directory given to
+ * {@link BuiltInTools#in} is for a session without one. Runs in a surefire execution of its own,
+ * with {@code mc-agent-loop-tools} and the file tools on the class path.
+ */
+class SessionRuntimeWithBuiltInToolsTest {
+
+    private static final AgentDefinition READER = AgentDefinition.of("reader", "Reads.", "You read.")
+            .withTool("file_read");
+
+    private final ModelGateway silent = new ModelGateway() {
+        @Override
+        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+            throw new IllegalStateException("no model call in this test");
+        }
+
+        @Override
+        public void cancel(String requestId) {
+        }
+    };
+
+    @TempDir
+    Path project;
+
+    @TempDir
+    Path fallback;
+
+    @Test
+    void a_file_tool_reads_in_the_sessions_working_directory_and_elsewhere_in_the_directory_the_tools_were_given()
+            throws IOException {
+        Files.writeString(project.resolve("notes.txt"), "from the project");
+        Files.writeString(fallback.resolve("notes.txt"), "from the fallback");
+        PluginRegistry registry = new DefaultPluginRegistry();
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
+                .tools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
+            Session inProject = runtime.sessionService().open(SessionSpec.of(READER).inDirectory(project));
+            Session elsewhere = runtime.sessionService().open(SessionSpec.of(READER));
+
+            assertThat(inProject.metadata()).containsEntry("workingDir", project.toString());
+            assertThat(read(registry, inProject)).contains("from the project");
+            assertThat(read(registry, elsewhere)).contains("from the fallback");
+        }
+    }
+
+    private static String read(PluginRegistry registry, Session session) {
+        ToolOutput output = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class))
+                .forSession(READER, session).resolve("file_read").orElseThrow()
+                .execute(new ToolCall("c1", "file_read", Map.of("path", "notes.txt")));
+        return ((ToolOutput.Completed) output).text();
+    }
+}

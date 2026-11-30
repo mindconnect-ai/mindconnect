@@ -58,6 +58,13 @@ public record Session(
      */
     public static final String SUB_AGENT_SESSION_NAMES = "subAgentSessionNames";
 
+    /**
+     * The key in a session's metadata for the directory its tools work in, as
+     * a path: a file tool's base, where a project's instructions, skills and
+     * agents are read from. A session without it works where its runtime says.
+     */
+    public static final String WORKING_DIRECTORY = "workingDir";
+
 
     public Session {
         metadata = Map.copyOf(metadata);

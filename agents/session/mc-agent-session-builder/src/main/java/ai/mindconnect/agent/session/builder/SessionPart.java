@@ -13,6 +13,7 @@ import java.util.Set;
 import ai.mindconnect.agent.loop.builder.ModelChoice;
 import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
+import ai.mindconnect.agent.loop.adapter.tool.ToolRegistryResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
@@ -22,9 +23,10 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.session.api.port.out.InputGuard;
 import ai.mindconnect.agent.session.api.port.out.OutputGuard;
 import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
@@ -43,7 +45,7 @@ final class SessionPart {
     final List<Tool> tools = new ArrayList<>();
     final List<SessionToolResolver> toolResolvers = new ArrayList<>();
     /** The built-in tools, each made once the registry can say what their settings are. */
-    final List<Function<PluginRegistry, ToolResolver>> builtInTools = new ArrayList<>();
+    final List<Function<PluginRegistry, SessionToolResolver>> builtInTools = new ArrayList<>();
     final List<SkillDefinition> skills = new ArrayList<>();
     final List<SkillResolver> skillResolvers = new ArrayList<>();
     final List<AgentResolver> agentResolvers = new ArrayList<>();
@@ -65,9 +67,17 @@ final class SessionPart {
     final Map<Setting<?>, Object> settingValues = new LinkedHashMap<>();
     final Map<String, Supplier<?>> promptVariables = new LinkedHashMap<>();
 
-    /** The built-in tools, made at the start with the settings the registry holds for them. */
+    /**
+     * The built-in tools, made at the start with the settings the registry holds for them and closed
+     * with the runtime; in a session they work in its working directory when it has one.
+     */
     void addTools(BuiltInTools tools) {
-        builtInTools.add(registry -> tools.resolver(registry::setting));
+        builtInTools.add(registry -> {
+            ToolRegistryResolver resolver = tools.resolver(registry::setting);
+            own(resolver);
+            return (agent, session) -> resolver.forCaller(ToolCallScope.ofSession(session.userId(), session.id(),
+                    session.metadata().get(Session.WORKING_DIRECTORY) instanceof String directory ? directory : null));
+        });
     }
 
     /** What holds for a tool no rule covers: the permission plugin's setting. */

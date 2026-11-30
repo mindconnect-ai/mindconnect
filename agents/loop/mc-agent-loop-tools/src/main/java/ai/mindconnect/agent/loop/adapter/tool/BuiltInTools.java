@@ -37,9 +37,20 @@ public final class BuiltInTools {
         this.offered = offered;
     }
 
-    /** Every tool on the classpath, a file tool working below {@code workspace}. */
+    /**
+     * Every tool on the classpath, a file tool working below {@code workspace} — in a session, below the
+     * session's working directory when it has one.
+     */
     public static BuiltInTools in(Path workspace) {
         return new BuiltInTools(workspace, name -> true);
+    }
+
+    /**
+     * Every tool on the classpath, for sessions that each name their working directory: a file tool works
+     * there, and in a session without one, or in a loop, below the user's home.
+     */
+    public static BuiltInTools all() {
+        return new BuiltInTools(null, name -> true);
     }
 
     /** Only the tools of these names: for a loop that names no agent, which would otherwise be offered all. */
@@ -61,8 +72,8 @@ public final class BuiltInTools {
 
             @Override
             public Optional<String> getString(String key) {
-                return ToolRegistryResolver.BASE_DIRECTORY.equals(key) ? Optional.of(workspace.toString())
-                        : Optional.empty();
+                return ToolRegistryResolver.BASE_DIRECTORY.equals(key) && workspace != null
+                        ? Optional.of(workspace.toString()) : Optional.empty();
             }
 
             @Override

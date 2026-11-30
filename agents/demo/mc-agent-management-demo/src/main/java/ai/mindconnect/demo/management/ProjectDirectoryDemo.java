@@ -10,7 +10,6 @@ import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.directory.DirectoryPromptPlugin;
 import ai.mindconnect.agent.management.directory.ProjectAgentPlugin;
 import ai.mindconnect.agent.management.directory.SkillSourcePlugin;
@@ -96,10 +95,7 @@ public final class ProjectDirectoryDemo {
         AgentDefinition coder = AgentDefinition.of("coder", "Changes code in the working directory.",
                         "You are a coding agent. Follow the instructions of the user and of the project, and load "
                                 + "a skill before doing what it is for.")
-                .withTool("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob")
-                // Workaround: sub-agent tools are offered only to an agent that names a sub-agent, so the
-                // project's agent must be known by name here, although the project brings it.
-                .withSubAgent("verifier");
+                .withTool("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -107,22 +103,18 @@ public final class ProjectDirectoryDemo {
                         .model("gpt-5.4-mini")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                // Workaround: the built-in tools in the builder do not read the session's working
-                // directory, so the project is given here as well as to the session below.
-                .tools(BuiltInTools.in(project))
+                // In a session, the tools work in the session's working directory.
+                .tools(BuiltInTools.all())
                 // AGENTS.md of the home and of the working directory, in the system prompt.
                 .plugin(new DirectoryPromptPlugin())
                 .setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, home.toString())
                 // Skills of the home and of the working directory's .mindconnect/skills.
                 .plugin(new SkillSourcePlugin())
                 .setting(SkillSourcePlugin.USER_SKILLS, home.resolve("skills").toString())
-                // Agents of the working directory's .mindconnect/agents, as sub-agents.
+                // Agents of the working directory's .mindconnect/agents, as sub-agents no agent has to name.
                 .plugin(new ProjectAgentPlugin())
                 .build()) {
-            // Workaround: no openSession(agent, workingDirectory); the directory is session metadata
-            // under a key of the management API.
-            Session session = runtime.sessionService().open(new SessionSpec(SessionSpec.LOCAL_USER, null, coder,
-                    Map.of(ManagedSession.WORKING_DIRECTORY, project.toString())));
+            Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
 
             Map<String, String> skillByCall = new ConcurrentHashMap<>();
             try (Subscription events = runtime.sessionService().stream(session.id(), true, event -> {

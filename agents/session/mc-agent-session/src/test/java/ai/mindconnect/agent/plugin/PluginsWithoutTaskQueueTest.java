@@ -217,6 +217,27 @@ class PluginsWithoutTaskQueueTest {
     }
 
     @Test
+    void an_agent_that_names_none_is_offered_the_sub_agent_tools_for_the_agents_its_session_brings() {
+        AgentDefinition checker = new AgentDefinition("checker", "Checks this project.", "You check.",
+                ModelSettings.NONE, List.of(), 5, Map.of());
+        registry.contribute(SessionSubAgentSource.class,
+                (caller, session) -> List.of(checker.with(SubAgentToolResolver.ORIGIN, "this project")));
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+
+        assertThat(tools.forSession(RESEARCHER, SESSION).resolve("run_agent")).isPresent();
+        assertThat(offeredTo(RESEARCHER)).contains("run_agent", "send_to_agent");
+    }
+
+    @Test
+    void an_agent_that_names_none_in_a_session_that_brings_none_is_offered_no_sub_agent_tools() {
+        registry.contribute(SessionSubAgentSource.class, (caller, session) -> List.of());
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+
+        assertThat(tools.forSession(RESEARCHER, SESSION).resolve("run_agent")).isEmpty();
+        assertThat(offeredTo(RESEARCHER)).doesNotContain("run_agent", "send_to_agent");
+    }
+
+    @Test
     void send_to_agent_is_offered_where_run_agent_is_and_reaches_only_the_callers_named_sub_agent_sessions() {
         SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
         ChildSessionFactory children = registry.get(ChildSessionFactory.class);
@@ -278,6 +299,14 @@ class PluginsWithoutTaskQueueTest {
         SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
         return registry.run(SessionHook.TOOL_OFFER, CONTEXT,
                 context -> tools.forSession(context.agent(), context.session()).toolDefinitions());
+    }
+
+    /** The names of what the offer hook adds for {@code agent}, whatever it binds itself. */
+    private List<String> offeredTo(AgentDefinition agent) {
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        return registry.run(SessionHook.TOOL_OFFER, new AgentContext(SESSION, agent, TurnId.of("t1")),
+                context -> tools.forSession(context.agent(), context.session()).toolDefinitions()).stream()
+                .map(ToolDefinition::name).toList();
     }
 
     private List<String> offeredNames() {

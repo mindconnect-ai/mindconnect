@@ -24,15 +24,14 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model("gpt-5.4-mini")
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build())
-        .tools(BuiltInTools.in(project))
+        .tools(BuiltInTools.all())
         .plugin(new DirectoryPromptPlugin())
         .setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, home.toString())
         .plugin(new SkillSourcePlugin())
         .setting(SkillSourcePlugin.USER_SKILLS, home.resolve("skills").toString())
         .plugin(new ProjectAgentPlugin())
         .build()) {
-    Session session = runtime.sessionService().open(new SessionSpec(SessionSpec.LOCAL_USER, null, coder,
-            Map.of(ManagedSession.WORKING_DIRECTORY, project.toString())));
+    Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
     ...
 }
 ```
@@ -41,7 +40,7 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
 |--------|---------------|
 | `DirectoryPromptPlugin` | the home's `AGENTS.md` (`USER_INSTRUCTIONS`), then the working directory's, into the system prompt |
 | `SkillSourcePlugin` | the home's skills (`USER_SKILLS`) and the working directory's `.mindconnect/skills`; the project's win |
-| `ProjectAgentPlugin` | the working directory's `.mindconnect/agents/<name>.md` as sub-agents, their tools cut from the caller's |
+| `ProjectAgentPlugin` | the working directory's `.mindconnect/agents/<name>.md` as sub-agents the coder need not name, their tools cut from the caller's |
 
 The output names each skill loaded and where it came from, each sub-agent called, then the answer.
 
