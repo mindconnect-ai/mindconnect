@@ -109,6 +109,7 @@ import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
 import ai.mindconnect.agent.starter.session.engine.pg.PostgresExports;
 import ai.mindconnect.agent.starter.session.engine.pg.PostgresPersistence;
 import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
 
 /**
  * Builds the one {@link ApplicationRuntime} of the application from its
@@ -214,6 +215,8 @@ public class SessionAutoConfiguration {
                 // The users and the namespaces are the beans of their starters, installed with the others below.
                 .without(UserPlugin.class).without(FileUserPlugin.class)
                 .without(NamespacePlugin.class).without(FileNamespacePlugin.class)
+                // The task queue is the application's, as mindconnect.task-queue.* says, on files too.
+                .without(FileTaskQueuePlugin.class)
                 .plugin(new JtokkitTokenizerPlugin());
         // Where the stores keep what they keep; every area keeps it in memory where none says otherwise.
         switch (persistence) {

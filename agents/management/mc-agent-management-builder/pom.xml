@@ -104,6 +104,12 @@
             <artifactId>mc-agent-session-file</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The turns' task queue on files: a turn waiting for an answer outlives the process. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-taskqueue-file</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-task-queue</artifactId>

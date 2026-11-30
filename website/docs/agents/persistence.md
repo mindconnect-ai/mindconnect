@@ -131,8 +131,11 @@ the middle of a write leaves the previous version whole. The stores keep their s
 memory and write through, which is right only for **one process per data directory**:
 each directory is held by its `.lock` while the runtime is open, and a second process is
 refused. Several nodes on one queue need the Postgres task store
-(`mindconnect.task-queue.store=jdbc`). The queue on files keeps finished tasks as the
-queue in memory does — until the host purges them.
+(`mindconnect.task-queue.store=jdbc`). The queue on files removes a finished task tree an
+hour after it ended, when it opens and while it runs: it reads every task file when it opens,
+and a program started per command would otherwise get slower with its history. A turn
+removed so is no longer found by `turnService().find`; its messages stay with the session.
+`ManagementRuntimeBuilder` installs this plugin with its stores on files.
 
 Besides the file adapters there is a full **in-memory** family
 (`InMemorySessionRepository`, `InMemorySessionMessageRepository`, …) behind

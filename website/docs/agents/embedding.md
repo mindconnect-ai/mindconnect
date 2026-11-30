@@ -256,8 +256,9 @@ namespace, those opened later and the sub-agents' too — each naming its sessio
 The plugins, in the one order the server installs them too — the Spring starter builds its runtime
 with this builder: `MigrationPlugin`, `LlmCallTracePlugin`, `ToolRegistryPlugin`, the directory
 plugins switched on (below), `ManagementPlugin`, `AttachmentPlugin`, `ToolResultPlugin`,
-`TodoPlugin`, `UserMemoryPlugin`, the stores on files (sessions, agents, skills, traces, todo lists,
-user memories, tool settings, the migration log), `NamespacePlugin` with `FileNamespacePlugin`,
+`TodoPlugin`, `UserMemoryPlugin`, the stores on files (sessions, the turns' task queue
+`FileTaskQueuePlugin`, agents, skills, traces, todo lists, user memories, tool settings, the
+migration log), `NamespacePlugin` with `FileNamespacePlugin`,
 `UserPlugin` with `FileUserPlugin`, then the program's own `plugin(…)`. Deleting a namespace removes
 its folder below the data directory, as on a server. The data of each namespace is migrated to the
 library's version the first time the namespace is bound after the build (`migrations.enabled`).
@@ -266,12 +267,27 @@ A host with more to install says so: `registry(registry)` hands in a registry of
 installed into it first comes before the installation's plugins (the server: its services, the LLM
 gateway, the workflows, the uploads); `scope(scopeSupplier)` replaces the calling thread's scope
 (a strict one, or one fixed namespace); `stores(plugin…)` puts other stores where the files would be
-(the server's Postgres stores; none: memory); `without(type)` leaves one of the installation's
-plugins out for a host that installs it itself; `userHomes()` is a server's directories — a home per
+(the server's Postgres stores; none: memory, the task queue too); `without(type)` leaves one of the
+installation's plugins out for a host that installs it itself — the server leaves out
+`FileTaskQueuePlugin` and keeps its own queue (`mindconnect.task-queue.*`); `userHomes()` is a server's directories — a home per
 user below the data directory, sessions within it, the instruction files, skill files and a
 project's agents read where the settings say — with the registry's tools alone.
 
 `registryTool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: unlike the session builder's `tool(…)`, which only offers it to the agents that name it, a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. The registry allows every tool an agent names only where no rule says otherwise: `permissionRule(…)` and the settings files hold for a registry tool as for any other.
+
+On its own files the installation goes on in the next runtime over the same data directory — the
+next process of a command-line tool that runs one command per process: the sessions and their
+messages are there, and so is a turn waiting for an approval or an answer, which
+`turnService().openInterruptions(sessionId)` finds and `resume` answers and finishes; the turns of a
+session keep their order. A turn that was running when the process died is not: the next runtime
+fails it when its queue starts, and the session goes on with the next turn. One that was running
+when the runtime was closed is handed back and runs again from its start in the next runtime. A
+finished turn stays in the queue for an hour, so that whoever started it can read how it ended
+(`turnService().find`), and is removed after that — `find` then returns nothing; its messages stay
+with the session. An approval's time limit (`agent.approval.time-limit`, 10 minutes) is a task in
+the queue as well and holds across processes; a long one keeps that task on disk until it is due.
+The data directory is one process's at a time: the task queue's `task-queue/*/.lock` is released
+by `close()`, the namespace folders' `.mc-partition.lock` only when the process ends.
 
 One runtime serves many namespaces. Sessions, agents, skills and the operator's tool settings are
 kept per namespace, and the namespace is that of the `Scope` the calling thread works in:

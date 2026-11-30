@@ -45,6 +45,14 @@ import ai.mindconnect.plugin.Setting;
  * its data to the version of the library the first time a namespace is used after the build
  * ({@code migrations.enabled} turns that off).
  *
+ * <p>On the files under the data directory a later runtime over the same directory — the next
+ * process of a command-line tool, say — goes on where this one stopped: the sessions and their
+ * messages are there, and so is a turn that waits for an approval or an answer, with the order of
+ * its session's turns, to be answered and finished there. A turn that was running when the process
+ * died is failed when the next one starts; one running when the runtime was closed is handed back
+ * and run again from its start. A finished turn is kept in the queue for an hour and then
+ * forgotten; its messages stay with the session. The files are one process's at a time.
+ *
  * <p>The files around a session — instruction files, skills, settings, a project's and the user's agents — are read only
  * where a method below switches them on: a server does not read the directories its users work in
  * unless it was told to.
@@ -186,6 +194,7 @@ public final class ManagementRuntimeBuilder {
      * that provide the stores of sessions, agents, skills, tool settings, traces, todo lists, user
      * memories and the migration log — and of the users and the namespaces, which are otherwise kept
      * on files beside them. Installed where the file stores would be. None: everything in memory.
+     * The turns' task queue is then in memory too, unless a plugin provides another.
      */
     public ManagementRuntimeBuilder stores(Plugin... store) {
         part.stores = List.of(store);
@@ -193,8 +202,9 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
-     * Leaves one of the installation's own plugins out — the users on files, say — for a program
-     * that installs that part itself, with {@link #plugin}, where its order says.
+     * Leaves one of the installation's own plugins out — the users on files, say, or the task queue
+     * on files ({@code FileTaskQueuePlugin}) — for a program that installs that part itself, with
+     * {@link #plugin} where its order says, or into its {@link #registry} before.
      */
     public ManagementRuntimeBuilder without(Class<? extends Plugin> plugin) {
         part.left.add(plugin);
