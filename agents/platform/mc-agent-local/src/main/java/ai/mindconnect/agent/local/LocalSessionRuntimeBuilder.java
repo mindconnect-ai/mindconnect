@@ -4,14 +4,20 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.api.domain.InstallationSetting;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.api.port.out.InputGuard;
+import ai.mindconnect.agent.session.api.port.out.OutputGuard;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
 import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
@@ -20,6 +26,8 @@ import ai.mindconnect.agent.session.directory.SkillFilePlugin;
 import ai.mindconnect.agent.session.directory.UserAgentPlugin;
 import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.Setting;
 
 /**
  * The session runtime for one person on one machine, everything under one home directory: the
@@ -32,6 +40,10 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
  * {@code SessionSpec.LOCAL_USER}, the one a session opened with {@code SessionSpec.of(agent)}
  * belongs to.
  *
+ * <p>What a program adds in code comes on top: its own tools, skills, plugins, guards and settings.
+ * There is no {@code mcpServer}: the MCP client is a foreign library this module does not bring, so a
+ * program that wants one puts its runtime together with {@code SessionRuntimeBuilder}.
+ *
  * <pre>{@code
  * try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).agent(coder).build()) {
  *     Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
@@ -43,8 +55,15 @@ public final class LocalSessionRuntimeBuilder {
     /** The home unless {@link #home} says otherwise. */
     public static final Path DEFAULT_HOME = Path.of(System.getProperty("user.home"), ".mindconnect");
 
+    /** What {@link #build} sets from the home; the home is moved with {@link #home}, not with a setting. */
+    private static final Set<Setting<?>> HOME_SETTINGS = Set.of(InstallationSetting.DATA_DIRECTORY,
+            DirectoryPromptPlugin.USER_INSTRUCTIONS, SkillFilePlugin.USER_SKILLS, SettingsFilePlugin.USER_SETTINGS,
+            UserAgentPlugin.USER_AGENTS);
+
     private final SessionRuntimeBuilder sessions = new SessionRuntimeBuilder();
     private final List<String> configNames = new ArrayList<>();
+    /** Handed to the inner builder after the plugins of the home, so a service one provides replaces theirs. */
+    private final List<Plugin> plugins = new ArrayList<>();
     private Path home = DEFAULT_HOME;
 
     /** As {@link SessionRuntimeBuilder#model}; needs {@code mc-llm-model-standard} on the class path. */
@@ -93,13 +112,74 @@ public final class LocalSessionRuntimeBuilder {
     }
 
     /**
+     * As {@link SessionRuntimeBuilder#tool}, beside the built-in tools; a tool given here wins a name it
+     * shares with a built-in one.
+     */
+    public LocalSessionRuntimeBuilder tool(Tool... tool) {
+        sessions.tool(tool);
+        return this;
+    }
+
+    /**
+     * As {@link SessionRuntimeBuilder#skill}, beside the skills of the home and the project; a skill given
+     * here wins a name it shares with one of theirs.
+     */
+    public LocalSessionRuntimeBuilder skill(SkillDefinition skill) {
+        sessions.skill(skill);
+        return this;
+    }
+
+    /**
+     * As {@link SessionRuntimeBuilder#plugin}, installed after the plugins of the home: a service it
+     * provides, such as a {@code SessionRepository}, replaces theirs; agents or skills it contributes
+     * come below those of the files; what its {@code after} hook on {@code SessionHook.INSTRUCTIONS}
+     * adds stands ahead of the user's and the project's {@code AGENTS.md}, the more specific last.
+     */
+    public LocalSessionRuntimeBuilder plugin(Plugin plugin) {
+        plugins.add(plugin);
+        return this;
+    }
+
+    /**
+     * As {@link SessionRuntimeBuilder#setting}, except for the settings that say where the home's files
+     * are: those follow {@link #home}.
+     *
+     * @throws IllegalArgumentException for a setting of the home, such as the data directory
+     */
+    public <T> LocalSessionRuntimeBuilder setting(Setting<T> setting, T value) {
+        if (HOME_SETTINGS.contains(setting)) {
+            throw new IllegalArgumentException("The setting " + setting.key() + " follows the home: call home(Path)");
+        }
+        sessions.setting(setting, value);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#inputGuard}. */
+    public LocalSessionRuntimeBuilder inputGuard(InputGuard guard) {
+        sessions.inputGuard(guard);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#outputGuard}. */
+    public LocalSessionRuntimeBuilder outputGuard(OutputGuard guard) {
+        sessions.outputGuard(guard);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#unruledTools}: for a tool neither the settings files nor {@link #permissionRule} cover. */
+    public LocalSessionRuntimeBuilder unruledTools(PermissionEffect effect) {
+        sessions.unruledTools(effect);
+        return this;
+    }
+
+    /**
      * @throws IllegalStateException when nothing provides a model, when the home's settings file is
      *                               malformed, has a field of the wrong type, or names a model none
      *                               of the configs given to {@link #model} is called
      */
     public SessionRuntime build() {
         checkModelOfSettingsFile();
-        return sessions.setting(InstallationSetting.DATA_DIRECTORY, home.resolve("data"))
+        sessions.setting(InstallationSetting.DATA_DIRECTORY, home.resolve("data"))
                 .plugin(new FileSessionRepositoryPlugin())
                 // In a session, the tools work in the session's working directory.
                 .tools(BuiltInTools.all())
@@ -112,8 +192,9 @@ public final class LocalSessionRuntimeBuilder {
                 .plugin(new ProjectAgentPlugin())
                 // After the project's: a project's agent of the same name stands in for the user's.
                 .plugin(new UserAgentPlugin())
-                .setting(UserAgentPlugin.USER_AGENTS, home.resolve("agents").toString())
-                .build();
+                .setting(UserAgentPlugin.USER_AGENTS, home.resolve("agents").toString());
+        plugins.forEach(sessions::plugin);
+        return sessions.build();
     }
 
     /** Where the configs are known, a model the settings file names must be one of them: said now, not at the first turn. */

@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.util.stream.Stream;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -15,6 +17,23 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.api.domain.TurnAdmission;
+import ai.mindconnect.agent.session.api.domain.TurnRefusedException;
+import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
+import ai.mindconnect.plugin.BeforeOutcome;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
@@ -188,6 +207,188 @@ class LocalSessionRuntimeBuilderTest {
         assertThatThrownBy(() -> new LocalSessionRuntimeBuilder().modelGateway(new AnsweringModel()).home(home).build())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(home.resolve("settings.json").toString()).hasMessageContaining("'model'");
+    }
+
+    @Test
+    void an_own_tool_is_offered_beside_the_built_in_tools_and_wins_a_name_it_shares_with_one() throws IOException {
+        Tool ticket = Tool.of("look_up_ticket", "Looks a ticket up.", Schema.object(), arguments -> "Ticket open.");
+        Tool bash = Tool.of("bash", "Our own shell.", Schema.object(), arguments -> "Our own bash ran.");
+        AgentDefinition coder = CODER.withTool("look_up_ticket", "bash", "file_read");
+        List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
+        ModelGateway model = callingFirst(new ToolCall("c1", "bash", Map.of("command", "ls")), asked);
+
+        String answer;
+        try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
+                .tool(ticket, bash).build()) {
+            answer = runtime.ask(runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project)), "List.");
+        }
+
+        assertThat(answer).isEqualTo("Our own bash ran.");
+        assertThat(asked.get(0).tool()).extracting(ToolDefinition::name)
+                .contains("look_up_ticket", "file_read").containsOnlyOnce("bash");
+        assertThat(asked.get(0).tool()).filteredOn(tool -> tool.name().equals("bash")).singleElement()
+                .extracting(ToolDefinition::description).isEqualTo("Our own shell.");
+    }
+
+    @Test
+    void a_skill_given_in_code_is_offered_beside_the_homes_and_wins_a_name_it_shares_with_one() throws IOException {
+        write(home.resolve("skills/commit-message/SKILL.md"), """
+                ---
+                name: commit-message
+                description: The home's way of writing commit messages
+                ---
+                Imperative subject line.
+                """);
+        write(home.resolve("skills/release-notes/SKILL.md"), """
+                ---
+                name: release-notes
+                description: How release notes are written
+                ---
+                One line per change.
+                """);
+        AnsweringModel model = new AnsweringModel();
+
+        try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
+                .skill(SkillDefinition.of("commit-message", "The company's way of writing commit messages",
+                        "Start with the ticket number."))
+                .build()) {
+            runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project)), "Hello?");
+        }
+
+        assertThat(model.prompts.get(0).instructions())
+                .contains("The company's way of writing commit messages", "release-notes")
+                .doesNotContain("The home's way of writing commit messages");
+    }
+
+    @Test
+    void a_plugin_is_installed_after_the_homes_so_the_session_store_it_provides_replaces_the_files() throws IOException {
+        Plugin inMemory = new Plugin() {
+            @Override
+            public String name() {
+                return "sessions-in-memory";
+            }
+
+            @Override
+            public void install(PluginRegistry registry) {
+                registry.provide(SessionRepository.class,
+                        () -> new InMemorySessionRepository(registry.get(ScopeSupplier.class)));
+                registry.provide(SessionMessageRepository.class,
+                        () -> new InMemorySessionMessageRepository(registry.get(ScopeSupplier.class), Clock.systemUTC()));
+            }
+        };
+
+        try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(new AnsweringModel()).home(home)
+                .plugin(inMemory).build()) {
+            assertThat(runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER)), "Hello?"))
+                    .isEqualTo(AnsweringModel.ANSWER);
+        }
+
+        try (Stream<Path> files = Files.walk(home)) {
+            assertThat(files.filter(Files::isRegularFile)).isEmpty();
+        }
+    }
+
+    @Test
+    void a_plugins_hook_hears_the_built_in_tools_and_its_instructions_stand_ahead_of_the_homes() throws IOException {
+        write(home.resolve("AGENTS.md"), "Answer in haiku.");
+        Setting<String> houseRule = Setting.text("company.house-rule", "what every agent of the company is told")
+                .defaultsTo("");
+        List<String> audit = new CopyOnWriteArrayList<>();
+        Plugin company = new Plugin() {
+            @Override
+            public String name() {
+                return "company";
+            }
+
+            @Override
+            public List<Setting<?>> settings() {
+                return List.of(houseRule);
+            }
+
+            @Override
+            public void install(PluginRegistry registry) {
+                registry.after(SessionHook.INSTRUCTIONS, (context, text) -> text + "\n" + registry.setting(houseRule));
+                registry.before(SessionHook.TOOL_CALL, invocation -> {
+                    audit.add(invocation.call().toolName());
+                    return BeforeOutcome.proceed(invocation);
+                });
+            }
+        };
+        write(project.resolve("notes.txt"), "hello");
+        List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
+        ModelGateway model = callingFirst(new ToolCall("c1", "file_read", Map.of("path", "notes.txt")), asked);
+
+        try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
+                .plugin(company).setting(houseRule, "Name the ticket.").build()) {
+            runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER.withTool("file_read")).inDirectory(project)),
+                    "Read the notes.");
+        }
+
+        assertThat(audit).containsExactly("file_read");
+        String instructions = asked.get(0).instructions();
+        assertThat(instructions).startsWith("You code.\nName the ticket.").contains("Answer in haiku.");
+    }
+
+    @Test
+    void a_setting_that_says_where_the_homes_files_are_is_refused_naming_home() {
+        assertThatThrownBy(() -> new LocalSessionRuntimeBuilder()
+                .setting(InstallationSetting.DATA_DIRECTORY, project))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("home(Path)");
+    }
+
+    @Test
+    void an_input_guard_refuses_before_the_model_is_asked_and_an_output_guard_amends_the_answer() {
+        AnsweringModel model = new AnsweringModel();
+
+        try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
+                .inputGuard(input -> input.request().text().contains("password")
+                        ? new TurnAdmission.Refused("no passwords")
+                        : new TurnAdmission.Admitted(input.request()))
+                .outputGuard((context, answer) -> answer.withText(answer.text() + " (Internal.)"))
+                .build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(CODER));
+            assertThatThrownBy(() -> runtime.ask(session, "My password is 123."))
+                    .isInstanceOf(TurnRefusedException.class).hasMessageContaining("no passwords");
+            assertThat(runtime.ask(session, "Hello?")).isEqualTo(AnsweringModel.ANSWER + " (Internal.)");
+        }
+
+        assertThat(model.prompts).hasSize(1);
+    }
+
+    @Test
+    void unruled_tools_denied_leaves_out_what_the_homes_settings_do_not_allow() throws IOException {
+        write(home.resolve("settings.json"), """
+                {"permissions": {"allow": ["grep"]}}""");
+        AnsweringModel model = new AnsweringModel();
+
+        try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
+                .unruledTools(PermissionEffect.DENY).build()) {
+            runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER.withTool("grep", "bash"))
+                    .inDirectory(project)), "Hello?");
+        }
+
+        assertThat(model.prompts.get(0).tool()).extracting(ToolDefinition::name).contains("grep").doesNotContain("bash");
+    }
+
+    /** A model that first calls {@code call} and then answers with what the tool returned. */
+    private static ModelGateway callingFirst(ToolCall call, List<LlmPrompt> asked) {
+        return new ModelGateway() {
+            @Override
+            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+                if (requestId.startsWith("session-title")) {
+                    return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+                }
+                asked.add(request);
+                TurnMessage last = request.history().get(request.history().size() - 1);
+                return LlmAnswer.of(List.of(last.type() == TurnMessage.Type.TOOL_RESULT
+                        ? TurnMessage.assistant(last.text())
+                        : TurnMessage.toolCalls(List.of(call))), new Usage(10, 1));
+            }
+
+            @Override
+            public void cancel(String requestId) {
+            }
+        };
     }
 
     private static void write(Path file, String content) throws IOException {

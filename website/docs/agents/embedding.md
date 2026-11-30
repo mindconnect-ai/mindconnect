@@ -135,7 +135,7 @@ the builder a registry of its own, `registry(PluginRegistry)`, and asks that:
 | `mcpServer(McpServer…)` | the tools of MCP servers; needs `mc-agent-tools-mcp` |
 | `skillResolver(…)`, `agentResolver(…)`, `skillDirectory(Path)`, `agentDirectory(Path)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads |
 | `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves. A refused message throws a `TurnRefusedException` from `start`, `ask` and `followUp`, whose `reason()` is what the guard said; it is an `IllegalArgumentException`, so the REST APIs answer it with 400 as before. An input guard reads the text with `request().text()`; an output guard changes the answer with `answer.withText(…)`, which keeps its id and metadata |
-| `permissionRule(PermissionRule…)`, `unruledTool(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `AgentLoopBuilder`; tools no rule names are allowed by default |
+| `permissionRule(PermissionRule…)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `AgentLoopBuilder`; tools no rule names are allowed by default |
 | `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-loop-pebble`; without one instructions are read as written |
 | `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
@@ -167,7 +167,7 @@ more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, 
 | `LlmGatewayPlugin`, `ModelGatewayPlugin` | the stored LLM configurations as models: a gateway per provider family behind one chat that routes by the configuration's name, embeddings, transcription, credentials encrypted — and the loop's model port over it with a key, a trace of every provider call — and the runtime's model on top |
 | `ToolRegistryPlugin` | the tool registry over the `mc-agent-tools-*` modules on the classpath, less the tools switched off, with the operator's settings laid over them; a tool asks its environment for a service of the runtime, a service of the host, or a setting |
 | `FileStorePlugin` | the file store uploads go into, the vector stores, and the reader that hands a model the bytes of a file |
-| `ManagementPlugin` | `AgentManagement` and `SessionManagement` over the stores, the stored agents as the agents found by name, a session's status (`IDLE`, `BUSY`, `WAITING`) and what a user is told about their sessions (`SessionManagement.lifecycle`) |
+| `ManagementPlugin` | `AgentManagement` and `SessionManagement` over the stores, the stored agents as the agents found by name, a session's status (`IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`) and what a user is told about their sessions (`SessionManagement.lifecycle`) |
 | `DirectoryPlugin` | each user's home, the directories a session may work in, and what the model is told about them |
 | `SkillSourcePlugin` | [skills](./skills.md) from the project, the user's directory (`SkillFilePlugin` of `mc-agent-session-directory`) and the store, in that order |
 | `JtokkitTokenizerPlugin` | token counts from a tokenizer instead of an estimate |
@@ -293,6 +293,47 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).age
 ```
 
 `ParallelSessionsDemo` and `ProjectDirectoryDemo` in `agents/demo/mc-agent-local-demo` show both.
+
+#### A harness of one's own
+
+A department that ships its own harness adds its parts on top, with the names and meaning of
+`SessionRuntimeBuilder`: `tool(Tool…)`, `skill(SkillDefinition)`, `plugin(Plugin)`,
+`setting(setting, value)`, `inputGuard(…)`, `outputGuard(…)`, `unruledTools(effect)`. How they
+combine with what the builder installs:
+
+- **A tool** comes beside the built-in tools and wins a name it shares with one of them.
+- **A skill** given in code comes beside the skills of the home and the project and wins a name it
+  shares with one of theirs.
+- **A plugin** is installed after the plugins of the home: a service it provides, such as a
+  `SessionRepository`, replaces theirs (sessions are then not on files); agents or skills it
+  contributes come below those of the files; what its `after` hook on `SessionHook.INSTRUCTIONS`
+  adds stands ahead of the user's and the project's `AGENTS.md`. Such a hook is how house
+  instructions reach every agent, the user's own included.
+- **A setting** that says where the home's files are (the data directory, the user's instructions,
+  skills, agents, settings) is refused: those follow `home(path)`.
+- **`unruledTools(effect)`** holds for a tool neither the settings files nor `permissionRule(…)` cover.
+
+There is no `mcpServer(…)`: the MCP client is a foreign library `mc-agent-local` does not bring; a
+program that needs MCP servers puts its runtime together with `SessionRuntimeBuilder`.
+
+```java
+try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
+        .model(config)
+        .agent(companyCoder)
+        .tool(Tool.of("look_up_ticket", "Looks a ticket up by its key.", schema, arguments -> tracker.find(arguments)))
+        .skill(SkillDefinition.of("customer-reply", "How we answer a customer.", "Two sentences, name the ticket."))
+        .permissionRule(PermissionRule.deny("bash"))
+        .plugin(Plugin.before(SessionHook.TOOL_CALL, invocation -> {
+            audit.println(invocation.call().toolName() + " " + invocation.call().arguments());
+            return BeforeOutcome.proceed(invocation);
+        }))
+        .build()) {
+    runtime.ask(runtime.sessionService().open(SessionSpec.of(companyCoder).inDirectory(project)),
+            "A customer asks about SUP-42. What do I tell them?");
+}
+```
+
+`CompanyHarnessDemo` in `agents/demo/mc-agent-local-demo` is this `main` in full.
 
 #### Settings files
 
