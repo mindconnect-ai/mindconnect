@@ -64,7 +64,7 @@ final class CommandTable {
 
                 Exit codes:
                   0   done
-                  10  the turn waits for an approval or an answer (mc pending, mc resume)
+                  10  the turn waits for an approval or an answer (mc resume); mc pending: something waits
                   1   failed: an error, or a turn that failed, was cancelled or ended without an answer
                   2   wrong call, or the model is not configured
                   3   the data directory is in use by another process

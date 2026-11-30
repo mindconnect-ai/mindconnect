@@ -161,7 +161,7 @@ check that the default config's key is set before a turn starts, and exit with
 | `mc session delete <id>` | deletes a session and the sessions under it |
 | `mc ask <session> "text"` | runs a turn until it has ended or waits; text mode streams the answer |
 | `mc resume <session> --approve ID [--always] \| --reject ID "why" \| --answer ID "text"` | answers what the turn waits for (repeatable) and runs it on, as `ask` |
-| `mc pending <session>` | what waits for an answer, sub-agents' sessions included |
+| `mc pending <session>` | what waits for an answer, sub-agents' sessions included; exit code 10 when something waits, 0 when nothing does |
 | `mc cancel <session>` | ends the session's unfinished turn |
 | `mc agent list`, `mc agent show <name>` | the stored agents |
 | `mc help` | the usage text |

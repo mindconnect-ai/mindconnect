@@ -56,7 +56,7 @@ class ApprovalCommandTest {
         assertThat(project.resolve("notes.txt")).doesNotExist();
 
         Outcome pending = mc().run("pending", session);
-        assertThat(pending.exitCode()).isZero();
+        assertThat(pending.exitCode()).isEqualTo(10);
         assertThat(pending.out()).contains("interruption c1: tool_approval file_write");
 
         model.answer(TurnMessage.assistant("Written."));
