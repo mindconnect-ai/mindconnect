@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.session.api.domain;
 
 import java.util.Collections;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -55,7 +54,24 @@ public record SessionEvent(String kind, SessionId sessionId, TurnId turnId, Turn
         return is(type) ? Optional.of(type.read(details)) : Optional.empty();
     }
 
-    /** The event as one of the runtime's own kinds; {@link SessionStreamEvent.Other} for any other. */
+    /**
+     * The event as one of the runtime's own kinds; {@link SessionStreamEvent.Other} for any other.
+     * What comes back is always a {@code TurnStreamEvent} (what the loop reports, an interruption
+     * among them) or a {@link SessionStreamEvent} (what the runtime adds, a plugin's event as
+     * {@code Other}). Both families are sealed, but they live in two modules and cannot share a
+     * sealed root, so a {@code switch} needs these cases:
+     *
+     * <pre>{@code
+     * switch (event.typed()) {
+     *     case TurnStreamEvent turn -> switch (turn) { ... }          // exhaustive, no default
+     *     case SessionStreamEvent session -> switch (session) { ... } // exhaustive, no default
+     *     default -> { }                                              // nothing else comes back
+     * }
+     * }</pre>
+     *
+     * A plugin's event is read with {@link #as} and the plugin's {@link EventType} constant, e.g.
+     * {@code event.as(SkillPlugin.SKILL_LOADED)}.
+     */
     public StreamEvent typed() {
         for (EventType<?> type : EventType.TYPES) {
             if (is(type)) {

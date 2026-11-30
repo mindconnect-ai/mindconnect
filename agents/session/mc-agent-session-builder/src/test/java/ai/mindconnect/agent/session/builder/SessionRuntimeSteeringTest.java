@@ -131,13 +131,14 @@ class SessionRuntimeSteeringTest {
         model.nextPrompt();
         List<StreamEvent> told = new CopyOnWriteArrayList<>();
 
-        CompletableFuture<Turn> attached = CompletableFuture.supplyAsync(() -> runtime.attach(running, told::add));
+        CompletableFuture<Turn> attached = CompletableFuture.supplyAsync(
+                () -> runtime.attach(running, event -> told.add(event.typed())));
         Thread.sleep(200);
         model.answer(TurnMessage.assistant("Hello."));
 
         Turn ended = attached.get(10, TimeUnit.SECONDS);
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(ended.outcome().text()).isEqualTo("Hello.");
+        assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Hello.");
         assertThat(told).filteredOn(TurnStreamEvent.MessageWritten.class::isInstance)
                 .extracting(event -> ((TurnStreamEvent.MessageWritten) event).message().text())
                 .contains("Hello.");
@@ -206,7 +207,7 @@ class SessionRuntimeSteeringTest {
         // The listener is told on the session stream's thread while start waits on this one.
         CompletableFuture<Turn> started = CompletableFuture.supplyAsync(() ->
                 runtime.start(session, "Compare the vendors.", event -> {
-                    if (event instanceof TurnStreamEvent.ToolCallResult) {
+                    if (event.typed() instanceof TurnStreamEvent.ToolCallResult) {
                         accepted.add(runtime.steer(session, "Skip vendor C."));
                         steered.countDown();
                     }
@@ -285,7 +286,7 @@ class SessionRuntimeSteeringTest {
         model.answer(TurnMessage.assistant("A and B."));
         Turn ended = runtime.attach(turn, event -> { });
 
-        assertThat(ended.outcome().text()).isEqualTo("A and B.");
+        assertThat(ended.outcome().orElseThrow().text()).isEqualTo("A and B.");
         assertThat(runtime.turnService().messages(turn.id())).filteredOn(m -> m.type() == TurnMessage.Type.USER)
                 .extracting(TurnMessage::text)
                 .containsExactly("Compare the vendors.", "Skip vendor C.", "And keep it short.");
@@ -353,7 +354,7 @@ class SessionRuntimeSteeringTest {
         assertThat(runtime.attach(first, event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
 
         model.answer(TurnMessage.assistant("A wins."));
-        assertThat(runtime.attach(followUp, event -> { }).outcome().text()).isEqualTo("A wins.");
+        assertThat(runtime.attach(followUp, event -> { }).outcome().orElseThrow().text()).isEqualTo("A wins.");
     }
 
     @Test
@@ -421,7 +422,7 @@ class SessionRuntimeSteeringTest {
 
         assertThat(runtime.turnService().waitingMessages(session.id())).isEmpty();
         model.answer(TurnMessage.assistant("A, B and C."));
-        assertThat(runtime.attach(first, event -> { }).outcome().text()).isEqualTo("A, B and C.");
+        assertThat(runtime.attach(first, event -> { }).outcome().orElseThrow().text()).isEqualTo("A, B and C.");
         assertThat(model.isAskedSoon()).isFalse();
     }
 

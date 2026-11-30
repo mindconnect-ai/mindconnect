@@ -247,7 +247,7 @@ class SessionTreeApprovalTest {
         assertThat(queue.get("approval-time-limit/" + leadTurn.value() + "/c1")).isEmpty();
         assertThat(turns.find(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
         turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
-        assertThat(awaitEnd(leadTurn).outcome().text()).isEqualTo("Ran it.");
+        assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Ran it.");
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.APPROVED);
     }
 
@@ -268,7 +268,7 @@ class SessionTreeApprovalTest {
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
 
         turns.resume(leadTurn, List.of(InterruptionAnswer.approve(request.interruptionId())));
-        assertThat(awaitEnd(leadTurn).outcome().text()).isEqualTo("Both done.");
+        assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Both done.");
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────

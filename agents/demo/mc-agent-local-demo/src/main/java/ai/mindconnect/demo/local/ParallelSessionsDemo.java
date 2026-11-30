@@ -61,8 +61,8 @@ public final class ParallelSessionsDemo {
                          System.out.println(session + "done: " + done.status());
                          answered.countDown();
                      }
-                     case SessionStreamEvent.Error error -> {
-                         System.out.println(session + "failed: " + error.message());
+                     case SessionStreamEvent.Failed failed -> {
+                         System.out.println(session + "failed: " + failed.message());
                          answered.countDown();
                      }
                      default -> { }

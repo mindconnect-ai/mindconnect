@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -55,7 +56,7 @@ public final class TurnAcceptor {
         AgentDefinition agent = agentOf(session);
         Turn turn = new Turn(TurnId.of(UUID.randomUUID().toString()), null, session.id(),
                 agent.withModelSettings(modelSettingsOf(session, agent)),
-                TurnStatus.QUEUED, List.of(), null, null);
+                TurnStatus.QUEUED, List.of(), Optional.empty(), Optional.empty());
         return new Accepted(turn, new TurnMessage(null, null, TurnMessage.Type.USER, request.input(), List.of(),
                 request.metadata()));
     }

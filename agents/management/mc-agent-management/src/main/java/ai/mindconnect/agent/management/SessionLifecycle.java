@@ -148,7 +148,7 @@ public final class SessionLifecycle implements SessionEventListener {
             case SessionStreamEvent.ApprovalResolved resolved -> changed(event);
             case SessionStreamEvent.Resumed resumed -> changed(event);
             case SessionStreamEvent.Done done -> changed(event);
-            case SessionStreamEvent.Error error -> changed(event);
+            case SessionStreamEvent.Failed failed -> changed(event);
             case SessionStreamEvent.Other other when TITLE_FOUND.equals(event.kind()) ->
                     sessions.find(event.sessionId()).ifPresent(session -> tell(session.userId(),
                             new SessionLifecycleEvent.Renamed(session.id(),

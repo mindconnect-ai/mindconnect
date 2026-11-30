@@ -441,8 +441,8 @@ public class ChatUiController {
             switch (event.typed()) {
                 case SessionStreamEvent.Done done -> answer.complete(done.text() == null ? "" : done.text());
                 // A turn that dies does not end itself; its stream says how it broke off.
-                case SessionStreamEvent.Error error -> answer.completeExceptionally(
-                        error.status() == TurnStatus.CANCELLED
+                case SessionStreamEvent.Failed failed -> answer.completeExceptionally(
+                        failed.status() == TurnStatus.CANCELLED
                                 ? new java.util.concurrent.CancellationException("The turn was cancelled")
                                 : new IllegalStateException("The turn failed"));
                 default -> { }

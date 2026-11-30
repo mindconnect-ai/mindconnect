@@ -12,7 +12,7 @@ import java.util.Map;
  * {@code requestId} and {@code callId}, which carry the same value, since an
  * interruption is named by the call that waits.
  */
-public interface TurnInterruptionEvent extends TurnStreamEvent {
+public sealed interface TurnInterruptionEvent extends TurnStreamEvent {
 
     /** What an answer names, to say which question it answers: the {@link Interruption#id()}, the id of the call that waits. */
     String interruptionId();

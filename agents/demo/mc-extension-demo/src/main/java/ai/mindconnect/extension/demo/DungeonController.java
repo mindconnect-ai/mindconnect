@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.demo;
 
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
@@ -194,11 +195,11 @@ public class DungeonController {
                 }
             }
             Turn turn = ended.join();
-            if (turn.status() != TurnStatus.COMPLETED || turn.outcome() == null) {
-                throw new IllegalStateException(turn.error() != null ? turn.error()
-                        : "the turn ended " + turn.status().name().toLowerCase(java.util.Locale.ROOT));
+            if (turn.status() != TurnStatus.COMPLETED || turn.outcome().isEmpty()) {
+                throw new IllegalStateException(turn.failure().map(TurnFailure::message)
+                        .orElse("the turn ended " + turn.status().name().toLowerCase(java.util.Locale.ROOT)));
             }
-            return turn.outcome().text();
+            return turn.outcome().get().text();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             registry.get(TurnService.class).cancel(turnId);

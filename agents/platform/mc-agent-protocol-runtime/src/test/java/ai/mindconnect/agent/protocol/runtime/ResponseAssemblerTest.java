@@ -13,6 +13,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.protocol.IncompleteReason;
@@ -52,7 +53,8 @@ class ResponseAssemblerTest {
     }
 
     /** The turn ends as the engine tells it: what it cost, then that it is over. */
-    private static void ended(ResponseAssembler assembler, Usage usage, TurnStatus status, String incompleteReason) {
+    private static void ended(ResponseAssembler assembler, Usage usage, TurnStatus status,
+                              java.util.Optional<TurnOutcome.IncompleteReason> incompleteReason) {
         assembler.accept(said(EventType.TURN_USAGE,
                 new TurnStreamEvent.TurnUsage(usage.inputTokens(), usage.outputTokens())));
         assembler.accept(said(EventType.DONE, new SessionStreamEvent.Done(status, "", incompleteReason)));
@@ -64,7 +66,7 @@ class ResponseAssemblerTest {
         assembler.accept(result("c1", "web_search", "3 results"));
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("It is ")));
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("sunny.")));
-        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, null);
+        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         Response r = assembler.snapshot();
 
@@ -85,7 +87,7 @@ class ResponseAssemblerTest {
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("Checking vendors.")));
         assembler.accept(said(EventType.STEERED, new SessionStreamEvent.Steered("m1", "Skip vendor C.")));
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("Done without C.")));
-        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, null);
+        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         List<ConversationItem> items = assembler.snapshot().output().stream().map(ConversationItemRecord::item).toList();
 
@@ -100,7 +102,7 @@ class ResponseAssemblerTest {
         assembler.accept(said(EventType.THINKING, new TurnStreamEvent.Thinking("Let me ")));
         assembler.accept(said(EventType.THINKING, new TurnStreamEvent.Thinking("see.")));
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("42")));
-        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, null);
+        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         Response r = assembler.snapshot();
         List<ConversationItem> items = r.output().stream().map(ConversationItemRecord::item).toList();
@@ -126,7 +128,7 @@ class ResponseAssemblerTest {
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("Sure. ")));
         assembler.accept(said(EventType.THINKING, new TurnStreamEvent.Thinking("wait")));
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("42")));
-        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, null);
+        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         List<ConversationItemRecord> output = assembler.snapshot().output();
         assertThat(output).hasSize(3);
@@ -148,7 +150,7 @@ class ResponseAssemblerTest {
         assembler.subAgentStarted("turn-2", "researcher", "sub-session");   // heard again with its next event
         assembler.subAgentEnded("turn-2", "X found");
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("done")));
-        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, null);
+        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         List<ConversationItem> items = assembler.snapshot().output().stream().map(ConversationItemRecord::item).toList();
 
@@ -168,7 +170,7 @@ class ResponseAssemblerTest {
         assembler.subAgentStarted("turn-2", "researcher", "sub-session");
         assembler.subAgentEnded("turn-2", "X found");
         assembler.accept(result("c1", "run_agent", "X found"));
-        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, null);
+        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         assertThat(assembler.snapshot().output()).extracting(entry -> entry.item().getClass().getSimpleName())
                 .containsExactly("AgentCall", "FunctionCallOutput");
@@ -177,14 +179,15 @@ class ResponseAssemblerTest {
     @Test
     void anAnswerThatWasNotStreamedIsHeardWhenItIsStored() {
         assembler.accept(written(TurnMessage.assistant("whole answer")));
-        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, null);
+        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         assertThat(assembler.snapshot().outputText()).isEqualTo("whole answer");
     }
 
     @Test
     void aTurnThatRanOutOfRoundsEndsTheResponseIncomplete() {
-        ended(assembler, new Usage(5, 5), TurnStatus.INCOMPLETE, "MAX_ROUNDS");
+        ended(assembler, new Usage(5, 5), TurnStatus.INCOMPLETE,
+                java.util.Optional.of(TurnOutcome.IncompleteReason.MAX_ROUNDS));
 
         Response r = assembler.snapshot();
         assertThat(r.status()).isEqualTo(ResponseStatus.INCOMPLETE);
@@ -195,7 +198,7 @@ class ResponseAssemblerTest {
     void reviewerRevisionReplacesStreamedText() {
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("draft answer")));
         assembler.accept(written(TurnMessage.assistant("reviewed answer")));
-        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, null);
+        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         assertThat(assembler.snapshot().outputText()).isEqualTo("reviewed answer");
     }
@@ -206,7 +209,7 @@ class ResponseAssemblerTest {
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("Hi")));
 
         assembler.subscribe(0, live::add);              // replay: Created, InProgress, ItemAdded, Delta
-        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, null);       // live: ItemDone, Completed
+        ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());       // live: ItemDone, Completed
 
         assertThat(live).hasSize(6);
         assertThat(live.get(0)).isInstanceOf(ResponseEvent.Created.class);
@@ -221,7 +224,7 @@ class ResponseAssemblerTest {
     @Test
     void tokenCountsFromTheTurnReachTheResponse() {
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("hi")));
-        ended(assembler, new Usage(1200, 340), TurnStatus.COMPLETED, null);
+        ended(assembler, new Usage(1200, 340), TurnStatus.COMPLETED, java.util.Optional.empty());
 
         Response r = assembler.snapshot();
         assertThat(r.usage().inputTokens()).isEqualTo(1200);
@@ -232,7 +235,7 @@ class ResponseAssemblerTest {
     /** A turn that was cancelled has still been billed: its outcome says what for. */
     @Test
     void tokenCountsSurviveACancelledTurn() {
-        ended(assembler, new Usage(500, 40), TurnStatus.CANCELLED, null);
+        ended(assembler, new Usage(500, 40), TurnStatus.CANCELLED, java.util.Optional.empty());
 
         Response r = assembler.snapshot();
         assertThat(r.status()).isEqualTo(ResponseStatus.CANCELLED);

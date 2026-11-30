@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,7 @@ class StoredSteeringInboxTest {
     private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
     private static final SessionId SESSION = SessionId.of("s1");
     private static final Turn TURN = new Turn(TurnId.of("t1"), null, SESSION, null, TurnStatus.RUNNING,
-            List.of(), null, null);
+            List.of(), Optional.empty(), Optional.empty());
 
     private final SessionStore store = new DefaultSessionStore(new InMemorySessionRepository(SCOPE),
             new InMemorySessionMessageRepository(SCOPE, Clock.systemUTC()));

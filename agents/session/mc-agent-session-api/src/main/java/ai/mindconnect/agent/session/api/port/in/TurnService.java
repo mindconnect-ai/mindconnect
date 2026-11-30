@@ -1,13 +1,19 @@
 package ai.mindconnect.agent.session.api.port.in;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.session.api.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.api.domain.SessionStatus;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
@@ -123,34 +129,56 @@ public interface TurnService {
      * What waits for an answer in this session and in every session beneath it — a
      * sub-agent's, also one that runs in the background: the interruptions of their turns that
      * have not ended, each once. Each names the turn to {@link #resume} with its answer; or
-     * {@link #answer} finds the turn itself.
+     * {@link #answer(SessionId, List)} finds the turns itself.
      */
     List<Interruption> openInterruptions(SessionId sessionId);
 
     /**
-     * Answers one of the {@link #openInterruptions} of the session tree and pushes on the turn that
-     * waits for it, as {@link #resume} does: the session's own turn when the question is one of
-     * its — a sub-agent's question it waits for, which it hands down — else the turn that asked,
-     * a sub-agent's in the background.
+     * Answers {@link #openInterruptions} of the session tree and pushes on each turn that waits for
+     * them, as {@link #resume} does, once with all of its answers: the session's own turn for a
+     * question that is one of its — a sub-agent's question it waits for, which it hands down — else
+     * the turn that asked, a sub-agent's in the background. Every answer is matched against what
+     * waits before any turn is pushed on, so several answers to one turn all reach it.
      *
-     * @return the turn a caller follows from here: the session's turn that has not ended, else the
-     *         turn that was answered; empty when nothing in the session tree waits under the answer's
-     *         {@link InterruptionAnswer#interruptionId()} — it was answered meanwhile, by someone
-     *         else or the approval time limit, or never asked — and nothing was delivered
+     * @param answers answers to what waits in the session tree, each naming its
+     *                {@link InterruptionAnswer#interruptionId()}
+     * @return the turns to follow and the answers that were not delivered, see {@link AnswerDelivery}
+     */
+    default AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers) {
+        List<Interruption> open = openInterruptions(sessionId);
+        Optional<Turn> unfinished = runningTurn(sessionId);
+        Map<TurnId, List<InterruptionAnswer>> byTurn = new LinkedHashMap<>();
+        List<InterruptionAnswer> notDelivered = new ArrayList<>();
+        Set<String> answered = new HashSet<>();
+        for (InterruptionAnswer answer : answers) {
+            Optional<Interruption> asked = open.stream()
+                    .filter(waiting -> waiting.id().equals(answer.interruptionId()))
+                    .findFirst();
+            if (asked.isEmpty() || !answered.add(answer.interruptionId())) {
+                notDelivered.add(answer);
+                continue;
+            }
+            TurnId waiting = unfinished.filter(turn -> turn.interruptions().contains(asked.get()))
+                    .map(Turn::id)
+                    .orElse(TurnId.of(asked.get().turnId()));
+            byTurn.computeIfAbsent(waiting, any -> new ArrayList<>()).add(answer);
+        }
+        byTurn.forEach(this::resume);
+        List<TurnId> turns = byTurn.keySet().stream()
+                .map(waiting -> unfinished.map(Turn::id).orElse(waiting))
+                .distinct()
+                .toList();
+        return new AnswerDelivery(turns, notDelivered);
+    }
+
+    /**
+     * {@link #answer(SessionId, List)} for one answer.
+     *
+     * @return the turn a caller follows from here; empty when nothing waited under the answer's
+     *         {@link InterruptionAnswer#interruptionId()} and nothing was delivered
      */
     default Optional<TurnId> answer(SessionId sessionId, InterruptionAnswer answer) {
-        Optional<Interruption> asked = openInterruptions(sessionId).stream()
-                .filter(open -> open.id().equals(answer.interruptionId()))
-                .findFirst();
-        if (asked.isEmpty()) {
-            return Optional.empty();
-        }
-        Optional<Turn> unfinished = runningTurn(sessionId);
-        TurnId waiting = unfinished.filter(turn -> turn.interruptions().contains(asked.get()))
-                .map(Turn::id)
-                .orElse(TurnId.of(asked.get().turnId()));
-        resume(waiting, List.of(answer));
-        return Optional.of(unfinished.map(Turn::id).orElse(waiting));
+        return answer(sessionId, List.of(answer)).turns().stream().findFirst();
     }
 
     /**

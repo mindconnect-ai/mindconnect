@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -69,8 +70,8 @@ public final class ApprovalDemo {
         }
     }
 
-    private static void print(TurnStreamEvent event) {
-        switch (event) {
+    private static void print(SessionEvent event) {
+        switch (event.typed()) {
             case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
             case TurnStreamEvent.ToolCallResult result -> System.out.println("  " + result.toolName() + " -> " + result.result().strip());
             case TurnStreamEvent.ToolCallFailed failed -> System.out.println("  " + failed.toolName() + " failed: " + failed.error());

@@ -123,7 +123,7 @@ class SessionForkTest {
         store.append(source.id(), List.of(TurnMessage.user("Check B's terms.").inTurn("t2"),
                 TurnMessage.toolCalls(List.of(new ToolCall("c1", "web_search", Map.of()))).inTurn("t2")));
         running.put(source.id(), new Turn(TurnId.of("t2"), null, source.id(), HELPER, TurnStatus.RUNNING,
-                List.of(), null, null));
+                List.of(), Optional.empty(), Optional.empty()));
 
         ManagedSession fork = management.fork(source.id());
 

@@ -3,9 +3,11 @@ package ai.mindconnect.agent.session.api.domain;
 import ai.mindconnect.agent.SessionId;
 
 import java.util.List;
+import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 
 /**
@@ -23,8 +25,9 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
  *                      own and those of the sub-agent turns under it. Not
  *                      empty exactly when the status is
  *                      {@link TurnStatus#INTERRUPTED}
- * @param outcome       how the turn ended; {@code null} until it has
- * @param error         why the turn failed; {@code null} unless it did
+ * @param outcome       how the turn ended; empty until it has come to an outcome, and for a
+ *                      turn that failed
+ * @param failure       why the turn failed; empty unless its status is {@link TurnStatus#FAILED}
  */
 public record Turn(
         TurnId id,
@@ -33,15 +36,18 @@ public record Turn(
         AgentDefinition agent,
         TurnStatus status,
         List<Interruption> interruptions,
-        TurnOutcome outcome,
-        String error
+        Optional<TurnOutcome> outcome,
+        Optional<TurnFailure> failure
 ) {
 
     public Turn {
         interruptions = List.copyOf(interruptions);
     }
 
-    /** Whether the turn stands still until someone answers what it asked; its interruption list says what. */
+    /**
+     * Whether the turn stands still until someone answers what it asked; its interruption list says
+     * what. The one reader for this case, as {@code TurnOutcome#waitsForAnswer()} is in the loop.
+     */
     public boolean waitsForAnswer() {
         return status == TurnStatus.INTERRUPTED;
     }

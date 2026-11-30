@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -56,8 +57,8 @@ public final class SubAgentDemo {
         }
     }
 
-    private static void print(TurnStreamEvent event) {
-        switch (event) {
+    private static void print(SessionEvent event) {
+        switch (event.typed()) {
             case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
             case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName() + " " + call.arguments());
             default -> { }

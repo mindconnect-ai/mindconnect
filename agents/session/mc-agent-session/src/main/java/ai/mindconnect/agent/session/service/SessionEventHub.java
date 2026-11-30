@@ -11,6 +11,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
@@ -174,14 +176,14 @@ public final class SessionEventHub implements SessionEventPublisher {
      * that came to an outcome, {@code error} for one that broke off.
      */
     public static SessionEvent endOf(Turn turn) {
-        if (turn.outcome() == null) {
+        if (turn.outcome().isEmpty()) {
             return SessionEvent.of(turn.sessionId(), turn.id(), turn.parent(),
-                    new SessionStreamEvent.Error(turn.status(), turn.error() != null ? turn.error()
-                            : "The turn " + (turn.status() == TurnStatus.CANCELLED ? "was cancelled" : "failed")));
+                    new SessionStreamEvent.Failed(turn.status(), turn.failure().map(TurnFailure::message)
+                            .orElse("The turn " + (turn.status() == TurnStatus.CANCELLED ? "was cancelled" : "failed"))));
         }
+        TurnOutcome outcome = turn.outcome().get();
         return SessionEvent.of(turn.sessionId(), turn.id(), turn.parent(), new SessionStreamEvent.Done(
-                turn.status(), turn.outcome().text(),
-                turn.outcome().incompleteReason() == null ? null : turn.outcome().incompleteReason().name()));
+                turn.status(), outcome.text(), outcome.incompleteReason()));
     }
 
     @Override

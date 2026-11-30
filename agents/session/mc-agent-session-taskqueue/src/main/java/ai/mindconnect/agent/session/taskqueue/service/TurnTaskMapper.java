@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,7 @@ import java.util.Set;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -50,6 +52,12 @@ final class TurnTaskMapper {
     /** State of a finished turn task: how its turn ended. */
     static final String STATUS = "turnStatus";
     private static final String OUTCOME = "outcome";
+    /**
+     * State of a failed turn task: the {@link TurnFailure.Kind} of its failure, by name. Its message is
+     * the task's failure; a task failed before the kind was kept has none and reads as
+     * {@link TurnFailure.Kind#OTHER}.
+     */
+    private static final String FAILURE_KIND = "failureKind";
 
     private static final TurnMessageConverter MESSAGES = new TurnMessageConverter();
 
@@ -128,8 +136,7 @@ final class TurnTaskMapper {
     static Map<String, Object> finishedState(TurnStatus status, TurnOutcome outcome) {
         Map<String, Object> outcomeJson = new LinkedHashMap<>();
         outcomeJson.put("status", outcome.status().name());
-        outcomeJson.put("incompleteReason",
-                outcome.incompleteReason() == null ? null : outcome.incompleteReason().name());
+        outcomeJson.put("incompleteReason", outcome.incompleteReason().map(Enum::name).orElse(null));
         outcomeJson.put("inputTokens", outcome.usage().inputTokens());
         outcomeJson.put("outputTokens", outcome.usage().outputTokens());
         outcomeJson.put("rounds", outcome.rounds());
@@ -179,8 +186,25 @@ final class TurnTaskMapper {
                 status(task, interruptions),
                 interruptions,
                 task.state().get(OUTCOME) instanceof Map<?, ?> outcome
-                        ? outcomeFromJson((Map<String, Object>) outcome) : null,
-                task.status() == TaskStatus.FAILED && !task.cancelRequested() ? task.failure().message() : null);
+                        ? Optional.of(outcomeFromJson((Map<String, Object>) outcome)) : Optional.empty(),
+                task.status() == TaskStatus.FAILED && !task.cancelRequested()
+                        ? Optional.of(failure(task)) : Optional.empty());
+    }
+
+    /** What a failed turn task keeps in its state beside the rest: the kind of its failure. */
+    static Map<String, Object> failedState(Map<String, Object> state, TurnFailure.Kind kind) {
+        Map<String, Object> failed = new LinkedHashMap<>(state);
+        failed.put(FAILURE_KIND, kind.name());
+        return failed;
+    }
+
+    /** The failure of a failed turn task: its kind as kept in its state, its message as the queue recorded it. */
+    private static TurnFailure failure(TaskRecord task) {
+        TurnFailure.Kind kind = Arrays.stream(TurnFailure.Kind.values())
+                .filter(known -> known.name().equals(task.state().get(FAILURE_KIND)))
+                .findFirst()
+                .orElse(TurnFailure.Kind.OTHER);
+        return new TurnFailure(kind, task.failure().message());
     }
 
     /** The turn that called this one as a sub-agent, or {@code null}: the nearest turn task above it. */
@@ -293,8 +317,7 @@ final class TurnTaskMapper {
     private static TurnOutcome outcomeFromJson(Map<String, Object> json) {
         return new TurnOutcome(
                 outcomeStatus((String) json.get("status")),
-                json.get("incompleteReason") == null ? null
-                        : TurnOutcome.IncompleteReason.valueOf((String) json.get("incompleteReason")),
+                Optional.ofNullable((String) json.get("incompleteReason")).map(TurnOutcome.IncompleteReason::valueOf),
                 new Usage(((Number) json.get("inputTokens")).longValue(), ((Number) json.get("outputTokens")).longValue()),
                 ((Number) json.get("rounds")).intValue(), Set.of(), List.of(), answerFromJson(json));
     }

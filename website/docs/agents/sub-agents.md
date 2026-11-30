@@ -63,7 +63,7 @@ asked on its own turn, which waits for it; the lead's turn does not show it,
 but the lead's session does: its stream (with child sessions) tells the
 `approval_requested` with the turn to resume,
 `turnService().openInterruptions(leadSession)` lists it, and
-`turnService().answer(leadSession, answer)` answers it. `runtime.awaitIdle(leadSession, timeout)`
+`turnService().answer(leadSession, answers)` answers it, with any other answers given at once. `runtime.awaitIdle(leadSession, timeout)`
 waits until the background sub-agent has ended and its answer has reached the lead and been dealt
 with, or returns `NEEDS_ANSWER` while it waits for an approval. Unanswered, it is
 rejected after the approval time limit (`agent.approval.time-limit`, 10

@@ -195,7 +195,7 @@ class BackgroundSubAgentTest {
         Turn ended = awaitRest(leadTurn);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(ended.outcome().text()).isEqualTo("Both ran.");
+        assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Both ran.");
         assertThat(turns.messages(leadTurn)).extracting(TurnMessage::text).contains(REPORT);
         assertThat(turns.runningTurn(lead.id())).isEmpty();
     }

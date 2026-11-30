@@ -17,6 +17,8 @@ import org.slf4j.LoggerFactory;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnFailedException;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -28,7 +30,9 @@ import ai.mindconnect.llm.model.api.domain.Cancellation;
 import ai.mindconnect.llm.model.api.domain.FinishReason;
 import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
 import ai.mindconnect.llm.model.api.domain.LlmMessage;
+import ai.mindconnect.llm.model.api.domain.LlmTransientException;
 import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.gateway.api.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.model.api.domain.ThinkingBlock;
 import ai.mindconnect.llm.model.api.domain.ToolCall;
@@ -112,7 +116,7 @@ public final class LlmChatModelGateway implements ModelGateway {
             // was told to stop it is the expected end, and what arrived
             // until then is the answer.
             if (!cancellation.isCancelled()) {
-                throw e;
+                throw failed(e);
             }
             return answer.interrupted();
         } finally {
@@ -120,6 +124,24 @@ public final class LlmChatModelGateway implements ModelGateway {
             reported.forEach(event -> traces.onCall(requestId, event));
         }
         return cancellation.isCancelled() ? answer.interrupted() : answer.complete(reported);
+    }
+
+    /**
+     * What a failed call is thrown as: a failure whose kind the gateway can tell — a rate limit, a
+     * provider that cannot serve for now, a model nobody configured — as a {@link TurnFailedException}
+     * with the gateway's own message, so the turn keeps the error it always kept and its caller
+     * learns what to do; anything else as it was thrown.
+     */
+    private static RuntimeException failed(RuntimeException thrown) {
+        return switch (thrown) {
+            case LlmTransientException limited when limited.status() == 429 -> new TurnFailedException(
+                    new TurnFailure(TurnFailure.Kind.RATE_LIMITED, limited.getMessage()), limited);
+            case LlmTransientException unavailable -> new TurnFailedException(
+                    new TurnFailure(TurnFailure.Kind.MODEL_UNAVAILABLE, unavailable.getMessage()), unavailable);
+            case UnknownLlmConfigException unknown -> new TurnFailedException(
+                    new TurnFailure(TurnFailure.Kind.MODEL_NOT_CONFIGURED, unknown.getMessage()), unknown);
+            default -> thrown;
+        };
     }
 
     @Override

@@ -23,6 +23,8 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnFailedException;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -31,6 +33,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
@@ -162,6 +165,33 @@ class TurnStopEventTest {
         assertThat(stopsOf(turnId, 1)).containsExactly("error");
         assertThat(statusAtStop).containsExactly(TurnStatus.FAILED);
         assertThat(lastKindOf(turnId)).isEqualTo("error");
+    }
+
+    @Test
+    void a_turn_whose_model_is_rate_limited_fails_with_that_kind_and_keeps_the_error_it_always_kept()
+            throws InterruptedException {
+        script.add(new TurnFailedException(
+                new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"), null));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+
+        assertThat(stopsOf(turnId, 1)).containsExactly("error");
+        assertThat(turns.find(turnId).orElseThrow().failure())
+                .contains(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"));
+        assertThat(heard).filteredOn(event -> event.is(EventType.ERROR)).singleElement()
+                .satisfies(event -> assertThat(event.details())
+                        .isEqualTo(Map.of("status", "FAILED", "message", "OpenAI rate limit (HTTP 429)")));
+    }
+
+    @Test
+    void a_failure_nobody_tells_apart_is_of_the_other_kind() throws InterruptedException {
+        script.add(new IllegalStateException("the model is down"));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+
+        stopsOf(turnId, 1);
+        assertThat(turns.find(turnId).orElseThrow().failure())
+                .contains(new TurnFailure(TurnFailure.Kind.OTHER, "the model is down"));
     }
 
     @Test

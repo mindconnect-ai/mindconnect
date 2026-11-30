@@ -7,10 +7,12 @@ import ai.mindconnect.agent.loop.domain.StreamEvent;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -45,8 +47,9 @@ class StreamEventTest {
                 new Told<>(EventType.WAITING, new SessionStreamEvent.Waiting()),
                 new Told<>(EventType.RESUMED, new SessionStreamEvent.Resumed()),
                 new Told<>(EventType.TURN_USAGE, new TurnStreamEvent.TurnUsage(1200, 340)),
-                new Told<>(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.INCOMPLETE, "", "MAX_ROUNDS")),
-                new Told<>(EventType.ERROR, new SessionStreamEvent.Error(TurnStatus.FAILED, "The model did not answer")),
+                new Told<>(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.INCOMPLETE, "",
+                        Optional.of(TurnOutcome.IncompleteReason.MAX_ROUNDS))),
+                new Told<>(EventType.ERROR, new SessionStreamEvent.Failed(TurnStatus.FAILED, "The model did not answer")),
                 new Told<>(EventType.STEERED, new SessionStreamEvent.Steered("m7", "Skip vendor C.")),
                 new Told<>(EventType.SUB_AGENT_STARTED,new SessionStreamEvent.SubAgentStarted("researcher", "this project")),
                 new Told<>(EventType.SUB_AGENT_DONE, new SessionStreamEvent.SubAgentDone("researcher", "Paris.")));
@@ -85,6 +88,34 @@ class StreamEventTest {
         assertThat(new TurnInterruptionEvent.InputRequested("c2", "user_input", "ask_user",
                 Map.of("question", "Which one?")).toDetails())
                 .containsEntry("requestId", "c2").containsEntry("callId", "c2");
+    }
+
+    @Test
+    void the_end_of_a_turn_is_stored_and_sent_in_the_shape_it_always_had() {
+        // As stored and sent while the reason was a string and the broken-off end was the record Error.
+        Map<String, Object> incomplete = new java.util.LinkedHashMap<>();
+        incomplete.put("status", "INCOMPLETE");
+        incomplete.put("text", "");
+        incomplete.put("incompleteReason", "MAX_OUTPUT_TOKENS");
+        Map<String, Object> completed = new java.util.LinkedHashMap<>();
+        completed.put("status", "COMPLETED");
+        completed.put("text", "Paris.");
+        completed.put("incompleteReason", null);
+        Map<String, Object> failed = Map.of("status", "FAILED", "message", "The model did not answer");
+
+        SessionStreamEvent.Done readIncomplete = new SessionEvent("done", SESSION, TURN, null, incomplete)
+                .as(EventType.DONE).orElseThrow();
+        SessionStreamEvent.Done readCompleted = new SessionEvent("done", SESSION, TURN, null, completed)
+                .as(EventType.DONE).orElseThrow();
+        SessionStreamEvent.Failed readFailed = new SessionEvent("error", SESSION, TURN, null, failed)
+                .as(EventType.ERROR).orElseThrow();
+
+        assertThat(readIncomplete.incompleteReason()).contains(TurnOutcome.IncompleteReason.MAX_OUTPUT_TOKENS);
+        assertThat(readIncomplete.toDetails()).isEqualTo(incomplete);
+        assertThat(readCompleted.incompleteReason()).isEmpty();
+        assertThat(readCompleted.toDetails()).isEqualTo(completed);
+        assertThat(readFailed.kind()).isEqualTo("error");
+        assertThat(readFailed.toDetails()).isEqualTo(failed);
     }
 
     @Test

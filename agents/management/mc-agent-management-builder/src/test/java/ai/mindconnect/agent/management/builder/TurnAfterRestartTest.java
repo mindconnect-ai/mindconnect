@@ -127,7 +127,7 @@ class TurnAfterRestartTest {
             Turn ended = resume(after, open, InterruptionAnswer.approve(open.id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(ended.outcome().text()).isEqualTo("Deployed.");
+            assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Deployed.");
             assertThat(deployed).hasValue(1);
             assertThat(after.sessionRuntime().turnService().openInterruptions(session)).isEmpty();
         }
@@ -144,7 +144,7 @@ class TurnAfterRestartTest {
             Turn ended = resume(after, open, InterruptionAnswer.reject(open.id(), "Not today"));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(ended.outcome().text()).isEqualTo("Not deployed.");
+            assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Not deployed.");
             assertThat(deployed).hasValue(0);
         }
     }

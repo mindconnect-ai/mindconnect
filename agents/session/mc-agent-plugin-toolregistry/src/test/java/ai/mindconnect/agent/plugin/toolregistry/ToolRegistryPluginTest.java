@@ -78,7 +78,7 @@ class ToolRegistryPluginTest {
         });
         registry.start();
         Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null, Map.of(), Instant.now());
-        Turn turn = new Turn(TurnId.of("t1"), null, session.id(), null, TurnStatus.COMPLETED, List.of(), null, null);
+        Turn turn = new Turn(TurnId.of("t1"), null, session.id(), null, TurnStatus.COMPLETED, List.of(), Optional.empty(), Optional.empty());
 
         registry.run(SessionHook.TURN_END, new AgentContext(session, null, turn.id()), context -> turn);
         registry.run(SessionHook.TURN_END, new AgentContext(session, null, TurnId.of("t2")), context -> turn);

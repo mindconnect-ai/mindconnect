@@ -11,10 +11,9 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.EventType;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
@@ -71,13 +70,13 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public Turn start(Session session, String message, TurnEventListener listener) {
+    public Turn start(Session session, String message, SessionEventListener listener) {
         return untilItStops(session.id(), listener, true,
                 () -> turnService().submit(TurnRequest.text(session.id(), message)));
     }
 
     @Override
-    public Turn resume(Turn turn, List<InterruptionAnswer> answers, TurnEventListener listener) {
+    public Turn resume(Turn turn, List<InterruptionAnswer> answers, SessionEventListener listener) {
         return untilItStops(turn.sessionId(), listener, !answers.isEmpty(), () -> {
             turnService().resume(turn.id(), answers);
             return turn.id();
@@ -85,14 +84,16 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public Turn attach(Turn turn, TurnEventListener listener) {
+    public Turn attach(Turn turn, SessionEventListener listener) {
         // Nothing is set going: a turn that already stands still is looked at once, any other waited for.
         return untilItStops(turn.sessionId(), listener, false, turn::id);
     }
 
     /**
      * Follows the session's stream while {@code starting} sets the turn going, and returns the
-     * turn once it stands still: over, or waiting for an answer. The turn service tells a stop only
+     * turn once it stands still: over, or waiting for an answer. The listener hears every event of
+     * the turn's session that is no sub-agent's, and of the sessions below the start and end of the
+     * sub-agents this turn calls. The turn service tells a stop only
      * after it has recorded it, so a stop on the stream is what wakes the wait, and the turn
      * asked then is the stopped one. The sessions below count only where a sub-agent asks, which
      * leaves this turn waiting too; that one ends is no stop of this turn, and asked late it may
@@ -100,15 +101,15 @@ public final class PluginSessionRuntime implements SessionRuntime {
      * has been handed on when the wait returns. A turn that nothing sets going — a resume with no
      * answer — may stand still already, and no stop will come: it is looked at once.
      */
-    private Turn untilItStops(SessionId sessionId, TurnEventListener listener, boolean setsGoing,
+    private Turn untilItStops(SessionId sessionId, SessionEventListener listener, boolean setsGoing,
                               Supplier<TurnId> starting) {
         CompletableFuture<Turn> stopped = new CompletableFuture<>();
         AtomicReference<TurnId> started = new AtomicReference<>();
         Object beingStarted = new Object();
         try (Subscription following = sessionService().subscribeIncludingChildSessions(sessionId, event -> {
-            boolean own = event.sessionId().equals(sessionId) && !event.ofSubAgent();
-            if (own && event.typed() instanceof TurnStreamEvent reported) {
-                listener.onEvent(reported);
+            if (event.sessionId().equals(sessionId) && !event.ofSubAgent()
+                    || calledByIt(event, started, beingStarted)) {
+                listener.onEvent(event);
             }
             boolean stops = event.is(EventType.DONE) || event.is(EventType.ERROR) || event.is(EventType.WAITING);
             if (stops) {
@@ -133,6 +134,19 @@ public final class PluginSessionRuntime implements SessionRuntime {
             throw new IllegalStateException("Interrupted while waiting for the turn", e);
         } catch (ExecutionException e) {
             throw new IllegalStateException("The wait for the turn failed", e.getCause());
+        }
+    }
+
+    /**
+     * Whether the event tells that a sub-agent this turn called began or is done. Waits while the
+     * turn is set going, as a stop does: the sub-agent's turn names its caller by the id not yet known.
+     */
+    private static boolean calledByIt(SessionEvent event, AtomicReference<TurnId> started, Object beingStarted) {
+        if (!event.is(EventType.SUB_AGENT_STARTED) && !event.is(EventType.SUB_AGENT_DONE)) {
+            return false;
+        }
+        synchronized (beingStarted) {
+            return event.parentTurnId().equals(started.get());
         }
     }
 

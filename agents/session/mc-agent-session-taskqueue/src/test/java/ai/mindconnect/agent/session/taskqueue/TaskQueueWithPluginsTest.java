@@ -198,9 +198,9 @@ class TaskQueueWithPluginsTest {
         Turn turn = awaitRest(turns.submit(TurnRequest.text(session.id(), "Hi")));
 
         assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turn.outcome().text()).isEqualTo("Hello.");
+        assertThat(turn.outcome().orElseThrow().text()).isEqualTo("Hello.");
         // read back from the finished task's state: the stored message, with its id
-        assertThat(turn.outcome().answer()).contains(turns.messages(turn.id()).getLast());
+        assertThat(turn.outcome().orElseThrow().answer()).contains(turns.messages(turn.id()).getLast());
         LlmPrompt asked = model.requests.get(0);
         assertThat(asked.instructions()).startsWith("You lead.").contains("citations: How to cite sources.");
         assertThat(asked.tool()).extracting(ToolDefinition::name).containsExactlyInAnyOrder(
@@ -374,7 +374,7 @@ class TaskQueueWithPluginsTest {
         // The end comes once and last, whatever of the turn the channel still keeps.
         assertThat(heard).filteredOn(event -> event.is(EventType.DONE)).singleElement()
                 .satisfies(event -> assertThat(event.as(EventType.DONE).orElseThrow())
-                        .isEqualTo(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Hello.", null)));
+                        .isEqualTo(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Hello.", java.util.Optional.empty())));
         assertThat(heard.get(heard.size() - 1).kind()).isEqualTo("done");
     }
 
@@ -523,7 +523,7 @@ class TaskQueueWithPluginsTest {
         assertThat(toolResults(ended.id()))
                 .containsExactly("## 1. researcher\n[sub-agent session researcher-1]\n\nParis.\n\n"
                         + "## 2. researcher\n[sub-agent session researcher-2]\n\nParis.");
-        assertThat(ended.outcome().text()).isEqualTo("Both say Paris.");
+        assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Both say Paris.");
     }
 
     @Test
@@ -548,7 +548,7 @@ class TaskQueueWithPluginsTest {
         Turn ended = awaitRest(turnId);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(ended.outcome().text()).isEqualTo("The operator ran it.");
+        assertThat(ended.outcome().orElseThrow().text()).isEqualTo("The operator ran it.");
     }
 
     @Test
@@ -620,7 +620,7 @@ class TaskQueueWithPluginsTest {
 
         Turn ended = awaitRest(turns.submit(TurnRequest.text(session.id(), "What now?")));
 
-        assertThat(ended.outcome().text()).isEqualTo("Buy. This is not investment advice.");
+        assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Buy. This is not investment advice.");
         assertThat(turns.messages(ended.id())).last().extracting(TurnMessage::text)
                 .isEqualTo("Buy. This is not investment advice.");
     }
@@ -645,7 +645,7 @@ class TaskQueueWithPluginsTest {
 
         Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
 
-        assertThat(ended.outcome().text()).isEqualTo("Buy. This is not investment advice.");
+        assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Buy. This is not investment advice.");
         assertThat(turns.messages(ended.id())).last().extracting(TurnMessage::text)
                 .isEqualTo("Buy. This is not investment advice.");
         // The reviewer reads the question and the draft in its instructions, and is asked without tools.
@@ -673,7 +673,7 @@ class TaskQueueWithPluginsTest {
 
         Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
 
-        assertThat(ended.outcome().text()).isEqualTo("I cannot advise on that.");
+        assertThat(ended.outcome().orElseThrow().text()).isEqualTo("I cannot advise on that.");
         assertThat(model.requests.stream().filter(request -> request.modelSettings().model().equals("small")))
                 .hasSize(1);
     }

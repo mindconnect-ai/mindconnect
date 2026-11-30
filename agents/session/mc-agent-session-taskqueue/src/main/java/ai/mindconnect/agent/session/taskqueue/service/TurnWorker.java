@@ -8,6 +8,8 @@ import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnFailedException;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
@@ -151,8 +153,14 @@ final class TurnWorker implements TaskWorker {
             } catch (RuntimeException notDiscarded) {
                 e.addSuppressed(notDiscarded);      // why the turn broke off matters more
             }
-            TurnStatus status = taskContext.cancelRequested() ? TurnStatus.CANCELLED : TurnStatus.FAILED;
-            ended(agentContext, turn, status, null, e.getMessage());
+            if (taskContext.cancelRequested()) {
+                ended(agentContext, turn, TurnStatus.CANCELLED, Optional.empty(), Optional.empty());
+                throw e;
+            }
+            // The queue records the message as the turn's error; the kind is kept beside it.
+            TurnFailure failure = new TurnFailure(TurnFailedException.failureOf(e).kind(), e.getMessage());
+            taskContext.updateState(TurnTaskMapper.failedState(taskContext.task().state(), failure.kind()));
+            ended(agentContext, turn, TurnStatus.FAILED, Optional.empty(), Optional.of(failure));
             throw e;
         }
 
@@ -168,14 +176,15 @@ final class TurnWorker implements TaskWorker {
         taskContext.updateState(TurnTaskMapper.finishedState(statusOf(outcome), outcome));
         // The turn's own done is told once the queue has completed the task (TurnStopReporter).
         sessionEvents.ended(outcome);
-        ended(agentContext, turn, statusOf(outcome), outcome, null);
+        ended(agentContext, turn, statusOf(outcome), Optional.of(outcome), Optional.empty());
         return TaskOutcome.done(outcome.text());
     }
 
     /** Lets the plugins know the turn is over. The turn has ended by then; nothing here can change that. */
-    private void ended(AgentContext context, Turn turn, TurnStatus status, TurnOutcome outcome, String error) {
+    private void ended(AgentContext context, Turn turn, TurnStatus status, Optional<TurnOutcome> outcome,
+                       Optional<TurnFailure> failure) {
         Turn ended = new Turn(turn.id(), turn.parent(), turn.sessionId(), turn.agent(), status,
-                List.of(), outcome, error);
+                List.of(), outcome, failure);
         hooks.run(SessionHook.TURN_END, context, asked -> ended);
     }
 

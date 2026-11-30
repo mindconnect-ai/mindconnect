@@ -6,6 +6,7 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.protocol.IncompleteReason;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.protocol.Response;
 import ai.mindconnect.agent.protocol.ResponseError;
 import ai.mindconnect.agent.protocol.ResponseStatus;
@@ -128,11 +129,11 @@ public final class ResponseAssembler {
                 addItem(ConversationItem.Message.user(steered.text()));
             }
             case SessionStreamEvent.Done done -> onEnded(done);
-            case SessionStreamEvent.Error error -> {
-                if (error.status() == TurnStatus.CANCELLED) {
+            case SessionStreamEvent.Failed failed -> {
+                if (failed.status() == TurnStatus.CANCELLED) {
                     cancelled();
                 } else {
-                    fail(error.message());
+                    fail(failed.message());
                 }
             }
             // Status only, or told another way: nothing of them is an item.
@@ -197,8 +198,8 @@ public final class ResponseAssembler {
     private void onEnded(SessionStreamEvent.Done done) {
         switch (done.status()) {
             case CANCELLED -> cancelled();
-            case INCOMPLETE -> incomplete("MAX_OUTPUT_TOKENS".equals(done.incompleteReason())
-                    ? IncompleteReason.MAX_OUTPUT_TOKENS : IncompleteReason.MAX_ROUNDS);
+            case INCOMPLETE -> incomplete(done.incompleteReason().filter(TurnOutcome.IncompleteReason.MAX_OUTPUT_TOKENS::equals)
+                    .map(reason -> IncompleteReason.MAX_OUTPUT_TOKENS).orElse(IncompleteReason.MAX_ROUNDS));
             default -> onDone();
         }
     }

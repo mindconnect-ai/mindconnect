@@ -1,12 +1,15 @@
 package ai.mindconnect.agent.session.api.domain;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 
 /**
@@ -75,10 +78,11 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     public static final EventType<SessionStreamEvent.Done> DONE = new EventType<>("done",
             details -> new SessionStreamEvent.Done(status(details), text(details, "text"),
-                    text(details, "incompleteReason")));
+                    incompleteReason(details)));
 
-    public static final EventType<SessionStreamEvent.Error> ERROR = new EventType<>("error",
-            details -> new SessionStreamEvent.Error(status(details), text(details, "message")));
+    /** The kind {@code error}: a turn that broke off, read as {@link SessionStreamEvent.Failed}. */
+    public static final EventType<SessionStreamEvent.Failed> ERROR = new EventType<>("error",
+            details -> new SessionStreamEvent.Failed(status(details), text(details, "message")));
 
     public static final EventType<SessionStreamEvent.Steered> STEERED = new EventType<>("steered",
             details -> new SessionStreamEvent.Steered(text(details, "messageId"), text(details, "text")));
@@ -121,6 +125,14 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
     @SuppressWarnings("unchecked")
     private static Map<String, Object> map(Map<String, Object> details, String key) {
         return details.get(key) instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
+    }
+
+    /** The reason as the loop names it; empty where none is kept, or one this version does not know. */
+    private static Optional<TurnOutcome.IncompleteReason> incompleteReason(Map<String, Object> details) {
+        String stored = text(details, "incompleteReason");
+        return Arrays.stream(TurnOutcome.IncompleteReason.values())
+                .filter(reason -> reason.name().equals(stored))
+                .findFirst();
     }
 
     private static TurnStatus status(Map<String, Object> details) {

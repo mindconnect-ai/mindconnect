@@ -323,7 +323,7 @@ class RepositorySessionManagementTest {
     private final Map<SessionId, List<Interruption>> open = new java.util.concurrent.ConcurrentHashMap<>();
     private final SessionLifecycle lifecycle = new SessionLifecycle(sessions,
             session -> Optional.ofNullable(running.get(session))
-                    .map(status -> new Turn(TurnId.of("t1"), null, session, HELPER, status, List.of(), null, null)),
+                    .map(status -> new Turn(TurnId.of("t1"), null, session, HELPER, status, List.of(), Optional.empty(), Optional.empty())),
             session -> open.getOrDefault(session, List.of()));
     private final SessionManagement watched = new RepositorySessionManagement(sessions, runtime, agents,
             SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
@@ -472,10 +472,10 @@ class RepositorySessionManagementTest {
         // The model being asked again says nothing new: the session is busy already.
         lifecycle.onEvent(SessionEvent.of(id, TurnId.of("t1"), null, new TurnStreamEvent.AskingLlm()));
         lifecycle.onEvent(SessionEvent.of(below, TurnId.of("t2"), TurnId.of("t1"),
-                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "", null)));
+                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "", Optional.empty())));
         running.remove(id);
         lifecycle.onEvent(SessionEvent.of(id, TurnId.of("t1"), null,
-                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Done.", null)));
+                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Done.", Optional.empty())));
         lifecycle.onEvent(new SessionEvent("session.title", id, null, null, Map.of("title", "Owls at night")));
         telling.delete(id);
 

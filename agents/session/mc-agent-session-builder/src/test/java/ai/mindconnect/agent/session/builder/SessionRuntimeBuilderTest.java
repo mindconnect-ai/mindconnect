@@ -86,7 +86,7 @@ class SessionRuntimeBuilderTest {
             }
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(turn.outcome().text()).isEqualTo("It is sunny.");
+            assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");
         }
     }
 
@@ -178,7 +178,7 @@ class SessionRuntimeBuilderTest {
             Turn turn = runtime.start(session, "Capital of France?", event -> { });
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(turn.outcome().text()).isEqualTo("It is Paris.");
+            assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is Paris.");
         }
     }
 
@@ -202,7 +202,7 @@ class SessionRuntimeBuilderTest {
                     List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())), event -> { });
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(turn.outcome().text()).isEqualTo("It is sunny.");
+            assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");
         }
     }
 
@@ -237,7 +237,7 @@ class SessionRuntimeBuilderTest {
 
             Turn waiting = runtime.start(session, "Weather?");
             Turn turn = runtime.resume(waiting, InterruptionAnswer.approve(waiting.interruptions().get(0).id()));
-            assertThat(turn.outcome().text()).isEqualTo("It is sunny.");
+            assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");
 
             Session other = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
             assertThatThrownBy(() -> runtime.ask(other, "Weather again?"))
@@ -272,10 +272,10 @@ class SessionRuntimeBuilderTest {
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), lead));
 
-            Turn turn = runtime.start(session, "Weather?", event -> said.add(event.toString()));
+            Turn turn = runtime.start(session, "Weather?", event -> said.add(event.typed().toString()));
 
             assertThat(said).anySatisfy(event -> assertThat(event).contains("ToolCallResult").contains("Sunny"));
-            assertThat(turn.outcome().text()).isEqualTo("It is sunny.");
+            assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");
         }
     }
 

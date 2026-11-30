@@ -39,8 +39,11 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
+import ai.mindconnect.agent.session.api.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.session.api.domain.InstallationSetting;
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.session.api.domain.SessionStatus;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
@@ -199,7 +202,7 @@ class SessionIdleTest {
         assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id()))).contains(turnId);
 
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
-        assertThat(turns().find(turnId).orElseThrow().outcome().text()).isEqualTo("Ran it.");
+        assertThat(turns().find(turnId).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Ran it.");
     }
 
     @ParameterizedTest(name = "{0}")
@@ -229,6 +232,53 @@ class SessionIdleTest {
         assertThat(runtime.messages(session)).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
         // Answered once: a second answer finds nothing waiting.
         assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id()))).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("queues")
+    void the_listener_of_start_hears_the_sub_agents_its_turn_calls_and_its_end_but_not_what_they_say(
+            String queue, Function<Path, List<Plugin>> stores) {
+        Session session = open(stores);
+        model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
+        model.add(OPERATES, TurnMessage.assistant("Ran it."));
+        model.add(LEADS, TurnMessage.assistant("The operator ran it."));
+        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
+
+        Turn ended = runtime.start(session, "Have it run.", heard::add);
+
+        assertThat(heard).extracting(SessionEvent::kind)
+                .contains("sub_agent_started", "sub_agent_done", "tool_call_result")
+                .last().isEqualTo("done");
+        assertThat(heard).last().satisfies(done -> assertThat(done.as(EventType.DONE)).hasValueSatisfying(end ->
+                assertThat(end.text()).isEqualTo("The operator ran it.")));
+        assertThat(heard).filteredOn(event -> !event.sessionId().equals(session.id()))
+                .extracting(SessionEvent::kind).containsExactly("sub_agent_started", "sub_agent_done");
+        assertThat(ended.outcome().orElseThrow().text()).isEqualTo("The operator ran it.");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("queues")
+    void several_answers_to_one_turn_all_reach_it_and_what_waits_for_none_is_given_back(
+            String queue, Function<Path, List<Plugin>> stores) throws Exception {
+        Session session = open(stores);
+        model.add(LEADS, TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()),
+                new ToolCall("c2", "bash", Map.of()))));
+        model.add(LEADS, TurnMessage.assistant("Ran both."));
+        TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run them."));
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turns().openInterruptions(session.id())).extracting(Interruption::id).containsExactlyInAnyOrder("c1", "c2");
+
+        InterruptionAnswer unknown = InterruptionAnswer.approve("nothing-waits-under-this-id");
+        InterruptionAnswer again = InterruptionAnswer.reject("c1", "twice");
+        AnswerDelivery delivery = turns().answer(session.id(), List.of(InterruptionAnswer.approve("c1"), unknown,
+                InterruptionAnswer.approve("c2"), again));
+
+        assertThat(delivery.turns()).containsExactly(turnId);
+        assertThat(delivery.notDelivered()).containsExactly(unknown, again);
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+        assertThat(turns().find(turnId).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Ran both.");
+        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve("c2"))))
+                .isEqualTo(new AnswerDelivery(List.of(), List.of(InterruptionAnswer.approve("c2"))));
     }
 
     private TurnService turns() {

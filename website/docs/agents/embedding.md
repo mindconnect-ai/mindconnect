@@ -37,14 +37,45 @@ the answer. A turn that ends without one — it stops to ask, reaches the round
 cap or is cancelled — is thrown as a `TurnNotCompletedException` rather than
 returned as an empty answer, the same exception the loop's `ask` throws; its
 outcome says which and lists what the turn asks. A turn that failed is thrown
-as an `IllegalStateException` with its error. A program whose turns may ask takes
+as a `TurnFailedException`, whose `failure()` is a `TurnFailure` with a `kind` a
+program can act on — `RATE_LIMITED` (try later), `MODEL_UNAVAILABLE` (the provider
+is overloaded or down, after the config's retries and fallbacks),
+`MODEL_NOT_CONFIGURED`, or `OTHER` for anything the runtime does not tell apart —
+and the `message` the turn keeps as its error. A program whose turns may ask takes
 `runtime.start(session, message)` and `runtime.resume(turn, answers…)`, which
-return the `Turn`; both take a `TurnEventListener` as well, for a program that
-shows the answer as it is written. `model(LlmConfig...)` is the model of a program
+return the `Turn`; both take a `SessionEventListener` as well, for a program that
+shows the turn as it goes. `Turn.outcome()` and `Turn.failure()` are `Optional`s:
+the outcome is there once the turn came to one, the failure only for a turn that
+failed. `model(LlmConfig...)` is the model of a program
 that states its configs in code, any provider's, through our models: an agent runs on
 the config its model settings name, one that names none on the first; it needs
 `mc-llm-builder` and `mc-llm-model-standard`, optional in the builder, and closing the
 runtime ends the model's HTTP client.
+
+The listener hears the turn's events on its session's stream, in order, and all
+of them before `start` returns: what the loop reports (text as it is written,
+tool calls, messages, the approvals and questions the turn asks), what the
+runtime adds (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, the start and
+end of the sub-agents it calls, its own `Done` or `Failed`) and what plugins tell
+in the session. `event.typed()` gives the typed form, `event.as(type)` one kind:
+
+```java
+Turn turn = runtime.start(session, "Weather in Paris?", event -> {
+    switch (event.typed()) {
+        case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
+        case SessionStreamEvent.SubAgentStarted called -> System.out.println("[" + called.agentName() + "]");
+        case SessionStreamEvent.Done done -> System.out.println();
+        default -> { }
+    }
+});
+event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> …);   // a plugin's event, by the plugin's EventType
+```
+
+`TurnStreamEvent` (with `TurnInterruptionEvent`) and `SessionStreamEvent` are each
+sealed, so a `switch` over one needs no `default`; they live in two modules and
+share no sealed root, so a `switch` over `event.typed()` has a `TurnStreamEvent`
+case, a `SessionStreamEvent` case and a `default`. A plugin's event comes out of
+`typed()` as `SessionStreamEvent.Other` and is read with `as`.
 
 The long way, for a program that keeps several models, follows each turn
 itself or submits turns in the background:
@@ -446,19 +477,23 @@ rule — does not end the turn. The turn waits, nothing holds a thread, and
 `runtime.turnService().find(turn)` shows what it waits for:
 
 ```java
+List<InterruptionAnswer> answers = new ArrayList<>();
 for (Interruption open : runtime.turnService().openInterruptions(session.id())) {
     ToolCall call = open.toolApproval().orElseThrow();      // open.question() for what an agent asks the user
-    runtime.turnService().answer(session.id(), askUser(call)
+    answers.add(askUser(call)
             ? InterruptionAnswer.approve(open.id())          // approveAlways: for the rest of the session
             : InterruptionAnswer.reject(open.id(), "not now"));
 }
+AnswerDelivery delivery = runtime.turnService().answer(session.id(), answers);
 ```
 
-`answer(sessionId, answer)` finds the turn that waits for it anywhere in the session tree — the
-session's own, which hands a sub-agent's question down, or a sub-agent's in the background — and
-pushes it on. It returns the turn to follow; empty when nothing waits under that id any more
-(someone answered first, the time limit rejected it, or it was never asked), and then nothing is
-delivered. An answer is made with `approve`, `approveAlways`, `reject` and `text` and read with
+`answer(sessionId, answers)` takes a list: it finds the turn that waits for each answer anywhere in
+the session tree — the session's own, which hands a sub-agent's question down, or a sub-agent's in
+the background — and pushes each turn on once, with all of its answers, so several answers to one
+turn all reach it. It returns an `AnswerDelivery`: `turns()` to follow, and `notDelivered()`, the
+answers nothing waited for any more (someone answered first, the time limit rejected it, it was never
+asked, or it answered the same question twice in the list). `answer(sessionId, answer)` is the same
+for one answer and returns the turn to follow, empty when nothing was delivered. An answer is made with `approve`, `approveAlways`, `reject` and `text` and read with
 `approved()`, `remember()` and `text()`; an interruption reads with `toolApproval()` (the call)
 and `question()` (what the agent asks the user). `resume(turnId, answers)` remains for a caller that
 holds the turn.
@@ -504,9 +539,8 @@ Turn stopped = runtime.turnService().whenStopped(turnId).join();   // ended, or 
 
 SessionStatus status;
 while ((status = runtime.awaitIdle(session.id(), Duration.ofMinutes(5))) == SessionStatus.NEEDS_ANSWER) {
-    for (Interruption open : runtime.turnService().openInterruptions(session.id())) {
-        runtime.turnService().answer(session.id(), InterruptionAnswer.approve(open.id()));
-    }
+    runtime.turnService().answer(session.id(), runtime.turnService().openInterruptions(session.id()).stream()
+            .map(open -> InterruptionAnswer.approve(open.id())).toList());
 }
 // IDLE: everything is done — BUSY: the time limit passed first
 ```
@@ -517,6 +551,12 @@ it: it returns `IDLE` once no turn runs or stands in line, no message waits, and
 background still works or has its answer on the way to the session; `NEEDS_ANSWER` once the rest
 waits for an answer; `BUSY` when the time limit passed first. `turnService().sessionStatus(sessionId)`
 says the same without waiting, `turnService().whenIdle(sessionId)` is the future `awaitIdle` waits on.
+Whether a single turn stands still until someone answers is `turn.waitsForAnswer()` (the loop's
+`TurnOutcome.waitsForAnswer()` on its level): the loop says `WAITING` both for a turn that waits for
+its tools and for one that waits for an answer, the session's `TurnStatus` names them `WAITING` and
+`INTERRUPTED`, `SessionStatus` sums a session tree up as `BUSY` or `NEEDS_ANSWER`, and management's
+`ManagedSession.Status` tells a person `NEEDS_APPROVAL` or `NEEDS_INPUT` by the kind of question,
+even while something else in the tree is still busy.
 The waits are woken by the task queue's transitions in this process; where several processes share a
 queue (Postgres), a wait also looks again every two seconds for work that ended elsewhere.
 

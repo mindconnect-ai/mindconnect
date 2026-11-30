@@ -1,13 +1,16 @@
 package ai.mindconnect.agent.session.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -15,6 +18,8 @@ import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnFailedException;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -25,6 +30,7 @@ import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -35,7 +41,7 @@ class PluginSessionRuntimeTest {
 
     private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
             ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
-    private static final TurnEventListener NOBODY = event -> { };
+    private static final SessionEventListener NOBODY = event -> { };
 
     /** The model's next steps: an answer, or a failure to throw; each after a pause, so the wait begins first. */
     private final Deque<Object> script = new ArrayDeque<>();
@@ -78,7 +84,7 @@ class PluginSessionRuntimeTest {
             Turn turn = runtime.start(session, "Hi", NOBODY);
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(turn.outcome().text()).isEqualTo("Hello.");
+            assertThat(turn.outcome().orElseThrow().text()).isEqualTo("Hello.");
         }
     }
 
@@ -109,6 +115,37 @@ class PluginSessionRuntimeTest {
 
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(turn.interruptions()).hasSize(1);
+        }
+    }
+
+    @Test
+    void the_listener_of_start_and_resume_hears_what_the_runtime_tells_of_the_turn_up_to_its_end() {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.assistant("Ran it."));
+        List<String> started = new CopyOnWriteArrayList<>();
+        List<String> resumed = new CopyOnWriteArrayList<>();
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Turn waiting = runtime.start(session, "Run it", event -> started.add(event.kind()));
+            runtime.resume(waiting, List.of(InterruptionAnswer.approve("c1")), event -> resumed.add(event.kind()));
+        }
+
+        assertThat(started).contains("asking_llm", "approval_requested").last().isEqualTo("waiting");
+        assertThat(resumed).contains("approval_resolved", "resumed", "tool_call_result").last().isEqualTo("done");
+    }
+
+    @Test
+    void ask_throws_a_failed_turn_with_what_went_wrong() {
+        script.add(new TurnFailedException(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "rate limit (HTTP 429)"),
+                null));
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+
+            assertThatThrownBy(() -> runtime.ask(session, "Hi"))
+                    .isInstanceOfSatisfying(TurnFailedException.class, failed -> assertThat(failed.failure())
+                            .isEqualTo(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "rate limit (HTTP 429)")));
         }
     }
 

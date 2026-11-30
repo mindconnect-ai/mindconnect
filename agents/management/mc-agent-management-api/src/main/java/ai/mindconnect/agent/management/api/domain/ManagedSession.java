@@ -106,7 +106,14 @@ public record ManagedSession(
     /**
      * What goes on in a session and the sessions beneath it right now: whether anything in its
      * tree waits for an answer, else whether a turn of it runs. A list of sessions shows the
-     * status last found and kept under {@link #STATUS}; reading one session finds it anew.
+     * status last found and kept under {@link #STATUS}; reading one session finds it anew. The
+     * names are kept, so they stay as they are.
+     *
+     * <p>Not the session API's {@code SessionStatus}, on purpose: that one tells a program whether
+     * it can stop waiting, so work that goes on outweighs a question; this one tells a person who
+     * the session waits for, so a question outweighs work that goes on elsewhere in the tree, and it
+     * says which kind of question. How the loop's outcome, the turn status and both session statuses
+     * map onto each other is told on the loop's {@code TurnOutcome.Status}.
      */
     public enum Status {
         /** No turn runs, nothing waits for an answer. */

@@ -14,12 +14,13 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.domain.SessionStatus;
 import ai.mindconnect.agent.session.api.domain.Turn;
@@ -104,7 +105,7 @@ public interface SessionRuntime extends AutoCloseable {
      * events go to {@code listener}, and it returns when the turn has ended or waits for an
      * answer — at once for a turn that already stands still.
      */
-    Turn attach(Turn turn, TurnEventListener listener);
+    Turn attach(Turn turn, SessionEventListener listener);
 
     /**
      * The messages stored in the session, oldest first: what every turn of it wrote — the user's
@@ -141,16 +142,28 @@ public interface SessionRuntime extends AutoCloseable {
 
     /**
      * Says {@code message} in the session and waits until the turn has ended or stopped to ask —
-     * the session's counterpart of a loop's {@code start}. What the turn reports on the way goes to
-     * {@code events}; a turn that {@linkplain Turn#waitsForAnswer() waits for an answer} lists what
-     * it asks in its interruptions, for {@link #resume}.
+     * the session's counterpart of a loop's {@code start}. A turn that
+     * {@linkplain Turn#waitsForAnswer() waits for an answer} lists what it asks in its
+     * interruptions, for {@link #resume}.
+     *
+     * <p>{@code listener} hears what happens to the turn, on the session's stream, in the order it
+     * happened: what the loop reports ({@code TurnStreamEvent}: text, tool calls, messages, the
+     * approvals and questions it asks), what the runtime adds of it ({@code SessionStreamEvent}:
+     * {@code Steered}, {@code ApprovalResolved}, {@code Waiting}, {@code Resumed}, the start and end of
+     * the sub-agents it calls, and its own {@code Done} or {@code Failed}) and the events plugins
+     * tell in its session. What the sub-agents say in their own sessions it does not hear. Every
+     * event it hears has been handed to it before this method returns. {@link SessionEvent#typed()}
+     * gives an event's typed form, {@link SessionEvent#as} a plugin's.
      *
      * @throws TurnRefusedException if a guard refuses the message; no turn exists then
      */
-    Turn start(Session session, String message, TurnEventListener listener);
+    Turn start(Session session, String message, SessionEventListener listener);
 
-    /** Answers what the turn asked and waits again until it has ended or stops to ask once more. */
-    Turn resume(Turn turn, List<InterruptionAnswer> answers, TurnEventListener listener);
+    /**
+     * Answers what the turn asked and waits again until it has ended or stops to ask once more;
+     * {@code listener} hears what {@link #start} would.
+     */
+    Turn resume(Turn turn, List<InterruptionAnswer> answers, SessionEventListener listener);
 
     /**
      * Tells the turn to stop, without waiting; it ends cancelled at the next point it can — what a
@@ -169,12 +182,12 @@ public interface SessionRuntime extends AutoCloseable {
      */
     Subscription subscribe(UserId user, SessionEventListener listener);
 
-    /** As {@link #start(Session, String, TurnEventListener)}, for a program that reads the answer when the turn is over. */
+    /** As {@link #start(Session, String, SessionEventListener)}, for a program that reads the answer when the turn is over. */
     default Turn start(Session session, String message) {
         return start(session, message, event -> { });
     }
 
-    /** As {@link #resume(Turn, List, TurnEventListener)}, nobody watching. */
+    /** As {@link #resume(Turn, List, SessionEventListener)}, nobody watching. */
     default Turn resume(Turn turn, InterruptionAnswer... answers) {
         return resume(turn, List.of(answers), event -> { });
     }
@@ -184,37 +197,40 @@ public interface SessionRuntime extends AutoCloseable {
      * session continues the conversation. A turn that ends without an answer — it stops to ask,
      * reaches the round cap or is cancelled — is not passed off as an empty answer: it is thrown
      * as the {@link TurnNotCompletedException} the loop's own {@code ask} throws, whose outcome
-     * says which and lists what the turn asks; a turn that failed is thrown as an
-     * {@link IllegalStateException} with its error. A program whose turns may ask uses
+     * says which and lists what the turn asks; a turn that failed is thrown as a
+     * {@link TurnFailedException}, whose failure says what went wrong in a form the caller can act
+     * on — a rate limit to wait out, a model that is not configured. A program whose turns may ask uses
      * {@link #start(Session, String)} and {@link #resume(Turn, InterruptionAnswer...)}.
      *
      * @throws TurnRefusedException if a guard refuses the message
      */
     default String ask(Session session, String message) {
         Turn turn = start(session, message);
-        if (turn.status() == TurnStatus.FAILED) {
-            throw new IllegalStateException("The turn failed: " + turn.error());
+        if (turn.failure().isPresent()) {
+            throw new TurnFailedException(turn.failure().get(), null);
         }
         if (turn.status() != TurnStatus.COMPLETED) {
             throw new TurnNotCompletedException(outcomeOf(turn));
         }
-        return turn.outcome().text();
+        return turn.outcome().orElseThrow().text();
     }
 
     /** Stops what runs the turns and lets go of what the runtime holds; turns that are running are not waited for. */
     @Override
     void close();
 
-    /** A waiting turn's outcome names what it asks, also where the runtime has recorded none yet. */
+    /**
+     * A waiting turn's outcome names what it asks, also where the runtime has recorded none yet; a
+     * turn cancelled while its model was asked has recorded none either.
+     */
     private static TurnOutcome outcomeOf(Turn turn) {
         if (!turn.waitsForAnswer()) {
-            return turn.outcome();
+            return turn.outcome().orElseGet(() -> TurnOutcome.cancelled(Usage.ZERO, 0));
         }
-        TurnOutcome recorded = turn.outcome();
         return TurnOutcome.waiting(
                 turn.interruptions().stream().map(Interruption::id).collect(Collectors.toUnmodifiableSet()),
                 turn.interruptions(),
-                recorded == null ? Usage.ZERO : recorded.usage(),
-                recorded == null ? 0 : recorded.rounds());
+                turn.outcome().map(TurnOutcome::usage).orElse(Usage.ZERO),
+                turn.outcome().map(TurnOutcome::rounds).orElse(0));
     }
 }

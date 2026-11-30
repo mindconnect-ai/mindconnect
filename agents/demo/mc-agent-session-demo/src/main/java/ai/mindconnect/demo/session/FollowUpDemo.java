@@ -1,8 +1,8 @@
 package ai.mindconnect.demo.session;
 
+import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.WaitingMessage;
@@ -48,9 +48,8 @@ public final class FollowUpDemo {
             System.out.println("queued while the first turn runs: " + runtime.turnService().waitingMessages(session.id())
                     .stream().map(WaitingMessage::text).toList());
 
-            TurnEventListener printed = event -> {
-                if (event instanceof TurnStreamEvent.TextDelta delta) System.out.print(delta.text());
-            };
+            SessionEventListener printed = event ->
+                    event.as(EventType.TEXT_DELTA).ifPresent(delta -> System.out.print(delta.text()));
             System.out.println("> " + compare);
             runtime.attach(comparison, printed);
             System.out.println("\n> " + cheapest);

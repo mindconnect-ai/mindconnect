@@ -7,7 +7,9 @@ package ai.mindconnect.agent.session.api.domain;
  * show the user the {@link #reason()}.
  *
  * <p>An {@link IllegalArgumentException}, as every other input refused at once is: whoever answers
- * those with a bad request goes on doing so.
+ * those with a bad request goes on doing so. One of a family with the loop's
+ * {@link ai.mindconnect.agent.loop.domain.TurnNotCompletedException}, a turn that ended without an
+ * answer, and {@link ai.mindconnect.agent.loop.domain.TurnFailedException}, a turn that broke off.
  */
 public final class TurnRefusedException extends IllegalArgumentException {
 

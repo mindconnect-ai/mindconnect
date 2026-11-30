@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.loop.adapter.llm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -10,12 +12,16 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.TurnFailedException;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
 import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.api.domain.LlmTransientException;
+import ai.mindconnect.llm.gateway.api.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 
 class LlmChatGatewayModelGatewayTest {
@@ -39,5 +45,40 @@ class LlmChatGatewayModelGatewayTest {
 
         assertThat(answer.message()).extracting(TurnMessage::text).containsExactly("Hello.");
         assertThat(heard).containsExactly("t1 {\"input\":\"Hi\"}");
+    }
+
+    @Test
+    void a_failure_the_gateway_can_tell_is_thrown_with_its_kind_and_the_message_it_always_had() {
+        assertThat(failureOf(new LlmTransientException(429, 0, "OpenAI rate limit (HTTP 429)")))
+                .isEqualTo(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"));
+        assertThat(failureOf(new LlmTransientException(529, 0, "Anthropic overloaded (HTTP 529)")))
+                .isEqualTo(new TurnFailure(TurnFailure.Kind.MODEL_UNAVAILABLE, "Anthropic overloaded (HTTP 529)"));
+        assertThat(failureOf(new UnknownLlmConfigException("gpt-9")))
+                .isEqualTo(new TurnFailure(TurnFailure.Kind.MODEL_NOT_CONFIGURED, "LlmConfig not found: gpt-9"));
+    }
+
+    @Test
+    void any_other_failure_is_thrown_as_it_was() {
+        RuntimeException thrown = new RuntimeException("OpenAI stream error: 401");
+        LlmChatModelGateway gateway = LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
+            throw thrown;
+        }, null);
+
+        assertThatThrownBy(() -> ask(gateway)).isSameAs(thrown);
+    }
+
+    private static TurnFailure failureOf(RuntimeException thrown) {
+        LlmChatModelGateway gateway = LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
+            throw thrown;
+        }, null);
+        TurnFailedException failed = catchThrowableOfType(TurnFailedException.class, () -> ask(gateway));
+        assertThat(failed.getCause()).isSameAs(thrown);
+        assertThat(failed.getMessage()).isEqualTo(thrown.getMessage());
+        return failed.failure();
+    }
+
+    private static LlmAnswer ask(LlmChatModelGateway gateway) {
+        return gateway.ask("t1", "s1", new LlmPrompt(ModelSettings.ofModel("model"),
+                "You help.", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
     }
 }

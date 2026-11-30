@@ -149,7 +149,7 @@ class SessionStatusTest {
         turns.resume(TurnId.of(open.turnId()), List.of(InterruptionAnswer.approve(open.id())));
         await(() -> turns.find(turn).orElseThrow().status().isFinal());
         await(() -> listed() == ManagedSession.Status.IDLE);
-        assertThat(turns.find(turn).orElseThrow().outcome().text()).isEqualTo("Deployed.");
+        assertThat(turns.find(turn).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Deployed.");
     }
 
     @Test

@@ -1,8 +1,10 @@
 package ai.mindconnect.agent.session.api.domain;
 
 import java.util.Map;
+import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
 
 /**
  * What the runtime tells of a turn as a whole — what the loop that runs it
@@ -12,9 +14,12 @@ import ai.mindconnect.agent.loop.domain.StreamEvent;
  * client of a session draws; the names are those a client of the REST API
  * reads.
  *
- * <p>A kind the runtime does not know — a plugin's — is an {@link Other}.
+ * <p>A closed family, so a {@code switch} over it needs no {@code default}. A
+ * kind the runtime does not know — a plugin's — is an {@link Other}, read in
+ * its typed form with {@link SessionEvent#as} and the plugin's
+ * {@link EventType}.
  */
-public interface SessionStreamEvent extends StreamEvent {
+public sealed interface SessionStreamEvent extends StreamEvent {
 
     /**
      * The turn has asked everything it has to ask and stands still: told
@@ -82,22 +87,26 @@ public interface SessionStreamEvent extends StreamEvent {
      * The turn came to its end.
      *
      * @param text             the answer; empty for a turn that ended without one
-     * @param incompleteReason why a turn that ended {@link TurnStatus#INCOMPLETE} did, as the loop
-     *                         names it ({@code MAX_ROUNDS}, {@code MAX_OUTPUT_TOKENS}); {@code null} otherwise
+     * @param incompleteReason why a turn that ended {@link TurnStatus#INCOMPLETE} did; empty otherwise.
+     *                         Sent and kept under {@code incompleteReason} as the enum's name, absent when empty
      */
-    record Done(TurnStatus status, String text, String incompleteReason) implements SessionStreamEvent {
+    record Done(TurnStatus status, String text, Optional<IncompleteReason> incompleteReason)
+            implements SessionStreamEvent {
         @Override public String kind() {
             return "done";
         }
 
         @Override public Map<String, Object> toDetails() {
             return StreamEvent.detailsOf("status", status.name(), "text", text,
-                    "incompleteReason", incompleteReason);
+                    "incompleteReason", incompleteReason.map(Enum::name).orElse(null));
         }
     }
 
-    /** The turn broke off: it failed, or was cancelled before it could end itself. */
-    record Error(TurnStatus status, String message) implements SessionStreamEvent {
+    /**
+     * The turn broke off: it failed ({@link TurnStatus#FAILED}), or was cancelled before it could end
+     * itself ({@link TurnStatus#CANCELLED}). Its kind on a stream is {@code error}.
+     */
+    record Failed(TurnStatus status, String message) implements SessionStreamEvent {
         @Override public String kind() {
             return "error";
         }

@@ -5,6 +5,10 @@ package ai.mindconnect.agent.session.api.domain;
  * also one whose turn runs in the background — for a program that waits until the work it set
  * going is over. A session that waits for an answer is not working, and not done either: nothing
  * more happens in it until somebody answers.
+ *
+ * <p>Derived from the {@link TurnStatus} of the turns in the tree, and the ground of management's
+ * session status, which tells {@link #NEEDS_ANSWER} apart by the kind of question; the whole
+ * mapping is told on {@code TurnOutcome.Status}.
  */
 public enum SessionStatus {
 

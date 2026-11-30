@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -124,7 +125,7 @@ public final class ProjectDirectoryDemo {
                         + "test and propose a commit message.";
                 System.out.println("> " + task);
                 Turn turn = runtime.start(session, task);
-                System.out.printf("%n%s%n[%s]%n", turn.outcome().text(), turn.status());
+                System.out.printf("%n%s%n[%s]%n", turn.outcome().map(TurnOutcome::text).orElse(""), turn.status());
             }
         }
     }

@@ -327,7 +327,7 @@ class AgentLoopTest {
         TurnOutcome outcome = f.loop(2).resume(f.turn());
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.INCOMPLETE);
-        assertThat(outcome.incompleteReason()).isEqualTo(TurnOutcome.IncompleteReason.MAX_ROUNDS);
+        assertThat(outcome.incompleteReason()).contains(TurnOutcome.IncompleteReason.MAX_ROUNDS);
         assertThat(outcome.rounds()).isEqualTo(3);
         assertThat(f.executor.executed).containsExactly("c1", "c2");
         assertThat(f.log.last().type()).isEqualTo(TurnMessage.Type.TOOL_RESULT);
@@ -426,7 +426,7 @@ class AgentLoopTest {
         TurnOutcome outcome = f.start();
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.INCOMPLETE);
-        assertThat(outcome.incompleteReason()).isEqualTo(TurnOutcome.IncompleteReason.MAX_OUTPUT_TOKENS);
+        assertThat(outcome.incompleteReason()).contains(TurnOutcome.IncompleteReason.MAX_OUTPUT_TOKENS);
     }
 
     // ── the answer ──────────────────────────────────────────────────────────

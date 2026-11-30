@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.Locale;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnProgress;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
@@ -31,7 +33,7 @@ record TurnSummary(String turnId, String status, String text, Usage usage, Strin
 
     /** @param messages what the turn has written into its session */
     static TurnSummary of(Turn turn, List<TurnMessage> messages) {
-        String text = turn.outcome() == null || turn.outcome().text().isEmpty() ? null : turn.outcome().text();
+        String text = turn.outcome().map(TurnOutcome::text).filter(answer -> !answer.isEmpty()).orElse(null);
         return new TurnSummary(turn.id().value(), status(turn), text, TurnProgress.of(messages).usage(), error(turn));
     }
 
@@ -55,9 +57,10 @@ record TurnSummary(String turnId, String status, String text, Usage usage, Strin
 
     private static String error(Turn turn) {
         if (turn.status() == TurnStatus.INCOMPLETE) {
-            return "The turn ended without an answer: " + turn.outcome().incompleteReason();
+            return "The turn ended without an answer: "
+                    + turn.outcome().flatMap(TurnOutcome::incompleteReason).map(Enum::name).orElse(null);
         }
-        return turn.error();
+        return turn.failure().map(TurnFailure::message).orElse(null);
     }
 
     private static String name(Enum<?> status) {

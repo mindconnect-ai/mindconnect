@@ -16,8 +16,18 @@ import java.util.Map;
  *
  * <p>How a turn left is what the loop returns, not an event: a caller that
  * keeps turns knows more about their end than the loop does.
+ *
+ * <p>A closed family, so a {@code switch} over it needs no {@code default}:
+ * the records here and the two {@link TurnInterruptionEvent}s. What the
+ * session runtime adds is its own closed family in the session API, and a
+ * plugin's event is a {@link StreamEvent} of its own — see
+ * {@code SessionEvent#typed()} for the cases a switch over a session's
+ * stream needs.
  */
-public interface TurnStreamEvent extends StreamEvent {
+public sealed interface TurnStreamEvent extends StreamEvent
+        permits TurnStreamEvent.AskingLlm, TurnStreamEvent.TextDelta, TurnStreamEvent.Thinking,
+                TurnStreamEvent.ToolCallStarted, TurnStreamEvent.ToolCallResult, TurnStreamEvent.ToolCallFailed,
+                TurnStreamEvent.MessageWritten, TurnStreamEvent.TurnUsage, TurnInterruptionEvent {
 
     /** The model is asked: told just before every call of the model, and for no other reason. */
     record AskingLlm() implements TurnStreamEvent {

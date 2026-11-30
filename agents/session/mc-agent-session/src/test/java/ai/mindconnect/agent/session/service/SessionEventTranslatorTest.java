@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -44,7 +45,7 @@ class SessionEventTranslatorTest {
     private SessionStreamEvent started(AgentDefinition agent) {
         told.clear();
         Turn turn = new Turn(TurnId.of("t2"), TurnId.of("t1"), CHILD.id(), agent, TurnStatus.RUNNING,
-                List.of(), null, null);
+                List.of(), Optional.empty(), Optional.empty());
         new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id(), turn.parent())).began();
         return (SessionStreamEvent) told.get(0).typed();
     }
@@ -63,7 +64,7 @@ class SessionEventTranslatorTest {
     @Test
     void what_a_turn_asks_is_told_under_the_id_of_the_call_that_waits() {
         store.create(CHILD);
-        Turn turn = new Turn(TurnId.of("t2"), null, CHILD.id(), null, TurnStatus.INTERRUPTED, List.of(), null, null);
+        Turn turn = new Turn(TurnId.of("t2"), null, CHILD.id(), null, TurnStatus.INTERRUPTED, List.of(), Optional.empty(), Optional.empty());
         SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id()));
 
         translator.interrupted(List.of(
