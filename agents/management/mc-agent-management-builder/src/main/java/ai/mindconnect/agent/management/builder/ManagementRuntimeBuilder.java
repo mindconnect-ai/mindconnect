@@ -7,12 +7,15 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.api.domain.InstallationSetting;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 
 /**
@@ -36,6 +39,11 @@ import ai.mindconnect.plugin.Setting;
  *
  * <p>One runtime serves many namespaces: {@link ManagementRuntime#runIn} says which one a call works
  * in; a call outside it works in the namespace {@code local}.
+ *
+ * <p>Beside the sessions every installation keeps the traces of its model calls, each session's todo
+ * list and each user's memory, shows attached files and long tool results to the model, and migrates
+ * its data to the version of the library the first time a namespace is used after the build
+ * ({@code migrations.enabled} turns that off).
  *
  * <p>The files around a session — instruction files, skills, settings, a project's and the user's agents — are read only
  * where a method below switches them on: a server does not read the directories its users work in
@@ -129,6 +137,19 @@ public final class ManagementRuntimeBuilder {
         return this;
     }
 
+    /**
+     * A server's directories: each user has a home below the data directory ({@code users.home} names
+     * another), sessions work within it ({@code tools.working-dir-root}, {@code working-dirs.choice}),
+     * and the instruction files, the skill files and a project's agents are read, at the places the
+     * methods above name or else the settings {@code agent.instructions.user-dir} and
+     * {@code agent.skills.user-dir}. The tools are then the registry's alone: the built-in tools are
+     * not offered beside them.
+     */
+    public ManagementRuntimeBuilder userHomes() {
+        part.userHomes = true;
+        return this;
+    }
+
     /** As {@link SessionRuntimeBuilder#agent}: an agent the sessions' agents find by name, beside the stored ones. */
     public ManagementRuntimeBuilder agent(AgentDefinition agent) {
         sessions.agent(agent);
@@ -157,6 +178,52 @@ public final class ManagementRuntimeBuilder {
     /** As {@link SessionRuntimeBuilder#plugin}; installed after the installation's own. */
     public ManagementRuntimeBuilder plugin(Plugin plugin) {
         part.plugins.add(plugin);
+        return this;
+    }
+
+    /**
+     * Where the installation keeps its data in place of the files under the data directory: plugins
+     * that provide the stores of sessions, agents, skills, tool settings, traces, todo lists, user
+     * memories and the migration log — and of the users and the namespaces, which are otherwise kept
+     * on files beside them. Installed where the file stores would be. None: everything in memory.
+     */
+    public ManagementRuntimeBuilder stores(Plugin... store) {
+        part.stores = List.of(store);
+        return this;
+    }
+
+    /**
+     * Leaves one of the installation's own plugins out — the users on files, say — for a program
+     * that installs that part itself, with {@link #plugin}, where its order says.
+     */
+    public ManagementRuntimeBuilder without(Class<? extends Plugin> plugin) {
+        part.left.add(plugin);
+        return this;
+    }
+
+    /**
+     * The registry the installation is installed in, for a host that asks it for more than the
+     * management API. Whatever the host installed into it before comes before the installation's
+     * plugins. The runtime starts it and closes it with itself.
+     */
+    public ManagementRuntimeBuilder registry(PluginRegistry registry) {
+        part.registry = registry;
+        return this;
+    }
+
+    /**
+     * Where a call works, in place of the calling thread's scope with the namespace {@code local} where
+     * none is bound: a strict {@code ThreadBoundScopeSupplier} that refuses an unbound thread, or a
+     * scope fixed to one namespace. The build runs in the namespace of the setting {@code namespace}.
+     */
+    public ManagementRuntimeBuilder scope(ScopeSupplier scope) {
+        part.scope = scope;
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#promptRenderer}. */
+    public ManagementRuntimeBuilder promptRenderer(PromptRenderer renderer) {
+        sessions.promptRenderer(renderer);
         return this;
     }
 

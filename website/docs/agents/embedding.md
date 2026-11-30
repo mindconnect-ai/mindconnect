@@ -223,11 +223,23 @@ the built-in tools working in each session's working directory. It builds a
 and `subscribe(user, listener)`, which hears every event of every session of one user — in every
 namespace, those opened later and the sub-agents' too — each naming its session.
 
-The plugins, in the order the server installs them: `ToolRegistryPlugin`, the directory plugins
-switched on (below), `ManagementPlugin`, the stores on files (`FileSessionRepositoryPlugin`,
-`FileAgentRepositoryPlugin`, `FileSkillRepositoryPlugin`, `FileToolRepositoryPlugin`), `UserPlugin`
-with `FileUserPlugin`, `NamespacePlugin` with `FileNamespacePlugin`, then the program's own
-`plugin(…)`. Deleting a namespace removes its folder below the data directory, as on a server.
+The plugins, in the one order the server installs them too — the Spring starter builds its runtime
+with this builder: `MigrationPlugin`, `LlmCallTracePlugin`, `ToolRegistryPlugin`, the directory
+plugins switched on (below), `ManagementPlugin`, `AttachmentPlugin`, `ToolResultPlugin`,
+`TodoPlugin`, `UserMemoryPlugin`, the stores on files (sessions, agents, skills, traces, todo lists,
+user memories, tool settings, the migration log), `NamespacePlugin` with `FileNamespacePlugin`,
+`UserPlugin` with `FileUserPlugin`, then the program's own `plugin(…)`. Deleting a namespace removes
+its folder below the data directory, as on a server. The data of each namespace is migrated to the
+library's version the first time the namespace is bound after the build (`migrations.enabled`).
+
+A host with more to install says so: `registry(registry)` hands in a registry of its own, and what it
+installed into it first comes before the installation's plugins (the server: its services, the LLM
+gateway, the workflows, the uploads); `scope(scopeSupplier)` replaces the calling thread's scope
+(a strict one, or one fixed namespace); `stores(plugin…)` puts other stores where the files would be
+(the server's Postgres stores; none: memory); `without(type)` leaves one of the installation's
+plugins out for a host that installs it itself; `userHomes()` is a server's directories — a home per
+user below the data directory, sessions within it, the instruction files, skill files and a
+project's agents read where the settings say — with the registry's tools alone.
 
 `registryTool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: unlike the session builder's `tool(…)`, which only offers it to the agents that name it, a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`.
 
@@ -547,7 +559,10 @@ public final class AuditPlugin implements Plugin {
 
 The server applications build their runtime the same way.
 `mc-agent-starter-session` is a Spring Boot starter whose
-auto-configuration runs the builder: the stores by `mindconnect.persistence`
+auto-configuration runs `ManagementRuntimeBuilder`, which holds the plugin list
+and its order; the starter hands in what is Spring's — the settings source, the
+scope, the queue, the model bundle, the users', namespaces' and extensions'
+`Plugin` beans — and the stores by `mindconnect.persistence`
 (`file`, the default, `postgres` or `memory`), the scope from the namespace
 starter — so the runtime works in the namespace of each request — and the
 settings are the `mindconnect.*` properties they always were

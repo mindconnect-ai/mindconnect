@@ -257,7 +257,9 @@ the thing to grep for.
 - **Builders.** A component is assembled with one builder per level, a class of its own in a
   module named `*-builder`: `LlmGatewayBuilder` (`llm/mc-llm-builder`), `AgentLoopBuilder`
   (`agents/loop/mc-agent-loop-builder`), `SessionRuntimeBuilder`
-  (`agents/session/mc-agent-session-builder`). `build()` returns the port, closes what it made,
+  (`agents/session/mc-agent-session-builder`), `ManagementRuntimeBuilder`
+  (`agents/management/mc-agent-management-builder`, which the Spring starter builds its runtime
+  with: the installation's plugin list and its order live there). `build()` returns the port, closes what it made,
   and takes the adapters with foreign jars as optional dependencies, failing at once with the
   missing artifact; the rules are in [conventions](conventions.md#assembling-a-component).
 - **Plugins.** A session runtime is plugins in one `PluginRegistry`: the ports and hook points

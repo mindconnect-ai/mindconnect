@@ -6,6 +6,7 @@ import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -16,15 +17,16 @@ import ai.mindconnect.user.port.in.UserToolService;
 /**
  * A {@link ManagementRuntime} on the started registry of a session runtime: the management API is
  * what the registry's plugins provide, the scope is the one the registry's stores ask, and closing the
- * session runtime closes the registry.
+ * session runtime closes the registry. A call runs in another scope only where the scope is bound per
+ * thread; a runtime fixed to one scope runs a call in that one alone.
  */
 final class PluginManagementRuntime implements ManagementRuntime {
 
     private final SessionRuntime sessionRuntime;
     private final PluginRegistry registry;
-    private final ThreadBoundScopeSupplier scope;
+    private final ScopeSupplier scope;
 
-    PluginManagementRuntime(SessionRuntime sessionRuntime, PluginRegistry registry, ThreadBoundScopeSupplier scope) {
+    PluginManagementRuntime(SessionRuntime sessionRuntime, PluginRegistry registry, ScopeSupplier scope) {
         this.sessionRuntime = sessionRuntime;
         this.registry = registry;
         this.scope = scope;
@@ -62,12 +64,21 @@ final class PluginManagementRuntime implements ManagementRuntime {
 
     @Override
     public void runIn(Scope scope, Runnable body) {
-        this.scope.runIn(scope, body);
+        runIn(scope, () -> {
+            body.run();
+            return null;
+        });
     }
 
     @Override
     public <T> T runIn(Scope scope, Supplier<T> body) {
-        return this.scope.runIn(scope, body);
+        if (this.scope instanceof ThreadBoundScopeSupplier bound) {
+            return bound.runIn(scope, body);
+        }
+        if (!this.scope.get().equals(scope)) {
+            throw new IllegalStateException("This runtime works in " + this.scope.get() + " alone, not in " + scope);
+        }
+        return body.get();
     }
 
     @Override

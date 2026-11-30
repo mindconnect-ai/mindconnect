@@ -142,6 +142,12 @@
             <artifactId>mc-agent-session-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The installation's plugins, in their order, with the users' homes and the stores. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-builder</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-taskqueue</artifactId>

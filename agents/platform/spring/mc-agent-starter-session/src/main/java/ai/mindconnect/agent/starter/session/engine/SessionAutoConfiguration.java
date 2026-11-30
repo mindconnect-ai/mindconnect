@@ -35,37 +35,29 @@ import org.springframework.core.env.Environment;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
-import ai.mindconnect.agent.management.ManagementPlugin;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.management.directory.DirectoryPlugin;
-import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
 import ai.mindconnect.agent.management.directory.SessionDirectoryCleanup;
-import ai.mindconnect.agent.management.directory.SkillSourcePlugin;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.agent.migration.AppliedMigration;
-import ai.mindconnect.agent.migration.MigrationRunner;
-import ai.mindconnect.agent.migration.plugin.MigrationPlugin;
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
 import ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.session.api.domain.BackgroundModel;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
-import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
-import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.session.api.port.out.ToolActivation;
 import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
 import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptRenderer;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
@@ -73,11 +65,8 @@ import ai.mindconnect.agent.tool.port.out.TimeZones;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tools.todo.TodoListService;
-import ai.mindconnect.agent.tools.todo.plugin.TodoPlugin;
-import ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
-import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.filestore.FileStore;
@@ -91,11 +80,16 @@ import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
 import ai.mindconnect.llm.gateway.api.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.gateway.api.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
-import ai.mindconnect.agent.scope.NamespaceFirstUse;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.user.adapter.file.FileUserPlugin;
+import ai.mindconnect.user.plugin.UserPlugin;
+import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
+import ai.mindconnect.namespace.plugin.NamespacePlugin;
+import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.SettingSource;
 import ai.mindconnect.taskqueue.LoggingTaskListener;
@@ -109,8 +103,6 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import ai.mindconnect.vectorstore.tools.VectorStores;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
@@ -169,20 +161,15 @@ public class SessionAutoConfiguration {
         // A plugin's setting is the application's property of that name under mindconnect — there before
         // any plugin is installed, so one may read its settings while it installs.
         registry.provide(SettingSource.class, () -> key -> Optional.ofNullable(environment.getProperty("mindconnect." + key)));
-        // A server switches a tool on; a command line has it unless a rule says otherwise.
-        registry.set(PermissionPlugin.UNRULED, PermissionEffect.DENY);
-        // The tools bind once the context is up — see toolWarmUp — not while the runtime is built inside it.
-        registry.set(ToolRegistryPlugin.WARM_UP_AT_START, false);
         String persistence = registry.setting(InstallationSetting.PERSISTENCE);
         // The users' zones where a plugin keeps users, the JVM's for everybody where none does.
         Supplier<TimeZones> zones = () -> registry.find(TimeZones.class).orElseGet(TimeZones::system);
 
-        var builder = new SessionRuntimeBuilder()
-                .registry(registry)
-                // Stored agents write their instructions as Pebble templates.
-                .promptRenderer(new PebblePromptRenderer())
-                .plugin(provides("application", into -> {
-                    into.provide(ScopeSupplier.class, () -> scope);
+        // Before the runtime's own: the application's services, and the areas beside the agents — the
+        // uploads, the models, the workflows. The model plugins take the application's model bundle while
+        // they install; a Postgres installation keeps uploads in the database unless another file store
+        // is named, and the store plugin's answer is the later one.
+        List.of(provides("application", into -> {
                     // Asked only by the stores in Postgres.
                     into.provide(DataSource.class, dataSource::getObject);
                     // The application's JSON, as its customizers say; Spring's ObjectMapper is the runtime's.
@@ -209,35 +196,31 @@ public class SessionAutoConfiguration {
                             .ifPresent(resolver -> into.provide(EnvVarResolver.class, () -> (EnvVarResolver) resolver));
                     into.provide(LlmModelBundle.class, LlmStandardModelBundle::create);
                     into.provide(HostServiceSource.class, () -> type -> hostBean(context, type));
-                }))
-                .plugin(new NamespaceScopePlugin())
-                // Before the stores: a Postgres installation keeps uploads in the database unless
-                // another file store is named, and the store plugin's answer is the later one.
-                .plugin(new FileStorePlugin())
-                .plugin(new LlmRepositoryPlugin())
-                .plugin(new WorkflowRepositoryPlugin())
-                // The migrations, with their log where the stores are; run per namespace once the runtime is up.
-                .plugin(new MigrationPlugin())
-                .plugin(new LlmGatewayPlugin())
-                .plugin(new ModelGatewayPlugin())
-                // Every model call of a turn into the trace repository the stores provide.
-                .plugin(new LlmCallTracePlugin())
-                .plugin(new ToolRegistryPlugin())
-                .plugin(new DirectoryPlugin())
-                .plugin(new SkillSourcePlugin())
-                .plugin(new ProjectAgentPlugin())
-                .plugin(new ManagementPlugin())
-                .plugin(new AttachmentPlugin())
-                .plugin(new ToolResultPlugin())
-                .plugin(new TodoPlugin())
-                .plugin(new UserMemoryPlugin())
+                }), new NamespaceScopePlugin(), new FileStorePlugin(), new LlmRepositoryPlugin(),
+                new WorkflowRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin())
+                .forEach(registry::install);
+
+        var builder = new ManagementRuntimeBuilder()
+                .registry(registry)
+                .scope(scope)
+                .dataDirectory(registry.setting(InstallationSetting.DATA_DIRECTORY))
+                // A server switches a tool on; a command line has it unless a rule says otherwise.
+                .setting(PermissionPlugin.UNRULED, PermissionEffect.DENY)
+                // The tools bind once the context is up — see toolWarmUp — not while the runtime is built inside it.
+                .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
+                // Stored agents write their instructions as Pebble templates.
+                .promptRenderer(new PebblePromptRenderer())
+                .userHomes()
+                // The users and the namespaces are the beans of their starters, installed with the others below.
+                .without(UserPlugin.class).without(FileUserPlugin.class)
+                .without(NamespacePlugin.class).without(FileNamespacePlugin.class)
                 .plugin(new JtokkitTokenizerPlugin());
         // Where the stores keep what they keep; every area keeps it in memory where none says otherwise.
-        (switch (persistence) {
-            case "postgres" -> PostgresPersistence.plugins();
-            case "memory" -> InMemoryPersistence.plugins();
-            default -> FilePersistence.plugins();
-        }).forEach(builder::plugin);
+        switch (persistence) {
+            case "postgres" -> builder.stores(PostgresPersistence.plugins().toArray(Plugin[]::new));
+            case "memory" -> builder.stores();
+            default -> FilePersistence.plugins().forEach(builder::plugin);
+        }
         // Off unless the installation says so: deleting a chat must not take files with it.
         if (environment.getProperty("mindconnect.sessions.delete-directory", Boolean.class, false)) {
             builder.plugin(provides("session-directory-cleanup", into -> into.contribute(
@@ -246,39 +229,13 @@ public class SessionAutoConfiguration {
         }
         more.orderedStream().forEach(builder::plugin);
 
-        // Start-up work — schema, the first look at the stores — runs in the default namespace;
-        // a strict scope would otherwise refuse the unbound main thread.
-        Namespace startup = new Namespace(environment.getProperty("mindconnect.namespace", "local"));
-        SessionRuntime runtime = StartupScope.call(scope, startup, builder::build);
-        if (environment.getProperty("mindconnect.migrations.enabled", Boolean.class, true)) {
-            migrateNamespaces(registry, scope, startup);
-        }
+        // Built in mindconnect.namespace; each namespace's data migrated when it is first used,
+        // unless mindconnect.migrations.enabled says otherwise.
+        ManagementRuntime runtime = builder.build();
         log.info("Agent runtime built: persistence {}, namespace {}", persistence,
-                scope instanceof ThreadBoundScopeSupplier ? "per call" : startup.value());
+                scope instanceof ThreadBoundScopeSupplier ? "per call"
+                        : environment.getProperty("mindconnect.namespace", "local"));
         return new ApplicationRuntime(runtime, registry);
-    }
-
-    /**
-     * Brings every namespace's data up to this version, with the migrations it
-     * has not had, the first time the namespace is used after start — a
-     * namespace bound for the first time waits for it — or at once where there
-     * is one namespace only.
-     */
-    private static void migrateNamespaces(PluginRegistry registry, ScopeSupplier scope, Namespace startup) {
-        Consumer<Namespace> prepare = namespace -> {
-            MigrationRunner migrations = registry.get(MigrationRunner.class);
-            for (AppliedMigration applied : migrations.run()) {
-                log.info("Migration {} ({}) in namespace {}: {}", applied.id(), applied.version(),
-                        namespace.value(), applied.report());
-            }
-            log.info("Data of namespace {} at version {}", namespace.value(),
-                    migrations.dataVersion().orElse("(none migrated)"));
-        };
-        if (scope instanceof ThreadBoundScopeSupplier bound) {
-            bound.onBind(new NamespaceFirstUse("Migrating data", prepare));
-        } else {
-            StartupScope.run(scope, startup, () -> prepare.accept(startup));
-        }
     }
 
     /** The tools bind their providers once the context is up — not while it is still refreshing. */

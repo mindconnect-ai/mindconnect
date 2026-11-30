@@ -1,16 +1,13 @@
 package ai.mindconnect.agent.management.builder;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
-import ai.mindconnect.agent.management.ManagementPlugin;
-import ai.mindconnect.agent.management.adapter.file.FileAgentRepositoryPlugin;
-import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.agent.skill.adapter.file.FileSkillRepositoryPlugin;
-import ai.mindconnect.agent.tool.adapter.file.FileToolRepositoryPlugin;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePurge;
@@ -18,14 +15,11 @@ import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.user.adapter.file.FileUserPlugin;
-import ai.mindconnect.user.plugin.UserPlugin;
 
 /**
- * Makes the installation from what the program said: the session runtime with the tool registry, the
- * management, the users and the namespaces, their stores on files and the directory plugins switched
- * on, in the order the server installs them, on a registry of its own that the management API is then
- * asked from.
+ * Makes the installation from what the program said: the session runtime with the installation's
+ * plugins and the program's after them, on the program's registry or one of its own, built in the
+ * installation's own namespace, and the data of each namespace migrated before it is first used.
  */
 final class ManagementRuntimeFactory {
 
@@ -37,28 +31,28 @@ final class ManagementRuntimeFactory {
             throw new IllegalStateException("An installation keeps its sessions and agents on files: "
                     + "call dataDirectory(Path) before build()");
         }
-        PluginRegistry registry = new DefaultPluginRegistry();
+        PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
         // One runtime for many namespaces: the scope is the calling thread's, the namespace local where none is bound.
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.withFallback(Scope.local());
+        ScopeSupplier scope = part.scope != null ? part.scope : ThreadBoundScopeSupplier.withFallback(Scope.local());
         registry.provide(ScopeSupplier.class, () -> scope);
-        // In a session, the tools work in the session's working directory.
-        sessions.registry(registry).tools(BuiltInTools.all())
-                // Binds its tools when the runtime starts: a program has no container that is still starting.
-                .plugin(new ToolRegistryPlugin());
+        sessions.registry(registry);
+        if (!part.userHomes) {
+            // In a session, the tools work in the session's working directory; in the users' homes the
+            // tools are the registry's alone, switched on by whoever runs the installation.
+            sessions.tools(BuiltInTools.all());
+        }
         part.registryTools.forEach(tool -> registry.contribute(ToolFactory.class, ToolFactory.of(tool)));
-        DirectoryPlugins.install(sessions, registry, part);
-        sessions.plugin(new ManagementPlugin())
-                .plugin(new FileSessionRepositoryPlugin())
-                .plugin(new FileAgentRepositoryPlugin())
-                .plugin(new FileSkillRepositoryPlugin())
-                .plugin(new FileToolRepositoryPlugin())
-                .plugin(new UserPlugin())
-                .plugin(new FileUserPlugin())
-                .plugin(new NamespacePlugin())
-                .plugin(new FileNamespacePlugin());
-        // Deleting a namespace removes its folder below the data directory, everything of it.
-        registry.contribute(NamespacePurge.class, new FileNamespacePurge(part.dataDirectory));
+        InstallationPlugins.of(sessions, registry, part).forEach(sessions::plugin);
+        if (part.stores == null && !part.left.contains(FileNamespacePlugin.class)) {
+            // Deleting a namespace removes its folder below the data directory, everything of it.
+            registry.contribute(NamespacePurge.class, new FileNamespacePurge(part.dataDirectory));
+        }
         part.plugins.forEach(sessions::plugin);
-        return new PluginManagementRuntime(sessions.build(), registry, scope);
+        // Start-up work — the first look at the stores — runs in the installation's own namespace;
+        // a strict scope would otherwise refuse the unbound thread.
+        Namespace startup = new Namespace(registry.setting(NamespacePlugin.DEFAULT_NAMESPACE));
+        SessionRuntime runtime = StartupScope.call(scope, startup, sessions::build);
+        StartupMigrations.prepare(registry, scope, startup);
+        return new PluginManagementRuntime(runtime, registry, scope);
     }
 }
