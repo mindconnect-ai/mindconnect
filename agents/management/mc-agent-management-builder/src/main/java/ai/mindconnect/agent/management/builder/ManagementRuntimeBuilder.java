@@ -14,20 +14,26 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.Setting;
 
 /**
- * Puts one installation together in this process: sessions, stored agents and stored skills on files
- * under the {@link #dataDirectory data directory}, the management API over them, and the built-in
- * tools — bash, files — working in each session's working directory. The model is said as
- * {@link SessionRuntimeBuilder} says it.
+ * Puts one installation together in this process: sessions, stored agents, stored skills, users,
+ * namespaces and the tools each user keeps in their own account, on files under the
+ * {@link #dataDirectory data directory}; the management API over them; the tool registry with the
+ * tools of the class path; and the built-in tools — bash, files — working in each session's working
+ * directory. The model is said as {@link SessionRuntimeBuilder} says it.
  *
  * <pre>{@code
  * try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
  *         .model(config)
  *         .dataDirectory(Path.of("/var/lib/agents"))
  *         .build()) {
- *     Session session = runtime.sessionRuntime().sessionService()
- *             .open(SessionSpec.of(user, coder).inDirectory(project));
+ *     runtime.runIn(Scope.of(new Namespace("acme"), anna), () -> {
+ *         Session session = runtime.sessionRuntime().sessionService()
+ *                 .open(SessionSpec.of(anna, coder).inDirectory(project));
+ *     });
  * }
  * }</pre>
+ *
+ * <p>One runtime serves many namespaces: {@link ManagementRuntime#runIn} says which one a call works
+ * in; a call outside it works in the namespace {@code local}.
  *
  * <p>The files around a session — instruction files, skills, settings, a project's and the user's agents — are read only
  * where a method below switches them on: a server does not read the directories its users work in

@@ -215,11 +215,40 @@ saved after the runtime is built is a tool of it from the next lookup on.
 ### One installation in a builder
 
 `ManagementRuntimeBuilder` (`mc-agent-management-builder`) is that installation on files, ready
-made: sessions, stored agents and stored skills under one data directory, `ManagementPlugin` over
-them and the built-in tools working in each session's working directory. It builds a
+made: sessions, stored agents, stored skills, users, namespaces and each user's own tools under one
+data directory, `ManagementPlugin` over them, the tool registry with the tools of the class path and
+the built-in tools working in each session's working directory. It builds a
 `ManagementRuntime` (`mc-agent-management-api`): `sessionRuntime()`, `agentManagement()`,
-`sessionManagement()` and `subscribe(user, listener)`, which hears every event of every session of
-one user — those opened later and the sub-agents' too — each naming its session. The files around a
+`sessionManagement()`, `userService()`, `userToolService()`, `namespaceService()`, `runIn(scope, body)`
+and `subscribe(user, listener)`, which hears every event of every session of one user — in every
+namespace, those opened later and the sub-agents' too — each naming its session.
+
+The plugins, in the order the server installs them: `ToolRegistryPlugin`, the directory plugins
+switched on (below), `ManagementPlugin`, the stores on files (`FileSessionRepositoryPlugin`,
+`FileAgentRepositoryPlugin`, `FileSkillRepositoryPlugin`, `FileToolRepositoryPlugin`), `UserPlugin`
+with `FileUserPlugin`, `NamespacePlugin` with `FileNamespacePlugin`, then the program's own
+`plugin(…)`. Deleting a namespace removes its folder below the data directory, as on a server.
+
+One runtime serves many namespaces. Sessions, agents, skills and the operator's tool settings are
+kept per namespace, and the namespace is that of the `Scope` the calling thread works in:
+`runIn(Scope.of(namespace, user), body)` binds it for the body, and the turns submitted there run in
+it on the queue's threads. A call outside `runIn` works in `Scope.local()`, the namespace `local` on
+nobody's behalf, as before. Users, their own tools and the namespaces are kept for the whole
+installation, under `<data>/system`.
+
+```java
+try (ManagementRuntime runtime = new ManagementRuntimeBuilder().model(config).dataDirectory(data).build()) {
+    Scope anna = Scope.of(new Namespace("acme"), UserId.of("anna"));
+    runtime.userToolService().add(anna.user(), null, "order_status", null, null, Map.of(), null);
+    String answer = runtime.runIn(anna, () -> runtime.sessionRuntime().ask(
+            runtime.sessionRuntime().sessionService().open(SessionSpec.of(anna.user(), assistant)),
+            "What is the status of order A-1002?"));
+}
+```
+
+A tool a user switches on must be in the tool registry: a `ToolFactory` or `MultiToolProvider` on
+the class path (`META-INF/services`), or an MCP server's. `UserToolDemo` and `NamespaceDemo` in
+`agents/demo/mc-agent-management-demo` show both halves. The files around a
 session are read only where the program says so: `instructionFiles(userDirectory)` (`AGENTS.md`),
 `skillFiles(userDirectory)` (the user's and the project's `.mindconnect/skills`), `projectAgents()`
 (`.mindconnect/agents`), `userAgents(directory)` (the user's agents, same format; a project's agent

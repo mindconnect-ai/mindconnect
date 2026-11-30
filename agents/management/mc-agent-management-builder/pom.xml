@@ -16,7 +16,8 @@
     <packaging>jar</packaging>
     <description>
         ManagementRuntimeBuilder: one installation of the agent runtime in a Java program, with its
-        sessions, agents and skills kept on files under a data directory, the management API over them
+        sessions, agents, skills, users, namespaces and each user's own tools kept on files under a data
+        directory, one runtime for many namespaces, the management API over them
         and the built-in tools working in each session's directory; the files around a session
         (instruction files, skills, a project's agents) are read only where the program switches them
         on. What it builds is the management API's ManagementRuntime. Built on SessionRuntimeBuilder;
@@ -48,6 +49,37 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-skill-file</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The users, the namespaces and the tool registry with each user's own tools, on files. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user-file</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-namespace</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-namespace-file</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-toolregistry</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tool-file</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- The directory adapters the switches turn on: instruction files, skill files, agents, settings files. -->

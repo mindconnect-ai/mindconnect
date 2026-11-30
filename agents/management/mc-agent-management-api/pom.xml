@@ -19,13 +19,30 @@
         user interface or an operator does with sessions beside running
         turns in them — list, rename, move, delete, read what was said.
         Interfaces and values only; it depends on the runtime's API for the
-        types the two share.
+        types the two share, and on the APIs of the users and the namespaces
+        for the services a program reaches through ManagementRuntime.
     </description>
 
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- What a program does as a user in a namespace: the scope, the users and the namespaces. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-scope</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-namespace-api</artifactId>
             <version>${project.version}</version>
         </dependency>
     </dependencies>

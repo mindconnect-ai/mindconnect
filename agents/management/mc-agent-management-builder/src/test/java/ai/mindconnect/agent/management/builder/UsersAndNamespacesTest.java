@@ -1,0 +1,205 @@
+package ai.mindconnect.agent.management.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.port.in.Subscription;
+import ai.mindconnect.user.domain.User;
+import ai.mindconnect.user.domain.UserTool;
+
+/** One runtime on files for several users and namespaces, with a model the test speaks for. */
+@Timeout(30)
+class UsersAndNamespacesTest {
+
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "Helps.", "You help.");
+    private static final UserId ANNA = UserId.of("anna");
+    private static final UserId BOB = UserId.of("bob");
+    private static final Namespace ACME = new Namespace("acme");
+    private static final Namespace GLOBEX = new Namespace("globex");
+
+    @TempDir
+    Path data;
+
+    private final AnsweringModel model = new AnsweringModel();
+
+    private ManagementRuntime runtime() {
+        return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build();
+    }
+
+    @Test
+    void a_tool_a_user_enabled_is_offered_in_that_users_session_and_not_in_another_users() {
+        try (ManagementRuntime runtime = runtime()) {
+            runtime.userToolService().add(ANNA, null, OrderStatusToolFactory.NAME, null, null, Map.of(), null);
+
+            assertThat(offered(runtime, Scope.of(ACME, ANNA))).contains(OrderStatusToolFactory.NAME);
+            assertThat(offered(runtime, Scope.of(ACME, BOB))).doesNotContain(OrderStatusToolFactory.NAME);
+        }
+    }
+
+    @Test
+    void a_tool_the_user_disabled_is_no_longer_offered() {
+        try (ManagementRuntime runtime = runtime()) {
+            UserTool orderStatus = runtime.userToolService()
+                    .add(ANNA, null, OrderStatusToolFactory.NAME, null, null, Map.of(), null);
+
+            runtime.userToolService().setEnabled(ANNA, orderStatus.id(), false);
+
+            assertThat(offered(runtime, Scope.of(ACME, ANNA))).doesNotContain(OrderStatusToolFactory.NAME);
+        }
+    }
+
+    @Test
+    void a_tool_a_user_enabled_is_still_offered_after_a_rebuild_on_the_same_data_directory() {
+        try (ManagementRuntime before = runtime()) {
+            before.userToolService().add(ANNA, null, OrderStatusToolFactory.NAME, null, null, Map.of(), null);
+        }
+
+        try (ManagementRuntime after = runtime()) {
+            assertThat(offered(after, Scope.of(ACME, ANNA))).contains(OrderStatusToolFactory.NAME);
+        }
+    }
+
+    @Test
+    void a_session_of_one_namespace_does_not_exist_in_another() {
+        try (ManagementRuntime runtime = runtime()) {
+            Session inAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> open(runtime, ANNA));
+
+            assertThat(runtime.runIn(Scope.of(GLOBEX, ANNA), () -> runtime.sessionManagement().find(inAcme.id())))
+                    .isEmpty();
+            assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.sessionManagement().find(inAcme.id())))
+                    .isPresent();
+        }
+    }
+
+    @Test
+    void the_same_session_id_in_two_namespaces_is_two_sessions() throws IOException {
+        SessionId sameId;
+        try (ManagementRuntime runtime = runtime()) {
+            sameId = runtime.runIn(Scope.of(ACME, ANNA), () -> {
+                Session session = open(runtime, ANNA);
+                runtime.sessionRuntime().ask(session, "Question in acme");
+                return session.id();
+            });
+        }
+        // What acme holds, copied to globex: from here on both namespaces have a session of that id.
+        copy(data.resolve(ACME.value()), data.resolve(GLOBEX.value()));
+
+        try (ManagementRuntime runtime = runtime()) {
+            runtime.runIn(Scope.of(GLOBEX, ANNA), () -> {
+                runtime.sessionRuntime().ask(runtime.sessionRuntime().resumeSession(sameId), "Question in globex");
+            });
+
+            assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> said(runtime, sameId)))
+                    .contains("Question in acme").doesNotContain("Question in globex");
+            assertThat(runtime.runIn(Scope.of(GLOBEX, ANNA), () -> said(runtime, sameId)))
+                    .contains("Question in acme", "Question in globex");
+        }
+    }
+
+    @Test
+    void a_call_outside_a_scope_works_in_the_namespace_local() {
+        try (ManagementRuntime runtime = runtime()) {
+            Session unscoped = open(runtime, ANNA);
+
+            assertThat(runtime.runIn(Scope.local(), () -> runtime.sessionManagement().find(unscoped.id()))).isPresent();
+            assertThat(runtime.runIn(Scope.of(ACME), () -> runtime.sessionManagement().find(unscoped.id()))).isEmpty();
+        }
+    }
+
+    @Test
+    void a_subscriber_hears_the_sessions_of_its_user_in_every_namespace_and_nobody_elses() throws InterruptedException {
+        try (ManagementRuntime runtime = runtime()) {
+            List<SessionId> heard = new CopyOnWriteArrayList<>();
+            try (Subscription subscription = runtime.subscribe(ANNA, event -> heard.add(event.sessionId()))) {
+                Session annaInAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> asked(runtime, ANNA));
+                Session annaInGlobex = runtime.runIn(Scope.of(GLOBEX, ANNA), () -> asked(runtime, ANNA));
+                Session bobInAcme = runtime.runIn(Scope.of(ACME, BOB), () -> asked(runtime, BOB));
+                awaitHeard(heard, annaInAcme.id(), annaInGlobex.id());
+
+                assertThat(heard).contains(annaInAcme.id(), annaInGlobex.id()).doesNotContain(bobInAcme.id());
+            }
+        }
+    }
+
+    @Test
+    void a_user_recorded_through_the_user_service_is_listed_after_a_rebuild() {
+        try (ManagementRuntime before = runtime()) {
+            before.userService().recordLogin(ANNA, "anna", "test", "Anna", "anna@example.com");
+        }
+
+        try (ManagementRuntime after = runtime()) {
+            assertThat(after.userService().all()).extracting(User::id).contains(ANNA);
+        }
+    }
+
+    @Test
+    void a_namespace_created_through_the_namespace_service_is_listed_after_a_rebuild() {
+        try (ManagementRuntime before = runtime()) {
+            before.namespaceService().create(ACME.value(), "Acme", ANNA);
+        }
+
+        try (ManagementRuntime after = runtime()) {
+            assertThat(after.namespaceService().find(ACME)).isPresent();
+        }
+    }
+
+    /** The tools the model was offered in a new session of the scope's user, on its first turn. */
+    private List<String> offered(ManagementRuntime runtime, Scope scope) {
+        runtime.runIn(scope, () -> asked(runtime, scope.user()));
+        return model.prompts.getLast().tool().stream().map(ToolDefinition::name).toList();
+    }
+
+    private static Session asked(ManagementRuntime runtime, UserId user) {
+        Session session = open(runtime, user);
+        runtime.sessionRuntime().ask(session, "What is the status of order A-1002?");
+        return session;
+    }
+
+    private static Session open(ManagementRuntime runtime, UserId user) {
+        return runtime.sessionRuntime().sessionService().open(SessionSpec.of(user, ASSISTANT));
+    }
+
+    private static List<String> said(ManagementRuntime runtime, SessionId session) {
+        return runtime.sessionManagement().messages(session).stream().map(message -> message.message().text()).toList();
+    }
+
+    private static void awaitHeard(List<SessionId> heard, SessionId... expected) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (!heard.containsAll(List.of(expected)) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+        }
+    }
+
+    private static void copy(Path from, Path to) throws IOException {
+        try (Stream<Path> files = Files.walk(from)) {
+            for (Path file : files.toList()) {
+                Path target = to.resolve(from.relativize(file).toString());
+                if (Files.isDirectory(file)) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.copy(file, target);
+                }
+            }
+        }
+    }
+}

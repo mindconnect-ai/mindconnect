@@ -112,6 +112,7 @@
         <module>demo/mc-agent-mcp-demo</module>
         <module>demo/mc-agent-session-demo</module>
         <module>demo/mc-agent-local-demo</module>
+        <module>demo/mc-agent-management-demo</module>
         <module>session/mc-agent-plugin-llm</module>
         <module>session/mc-agent-plugin-jtokkit</module>
         <module>session/mc-agent-session-pg</module>
