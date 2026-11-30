@@ -12,8 +12,8 @@ import ai.mindconnect.agent.management.api.domain.SessionLifecycleEvent;
  *   <tr><th>type</th><th>fields</th></tr>
  *   <tr><td>{@code session_started}</td><td>{@code sessionId}, {@code agentDefinitionId}, {@code sessionType}</td></tr>
  *   <tr><td>{@code session_titled}</td><td>{@code sessionId}, {@code title}</td></tr>
- *   <tr><td>{@code session_status}</td><td>{@code sessionId}, {@code status}: {@code IDLE}, {@code BUSY} or
- *       {@code WAITING}</td></tr>
+ *   <tr><td>{@code session_status}</td><td>{@code sessionId}, {@code status}: {@code IDLE}, {@code BUSY},
+ *       {@code NEEDS_APPROVAL} or {@code NEEDS_INPUT}, for the session and every session beneath it</td></tr>
  *   <tr><td>{@code session_deleted}</td><td>{@code sessionId}</td></tr>
  * </table>
  */

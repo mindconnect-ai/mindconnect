@@ -51,7 +51,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     private final SessionLifecycle lifecycle;
     private final SessionFork fork;
 
-    /** @param lifecycle where a session's status is read from and its users are told what changes */
+    /** @param lifecycle where a session's status is found and kept, and its users are told what changes */
     public RepositorySessionManagement(SessionRepository sessions, SessionStore store,
                                        AgentRepository agents, SessionDirectoryPolicy directoryPolicy,
                                        List<SessionCleanup> cleanups, SessionLifecycle lifecycle) {
@@ -134,7 +134,8 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public Optional<ManagedSession> find(SessionId sessionId) {
-        return sessions.find(sessionId).map(this::managed);
+        // One session is read as it is now, and what is kept of it put right: after a crash it may say otherwise.
+        return sessions.find(sessionId).map(session -> managed(session, lifecycle.refresh(session)));
     }
 
     @Override
@@ -302,7 +303,16 @@ public final class RepositorySessionManagement implements SessionManagement {
         return new IllegalArgumentException("There is no session " + sessionId.value());
     }
 
+    /**
+     * The session with the status kept for it, where it is at the top of its tree: a list reads it
+     * without asking every session's turns. One beneath another keeps none and is found anew.
+     */
     private ManagedSession managed(Session session) {
+        return managed(session, session.parentId() == null
+                ? SessionLifecycle.storedStatus(session) : lifecycle.statusOf(session.id()));
+    }
+
+    private ManagedSession managed(Session session, ManagedSession.Status status) {
         return new ManagedSession(
                 session.id(),
                 session.userId(),
@@ -310,7 +320,7 @@ public final class RepositorySessionManagement implements SessionManagement {
                 agentOf(session),
                 session.metadata().get(ManagedSession.TITLE) instanceof String title ? title : null,
                 session.metadata().get(ManagedSession.TYPE) instanceof String type ? type : ManagedSession.CHAT,
-                lifecycle.statusOf(session.id()),
+                status,
                 new SessionDirectories(
                         session.metadata().get(Session.WORKING_DIRECTORY) instanceof String working
                                 ? working : null,

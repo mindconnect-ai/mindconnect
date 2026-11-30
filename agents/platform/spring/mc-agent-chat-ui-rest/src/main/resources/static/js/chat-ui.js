@@ -94,13 +94,14 @@
     }
 
     /* ── What the rows say about their chats ──────────────────────────────
-     * The server renders a busy chat's row with "running" or "needs input"
+     * The server renders a busy chat's row with "running", "needs approval" or "needs input"
      * in place of its age (see ChatShellComponent); the user stream carries
      * the changes after that. The menu renderer has no slot for a class on
      * the row, so the state is read off the badge and turned into one here
      * — that is what the stylesheet colours.
      */
     const BADGE_RUNNING = "running";
+    const BADGE_NEEDS_APPROVAL = "needs approval";
     const BADGE_NEEDS_INPUT = "needs input";
     // A chat started elsewhere that this browser has not opened yet.
     const BADGE_NEW = "new";
@@ -109,7 +110,8 @@
         const badge = row.querySelector(".sui-menu-badge");
         const text = badge ? badge.textContent.trim() : "";
         row.classList.toggle("is-running", text === BADGE_RUNNING);
-        row.classList.toggle("needs-input", text === BADGE_NEEDS_INPUT);
+        // Waiting for an approval or for an answer: both ask the user, and look alike.
+        row.classList.toggle("needs-input", text === BADGE_NEEDS_APPROVAL || text === BADGE_NEEDS_INPUT);
         row.classList.toggle("is-new", text === BADGE_NEW);
         // Remembered on the row: a turn in the chat replaces the badge for a
         // while, and "new" has to come back when it ends.
@@ -175,9 +177,11 @@
         }
         switch (event.type) {
             case "session_status":
-                // What goes on in the session now: a turn runs, one waits for an answer, or none does.
-                if (event.status === "BUSY") setBadge(row, BADGE_RUNNING);
-                else if (event.status === "WAITING") setBadge(row, BADGE_NEEDS_INPUT);
+                // What goes on in the session and those beneath it now: something waits for an
+                // approval or an answer, a turn runs, or none does.
+                if (event.status === "NEEDS_APPROVAL") setBadge(row, BADGE_NEEDS_APPROVAL);
+                else if (event.status === "NEEDS_INPUT") setBadge(row, BADGE_NEEDS_INPUT);
+                else if (event.status === "BUSY") setBadge(row, BADGE_RUNNING);
                 else setBadge(row, row.dataset.unseen ? BADGE_NEW : "now");
                 break;
             case "session_deleted":

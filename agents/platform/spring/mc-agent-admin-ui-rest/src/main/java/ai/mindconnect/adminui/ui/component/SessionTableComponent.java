@@ -78,12 +78,24 @@ public final class SessionTableComponent implements UiComponent {
             table.row(Map.of(
                 "id",        session.id().value(),
                 "title",     session.title() != null ? session.title() : "(untitled)",
-                "status",    session.status() != null ? session.status().name() : "",
+                "status",    status(session.status()),
                 "userId",    session.userId() != null ? session.userId().value() : "",
                 "startedAt", session.createdAt() != null ? DT_FMT.format(session.createdAt()) : ""
             ));
         }
         if (selectedSessionId != null) table.selectedRow(selectedSessionId.value());
         return table;
+    }
+
+    /** What the status column says: plainly that the session waits for someone, else the status as it is named. */
+    static String status(ManagedSession.Status status) {
+        if (status == null) {
+            return "";
+        }
+        return switch (status) {
+            case NEEDS_APPROVAL -> "Needs approval";
+            case NEEDS_INPUT -> "Needs input";
+            case IDLE, BUSY -> status.name();
+        };
     }
 }

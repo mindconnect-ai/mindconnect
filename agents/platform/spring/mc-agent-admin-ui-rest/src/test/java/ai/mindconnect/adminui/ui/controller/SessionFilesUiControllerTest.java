@@ -71,7 +71,7 @@ class SessionFilesUiControllerTest {
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
                 new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
                 List.of(),
-                new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty()));
+                new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty(), session -> java.util.List.of()));
         var id = ai.mindconnect.agent.SessionId.of("s1");
         new DefaultSessionStore(sessions, messages).create(new Session(id,
                 UserId.of("alice"), null, HELPER,

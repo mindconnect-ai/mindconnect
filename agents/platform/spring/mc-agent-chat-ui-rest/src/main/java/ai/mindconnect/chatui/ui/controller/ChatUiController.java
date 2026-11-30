@@ -650,7 +650,7 @@ public class ChatUiController {
         var chat = buildChatPage(session, agent);
         var appShell = new ai.mindconnect.chatui.ui.component.ChatShellComponent(
                 sessions, session, agent.definition().name(), chat.renderContent(), agentIcons())
-                .withActivity(runningSessions(sessions), waitingSessions(sessions))
+                .withActivity(runningSessions(sessions))
                 .withUnseen(seen.unseen(sessions))
                 .withHistory(history)
                 .render();
@@ -1357,16 +1357,6 @@ public class ChatUiController {
             if (activeStreams.findHandle(ai.mindconnect.chatui.service.SessionOwnership.channelOf(id)).isPresent()) running.add(id);
         }
         return running;
-    }
-
-    /** The sessions with a tool stopped at the approval gate — the waiting turn is the truth, as for the cards. */
-    private java.util.Set<SessionId> waitingSessions(List<ManagedSession> sessions) {
-        java.util.Set<SessionId> waiting = new java.util.HashSet<>();
-        for (var s : sessions) {
-            SessionId id = s.id();
-            if (!openApprovals(id).isEmpty()) waiting.add(id);
-        }
-        return waiting;
     }
 
     /**

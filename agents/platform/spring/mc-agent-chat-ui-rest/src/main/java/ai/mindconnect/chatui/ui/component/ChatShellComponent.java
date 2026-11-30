@@ -40,7 +40,6 @@ public final class ChatShellComponent implements UiComponent {
     private final UiNode content;
     private final java.util.Map<AgentId, String> agentIcons;
     private java.util.Set<SessionId> running = java.util.Set.of();
-    private java.util.Set<SessionId> waiting = java.util.Set.of();
     private java.util.Set<SessionId> unseen = java.util.Set.of();
     private History history = History.CHAT;
 
@@ -100,19 +99,20 @@ public final class ChatShellComponent implements UiComponent {
     }
 
     /**
-     * Which conversations are busy right now, so their rows say so instead
-     * of showing their age: {@code running} has a turn in flight,
-     * {@code waiting} has a tool stopped at the approval gate. The server
-     * renders the current state; the user stream keeps it current after
-     * that (see chat-ui.js).
+     * Which conversations have a turn in flight on this server right now, so
+     * their rows say so instead of showing their age. That a conversation
+     * waits for an approval or an answer is its status, as the session list
+     * keeps it. The server renders the current state; the user stream keeps
+     * it current after that (see chat-ui.js).
      */
-    public ChatShellComponent withActivity(java.util.Set<SessionId> running, java.util.Set<SessionId> waiting) {
+    public ChatShellComponent withActivity(java.util.Set<SessionId> running) {
         this.running = running == null ? java.util.Set.of() : running;
-        this.waiting = waiting == null ? java.util.Set.of() : waiting;
         return this;
     }
 
-    /** The row badge of a chat that waits for an answer — the words chat-ui.js keys off. */
+    /** The row badge of a chat with a tool call that waits for an approval — the words chat-ui.js keys off. */
+    public static final String BADGE_NEEDS_APPROVAL = "needs approval";
+    /** The row badge of a chat that asked the user something and waits for the answer — the words chat-ui.js keys off. */
     public static final String BADGE_NEEDS_INPUT = "needs input";
     /** The row badge of a chat with a turn in flight. */
     public static final String BADGE_RUNNING = "running";
@@ -171,7 +171,7 @@ public final class ChatShellComponent implements UiComponent {
         for (ManagedSession s : sessions) {
             SessionId id = s.id();
             String label = s.title() != null && !s.title().isBlank() ? s.title() : "New chat";
-            String badge = badge(s, waiting, running, unseen);
+            String badge = badge(s, running, unseen);
             menu.item(UiMenuItem.link("chat-" + id.value(), label, history.href().apply(id))
                     .icon(iconFor(s))
                     .badge(badge)
@@ -181,14 +181,15 @@ public final class ChatShellComponent implements UiComponent {
     }
 
     /**
-     * What a row says in place of its age, most urgent first: an answer is
-     * waited for, a turn is in flight, the chat has not been opened here yet.
+     * What a row says in place of its age, most urgent first: an approval is
+     * waited for, an answer is waited for, a turn is in flight, the chat has
+     * not been opened here yet.
      */
-    static String badge(ManagedSession s, java.util.Set<SessionId> waiting,
-                        java.util.Set<SessionId> running, java.util.Set<SessionId> unseen) {
+    static String badge(ManagedSession s, java.util.Set<SessionId> running, java.util.Set<SessionId> unseen) {
         SessionId id = s.id();
-        if (waiting.contains(id)) return BADGE_NEEDS_INPUT;
-        if (running.contains(id)) return BADGE_RUNNING;
+        if (s.status() == ManagedSession.Status.NEEDS_APPROVAL) return BADGE_NEEDS_APPROVAL;
+        if (s.status() == ManagedSession.Status.NEEDS_INPUT) return BADGE_NEEDS_INPUT;
+        if (running.contains(id) || s.status() == ManagedSession.Status.BUSY) return BADGE_RUNNING;
         if (unseen.contains(id)) return BADGE_NEW;
         return ago(s.createdAt());
     }

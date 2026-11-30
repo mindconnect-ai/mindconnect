@@ -14,25 +14,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ChatShellComponentBadgeTest {
 
     /** A chat as the management API lists it. */
-    private static ManagedSession chat(SessionId id, String title, Instant startedAt) {
+    private static ManagedSession chat(SessionId id, ManagedSession.Status status, Instant startedAt) {
         return new ManagedSession(id,
-                ai.mindconnect.agent.UserId.of("ada"), null, null, title, ManagedSession.CHAT,
-                ManagedSession.Status.IDLE, SessionDirectories.NONE, startedAt, java.util.Map.of());
+                ai.mindconnect.agent.UserId.of("ada"), null, null, null, ManagedSession.CHAT,
+                status, SessionDirectories.NONE, startedAt, java.util.Map.of());
     }
 
-    private static SessionId id(ManagedSession chat) {
-        return chat.id();
-    }
-
-    private final ManagedSession chat = chat(SessionId.random(), null, Instant.now().minusSeconds(3 * 3600));
-    private final Set<SessionId> it = Set.of(id(chat));
+    private final SessionId id = SessionId.random();
+    private final Instant startedAt = Instant.now().minusSeconds(3 * 3600);
+    private final Set<SessionId> it = Set.of(id);
     private final Set<SessionId> none = Set.of();
 
     @Test
-    void waitingBeatsRunningBeatsNewBeatsAge() {
-        assertThat(ChatShellComponent.badge(chat, it, it, it)).isEqualTo(ChatShellComponent.BADGE_NEEDS_INPUT);
-        assertThat(ChatShellComponent.badge(chat, none, it, it)).isEqualTo(ChatShellComponent.BADGE_RUNNING);
-        assertThat(ChatShellComponent.badge(chat, none, none, it)).isEqualTo(ChatShellComponent.BADGE_NEW);
-        assertThat(ChatShellComponent.badge(chat, none, none, none)).isEqualTo("3h");
+    void anApprovalBeatsAQuestionBeatsRunningBeatsNewBeatsAge() {
+        assertThat(ChatShellComponent.badge(chat(id, ManagedSession.Status.NEEDS_APPROVAL, startedAt), it, it))
+                .isEqualTo(ChatShellComponent.BADGE_NEEDS_APPROVAL);
+        assertThat(ChatShellComponent.badge(chat(id, ManagedSession.Status.NEEDS_INPUT, startedAt), it, it))
+                .isEqualTo(ChatShellComponent.BADGE_NEEDS_INPUT);
+        assertThat(ChatShellComponent.badge(chat(id, ManagedSession.Status.IDLE, startedAt), it, it))
+                .isEqualTo(ChatShellComponent.BADGE_RUNNING);
+        assertThat(ChatShellComponent.badge(chat(id, ManagedSession.Status.BUSY, startedAt), none, none))
+                .isEqualTo(ChatShellComponent.BADGE_RUNNING);
+        assertThat(ChatShellComponent.badge(chat(id, ManagedSession.Status.IDLE, startedAt), none, it))
+                .isEqualTo(ChatShellComponent.BADGE_NEW);
+        assertThat(ChatShellComponent.badge(chat(id, ManagedSession.Status.IDLE, startedAt), none, none))
+                .isEqualTo("3h");
     }
 }

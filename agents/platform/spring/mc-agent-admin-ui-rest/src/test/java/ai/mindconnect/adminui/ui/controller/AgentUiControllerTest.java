@@ -64,7 +64,7 @@ class AgentUiControllerTest {
         agents = new RepositoryAgentManagement(agentRepository);
         sessions = new RepositorySessionManagement(sessionRepository, store, agentRepository,
                 SessionDirectoryPolicy.unrestricted(), List.of(),
-                new ai.mindconnect.agent.management.SessionLifecycle(sessionRepository, session -> java.util.Optional.empty()));
+                new ai.mindconnect.agent.management.SessionLifecycle(sessionRepository, session -> java.util.Optional.empty(), session -> java.util.List.of()));
         scout = agents.create(ManagedAgent.of(SCOUT));
         store.create(new Session(ALICES, UserId.of("alice"), null, SCOUT, Map.of(), NOW));
 

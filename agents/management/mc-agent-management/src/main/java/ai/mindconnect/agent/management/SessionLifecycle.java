@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.management;
 
 import java.time.Duration;
-import java.util.Map;
+import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
@@ -13,6 +13,8 @@ import ai.mindconnect.agent.management.api.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.management.api.port.out.SessionLifecycleListener;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.api.domain.Turn;
@@ -23,12 +25,16 @@ import ai.mindconnect.channel.ChannelRegistry;
 
 /**
  * What goes on in the sessions of an installation, as far as a list of
- * sessions is concerned: which are busy, which wait, which were opened,
- * renamed or deleted. It hears every session's stream — contributed to the
- * runtime as a listener — and tells each user of their own sessions.
+ * sessions is concerned: which are busy, which wait for an approval or an
+ * answer, which were opened, renamed or deleted. It hears every session's
+ * stream — contributed to the runtime as a listener — and tells each user of
+ * their own sessions.
  *
- * <p>A session's status is read from its turn, here and nowhere else: when
- * a session is read, and when one of its turns begins, asks or ends.
+ * <p>A session's status is found by one rule, here and nowhere else: what
+ * waits for an answer in its tree, else its turn. It is found anew when
+ * something in the tree begins, asks, is answered or ends, and kept in the
+ * metadata of the session at the top when it changes, so a list reads it
+ * without asking every session's turns.
  *
  * <p>A user's listeners hear from now on, each on a thread of its own, so a
  * slow one costs the turn that reports nothing. What is told lives in this
@@ -42,28 +48,81 @@ public final class SessionLifecycle implements SessionEventListener {
 
     private final SessionRepository sessions;
     private final Function<SessionId, Optional<Turn>> runningTurn;
+    private final Function<SessionId, List<Interruption>> openInterruptions;
     private final ChannelRegistry channels = new ChannelRegistry().withIdleEviction(IDLE);
-    /** The status last told of each session that is not idle, by its user and id. */
-    private final Map<String, ManagedSession.Status> statusTold = new ConcurrentHashMap<>();
 
-    /** @param runningTurn the turn of a session that has not ended, if there is one */
-    public SessionLifecycle(SessionRepository sessions, Function<SessionId, Optional<Turn>> runningTurn) {
+    /**
+     * @param runningTurn       the turn of a session that has not ended, if there is one
+     * @param openInterruptions what waits for an answer in a session and every session beneath it
+     */
+    public SessionLifecycle(SessionRepository sessions, Function<SessionId, Optional<Turn>> runningTurn,
+                            Function<SessionId, List<Interruption>> openInterruptions) {
         this.sessions = sessions;
         this.runningTurn = runningTurn;
+        this.openInterruptions = openInterruptions;
     }
 
-    /** What goes on in the session right now, read from its turn. */
     /** The turn of the session that has not ended, if there is one. */
     Optional<Turn> runningTurn(SessionId sessionId) {
         return runningTurn.apply(sessionId);
     }
 
+    /**
+     * What goes on in the session and the sessions beneath it right now: an approval that waits
+     * comes first, then any other question, then whether its turn runs.
+     */
     ManagedSession.Status statusOf(SessionId sessionId) {
+        List<Interruption> open = openInterruptions.apply(sessionId);
+        if (open.stream().anyMatch(asked -> Interruption.TOOL_APPROVAL.equals(asked.kind()))) {
+            return ManagedSession.Status.NEEDS_APPROVAL;
+        }
+        if (!open.isEmpty()) {
+            return ManagedSession.Status.NEEDS_INPUT;
+        }
         return runningTurn.apply(sessionId).map(turn -> switch (turn.status()) {
-            case INTERRUPTED -> ManagedSession.Status.WAITING;
-            case QUEUED, RUNNING, WAITING -> ManagedSession.Status.BUSY;
+            case QUEUED, RUNNING, WAITING, INTERRUPTED -> ManagedSession.Status.BUSY;
             case COMPLETED, INCOMPLETE, CANCELLED, FAILED -> ManagedSession.Status.IDLE;
         }).orElse(ManagedSession.Status.IDLE);
+    }
+
+    /** The status the session's metadata keeps: {@link ManagedSession.Status#IDLE} where none is kept. */
+    static ManagedSession.Status storedStatus(Session session) {
+        if (session.metadata().get(ManagedSession.STATUS) instanceof String stored) {
+            for (ManagedSession.Status status : ManagedSession.Status.values()) {
+                if (status.name().equals(stored)) {
+                    return status;
+                }
+            }
+        }
+        return ManagedSession.Status.IDLE;
+    }
+
+    /**
+     * Finds the status of a session at the top of its tree anew and, where it is not what is
+     * kept, keeps it and tells the session's user. A session beneath another keeps none: the
+     * session at the top shows what goes on in the tree.
+     *
+     * @return the session's status now
+     */
+    ManagedSession.Status refresh(Session session) {
+        ManagedSession.Status status = statusOf(session.id());
+        if (session.parentId() == null && status != storedStatus(session)) {
+            // Two events of one tree may find the same status at once: the user is told by whoever changes it.
+            AtomicBoolean kept = new AtomicBoolean();
+            sessions.update(session.id(), stored -> {
+                if (storedStatus(stored) == status) {
+                    return stored;
+                }
+                kept.set(true);
+                return status == ManagedSession.Status.IDLE
+                        ? stored.withoutMetadata(ManagedSession.STATUS)
+                        : stored.withMetadata(ManagedSession.STATUS, status.name());
+            });
+            if (kept.get()) {
+                tell(session.userId(), new SessionLifecycleEvent.StatusChanged(session.id(), status));
+            }
+        }
+        return status;
     }
 
     Subscription subscribe(UserId user, SessionLifecycleListener listener) {
@@ -80,13 +139,16 @@ public final class SessionLifecycle implements SessionEventListener {
 
     @Override
     public void onEvent(SessionEvent event) {
-        // What a turn says while it runs is nothing a list shows: only that it begins, asks and ends.
+        // What a turn says while it runs is nothing a list shows: only that it begins, asks, is answered and ends.
         switch (event.typed()) {
-            case TurnStreamEvent.AskingLlm asking -> status(event, ManagedSession.Status.BUSY);
-            case SessionStreamEvent.Waiting waiting -> status(event, ManagedSession.Status.WAITING);
-            case SessionStreamEvent.Resumed resumed -> status(event, ManagedSession.Status.BUSY);
-            case SessionStreamEvent.Done done -> ended(event);
-            case SessionStreamEvent.Error error -> ended(event);
+            case TurnStreamEvent.AskingLlm asking -> asking(event);
+            case TurnInterruptionEvent.ApprovalRequested requested -> changed(event);
+            case TurnInterruptionEvent.InputRequested requested -> changed(event);
+            case SessionStreamEvent.Waiting waiting -> changed(event);
+            case SessionStreamEvent.ApprovalResolved resolved -> changed(event);
+            case SessionStreamEvent.Resumed resumed -> changed(event);
+            case SessionStreamEvent.Done done -> changed(event);
+            case SessionStreamEvent.Error error -> changed(event);
             case SessionStreamEvent.Other other when TITLE_FOUND.equals(event.kind()) ->
                     sessions.find(event.sessionId()).ifPresent(session -> tell(session.userId(),
                             new SessionLifecycleEvent.Renamed(session.id(),
@@ -95,25 +157,20 @@ public final class SessionLifecycle implements SessionEventListener {
         }
     }
 
-    /** The turn that was submitted is over: its session is idle. A sub-agent's end leaves the turn above it running. */
-    private void ended(SessionEvent event) {
-        if (!event.ofSubAgent()) {
-            status(event, ManagedSession.Status.IDLE);
-        }
+    /**
+     * The model is asked once in every round of every turn: a session already busy stays busy,
+     * so its status is only found anew when it was something else — a turn that begins, a turn
+     * that goes on after a question was answered.
+     */
+    private void asking(SessionEvent event) {
+        topOf(event.sessionId())
+                .filter(session -> storedStatus(session) != ManagedSession.Status.BUSY)
+                .ifPresent(this::refresh);
     }
 
     /** Whichever session of the tree it happened in, it is the session the user sees that changes. */
-    private void status(SessionEvent event, ManagedSession.Status status) {
-        topOf(event.sessionId()).ifPresent(session -> {
-            // Several things say the same of a session — an answer, then the model being asked again:
-            // a user is told when the status changes, not each time it is confirmed.
-            String told = session.userId() + "/" + session.id().value();
-            ManagedSession.Status before = status == ManagedSession.Status.IDLE
-                    ? statusTold.remove(told) : statusTold.put(told, status);
-            if (before != status) {
-                tell(session.userId(), new SessionLifecycleEvent.StatusChanged(session.id(), status));
-            }
-        });
+    private void changed(SessionEvent event) {
+        topOf(event.sessionId()).ifPresent(this::refresh);
     }
 
     /** The session at the top of the tree this one is in. */

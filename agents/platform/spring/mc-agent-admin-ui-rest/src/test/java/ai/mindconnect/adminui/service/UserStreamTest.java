@@ -83,7 +83,7 @@ class UserStreamTest {
                 new DefaultSessionStore(stored, messages),
                 new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ScopeSupplier.local()),
                 ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy.unrestricted(), List.of(),
-                new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> Optional.empty()));
+                new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> Optional.empty(), session -> java.util.List.of()));
         stream = new UserStream(Optional.of(monitor), sessions, new ObjectMapper());
     }
 

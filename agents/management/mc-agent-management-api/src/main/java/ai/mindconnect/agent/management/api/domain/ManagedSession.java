@@ -97,16 +97,25 @@ public record ManagedSession(
     }
 
     /**
-     * What goes on in a session right now. Read from its turns whenever the
-     * session is read, never stored: a status that is kept is wrong after
-     * the first turn that dies.
+     * Metadata key of the status a session at the top of its tree was last found in: the name of
+     * a {@link Status}, absent for {@link Status#IDLE}. Kept so a list of sessions reads it
+     * without asking every session's turns; reading one session finds it anew.
+     */
+    public static final String STATUS = "status";
+
+    /**
+     * What goes on in a session and the sessions beneath it right now: whether anything in its
+     * tree waits for an answer, else whether a turn of it runs. A list of sessions shows the
+     * status last found and kept under {@link #STATUS}; reading one session finds it anew.
      */
     public enum Status {
-        /** No turn runs. */
+        /** No turn runs, nothing waits for an answer. */
         IDLE,
         /** A turn runs, or waits for its tools or its turn. */
         BUSY,
-        /** A turn stopped to ask and waits for an answer: an approval, a question. */
-        WAITING
+        /** A tool call in the session or a session beneath it waits for an approval. */
+        NEEDS_APPROVAL,
+        /** The session or a session beneath it asked the user something and waits for the answer. */
+        NEEDS_INPUT
     }
 }

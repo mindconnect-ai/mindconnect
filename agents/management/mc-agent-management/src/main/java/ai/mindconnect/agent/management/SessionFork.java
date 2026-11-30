@@ -47,6 +47,8 @@ final class SessionFork {
         metadata.remove(SessionSummaryStore.SUMMARY);
         // The source's sub-agent sessions stay the source's: the fork cannot reach them and names its own.
         metadata.remove(Session.SUB_AGENT_SESSION_NAMES);
+        // What the source waits for is not the copy's: the copy is found idle until a turn of its own begins.
+        metadata.remove(ManagedSession.STATUS);
         if (source.metadata().get(ManagedSession.TITLE) instanceof String title && !title.isBlank()) {
             metadata.put(ManagedSession.TITLE, title + MARK);
         }

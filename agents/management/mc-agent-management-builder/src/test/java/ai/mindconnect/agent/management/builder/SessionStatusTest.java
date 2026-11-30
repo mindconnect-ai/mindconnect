@@ -1,0 +1,207 @@
+package ai.mindconnect.agent.management.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.session.api.domain.AgentMetadata;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.schema.Schema;
+
+/**
+ * The status a list of sessions shows is the one kept by the session lifecycle as the real turns
+ * of an installation begin, ask, are answered and end: no fake turn service decides the order of
+ * those events here.
+ */
+@Timeout(30)
+class SessionStatusTest {
+
+    /** Each agent answers from a script of its own; the background calls for a title get a title. */
+    private static final class ScriptedModel implements ModelGateway {
+        private final Map<String, Deque<TurnMessage>> scripts = new ConcurrentHashMap<>();
+        private final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
+
+        void add(String instructions, TurnMessage answer) {
+            scripts.computeIfAbsent(instructions, key -> new ArrayDeque<>()).add(answer);
+        }
+
+        @Override
+        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request,
+                                          TurnEventListener events) {
+            if (requestId.startsWith("session-title")) {
+                return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+            }
+            prompts.add(request);
+            Deque<TurnMessage> script = scripts.entrySet().stream()
+                    .filter(entry -> request.instructions().startsWith(entry.getKey()))
+                    .map(Map.Entry::getValue).findFirst().orElse(new ArrayDeque<>());
+            return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()),
+                    new Usage(10, 1));
+        }
+
+        @Override
+        public void cancel(String requestId) {
+        }
+    }
+
+    private static final UserId ADA = UserId.of("ada");
+    private static final String LEADS = "You delegate.";
+    private static final String OPERATES = "You operate.";
+    private static final AgentDefinition OPERATOR = askingToDeploy(AgentDefinition.of("operator", "Deploys.", OPERATES));
+    private static final AgentDefinition LEAD = askingToDeploy(AgentDefinition.of("lead", "Delegates.", LEADS)
+            .withTool("hold").withSubAgent("operator"));
+
+    @TempDir
+    Path data;
+
+    private final ScriptedModel model = new ScriptedModel();
+    private final CountDownLatch held = new CountDownLatch(1);
+    private final CountDownLatch release = new CountDownLatch(1);
+    private final Tool hold = Tool.of("hold", "Waits until the test lets it go.", Schema.object(), arguments -> {
+        held.countDown();
+        try {
+            release.await(20, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return "let go";
+    });
+    private final Tool deploy = Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed");
+    private ManagementRuntime runtime;
+    private TurnService turns;
+    private Session lead;
+
+    private void assemble() {
+        runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .registryTool(hold, deploy).agent(LEAD).agent(OPERATOR).build();
+        turns = runtime.sessionRuntime().turnService();
+        lead = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD));
+    }
+
+    @AfterEach
+    void close() {
+        release.countDown();
+        if (runtime != null) {
+            runtime.close();
+        }
+    }
+
+    @Test
+    void a_turn_is_listed_busy_while_it_runs_and_idle_once_it_ended() throws InterruptedException {
+        assemble();
+        model.add(LEADS, call("h1", "hold"));
+        model.add(LEADS, TurnMessage.assistant("Held."));
+
+        TurnId turn = turns.submit(TurnRequest.text(lead.id(), "Hold on."));
+        assertThat(held.await(10, TimeUnit.SECONDS)).isTrue();
+        await(() -> listed() == ManagedSession.Status.BUSY);
+
+        release.countDown();
+        await(() -> turns.find(turn).orElseThrow().status().isFinal());
+        await(() -> listed() == ManagedSession.Status.IDLE);
+    }
+
+    @Test
+    void a_turn_whose_tool_waits_for_approval_is_listed_so_and_idle_once_approved_and_ended()
+            throws InterruptedException {
+        assemble();
+        model.add(LEADS, call("d1", "deploy"));
+        model.add(LEADS, TurnMessage.assistant("Deployed."));
+
+        TurnId turn = turns.submit(TurnRequest.text(lead.id(), "Deploy."));
+        await(() -> listed() == ManagedSession.Status.NEEDS_APPROVAL);
+
+        Interruption open = turns.openInterruptions(lead.id()).getFirst();
+        turns.resume(TurnId.of(open.turnId()), List.of(InterruptionAnswer.approve(open.id())));
+        await(() -> turns.find(turn).orElseThrow().status().isFinal());
+        await(() -> listed() == ManagedSession.Status.IDLE);
+        assertThat(turns.find(turn).orElseThrow().outcome().text()).isEqualTo("Deployed.");
+    }
+
+    @Test
+    void a_background_sub_agents_approval_is_listed_on_the_lead_after_its_turn_ended() throws InterruptedException {
+        assemble();
+        model.add(LEADS, TurnMessage.toolCalls(List.of(new ToolCall("r1", "run_agent",
+                Map.of("name", "operator", "message", "Deploy it.", "background", true)))));
+        model.add(LEADS, TurnMessage.assistant("Started it."));
+        model.add(OPERATES, call("d1", "deploy"));
+        model.add(OPERATES, TurnMessage.assistant("Deployed it."));
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it deployed."));
+        await(() -> turns.find(leadTurn).orElseThrow().status().isFinal());
+        await(() -> listed() == ManagedSession.Status.NEEDS_APPROVAL);
+
+        Interruption open = turns.openInterruptions(lead.id()).getFirst();
+        assertThat(open.sessionId()).isNotEqualTo(lead.id().value());
+        turns.resume(TurnId.of(open.turnId()), List.of(InterruptionAnswer.approve(open.id())));
+
+        // The report reaches the lead as a turn of its own; once that one ended, nothing goes on in the tree.
+        await(() -> model.prompts.stream().anyMatch(prompt -> prompt.instructions().startsWith(LEADS)
+                && prompt.history().getLast().text().endsWith("Deployed it.")));
+        await(() -> turns.runningTurn(lead.id()).isEmpty() && turns.openInterruptions(lead.id()).isEmpty());
+        await(() -> listed() == ManagedSession.Status.IDLE);
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────
+
+    /** The status the list shows for the lead: the one kept, not found anew. */
+    private ManagedSession.Status listed() {
+        return runtime.sessionManagement().list(ADA).stream()
+                .filter(session -> session.id().equals(lead.id()))
+                .map(ManagedSession::status).findFirst().orElseThrow();
+    }
+
+    /** The agent with the tool deploy, which its binding says to ask about before every call. */
+    private static AgentDefinition askingToDeploy(AgentDefinition agent) {
+        List<ToolBinding> tools = new ArrayList<>(agent.tools());
+        tools.add(new ToolBinding("deploy", false, Map.of(AgentMetadata.NEEDS_APPROVAL, true)));
+        return new AgentDefinition(agent.name(), agent.description(), agent.instructions(), agent.modelSettings(),
+                tools, agent.maxRounds(), agent.metadata());
+    }
+
+    private static TurnMessage call(String callId, String toolName) {
+        return TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, Map.of())));
+    }
+
+    private static void await(BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (!condition.getAsBoolean()) {
+            assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
+            Thread.sleep(10);
+        }
+    }
+}

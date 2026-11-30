@@ -58,7 +58,7 @@ class SessionForkTest {
     /** The turn under way, per session, as the turn service would tell. */
     private final Map<SessionId, Turn> running = new HashMap<>();
     private final SessionLifecycle lifecycle = new SessionLifecycle(sessions,
-            session -> Optional.ofNullable(running.get(session)));
+            session -> Optional.ofNullable(running.get(session)), session -> List.of());
     private final SessionManagement management = new RepositorySessionManagement(sessions, store, agents,
             SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
     /** Told on the listener's own thread, in the order things happened. */
@@ -197,6 +197,15 @@ class SessionForkTest {
         assertThat(management.forkAsChild(source.id()).metadata()).doesNotContainKey(Session.SUB_AGENT_SESSION_NAMES);
         assertThat(management.find(source.id()).orElseThrow().metadata())
                 .containsEntry(Session.SUB_AGENT_SESSION_NAMES, List.of("verifier-1"));
+    }
+
+    @Test
+    void the_status_kept_for_the_source_stays_with_it() {
+        ManagedSession source = chat();
+        store.update(source.id(), session -> session.withMetadata(ManagedSession.STATUS, "NEEDS_APPROVAL"));
+
+        assertThat(management.fork(source.id()).metadata()).doesNotContainKey(ManagedSession.STATUS);
+        assertThat(management.fork(source.id()).status()).isEqualTo(ManagedSession.Status.IDLE);
     }
 
     @Test

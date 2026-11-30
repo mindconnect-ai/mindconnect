@@ -325,9 +325,11 @@ without polling.
 The same stream carries what happens in your sessions while you are not
 looking at them: a turn started or finished, a tool waiting for your answer, a
 chat that got its title. The chat's history reflects it — a conversation with
-a turn in flight says `running` where its age would be, one with an approval
-card open says `needs input` — and it does so in every tab, whichever one
-sent the message.
+a turn in flight says `running` where its age would be, one where a tool call
+waits for an approval — its own or a sub-agent's — says `needs approval`, one
+where the agent asked you something says `needs input` — and it does so in
+every tab, whichever one sent the message. The sessions table of an agent says
+`Needs approval` and `Needs input` in its status column.
 
 One thing to know about tabs: over HTTP/1.1 a browser keeps at most six
 connections open per site, and every stream the app holds is one of them —
