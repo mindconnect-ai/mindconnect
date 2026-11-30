@@ -63,9 +63,13 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
   - `mc-workflow-spi-lookup`, `mc-workflow-test`: pluggable-step lookup, test fixtures
 
 - **`agents/`** — the agentic runtime (the centerpiece), split along a
-  core/adapter seam (`-core` modules carry domain + ports, siblings the implementations)
+  directory per level — `shared/`, `loop/`, `session/`, `tools/`, `management/`, `platform/`
+  (Spring only in `platform/spring/`), `demo/`, and `vectorstore/` beside them; `-api` modules
+  carry domain + ports, a module's `-file` and `-pg` adapters lie beside it. Every module, one
+  line each: `website/docs/agents/modules.md`
   - `mc-agents-parent/` — the area parent POM
-  - `core/` — libraries (no runnable apps)
+  - the libraries (no runnable apps), in `shared/`, `session/`, `tools/core/` and the areas
+    `llm/` and `filestore/`
     - `mc-agent-domain`: the area's shared ids, package `ai.mindconnect.agent` —
       `EntityId`, `UserId`, `AgentId` and `SessionId`, nothing else: the tool SPI, the
       runtime API (`mc-agent-session-api`) and the management API name a session, a user and
@@ -97,8 +101,9 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
       plugins a runtime can leave out — memory, prompt, trace, review, title, attachments, tool results
     - `mc-llm-model-api` / `mc-llm-model-standard` / `mc-llm-gateway` (in `llm/`): what a model implements, called with an endpoint and a resolved request, never a config / our chat, embedding and transcription models per provider / the gateways (one per kind), which route by config name and merge the config's defaults with the request's overrides once
     - `mc-llm-model-catalog` (in `llm/`): which models a provider serves, for the config form
-    - `mc-file-store-core` / `mc-file-store`: the runtime's uploads, id-addressed — the ports the
-      runtime core depends on / the filesystem backend (Postgres: `filestore/mc-file-store-pg`)
+    - `mc-file-store-api` / `mc-file-store` / `mc-file-store-file` (in `filestore/`): the runtime's
+      uploads, id-addressed — the ports the runtime core depends on / the backend picked by type /
+      the filesystem backend (Postgres: `filestore/mc-file-store-pg`)
     - `mc-agent-tool-api`: how a tool is bound — `ToolFactory`, `MultiToolProvider`, `ToolRegistry`; a tool is
       the loop's `Tool` (`mc-agent-loop-api`);
       `WorkspaceFiles` / `WorkspaceProvider`: where file tools read and write and where `bash` runs
@@ -150,9 +155,9 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     `mc-vector-store-pgvector` (`PgEmbeddingIndex`, one `mc_embedding` table). A side area
     that only lies here: it knows no agents, takes the namespace from `common/mc-scope`
     (`TenantScope`) and names owners with its own `OwnerId`
-  - `adapter/` — alternative implementations of the core ports; `postgres/mc-*-pg`
+  - the Postgres adapters lie beside their module in its level directory; the `mc-*-pg`
     modules store domain objects as JSONB documents via `common/mc-jdbc`
-  - `platform/spring/mc-agent-starter-*` — Spring Boot starters: `mc-agent-starter-runtime` builds the runtime
+  - `platform/spring/mc-agent-starter-*` — Spring Boot starters: `mc-agent-starter-session` builds the runtime
     from the features and exports its beans; `mc-agent-starter-file` (default) and
     `mc-agent-starter-postgres` supply the `Persistence` (`mindconnect.persistence` picks)
     plus users and tokens; `mc-agent-starter-namespace` the per-request scope;
@@ -248,9 +253,10 @@ the thing to grep for.
   mapper reads and writes, so the record carries no Jackson. The record lives in
   the module that owns the entity; `mc-agent-domain` admits a type only when two modules
   that do not depend on each other need it. Template: `ConversationId`.
-- **Core/adapter seam per module pair.** `mc-<x>-core` holds `domain`, `port` and the
-  application `service`; the sibling `mc-<x>` holds the adapters; Postgres adapters (`mc-<x>-pg`) sit
-  beside them in the same layer directory and store domain objects as JSONB through `common/mc-jdbc`.
+- **API/adapter seam per module family.** `mc-<x>-api` holds `domain` and `port`; `mc-<x>` the
+  application `service` with its stores in memory; the adapters `mc-<x>-file` and `mc-<x>-pg` sit
+  beside them in the same level directory, the Postgres one storing domain objects as JSONB through
+  `common/mc-jdbc`.
 - **Namespace at the adapter, not in the id.** Ids, domain objects, ports and services carry
   no namespace. A persistence adapter takes the `ScopeSupplier` in its constructor and asks
   it on every call for the namespace (`Scope` = namespace + optional `UserId` + host

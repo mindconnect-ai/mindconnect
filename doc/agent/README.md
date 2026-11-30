@@ -31,7 +31,7 @@ comes back.
 | File | Content | Read by |
 | --- | --- | --- |
 | `conventions.md` | how code is written here, with good and bad examples; what the build checks | every session that writes code, `/tidy` |
-| `architecture.md` | the architecture as it is: areas, layout, the core/adapter seam, the patterns with a name | every plan that crosses a module, `/tidy` |
+| `architecture.md` | the architecture as it is: areas, layout, the API/adapter seam, the patterns with a name | every plan that crosses a module, `/tidy` |
 
 There is deliberately no code formatter in the build; see
 `../decisions/0006-no-formatter-editorconfig.md`.

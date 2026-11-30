@@ -42,7 +42,9 @@ names the artifact to add.
 person, reaches the round cap, is cancelled) is thrown as a
 `TurnNotCompletedException` that carries the outcome. Streaming, approvals,
 skills and sub-agents are the next steps — see `agents/demo/mc-agent-loop-demo`
-and, for sessions, [embedding the runtime](./embedding.md).
+and, for sessions, [embedding the runtime](./embedding.md). Which builder fits
+which program — a loop, sessions, one installation, Spring Boot — is on
+[Entry points](./entry-points.md).
 
 The rest of this page runs the Admin UI.
 
@@ -61,14 +63,16 @@ checkout. The `snapshot` pre-release carries the current development build of
 main as a single self-contained file:
 
 ```bash
-curl -LO https://github.com/mindconnect-ai/mindconnect/releases/download/snapshot/mc-agent-admin-ui-app-0.0.3-SNAPSHOT-exec.jar
+base=https://github.com/mindconnect-ai/mindconnect/releases/download/snapshot
+VERSION=$(curl -sL $base/snapshot.txt | sed -n 's/^version: //p')
+curl -LO $base/mc-agent-admin-ui-app-$VERSION-exec.jar
 export MINDCONNECT_ENCRYPTION_SECRET_KEY="change-me-to-a-32-char-secret!!!"
-java -jar mc-agent-admin-ui-app-0.0.3-SNAPSHOT-exec.jar
+java -jar mc-agent-admin-ui-app-$VERSION-exec.jar
 ```
 
 The file name carries the version, so it changes when a release opens the next
 one. `snapshot.txt` next to it names the current build (version, commit, build
-time) — that is the file to read before assembling a URL.
+time); the second line reads the version from it.
 
 These are development builds, replaced in place whenever the snapshot workflow
 runs. Released versions live on [Maven
