@@ -65,14 +65,21 @@ public final class ApprovalCardComponent {
                 .approvalAnswered(sessionId.value(), callId, approved, scope, null));
     }
 
+    /**
+     * @param askingSessionName the sub-agent session whose call waits, as the chat's agent knows it
+     *                          ({@code operator-1}); {@code null} when the chat's own agent asks
+     */
     public static UiList.Item approvalCard(SessionId sessionId, String callId,
-                                           String toolName, String argsJson, String time) {
+                                           String toolName, String argsJson, String time,
+                                           String askingSessionName) {
 
         // Buttons live IN the card body (a plain stack renders them as real,
         // always-visible buttons — item.action() would make them hover icons);
         // the arguments fold away behind their own collapsible row.
+        String asker = askingSessionName == null ? "The agent"
+                : "The sub-agent session **`" + askingSessionName + "`**";
         var intro = UiMarkdown.of("approval-intro-" + callId,
-                "The agent wants to run **`" + toolName + "`**.");
+                asker + " wants to run **`" + toolName + "`**.");
         var params = ai.mindconnect.ui.model.UiList.of("approval-params-list-" + callId, null);
         params.item(UiList.Item.of("approval-params-" + callId, "Parameters")
                 .collapsible("show", false)

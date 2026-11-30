@@ -30,12 +30,15 @@ class SessionTurnsTest {
 
     private static final SessionId SESSION = SessionId.of("s1");
     private static final TurnId TURN = TurnId.of("t1");
+    private static final SessionId SUB_SESSION = SessionId.of("s1-operator");
+    private static final TurnId SUB_TURN = TurnId.of("t2");
 
     private final TurnService turns = mock(TurnService.class);
     private final SessionTurns sessionTurns = new SessionTurns(runtimeWith(turns));
 
     @Test
     void an_approval_is_answered_on_the_interruption_of_its_tool_call() {
+        when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(TURN, SESSION, "c1")));
         when(turns.runningTurn(SESSION)).thenReturn(Optional.of(waitingFor("c1")));
 
         assertThat(sessionTurns.answerApproval(SESSION, "c1", true, false)).contains(TURN);
@@ -45,11 +48,39 @@ class SessionTurnsTest {
 
     @Test
     void a_card_nothing_waits_for_is_stale() {
-        when(turns.runningTurn(SESSION)).thenReturn(Optional.of(waitingFor("c1")));
+        when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(TURN, SESSION, "c1")));
 
         assertThat(sessionTurns.answerApproval(SESSION, "unknown", true, false)).isEmpty();
 
         verify(turns, never()).resume(any(), any());
+    }
+
+    @Test
+    void the_open_approvals_include_those_of_a_sub_session() {
+        Interruption background = asked(SUB_TURN, SUB_SESSION, "b1");
+        when(turns.openInterruptions(SESSION)).thenReturn(List.of(background));
+
+        assertThat(sessionTurns.open(SESSION)).containsExactly(background);
+    }
+
+    @Test
+    void an_approval_a_background_sub_agent_asks_for_resumes_the_sub_sessions_turn() {
+        when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(SUB_TURN, SUB_SESSION, "b1")));
+        when(turns.runningTurn(SESSION)).thenReturn(Optional.empty());
+
+        assertThat(sessionTurns.answerApproval(SESSION, "b1", false, false)).contains(SUB_TURN);
+
+        verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.reject("b1", "")));
+    }
+
+    @Test
+    void while_the_sessions_own_turn_runs_the_caller_follows_that_turn() {
+        when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(SUB_TURN, SUB_SESSION, "b1")));
+        when(turns.runningTurn(SESSION)).thenReturn(Optional.of(waitingFor("b1")));
+
+        assertThat(sessionTurns.answerApproval(SESSION, "b1", true, true)).contains(TURN);
+
+        verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.approveAlways("b1")));
     }
 
     @Test
@@ -61,9 +92,13 @@ class SessionTurnsTest {
     }
 
     private static Turn waitingFor(String callId) {
-        Interruption interruption = new Interruption(TURN.value(), SESSION.value(), Interruption.TOOL_APPROVAL,
+        return new Turn(TURN, null, SESSION, null, TurnStatus.INTERRUPTED, List.of(asked(TURN, SESSION, callId)),
+                null, null);
+    }
+
+    private static Interruption asked(TurnId turnId, SessionId sessionId, String callId) {
+        return new Interruption(turnId.value(), sessionId.value(), Interruption.TOOL_APPROVAL,
                 new ToolCall(callId, "bash", Map.of()), Map.of());
-        return new Turn(TURN, null, SESSION, null, TurnStatus.INTERRUPTED, List.of(interruption), null, null);
     }
 
     private static PluginRegistry runtimeWith(TurnService turns) {

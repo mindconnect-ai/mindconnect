@@ -47,7 +47,12 @@ public final class TurnFrameTranslator {
             // Whoever asks, the question is the turn's: the card stands in the chat of the turn.
             case TurnInterruptionEvent.ApprovalRequested asked -> Optional.of(TurnFrame.approvalRequested(asked.requestId(),
                     asked.callId(), asked.toolName(), asked.arguments(),
-                    asked.originSessionId() == null ? session : asked.originSessionId()));
+                    asked.originSessionId() == null ? session : asked.originSessionId(), asked.turnId()));
+            // Told once, whoever answered or when the time limit passed: the card goes where it stood.
+            case SessionStreamEvent.ApprovalResolved resolved -> Optional.of(TurnFrame.approvalResolved(
+                    resolved.requestId(), resolved.callId(),
+                    resolved.originSessionId() == null ? session : resolved.originSessionId(), resolved.turnId(),
+                    resolved.resolution().name()));
             case TurnStreamEvent.TurnUsage usage -> own
                     ? Optional.of(TurnFrame.turnUsage(usage.inputTokens(), usage.outputTokens())) : Optional.empty();
             case SessionStreamEvent.Done done -> own ? Optional.of(TurnFrame.done()) : Optional.empty();

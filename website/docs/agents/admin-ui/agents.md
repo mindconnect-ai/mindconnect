@@ -81,7 +81,11 @@ a turn is not supported yet. The chat view also offers:
 - **file attachments** on a turn, and a **Stop** button for a running stream
   (streams survive a page reload — you can re-attach);
 - **tool-call approvals** — tools flagged `needsApproval` pause the turn with
-  an approve/deny card;
+  an approve/deny card. A sub-agent's request shows in the chat too, also one
+  of a sub-agent running in the background, and its card names the sub-agent
+  session that asks (`operator-1`). The card goes once the request is answered
+  — here or in another tab; one nobody answers within the approval time limit
+  is rejected, and a short note in the chat says so;
 - **Regenerate** a turn, **delete from a message onward**, and clear the chat;
 - inspectors for **working memory** (with a manual Compress action),
   **traces**, **todos** and **files** — the session's directories (working

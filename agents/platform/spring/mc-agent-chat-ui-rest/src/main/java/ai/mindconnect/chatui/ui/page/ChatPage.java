@@ -328,6 +328,15 @@ public final class ChatPage {
     }
 
     /**
+     * An approval no longer waits — answered here, in another client, or by nobody in time: its
+     * card goes, and one that timed out leaves a note that says so.
+     */
+    public UiPatch approvalResolved(String callId, boolean timedOut) {
+        UiPatch removed = MessageListComponent.removeApprovalCard(callId);
+        return timedOut ? removed.patch(messages.appendApprovalTimedOutNotice(callId)) : removed;
+    }
+
+    /**
      * Streaming start for a RESUMED turn (approval answered): no user bubble
      * to append — the trigger was a card click, not typed text. Only the form
      * swaps to its streaming state (Send → Stop).

@@ -32,7 +32,7 @@ class ChatDialogActionUrlsTest {
     @Test
     void theThreeApprovalButtonsDifferOnlyInTheirAnswer() throws Exception {
         String out = json(ApprovalCardComponent.approvalCard(
-                SESSION, "call-1", "bash", "{}", "12:00"));
+                SESSION, "call-1", "bash", "{}", "12:00", null));
 
         String base = "/chat/api/sessions/" + SESSION_VALUE + "/approval?callId=call-1";
         assertThat(out).contains("\"url\":\"" + base + "&approved=false&scope=once\"");
@@ -44,10 +44,21 @@ class ChatDialogActionUrlsTest {
     @Test
     void theCallIdIsEncodedByTheBuilder() throws Exception {
         String out = json(ApprovalCardComponent.approvalCard(
-                SESSION, "call/with space", "bash", "{}", "12:00"));
+                SESSION, "call/with space", "bash", "{}", "12:00", null));
 
         assertThat(out).doesNotContain("callId=call/with space");
         assertThat(out).contains("callId=call/with%20space&approved=");
+    }
+
+    /** A sub-agent session's request, also one in the background, says who asks. */
+    @Test
+    void anApprovalOfASubAgentSessionNamesThatSession() throws Exception {
+        String own = json(ApprovalCardComponent.approvalCard(SESSION, "call-1", "bash", "{}", "12:00", null));
+        String sub = json(ApprovalCardComponent.approvalCard(
+                SESSION, "call-2", "restart_service", "{}", "12:00", "operator-1"));
+
+        assertThat(own).contains("The agent wants to run **`bash`**.");
+        assertThat(sub).contains("The sub-agent session **`operator-1`** wants to run **`restart_service`**.");
     }
 
     @Test

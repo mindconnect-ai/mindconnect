@@ -1388,11 +1388,13 @@ public class ChatUiController {
     /** The card that asks for the approval of one tool call. */
     private ai.mindconnect.ui.model.UiList.Item approvalCard(SessionId sessionId, Interruption interruption) {
         return approvalCard(sessionId, interruption.call().callId(), interruption.call().toolName(),
-                interruption.call().arguments());
+                interruption.call().arguments(), interruption.sessionId());
     }
 
+    /** @param askingSessionId the session whose call waits: the chat's own, or a sub-agent's beneath it */
     private ai.mindconnect.ui.model.UiList.Item approvalCard(SessionId sessionId, String callId,
-                                                                    String toolName, Map<String, Object> arguments) {
+                                                                    String toolName, Map<String, Object> arguments,
+                                                                    String askingSessionId) {
         String argsJson;
         try {
             argsJson = objectMapper
@@ -1403,7 +1405,22 @@ public class ChatUiController {
         }
         return ai.mindconnect.chatui.ui.component.ApprovalCardComponent.approvalCard(
                 sessionId, callId, toolName, argsJson,
-                ai.mindconnect.chatui.ui.SessionUiCommons.DT_FMT.format(java.time.Instant.now()));
+                ai.mindconnect.chatui.ui.SessionUiCommons.DT_FMT.format(java.time.Instant.now()),
+                askingSessionName(sessionId, askingSessionId));
+    }
+
+    /**
+     * The name the chat's agent knows a sub-agent session by ({@code operator-1}), for the card that
+     * session asks with — its id when it has no name; {@code null} when the chat's own agent asks.
+     */
+    private String askingSessionName(SessionId chat, String askingSessionId) {
+        if (askingSessionId == null || askingSessionId.equals(chat.value())) {
+            return null;
+        }
+        return runtimeSessions.find(SessionId.of(askingSessionId))
+                .map(asking -> asking.metadata().get(Session.SUB_AGENT_SESSION_NAME))
+                .map(String::valueOf)
+                .orElse(askingSessionId);
     }
 
     /**
@@ -1939,8 +1956,15 @@ public class ChatUiController {
                 closeThinking(thinkingFor(thinkings, sessionId, null), liveView, bus, false);
                 // Durable already; this is the live mirror: push the card of the
                 // tool call that waits for an approval into the open stream.
-                publishPatch(bus, liveView.appendApprovalCard(
-                        approvalCard(sessionId, approval.callId(), approval.toolName(), approval.arguments())));
+                publishPatch(bus, liveView.appendApprovalCard(approvalCard(sessionId, approval.callId(),
+                        approval.toolName(), approval.arguments(), approval.originSessionId())));
+            }
+        };
+        // Answered here, in another client, or by nobody in time: the card goes wherever it stands.
+        Consumer<SessionStreamEvent.ApprovalResolved> resolved = resolution -> {
+            synchronized (liveLock) {
+                publishPatch(bus, liveView.approvalResolved(resolution.callId(),
+                        resolution.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT));
             }
         };
         SessionId chat = sessionId;
@@ -1949,6 +1973,7 @@ public class ChatUiController {
             switch (event.typed()) {
                 // Whoever asks, the card stands in this chat.
                 case TurnInterruptionEvent.ApprovalRequested approval -> asked.accept(approval);
+                case SessionStreamEvent.ApprovalResolved resolution -> resolved.accept(resolution);
                 case SessionStreamEvent.SubAgentStarted started when !own ->
                     onSubAgentStarted.accept(event.sessionId(), started.agentName());
                 case SessionStreamEvent.Other other when own -> onReview.accept(event);

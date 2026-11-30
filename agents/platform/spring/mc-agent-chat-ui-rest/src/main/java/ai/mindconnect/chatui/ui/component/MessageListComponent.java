@@ -303,6 +303,21 @@ public final class MessageListComponent implements UiComponent {
     }
 
     /**
+     * APPEND the note that an approval timed out: nobody answered within the time limit, so the
+     * call was rejected. Its card is gone by then, and without the note the chat would not say why
+     * the agent went on without the tool. Not persisted, as the error notice.
+     */
+    public UiPatch.Operation appendApprovalTimedOutNotice(String callId) {
+        String id = "approval-timed-out-" + callId;
+        var wrapper = UiList.of(id + "-wrapper", null);
+        wrapper.item(UiList.Item.of(id, "Approval timed out")
+                .content(UiMarkdown.of(id + "-md",
+                                "Nobody answered the approval in time, so the tool call was rejected.")
+                        .withCssClass("bot-message")));
+        return UiPatch.Operation.append(id(), wrapper);
+    }
+
+    /**
      * REMOVE an answered approval card, in both shapes it can have: the
      * wrapper the live stream appended, or the bare item of a rendered list.
      * An id that is not on the page is skipped.

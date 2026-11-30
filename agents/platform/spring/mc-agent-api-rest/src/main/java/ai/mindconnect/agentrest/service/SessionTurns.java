@@ -49,26 +49,34 @@ public class SessionTurns {
         return running.isPresent();
     }
 
-    /** What the session's turn waits for: its own questions and those of the sub-agents under it. */
+    /**
+     * What waits for an answer in the session and in the sessions beneath it — also a sub-agent's
+     * that runs in the background, after the turn that started it has ended.
+     */
     public List<Interruption> open(SessionId sessionId) {
-        return registry.get(TurnService.class).runningTurn(sessionId).map(Turn::interruptions).orElse(List.of());
+        return registry.get(TurnService.class).openInterruptions(sessionId);
     }
 
     /**
-     * Answers the approval a tool call waits for, and the turn goes on.
+     * Answers the approval a tool call waits for, and the turn goes on. The answer goes to the
+     * turn whose call waits, which is a sub-agent's when one of them asks.
      *
      * @param forSession with {@code approved}: the tool may run for the rest of the session
-     * @return the turn that goes on; empty for a card that is stale
+     * @return the turn a caller follows from here: the session's own while one runs, else the
+     *         turn that was answered; empty for a card that is stale
      */
     public Optional<TurnId> answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        Optional<Turn> running = registry.get(TurnService.class).runningTurn(sessionId);
-        Optional<String> asked = running.map(Turn::interruptions).orElse(List.of()).stream()
+        TurnService turns = registry.get(TurnService.class);
+        Optional<Interruption> asked = turns.openInterruptions(sessionId).stream()
                 .filter(interruption -> interruption.call() != null && callId.equals(interruption.call().callId()))
-                .map(Interruption::id)
                 .findFirst();
-        asked.ifPresent(id -> registry.get(TurnService.class).resume(running.orElseThrow().id(), List.of(
-                !approved ? InterruptionAnswer.reject(id, "")
-                        : forSession ? InterruptionAnswer.approveAlways(id) : InterruptionAnswer.approve(id))));
-        return asked.map(id -> running.orElseThrow().id());
+        if (asked.isEmpty()) {
+            return Optional.empty();
+        }
+        TurnId waiting = TurnId.of(asked.get().turnId());
+        String id = asked.get().id();
+        turns.resume(waiting, List.of(!approved ? InterruptionAnswer.reject(id, "")
+                : forSession ? InterruptionAnswer.approveAlways(id) : InterruptionAnswer.approve(id)));
+        return Optional.of(turns.runningTurn(sessionId).map(Turn::id).orElse(waiting));
     }
 }
