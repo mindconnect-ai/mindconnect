@@ -1,0 +1,77 @@
+# Demos
+
+Each demo is one class with a `main`, readable in a minute, that uses only the shipped API. Its class
+comment says what the reader learns and gives the command line that runs it; most make paid calls to
+OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
+[Which entry point when](../../website/docs/agents/entry-points.md).
+
+| Module | Entry point |
+|--------|-------------|
+| [`mc-agent-loop-demo`](mc-agent-loop-demo), [`mc-agent-loop-tools-demo`](mc-agent-loop-tools-demo) | `AgentLoopBuilder` |
+| [`mc-agent-session-demo`](mc-agent-session-demo) | `SessionRuntimeBuilder` |
+| [`mc-agent-local-demo`](mc-agent-local-demo) | `LocalSessionRuntimeBuilder` |
+| [`mc-agent-management-demo`](mc-agent-management-demo) | `ManagementRuntimeBuilder` |
+| [`mc-agent-mcp-demo`](mc-agent-mcp-demo) | MCP servers, on the loop and in an installation |
+| [`mc-agent-spring-demo`](mc-agent-spring-demo) | the Spring starter |
+| `mc-extension-demo` | an extension jar for the Admin UI |
+
+## I embed agents in my application
+
+- start with the shortest program: an agent with a tool in a session → `SessionDemo` (session)
+- define tools as annotated methods → `SessionDemo` (session)
+- give an agent the shipped tools: files, bash, web, ask the user, a skill and a sub-agent from directories → `ToolboxDemo` (session)
+- let a person approve a tool call before it runs → `ApprovalDemo` (session)
+- answer approvals of a sub-agent working in the background, and wait until the session is idle → `BackgroundApprovalDemo` (session)
+- give an agent skills, from a `SKILL.md` file and in code → `SkillDemo` (session)
+- let an agent hand tasks to sub-agents, from code and from an agent file → `SubAgentDemo` (session)
+- run a sub-agent in the background while the lead goes on → `BackgroundSubAgentDemo` (session)
+- let a lead agent plan and check the work of several sub-agents → `LeadAgentDemo` (session)
+- stream the answer token by token, with its cost → `StreamingDemo` (session)
+- queue a follow-up question while a turn runs → `FollowUpDemo` (session)
+- steer a running turn → `SteeringDemo` (session)
+- fork a session and list a user's sessions → `ForkDemo` (session)
+- refuse rude input and add a disclaimer to answers → `GuardDemo` (session)
+- change what the model reads, not what the session keeps → `ModelCallHookDemo` (session)
+- keep personal data from the model with a plugin of my own → `RedactionDemo` with `RedactionPlugin` (session)
+- refuse bash commands by pattern with a plugin at the tool hook → `BashGuardDemo` (session)
+- keep sessions on files and resume them after a restart → `RestartDemo` (session)
+- keep sessions and messages in my own store → `OwnStorageDemo` (session)
+- set plugin and tool settings in code or from a source, and list them → `SettingsDemo` (session)
+- see what the session level adds to the loop → `LoopAndSessionDemo` (session)
+- get a running agent in a Spring Boot application → `SpringBootDemo` (spring)
+- give an agent the tools of a local or a remote MCP server → `McpAgentLoopDemo`, `RemoteMcpAgentLoopDemo` (mcp)
+
+Under the hood — the bare loop, where the program keeps the conversation itself. These show what the
+session level cannot: the loop's own API, `loop.start`/`loop.resume` with a `TurnJournal` the program
+holds.
+
+- an agent loop with one annotated tool, the shortest loop program → `ToolAgentLoopDemo` (loop)
+- an approval on the loop, the turn resumed with the program's journal → `ApprovalAgentLoopDemo` (loop)
+- a question to the user on the loop → `AskUserAgentLoopDemo` (loop)
+- a question about an image, sent inline → `ImageQuestionDemo` (loop)
+- the shipped tools on a loop without an agent, picked with `only(...)` → `BuiltInToolsAgentLoopDemo` (loop-tools)
+
+## I build a coding harness for my team
+
+- a coding agent that reads the home's and the project's `AGENTS.md`, skills and agents → `ProjectDirectoryDemo` (local)
+- the company's harness: a company agent, an own tool, a skill, a rule and an audit plugin in one builder chain → `CompanyHarnessDemo` (local)
+- company rules a developer's `settings.json` cannot loosen → `CompanyPolicyDemo` (local)
+- several sessions of one user at once, heard through one subscription → `ParallelSessionsDemo` (local)
+- refuse bash commands by pattern → `BashGuardDemo` (session)
+
+## I operate a server or a platform
+
+- several namespaces with agents of the same name → `NamespaceDemo` (management)
+- a tool switched on for one user alone → `UserToolDemo` (management)
+- an MCP server registered once and switched on per user → `UserMcpDemo` (mcp)
+- a session that follows its stored agent as it is edited → `StoredAgentDemo` (management)
+- stored agents as each other's sub-agents → `ManagedSubAgentDemo` (management)
+- a user's sessions with what each waits for, answered by session → `SessionManagementDemo` (management)
+- an extension jar that brings a tool, an agent and a page to the Admin UI → `mc-extension-demo`
+
+## Skills and agents from files: three places
+
+`SkillDemo` and `SubAgentDemo` give the builder a directory of their own (`skillDirectory`,
+`agentDirectory`) — for a program that ships its skills and agents as files. `ToolboxDemo` does the
+same from its resources. `ProjectDirectoryDemo` lets the local harness find them where a coding agent
+looks: the user's home and the project's `.mindconnect/`.

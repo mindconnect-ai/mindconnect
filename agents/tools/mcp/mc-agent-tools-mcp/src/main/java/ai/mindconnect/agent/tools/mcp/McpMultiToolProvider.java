@@ -3,7 +3,7 @@ package ai.mindconnect.agent.tools.mcp;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -105,7 +105,7 @@ public final class McpMultiToolProvider implements MultiToolProvider, AutoClosea
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller) {
+    public Optional<Tool> create(String toolName, ToolBinding requested, Optional<ToolCallScope> caller) {
         Binding binding = bindings().get(toolName);
         McpGateway current = gateway;
         if (binding == null || current == null) {

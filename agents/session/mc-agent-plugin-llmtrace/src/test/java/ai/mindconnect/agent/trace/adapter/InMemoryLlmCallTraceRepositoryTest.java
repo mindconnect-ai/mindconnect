@@ -63,7 +63,7 @@ class InMemoryLlmCallTraceRepositoryTest {
 
     private static LlmCallTrace trace(SessionId session, String turn, Instant startedAt) {
         var context = new TraceContext(session, turn, null, 0, "agent");
-        return new LlmCallTrace(TraceId.random(), context, startedAt, 1, "cfg", "model", 1, 1, "stop",
+        return new LlmCallTrace(TraceId.random(), context, startedAt, 1, "cfg", "model", 1, 1, 0, 0, "stop",
                 "{}", List.of(), null, null, null);
     }
 }

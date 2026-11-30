@@ -18,7 +18,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
@@ -31,7 +31,7 @@ class ManagedToolResolverTest {
 
     private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
             ModelSettings.NONE,
-            List.of(AgentToolBinding.of(AgentTool.of("bash")), AgentToolBinding.of(AgentTool.of("web_search"))),
+            List.of(AgentToolBinding.of("bash"), AgentToolBinding.of("web_search")),
             5, Map.of());
     private static final Session CHAT = new Session(SessionId.of("s1"), UserId.of("ada"), null, HELPER, Map.of(),
             Instant.EPOCH);
@@ -54,17 +54,16 @@ class ManagedToolResolverTest {
 
     /** Ada keeps a mail tool of her own, switched web_search off and wants to be asked about bash. */
     private final UserToolSource adas = (user, agent, named) -> {
-        List<AgentTool> own = new ArrayList<>();
-        for (AgentTool tool : named) {
+        List<ToolBinding> own = new ArrayList<>();
+        for (ToolBinding tool : named) {
             if (tool.name().equals("web_search")) {
                 continue;
             }
             own.add(tool.name().equals("bash")
-                    ? new AgentTool(tool.id(), tool.name(), tool.description(), tool.overrides(), true,
-                            tool.deferred(), true, tool.maxResultChars())
+                    ? tool.withNeedsApproval(true)
                     : tool);
         }
-        own.add(AgentTool.of("mail_search"));
+        own.add(ToolBinding.of("mail_search"));
         return own;
     };
 

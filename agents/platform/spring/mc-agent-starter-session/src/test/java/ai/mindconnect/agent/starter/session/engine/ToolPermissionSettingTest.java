@@ -155,13 +155,13 @@ class ToolPermissionSettingTest {
         @Override
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             if (requestId.startsWith("session-title")) {
-                return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+                return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }
             prompts.add(prompt);
             TurnMessage answer = round.getAndIncrement() == 0
                     ? TurnMessage.toolCalls(List.of(new ToolCall("c1", toolName, Map.of())))
                     : TurnMessage.assistant("Done.");
-            return LlmAnswer.of(List.of(answer), new Usage(1, 1));
+            return LlmAnswer.of(List.of(answer), Usage.of(1, 1));
         }
 
         @Override

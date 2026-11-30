@@ -68,7 +68,7 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
             }
             if (tail.text() == null) return StreamDelta.NONE;
             handler.accept(new LlmChatStreamChunk.TextDelta(tail.text()));
-            return new StreamDelta(tail.text(), 1, null, 0, 0, false);
+            return StreamDelta.text(tail.text());
         }
 
         @Override
@@ -200,14 +200,12 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
                 finish = parseFinishReason(finishRaw);
             }
 
-            int promptTokens = 0;
-            int completionTokens = 0;
+            // The totals include the cached and the reasoning share; the details tell them apart.
             JsonNode usage = root.path("usage");
-            if (usage.isObject()) {
-                promptTokens = usage.path("prompt_tokens").asInt(0);
-                completionTokens = usage.path("completion_tokens").asInt(0);
-            }
-            return new StreamDelta(text, textDeltas, finish, promptTokens, completionTokens, false);
+            return new StreamDelta(text, textDeltas, finish, usage.path("prompt_tokens").asInt(0),
+                    usage.path("completion_tokens").asInt(0),
+                    usage.path("prompt_tokens_details").path("cached_tokens").asInt(0),
+                    usage.path("completion_tokens_details").path("reasoning_tokens").asInt(0), false);
         } catch (StreamErrored e) {
             throw e;                       // a reported backend error must FAIL the call
         } catch (Exception e) {

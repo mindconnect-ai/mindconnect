@@ -1,6 +1,6 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -35,7 +35,7 @@ public final class DiceToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         DiceRollRepository store = rolls;
         return new DiceTool(new Random(), store == null ? roll -> { } : store::append);
     }

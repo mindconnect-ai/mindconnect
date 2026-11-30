@@ -34,23 +34,20 @@ Done: wrote `numbers.txt`, and the bash output shows 5 lines and a sum of 15.
   finds the tools of the `mc-agent-tools-*` modules on the classpath. A loop with instructions and no
   agent offers every tool it has, so `only(...)` picks them; a loop that runs an agent offers what the
   agent names. What a tool reads is a typed setting of the tool, given with `setting(...)`:
-  `setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))` in `ToolboxAgentLoopDemo`;
-  without it `web_search` is not offered.
+  `setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))`; without it `web_search`
+  is not offered.
 
-[`ToolboxAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/tools/ToolboxAgentLoopDemo.java) puts
-everything a bare loop can do into one program: the shipped tools (bash, files, web), the tools that change things (bash,
-file_write) only after approval, a question to the user, a skill and a sub-agent read from directories in the resources, and
-two turns on one conversation. It runs unattended. The same program in a session is `ToolboxDemo` of
-[`mc-agent-session-demo`](../mc-agent-session-demo/README.md), with the same builder calls.
+Everything at once — the shipped tools, approvals, a question to the user, a skill and a sub-agent from
+directories — is `ToolboxDemo` of [`mc-agent-session-demo`](../mc-agent-session-demo/README.md); the loop
+builder takes the same calls.
 
 ## Run
 
-Paid calls to OpenAI, and for the toolbox to Tavily (without a Tavily key there is no `web_search`):
+Paid calls to OpenAI:
 
 ```bash
-export OPENAI_API_KEY=... TAVILY_API_KEY=...
+export OPENAI_API_KEY=...
 mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.BuiltInToolsAgentLoopDemo
-mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.tools.ToolboxAgentLoopDemo
 ```
 
 ## What it pulls in

@@ -120,6 +120,8 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
         int textTokenCount = 0;
         int inputTokens = 0;
         int outputTokens = 0;
+        int cachedInputTokens = 0;
+        int reasoningTokens = 0;
         FinishReason finish = FinishReason.STOP;
         StringBuilder debugAccumulatedText = LlmWireLog.enabled() ? new StringBuilder() : null;
         boolean cancelledClean = false;
@@ -146,6 +148,8 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
                     if (d.finishReason() != null) finish = d.finishReason();
                     if (d.inputTokens() > 0) inputTokens = d.inputTokens();
                     if (d.outputTokens() > 0) outputTokens = d.outputTokens();
+                    if (d.cachedInputTokens() > 0) cachedInputTokens = d.cachedInputTokens();
+                    if (d.reasoningTokens() > 0) reasoningTokens = d.reasoningTokens();
                 }
                 cancelledClean = blocks.cancelled();
                 if (blocks.trailing() != null) trace.responseEvents().add(blocks.trailing());
@@ -164,19 +168,20 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
                 cancelledClean = true;
             } else {
                 trace.response(LlmCallEventBuilder.summary(assistantText, stream.toolCalls()),
-                        inputTokens, outputTokens, finish.name());
+                        new LlmChatStreamChunk.Done(finish, inputTokens, outputTokens, cachedInputTokens, reasoningTokens));
                 trace.reportFailure(listener, errorStatus, errorBody != null ? errorBody : e.getMessage());
                 throw new RuntimeException("Failed to stream from " + provider, e);
             }
         } catch (RuntimeException e) {
             trace.response(LlmCallEventBuilder.summary(assistantText, stream.toolCalls()),
-                    inputTokens, outputTokens, finish.name());
+                    new LlmChatStreamChunk.Done(finish, inputTokens, outputTokens, cachedInputTokens, reasoningTokens));
             trace.reportFailure(listener, errorStatus, errorBody);
             throw e;
         }
 
-        trace.response(LlmCallEventBuilder.summary(assistantText, stream.toolCalls()),
-                inputTokens, outputTokens, finish.name());
+        LlmChatStreamChunk.Done done = new LlmChatStreamChunk.Done(finish, inputTokens, outputTokens,
+                cachedInputTokens, reasoningTokens);
+        trace.response(LlmCallEventBuilder.summary(assistantText, stream.toolCalls()), done);
         trace.report(listener);
         if (cancelledClean) {
             log.debug("{} stream cancelled by caller after {}ms", provider, trace.elapsedMillis());
@@ -185,8 +190,9 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
         if (debugAccumulatedText != null && debugAccumulatedText.length() > 0) {
             LlmWireLog.response(textTokenCount, debugAccumulatedText);
         }
-        log.debug("{} stream ← finish={} text-tokens={} in={}t out={}t {}ms",
-                provider, finish, textTokenCount, inputTokens, outputTokens, trace.elapsedMillis());
-        handler.accept(new LlmChatStreamChunk.Done(finish, inputTokens, outputTokens));
+        log.debug("{} stream ← finish={} text-tokens={} in={}t (cached {}t) out={}t (reasoning {}t) {}ms",
+                provider, finish, textTokenCount, inputTokens, cachedInputTokens, outputTokens, reasoningTokens,
+                trace.elapsedMillis());
+        handler.accept(done);
     }
 }

@@ -26,7 +26,7 @@ import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 
 class LlmChatGatewayModelGatewayTest {
 
-    private static final LlmCallEvent REPORTED = new LlmCallEvent(Instant.EPOCH, 12, "config", "model", 10, 1,
+    private static final LlmCallEvent REPORTED = new LlmCallEvent(Instant.EPOCH, 12, "config", "model", 10, 1, 0, 0,
             "stop", "{\"input\":\"Hi\"}", List.of("event: done"), null, null, null);
 
     @Test
@@ -45,6 +45,24 @@ class LlmChatGatewayModelGatewayTest {
 
         assertThat(answer.message()).extracting(TurnMessage::text).containsExactly("Hello.");
         assertThat(heard).containsExactly("t1 {\"input\":\"Hi\"}");
+    }
+
+    @Test
+    void the_answer_names_the_config_and_model_of_the_call_that_gave_it_not_of_one_that_failed() {
+        LlmCallEvent refused = new LlmCallEvent(Instant.EPOCH, 3, "primary", "big-model", 0, 0, 0, 0, null, "{}",
+                List.of(), null, 429, "rate limited");
+        LlmCallEvent answered = new LlmCallEvent(Instant.EPOCH, 12, "fallback", "small-model", 10, 1, 0, 0, "stop", "{}",
+                List.of(), null, null, null);
+        LlmChatModelGateway gateway = LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
+            listener.onCall(refused);
+            handler.accept(new LlmChatStreamChunk.TextDelta("Hello."));
+            listener.onCall(answered);
+        }, null);
+
+        TurnMessage message = ask(gateway).message().getFirst();
+
+        assertThat(message.llmConfigName()).contains("fallback");
+        assertThat(message.modelName()).contains("small-model");
     }
 
     @Test

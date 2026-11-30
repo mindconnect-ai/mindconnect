@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.command;
 
 import java.io.PrintStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.api.domain.Session;
@@ -38,11 +38,12 @@ record CommandContext(ManagementRuntime runtime, Path home, Path workingDirector
      * @throws CommandException if there is no such directory
      */
     Path directory(String given) {
-        Path directory = given == null ? workingDirectory : workingDirectory.resolve(given).normalize();
-        if (!Files.isDirectory(directory)) {
-            throw CommandException.of(ExitCode.WRONG_CALL, "There is no directory " + directory);
+        try {
+            return Path.of(WorkingDirPolicy.unrestricted().validateRelativeTo(given == null ? "." : given,
+                    workingDirectory));
+        } catch (IllegalArgumentException e) {
+            throw CommandException.of(ExitCode.WRONG_CALL, e.getMessage());
         }
-        return directory;
     }
 
     /** Where the agents a session can be opened with are found: one lookup for {@code session open} and {@code agent}. */

@@ -13,7 +13,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
-import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
@@ -85,30 +84,23 @@ final class ManagedToolResolver implements SessionToolResolver {
     /** The tools of the session's user that ask before they run although the agent's entry does not. */
     List<String> asking(AgentDefinition agent, Session session) {
         return bound(agent, session).stream()
-                .filter(AgentTool::needsApproval)
-                .map(AgentTool::name)
+                .filter(ToolBinding::needsApproval)
+                .map(ToolBinding::name)
                 .toList();
     }
 
     /** What the agent binds, with the user's own laid over it in a session that user chats in. */
-    private List<AgentTool> bound(AgentDefinition agent, Session session) {
-        List<AgentTool> named = agent.tools().stream().map(ManagedToolResolver::agentTool).toList();
+    private List<ToolBinding> bound(AgentDefinition agent, Session session) {
         if (session.parentId() != null || session.userId() == null) {
-            return named;
+            return agent.tools();
         }
-        return userTools.get().apply(session.userId(), agentId(agent), named).stream()
-                .filter(AgentTool::enabled)
-                .toList();
+        return userTools.get().apply(session.userId(), agentId(agent), agent.tools());
     }
 
     private Optional<Tool> resolve(String toolName, AgentDefinition agent, Session session) {
         Optional<ToolCallScope> caller = Optional.of(scope(agent, session));
         return bound(agent, session).stream().filter(tool -> tool.name().equals(toolName)).findFirst()
                 .flatMap(bound -> registered.get().resolve(bound, caller));
-    }
-
-    static AgentTool agentTool(ToolBinding binding) {
-        return AgentToolBinding.agentTool(binding);
     }
 
     private static ToolCallScope scope(AgentDefinition agent, Session session) {

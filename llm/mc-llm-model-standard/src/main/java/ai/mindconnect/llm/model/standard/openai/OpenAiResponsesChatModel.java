@@ -184,10 +184,10 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
             log.debug("LLM stream (responses) cancelled by caller after {}ms", trace.elapsedMillis());
             return;
         }
-        FinishReason finish = state.finish();
-        log.debug("LLM stream (responses) ← finish={} in={}t out={}t {}ms",
-                finish, state.inputTokens, state.outputTokens, trace.elapsedMillis());
-        handler.accept(new LlmChatStreamChunk.Done(finish, state.inputTokens, state.outputTokens));
+        log.debug("LLM stream (responses) ← finish={} in={}t (cached {}t) out={}t (reasoning {}t) {}ms",
+                state.finish(), state.inputTokens, state.cachedInputTokens, state.outputTokens,
+                state.reasoningTokens, trace.elapsedMillis());
+        handler.accept(state.done());
     }
 
     private void onBlock(String block, LlmCallEventBuilder trace, StreamState state,
@@ -342,6 +342,8 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
         final Set<Integer> argumentsStreamed = new HashSet<>();
         int inputTokens;
         int outputTokens;
+        int cachedInputTokens;
+        int reasoningTokens;
         boolean incompleteForLength;
         /** A completed or incomplete event arrived — the response is over, not just the connection. */
         boolean terminal;
@@ -354,6 +356,11 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
         FinishReason finish() {
             if (incompleteForLength) return FinishReason.LENGTH;
             return toolCalls.isEmpty() ? FinishReason.STOP : FinishReason.TOOL_CALLS;
+        }
+
+        /** The chunk the stream ends with, as far as the stream has told it. */
+        LlmChatStreamChunk.Done done() {
+            return new LlmChatStreamChunk.Done(finish(), inputTokens, outputTokens, cachedInputTokens, reasoningTokens);
         }
     }
 
@@ -434,6 +441,9 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
                 JsonNode usage = response.path("usage");
                 state.inputTokens = usage.path("input_tokens").asInt(0);
                 state.outputTokens = usage.path("output_tokens").asInt(0);
+                // Both shares are inside the totals above.
+                state.cachedInputTokens = usage.path("input_tokens_details").path("cached_tokens").asInt(0);
+                state.reasoningTokens = usage.path("output_tokens_details").path("reasoning_tokens").asInt(0);
                 state.incompleteForLength = "max_output_tokens".equals(
                         response.path("incomplete_details").path("reason").asText(null));
                 state.terminal = true;
@@ -456,7 +466,7 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
                         Integer errorStatus, String errorBody) {
         trace.response(
                 LlmCallEventBuilder.summary(state.text, ToolCallBuilder.buildAll(state.toolCalls.values(), objectMapper)),
-                state.inputTokens, state.outputTokens, state.finish().name());
+                state.done());
         trace.reportFailure(listener, errorStatus, errorBody);
     }
 }

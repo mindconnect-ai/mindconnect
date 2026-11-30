@@ -4,7 +4,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -30,7 +30,7 @@ class ToolTestServiceTest {
     void the_test_session_is_released_after_the_call() {
         RecordingRegistry registry = new RecordingRegistry(arguments -> "ran");
 
-        ToolTestService.Result result = new ToolTestService(registry, new JsonMapperFactory(List.of())).test(AgentTool.of("mcp_tool"), "{}");
+        ToolTestService.Result result = new ToolTestService(registry, new JsonMapperFactory(List.of())).test(ToolBinding.of("mcp_tool"), "{}");
 
         assertThat(result.ok()).isTrue();
         assertThat(registry.released).containsExactly(registry.resolvedIn.sessionId());
@@ -42,7 +42,7 @@ class ToolTestServiceTest {
             throw new IllegalStateException("container did not start");
         });
 
-        ToolTestService.Result result = new ToolTestService(registry, new JsonMapperFactory(List.of())).test(AgentTool.of("mcp_tool"), "{}");
+        ToolTestService.Result result = new ToolTestService(registry, new JsonMapperFactory(List.of())).test(ToolBinding.of("mcp_tool"), "{}");
 
         assertThat(result.ok()).isFalse();
         assertThat(registry.released).containsExactly(registry.resolvedIn.sessionId());
@@ -60,12 +60,12 @@ class ToolTestServiceTest {
         }
 
         @Override
-        public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
+        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
             resolvedIn = scope.orElseThrow();
             return Optional.of(new Tool() {
 
                 @Override public ToolDefinition definition() {
-                    return new ToolDefinition(agentTool.name(), "a test tool", Map.of("type", "object"));
+                    return new ToolDefinition(binding.name(), "a test tool", Map.of("type", "object"));
                 }
 
                 @Override public ToolOutput execute(ToolCall call) {

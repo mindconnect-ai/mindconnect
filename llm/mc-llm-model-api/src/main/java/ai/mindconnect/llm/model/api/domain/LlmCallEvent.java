@@ -26,6 +26,10 @@ public record LlmCallEvent(
         /** Zero when the call failed before the provider reported usage. */
         int promptTokens,
         int completionTokens,
+        /** The part of {@code promptTokens} read from the provider's cache; zero where it does not say. */
+        int cachedPromptTokens,
+        /** The part of {@code completionTokens} spent thinking; zero where the provider does not say. */
+        int reasoningTokens,
         String finishReason,
         /**
          * The request body the adapter sent, provider-specific JSON — with
@@ -60,6 +64,6 @@ public record LlmCallEvent(
      */
     public LlmCallEvent withLlmConfigName(String configName) {
         return new LlmCallEvent(startedAt, durationMs, configName, modelName, promptTokens, completionTokens,
-                finishReason, requestJson, responseEvents, response, errorStatus, errorBody);
+                cachedPromptTokens, reasoningTokens, finishReason, requestJson, responseEvents, response, errorStatus, errorBody);
     }
 }

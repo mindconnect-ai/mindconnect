@@ -82,7 +82,7 @@ class BackgroundSubAgentTest {
                     .filter(entry -> request.instructions().startsWith(entry.getKey()))
                     .map(Map.Entry::getValue).findFirst().orElse(new ArrayDeque<>());
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop()),
-                    new Usage(100, 10));
+                    Usage.of(100, 10));
         }
 
         @Override

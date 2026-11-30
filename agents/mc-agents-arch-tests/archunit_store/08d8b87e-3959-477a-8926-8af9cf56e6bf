@@ -44,7 +44,6 @@ ai.mindconnect.agent.registry.port.in.RegistryService$PackageContents has 2 cons
 ai.mindconnect.agent.security.UserRecorder has 2 constructors
 ai.mindconnect.agent.skill.adapter.pg.PgSkillRepository has 2 constructors
 ai.mindconnect.agent.starter.namespace.ScopeBindingFilter has 3 constructors
-ai.mindconnect.agent.tool.domain.AgentTool has 2 constructors
 ai.mindconnect.agent.tool.domain.ConnectionTest has 2 constructors
 ai.mindconnect.agent.tool.domain.FileRoots has 2 constructors
 ai.mindconnect.agent.tool.service.SpiToolRegistry has 4 constructors

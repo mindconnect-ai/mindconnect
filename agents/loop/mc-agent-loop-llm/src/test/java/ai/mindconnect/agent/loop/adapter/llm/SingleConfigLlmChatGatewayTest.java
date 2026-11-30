@@ -36,10 +36,10 @@ class SingleConfigLlmChatGatewayTest {
         LlmChatModel chatModel = (endpoint, request, handler, cancellation, listener) -> {
             sentEndpoint.set(endpoint);
             sentRequest.set(request);
-            listener.onCall(new LlmCallEvent(Instant.now(), 0, null, request.model(), 1, 1, "STOP", "{}",
+            listener.onCall(new LlmCallEvent(Instant.now(), 0, null, request.model(), 1, 1, 0, 0, "STOP", "{}",
                     List.of(), null, null, null));
             handler.accept(new LlmChatStreamChunk.TextDelta("hi"));
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
         };
         LlmChatGatewayRequest request = LlmChatGatewayRequest.of("any-name", List.of(LlmMessage.user("Hello")));
         List<LlmChatStreamChunk> chunks = new ArrayList<>();

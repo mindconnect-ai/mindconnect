@@ -71,7 +71,7 @@ class MemoryPluginTest {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                 summaryRequests.add(request);
-                return LlmAnswer.of(List.of(TurnMessage.assistant("SUMMARY " + summaryRequests.size())), new Usage(1, 1));
+                return LlmAnswer.of(List.of(TurnMessage.assistant("SUMMARY " + summaryRequests.size())), Usage.of(1, 1));
             }
 
             @Override
@@ -371,7 +371,7 @@ class MemoryPluginTest {
                         new LlmPrompt(ModelSettings.NONE, "You help.", List.of(), history), ModelCall.TURN, event -> { }),
                 call -> {
                     sent.add(call.prompt());
-                    return LlmAnswer.of(List.of(), new Usage(0, 0));
+                    return LlmAnswer.of(List.of(), Usage.of(0, 0));
                 });
         return sent.get(0);
     }

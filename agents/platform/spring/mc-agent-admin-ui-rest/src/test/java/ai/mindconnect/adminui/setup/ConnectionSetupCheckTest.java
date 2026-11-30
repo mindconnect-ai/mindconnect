@@ -3,7 +3,7 @@ package ai.mindconnect.adminui.setup;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.user.service.DefaultNotificationService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -104,7 +104,7 @@ class ConnectionSetupCheckTest {
     private static ToolRegistry registry(ConnectionSpec... specs) {
         List<ConnectionSpec> declared = List.of(specs);
         return new ToolRegistry() {
-            @Override public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
+            @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
                 return Optional.empty();
             }
             @Override public List<ConnectionSpec> connectionSpecs() { return declared; }

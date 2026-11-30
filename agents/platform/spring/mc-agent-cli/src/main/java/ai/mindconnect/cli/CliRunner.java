@@ -1,28 +1,37 @@
 package ai.mindconnect.cli;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.agent.session.api.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.cli.agentclient.AgentClient;
-import ai.mindconnect.cli.agentclient.MemoryView;
-import ai.mindconnect.jackson.JsonMapperFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Scanner;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 @Component
 public class CliRunner implements CommandLineRunner {
@@ -34,23 +43,19 @@ public class CliRunner implements CommandLineRunner {
     private final InitialDataLoader initialDataLoader;
     private final CliStateStore stateStore;
     private final String userId;
-    private final com.fasterxml.jackson.databind.ObjectMapper prettyMapper;
-    private final com.fasterxml.jackson.databind.ObjectMapper plainMapper;
+    /** The runtime's mapper, which indents as {@link CliConfig} says. */
+    private final ObjectMapper prettyMapper;
 
     public CliRunner(AgentClient client,
                      InitialDataLoader initialDataLoader,
                      CliStateStore stateStore,
                      @Value("${mindconnect.user.id:${user.name}}") String userId,
-                     JsonMapperFactory json) {
+                     ObjectMapper prettyMapper) {
         this.client = client;
         this.initialDataLoader = initialDataLoader;
         this.stateStore = stateStore;
         this.userId = userId;
-        this.prettyMapper = json.create()
-                .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
-                .enable(com.fasterxml.jackson.databind.SerializationFeature.INDENT_OUTPUT)
-                .disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        this.plainMapper = json.create();
+        this.prettyMapper = prettyMapper;
     }
 
     @Override
@@ -98,6 +103,7 @@ public class CliRunner implements CommandLineRunner {
 
             printSessionHeader(selectedAgent, session);
             printHistory(session, client);
+            answerOpenInterruptions(scanner, session, client);
 
             while (true) {
                 System.out.print("\nYou: ");
@@ -129,6 +135,7 @@ public class CliRunner implements CommandLineRunner {
                         stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
                         printSessionHeader(selectedAgent, session);
                         printHistory(session, client);
+                        answerOpenInterruptions(scanner, session, client);
                     }
                     continue;
                 }
@@ -182,7 +189,7 @@ public class CliRunner implements CommandLineRunner {
                     }
                     try {
                         java.util.List<String> dirs = new java.util.ArrayList<>(session.directories().additional());
-                        dirs.add(DirectoryArgument.resolve(dir, session.directories().working()));
+                        dirs.add(client.directory(session, dir));
                         session = client.changeWorkingDir(session.id(), session.directories().working(), dirs);
                         printDirectories(session);
                     } catch (Exception e) {
@@ -200,7 +207,7 @@ public class CliRunner implements CommandLineRunner {
                     String dir = input.length() > 3 ? input.substring(3).trim() : "";
                     try {
                         session = client.changeWorkingDir(session.id(),
-                                dir.isEmpty() ? null : DirectoryArgument.resolve(dir, session.directories().working()));
+                                dir.isEmpty() ? null : client.directory(session, dir));
                         System.out.println((session.directories().working() != null)
                                 ? "[Working directory: " + session.directories().working() + "]"
                                 : "[Working directory cleared — the tools use the runtime's default.]");
@@ -246,9 +253,13 @@ public class CliRunner implements CommandLineRunner {
                     continue;
                 }
 
-                if (input.isEmpty()) continue;
+                // A bare enter shows what a sub-agent in the background has asked meanwhile.
+                if (input.isEmpty()) {
+                    answerOpenInterruptions(scanner, session, client);
+                    continue;
+                }
 
-                streamAgentResponse(session, input, client);
+                streamAgentResponse(scanner, session, input, client);
             }
         }
     }
@@ -499,7 +510,72 @@ public class CliRunner implements CommandLineRunner {
         return selectAgent(scanner, client);
     }
 
-    private void streamAgentResponse(ManagedSession session, String userMessage, AgentClient client) {
+    /** Sends the message and shows the turn, then asks at the prompt what it or a session beneath it waits for. */
+    private void streamAgentResponse(Scanner scanner, ManagedSession session, String userMessage, AgentClient client) {
+        followTurn(session, () -> Optional.of(client.submit(session.id(), userMessage)), client);
+        answerOpenInterruptions(scanner, session, client);
+        printContextBar(session, client);
+    }
+
+    /**
+     * Asks at the prompt what waits for an answer in the session and the sessions beneath it, gives
+     * the answers together and shows the turn that goes on with them — until nothing waits any more,
+     * or the user leaves what is left open with a bare enter.
+     */
+    private void answerOpenInterruptions(Scanner scanner, ManagedSession session, AgentClient client) {
+        List<Interruption> open = client.openInterruptions(session.id());
+        while (!open.isEmpty()) {
+            List<InterruptionAnswer> answers = new ArrayList<>();
+            for (Interruption asked : open) {
+                askAtThePrompt(scanner, session, asked).ifPresent(answers::add);
+            }
+            if (answers.isEmpty()) {
+                System.out.println("\033[90m[Left open — press enter at the prompt to be asked again.]\033[0m");
+                return;
+            }
+            List<InterruptionAnswer> late = new ArrayList<>();
+            followTurn(session, () -> {
+                AnswerDelivery delivery = client.answer(session.id(), answers);
+                late.addAll(delivery.notDelivered());
+                return delivery.turns().stream().findFirst();
+            }, client);
+            if (!late.isEmpty()) {
+                System.out.println("[" + late.size() + " answer(s) no longer awaited — answered elsewhere or timed out.]");
+            }
+            open = client.openInterruptions(session.id());
+        }
+    }
+
+    /**
+     * One thing the session tree waits for, asked at the prompt: an approval takes {@code y}, {@code a}
+     * or {@code n}, a question a line of text. Empty when the user leaves it open with a bare enter.
+     */
+    private Optional<InterruptionAnswer> askAtThePrompt(Scanner scanner, ManagedSession session, Interruption asked) {
+        String where = asked.sessionId().equals(session.id().value()) ? ""
+                : "  \033[90m(sub-agent session " + asked.sessionId().substring(0, 8) + "…)\033[0m";
+        Optional<ToolCall> approval = asked.toolApproval();
+        if (approval.isPresent()) {
+            System.out.println("\n\033[33m⚠ approval required: tool '" + approval.get().toolName() + "' "
+                    + approval.get().arguments() + "\033[0m" + where);
+            System.out.print("  allow? [y] once, [a] for this session, [n] deny, then enter: ");
+            String line = scanner.nextLine().trim().toLowerCase(Locale.ROOT);
+            char key = line.isEmpty() ? ' ' : line.charAt(0);
+            return key == 'y' || key == 'a' || key == 'n'
+                    ? Optional.of(InterruptionAnswer.approval(asked.id(), key != 'n', key == 'a'))
+                    : Optional.empty();
+        }
+        System.out.println("\n\033[33m? " + asked.question().orElse(asked.kind() + " " + asked.details())
+                + "\033[0m" + where);
+        System.out.print("  your answer, then enter: ");
+        String reply = scanner.nextLine().trim();
+        return reply.isEmpty() ? Optional.empty() : Optional.of(InterruptionAnswer.text(asked.id(), reply));
+    }
+
+    /**
+     * Shows the turn {@code starting} sets going until it stands still — it has ended, or it waits for
+     * an answer — while {@code q} + enter cancels it.
+     */
+    private void followTurn(ManagedSession session, Supplier<Optional<TurnId>> starting, AgentClient client) {
         System.out.println("\nAgent: \033[90m(press q + enter to cancel)\033[0m");
         boolean[] inStatus = {false};       // true while a status line is being shown
         boolean[] textActive = {false};     // true while we are currently printing tokens on a line
@@ -510,14 +586,16 @@ public class CliRunner implements CommandLineRunner {
         StringBuilder[] streamed = {new StringBuilder()};
         // Polled cancel watcher: while the stream runs, watch stdin for 'q\n'.
         // Lives only for the duration of this turn; stops itself when streamDone is set.
-        java.util.concurrent.atomic.AtomicBoolean streamDone = new java.util.concurrent.atomic.AtomicBoolean(false);
-        java.util.concurrent.atomic.AtomicBoolean cancelSent = new java.util.concurrent.atomic.AtomicBoolean(false);
-        // The approval the turn waits for, while it waits: the watcher reads its answer from the keyboard.
-        java.util.concurrent.atomic.AtomicReference<TurnEventView.ApprovalRequested> asked =
-                new java.util.concurrent.atomic.AtomicReference<>();
-        Thread cancelWatcher = startCancelWatcher(session.id(), client, streamDone, cancelSent, asked);
+        AtomicBoolean streamDone = new AtomicBoolean(false);
+        AtomicBoolean cancelSent = new AtomicBoolean(false);
+        AtomicReference<TurnId> following = new AtomicReference<>();
+        Thread cancelWatcher = startCancelWatcher(client, following, streamDone, cancelSent);
         try {
-            client.chat(session.id(), userMessage, event -> {
+            client.follow(session.id(), () -> {
+                Optional<TurnId> turnId = starting.get();
+                turnId.ifPresent(following::set);
+                return turnId;
+            }, event -> {
                 // After the user has pressed q, drop any further events. The LLM
                 // stream keeps producing tokens until the loop checks the cancel
                 // flag — without this filter those tokens would still render.
@@ -603,18 +681,12 @@ public class CliRunner implements CommandLineRunner {
                         System.out.println("  \033[90m↳ done: " + sd.agentName() + "\033[0m");
                         streamedLines[0]++;
                     }
+                    // Asked at the prompt once the turn stands still (answerOpenInterruptions).
                     case TurnEventView.ApprovalRequested ar -> {
                         if (inStatus[0]) { System.out.print("\r\033[K"); inStatus[0] = false; }
-                        System.out.println("\n\033[33m⚠ approval required: tool '" + ar.toolName() + "' "
-                                + ar.arguments() + "\033[0m");
-                        System.out.print("  allow? [y] once, [a] for this session, [n] deny, then enter: ");
-                        System.out.flush();
-                        asked.set(ar);
                     }
-                    // Answered here or elsewhere, or timed out: a key pressed now no longer answers it.
+                    // Answered here or elsewhere, or timed out.
                     case TurnEventView.ApprovalResolved resolved -> {
-                        asked.updateAndGet(waiting -> waiting != null
-                                && waiting.interruptionId().equals(resolved.interruptionId()) ? null : waiting);
                         System.out.println("\033[90m  approval: " + resolved.resolution() + "\033[0m");
                         streamedLines[0]++;
                     }
@@ -641,15 +713,12 @@ public class CliRunner implements CommandLineRunner {
             System.out.println("\033[90m(" + toolCallCount[0] + " tool call"
                     + (toolCallCount[0] > 1 ? "s" : "") + " executed — use /tool-calls for details)\033[0m");
         }
-        printContextBar(session, client);
     }
 
     /**
      * Spawns a daemon thread that polls {@code System.in.available()} and
      * watches for a {@code q} character followed by a newline. On match, it
-     * fires a single {@code cancelChat} and sets {@code cancelSent}.
-     * While the turn waits for an approval, {@code y}, {@code a} or {@code n}
-     * answers it instead.
+     * cancels the turn being followed and sets {@code cancelSent}.
      * The thread exits as soon as {@code streamDone} flips to true (or it is
      * interrupted), discarding any non-{@code q} characters it consumed.
      * <p>
@@ -657,29 +726,18 @@ public class CliRunner implements CommandLineRunner {
      * uninterruptibly — we never block on stdin, so the next user prompt after
      * the stream finishes still works as before.
      */
-    private Thread startCancelWatcher(SessionId sessionId, AgentClient client,
-                                       java.util.concurrent.atomic.AtomicBoolean streamDone,
-                                       java.util.concurrent.atomic.AtomicBoolean cancelSent,
-                                       java.util.concurrent.atomic.AtomicReference<TurnEventView.ApprovalRequested> asked) {
+    private Thread startCancelWatcher(AgentClient client, AtomicReference<TurnId> following,
+                                       AtomicBoolean streamDone, AtomicBoolean cancelSent) {
         Thread t = new Thread(() -> {
             try {
                 while (!streamDone.get() && !Thread.currentThread().isInterrupted()) {
                     if (System.in.available() > 0) {
                         int b = System.in.read();
                         if (b == -1) return;
-                        TurnEventView.ApprovalRequested waiting = asked.get();
-                        char key = Character.toLowerCase((char) b);
-                        if (waiting != null && (key == 'y' || key == 'a' || key == 'n')) {
-                            // The answer to the approval the turn waits for; the turn goes on in this chat call.
-                            asked.set(null);
+                        TurnId turnId = following.get();
+                        if ((b == 'q' || b == 'Q') && turnId != null && !cancelSent.get()) {
                             try {
-                                client.answerApproval(sessionId, waiting.interruptionId(), key != 'n', key == 'a');
-                            } catch (Exception ex) {
-                                System.out.println("\n[Error: " + ex.getMessage() + "]");
-                            }
-                        } else if ((b == 'q' || b == 'Q') && !cancelSent.get()) {
-                            try {
-                                client.cancelChat(sessionId);
+                                client.cancel(turnId);
                                 cancelSent.set(true);
                             } catch (Exception ex) {
                                 // network blip — silently ignore, the stream will end normally
@@ -710,10 +768,10 @@ public class CliRunner implements CommandLineRunner {
      */
     private void printContextBar(ManagedSession session, AgentClient client) {
         try {
-            MemoryView stats = client.getWorkingMemory(session.id());
-            if (stats.contextWindowTokens() == null) return;
-            int used = stats.totalTokens();
-            int max  = stats.contextWindowTokens();
+            WorkingMemory memory = client.workingMemory(session.id());
+            if (memory.contextWindowTokens().isEmpty()) return;
+            int used = memory.totalTokens();
+            int max  = memory.contextWindowTokens().getAsInt();
             double pct = 100.0 * used / max;
             String bar   = tokenBar(used, max, 20);
             String color = pct >= 90 ? "\033[31m" : pct >= 70 ? "\033[33m" : "\033[90m";
@@ -1123,22 +1181,6 @@ public class CliRunner implements CommandLineRunner {
         return truncate(message.text().replace('\n', ' '), 140);
     }
 
-    /**
-     * Returns the value of {@code field} from a flat JSON object {@code json},
-     * or {@code null} on parse error / missing field. Cheap one-shot extraction
-     * using Jackson — we don't need a typed POJO for these one-off lookups.
-     */
-    private String extractJsonField(String json, String field) {
-        try {
-            com.fasterxml.jackson.databind.JsonNode node =
-                    plainMapper.readTree(json);
-            com.fasterxml.jackson.databind.JsonNode v = node.get(field);
-            return v != null && !v.isNull() ? v.asText() : null;
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
     private String truncate(String s, int max) {
         return s.length() <= max ? s : s.substring(0, max) + "…";
     }
@@ -1155,33 +1197,45 @@ public class CliRunner implements CommandLineRunner {
                 + (t.metadata().get("description") instanceof String description ? " — " + description : "")));
     }
 
+    /**
+     * What the model would be sent now: the instructions, then each message that goes along — said by
+     * the user or the agent as {@code CHAT}, else as its kind — with its place in the session, counted
+     * from one, and the note the model reads in its place where it is compressed.
+     */
     private void printMemory(ManagedSession session, ManagedAgent agent, AgentClient client) {
-        MemoryView stats = client.getWorkingMemory(session.id());
+        WorkingMemory memory = client.workingMemory(session.id());
 
         System.out.println("\n══ MEMORY / FULL CONTEXT ══════════════════");
 
         // System prompt
-        System.out.println("\n── [SYSTEM PROMPT]  ~" + stats.systemPromptTokens() + "t ────────────────────────────────");
-        System.out.println(stats.systemPrompt());
+        System.out.println("\n── [SYSTEM PROMPT]  ~" + memory.instructionTokens() + "t ────────────────────────────────");
+        System.out.println(memory.instructions());
 
-        if (stats.messages().isEmpty()) {
+        if (memory.messages().stream().noneMatch(WorkingMemory.Entry::sent)) {
             System.out.println("\n── [NO MESSAGES IN WINDOW] ──────────────────────────────────────");
-        } else {
-            for (MemoryView.Entry m : stats.messages()) {
-                String compressedTag = m.compressed() ? "  \033[33m[compressed]\033[0m" : "";
-                System.out.println("\n── [" + m.type() + " / " + m.role() + "]  seq=" + m.sequenceNum()
-                        + "  ~" + m.tokens() + "t" + compressedTag + " ──");
-                if (m.compressed() && m.compressedContent() != null) {
-                    System.out.println("\033[33m" + m.compressedContent() + "\033[0m");
-                    System.out.println("\033[90m[original " + m.content().length() + " chars hidden]\033[0m");
-                } else {
-                    System.out.println(m.content());
-                }
+        }
+        for (int i = 0; i < memory.messages().size(); i++) {
+            WorkingMemory.Entry entry = memory.messages().get(i);
+            if (!entry.sent()) {
+                continue;
+            }
+            TurnMessage.Type type = entry.message().type();
+            String kind = type == TurnMessage.Type.USER || type == TurnMessage.Type.ASSISTANT ? "CHAT" : type.name();
+            String role = type == TurnMessage.Type.USER ? "USER" : "AGENT";
+            String compressedTag = entry.sentAs() != null ? "  \033[33m[compressed]\033[0m" : "";
+            System.out.println("\n── [" + kind + " / " + role + "]  seq=" + (i + 1)
+                    + "  ~" + entry.tokens() + "t" + compressedTag + " ──");
+            if (entry.sentAs() != null) {
+                System.out.println("\033[33m" + entry.sentAs() + "\033[0m");
+                System.out.println("\033[90m[original " + entry.message().text().length() + " chars hidden]\033[0m");
+            } else {
+                System.out.println(entry.message().text());
             }
         }
-        if (stats.contextWindowTokens() != null) {
-            int total = stats.totalTokens();
-            int max   = stats.contextWindowTokens();
+        OptionalInt window = memory.contextWindowTokens();
+        if (window.isPresent()) {
+            int total = memory.totalTokens();
+            int max   = window.getAsInt();
             double pct = 100.0 * total / max;
             String bar = tokenBar(total, max, 20);
             String color = pct >= 90 ? "\033[31m" : pct >= 70 ? "\033[33m" : "\033[32m";
@@ -1189,7 +1243,7 @@ public class CliRunner implements CommandLineRunner {
             System.out.printf("%n══ TOTAL: ~%d / %,d tokens  %s[%s]%s  %.1f%% ══════════════%n",
                     total, max, color, bar, reset, pct);
         } else {
-            System.out.println("\n══ TOTAL: ~" + stats.totalTokens() + " tokens  (context window unknown) ═══════");
+            System.out.println("\n══ TOTAL: ~" + memory.totalTokens() + " tokens  (context window unknown) ═══════");
         }
     }
 
@@ -1313,6 +1367,7 @@ public class CliRunner implements CommandLineRunner {
     private void printHelp() {
         System.out.println("Commands:");
         System.out.println("  <message>   — send a message to the current agent");
+        System.out.println("  <enter>     — show and answer what the agent or a sub-agent asks (an approval: y/a/n)");
         System.out.println("  /tools      — list tools available to this agent");
         System.out.println("  /tool-calls                    — show tool calls for the current turn (since last user message)");
         System.out.println("  /tool-calls all                — show all tool calls in this session");

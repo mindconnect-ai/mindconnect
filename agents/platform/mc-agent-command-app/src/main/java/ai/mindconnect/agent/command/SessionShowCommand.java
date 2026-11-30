@@ -12,6 +12,9 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionUsage;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 
 /**
  * {@code mc session show <id> [--messages]}: one session and the sessions directly under it, with
@@ -66,8 +69,10 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
     /**
      * @param messages {@code null} without {@code --messages}
      * @param children the sessions directly under it: its sub-agents' and its forks taken as children
+     * @param usage    what its model calls used and cost
      */
-    record Shown(SessionSummary session, List<Message> messages, List<SessionSummary> children) {
+    record Shown(SessionSummary session, List<Message> messages, List<SessionSummary> children,
+                 SessionUsageSummary usage) {
     }
 
     static SessionShowCommand read(Arguments arguments) {
@@ -85,7 +90,8 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
         List<SessionSummary> children = sessions.children(session.id()).stream()
                 .map(child -> SessionSummary.of(child, sessions)).toList();
         List<Message> said = messages ? said(sessions.messages(session.id())) : null;
-        List<String> lines = new ArrayList<>(List.of(summary.lines()));
+        SessionUsageSummary usage = usage(context);
+        List<String> lines = new ArrayList<>(List.of(summary.lines(), usage.lines()));
         if (!children.isEmpty()) {
             lines.add("children:");
             children.forEach(child -> lines.add("  " + child.line()));
@@ -93,7 +99,16 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
         if (said != null) {
             said.forEach(message -> lines.add(message.line()));
         }
-        return CommandResult.done(String.join(System.lineSeparator(), lines), new Shown(summary, said, children));
+        return CommandResult.done(String.join(System.lineSeparator(), lines), new Shown(summary, said, children, usage));
+    }
+
+    /** What the session used, with and without its child sessions, and what that cost at the home's prices. */
+    private SessionUsageSummary usage(CommandContext context) {
+        SessionRuntime runtime = context.runtime().sessionRuntime();
+        Session session = context.session(sessionId);
+        SessionUsage includingChildSessions = runtime.usageIncludingChildSessions(session);
+        return SessionUsageSummary.of(runtime.usage(session), includingChildSessions,
+                ConfiguredPrice.cost(context.home(), includingChildSessions));
     }
 
     private static List<Message> said(List<ManagedMessage> stored) {

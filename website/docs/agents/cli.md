@@ -50,9 +50,12 @@ current agent. Everything starting with `/` is a command.
 | `/memory` | Show full context: system prompt + current window + token usage |
 | `/compress` | Summarise everything before the last turn — for an agent whose [memory](./memory.md) keeps a summary |
 
-When a tool needs an approval, the turn waits and the CLI asks: answer at the
-keyboard — `y` allows the call once, `a` allows the tool for
-the rest of the session, `n` denies it — then Enter.
+When a tool needs an approval or the agent asks you something — in the session
+or in a sub-agent's session beneath it, one in the background too — the turn
+waits and the CLI asks at the prompt: `y` allows the call once, `a` allows the
+tool for the rest of the session, `n` denies it; a question takes a line of
+text; then Enter. A bare Enter leaves it open: an empty line at `You:`, or
+opening the session again, shows what is still open.
 
 ### Tools & inspection
 
@@ -138,8 +141,9 @@ JVM options from `MC_JAVA_OPTS`.
 approvals, the default `model`), `llm-configs/` and the data under `data/`
 (namespace `local`, user `local`). A session also reads the files of its
 working directory: `AGENTS.md`, `.mindconnect/skills`, `.mindconnect/agents`
-and `.mindconnect/settings.json`. `file_write`, `file_edit` and `bash` ask
-first. An approval has no time limit.
+and `.mindconnect/settings.json`. `file_write`, `file_edit`, `bash` and every
+other tool that changes something ask first unless a permission rule allows
+them. An approval has no time limit.
 
 The built-in agent `assistant`, used when `session open` names none, has the
 tools of a coding harness: `file_read`, `file_write`, `file_edit`, `file_list`,
@@ -164,13 +168,20 @@ is OpenAI's `gpt-5-mini` with the key from `OPENAI_API_KEY`. `ask` and `resume`
 check that the default config's key is set before a turn starts, and exit with
 2 if it is not.
 
+The prices are the `llm-prices/*.json` files, each one `LlmPrice` in the form
+the Admin UI's file store keeps it (`id`, `configName`, `model`, `validFrom`,
+`currency`, `inputPerMillion`, `outputPerMillion`, optionally
+`cachedInputPerMillion`). `session show` prices a session's usage with them,
+cached input at the cached rate where a price has one; without them its cost is
+unknown.
+
 ### Commands
 
 | Command | What it does |
 | --- | --- |
 | `mc session open [--agent NAME] [--dir DIR]` | opens a session and prints its id; `--dir` defaults to the current directory; the agent is looked for in `<dir>/.mindconnect/agents/NAME.md`, `<home>/agents/NAME.md`, the stored agents, then the built-in `assistant` (the default) |
 | `mc session list [--children ID]` | the sessions, newest first; with `--children` the sessions directly under that one (its sub-agents' sessions and its forks taken as children), oldest first |
-| `mc session show <id> [--messages]` | one session and the sessions directly under it (id, status, agent), with its messages if asked; a tool call names its tool and arguments, a dispatch and a result the call id and tool |
+| `mc session show <id> [--messages]` | one session and the sessions directly under it (id, status, agent), with its messages if asked; a tool call names its tool and arguments, a dispatch and a result the call id and tool. It prints what the session's model calls used, alone and with its child sessions, and what the latter cost at the home's prices (`cost: unknown` and the models without a price where there is none); `--json` adds `usage` with `usage`, `usageIncludingChildSessions`, `cost` (per currency) and `unpriced` |
 | `mc session fork <id> [--child]` | a new session with everything said so far; prints its id |
 | `mc session rename <id> <title>` | gives a session a title |
 | `mc session delete <id>` | deletes a session and the sessions under it |

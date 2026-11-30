@@ -26,12 +26,12 @@ class TurnProgressTest {
     void every_message_with_a_cost_is_one_round_and_the_costs_add_up() {
         TurnProgress progress = TurnProgress.of(List.of(
                 TurnMessage.user(List.of(new ContentPart.Text("hi"))),
-                toolCall("c1").withUsage(new Usage(100, 10)),
+                toolCall("c1").withUsage(Usage.of(100, 10)),
                 TurnMessage.dispatched("c1"),
                 TurnMessage.toolResult("c1", "search", "found", false),
-                TurnMessage.assistant("done").withUsage(new Usage(150, 20))));
+                TurnMessage.assistant("done").withUsage(Usage.of(150, 20))));
 
-        assertThat(progress).isEqualTo(new TurnProgress(2, new Usage(250, 30)));
+        assertThat(progress).isEqualTo(new TurnProgress(2, Usage.of(250, 30)));
     }
 
     @Test

@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.web;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
@@ -43,7 +43,7 @@ public final class WebReadToolFactory implements ToolFactory {
         reader = DocumentTextReader.combined(chain);
     }
 
-    @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+    @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         return new WebReadTool(httpClient, reader);
     }
 }

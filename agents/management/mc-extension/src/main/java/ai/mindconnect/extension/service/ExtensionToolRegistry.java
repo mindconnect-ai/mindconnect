@@ -1,7 +1,7 @@
 package ai.mindconnect.extension.service;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.AliasTool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
@@ -51,11 +51,11 @@ public final class ExtensionToolRegistry implements ToolRegistry {
     }
 
     @Override
-    public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> caller) {
-        if (ExtensionService.hidden(hiddenPatterns(), AliasTool.registryName(agentTool))) {
+    public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+        if (ExtensionService.hidden(hiddenPatterns(), AliasTool.registryName(binding))) {
             return Optional.empty();
         }
-        return delegate.resolve(agentTool, caller);
+        return delegate.resolve(binding, caller);
     }
 
     @Override

@@ -21,10 +21,10 @@ final class AnsweringModel implements ModelGateway {
     @Override
     public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
         if (requestId.startsWith("session-title")) {
-            return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+            return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
         }
         prompts.add(request);
-        return LlmAnswer.of(List.of(TurnMessage.assistant(ANSWER)), new Usage(10, 1));
+        return LlmAnswer.of(List.of(TurnMessage.assistant(ANSWER)), Usage.of(10, 1));
     }
 
     @Override

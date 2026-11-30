@@ -1,6 +1,7 @@
 package ai.mindconnect.llm.model.standard;
 
 import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
+import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.model.api.domain.ToolCall;
 import ai.mindconnect.llm.model.api.port.out.LlmCallListener;
 import com.fasterxml.jackson.databind.ObjectWriter;
@@ -28,9 +29,7 @@ public final class LlmCallEventBuilder {
     private final List<String> responseEvents = new ArrayList<>();
     private String requestJson;
     private LlmCallEvent.ResponseSummary response;
-    private int promptTokens;
-    private int completionTokens;
-    private String finishReason;
+    private LlmChatStreamChunk.Done outcome;
 
     /**
      * @param model the model's name at the provider, what the event carries; the config name
@@ -65,13 +64,13 @@ public final class LlmCallEventBuilder {
         return System.currentTimeMillis() - start;
     }
 
-    /** What the model answered: what it said, the tokens on both sides and why it stopped. */
-    public void response(LlmCallEvent.ResponseSummary response, int promptTokens, int completionTokens,
-                         String finishReason) {
+    /**
+     * What the model answered: what it said, and in {@code outcome} why it stopped and the
+     * tokens it used — the chunk the stream ends with, or would have ended with.
+     */
+    public void response(LlmCallEvent.ResponseSummary response, LlmChatStreamChunk.Done outcome) {
         this.response = response;
-        this.promptTokens = promptTokens;
-        this.completionTokens = completionTokens;
-        this.finishReason = finishReason;
+        this.outcome = outcome;
     }
 
     /** Hands the event of a call that went through to the listener; see {@link #reportFailure}. */
@@ -89,7 +88,11 @@ public final class LlmCallEventBuilder {
             listener.onCall(new LlmCallEvent(
                     startedAt, elapsedMillis(),
                     null, model,
-                    promptTokens, completionTokens, finishReason,
+                    outcome == null ? 0 : outcome.inputTokens(),
+                    outcome == null ? 0 : outcome.outputTokens(),
+                    outcome == null ? 0 : outcome.cachedInputTokens(),
+                    outcome == null ? 0 : outcome.reasoningTokens(),
+                    outcome == null ? null : outcome.finishReason().name(),
                     requestJson, responseEvents, response,
                     errorStatus, errorBody));
         } catch (Exception e) {

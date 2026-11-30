@@ -8,7 +8,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
@@ -64,19 +64,19 @@ public class McAgentWorkflowStepsAutoConfiguration {
             @Override
             public String call(String toolName, java.util.Map<String, Object> arguments,
                                ToolCallScope scope) {
-                return call(AgentTool.of(toolName), arguments, scope);
+                return call(ToolBinding.of(toolName), arguments, scope);
             }
 
             @Override
-            public String call(AgentTool agentTool, java.util.Map<String, Object> arguments,
+            public String call(ToolBinding binding, java.util.Map<String, Object> arguments,
                                ToolCallScope scope) {
-                String toolName = agentTool.name();
+                String toolName = binding.name();
                 // The scope the run was started with; else the request's user;
                 // else the workflow user, who owns no chat.
                 ToolCallScope caller = callers.of(scope)
                         .orElseGet(() -> ToolCallScope.detached(UserId.of(WorkflowAgentCalls.WORKFLOW_USER)));
                 Tool tool = toolRegistry
-                        .resolve(agentTool, Optional.of(caller))
+                        .resolve(binding, Optional.of(caller))
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "No tool named '" + toolName + "' is resolvable"
                                 + " (known: " + toolRegistry.knownToolNames() + ")"));

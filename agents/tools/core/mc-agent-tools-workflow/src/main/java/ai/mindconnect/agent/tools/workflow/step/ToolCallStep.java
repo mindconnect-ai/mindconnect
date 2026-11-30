@@ -24,7 +24,7 @@ public class ToolCallStep extends BaseStepInstance<ToolCallData> {
         // A workflow from a project may only use what the agent that started it has.
         CallerLimits limits = getWorkflowContext() == null ? null
                 : getWorkflowContext().getAttribute(CallerLimits.class);
-        ai.mindconnect.agent.tool.domain.AgentTool binding = limits == null ? null
+        ai.mindconnect.agent.loop.domain.ToolBinding binding = limits == null ? null
                 : limits.checkTool(cfg.getName(), cfg.getTool().trim());
 
         Map<String, Object> arguments = parseArguments(cfg);

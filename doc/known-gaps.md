@@ -115,7 +115,7 @@ and the rule it violates.
   Found 2026-11-28 in feature/refactor-tools-api (E4) by the agent. Size: small. Rule: –.
 - [ ] **agents/session/mc-agent-session-api** `BackgroundModel` is a runtime value only for the settings of background calls (titles, summaries); the calls themselves ask the one `ModelGateway`. Whether it belongs beside the agent's `ModelSettings` in the loop API is open.
   Found 2026-11-28 in feature/refactor-tools-api (E4) by the agent. Size: small. Rule: –.
-- [ ] **agents/demo** The two toolbox demos each carry the same `skills/` and `agents/` directories in their resources, and each finds them with `Path.of(getResource(...).toURI())`; a source that reads a classpath directory, or one shared resource module, would spare both.
+- [ ] **agents/demo** `ToolboxDemo` finds its `skills/` and `agents/` resources with `Path.of(getResource(...).toURI())`, which fails inside a packed jar; a skill or agent source that reads a classpath directory would spare it.
   Found 2026-11-28 in feature/refactor-tools-api (phase 5) by the agent. Size: small. Rule: ten lines two modules need are extracted.
 
 - [ ] **llm/mc-llm-model-standard** `OpenAiChatModelBuilder` is an empty public class with no caller (work in progress in the tree); either it gets a purpose or it goes.
@@ -137,6 +137,12 @@ and the rule it violates.
   Found 2026-11-30 in feature/refactor-tools-api (BOM and entry bundles) by the agent. Size: small. Rule: one list per concept.
 - [ ] **mc-bom, mc-agents-parent** A program that imports `mc-bom` without the Spring Boot BOM resolves different foreign versions than the repository tests with: the modules' foreign versions come from `mc-agents-parent` (okhttp, Jackson) and from the Spring Boot BOM that `mc-java-parent` imports (Kotlin's standard library under okhttp, among others), and Maven's nearest-wins picks e.g. `kotlin-stdlib` 1.9.10 outside. Either the BOM pins the foreign libraries the modules use, or the published module POMs carry resolved versions (flatten with dependency resolution).
   Found 2026-11-30 in feature/refactor-tools-api (BOM and entry bundles) by the agent, resolving `mc-agent-bundle` from a project outside the repository. Size: one wave. Rule: –.
+- [ ] **llm/mc-llm-model-standard** Cached and reasoning shares are verified only against hand-written responses in the documented shape, never a live call: Anthropic reports no reasoning share (thinking is inside `output_tokens`); Gemini's `toolUsePromptTokenCount` is not counted as input; DeepSeek's `prompt_cache_hit_tokens` and other compatible servers' own fields are not read, so their cached share is zero. A live check per provider (a `*LiveTest` asserting the shares on a cached prompt) would settle it.
+  Found 2026-11-30 while making usage and cost correct. Size: small. Rule: correctness.
+- [ ] **llm/mc-llm-gateway** `LlmCostService` resolves an alias by the target it has today, while a message names the alias it was routed by; after the alias is pointed elsewhere, earlier calls are priced by the new target's prices. The gateway could name the concrete config in `LlmCallEvent` and the message beside the alias.
+  Found 2026-11-30 while making usage and cost correct. Size: small. Rule: correctness.
+- [ ] **agents/platform/spring/mc-agent-api-rest, mc-agent-protocol** A session's usage and cost are not in the REST API: `SessionResponse` is answered by create (nothing used yet) and by the session list (too expensive per row), and no `GET /sessions/{id}` exists; a `GET /sessions/{id}/usage` with tokens and cost per currency would be the natural place. The Responses-API `Usage` of `mc-agent-protocol` and the `turn_usage` frame of the REST stream (pinned by `TurnFrameWireFormatTest`) carry input and output only; OpenAI's `input_tokens_details`/`output_tokens_details` would be the additive fields.
+  Found 2026-11-30 while making usage and cost correct. Size: small. Rule: completeness.
 
 ## Closed
 

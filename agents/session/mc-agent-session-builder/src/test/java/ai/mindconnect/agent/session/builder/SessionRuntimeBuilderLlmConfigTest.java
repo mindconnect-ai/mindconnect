@@ -42,7 +42,7 @@ class SessionRuntimeBuilderLlmConfigTest {
         public Map<LlmModelProviderId, LlmChatModel> chatModel() {
             LlmChatModel answering = (endpoint, request, handler, cancellation, listener) -> {
                 handler.accept(new LlmChatStreamChunk.TextDelta("answered by " + request.model()));
-                handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+                handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
             };
             return Map.of(StandardLlmModelProvider.OPENAI.providerId(), answering,
                     StandardLlmModelProvider.ANTHROPIC.providerId(), answering);

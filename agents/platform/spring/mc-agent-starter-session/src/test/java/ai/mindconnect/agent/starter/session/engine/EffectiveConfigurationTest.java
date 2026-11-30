@@ -94,7 +94,7 @@ class EffectiveConfigurationTest {
                     for (int i = 0; i < 5; i++) {
                         traces.save(new LlmCallTrace(TraceId.random(),
                                 new TraceContext(root.id(), "turn-" + i, null, 0, "helper"),
-                                Instant.now(), 1, "any", "any", 0, 0, "stop", "{}", List.of(), null, null, null));
+                                Instant.now(), 1, "any", "any", 0, 0, 0, 0, "stop", "{}", List.of(), null, null, null));
                     }
                     assertThat(traces.findBySession(root.id())).hasSize(3);
 

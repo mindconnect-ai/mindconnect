@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
@@ -57,6 +58,7 @@ import ai.mindconnect.agent.session.api.domain.SessionSpec;
 @Timeout(20)
 class LocalSessionRuntimeBuilderTest {
 
+    private static final String ANSWER = "Answered.";
     private static final AgentDefinition CODER = AgentDefinition.of("coder", "Codes.", "You code.");
 
     @TempDir
@@ -75,16 +77,16 @@ class LocalSessionRuntimeBuilderTest {
                 Imperative subject line.
                 """);
         write(project.resolve(".mindconnect/agents/verifier.md"), "---\ndescription: Checks the build\n---\nYou verify.");
-        AnsweringModel model = new AnsweringModel();
+        ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
             runtime.ask(session, "Hello?");
         }
 
-        LlmPrompt asked = model.prompts.get(0);
+        ScriptedModel.Request asked = model.requests().get(0);
         assertThat(asked.instructions()).contains("Answer in haiku.", "commit-message");
-        assertThat(asked.tool()).filteredOn(tool -> tool.name().equals("run_agent")).singleElement()
+        assertThat(asked.tools()).filteredOn(tool -> tool.name().equals("run_agent")).singleElement()
                 .extracting(ToolDefinition::description).asString().contains("verifier");
         assertThat(home.resolve("data")).isDirectory();
     }
@@ -97,17 +99,17 @@ class LocalSessionRuntimeBuilderTest {
                 {"model": "project-model", "permissions": {"allow": ["bash"], "deny": ["grep"]}}""");
         AgentDefinition searcher = new AgentDefinition("searcher", "Searches.", "You search.", ModelSettings.NONE,
                 ToolBinding.allOf("grep", "bash"), 5, Map.of());
-        AnsweringModel model = new AnsweringModel();
+        ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(searcher).inDirectory(project));
             runtime.ask(session, "Hello?");
         }
 
-        LlmPrompt asked = model.prompts.get(0);
-        assertThat(asked.tool()).extracting(ToolDefinition::name).doesNotContain("bash", "grep");
-        assertThat(asked.modelSettings().model()).isEqualTo("home-model");
-        assertThat(asked.modelSettings().temperature()).isEqualTo(0.3);
+        ScriptedModel.Request asked = model.requests().get(0);
+        assertThat(asked.tools()).extracting(ToolDefinition::name).doesNotContain("bash", "grep");
+        assertThat(asked.prompt().modelSettings().model()).isEqualTo("home-model");
+        assertThat(asked.prompt().modelSettings().temperature()).isEqualTo(0.3);
     }
 
     @Test
@@ -120,7 +122,7 @@ class LocalSessionRuntimeBuilderTest {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                 if (requestId.startsWith("session-title")) {
-                    return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+                    return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
                 asked.add(request);
                 boolean callsReviewer = request.instructions().startsWith("You code.")
@@ -128,7 +130,7 @@ class LocalSessionRuntimeBuilderTest {
                 return LlmAnswer.of(List.of(callsReviewer
                         ? TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
                                 Map.of("name", "reviewer", "message", "Review it."))))
-                        : TurnMessage.assistant("Done.")), new Usage(10, 1));
+                        : TurnMessage.assistant("Done.")), Usage.of(10, 1));
             }
 
             @Override
@@ -157,14 +159,14 @@ class LocalSessionRuntimeBuilderTest {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                 if (requestId.startsWith("session-title")) {
-                    return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+                    return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
                 calls.add(1);
                 boolean written = request.history().stream()
                         .anyMatch(message -> message.type() == TurnMessage.Type.TOOL_RESULT);
                 return LlmAnswer.of(List.of(written ? TurnMessage.assistant("Written.")
                         : TurnMessage.toolCalls(List.of(new ToolCall("c" + calls.size(), "file_write",
-                                Map.of("path", "notes.txt", "content", "hello"))))), new Usage(10, 1));
+                                Map.of("path", "notes.txt", "content", "hello"))))), Usage.of(10, 1));
             }
 
             @Override
@@ -204,7 +206,7 @@ class LocalSessionRuntimeBuilderTest {
     void a_field_of_the_wrong_type_in_the_homes_settings_is_refused_naming_file_and_field() throws IOException {
         write(home.resolve("settings.json"), "{\"model\": 42}");
 
-        assertThatThrownBy(() -> new LocalSessionRuntimeBuilder().modelGateway(new AnsweringModel()).home(home).build())
+        assertThatThrownBy(() -> new LocalSessionRuntimeBuilder().modelGateway(answering()).home(home).build())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(home.resolve("settings.json").toString()).hasMessageContaining("'model'");
     }
@@ -246,7 +248,7 @@ class LocalSessionRuntimeBuilderTest {
                 ---
                 One line per change.
                 """);
-        AnsweringModel model = new AnsweringModel();
+        ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
                 .skill(SkillDefinition.of("commit-message", "The company's way of writing commit messages",
@@ -255,7 +257,7 @@ class LocalSessionRuntimeBuilderTest {
             runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project)), "Hello?");
         }
 
-        assertThat(model.prompts.get(0).instructions())
+        assertThat(model.requests().get(0).instructions())
                 .contains("The company's way of writing commit messages", "release-notes")
                 .doesNotContain("The home's way of writing commit messages");
     }
@@ -277,10 +279,10 @@ class LocalSessionRuntimeBuilderTest {
             }
         };
 
-        try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(new AnsweringModel()).home(home)
+        try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(answering()).home(home)
                 .plugin(inMemory).build()) {
             assertThat(runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER)), "Hello?"))
-                    .isEqualTo(AnsweringModel.ANSWER);
+                    .isEqualTo(ANSWER);
         }
 
         try (Stream<Path> files = Files.walk(home)) {
@@ -338,7 +340,7 @@ class LocalSessionRuntimeBuilderTest {
 
     @Test
     void an_input_guard_refuses_before_the_model_is_asked_and_an_output_guard_amends_the_answer() {
-        AnsweringModel model = new AnsweringModel();
+        ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
                 .inputGuard(input -> input.request().text().contains("password")
@@ -349,17 +351,17 @@ class LocalSessionRuntimeBuilderTest {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER));
             assertThatThrownBy(() -> runtime.ask(session, "My password is 123."))
                     .isInstanceOf(TurnRefusedException.class).hasMessageContaining("no passwords");
-            assertThat(runtime.ask(session, "Hello?")).isEqualTo(AnsweringModel.ANSWER + " (Internal.)");
+            assertThat(runtime.ask(session, "Hello?")).isEqualTo(ANSWER + " (Internal.)");
         }
 
-        assertThat(model.prompts).hasSize(1);
+        assertThat(model.requests()).hasSize(1);
     }
 
     @Test
     void unruled_tools_denied_leaves_out_what_the_homes_settings_do_not_allow() throws IOException {
         write(home.resolve("settings.json"), """
                 {"permissions": {"allow": ["grep"]}}""");
-        AnsweringModel model = new AnsweringModel();
+        ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
                 .unruledTools(PermissionEffect.DENY).build()) {
@@ -367,22 +369,29 @@ class LocalSessionRuntimeBuilderTest {
                     .inDirectory(project)), "Hello?");
         }
 
-        assertThat(model.prompts.get(0).tool()).extracting(ToolDefinition::name).contains("grep").doesNotContain("bash");
+        assertThat(model.requests().get(0).tools()).extracting(ToolDefinition::name).contains("grep").doesNotContain("bash");
     }
 
     /** A model that first calls {@code call} and then answers with what the tool returned. */
+    /** Answers every turn the same; the title a session gets after its first turn has a script of its own. */
+    private static ScriptedModel answering() {
+        return new ScriptedModel().alwaysAnswer(ANSWER)
+                .forRequests(request -> request.requestId().startsWith("session-title"),
+                        new ScriptedModel().alwaysAnswer("A title"));
+    }
+
     private static ModelGateway callingFirst(ToolCall call, List<LlmPrompt> asked) {
         return new ModelGateway() {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                 if (requestId.startsWith("session-title")) {
-                    return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+                    return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
                 asked.add(request);
                 TurnMessage last = request.history().get(request.history().size() - 1);
                 return LlmAnswer.of(List.of(last.type() == TurnMessage.Type.TOOL_RESULT
                         ? TurnMessage.assistant(last.text())
-                        : TurnMessage.toolCalls(List.of(call))), new Usage(10, 1));
+                        : TurnMessage.toolCalls(List.of(call))), Usage.of(10, 1));
             }
 
             @Override

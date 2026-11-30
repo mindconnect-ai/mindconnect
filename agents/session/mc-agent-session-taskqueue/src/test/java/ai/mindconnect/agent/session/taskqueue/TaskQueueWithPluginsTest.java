@@ -107,7 +107,7 @@ class TaskQueueWithPluginsTest {
             requestIds.add(requestId);
             // Past the script's end it is the title that is asked for, after a turn the test did not follow.
             TurnMessage next = script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop();
-            return LlmAnswer.of(List.of(next), new Usage(100, 10));
+            return LlmAnswer.of(List.of(next), Usage.of(100, 10));
         }
 
         @Override

@@ -27,7 +27,10 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
  * (bash, file_write) only after approval, a question to the user, a skill and a sub-agent read from
  * directories ({@code src/main/resources}), and two turns in one session. The agent takes its share of
  * the tools by naming them. It runs unattended: every approval is given, and the user's answer is
- * fixed. The loop level states the same with {@code AgentLoopBuilder}: {@code ToolboxAgentLoopDemo}.
+ * fixed. The skill and the sub-agent are found with {@code Path.of(getResource(...).toURI())}, which
+ * works on the class path of {@code target/classes} as the run command below uses it, not inside a
+ * packed jar; {@code SkillDemo} and {@code SubAgentDemo} write their files into a temporary directory
+ * instead.
  *
  * <p>Run with {@code OPENAI_API_KEY} and {@code TAVILY_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.ToolboxDemo}

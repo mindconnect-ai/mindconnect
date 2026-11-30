@@ -72,7 +72,7 @@ class SessionTitleGeneratorPluginTest {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
                 asked.add(prompt);
-                return LlmAnswer.of(List.of(TurnMessage.assistant("Greeting [NAME_1]")), new Usage(1, 1));
+                return LlmAnswer.of(List.of(TurnMessage.assistant("Greeting [NAME_1]")), Usage.of(1, 1));
             }
 
             @Override

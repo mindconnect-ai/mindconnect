@@ -28,7 +28,7 @@ class SessionRuntimeWithoutMcpTest {
                 .as("mc-agent-tools-mcp is not on the test class path").isInstanceOf(ClassNotFoundException.class);
         LlmChatGateway chatGateway = (request, handler, cancellation, listener) -> {
             handler.accept(new LlmChatStreamChunk.TextDelta("answered on " + request.configName()));
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
         };
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().chatGateway(chatGateway).defaultModel("fast")

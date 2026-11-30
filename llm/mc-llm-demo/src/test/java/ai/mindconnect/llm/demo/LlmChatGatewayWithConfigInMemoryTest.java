@@ -90,7 +90,7 @@ class LlmChatGatewayWithConfigInMemoryTest {
 
         assertThat(chunks).containsExactly(
                 new LlmChatStreamChunk.TextDelta("Rhine"),
-                new LlmChatStreamChunk.Done(FinishReason.STOP, 9, 1));
+                new LlmChatStreamChunk.Done(FinishReason.STOP, 9, 1, 0, 0));
         assertThat(requestBody.get()).contains("\"model\":\"gpt-test\"", "A river in Germany?");
         assertThat(authorization.get()).isEqualTo("Bearer sk-test");
     }

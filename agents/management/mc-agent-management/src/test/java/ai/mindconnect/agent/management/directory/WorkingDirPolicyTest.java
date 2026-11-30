@@ -30,6 +30,32 @@ class WorkingDirPolicyTest {
     }
 
     @Test
+    void aRelativePathIsTakenFromTheGivenBaseNotFromTheProcess() throws Exception {
+        Path sub = Files.createDirectories(tmp.resolve("x/sub"));
+        Path other = Files.createDirectories(tmp.resolve("x/y/z"));
+        var policy = WorkingDirPolicy.unrestricted();
+
+        assertThat(policy.validateRelativeTo("sub", tmp.resolve("x"))).isEqualTo(sub.toRealPath().toString());
+        assertThat(policy.validateRelativeTo("..", sub)).isEqualTo(tmp.resolve("x").toRealPath().toString());
+        assertThat(policy.validateRelativeTo("../y/./z", sub)).isEqualTo(other.toRealPath().toString());
+        assertThat(policy.validateRelativeTo("  sub  ", tmp.resolve("x"))).as("trimmed")
+                .isEqualTo(sub.toRealPath().toString());
+        assertThat(policy.validateRelativeTo(other.toString(), sub)).as("an absolute path as it is")
+                .isEqualTo(other.toRealPath().toString());
+        assertThat(policy.validateRelativeTo("~", sub)).as("the account's home, not below the base")
+                .isEqualTo(Path.of(System.getProperty("user.home")).toRealPath().toString());
+        assertThat(policy.validateRelativeTo(" ", sub)).isNull();
+        assertThatThrownBy(() -> policy.validateRelativeTo("nope", sub))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(sub.resolve("nope").toString());
+    }
+
+    @Test
+    void withoutABaseARelativePathIsTakenFromTheProcess() throws Exception {
+        assertThat(WorkingDirPolicy.unrestricted().validateRelativeTo(".", null))
+                .isEqualTo(Path.of("").toAbsolutePath().toRealPath().toString());
+    }
+
+    @Test
     void aTemplateReadPerCallFollowsWhateverItDependsOn() throws Exception {
         String[] namespace = {"local"};
         WorkingDirPolicy policy = WorkingDirPolicy.withinCurrent(

@@ -153,6 +153,21 @@ public final class WorkingDirPolicy {
      * anything but a recorded path is checked like any other.
      */
     public String validate(String workingDir, java.util.Collection<String> kept) {
+        return validate(workingDir, null, kept);
+    }
+
+    /**
+     * Same as {@link #validate(String)}, with a relative {@code workingDir} taken from {@code base}
+     * rather than from the process's directory, which is not what a user who types {@code ..} or
+     * {@code src} means: they mean it from where their session works, or from where they called a
+     * command. A path starting with {@code ~} or {@code $HOME}, or an absolute one, is taken as it
+     * is; {@code base} {@code null} takes the process's directory.
+     */
+    public String validateRelativeTo(String workingDir, Path base) {
+        return validate(workingDir, base, java.util.Set.of());
+    }
+
+    private String validate(String workingDir, Path base, java.util.Collection<String> kept) {
         if (template != null) {
             throw new IllegalStateException("A per-user working-dir root needs forUser(userId) first");
         }
@@ -160,7 +175,8 @@ public final class WorkingDirPolicy {
         requireChoice();
         Path path;
         try {
-            path = UserPath.expand(workingDir.trim()).toAbsolutePath().normalize();
+            Path given = UserPath.expand(workingDir.trim());
+            path = (base == null ? given : base.resolve(given)).toAbsolutePath().normalize();
         } catch (InvalidPathException e) {
             throw new IllegalArgumentException("Not a valid path: " + workingDir);
         }

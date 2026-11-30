@@ -318,7 +318,7 @@ final class TurnTaskMapper {
         return new TurnOutcome(
                 outcomeStatus((String) json.get("status")),
                 Optional.ofNullable((String) json.get("incompleteReason")).map(TurnOutcome.IncompleteReason::valueOf),
-                new Usage(((Number) json.get("inputTokens")).longValue(), ((Number) json.get("outputTokens")).longValue()),
+                Usage.of(((Number) json.get("inputTokens")).longValue(), ((Number) json.get("outputTokens")).longValue()),
                 ((Number) json.get("rounds")).intValue(), Set.of(), List.of(), answerFromJson(json));
     }
 

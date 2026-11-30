@@ -4,12 +4,12 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 /**
  * Lets an agent expose a registry tool under its own name. The override
  * {@code {"tool": "vector_search"}} means: resolve THAT factory, but present
- * it to the LLM as this {@link AgentTool}'s {@code name}. An agent can
+ * it to the LLM as this {@link ToolBinding}'s {@code name}. An agent can
  * therefore carry the same underlying tool twice without collision — e.g.
  * {@code search_project_docs} pinned to a knowledge store next to the plain
  * session-scoped {@code vector_search} — and the alias name itself documents
@@ -38,19 +38,19 @@ public final class AliasTool implements Tool {
     }
 
     /** The registry name to resolve for this agent tool: alias target, else the tool's own name. */
-    public static String registryName(AgentTool agentTool) {
-        return agentTool.overrides().get(OVERRIDE_KEY) instanceof String target && !target.isBlank()
+    public static String registryName(ToolBinding binding) {
+        return binding.overrides().get(OVERRIDE_KEY) instanceof String target && !target.isBlank()
                 ? target
-                : agentTool.name();
+                : binding.name();
     }
 
     /** Wraps {@code delegate} under the agent tool's name when aliased; identity otherwise. */
-    public static Tool wrap(AgentTool agentTool, Tool delegate) {
-        if (agentTool == null || delegate == null
-                || registryName(agentTool).equals(agentTool.name())) {
+    public static Tool wrap(ToolBinding binding, Tool delegate) {
+        if (binding == null || delegate == null
+                || registryName(binding).equals(binding.name())) {
             return delegate;
         }
-        return new AliasTool(delegate, agentTool.name());
+        return new AliasTool(delegate, binding.name());
     }
 
     @Override

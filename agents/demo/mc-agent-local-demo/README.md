@@ -51,6 +51,31 @@ opens three sessions for the local user and sets a question going in each withou
 hears all three; each line is an event prefixed with the first characters of its session's id, so the
 turns are seen to interleave, and each session's answer is printed as one line when its turn ends. It ends once the subscription has heard each turn end.
 
+## Company rules a developer cannot loosen
+
+[`CompanyPolicyDemo`](src/main/java/ai/mindconnect/demo/local/CompanyPolicyDemo.java) is for a
+department that ships its own harness. The rules of the user's `settings.json` are checked before the
+rules given in code with `permissionRule(...)`, so a developer's `allow` beats a company `deny` there.
+The company's own plugin enforces the company's rules at the tool hooks instead, where no settings file
+is asked: it takes a forbidden tool out of what the model is offered (`SessionHook.TOOL_OFFER`) and
+refuses or asks at every call (`SessionHook.TOOL_CALL`). The demo writes a read-only company file that
+forbids `bash` and makes `file_write` ask, and a home `settings.json` that allows both:
+
+```
+company {"permissions": {"deny": ["bash"], "ask": ["file_write"]}}
+home    {"permissions": {"allow": ["bash", "file_write"]}}
+> Write notes.txt containing 'hello', then show it with `cat notes.txt` in bash.
+  offered: [file_write, file_read]
+  asks: file_write {path=notes.txt, content=hello} -> yes (answered by the demo)
+  offered: [file_write, file_read]
+  file_write -> ...
+I wrote notes.txt, but I cannot run bash here.
+[COMPLETED]
+```
+
+`CompanyPolicyDemoTest` checks both halves with a scripted model and no model call: a rule given in code
+is loosened by the home file; the company plugin is not, not even by an answer "allow always".
+
 ## Run
 
 The demos make paid calls to OpenAI. From the repository root:
@@ -59,6 +84,7 @@ The demos make paid calls to OpenAI. From the repository root:
 export OPENAI_API_KEY=...
 mvn -q -f agents/demo/mc-agent-local-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.local.ProjectDirectoryDemo
 mvn -q -f agents/demo/mc-agent-local-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.local.ParallelSessionsDemo
+mvn -q -f agents/demo/mc-agent-local-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.local.CompanyPolicyDemo
 ```
 
 ## What it pulls in

@@ -6,7 +6,8 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.chatui.ui.UiComponent;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
@@ -43,12 +44,12 @@ import java.util.Map;
 public final class ToolFormComponent implements UiComponent {
 
     private final ManagedAgent agent;
-    private final AgentTool tool;
+    private final ToolBinding tool;
     private final ToolRegistry toolRegistry;
     private final ObjectMapper mapper;
 
     /** Pass {@code null} for the new-tool form. */
-    public ToolFormComponent(ManagedAgent agent, AgentTool tool, ToolRegistry toolRegistry, JsonMapperFactory json) {
+    public ToolFormComponent(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, JsonMapperFactory json) {
         this.agent = agent;
         this.tool = tool;
         this.toolRegistry = toolRegistry;
@@ -57,7 +58,7 @@ public final class ToolFormComponent implements UiComponent {
 
     @Override
     public String id() {
-        return tool == null ? "tool-new-" + agent.id().value() : "tool-" + tool.id().value();
+        return tool == null ? "tool-new-" + agent.id().value() : "tool-" + AgentToolId.of(tool).value();
     }
 
     @Override
@@ -129,7 +130,7 @@ public final class ToolFormComponent implements UiComponent {
                                 + "expose the selected tool under YOUR name (e.g. search_project_docs "
                                 + "for a pinned vector_search); the LLM sees only your name"))
                 .field(UiField.text("description", "Description",
-                        isNew ? null : tool.description())
+                        isNew ? null : tool.description().orElse(null))
                         .asEditable())
                 .field(UiField.textarea("overrides", "Overrides (JSON)",
                         overridesJson)
@@ -151,7 +152,7 @@ public final class ToolFormComponent implements UiComponent {
                                 + "chat shows an approval card with the concrete arguments. "
                                 + "'Allow for this session' silences further asking per session"))
                 .field(UiField.number("maxResultChars", "Max result chars",
-                        isNew ? null : tool.maxResultChars())
+                        isNew || tool.maxResultChars().isEmpty() ? null : tool.maxResultChars().getAsInt())
                         .asEditable()
                         .hint("How many characters of this tool's result the model is shown at a "
                                 + "time, in place of the agent's own limit. A longer result ends "
@@ -159,13 +160,13 @@ public final class ToolFormComponent implements UiComponent {
                                 + "nothing is lost. Leave blank for the agent's limit"));
 
         String backHref = "/admin/agents/" + agent.id().value() + "?section=tools"
-                + (isNew ? "" : "&row=" + tool.id().value());
+                + (isNew ? "" : "&row=" + AgentToolId.of(tool).value());
 
         form.action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
                                 ? trigger(on(AgentToolUiController.class).addTool(agent.id().value(), null, null), id())
                                 : trigger(on(AgentToolUiController.class)
-                                          .updateTool(agent.id().value(), tool.id().value(), null, null), id())))
+                                          .updateTool(agent.id().value(), AgentToolId.of(tool).value(), null, null), id())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
                         .dispatch("GET", backHref))
                 .link(UiLink.of("back", backHref, "← Back to Agent"));

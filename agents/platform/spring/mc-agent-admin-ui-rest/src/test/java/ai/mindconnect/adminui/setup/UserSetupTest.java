@@ -3,7 +3,7 @@ package ai.mindconnect.adminui.setup;
 import ai.mindconnect.user.service.DefaultNotificationService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -143,7 +143,7 @@ class UserSetupTest {
     private static ToolRegistry declaring(ToolVariable... variables) {
         List<ToolVariable> declared = List.of(variables).stream().map(v -> v.declaredBy("email")).toList();
         return new ToolRegistry() {
-            @Override public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
+            @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
                 return Optional.empty();
             }
             @Override public List<ToolVariable> declaredVariables() { return declared; }

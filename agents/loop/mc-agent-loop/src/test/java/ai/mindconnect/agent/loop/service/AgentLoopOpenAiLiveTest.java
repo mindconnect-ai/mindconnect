@@ -147,8 +147,7 @@ class AgentLoopOpenAiLiveTest {
         assertThat(log.messages.get(1).usage()).contains(outcome.usage());
         assertThat(executor.executed).isEmpty();
         assertThat(events).contains(new TurnStreamEvent.AskingLlm());
-        assertThat(events.get(events.size() - 1)).isEqualTo(new TurnStreamEvent.TurnUsage(
-                outcome.usage().inputTokens(), outcome.usage().outputTokens()));
+        assertThat(events.get(events.size() - 1)).isEqualTo(TurnStreamEvent.TurnUsage.of(outcome.usage()));
     }
 
     @Test

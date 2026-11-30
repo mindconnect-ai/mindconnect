@@ -10,6 +10,7 @@ const sidebars = {
       link: {type: 'doc', id: 'agents/overview'},
       items: [
         'agents/getting-started',
+        'agents/entry-points',
         'agents/how-it-compares',
         {
           type: 'category',

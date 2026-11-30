@@ -22,7 +22,7 @@ public final class EchoModelBundle implements LlmModelBundle {
     public Map<LlmModelProviderId, LlmChatModel> chatModel() {
         LlmChatModel echo = (endpoint, request, handler, cancellation, listener) -> {
             handler.accept(new LlmChatStreamChunk.TextDelta(request.model() + " with " + endpoint.apiKey()));
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
         };
         return Map.of(StandardLlmModelProvider.OPENAI.providerId(), echo);
     }

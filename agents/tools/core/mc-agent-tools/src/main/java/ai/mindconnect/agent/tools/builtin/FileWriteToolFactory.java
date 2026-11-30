@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
@@ -12,7 +12,7 @@ public final class FileWriteToolFactory extends FileRootedToolFactory {
 
     @Override public String group() { return "files"; }
 
-    @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
-        return new FileWriteTool(files(agentTool, caller));
+    @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        return new FileWriteTool(files(binding, caller));
     }
 }

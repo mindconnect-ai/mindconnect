@@ -68,6 +68,22 @@ rather than driven directly:
 | **title-generator** | Generates a short conversation title from the first message. |
 | **answer-relevance-checker** | Reviews a draft answer for relevance and returns a verdict. |
 
+## Tools that ask first
+
+Of the bundled agents' tools, `bash`, `file_write`, `file_edit`,
+`process_kill`, `code_execute` and the `gmail_*` tools (every MCP tool) change
+something outside the conversation, so each call waits for your approval
+unless a permission rule allows it ([which tools ask
+first](./built-in-tools.md#which-tools-ask-first)): `coding-assistant`,
+`default-chat`, `presentation-builder` and the sub-agents that carry `bash` or
+`file_edit` (`explorer`, `code-analyst`, `verifier`) stop for it, a sub-agent's
+question showing in the chat that called it. Answer in the chat or the CLI —
+once, for the rest of the session, or no; an approval nobody answers is
+rejected after `agent.approval.time-limit` (10 minutes) — or let every such
+tool run unasked with `mindconnect.agent.tools.unruled=ALLOW`
+(`MINDCONNECT_AGENT_TOOLS_UNRULED=ALLOW`); a tool entry marked
+`needsApproval` keeps asking either way.
+
 ## Skills
 
 `coding-assistant` and `default-chat` ship with [skills](./skills.md) switched

@@ -3,7 +3,7 @@ package ai.mindconnect.adminui.ui.component;
 import ai.mindconnect.adminui.service.JsonSchemaSample;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.chatui.ui.UiComponent;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
@@ -83,7 +83,7 @@ public final class ToolCatalogTestComponent implements UiComponent {
     /** Resolves the tool's parameter schema, or null if the tool can't resolve. */
     private Map<String, Object> resolveSchema() {
         var resolved = toolRegistry.resolve(
-                AgentTool.of(toolName), Optional.empty());
+                ToolBinding.of(toolName), Optional.empty());
         return resolved.map(t -> t.definition().parametersSchema()).orElse(null);
     }
 

@@ -54,7 +54,7 @@ public class SandboxCodeStep extends BaseStepInstance<SandboxCodeData> {
         CallerLimits limits = getWorkflowContext() == null ? null
                 : getWorkflowContext().getAttribute(CallerLimits.class);
         // The caller's own code_execute binding: its network and mount settings hold here too.
-        ai.mindconnect.agent.tool.domain.AgentTool binding = limits == null ? null : limits.checkTool(cfg.getName(), TOOL);
+        ai.mindconnect.agent.loop.domain.ToolBinding binding = limits == null ? null : limits.checkTool(cfg.getName(), TOOL);
         ToolCallScope scope = getWorkflowContext() == null ? null
                 : getWorkflowContext().getAttribute(ToolCallScope.class);
 

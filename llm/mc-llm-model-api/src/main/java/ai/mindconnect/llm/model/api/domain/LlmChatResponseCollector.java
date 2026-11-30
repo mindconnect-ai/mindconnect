@@ -16,6 +16,8 @@ public final class LlmChatResponseCollector {
     private FinishReason finishReason;
     private int inputTokens;
     private int outputTokens;
+    private int cachedInputTokens;
+    private int reasoningTokens;
     private LlmCallEvent call;
 
     public void accept(LlmChatStreamChunk chunk) {
@@ -27,6 +29,8 @@ public final class LlmChatResponseCollector {
                 finishReason = done.finishReason();
                 inputTokens = done.inputTokens();
                 outputTokens = done.outputTokens();
+                cachedInputTokens = done.cachedInputTokens();
+                reasoningTokens = done.reasoningTokens();
             }
         }
     }
@@ -38,6 +42,7 @@ public final class LlmChatResponseCollector {
     public LlmChatResponse response() {
         List<ToolCall> toolCalls = call == null || call.response() == null
                 ? List.of() : List.copyOf(call.response().toolCalls());
-        return new LlmChatResponse(text.toString(), toolCalls, finishReason, inputTokens, outputTokens);
+        return new LlmChatResponse(text.toString(), toolCalls, finishReason, inputTokens, outputTokens,
+                cachedInputTokens, reasoningTokens);
     }
 }

@@ -41,6 +41,15 @@ class InterruptionAnswerTest {
     }
 
     @Test
+    void an_approval_as_a_client_takes_it_is_one_of_the_three_approval_answers() {
+        assertThat(InterruptionAnswer.approval("c1", true, false)).isEqualTo(InterruptionAnswer.approve("c1"));
+        assertThat(InterruptionAnswer.approval("c1", true, true)).isEqualTo(InterruptionAnswer.approveAlways("c1"));
+        assertThat(InterruptionAnswer.approval("c1", false, false)).isEqualTo(InterruptionAnswer.reject("c1", ""));
+        assertThat(InterruptionAnswer.approval("c1", false, true)).as("remember counts only with approved")
+                .isEqualTo(InterruptionAnswer.reject("c1", ""));
+    }
+
+    @Test
     void an_answer_stored_before_the_readers_existed_reads_as_it_was_meant() {
         // The map a parked turn kept for an "approve always", as JSON reads it back.
         InterruptionAnswer stored = new InterruptionAnswer("c1", Map.of("approved", true, "remember", true));

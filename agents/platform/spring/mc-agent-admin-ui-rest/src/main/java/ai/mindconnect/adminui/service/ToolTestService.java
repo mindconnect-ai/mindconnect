@@ -3,7 +3,7 @@ package ai.mindconnect.adminui.service;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.Map;
 
 /**
- * One-shot execution of an {@link AgentTool} with admin-supplied JSON
+ * One-shot execution of an {@link ToolBinding} with admin-supplied JSON
  * arguments. Powers the "Test" button on the tool-detail page so an
  * admin can verify a tool's wiring without going through an agent.
  *
@@ -53,7 +53,7 @@ public class ToolTestService {
      * "no arguments" ({@code {}}). Returns the full execution outcome —
      * the UI renders both success and failure shapes from the same record.
      */
-    public Result test(AgentTool agentTool, String argumentsJson) {
+    public Result test(ToolBinding binding, String argumentsJson) {
         long t0 = System.currentTimeMillis();
         Map<String, Object> args;
         try {
@@ -64,25 +64,25 @@ public class ToolTestService {
         }
 
         SessionId session = SessionId.random();
-        var resolved = toolRegistry.resolve(agentTool,
+        var resolved = toolRegistry.resolve(binding,
                 Optional.of(new ToolCallScope(UserId.of(TEST_USER_ID), session, null)));
         if (resolved.isEmpty()) {
-            return Result.error("Tool '" + agentTool.name()
+            return Result.error("Tool '" + binding.name()
                     + "' could not be resolved (missing factory or unavailable)?",
                     System.currentTimeMillis() - t0);
         }
 
         Tool tool = resolved.get();
         try {
-            String text = text(tool.execute(new ToolCall("test", agentTool.name(), args)));
+            String text = text(tool.execute(new ToolCall("test", binding.name(), args)));
             long durMs = System.currentTimeMillis() - t0;
             log.info("Tool test '{}' OK in {} ms ({} chars output)",
-                    agentTool.name(), durMs, text == null ? 0 : text.length());
+                    binding.name(), durMs, text == null ? 0 : text.length());
             return Result.ok(text == null ? "" : text, durMs);
         } catch (Exception e) {
             long durMs = System.currentTimeMillis() - t0;
             log.warn("Tool test '{}' failed after {} ms: {}",
-                    agentTool.name(), durMs, e.getMessage());
+                    binding.name(), durMs, e.getMessage());
             return Result.error(e.getClass().getSimpleName() + ": " + e.getMessage(), durMs);
         } finally {
             // Nobody comes back to this session. What a tool holds for it — an

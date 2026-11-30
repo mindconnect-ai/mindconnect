@@ -25,6 +25,10 @@ public record LlmCallTrace(
         String modelName,
         int promptTokens,
         int completionTokens,
+        /** The part of {@code promptTokens} read from the provider's cache; zero in a trace stored before it was kept. */
+        int cachedPromptTokens,
+        /** The part of {@code completionTokens} spent thinking; zero in a trace stored before it was kept. */
+        int reasoningTokens,
         String finishReason,
         /** Verbatim provider wire request body (pretty-printed JSON). */
         String requestJson,
@@ -55,6 +59,8 @@ public record LlmCallTrace(
                 event.modelName(),
                 event.promptTokens(),
                 event.completionTokens(),
+                event.cachedPromptTokens(),
+                event.reasoningTokens(),
                 event.finishReason(),
                 event.requestJson(),
                 event.responseEvents(),

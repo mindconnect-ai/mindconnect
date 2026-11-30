@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.ui.page.SessionFilesPage;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
@@ -239,7 +239,7 @@ public class SessionFilesUiController {
                     // code_execute write into it, and the uploads are copied into it (files() does that
                     // now). It is the only directory shown, under the path the tools and the container use.
                     String working = session.directories().working();
-                    var files = provider.files(scope(session), AgentTool.of("file_read"),
+                    var files = provider.files(scope(session), ToolBinding.of("file_read"),
                             FileRoots.of(Path.of(working == null || working.isBlank() ? "." : working)));
                     return new SessionFileBrowser(List.of(), Map.of(files.roots().base().toString(), files));
                 });

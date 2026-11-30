@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
@@ -23,13 +23,13 @@ final class DocBaseDirs {
      */
     static ai.mindconnect.agent.tool.domain.FileRoots roots(
             java.util.Optional<ai.mindconnect.agent.tool.domain.ToolCallScope> caller,
-            AgentTool tool, String defaultBaseDir) {
+            ToolBinding tool, String defaultBaseDir) {
         String fallback = resolve(tool, defaultBaseDir);
         return caller.map(scope -> scope.fileRoots(fallback))
                 .orElse(ai.mindconnect.agent.tool.domain.FileRoots.of(java.nio.file.Path.of(fallback)));
     }
 
-    static String resolve(AgentTool tool, String defaultBaseDir) {
+    static String resolve(ToolBinding tool, String defaultBaseDir) {
         Object configured = tool.overrides().get("baseDir");
         if (configured instanceof String s && !s.isBlank()) return s;
         if (defaultBaseDir != null && !defaultBaseDir.isBlank()) return defaultBaseDir;
@@ -47,10 +47,10 @@ final class DocBaseDirs {
         }
 
         /** The provider's workspace when one is bound, the session's roots here otherwise. */
-        protected WorkspaceFiles files(AgentTool agentTool,
+        protected WorkspaceFiles files(ToolBinding binding,
                                        java.util.Optional<ai.mindconnect.agent.tool.domain.ToolCallScope> caller) {
-            ai.mindconnect.agent.tool.domain.FileRoots roots = roots(caller, agentTool, defaultBaseDir);
-            return caller.flatMap(scope -> workspaces.map(p -> p.files(scope, agentTool, roots)))
+            ai.mindconnect.agent.tool.domain.FileRoots roots = roots(caller, binding, defaultBaseDir);
+            return caller.flatMap(scope -> workspaces.map(p -> p.files(scope, binding, roots)))
                     .orElseGet(() -> new LocalWorkspaceFiles(roots));
         }
 

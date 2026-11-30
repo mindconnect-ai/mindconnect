@@ -13,11 +13,15 @@ import java.util.List;
  * @param finishReason why the model stopped
  * @param inputTokens  prompt tokens reported by the provider
  * @param outputTokens completion tokens reported by the provider
+ * @param cachedInputTokens the part of {@code inputTokens} read from the provider's cache
+ * @param reasoningTokens   the part of {@code outputTokens} the model spent thinking
  */
 public record LlmChatResponse(
         String text,
         List<ToolCall> toolCalls,
         FinishReason finishReason,
         int inputTokens,
-        int outputTokens
+        int outputTokens,
+        int cachedInputTokens,
+        int reasoningTokens
 ) {}

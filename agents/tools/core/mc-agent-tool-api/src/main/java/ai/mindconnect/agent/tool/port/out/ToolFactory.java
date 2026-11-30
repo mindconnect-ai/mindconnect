@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tool.port.out;
 
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolVariable;
@@ -27,7 +27,7 @@ import java.util.Optional;
  *       environment so the factory can capture only the dependencies it needs.</li>
  *   <li>{@link #isAvailable()} is consulted to decide whether the factory can
  *       serve requests at all (e.g. a missing API key may disable a tool).</li>
- *   <li>{@link #create(AgentTool, Optional)} is invoked per tool resolution.</li>
+ *   <li>{@link #create(ToolBinding, Optional)} is invoked per tool resolution.</li>
  * </ol>
  */
 public interface ToolFactory {
@@ -41,7 +41,7 @@ public interface ToolFactory {
             }
 
             @Override
-            public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+            public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
                 return tool;
             }
         };
@@ -81,7 +81,7 @@ public interface ToolFactory {
 
     /**
      * JSON-Schema-shaped description of the config overrides this tool
-     * understands in {@link ai.mindconnect.agent.tool.domain.AgentTool#overrides()}
+     * understands in {@link ToolBinding#overrides()}
      * — operator-level settings the LLM never sees (e.g. {@code baseDir} for
      * file-rooted tools, {@code network} for code execution). Admin UIs render
      * this so overrides are discoverable instead of doc-only knowledge. The
@@ -126,11 +126,14 @@ public interface ToolFactory {
     default java.util.Optional<ConnectionTester> connectionTester() { return java.util.Optional.empty(); }
 
     /**
-     * Builds the tool for one binding, for whoever it works for. {@code caller}
+     * Builds the tool for one binding, for whoever it works for. The binding
+     * is the agent's entry for this tool: its name, and what the agent set for
+     * it, read with {@link ToolBinding#overrides()},
+     * {@link ToolBinding#description()} and the binding's other readers. {@code caller}
      * is empty where nobody calls in particular — a bare loop, a catalog
      * looking at the tool — and a tool that needs no user works the same
      * either way; one that works below a session's directory falls back to
      * its configured base directory.
      */
-    Tool create(AgentTool agentTool, Optional<ToolCallScope> caller);
+    Tool create(ToolBinding binding, Optional<ToolCallScope> caller);
 }

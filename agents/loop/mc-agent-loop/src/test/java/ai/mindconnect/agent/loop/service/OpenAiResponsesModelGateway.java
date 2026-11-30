@@ -126,7 +126,7 @@ final class OpenAiResponsesModelGateway implements ModelGateway {
                 default -> { }
             }
         }
-        Usage usage = new Usage(response.path("usage").path("input_tokens").asLong(),
+        Usage usage = Usage.of(response.path("usage").path("input_tokens").asLong(),
                 response.path("usage").path("output_tokens").asLong());
         boolean truncated = "max_output_tokens".equals(response.path("incomplete_details").path("reason").asText());
         TurnMessage message = calls.isEmpty()

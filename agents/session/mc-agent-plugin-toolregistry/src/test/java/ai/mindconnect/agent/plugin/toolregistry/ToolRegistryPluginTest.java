@@ -20,7 +20,7 @@ import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
@@ -67,8 +67,8 @@ class ToolRegistryPluginTest {
         registry.install(new ToolRegistryPlugin());
         registry.contribute(ToolRegistryPlugin.Layer.class, tools -> new ToolRegistry() {
             @Override
-            public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> caller) {
-                return tools.resolve(agentTool, caller);
+            public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+                return tools.resolve(binding, caller);
             }
 
             @Override

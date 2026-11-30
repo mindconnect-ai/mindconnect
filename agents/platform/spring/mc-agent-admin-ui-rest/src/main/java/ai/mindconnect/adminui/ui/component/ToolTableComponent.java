@@ -7,7 +7,7 @@ import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 import static ai.mindconnect.ui.mvc.UiActions.ROW_ID;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
@@ -64,11 +64,11 @@ public final class ToolTableComponent implements UiComponent {
                         .confirm("Delete this tool?")
                         .onClick(trigger(on(AgentToolUiController.class).deleteTool(agent.id().value(), ROW_ID.toString(), null))));
 
-        for (AgentTool t : AgentSetting.tools(agent)) {
+        for (ToolBinding t : AgentSetting.tools(agent)) {
             table.row(Map.of(
-                "id",          t.id().value(),
+                "id",          AgentToolId.of(t).value(),
                 "name",        t.name(),
-                "description", t.description() != null ? t.description() : "",
+                "description", t.description().orElse(""),
                 "overrides",   overridesSummary(t),
                 "deferred",    t.deferred() ? "✓" : "—",
                 "needsApproval", t.needsApproval() ? "✓" : "—"
@@ -78,7 +78,7 @@ public final class ToolTableComponent implements UiComponent {
         return table;
     }
 
-    private String overridesSummary(AgentTool t) {
+    private String overridesSummary(ToolBinding t) {
         if (t.overrides() == null || t.overrides().isEmpty()) return "";
         try { return mapper.writeValueAsString(t.overrides()); }
         catch (JsonProcessingException e) { return "…"; }

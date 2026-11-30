@@ -24,6 +24,7 @@ import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.domain.SessionStatus;
+import ai.mindconnect.agent.session.api.domain.SessionUsage;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRefusedException;
@@ -114,6 +115,21 @@ public interface SessionRuntime extends AutoCloseable {
      * model call changes what the model reads, not this.
      */
     List<TurnMessage> messages(Session session);
+
+    /**
+     * What the model calls of the session's own turns used, in all and per model and day: each
+     * round of each turn, as the message it produced records it. Not the calls of its sub-agents,
+     * which are in their own sessions ({@link #usageIncludingChildSessions}); not the history a
+     * fork started with, which its source's turns wrote; not what the runtime asks on its own,
+     * such as a session's title, which writes no message.
+     */
+    SessionUsage usage(Session session);
+
+    /**
+     * As {@link #usage}, together with that of every session under this one, however deep: the
+     * sessions of its sub-agents and its forks taken as children.
+     */
+    SessionUsage usageIncludingChildSessions(Session session);
 
     /**
      * Says {@code message} into the turn that runs in the session now: it becomes part of that

@@ -31,7 +31,7 @@ class SessionRuntimeOnFilesTest {
     private final LlmChatGateway model = (request, handler, cancellation, listener) -> {
         messagesPerCall.add(request.messages().size());
         handler.accept(new LlmChatStreamChunk.TextDelta("Hello."));
-        handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+        handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
     };
 
     @TempDir

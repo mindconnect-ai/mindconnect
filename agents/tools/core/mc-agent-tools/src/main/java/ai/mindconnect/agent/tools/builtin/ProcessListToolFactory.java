@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -21,8 +21,8 @@ public class ProcessListToolFactory implements ToolFactory {
         this.workspaces = env.get(WorkspaceProvider.class);
     }
 
-    @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
-        Optional<CommandRunner> runner = caller.flatMap(scope -> workspaces.flatMap(provider -> provider.commands(scope, agentTool)));
+    @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        Optional<CommandRunner> runner = caller.flatMap(scope -> workspaces.flatMap(provider -> provider.commands(scope, binding)));
         if (runner.isPresent()) {
             return new RemoteProcessListTool(runner.get());
         }

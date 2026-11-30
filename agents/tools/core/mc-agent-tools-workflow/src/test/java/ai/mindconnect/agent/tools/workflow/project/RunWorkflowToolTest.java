@@ -5,8 +5,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -41,7 +40,7 @@ class RunWorkflowToolTest {
     Path project;
 
     private final List<String> toolCalls = new ArrayList<>();
-    private final List<AgentTool> bindings = new ArrayList<>();
+    private final List<ToolBinding> bindings = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -56,7 +55,7 @@ class RunWorkflowToolTest {
             }
 
             @Override
-            public String call(AgentTool binding, Map<String, Object> arguments, ToolCallScope scope) {
+            public String call(ToolBinding binding, Map<String, Object> arguments, ToolCallScope scope) {
                 bindings.add(binding);
                 return call(binding.name(), arguments);
             }
@@ -74,12 +73,11 @@ class RunWorkflowToolTest {
     }
 
     private Tool tool(List<String> tools, List<String> approval) {
-        return tool(tools.stream().map(name -> new AgentTool(AgentToolId.random(), name, null, Map.of(),
-                true, false, approval.contains(name), null)).toList());
+        return tool(tools.stream().map(name -> ToolBinding.of(name).withNeedsApproval(approval.contains(name))).toList());
     }
 
-    private Tool tool(List<AgentTool> callerTools) {
-        AgentTool binding = AgentTool.of(ProjectWorkflowFiles.TOOL, null, Map.of(
+    private Tool tool(List<ToolBinding> callerTools) {
+        ToolBinding binding = ToolBinding.of(ProjectWorkflowFiles.TOOL).withOverrides(Map.of(
                 ProjectWorkflowFiles.CALLER_TOOLS, callerTools.stream().map(ProjectWorkflowFiles::callerTool).toList(),
                 ProjectWorkflowFiles.CALLER_AGENTS, List.of()));
         ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.of("s"), project.toString());
@@ -255,7 +253,7 @@ class RunWorkflowToolTest {
                     as: hits
                 result: hits
                 """);
-        AgentTool pinned = AgentTool.of("vector_search", null, Map.of("params", Map.of("store", "handbook")));
+        ToolBinding pinned = ToolBinding.of("vector_search").withOverrides(Map.of("params", Map.of("store", "handbook")));
         run(tool(List.of(pinned)), "search", Map.of());
         assertThat(bindings).singleElement()
                 .satisfies(b -> assertThat(b.overrides()).isEqualTo(Map.of("params", Map.of("store", "handbook"))));

@@ -33,7 +33,7 @@ class SessionRuntimeWithoutLoopToolsTest {
         ModelGateway hello = new ModelGateway() {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
-                return LlmAnswer.of(List.of(TurnMessage.assistant("Hello.")), new Usage(1, 1));
+                return LlmAnswer.of(List.of(TurnMessage.assistant("Hello.")), Usage.of(1, 1));
             }
 
             @Override

@@ -663,9 +663,6 @@ public class ChatUiController {
         return page;
     }
 
-    /** The seeded agent a chat runs on when it did not come from one. */
-    private static final String DEFAULT_CHAT_AGENT = "default-chat";
-
     /**
      * Opens a chat that nobody started from an agent page.
      *
@@ -693,7 +690,7 @@ public class ChatUiController {
     }
 
     private ManagedSession openDefaultChat(String userId) {
-        return agents.findByName(DEFAULT_CHAT_AGENT)
+        return agents.findByName(ManagedAgent.DEFAULT_CHAT_AGENT)
                 .map(agent -> chatOpener.open(ChatAgent.id(agent), UserId.of(userId), null, null, List.of()))
                 .orElseGet(() -> sessionManagement.open(SessionSpec.of(UserId.of(userId), fallbackChatAgent())));
     }
@@ -717,7 +714,7 @@ public class ChatUiController {
                 model == null ? ai.mindconnect.agent.loop.domain.ModelSettings.NONE
                         : ai.mindconnect.agent.loop.domain.ModelSettings.ofModel(model),
                 DEFAULT_TOOLS.stream().filter(known::contains)
-                        .map(name -> AgentToolBinding.of(ai.mindconnect.agent.tool.domain.AgentTool.of(name)))
+                        .map(name -> AgentToolBinding.of(name))
                         .toList(),
                 FALLBACK_MAX_ROUNDS,
                 // Its own id, as every agent has one: the tools read whose agent calls them.
@@ -786,7 +783,7 @@ public class ChatUiController {
             }
             var bound = byName.get(n);
             if (bound == null) {
-                bound = AgentToolBinding.of(ai.mindconnect.agent.tool.domain.AgentTool.of(n));
+                bound = AgentToolBinding.of(n);
             }
             // The same binding, offered up front or left to search.
             picked.put(n, bound.deferred() == deferred ? bound : new ToolBinding(bound.name(), deferred, bound.metadata()));

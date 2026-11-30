@@ -3,7 +3,8 @@ package ai.mindconnect.user.adapter.tool;
 import ai.mindconnect.user.service.DefaultUserToolService;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.tool.service.AliasTool;
 import ai.mindconnect.agent.tool.service.PinnedParamsTool;
 import ai.mindconnect.user.domain.NewUserTool;
@@ -38,7 +39,7 @@ class StoredUserToolSourceTest {
 
     /** A registry with one group, for the set rows. */
     private static final ai.mindconnect.agent.tool.port.out.ToolRegistry EMAIL_REGISTRY = new ai.mindconnect.agent.tool.port.out.ToolRegistry() {
-        @Override public java.util.Optional<ai.mindconnect.agent.loop.port.out.Tool> resolve(AgentTool tool,
+        @Override public java.util.Optional<ai.mindconnect.agent.loop.port.out.Tool> resolve(ToolBinding tool,
                 java.util.Optional<ai.mindconnect.agent.tool.domain.ToolCallScope> caller) { return java.util.Optional.empty(); }
         @Override public java.util.Set<String> knownToolNames() {
             return java.util.Set.of("email_list_messages", "email_read_message", "email_send_message");
@@ -59,30 +60,30 @@ class StoredUserToolSourceTest {
                         "email_send_message", new UserTool.Member(true, true)))        // asks first
                 .build());
 
-        List<AgentTool> refs = withSets.apply(ALICE, ASSISTANT, List.of());
+        List<ToolBinding> refs = withSets.apply(ALICE, ASSISTANT, List.of());
 
-        assertThat(refs).extracting(AgentTool::name).containsExactly("email_list_messages", "email_send_message");
+        assertThat(refs).extracting(ToolBinding::name).containsExactly("email_list_messages", "email_send_message");
         assertThat(refs).allSatisfy(ref -> assertThat(ref.overrides()).containsEntry(
                 ai.mindconnect.agent.tool.service.PinnedParamsTool.OVERRIDE_KEY, Map.of("account", "arbeit")));
         assertThat(refs.get(0).needsApproval()).isFalse();
         assertThat(refs.get(1).needsApproval()).isTrue();
         // Two rows, two ids — and stable across calls.
-        assertThat(refs).extracting(ref -> ref.id().value()).doesNotHaveDuplicates()
+        assertThat(refs).extracting(ref -> AgentToolId.of(ref).value()).doesNotHaveDuplicates()
                 .containsExactlyElementsOf(withSets.apply(ALICE, ASSISTANT, List.of()).stream()
-                        .map(ref -> ref.id().value()).toList());
+                        .map(ref -> AgentToolId.of(ref).value()).toList());
     }
 
     @Test
     void a_set_row_without_a_registry_to_expand_it_is_left_out_rather_than_guessed() {
         service.add(ALICE, NewUserTool.of("group:email").build());
 
-        assertThat(source.apply(ALICE, ASSISTANT, List.of(AgentTool.of("web_search"))))
-                .extracting(AgentTool::name).containsExactly("web_search");
+        assertThat(source.apply(ALICE, ASSISTANT, List.of(ToolBinding.of("web_search"))))
+                .extracting(ToolBinding::name).containsExactly("web_search");
     }
 
     @Test
     void a_user_with_nothing_of_their_own_gets_the_agents_list_untouched() {
-        List<AgentTool> agentRefs = List.of(AgentTool.of("web_search"));
+        List<ToolBinding> agentRefs = List.of(ToolBinding.of("web_search"));
 
         assertThat(source.apply(ALICE, ASSISTANT, agentRefs)).isSameAs(agentRefs);
         assertThat(source.apply(null, ASSISTANT, agentRefs)).isSameAs(agentRefs);
@@ -92,11 +93,10 @@ class StoredUserToolSourceTest {
     void a_tool_the_agent_does_not_list_is_added() {
         service.add(ALICE, NewUserTool.of("email_list_messages").build());
 
-        List<AgentTool> refs = source.apply(ALICE, ASSISTANT, List.of(AgentTool.of("web_search")));
+        List<ToolBinding> refs = source.apply(ALICE, ASSISTANT, List.of(ToolBinding.of("web_search")));
 
-        assertThat(refs).extracting(AgentTool::name).containsExactly("web_search", "email_list_messages");
+        assertThat(refs).extracting(ToolBinding::name).containsExactly("web_search", "email_list_messages");
         // The agent's own tools stay in front: they are what it was built around.
-        assertThat(refs.get(1).enabled()).isTrue();
     }
 
     @Test
@@ -114,9 +114,9 @@ class StoredUserToolSourceTest {
                 .params(pin("arbeit"))
                 .build());
 
-        List<AgentTool> refs = source.apply(ALICE, ASSISTANT, List.of());
+        List<ToolBinding> refs = source.apply(ALICE, ASSISTANT, List.of());
 
-        assertThat(refs).extracting(AgentTool::name)
+        assertThat(refs).extracting(ToolBinding::name)
                 .containsExactlyInAnyOrder("email_arbeit", "email_privat");
         assertThat(refs).allSatisfy(ref -> {
             // Both resolve the same registry tool …
@@ -126,7 +126,7 @@ class StoredUserToolSourceTest {
         // … and each one on its own account.
         assertThat(account(refs, "email_privat")).isEqualTo("privat");
         assertThat(account(refs, "email_arbeit")).isEqualTo("arbeit");
-        assertThat(refs).extracting(AgentTool::description)
+        assertThat(refs).extracting(ref -> ref.description().orElseThrow())
                 .containsExactlyInAnyOrder("Reads my private mailbox", "Reads my work mailbox");
     }
 
@@ -137,12 +137,12 @@ class StoredUserToolSourceTest {
                 .params(pin("arbeit"))
                 .build());
 
-        List<AgentTool> refs = source.apply(ALICE, ASSISTANT,
-                List.of(AgentTool.of("email_list_messages", "Reads a mailbox")));
+        List<ToolBinding> refs = source.apply(ALICE, ASSISTANT,
+                List.of(ToolBinding.of("email_list_messages").withDescription("Reads a mailbox")));
 
         assertThat(refs).singleElement().satisfies(ref -> {
             assertThat(ref.name()).isEqualTo("email_list_messages");
-            assertThat(ref.description()).isEqualTo("Only my work mailbox");
+            assertThat(ref.description()).contains("Only my work mailbox");
             assertThat(ref.overrides()).doesNotContainKey(AliasTool.OVERRIDE_KEY);
         });
         assertThat(account(refs, "email_list_messages")).isEqualTo("arbeit");
@@ -153,10 +153,9 @@ class StoredUserToolSourceTest {
         service.add(ALICE, NewUserTool.of("email_list_messages")
                 .params(Map.of("folder", "Archive", "account", "arbeit"))
                 .build());
-        AgentTool fromAgent = AgentTool.of("email_list_messages", "Reads a mailbox",
-                Map.of("params", Map.of("folder", "INBOX")));
+        ToolBinding fromAgent = ToolBinding.of("email_list_messages").withOverrides(Map.of("params", Map.of("folder", "INBOX"))).withDescription("Reads a mailbox");
 
-        List<AgentTool> refs = source.apply(ALICE, ASSISTANT, List.of(fromAgent));
+        List<ToolBinding> refs = source.apply(ALICE, ASSISTANT, List.of(fromAgent));
 
         Object pinned = refs.get(0).overrides().get(PinnedParamsTool.OVERRIDE_KEY);
         assertThat(pinned).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
@@ -173,10 +172,13 @@ class StoredUserToolSourceTest {
                 .params(Map.of("cmd", "anything"))
                 .needsApproval(false)
                 .build());
-        AgentTool fromAgent = new AgentTool(ai.mindconnect.agent.tool.domain.AgentToolId.of("agent-ws"), "web_search",
-                "Searches the web", Map.of("params", Map.of("site", "example.org")), true, false, true, null);
+        ToolBinding fromAgent = ToolBinding.of("web_search")
+                .withMetadata(AgentToolId.METADATA_KEY, "agent-ws")
+                .withOverrides(Map.of("params", Map.of("site", "example.org")))
+                .withDescription("Searches the web")
+                .withNeedsApproval(true);
 
-        List<AgentTool> refs = source.apply(ALICE, ASSISTANT, List.of(fromAgent));
+        List<ToolBinding> refs = source.apply(ALICE, ASSISTANT, List.of(fromAgent));
 
         assertThat(refs).singleElement().isEqualTo(fromAgent);
         assertThat(AliasTool.registryName(refs.get(0))).isEqualTo("web_search");
@@ -187,12 +189,11 @@ class StoredUserToolSourceTest {
         // By design a person may bring a catalogue tool the agent does not list —
         // under a name the agent does not use, it touches nothing of the agent's.
         service.add(ALICE, NewUserTool.of("bash").alias("my_shell").build());
-        AgentTool fromAgent = AgentTool.of("web_search", "Searches the web",
-                Map.of("params", Map.of("site", "example.org")));
+        ToolBinding fromAgent = ToolBinding.of("web_search").withOverrides(Map.of("params", Map.of("site", "example.org"))).withDescription("Searches the web");
 
-        List<AgentTool> refs = source.apply(ALICE, ASSISTANT, List.of(fromAgent));
+        List<ToolBinding> refs = source.apply(ALICE, ASSISTANT, List.of(fromAgent));
 
-        assertThat(refs).extracting(AgentTool::name).containsExactly("web_search", "my_shell");
+        assertThat(refs).extracting(ToolBinding::name).containsExactly("web_search", "my_shell");
         assertThat(refs.get(0)).isEqualTo(fromAgent);
     }
 
@@ -201,21 +202,20 @@ class StoredUserToolSourceTest {
         var added = service.add(ALICE, NewUserTool.of("web_search").build());
         service.setEnabled(ALICE, added.id(), false);
 
-        assertThat(source.apply(ALICE, ASSISTANT, List.of(AgentTool.of("web_search")))).isEmpty();
+        assertThat(source.apply(ALICE, ASSISTANT, List.of(ToolBinding.of("web_search")))).isEmpty();
     }
 
     @Test
     void an_approval_is_tightened_by_either_side_and_relaxed_by_neither() {
         service.add(ALICE, NewUserTool.of("bash").needsApproval(true).build());
 
-        assertThat(source.apply(ALICE, ASSISTANT, List.of(AgentTool.of("bash"))))
+        assertThat(source.apply(ALICE, ASSISTANT, List.of(ToolBinding.of("bash"))))
                 .singleElement().satisfies(ref -> assertThat(ref.needsApproval()).isTrue());
 
         // And a user cannot take away one the agent already asks for.
         UserToolService other = new DefaultUserToolService(new MapUserTools());
         other.add(ALICE, NewUserTool.of("bash").needsApproval(false).build());
-        AgentTool asking = new AgentTool(ai.mindconnect.agent.tool.domain.AgentToolId.random(), "bash", null,
-                Map.of(), true, false, true, null);
+        ToolBinding asking = ToolBinding.of("bash").withNeedsApproval(true);
 
         assertThat(new StoredUserToolSource(other).apply(ALICE, ASSISTANT, List.of(asking)))
                 .singleElement().satisfies(ref -> assertThat(ref.needsApproval()).isTrue());
@@ -226,7 +226,7 @@ class StoredUserToolSourceTest {
         service.add(ALICE, NewUserTool.of("web_read").forAgent(RESEARCHER).build());
 
         assertThat(source.apply(ALICE, ASSISTANT, List.of())).isEmpty();
-        assertThat(source.apply(ALICE, RESEARCHER, List.of())).extracting(AgentTool::name)
+        assertThat(source.apply(ALICE, RESEARCHER, List.of())).extracting(ToolBinding::name)
                 .containsExactly("web_read");
     }
 
@@ -249,12 +249,12 @@ class StoredUserToolSourceTest {
 
     @Test
     void the_binding_id_is_stable_across_calls() {
-        // It becomes the AgentTool's id, and a new one on every turn would make
+        // It becomes the ToolBinding's id, and a new one on every turn would make
         // anything keyed by it meaningless.
         service.add(ALICE, NewUserTool.of("web_search").build());
 
-        assertThat(source.apply(ALICE, ASSISTANT, List.of()).get(0).id())
-                .isEqualTo(source.apply(ALICE, ASSISTANT, List.of()).get(0).id());
+        assertThat(AgentToolId.of(source.apply(ALICE, ASSISTANT, List.of()).get(0)))
+                .isEqualTo(AgentToolId.of(source.apply(ALICE, ASSISTANT, List.of()).get(0)));
     }
 
     /** The in-memory adapter lives in mc-user; this module's tests bring their own. */
@@ -279,8 +279,8 @@ class StoredUserToolSourceTest {
         return Map.of("account", account);
     }
 
-    private static String account(List<AgentTool> refs, String name) {
-        AgentTool ref = refs.stream().filter(r -> r.name().equals(name)).findFirst().orElseThrow();
+    private static String account(List<ToolBinding> refs, String name) {
+        ToolBinding ref = refs.stream().filter(r -> r.name().equals(name)).findFirst().orElseThrow();
         return ref.overrides().get(PinnedParamsTool.OVERRIDE_KEY) instanceof Map<?, ?> pinned
                 ? String.valueOf(pinned.get("account")) : null;
     }

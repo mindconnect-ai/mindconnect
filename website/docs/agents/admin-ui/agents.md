@@ -77,7 +77,11 @@ started/completed, sortable). Here you can:
 
 - **New Session** — start a fresh conversation with this agent.
 - **Open** — continue an existing session where you left off.
+- **Usage** — what the session's model calls used and cost, its sub-agents'
+  sessions included (see [Usage and cost](#usage-and-cost)).
 - **Delete** — remove a session.
+- **Usage of all sessions** — the same for all your sessions of this agent
+  together.
 
 Opening or starting a session takes you into the chat view, where you see
 streamed responses, tool calls and sub-agent runs. Until the first words of a
@@ -99,11 +103,26 @@ a turn is not supported yet. The chat view also offers:
   is rejected, and a short note in the chat says so;
 - **Regenerate** a turn, **delete from a message onward**, and clear the chat;
 - inspectors for **working memory** (with a manual Compress action),
-  **traces**, **todos** and **files** — the session's directories (working
+  **traces** (each call with its tokens and its cost), **usage and cost**,
+  **todos** and **files** — the session's directories (working
   directory, additional directories, its own) to browse, with view and download
   for what the agent wrote there with `bash` or `code_execute`; only the
   session's owner sees them;
 - a **Parent Session** link when you're inside a sub-agent's session.
+
+### Usage and cost {#usage-and-cost}
+
+The usage dialog shows the session's tokens — input and output, and the
+cached input and reasoning inside them where the provider reports them — and
+what they cost at the [prices](llm-configs.md#pricing) of the LLM configs,
+the session's sub-agent sessions included. The cost is summed per currency and
+rounded to four decimals; where a model has no price on the day it was used,
+the dialog says *unknown* and names the config, model and day. **Per model**
+breaks it down by config, model and UTC day.
+
+The list does not show a cost column: counting a session reads all its
+messages and those of the sessions under it, so it is counted when you ask,
+for one session or for all of them.
 
 ## See also
 

@@ -64,14 +64,14 @@ class StoredSubAgentTest {
         @Override
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             if (requestId.startsWith("session-title")) {
-                return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+                return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }
             instructions.add(prompt.instructions());
             TurnMessage answer = instructions.size() == 1
                     ? TurnMessage.toolCalls(List.of(new ToolCall("r1", "run_agent",
                             Map.of("name", "researcher", "message", "Research it."))))
                     : TurnMessage.assistant("Done.");
-            return LlmAnswer.of(List.of(answer), new Usage(1, 1));
+            return LlmAnswer.of(List.of(answer), Usage.of(1, 1));
         }
 
         @Override

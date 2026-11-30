@@ -1,6 +1,8 @@
 package ai.mindconnect.llm.management.api.domain;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -46,6 +48,28 @@ public final class LlmPriceList {
                 .toList();
         return valid.stream().filter(p -> !p.anyModel()).max(CHRONOLOGICAL)
                 .or(() -> valid.stream().max(CHRONOLOGICAL));
+    }
+
+    /**
+     * What {@code usages} cost: each priced by the period of its config and model that covers its
+     * day ({@link #priceAt}), summed per currency. A usage without a config, model or day, or with
+     * no period covering it, is listed as unpriced instead — never priced by another model's rate.
+     * Cached input is charged at the price's cached rate, or at its input rate where it has none.
+     */
+    public LlmCost cost(List<LlmUsage> usages) {
+        Map<String, BigDecimal> amountByCurrency = new TreeMap<>();
+        List<LlmUsage> unpriced = new ArrayList<>();
+        for (LlmUsage usage : usages) {
+            Optional<LlmPrice> price = usage.day() == null || usage.model() == null ? Optional.empty()
+                    : priceAt(usage.configName(), usage.model(), usage.day().atStartOfDay(ZoneOffset.UTC).toInstant());
+            if (price.isEmpty()) {
+                unpriced.add(usage);
+            } else {
+                amountByCurrency.merge(price.get().currency(),
+                        price.get().cost(usage.inputTokens(), usage.cachedInputTokens(), usage.outputTokens()), BigDecimal::add);
+            }
+        }
+        return new LlmCost(amountByCurrency, unpriced);
     }
 
     /**

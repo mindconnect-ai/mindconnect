@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.TimeZones;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -21,7 +21,7 @@ public final class CurrentDateTimeToolFactory implements ToolFactory {
 
     @Override public void bind(ToolEnvironment env) { this.zones = TimeZones.of(env); }
 
-    @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+    @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         TimeZones resolver = zones;
         return new CurrentDateTimeTool(Clock.systemUTC(),
                 () -> resolver.zoneOf(caller.map(ToolCallScope::userId).orElse(null)));

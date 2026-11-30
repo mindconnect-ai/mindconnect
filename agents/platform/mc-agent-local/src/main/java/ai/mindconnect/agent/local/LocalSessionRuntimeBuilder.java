@@ -3,7 +3,6 @@ package ai.mindconnect.agent.local;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -60,9 +59,6 @@ import ai.mindconnect.plugin.Setting;
  */
 public final class LocalSessionRuntimeBuilder {
 
-    /** The home unless {@link #home} says otherwise. */
-    public static final Path DEFAULT_HOME = Path.of(System.getProperty("user.home"), ".mindconnect");
-
     /** What {@link #build} sets from the home; the home is moved with {@link #home}, not with a setting. */
     private static final Set<Setting<?>> HOME_SETTINGS = Set.of(InstallationSetting.DATA_DIRECTORY,
             DirectoryPromptPlugin.USER_INSTRUCTIONS, SkillFilePlugin.USER_SKILLS, SettingsFilePlugin.USER_SETTINGS,
@@ -72,7 +68,7 @@ public final class LocalSessionRuntimeBuilder {
     private final List<String> configNames = new ArrayList<>();
     /** Handed to the inner builder after the plugins of the home, so a service one provides replaces theirs. */
     private final List<Plugin> plugins = new ArrayList<>();
-    private Path home = DEFAULT_HOME;
+    private Path home = SettingsFilePlugin.DEFAULT_HOME;
 
     /** As {@link SessionRuntimeBuilder#model}; needs {@code mc-llm-model-standard} on the class path. */
     public LocalSessionRuntimeBuilder model(LlmConfig... config) {
@@ -252,11 +248,6 @@ public final class LocalSessionRuntimeBuilder {
 
     /** Where the configs are known, a model the settings file names must be one of them: said now, not at the first turn. */
     private void checkModelOfSettingsFile() {
-        Optional<String> model = SettingsFilePlugin.model(home);
-        if (model.isPresent() && !configNames.isEmpty() && !configNames.contains(model.get())) {
-            throw new IllegalStateException("The settings file " + home.resolve(SettingsFilePlugin.FILE_NAME)
-                    + " names the model \"" + model.get() + "\", but the configs given to model(LlmConfig...) are "
-                    + configNames);
-        }
+        SettingsFilePlugin.modelAmong(home, configNames);
     }
 }

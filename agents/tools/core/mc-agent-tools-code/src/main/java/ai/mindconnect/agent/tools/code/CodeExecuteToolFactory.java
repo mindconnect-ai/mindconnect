@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.code;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -30,7 +30,7 @@ import java.util.Optional;
  *       {@link CodeLanguages#parse}</li>
  *   <li>{@code codeExecNetwork} — default container network mode, {@code none}
  *       (default) or {@code bridge}; agents may override per tool via the
- *       {@code network} entry in {@link AgentTool#overrides()}</li>
+ *       {@code network} entry in {@link ToolBinding#overrides()}</li>
  *   <li>{@code codeExecMemory} / {@code codeExecCpus} — per-container limits
  *       (default 512m / 1)</li>
  *   <li>{@code codeExecTimeoutSeconds} — per-execution wall clock (default 60)</li>
@@ -128,9 +128,9 @@ public final class CodeExecuteToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         if (workspaces.isPresent() && caller.isPresent()) {
-            Optional<CommandRunner> runner = workspaces.get().commands(caller.get(), agentTool);
+            Optional<CommandRunner> runner = workspaces.get().commands(caller.get(), binding);
             if (runner.isPresent()) {
                 return new RemoteCodeExecuteTool(runner.get(), timeout);
             }
@@ -141,9 +141,9 @@ public final class CodeExecuteToolFactory implements ToolFactory {
         // Per-agent opt-in to network access via the agent-tool override
         // {"network": "bridge"} — the runtime default stays authoritative
         // for everything unlisted or invalid.
-        String network = agentTool == null ? defaultNetwork
-                : networkOrDefault(String.valueOf(agentTool.overrides().getOrDefault("network", "")), defaultNetwork);
-        return new CodeExecuteTool(service, languages, sessionKey(caller), network, mount(agentTool),
+        String network = binding == null ? defaultNetwork
+                : networkOrDefault(String.valueOf(binding.overrides().getOrDefault("network", "")), defaultNetwork);
+        return new CodeExecuteTool(service, languages, sessionKey(caller), network, mount(binding),
                 dirs(caller));
     }
 
@@ -163,8 +163,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
      * tool binding. Never a tool argument: a path the model chose is a path
      * that eventually reads {@code /}.
      */
-    private HostMount mount(AgentTool agentTool) {
-        Object raw = agentTool == null ? null : agentTool.overrides().get("mountDir");
+    private HostMount mount(ToolBinding binding) {
+        Object raw = binding == null ? null : binding.overrides().get("mountDir");
         String dir = raw == null || String.valueOf(raw).isBlank()
                 ? defaultMountDir : String.valueOf(raw);
         if (dir == null || dir.isBlank()) {
@@ -175,8 +175,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
             log.warn("code_execute mountDir '{}' is not a directory — mounting nothing", path);
             return null;
         }
-        boolean writable = agentTool != null
-                && Boolean.parseBoolean(String.valueOf(agentTool.overrides().getOrDefault("mountWritable", "false")));
+        boolean writable = binding != null
+                && Boolean.parseBoolean(String.valueOf(binding.overrides().getOrDefault("mountWritable", "false")));
         return new HostMount(path, !writable);
     }
 

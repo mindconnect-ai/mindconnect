@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -43,19 +43,19 @@ public final class RunWorkflowToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
-        if (agentTool == null) {
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        if (binding == null) {
             return new RunWorkflowTool(caller.orElse(null), CallerLimits.none(), json);
         }
-        List<AgentTool> tools = new ArrayList<>();
-        if (agentTool.overrides().get(ProjectWorkflowFiles.CALLER_TOOLS) instanceof Collection<?> raw) {
+        List<ToolBinding> tools = new ArrayList<>();
+        if (binding.overrides().get(ProjectWorkflowFiles.CALLER_TOOLS) instanceof Collection<?> raw) {
             for (Object entry : raw) {
-                AgentTool binding = ProjectWorkflowFiles.fromCallerTool(entry);
-                if (binding != null) tools.add(binding);
+                ToolBinding allowed = ProjectWorkflowFiles.fromCallerTool(entry);
+                if (allowed != null) tools.add(allowed);
             }
         }
         Set<String> agents = new LinkedHashSet<>();
-        if (agentTool.overrides().get(ProjectWorkflowFiles.CALLER_AGENTS) instanceof Collection<?> raw) {
+        if (binding.overrides().get(ProjectWorkflowFiles.CALLER_AGENTS) instanceof Collection<?> raw) {
             raw.forEach(v -> agents.add(String.valueOf(v)));
         }
         return new RunWorkflowTool(caller.orElse(null), CallerLimits.of(tools, agents), json);

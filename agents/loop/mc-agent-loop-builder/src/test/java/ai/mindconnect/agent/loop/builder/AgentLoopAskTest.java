@@ -35,7 +35,7 @@ class AgentLoopAskTest {
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             long said = prompt.history().stream().filter(m -> m.type() == TurnMessage.Type.USER).count();
             return LlmAnswer.of(List.of(TurnMessage.assistant(said + ": " + prompt.history().getLast().text())),
-                    new Usage(1, 1));
+                    Usage.of(1, 1));
         }
 
         @Override
@@ -71,9 +71,9 @@ class AgentLoopAskTest {
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
                 TurnMessage last = prompt.history().getLast();
                 return last.type() == TurnMessage.Type.TOOL_RESULT
-                        ? LlmAnswer.of(List.of(TurnMessage.assistant("Weather in " + last.text())), new Usage(1, 1))
+                        ? LlmAnswer.of(List.of(TurnMessage.assistant("Weather in " + last.text())), Usage.of(1, 1))
                         : LlmAnswer.of(List.of(TurnMessage.toolCalls(List.of(new ToolCall("c1", "ask_user", Map.of())))),
-                                new Usage(1, 1));
+                                Usage.of(1, 1));
             }
 
             @Override

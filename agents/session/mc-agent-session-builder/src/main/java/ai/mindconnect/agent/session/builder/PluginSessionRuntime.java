@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.session.builder;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -14,6 +16,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionUsage;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
@@ -22,6 +25,7 @@ import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -67,6 +71,33 @@ public final class PluginSessionRuntime implements SessionRuntime {
     @Override
     public List<TurnMessage> messages(Session session) {
         return registry.get(SessionStore.class).messages(session.id());
+    }
+
+    @Override
+    public SessionUsage usage(Session session) {
+        Map<String, Boolean> ofThisSession = new HashMap<>();
+        return SessionUsage.of(registry.get(SessionStore.class).history(session.id()).stream()
+                .filter(stored -> stored.message().turnId() == null || ofThisSession.computeIfAbsent(
+                        stored.message().turnId(), turnId -> isTurnOf(session, turnId)))
+                .toList());
+    }
+
+    @Override
+    public SessionUsage usageIncludingChildSessions(Session session) {
+        SessionUsage counted = usage(session);
+        for (Session child : registry.get(SessionRepository.class).findByParent(session.id())) {
+            counted = counted.plus(usageIncludingChildSessions(child));
+        }
+        return counted;
+    }
+
+    /**
+     * Whether the turn ran in this session and not in the one it was forked from. A turn the turn
+     * service does not know counts as the session's: what a fork was given stays counted once its
+     * source is gone.
+     */
+    private boolean isTurnOf(Session session, String turnId) {
+        return turnService().find(TurnId.of(turnId)).map(turn -> turn.sessionId().equals(session.id())).orElse(true);
     }
 
     @Override

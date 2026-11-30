@@ -103,7 +103,7 @@ class StoredAgentFollowedTest {
             if (!requestId.startsWith("session-title")) {
                 instructions.add(prompt.instructions());
             }
-            return LlmAnswer.of(List.of(TurnMessage.assistant("Done.")), new Usage(1, 1));
+            return LlmAnswer.of(List.of(TurnMessage.assistant("Done.")), Usage.of(1, 1));
         }
 
         @Override

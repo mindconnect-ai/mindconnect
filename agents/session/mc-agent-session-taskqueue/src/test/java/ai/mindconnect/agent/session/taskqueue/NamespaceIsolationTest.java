@@ -86,7 +86,7 @@ class NamespaceIsolationTest {
                 public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                     requests.add(request);
                     organisations.add(namespaces.get().attribute("organisation").orElse("none"));
-                    return LlmAnswer.of(List.of(script.pop()), new Usage(10, 1));
+                    return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
                 }
 
                 @Override

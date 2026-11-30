@@ -11,8 +11,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 
 /**
@@ -50,8 +49,8 @@ class PinnedParamsToolTest {
         }
     }
 
-    private static AgentTool toolWithOverrides(Map<String, Object> overrides) {
-        return new AgentTool(AgentToolId.random(), "code_execute", null, overrides);
+    private static ToolBinding toolWithOverrides(Map<String, Object> overrides) {
+        return ToolBinding.of("code_execute").withOverrides(overrides);
     }
 
     @Test
@@ -89,9 +88,7 @@ class PinnedParamsToolTest {
     @Test
     void aliasExposesTheDelegateUnderTheAgentToolName() {
         RecordingTool delegate = new RecordingTool();
-        AgentTool aliased = new AgentTool(AgentToolId.random(), "search_project_docs",
-                "Searches the project knowledge base.",
-                Map.of("tool", "vector_search", "params", Map.of("store", "projekt-kb")));
+        ToolBinding aliased = ToolBinding.of("search_project_docs").withOverrides(Map.of("tool", "vector_search", "params", Map.of("store", "projekt-kb"))).withDescription("Searches the project knowledge base.");
 
         assertThat(AliasTool.registryName(aliased)).isEqualTo("vector_search");
         // The whole chain, as the registry builds it: the alias supplies the
@@ -106,7 +103,7 @@ class PinnedParamsToolTest {
         answer(tool, Map.of("code", "q"));
         assertThat(delegate.executedWith).containsEntry("store", "projekt-kb");
         // Without the alias override, the wrap is a no-op:
-        AgentTool plain = new AgentTool(AgentToolId.random(), "code_execute", null, Map.of());
+        ToolBinding plain = ToolBinding.of("code_execute");
         assertThat(AliasTool.wrap(plain, delegate)).isSameAs(delegate);
     }
 

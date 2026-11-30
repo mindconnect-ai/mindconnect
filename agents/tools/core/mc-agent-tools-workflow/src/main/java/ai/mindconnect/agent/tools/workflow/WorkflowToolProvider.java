@@ -5,7 +5,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import java.util.Map;
 import java.util.function.Supplier;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -89,7 +89,7 @@ public final class WorkflowToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller) {
+    public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
         if (repository == null || !toolName.startsWith(TOOL_NAME_PREFIX)) {
             return Optional.empty();
         }

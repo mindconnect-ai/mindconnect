@@ -26,8 +26,8 @@ class LlmChatGatewayTest {
         handler.accept(new LlmChatStreamChunk.TextDelta("Hello, "));
         handler.accept(new LlmChatStreamChunk.TextDelta("world"));
         handler.accept(new LlmChatStreamChunk.ToolCallDelta(0, "call_1", "weather", "{\"ci", null));
-        handler.accept(new LlmChatStreamChunk.Done(FinishReason.TOOL_CALLS, 12, 7));
-        listener.onCall(new LlmCallEvent(Instant.now(), 5, request.configName(), "m", 12, 7, "tool_calls",
+        handler.accept(new LlmChatStreamChunk.Done(FinishReason.TOOL_CALLS, 12, 7, 0, 0));
+        listener.onCall(new LlmCallEvent(Instant.now(), 5, request.configName(), "m", 12, 7, 0, 0, "tool_calls",
                 "{}", List.of(), new LlmCallEvent.ResponseSummary("Hello, world", List.of(WEATHER)), null, null));
     };
 
@@ -35,7 +35,7 @@ class LlmChatGatewayTest {
     void the_blocking_chat_returns_the_whole_answer_with_the_parsed_tool_calls() {
         LlmChatResponse response = STREAMING.chat(LlmChatGatewayRequest.of("chat", List.of(LlmMessage.user("hi"))));
 
-        assertThat(response).isEqualTo(new LlmChatResponse("Hello, world", List.of(WEATHER), FinishReason.TOOL_CALLS, 12, 7));
+        assertThat(response).isEqualTo(new LlmChatResponse("Hello, world", List.of(WEATHER), FinishReason.TOOL_CALLS, 12, 7, 0, 0));
     }
 
     @Test

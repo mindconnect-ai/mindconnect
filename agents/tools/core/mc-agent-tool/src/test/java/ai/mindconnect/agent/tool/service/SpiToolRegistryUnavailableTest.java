@@ -21,7 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
@@ -53,8 +53,8 @@ class SpiToolRegistryUnavailableTest {
         assertThat(lines("WARN")).isEmpty();
         assertThat(lines("ERROR")).isEmpty();
 
-        assertThat(registry.resolve(AgentTool.of("keyless_search"), Optional.empty())).isEmpty();
-        assertThat(registry.resolve(AgentTool.of("keyless_search"), Optional.empty())).isEmpty();
+        assertThat(registry.resolve(ToolBinding.of("keyless_search"), Optional.empty())).isEmpty();
+        assertThat(registry.resolve(ToolBinding.of("keyless_search"), Optional.empty())).isEmpty();
 
         assertThat(lines("WARN")).singleElement().asString()
                 .contains("keyless_search").contains("'searchKey' is not set");
@@ -84,7 +84,7 @@ class SpiToolRegistryUnavailableTest {
         }
 
         @Override
-        public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             throw new AssertionError("an unavailable tool is never made");
         }
     }

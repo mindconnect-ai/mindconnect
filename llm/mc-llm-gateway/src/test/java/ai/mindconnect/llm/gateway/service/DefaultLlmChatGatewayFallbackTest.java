@@ -74,7 +74,7 @@ class DefaultLlmChatGatewayFallbackTest {
     private static LlmChatModel answering(String text) {
         return (endpoint, request, handler, cancellation, listener) -> {
             handler.accept(new LlmChatStreamChunk.TextDelta(text));
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
         };
     }
 
@@ -109,9 +109,9 @@ class DefaultLlmChatGatewayFallbackTest {
         List<String> seen = new ArrayList<>();
         config("primary", rateLimited(), "backup");
         config("backup", (endpoint, request, handler, cancellation, listener) -> {
-            listener.onCall(new LlmCallEvent(java.time.Instant.now(), 0, null, request.model(), 1, 1, "STOP",
+            listener.onCall(new LlmCallEvent(java.time.Instant.now(), 0, null, request.model(), 1, 1, 0, 0, "STOP",
                     "{}", List.of(), null, null, null));
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
         });
 
         service().chatStreaming(LlmChatGatewayRequest.of("primary", List.of(LlmMessage.user("Hi"))), chunk -> { },

@@ -31,6 +31,17 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-model-catalog</artifactId>
         </dependency>
+        <!-- What sessions and LLM calls cost: LlmCostService prices the usages
+             SessionUsageMapper maps from a session's usage. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-gateway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-llm</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>

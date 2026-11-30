@@ -32,7 +32,7 @@ class SessionRuntimeBuilderModelTest {
     private final LlmChatGateway chatGateway = (request, handler, cancellation, listener) -> {
         routedTo.add(request.configName());
         handler.accept(new LlmChatStreamChunk.TextDelta("answered on " + request.configName()));
-        handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+        handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
     };
 
     private final ModelGateway modelGateway = new ModelGateway() {

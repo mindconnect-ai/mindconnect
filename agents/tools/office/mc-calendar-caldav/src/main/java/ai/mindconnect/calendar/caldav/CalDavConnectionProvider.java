@@ -1,6 +1,6 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
@@ -64,7 +64,7 @@ public class CalDavConnectionProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller) {
+    public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
         return Optional.empty();
     }
 }

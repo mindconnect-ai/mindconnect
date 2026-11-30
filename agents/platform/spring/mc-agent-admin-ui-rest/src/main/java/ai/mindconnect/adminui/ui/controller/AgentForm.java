@@ -9,7 +9,7 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -103,7 +103,7 @@ final class AgentForm {
     }
 
     /** The tool the form describes, under {@code toolId} — a fresh id for a new tool. */
-    AgentTool tool(AgentToolId toolId, FormBody body) {
+    ToolBinding tool(AgentToolId toolId, FormBody body) {
         // Name: prefer explicit custom name, fall back to selected builtin name.
         String builtin = body.str("builtinName");
         String name = body.str("name");
@@ -141,7 +141,11 @@ final class AgentForm {
             }
         }
         // A tool an agent names is one it may use: there is no switching one off, only removing it.
-        return new AgentTool(toolId, name, body.str("description"), overrides, true, deferred,
-                needsApproval, maxResultChars);
+        return new ToolBinding(name, deferred, Map.of())
+                .withMetadata(AgentToolId.METADATA_KEY, toolId.value())
+                .withOverrides(overrides)
+                .withDescription(body.str("description"))
+                .withMetadata(ToolBinding.MAX_RESULT_CHARS, maxResultChars)
+                .withNeedsApproval(needsApproval);
     }
 }

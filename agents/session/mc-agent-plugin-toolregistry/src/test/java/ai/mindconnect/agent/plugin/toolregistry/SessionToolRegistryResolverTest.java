@@ -22,7 +22,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -34,9 +33,9 @@ class SessionToolRegistryResolverTest {
     /** Knows "echo" and "broken", and remembers the scope it resolved for. */
     private final ToolRegistry plugins = new ToolRegistry() {
         @Override
-        public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
+        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
             resolvedFor.set(scope);
-            return switch (agentTool.name()) {
+            return switch (binding.name()) {
                 case "echo" -> Optional.of(tool("echo", arguments -> "echo: " + arguments.get("text")));
                 case "broken" -> Optional.of(tool("broken", arguments -> {
                     throw new IllegalStateException("out of order");
@@ -135,7 +134,7 @@ class SessionToolRegistryResolverTest {
     /** A registry that knows no tool and says when it is closed. */
     private record ClosableRegistry(Runnable onClose) implements ToolRegistry, AutoCloseable {
         @Override
-        public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
+        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
 

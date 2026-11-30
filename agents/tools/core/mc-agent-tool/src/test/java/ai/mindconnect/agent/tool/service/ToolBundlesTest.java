@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tool.service;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -23,7 +23,7 @@ class ToolBundlesTest {
 
     /** Two Microsoft groups on one connection, an MCP group with two servers, one loose tool. */
     private static final ToolRegistry REGISTRY = new ToolRegistry() {
-        @Override public Optional<Tool> resolve(AgentTool tool, Optional<ToolCallScope> scope) { return Optional.empty(); }
+        @Override public Optional<Tool> resolve(ToolBinding tool, Optional<ToolCallScope> scope) { return Optional.empty(); }
         @Override public Set<String> knownToolNames() {
             Set<String> all = new LinkedHashSet<>();
             toolNamesByGroup().values().forEach(all::addAll);
@@ -100,7 +100,7 @@ class ToolBundlesTest {
     @DisplayName("a lone server's set is not listed beside its group, and its key still names its tools")
     void a_lone_subgroup_resolves_by_its_key() {
         ToolRegistry oneServer = new ToolRegistry() {
-            @Override public Optional<Tool> resolve(AgentTool tool, Optional<ToolCallScope> scope) { return Optional.empty(); }
+            @Override public Optional<Tool> resolve(ToolBinding tool, Optional<ToolCallScope> scope) { return Optional.empty(); }
             @Override public Set<String> knownToolNames() { return Set.of("orders_status", "orders_cancel"); }
             @Override public Map<String, Set<String>> toolNamesByGroup() {
                 return Map.of("mcp", new LinkedHashSet<>(List.of("orders_status", "orders_cancel")));

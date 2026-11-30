@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.responses.config;
 
+import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend;
@@ -29,7 +30,7 @@ public class ResponsesApiConfiguration {
      * The agent that answers when {@code model} names an llm-config rather
      * than an agent — the model moves, the agent stays.
      */
-    @Value("${mindconnect.responses.default-agent:default-chat}")
+    @Value("${mindconnect.responses.default-agent:" + ManagedAgent.DEFAULT_CHAT_AGENT + "}")
     private String defaultAgent;
 
     /**

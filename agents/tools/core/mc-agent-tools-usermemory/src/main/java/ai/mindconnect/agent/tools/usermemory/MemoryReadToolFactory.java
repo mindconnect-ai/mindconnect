@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.usermemory;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -33,7 +33,7 @@ public final class MemoryReadToolFactory implements ToolFactory {
     public java.util.Map<String, Object> overridesSchema() { return MemoryReach.overridesSchema(); }
 
     @Override
-    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
-        return new MemoryReadTool(service, caller.map(ToolCallScope::userId).orElse(null), caller.map(ToolCallScope::agentId).orElse(null), MemoryReach.of(agentTool));
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        return new MemoryReadTool(service, caller.map(ToolCallScope::userId).orElse(null), caller.map(ToolCallScope::agentId).orElse(null), MemoryReach.of(binding));
     }
 }

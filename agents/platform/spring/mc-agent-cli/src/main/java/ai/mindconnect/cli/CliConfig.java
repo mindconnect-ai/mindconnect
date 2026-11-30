@@ -3,9 +3,7 @@ package ai.mindconnect.cli;
 import ai.mindconnect.cli.agentclient.AgentClient;
 import ai.mindconnect.jackson.JsonMapperCustomizer;
 import ai.mindconnect.plugin.PluginRegistry;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,14 +11,13 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class CliConfig {
 
-    /** How the CLI writes JSON; the runtime the starter builds makes the mapper. */
+    /**
+     * How the CLI writes JSON: indented. The runtime the starter builds makes the mapper, which writes
+     * times as ISO text and reads unknown fields already.
+     */
     @Bean
     JsonMapperCustomizer jsonMapperCustomizer() {
-        return mapper -> mapper
-                .addModule(new JavaTimeModule())
-                .enable(SerializationFeature.INDENT_OUTPUT)
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        return mapper -> mapper.enable(SerializationFeature.INDENT_OUTPUT);
     }
 
     @Bean

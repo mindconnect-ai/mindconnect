@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceLoader;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -93,7 +93,7 @@ class TikaDocumentTextReaderTest {
             });
             String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/report.pdf";
 
-            ToolOutput output = factory.create(AgentTool.of("web_read"), Optional.empty())
+            ToolOutput output = factory.create(ToolBinding.of("web_read"), Optional.empty())
                     .execute(new ToolCall("c1", "web_read", Map.of("url", url)));
 
             assertThat(output).isInstanceOfSatisfying(ToolOutput.Completed.class,

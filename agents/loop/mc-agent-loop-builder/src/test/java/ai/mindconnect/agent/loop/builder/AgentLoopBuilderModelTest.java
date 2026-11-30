@@ -41,13 +41,13 @@ class AgentLoopBuilderModelTest {
         if (leading && last.role() == MessageRole.USER) {
             ToolCall call = new ToolCall("c1", "run_agent", Map.of("name", "researcher", "message", "Find it."));
             handler.accept(new LlmChatStreamChunk.ToolCallDelta(0, "c1", "run_agent", null));
-            listener.onCall(new LlmCallEvent(Instant.now(), 0, request.configName(), "m", 1, 1, "tool_calls", "{}",
+            listener.onCall(new LlmCallEvent(Instant.now(), 0, request.configName(), "m", 1, 1, 0, 0, "tool_calls", "{}",
                     List.of(), new LlmCallEvent.ResponseSummary(null, List.of(call)), null, null));
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.TOOL_CALLS, 1, 1));
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.TOOL_CALLS, 1, 1, 0, 0));
             return;
         }
         handler.accept(new LlmChatStreamChunk.TextDelta("answered on " + request.configName()));
-        handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+        handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
     };
 
     private final ModelGateway modelGateway = new ModelGateway() {

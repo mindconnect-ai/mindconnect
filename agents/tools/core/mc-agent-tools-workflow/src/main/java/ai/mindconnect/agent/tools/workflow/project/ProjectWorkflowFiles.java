@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -65,26 +64,28 @@ public final class ProjectWorkflowFiles {
      * approval and its result cap. {@link #fromCallerTool} makes it a binding
      * again.
      */
-    public static Map<String, Object> callerTool(AgentTool tool) {
+    public static Map<String, Object> callerTool(ToolBinding tool) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("name", tool.name());
         map.put("overrides", tool.overrides());
         map.put("needsApproval", tool.needsApproval());
-        if (tool.maxResultChars() != null) map.put("maxResultChars", tool.maxResultChars());
+        tool.maxResultChars().ifPresent(limit -> map.put("maxResultChars", limit));
         return map;
     }
 
     /** The binding a {@link #callerTool} map describes; {@code null} for anything else. */
     @SuppressWarnings("unchecked")
-    public static AgentTool fromCallerTool(Object raw) {
+    public static ToolBinding fromCallerTool(Object raw) {
         if (!(raw instanceof Map<?, ?> map) || !(map.get("name") instanceof String name) || name.isBlank()) {
             return null;
         }
         Map<String, Object> overrides = map.get("overrides") instanceof Map<?, ?> o
                 ? (Map<String, Object>) o : Map.of();
         Integer maxResultChars = map.get("maxResultChars") instanceof Number n ? n.intValue() : null;
-        return new AgentTool(AgentToolId.random(), name, null, overrides, true, false,
-                Boolean.TRUE.equals(map.get("needsApproval")), maxResultChars);
+        return ToolBinding.of(name)
+                .withOverrides(overrides)
+                .withNeedsApproval(Boolean.TRUE.equals(map.get("needsApproval")))
+                .withMetadata(ToolBinding.MAX_RESULT_CHARS, maxResultChars);
     }
 
     /** A workflow file and the name it goes by. */

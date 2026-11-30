@@ -3,6 +3,8 @@ package ai.mindconnect.adminui.ui.component;
 import ai.mindconnect.adminui.ui.controller.SessionUiController;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.trace.domain.LlmCallTraceHeader;
+import ai.mindconnect.agent.trace.domain.TraceId;
+import ai.mindconnect.llm.management.api.domain.LlmCost;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiColumn;
@@ -30,7 +32,7 @@ import static org.springframework.web.servlet.mvc.method.annotation.MvcUriCompon
 /**
  * The LLM calls of a session as a plain table — one row per provider
  * roundtrip with the turn it belongs to, the agent that issued it, model,
- * duration, tokens and how it ended. Sub-agent calls are rows like any
+ * duration, tokens, what it cost and how it ended. Sub-agent calls are rows like any
  * other, marked by their agent name and nesting depth.
  *
  * <p>Search, sort and paging happen on the server: the search field, the
@@ -84,6 +86,8 @@ public final class TraceTableComponent implements UiComponent {
     private final SessionId sessionId;
     private final List<? extends LlmCallTraceHeader> traces;
     private final Query query;
+    /** What each call cost, by trace id; a call without an entry had nothing to price. */
+    private Map<TraceId, LlmCost> costs = Map.of();
 
     public TraceTableComponent(SessionId sessionId, List<? extends LlmCallTraceHeader> traces) {
         this(sessionId, traces, Query.DEFAULT);
@@ -93,6 +97,12 @@ public final class TraceTableComponent implements UiComponent {
         this.sessionId = sessionId;
         this.traces = traces;
         this.query = query == null ? Query.DEFAULT : query;
+    }
+
+    /** The Cost column's values: what each call cost, by trace id; a call not in it shows "–". */
+    public TraceTableComponent costs(Map<TraceId, LlmCost> costs) {
+        this.costs = costs;
+        return this;
     }
 
     @Override
@@ -120,6 +130,7 @@ public final class TraceTableComponent implements UiComponent {
                 .column(UiColumn.number("durationMs", "ms").asSortable())
                 .column(UiColumn.number("promptTokens", "In").asSortable())
                 .column(UiColumn.number("completionTokens", "Out").asSortable())
+                .column(UiColumn.text("cost", "Cost"))
                 .column(UiColumn.text("finish", "Finish").asSortable())
                 .column(UiColumn.text("status", "Status").asSortable())
                 .rowAction(UiAction.icon("details", "Details").icon("show").onClick(open))
@@ -129,7 +140,7 @@ public final class TraceTableComponent implements UiComponent {
                 .maxHeight("60vh");
         table.withCssClass("trace-table");
 
-        List<Map<String, Object>> rows = rows(traces, query);
+        List<Map<String, Object>> rows = rows(traces, query, costs);
         int total = rows.size();
         int pages = Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
         int page = Math.min(query.page(), pages);
@@ -179,14 +190,15 @@ public final class TraceTableComponent implements UiComponent {
      * the caller's slice of this list.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    static List<Map<String, Object>> rows(List<? extends LlmCallTraceHeader> traces, Query query) {
+    static List<Map<String, Object>> rows(List<? extends LlmCallTraceHeader> traces, Query query,
+                                          Map<TraceId, LlmCost> costs) {
         List<? extends LlmCallTraceHeader> chronological = traces.stream()
                 .sorted(Comparator.comparing(LlmCallTraceHeader::startedAt))
                 .toList();
         List<Map<String, Object>> rows = new ArrayList<>();
         String needle = query.q() == null ? null : query.q().toLowerCase();
         for (int i = 0; i < chronological.size(); i++) {
-            Map<String, Object> row = row(i + 1, chronological.get(i));
+            Map<String, Object> row = row(i + 1, chronological.get(i), costs);
             if (needle == null || matches(row, needle)) rows.add(row);
         }
         Comparator<Map<String, Object>> order = Comparator.comparing(
@@ -208,7 +220,7 @@ public final class TraceTableComponent implements UiComponent {
         return false;
     }
 
-    static Map<String, Object> row(int n, LlmCallTraceHeader t) {
+    static Map<String, Object> row(int n, LlmCallTraceHeader t, Map<TraceId, LlmCost> costs) {
         var ctx = t.context();
         int depth = ctx != null ? ctx.depth() : 0;
         String agent = ctx != null && ctx.agentName() != null ? ctx.agentName() : "";
@@ -225,6 +237,8 @@ public final class TraceTableComponent implements UiComponent {
         row.put("durationMs", t.durationMs());
         row.put("promptTokens", t.promptTokens());
         row.put("completionTokens", t.completionTokens());
+        LlmCost cost = t.id() == null ? null : costs.get(t.id());
+        row.put("cost", cost == null ? UsageCostRenderer.NOTHING : UsageCostRenderer.costCell(cost));
         row.put("finish", t.finishReason() != null ? t.finishReason() : "");
         row.put("status", t.errorStatus() != null ? "✗ HTTP " + t.errorStatus() : "ok");
         return row;

@@ -8,7 +8,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpDiscoveryStore;
 import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpServerRepository;
@@ -95,7 +95,7 @@ public final class McpToolResolver implements ToolResolver, AutoCloseable {
     @Override
     public Optional<Tool> resolve(String name) {
         if (!provider.toolNames().contains(name)) return Optional.empty();
-        return provider.create(name, AgentTool.of(name), Optional.empty());
+        return provider.create(name, ToolBinding.of(name), Optional.empty());
     }
 
     /** Releases the tools' connections, then closes the gateway and its connections, each even when one fails. */

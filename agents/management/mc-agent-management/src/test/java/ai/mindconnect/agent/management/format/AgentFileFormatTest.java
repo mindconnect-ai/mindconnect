@@ -12,12 +12,15 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -84,6 +87,53 @@ class AgentFileFormatTest {
         assertThat(definition.subAgents()).isEqualTo(names(stored.get("subAgents")));
         assertThat(definition.skills()).isEqualTo(stored.has("skills")
                 ? Optional.of(names(stored.get("skills"))) : Optional.empty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"default-chat", "title-generator"})
+    void the_tools_of_a_stored_file_taken_apart_by_their_readers_and_put_together_again_are_stored_as_they_were(
+            String agent) throws Exception {
+        String stored = resource(agent + ".stored.json");
+        ManagedAgent read = files.read(stored);
+        AgentDefinition definition = read.definition();
+        // The way a client edits them: flat, through the readers, and back through the withers.
+        List<ToolBinding> again = AgentToolJson.bindings(AgentToolJson.of(definition.tools()));
+
+        assertThat(json.readTree(files.write(read.withDefinition(new AgentDefinition(definition.name(),
+                definition.description(), definition.instructions(), definition.modelSettings(), again,
+                definition.maxRounds(), definition.metadata())))))
+                .isEqualTo(json.readTree(stored));
+    }
+
+    @Test
+    void the_readers_of_a_stored_tool_read_what_the_file_says() throws Exception {
+        List<ToolBinding> tools = files.read(resource("default-chat.stored.json")).definition().tools();
+        ToolBinding bash = tools.stream().filter(tool -> tool.name().equals("bash")).findFirst().orElseThrow();
+        ToolBinding fileList = tools.stream().filter(tool -> tool.name().equals("file_list")).findFirst().orElseThrow();
+        ToolBinding outline = tools.stream().filter(tool -> tool.name().equals("document_outline")).findFirst()
+                .orElseThrow();
+
+        assertThat(AgentToolId.of(bash)).isEqualTo(AgentToolId.of("00000003-0000-0000-0000-000000000005"));
+        assertThat(bash.needsApproval()).isTrue();
+        assertThat(bash.description()).contains("Executes a bash command and returns the output.");
+        assertThat(bash.maxResultChars()).isEmpty();
+        assertThat(fileList.overrides()).containsEntry("baseDir", "");
+        assertThat(fileList.needsApproval()).isFalse();
+        assertThat(outline.deferred()).isTrue();
+    }
+
+    @Test
+    void a_stored_tool_with_a_result_limit_is_stored_as_it_was_after_its_readers_took_it_apart() throws Exception {
+        String stored = """
+                {"name": "web_read", "deferred": false, "metadata": {"agentToolId": "t7",
+                 "overrides": {"params": {"site": "example.org"}}, "description": "Reads one page.",
+                 "maxResultChars": 4000, "needsApproval": true}}
+                """;
+        ToolBinding read = json.readValue(stored, ToolBinding.class);
+
+        assertThat(read.maxResultChars()).hasValue(4000);
+        assertThat(json.readTree(json.writeValueAsString(AgentToolJson.of(read).toBinding())))
+                .isEqualTo(json.readTree(stored));
     }
 
     private static List<String> names(JsonNode list) {

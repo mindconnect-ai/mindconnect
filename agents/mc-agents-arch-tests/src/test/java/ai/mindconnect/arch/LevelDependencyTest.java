@@ -108,7 +108,8 @@ class LevelDependencyTest {
      * above. The list only shrinks.
      */
     static final Map<String, String> SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING = Map.ofEntries(
-            entry("mc-extension-demo", "an extension for the Spring admin app: it compiles against the host's Spring"));
+            entry("mc-extension-demo", "an extension for the Spring admin app: it compiles against the host's Spring"),
+            entry("mc-agent-spring-demo", "the smallest Spring Boot application on the starter: it is a Spring program"));
 
     /**
      * The modules outside agents/platform/spring whose classes use Spring

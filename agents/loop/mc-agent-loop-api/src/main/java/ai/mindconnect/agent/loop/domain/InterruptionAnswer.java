@@ -48,6 +48,19 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         return new InterruptionAnswer(interruptionId, answer);
     }
 
+    /**
+     * The answer to a tool approval as a client takes it — allowed or not, and whether for good:
+     * {@link #approveAlways} when {@code approved} and {@code remember}, {@link #approve} when only
+     * {@code approved}, else {@link #reject} without a note; {@code remember} counts only with
+     * {@code approved}.
+     */
+    public static InterruptionAnswer approval(String interruptionId, boolean approved, boolean remember) {
+        if (!approved) {
+            return reject(interruptionId, "");
+        }
+        return remember ? approveAlways(interruptionId) : approve(interruptionId);
+    }
+
     /** A reply in words — to a question, a hand-off — which becomes the call's result. */
     public static InterruptionAnswer text(String interruptionId, String text) {
         return new InterruptionAnswer(interruptionId, Map.of(TEXT, text));

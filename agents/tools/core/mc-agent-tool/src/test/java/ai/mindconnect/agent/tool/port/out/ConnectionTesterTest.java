@@ -19,7 +19,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -66,7 +66,7 @@ class ConnectionTesterTest {
         @Override public Optional<ConnectionTester> connectionTester() {
             return Optional.of(connection -> ConnectionTest.ok("signed in"));
         }
-        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
+        @Override public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }
@@ -76,7 +76,7 @@ class ConnectionTesterTest {
         @Override public ConnectionSpec connectionSpec() {
             return ConnectionSpec.form("files", "Files", ai.mindconnect.schema.Schema.object());
         }
-        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
+        @Override public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }

@@ -4,14 +4,14 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Enforces agent-pinned tool parameters. An {@link AgentTool} override under
+ * Enforces agent-pinned tool parameters. An {@link ToolBinding} override under
  * the {@code params} key is a map of parameter name → value that the agent's
  * configuration dictates: those values are written over whatever the LLM
  * passed <em>before</em> the tool executes, and the pinned parameters are
@@ -32,7 +32,7 @@ import java.util.Map;
  */
 public final class PinnedParamsTool implements Tool {
 
-    /** Key inside {@link AgentTool#overrides()} holding the pinned map. */
+    /** Key inside {@link ToolBinding#overrides()} holding the pinned map. */
     public static final String OVERRIDE_KEY = "params";
 
     private final Tool delegate;
@@ -44,11 +44,11 @@ public final class PinnedParamsTool implements Tool {
     }
 
     /** Wraps {@code delegate} when the agent tool pins parameters; identity otherwise. */
-    public static Tool wrap(AgentTool agentTool, Tool delegate) {
-        if (agentTool == null || delegate == null) {
+    public static Tool wrap(ToolBinding binding, Tool delegate) {
+        if (binding == null || delegate == null) {
             return delegate;
         }
-        if (!(agentTool.overrides().get(OVERRIDE_KEY) instanceof Map<?, ?> map) || map.isEmpty()) {
+        if (!(binding.overrides().get(OVERRIDE_KEY) instanceof Map<?, ?> map) || map.isEmpty()) {
             return delegate;
         }
         Map<String, Object> pinned = new LinkedHashMap<>();

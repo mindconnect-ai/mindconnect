@@ -65,8 +65,8 @@ class TurnMessageTest {
 
     @Test
     void a_message_says_what_its_model_call_cost_and_others_say_nothing() {
-        assertThat(TurnMessage.assistant("hello").withUsage(new Usage(120, 15)).usage())
-                .contains(new Usage(120, 15));
+        assertThat(TurnMessage.assistant("hello").withUsage(Usage.of(120, 15)).usage())
+                .contains(Usage.of(120, 15));
         assertThat(TurnMessage.assistant("hello").usage()).isEmpty();
     }
 
@@ -75,7 +75,36 @@ class TurnMessageTest {
         // a store that keeps metadata as JSON hands back Integers for small longs
         TurnMessage reloaded = TurnMessage.assistant("hello").with("inputTokens", 120).with("outputTokens", 15);
 
-        assertThat(reloaded.usage()).contains(new Usage(120, 15));
+        assertThat(reloaded.usage()).contains(Usage.of(120, 15));
+    }
+
+    @Test
+    void the_cached_and_the_reasoning_share_travel_with_the_message_and_a_json_store_gives_them_back() {
+        TurnMessage counted = TurnMessage.assistant("hello").withUsage(new Usage(1200, 300, 1000, 250));
+        TurnMessage reloaded = TurnMessage.assistant("hello").with("inputTokens", 1200).with("outputTokens", 300)
+                .with("cachedInputTokens", 1000).with("reasoningTokens", 250);
+
+        assertThat(counted.usage()).contains(new Usage(1200, 300, 1000, 250));
+        assertThat(reloaded.usage()).contains(new Usage(1200, 300, 1000, 250));
+    }
+
+    @Test
+    void a_message_without_shares_keeps_its_old_keys_and_one_stored_before_reads_them_as_zero() {
+        TurnMessage counted = TurnMessage.assistant("hello").withUsage(Usage.of(120, 15));
+        TurnMessage storedBefore = TurnMessage.assistant("hello").with("inputTokens", 120).with("outputTokens", 15);
+
+        assertThat(counted.metadata()).doesNotContainKeys("cachedInputTokens", "reasoningTokens");
+        assertThat(storedBefore.usage()).contains(new Usage(120, 15, 0, 0));
+    }
+
+    @Test
+    void a_message_names_the_model_that_answered_and_one_written_before_names_none() {
+        TurnMessage named = TurnMessage.assistant("hello").withModel("fast", "gpt-5-mini");
+
+        assertThat(named.llmConfigName()).contains("fast");
+        assertThat(named.modelName()).contains("gpt-5-mini");
+        assertThat(TurnMessage.assistant("hello").llmConfigName()).isEmpty();
+        assertThat(TurnMessage.assistant("hello").withModel("fast", null).modelName()).isEmpty();
     }
 
     @Test

@@ -52,7 +52,16 @@ public sealed interface LlmChatStreamChunk
      * stopped normally ({@link FinishReason#STOP}) or wants to call tools
      * ({@link FinishReason#TOOL_CALLS}). Token counts are populated when the
      * provider reports usage; otherwise they are 0.
+     *
+     * @param inputTokens       every input token the provider bills, the ones read from its
+     *                          cache and the ones written to it included
+     * @param outputTokens      every output token the provider bills, reasoning included
+     * @param cachedInputTokens the part of {@code inputTokens} read from the provider's prompt
+     *                          cache; 0 where the provider does not say
+     * @param reasoningTokens   the part of {@code outputTokens} the model spent thinking; 0 where
+     *                          the provider does not say
      */
-    record Done(FinishReason finishReason, int inputTokens, int outputTokens)
+    record Done(FinishReason finishReason, int inputTokens, int outputTokens,
+                int cachedInputTokens, int reasoningTokens)
             implements LlmChatStreamChunk {}
 }

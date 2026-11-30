@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.usermemory;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 import java.util.List;
 import java.util.Locale;
@@ -39,7 +39,7 @@ public enum MemoryReach {
     }
 
     /** The binding's setting; absent or unknown reads as {@link #USER}. */
-    public static MemoryReach of(AgentTool binding) {
+    public static MemoryReach of(ToolBinding binding) {
         return of(binding == null ? null : binding.overrides());
     }
 

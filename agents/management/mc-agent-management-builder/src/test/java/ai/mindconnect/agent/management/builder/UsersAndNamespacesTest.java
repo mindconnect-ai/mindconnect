@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -47,7 +48,10 @@ class UsersAndNamespacesTest {
     @TempDir
     Path data;
 
-    private final AnsweringModel model = new AnsweringModel();
+    /** Answers every turn the same; the title a session gets after its first turn has a script of its own. */
+    private final ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.")
+            .forRequests(request -> request.requestId().startsWith("session-title"),
+                    new ScriptedModel().alwaysAnswer("A title"));
 
     private ManagementRuntime runtime() {
         return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).registryTool(ORDER_STATUS).build();
@@ -62,7 +66,7 @@ class UsersAndNamespacesTest {
                 runtime.sessionRuntime().ask(session, "What is the status of order A-1002?");
             });
 
-            assertThat(model.prompts.getLast().tool()).extracting(ToolDefinition::name).contains(ORDER_STATUS_NAME);
+            assertThat(model.requests().getLast().tools()).extracting(ToolDefinition::name).contains(ORDER_STATUS_NAME);
         }
     }
 
@@ -196,7 +200,7 @@ class UsersAndNamespacesTest {
     /** The tools the model was offered in a new session of the scope's user, on its first turn. */
     private List<String> offered(ManagementRuntime runtime, Scope scope) {
         runtime.runIn(scope, () -> asked(runtime, scope.user()));
-        return model.prompts.getLast().tool().stream().map(ToolDefinition::name).toList();
+        return model.requests().getLast().tools().stream().map(ToolDefinition::name).toList();
     }
 
     private static Session asked(ManagementRuntime runtime, UserId user) {

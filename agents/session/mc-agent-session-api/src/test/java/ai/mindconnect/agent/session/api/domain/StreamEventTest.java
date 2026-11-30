@@ -46,7 +46,7 @@ class StreamEventTest {
                         "ask_user", Map.of("question", "Which one?"))),
                 new Told<>(EventType.WAITING, new SessionStreamEvent.Waiting()),
                 new Told<>(EventType.RESUMED, new SessionStreamEvent.Resumed()),
-                new Told<>(EventType.TURN_USAGE, new TurnStreamEvent.TurnUsage(1200, 340)),
+                new Told<>(EventType.TURN_USAGE, new TurnStreamEvent.TurnUsage(1200, 340, 0, 0)),
                 new Told<>(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.INCOMPLETE, "",
                         Optional.of(TurnOutcome.IncompleteReason.MAX_ROUNDS))),
                 new Told<>(EventType.ERROR, new SessionStreamEvent.Failed(TurnStatus.FAILED, "The model did not answer")),

@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
@@ -28,9 +28,9 @@ abstract class FileRootedToolFactory implements ToolFactory {
     }
 
     /** The files this call works on: the provider's workspace when one is bound, the session's roots here otherwise. */
-    protected WorkspaceFiles files(AgentTool agentTool, Optional<ToolCallScope> caller) {
-        FileRoots roots = BaseDirs.roots(caller, agentTool, defaultBaseDir);
-        return caller.flatMap(scope -> workspaces.map(p -> p.files(scope, agentTool, roots)))
+    protected WorkspaceFiles files(ToolBinding binding, Optional<ToolCallScope> caller) {
+        FileRoots roots = BaseDirs.roots(caller, binding, defaultBaseDir);
+        return caller.flatMap(scope -> workspaces.map(p -> p.files(scope, binding, roots)))
                 .orElseGet(() -> new LocalWorkspaceFiles(roots));
     }
 

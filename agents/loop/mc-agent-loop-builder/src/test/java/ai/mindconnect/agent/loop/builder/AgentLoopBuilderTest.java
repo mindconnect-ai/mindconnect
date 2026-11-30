@@ -34,7 +34,7 @@ class AgentLoopBuilderTest {
         @Override
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             return LlmAnswer.of(List.of(TurnMessage.assistant(prompt.instructions() + " "
-                    + prompt.tool().stream().map(ToolDefinition::name).toList())), new Usage(1, 1));
+                    + prompt.tool().stream().map(ToolDefinition::name).toList())), Usage.of(1, 1));
         }
 
         @Override

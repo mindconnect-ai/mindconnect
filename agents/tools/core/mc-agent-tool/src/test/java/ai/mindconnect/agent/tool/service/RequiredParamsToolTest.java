@@ -10,8 +10,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 
 class RequiredParamsToolTest {
@@ -35,8 +34,8 @@ class RequiredParamsToolTest {
         }
     };
 
-    private static AgentTool binding(Map<String, Object> overrides) {
-        return new AgentTool(AgentToolId.random(), "web_read", null, overrides);
+    private static ToolBinding binding(Map<String, Object> overrides) {
+        return ToolBinding.of("web_read").withOverrides(overrides);
     }
 
     @Test
@@ -90,7 +89,7 @@ class RequiredParamsToolTest {
     void a_pinned_parameter_is_not_also_demanded_from_the_model() {
         // Pinning strips the parameter from the schema; requiring it on top
         // would ask the model for something it is no longer offered.
-        AgentTool both = binding(Map.of("requiredParams", List.of("query"),
+        ToolBinding both = binding(Map.of("requiredParams", List.of("query"),
                                         "params", Map.of("query", "fixed")));
         Tool tool = PinnedParamsTool.wrap(both, RequiredParamsTool.wrap(both, DELEGATE));
         assertThat((List<String>) tool.definition().parametersSchema().get("required")).containsExactly("url");

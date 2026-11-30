@@ -57,7 +57,7 @@ class DefaultLlmChatGatewayTest {
                 handler.accept(new LlmChatStreamChunk.TextDelta("Hello "));
                 handler.accept(new LlmChatStreamChunk.TextDelta("from "));
                 handler.accept(new LlmChatStreamChunk.TextDelta("LM Studio"));
-                handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 10, 5));
+                handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 10, 5, 0, 0));
             }
         };
 

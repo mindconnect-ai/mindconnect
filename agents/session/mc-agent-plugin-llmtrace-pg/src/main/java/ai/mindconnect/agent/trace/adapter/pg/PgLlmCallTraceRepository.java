@@ -71,6 +71,8 @@ public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
                 .column("model_name", "TEXT", LlmCallTrace::modelName)
                 .column("prompt_tokens", "INTEGER", LlmCallTrace::promptTokens)
                 .column("completion_tokens", "INTEGER", LlmCallTrace::completionTokens)
+                .column("cached_prompt_tokens", "INTEGER", LlmCallTrace::cachedPromptTokens)
+                .column("reasoning_tokens", "INTEGER", LlmCallTrace::reasoningTokens)
                 .column("finish_reason", "TEXT", LlmCallTrace::finishReason)
                 .column("error_status", "INTEGER", LlmCallTrace::errorStatus)
                 .index("namespace", "session_id", "started_at")
@@ -120,6 +122,7 @@ public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
     /** {@link LlmCallTraceHeader} built from the row. */
     public record Header(TraceId id, TraceContext context, Instant startedAt, long durationMs,
                          String llmConfigName, String modelName, int promptTokens, int completionTokens,
+                         int cachedPromptTokens, int reasoningTokens,
                          String finishReason, Integer errorStatus) implements LlmCallTraceHeader { }
 
     private static Header header(Row row) throws SQLException {
@@ -132,7 +135,8 @@ public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
         return new Header(TraceId.of(row.string("id")), context, row.instant("started_at"),
                 duration == null ? 0L : duration,
                 row.string("llm_config_name"), row.string("model_name"), orZero(row.integer("prompt_tokens")),
-                orZero(row.integer("completion_tokens")), row.string("finish_reason"), row.integer("error_status"));
+                orZero(row.integer("completion_tokens")), orZero(row.integer("cached_prompt_tokens")),
+                orZero(row.integer("reasoning_tokens")), row.string("finish_reason"), row.integer("error_status"));
     }
 
     private static <I> I id(String value, Function<String, I> of) {

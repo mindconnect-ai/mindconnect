@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.todo;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -29,7 +29,7 @@ public final class TodoWriteToolFactory implements ToolFactory {
     public String unavailableBecause() { return "the runtime has no TodoListService; TodoPlugin installs it"; }
 
     @Override
-    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         return new TodoWriteTool(service, caller.map(ToolCallScope::sessionId).orElse(null));
     }
 }

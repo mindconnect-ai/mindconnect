@@ -39,7 +39,7 @@ class LoopAgentRunnerTest {
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             return LlmAnswer.of(List.of(TurnMessage.assistant(prompt.instructions() + " / "
                     + prompt.tool().stream().map(ToolDefinition::name).toList() + " / "
-                    + prompt.history().getLast().text() + " / " + prompt.history().size())), new Usage(1, 1));
+                    + prompt.history().getLast().text() + " / " + prompt.history().size())), Usage.of(1, 1));
         }
 
         @Override

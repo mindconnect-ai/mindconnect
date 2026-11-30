@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.util.Map;
@@ -39,7 +39,7 @@ public interface ToolInvoker {
      * workflow's steps use, so they run a tool exactly as their caller would.
      * The default ignores everything but the name; the host overrides it.
      */
-    default String call(AgentTool binding, Map<String, Object> arguments, ToolCallScope scope) {
+    default String call(ToolBinding binding, Map<String, Object> arguments, ToolCallScope scope) {
         return call(binding.name(), arguments, scope);
     }
 

@@ -142,8 +142,11 @@ prices *any* model of its config (the table says *any model*), behind a price
 that names the call's model, and the server logs the first one it reads. Edit
 it to give it a model.
 
-Nothing in the open-source runtime charges anything with the prices; they are
-there for whoever reports on usage. The port, `LlmPriceRepository`, offers
+Nothing in the open-source runtime charges anything with the prices. The admin
+UI prices with them what a session used ([Usage and cost](agents.md#usage-and-cost))
+and each call in a session's traces; cached input is charged at the cached-input
+rate where the price has one. In code, `LlmCostService` prices a list of usages
+the same way (see [Embedding](../embedding.md)). The port, `LlmPriceRepository`, offers
 `priceAt(configName, model, instant)` — the period of that config and model
 valid on that UTC day — and `LlmPrice.cost(inputTokens, cachedInputTokens,
 outputTokens)` does the arithmetic in `BigDecimal`, so a report prices each

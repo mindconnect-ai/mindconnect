@@ -73,7 +73,7 @@ public final class OpenAiSdkChatModel implements LlmChatModel {
             if (cancellation.isCancelled()) {
                 return;
             }
-            handler.accept(new LlmChatStreamChunk.Done(call.finishReason(), call.inputTokens, call.outputTokens));
+            handler.accept(new LlmChatStreamChunk.Done(call.finishReason(), call.inputTokens, call.outputTokens, 0, 0));
             notify(listener, call.event(null, null));
         } catch (OpenAIServiceException e) {
             notify(listener, call.event(e.statusCode(), e.getMessage()));
@@ -235,7 +235,7 @@ public final class OpenAiSdkChatModel implements LlmChatModel {
             List<ToolCall> calls = toolCalls.values().stream().map(PendingToolCall::toToolCall).toList();
             boolean answered = !text.isEmpty() || !calls.isEmpty();
             return new LlmCallEvent(started, Duration.between(started, Instant.now()).toMillis(),
-                    null, model, inputTokens, outputTokens,
+                    null, model, inputTokens, outputTokens, 0, 0,
                     finish == null ? null : finish.asString(), requestJson, List.copyOf(events),
                     answered ? new LlmCallEvent.ResponseSummary(text.isEmpty() ? null : text.toString(), calls) : null,
                     errorStatus, errorBody);

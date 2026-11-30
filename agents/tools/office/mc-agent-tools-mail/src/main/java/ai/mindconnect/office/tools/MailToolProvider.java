@@ -2,7 +2,7 @@ package ai.mindconnect.office.tools;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.Connections;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.tool.port.out.TimeZones;
@@ -111,7 +111,7 @@ public class MailToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller) {
+    public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
         UserId user = caller.map(ToolCallScope::userId).orElse(null);
         if (mail == null || user == null) return Optional.empty();
         if (lists != null && MailListTools.NAMES.contains(toolName)) {

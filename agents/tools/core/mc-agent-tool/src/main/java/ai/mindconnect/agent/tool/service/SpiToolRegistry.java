@@ -2,7 +2,7 @@ package ai.mindconnect.agent.tool.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolVariable;
@@ -473,44 +473,44 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     @Override
-    public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> caller) {
-        if ("run_agent".equals(agentTool.name())) {
+    public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+        if ("run_agent".equals(binding.name())) {
             return Optional.empty(); // handled inline by AgentChatService.dispatchSubAgent
         }
 
         // The alias override may point this agent tool at a different registry
         // name (exposed to the LLM under the agent tool's own name).
-        String registryName = AliasTool.registryName(agentTool);
+        String registryName = AliasTool.registryName(binding);
 
         ToolFactory factory = factoriesByName.get(registryName);
         if (factory != null) {
-            return Optional.of(decorate(agentTool,
-                    bindConnection(factory.connectionSpec(), factory.create(agentTool, caller), caller)));
+            return Optional.of(decorate(binding,
+                    bindConnection(factory.connectionSpec(), factory.create(binding, caller), caller)));
         }
 
         for (MultiToolProvider provider : ready()) {
             if (!provider.toolNames().contains(registryName)) {
                 continue;
             }
-            Optional<Tool> built = provider.create(registryName, agentTool, caller);
+            Optional<Tool> built = provider.create(registryName, binding, caller);
             if (built.isEmpty()) {
                 log.error("MultiToolProvider {} claimed '{}' but returned empty on create — tool will be unavailable",
                         provider.getClass().getSimpleName(), registryName);
             }
             ConnectionSpec spec = provider.connectionSpec();
-            return built.map(tool -> decorate(agentTool, bindConnection(spec, tool, caller)));
+            return built.map(tool -> decorate(binding, bindConnection(spec, tool, caller)));
         }
 
         String lacking = unavailableByName.get(registryName);
         if (lacking != null) {
             if (unavailableTold.add(registryName)) {
                 log.warn("Tool '{}' is named by an agent but unavailable: {} — agents run without it",
-                        agentTool.name(), lacking);
+                        binding.name(), lacking);
             }
             return Optional.empty();
         }
         log.error("Tool '{}' is configured on agent but has no registered implementation — tool will be unavailable",
-                agentTool.name());
+                binding.name());
         return Optional.empty();
     }
 
@@ -532,10 +532,10 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
      * <p>Package-private and static so the order is stated once and can be
      * tested without a registry.
      */
-    static Tool decorate(AgentTool agentTool, Tool tool) {
-        return PinnedParamsTool.wrap(agentTool,
-                RequiredParamsTool.wrap(agentTool,
-                        AliasTool.wrap(agentTool,
-                                DescribedTool.withDescription(tool, agentTool.description()))));
+    static Tool decorate(ToolBinding binding, Tool tool) {
+        return PinnedParamsTool.wrap(binding,
+                RequiredParamsTool.wrap(binding,
+                        AliasTool.wrap(binding,
+                                DescribedTool.withDescription(tool, binding.description().orElse(null)))));
     }
 }

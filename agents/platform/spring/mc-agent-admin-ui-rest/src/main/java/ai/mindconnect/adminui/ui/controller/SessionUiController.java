@@ -3,6 +3,7 @@ package ai.mindconnect.adminui.ui.controller;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.adminui.service.SessionCostService;
 import ai.mindconnect.adminui.ui.page.MemoryPage;
 import ai.mindconnect.adminui.ui.page.TodosPage;
 import ai.mindconnect.adminui.ui.page.TracesPage;
@@ -45,11 +46,15 @@ public class SessionUiController {
     /** Optional — null in setups where trace persistence is disabled. */
     private final LlmCallTraceRepository traceRepository;
     private final ObjectMapper json;
+    /** Prices the calls in the traces table. */
+    private final SessionCostService costs;
 
     public SessionUiController(PluginRegistry registry,
                              TodoListService todoListService,
-                             LlmCallTraceRepository traceRepository) {
+                             LlmCallTraceRepository traceRepository,
+                             SessionCostService costs) {
         this.registry = registry;
+        this.costs = costs;
         this.sessions = registry.get(SessionManagement.class);
         this.todoListService = todoListService;
         this.traceRepository = traceRepository;
@@ -150,7 +155,7 @@ public class SessionUiController {
         List<LlmCallTraceHeader> traces = loadTraceHeaders(sessionId);
         return sessions.find(sessionId)
                 .<ResponseEntity<?>>map(session -> {
-                    var page = new TracesPage(sessionId, agentNameOf(session), traces);
+                    var page = new TracesPage(sessionId, agentNameOf(session), traces, costs.costOfCalls(traces));
                     if (dialog) return sessionDialog(sessionId, "Traces", page.render());
                     return ResponseEntity.ok(page.render());
                 })
@@ -176,7 +181,8 @@ public class SessionUiController {
         }
         SessionId sessionId = SessionId.of(sessionIdValue);
         var query = TraceTableComponent.Query.of(q, page, sort, dir);
-        var table = new TraceTableComponent(sessionId, loadTraceHeaders(sessionId), query).render();
+        List<LlmCallTraceHeader> traces = loadTraceHeaders(sessionId);
+        var table = new TraceTableComponent(sessionId, traces, query).costs(costs.costOfCalls(traces)).render();
         return ResponseEntity.ok(UiPatch.of()
                 .patch(UiPatch.Operation.replace(TraceTableComponent.tableId(sessionId), table)));
     }

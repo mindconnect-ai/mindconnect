@@ -56,7 +56,7 @@ class ResponseAssemblerTest {
     private static void ended(ResponseAssembler assembler, Usage usage, TurnStatus status,
                               java.util.Optional<TurnOutcome.IncompleteReason> incompleteReason) {
         assembler.accept(said(EventType.TURN_USAGE,
-                new TurnStreamEvent.TurnUsage(usage.inputTokens(), usage.outputTokens())));
+                new TurnStreamEvent.TurnUsage(usage.inputTokens(), usage.outputTokens(), 0, 0)));
         assembler.accept(said(EventType.DONE, new SessionStreamEvent.Done(status, "", incompleteReason)));
     }
 
@@ -186,7 +186,7 @@ class ResponseAssemblerTest {
 
     @Test
     void aTurnThatRanOutOfRoundsEndsTheResponseIncomplete() {
-        ended(assembler, new Usage(5, 5), TurnStatus.INCOMPLETE,
+        ended(assembler, Usage.of(5, 5), TurnStatus.INCOMPLETE,
                 java.util.Optional.of(TurnOutcome.IncompleteReason.MAX_ROUNDS));
 
         Response r = assembler.snapshot();
@@ -224,7 +224,7 @@ class ResponseAssemblerTest {
     @Test
     void tokenCountsFromTheTurnReachTheResponse() {
         assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("hi")));
-        ended(assembler, new Usage(1200, 340), TurnStatus.COMPLETED, java.util.Optional.empty());
+        ended(assembler, Usage.of(1200, 340), TurnStatus.COMPLETED, java.util.Optional.empty());
 
         Response r = assembler.snapshot();
         assertThat(r.usage().inputTokens()).isEqualTo(1200);
@@ -235,7 +235,7 @@ class ResponseAssemblerTest {
     /** A turn that was cancelled has still been billed: its outcome says what for. */
     @Test
     void tokenCountsSurviveACancelledTurn() {
-        ended(assembler, new Usage(500, 40), TurnStatus.CANCELLED, java.util.Optional.empty());
+        ended(assembler, Usage.of(500, 40), TurnStatus.CANCELLED, java.util.Optional.empty());
 
         Response r = assembler.snapshot();
         assertThat(r.status()).isEqualTo(ResponseStatus.CANCELLED);

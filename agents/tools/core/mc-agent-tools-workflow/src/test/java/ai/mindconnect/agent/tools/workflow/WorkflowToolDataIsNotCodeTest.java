@@ -3,7 +3,7 @@ package ai.mindconnect.agent.tools.workflow;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import java.util.Optional;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -62,7 +62,7 @@ class WorkflowToolDataIsNotCodeTest {
     }
 
     private Tool tool(String workflowId) {
-        return provider.create("workflow_" + workflowId, AgentTool.of("workflow_" + workflowId),
+        return provider.create("workflow_" + workflowId, ToolBinding.of("workflow_" + workflowId),
                 Optional.of(new ToolCallScope(null, null, null))).orElseThrow();
     }
 

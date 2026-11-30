@@ -4,7 +4,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.BoundConnections;
 import ai.mindconnect.agent.tool.domain.ConnectionParam;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -131,8 +131,7 @@ class ConnectionBoundToolTest {
         Connections available = connections(connection("privat", true), connection("arbeit", false));
         RecordingTool recording = new RecordingTool();
 
-        AgentTool binding = AgentTool.of("email_arbeit_list", null,
-                Map.of("tool", "email_list", "params", Map.of("account", "arbeit")));
+        ToolBinding binding = ToolBinding.of("email_arbeit_list").withOverrides(Map.of("tool", "email_list", "params", Map.of("account", "arbeit")));
         Tool tool = SpiToolRegistry.decorate(binding,
                 ConnectionBoundTool.wrap(recording, MAIL, available, Optional.of(SCOPE)));
 

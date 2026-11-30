@@ -15,7 +15,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
-import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -79,7 +78,7 @@ public final class SessionToolRegistryResolver implements SessionToolResolver, A
             @Override
             public Optional<Tool> resolve(String name) {
                 if (!offered.test(name)) return Optional.empty();
-                return toolRegistry.resolve(AgentTool.of(name), caller).map(SessionToolRegistryResolver::failingSoftly);
+                return toolRegistry.resolve(ToolBinding.of(name), caller).map(SessionToolRegistryResolver::failingSoftly);
             }
         };
     }

@@ -64,12 +64,7 @@ final class RuntimeOpener {
      */
     private ManagementRuntime build(Path home, boolean turn) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()
-                .dataDirectory(home.resolve("data"))
-                .instructionFiles(home)
-                .skillFiles(home.resolve("skills"))
-                .settingsFiles(home)
-                .projectAgents()
-                .userAgents(home.resolve("agents"))
+                .home(home)
                 // What cannot be taken back by reading again asks first.
                 .permissionRule(PermissionRule.ask("file_write"), PermissionRule.ask("file_edit"),
                         PermissionRule.ask("bash"))

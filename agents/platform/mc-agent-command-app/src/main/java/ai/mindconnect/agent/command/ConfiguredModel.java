@@ -73,16 +73,21 @@ final class ConfiguredModel implements ModelSource {
         return configs.isEmpty() ? List.of(builtIn()) : configs;
     }
 
-    /** The config of the settings file's {@code model}, else the first. */
+    /**
+     * The config of the settings file's {@code model}, else the first.
+     *
+     * @throws CommandException with {@link ExitCode#WRONG_CALL} for a settings file that cannot be read
+     *                          or names a model none of the configs is called
+     */
     LlmConfig chosen(List<LlmConfig> configs, Path home) {
-        Optional<String> named = SettingsFilePlugin.model(home);
-        if (named.isEmpty()) {
-            return configs.getFirst();
+        Optional<String> named;
+        try {
+            named = SettingsFilePlugin.modelAmong(home, configs.stream().map(LlmConfig::name).toList());
+        } catch (IllegalStateException e) {
+            throw CommandException.of(ExitCode.WRONG_CALL, e.getMessage());
         }
-        return configs.stream().filter(config -> config.name().equals(named.get())).findFirst()
-                .orElseThrow(() -> CommandException.of(ExitCode.WRONG_CALL, "The settings file "
-                        + home.resolve(SettingsFilePlugin.FILE_NAME) + " names the model \"" + named.get()
-                        + "\", but the model configs are " + configs.stream().map(LlmConfig::name).toList()));
+        return named.flatMap(name -> configs.stream().filter(config -> config.name().equals(name)).findFirst())
+                .orElse(configs.getFirst());
     }
 
     private static LlmConfig read(ObjectMapper mapper, Path file) {

@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
@@ -23,18 +23,18 @@ final class BaseDirs {
      * directory as the base — else the tool's override, the default, the
      * home — and the session's additional directories beside it.
      */
-    static FileRoots roots(Optional<ToolCallScope> caller, AgentTool tool, String defaultBaseDir) {
+    static FileRoots roots(Optional<ToolCallScope> caller, ToolBinding tool, String defaultBaseDir) {
         String fallback = resolve(tool, defaultBaseDir);
         return caller.map(scope -> scope.fileRoots(fallback)).orElse(FileRoots.of(java.nio.file.Path.of(fallback)));
     }
 
-    static String resolve(Optional<ToolCallScope> caller, AgentTool tool, String defaultBaseDir) {
+    static String resolve(Optional<ToolCallScope> caller, ToolBinding tool, String defaultBaseDir) {
         return caller.filter(ToolCallScope::hasWorkingDir).map(ToolCallScope::workingDir)
                 .orElseGet(() -> resolve(tool, defaultBaseDir));
     }
 
     /** Without a session: the tool's override, the default, the home. */
-    static String resolve(AgentTool tool, String defaultBaseDir) {
+    static String resolve(ToolBinding tool, String defaultBaseDir) {
         Object configured = tool.overrides().get("baseDir");
         if (configured instanceof String s && !s.isBlank()) return s;
         if (defaultBaseDir != null && !defaultBaseDir.isBlank()) return defaultBaseDir;

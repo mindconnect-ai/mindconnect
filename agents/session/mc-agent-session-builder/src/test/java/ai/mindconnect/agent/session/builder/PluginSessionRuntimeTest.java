@@ -58,7 +58,7 @@ class PluginSessionRuntimeTest {
             if (next instanceof RuntimeException failure) {
                 throw failure;
             }
-            return LlmAnswer.of(List.of((TurnMessage) next), new Usage(10, 1));
+            return LlmAnswer.of(List.of((TurnMessage) next), Usage.of(10, 1));
         }
 
         @Override

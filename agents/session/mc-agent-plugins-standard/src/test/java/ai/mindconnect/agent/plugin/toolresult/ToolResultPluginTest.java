@@ -158,7 +158,7 @@ class ToolResultPluginTest {
                         ModelCall.TURN, event -> { }),
                 call -> {
                     sent.add(call.prompt());
-                    return LlmAnswer.of(List.of(), new Usage(0, 0));
+                    return LlmAnswer.of(List.of(), Usage.of(0, 0));
                 });
         return sent.get(0).history().stream().map(TurnMessage::text).toList();
     }

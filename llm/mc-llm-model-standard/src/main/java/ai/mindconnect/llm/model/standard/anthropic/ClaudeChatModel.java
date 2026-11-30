@@ -32,6 +32,11 @@ import java.util.function.Consumer;
  *   <li>Streaming events are {@code content_block_delta} (text or
  *       {@code input_json_delta} for tool arguments) and {@code message_delta}
  *       for the finish reason and token usage.</li>
+ *   <li>{@code input_tokens} counts only the input after the last cache breakpoint:
+ *       what was read from the prompt cache ({@code cache_read_input_tokens}) and
+ *       written to it ({@code cache_creation_input_tokens}) is billed as input too and
+ *       counted here as such. Thinking is inside {@code output_tokens}, with no share
+ *       of its own on the wire.</li>
  * </ul>
  */
 public class ClaudeChatModel extends SseStreamingChatModel {
@@ -111,7 +116,7 @@ public class ClaudeChatModel extends SseStreamingChatModel {
                         String text = delta.path("text").asText("");
                         if (!text.isEmpty()) {
                             handler.accept(new LlmChatStreamChunk.TextDelta(text));
-                            return new StreamDelta(text, 1, null, 0, 0, false);
+                            return StreamDelta.text(text);
                         }
                     } else if ("input_json_delta".equals(deltaType)) {
                         String argsFrag = delta.path("partial_json").asText(null);
@@ -129,14 +134,10 @@ public class ClaudeChatModel extends SseStreamingChatModel {
                     JsonNode delta = root.path("delta");
                     String stopReason = delta.path("stop_reason").asText(null);
                     FinishReason finish = stopReason != null ? parseFinishReason(stopReason) : null;
-                    JsonNode usage = root.path("usage");
-                    int outputTokens = usage.isObject() ? usage.path("output_tokens").asInt(0) : 0;
-                    return new StreamDelta(null, 0, finish, 0, outputTokens, false);
+                    return usage(root.path("usage"), finish);
                 }
                 case "message_start" -> {
-                    JsonNode usage = root.path("message").path("usage");
-                    int inputTokens = usage.isObject() ? usage.path("input_tokens").asInt(0) : 0;
-                    return new StreamDelta(null, 0, null, inputTokens, 0, false);
+                    return usage(root.path("message").path("usage"), null);
                 }
                 default -> { /* ping, error, etc. — ignore */ }
             }
@@ -144,6 +145,18 @@ public class ClaudeChatModel extends SseStreamingChatModel {
             log.warn("Failed to parse Claude event: {} — payload: {}", e.getMessage(), data);
         }
         return StreamDelta.NONE;
+    }
+
+    /**
+     * The token counts of a {@code message_start} or {@code message_delta} usage object; the
+     * latter's are cumulative, so the last value seen is the call's.
+     */
+    private static StreamDelta usage(JsonNode usage, FinishReason finish) {
+        int cacheRead = usage.path("cache_read_input_tokens").asInt(0);
+        int inputTokens = usage.path("input_tokens").asInt(0) + cacheRead
+                + usage.path("cache_creation_input_tokens").asInt(0);
+        return new StreamDelta(null, 0, finish, inputTokens, usage.path("output_tokens").asInt(0),
+                cacheRead, 0, false);
     }
 
     private static FinishReason parseFinishReason(String raw) {

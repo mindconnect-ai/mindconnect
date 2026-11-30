@@ -41,10 +41,9 @@ record TurnSummary(String turnId, String status, String text, Usage usage, Strin
                 turn.failure().map(failure -> name(failure.kind())).orElse(null));
     }
 
-    /** {@code needs_approval} when one of them is an approval, else {@code needs_input}. */
+    /** {@code needs_approval} when one of them is an approval, else {@code needs_input}: as management decides it. */
     static String waitingFor(List<Interruption> interruptions) {
-        return interruptions.stream().anyMatch(interruption -> interruption.toolApproval().isPresent())
-                ? NEEDS_APPROVAL : NEEDS_INPUT;
+        return name(ManagedSession.Status.waitingFor(interruptions).orElse(ManagedSession.Status.NEEDS_INPUT));
     }
 
     private static String status(Turn turn) {

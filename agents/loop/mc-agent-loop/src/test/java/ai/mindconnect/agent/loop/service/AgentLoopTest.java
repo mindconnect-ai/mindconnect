@@ -94,7 +94,7 @@ class AgentLoopTest {
         int calls;
 
         ScriptedLlm answer(TurnMessage... messages) {
-            script.add(LlmAnswer.of(List.of(messages), new Usage(10, 5)));
+            script.add(LlmAnswer.of(List.of(messages), Usage.of(10, 5)));
             return this;
         }
 
@@ -421,7 +421,7 @@ class AgentLoopTest {
     @Test
     void a_truncated_answer_ends_the_turn_incomplete() {
         Fixture f = Fixture.create();
-        f.llm.script.add(new LlmAnswer(List.of(TurnMessage.assistant("half an ans")), new Usage(10, 5), true));
+        f.llm.script.add(new LlmAnswer(List.of(TurnMessage.assistant("half an ans")), Usage.of(10, 5), true));
 
         TurnOutcome outcome = f.start();
 
@@ -453,7 +453,7 @@ class AgentLoopTest {
         cancelled.log.cancelRequested = true;
 
         Fixture incomplete = Fixture.create();
-        incomplete.llm.script.add(new LlmAnswer(List.of(TurnMessage.assistant("half an ans")), new Usage(10, 5), true));
+        incomplete.llm.script.add(new LlmAnswer(List.of(TurnMessage.assistant("half an ans")), Usage.of(10, 5), true));
 
         assertThat(waiting.start().answer()).isEmpty();
         assertThat(cancelled.start().answer()).isEmpty();
@@ -569,7 +569,7 @@ class AgentLoopTest {
         TurnOutcome outcome = f.resume();
 
         assertThat(outcome.rounds()).isEqualTo(2);
-        assertThat(outcome.usage()).isEqualTo(new Usage(20, 10));
+        assertThat(outcome.usage()).isEqualTo(Usage.of(20, 10));
     }
 
     @Test
@@ -583,7 +583,7 @@ class AgentLoopTest {
         TurnOutcome second = f.resume();
 
         assertThat(second.rounds()).isEqualTo(first.rounds()).isEqualTo(1);
-        assertThat(second.usage()).isEqualTo(first.usage()).isEqualTo(new Usage(10, 5));
+        assertThat(second.usage()).isEqualTo(first.usage()).isEqualTo(Usage.of(10, 5));
     }
 
     @Test
@@ -616,7 +616,7 @@ class AgentLoopTest {
         f.start(reviewer);
 
         assertThat(f.log.last().text()).isEqualTo("reviewed");
-        assertThat(f.log.last().usage()).contains(new Usage(10, 5));
+        assertThat(f.log.last().usage()).contains(Usage.of(10, 5));
     }
 
     @Test
@@ -681,7 +681,7 @@ class AgentLoopTest {
         Fixture f = Fixture.create();
         InMemoryJournal counting = new InMemoryJournal() {
             @Override public TurnProgress progress() {
-                return new TurnProgress(7, new Usage(700, 70));
+                return new TurnProgress(7, Usage.of(700, 70));
             }
         };
         f.llm.answer(TurnMessage.assistant("hello"));
@@ -690,7 +690,7 @@ class AgentLoopTest {
         TurnOutcome outcome = f.loop(10).start(turn, userMessage("do it"));
 
         assertThat(outcome.rounds()).isEqualTo(8);
-        assertThat(outcome.usage()).isEqualTo(new Usage(710, 75));
+        assertThat(outcome.usage()).isEqualTo(Usage.of(710, 75));
     }
 
     @Test
@@ -896,6 +896,6 @@ class AgentLoopTest {
     }
 
     private static TurnStreamEvent usageOf(TurnOutcome outcome) {
-        return new TurnStreamEvent.TurnUsage(outcome.usage().inputTokens(), outcome.usage().outputTokens());
+        return TurnStreamEvent.TurnUsage.of(outcome.usage());
     }
 }

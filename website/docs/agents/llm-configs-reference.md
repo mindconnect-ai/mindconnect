@@ -88,7 +88,9 @@ config, model and validity period — a price applies only to calls the config
 served with that model, so a changed `model` (or a `${VAR}` that now resolves
 to another one) never inherits the old model's rates — maintained in the admin UI's
 [Pricing section](./admin-ui/llm-configs.md#pricing) and stored beside the
-configs (`system/llm-prices/`, or `mc_llm_price` on Postgres).
+configs (`system/llm-prices/`, or `mc_llm_price` on Postgres). What a
+session's calls cost at those prices is shown in the admin UI and computed by
+`LlmCostService` (see [What a session used, and what it cost](./embedding.md#what-a-session-used-and-what-it-cost)).
 
 ## Setting API keys
 

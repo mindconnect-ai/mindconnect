@@ -243,8 +243,8 @@ public final class AgentRuntimeBackend {
 
         /** The turn that waits for this answer, going on with it. */
         private TurnId answered(ManagedSession session, ConversationItem.ApprovalResponse answer) {
-            return registry.get(TurnService.class).answer(session.id(), answer.approved()
-                            ? InterruptionAnswer.approve(answer.requestId()) : InterruptionAnswer.reject(answer.requestId(), ""))
+            return registry.get(TurnService.class).answer(session.id(),
+                            InterruptionAnswer.approval(answer.requestId(), answer.approved(), false))
                     .orElseThrow(() -> new RuntimeBackendException("No open approval request "
                             + answer.requestId() + " in session " + session.id().value()));
         }

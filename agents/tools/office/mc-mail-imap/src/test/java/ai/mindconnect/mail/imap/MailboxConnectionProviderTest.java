@@ -1,6 +1,6 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,6 +17,6 @@ class MailboxConnectionProviderTest {
         assertThat(provider.connectionSpec()).isNotNull();
         assertThat(provider.connectionSpec().provider()).isEqualTo(MailAccount.PROVIDER);
         assertThat(provider.connectionTester()).isPresent();
-        assertThat(provider.create("email_list_messages", AgentTool.of("email_list_messages"), Optional.empty())).isEmpty();
+        assertThat(provider.create("email_list_messages", ToolBinding.of("email_list_messages"), Optional.empty())).isEmpty();
     }
 }

@@ -2,7 +2,7 @@ package ai.mindconnect.user.adapter.tool;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  * Lays what a user keeps in their own account over what the agent lists.
  *
  * <p>Nothing new is invented here. A user binding becomes an ordinary
- * {@link AgentTool} with the overrides the runtime already understands — an
+ * {@link ToolBinding} with the overrides the runtime already understands — an
  * {@link AliasTool} target so the same tool can appear twice under two names,
  * and {@link PinnedParamsTool} values so each of those names runs on a
  * different account. That is exactly what an operator can write into an agent
@@ -55,7 +55,7 @@ public class StoredUserToolSource implements UserToolSource {
     }
 
     @Override
-    public List<AgentTool> apply(UserId userId, AgentId agentId, List<AgentTool> agentRefs) {
+    public List<ToolBinding> apply(UserId userId, AgentId agentId, List<ToolBinding> agentRefs) {
         if (userId == null) {
             return agentRefs;                       // work on nobody's behalf keeps the agent's list
         }
@@ -63,8 +63,8 @@ public class StoredUserToolSource implements UserToolSource {
         if (mine.isEmpty()) {
             return agentRefs;
         }
-        Map<String, AgentTool> byName = new LinkedHashMap<>();
-        for (AgentTool ref : agentRefs) {
+        Map<String, ToolBinding> byName = new LinkedHashMap<>();
+        for (ToolBinding ref : agentRefs) {
             byName.put(ref.name(), ref);
         }
         ToolBundles bundles = null;
@@ -111,7 +111,7 @@ public class StoredUserToolSource implements UserToolSource {
      * therefore left out, and the agent's entry stays as it was — the user can
      * still add that tool under a name of its own.
      */
-    private static AgentTool merge(AgentTool base, UserTool mine) {
+    private static ToolBinding merge(ToolBinding base, UserTool mine) {
         if (base != null && !AliasTool.registryName(base).equals(mine.toolName())) {
             return base;
         }
@@ -123,17 +123,16 @@ public class StoredUserToolSource implements UserToolSource {
         if (!mine.params().isEmpty()) {
             overrides.put(PinnedParamsTool.OVERRIDE_KEY, pinned(base, mine));
         }
-        return new AgentTool(
+        boolean deferred = base != null && base.deferred();
+        String description = mine.description() != null ? mine.description()
+                : base == null ? null : base.description().orElse(null);
+        return new ToolBinding(mine.effectiveName(), deferred, base == null ? Map.of() : base.metadata())
                 // Stable across calls, and unique: the user binding's own id.
-                AgentToolId.of(mine.id().value()),
-                mine.effectiveName(),
-                mine.description() != null ? mine.description() : base == null ? null : base.description(),
-                overrides,
-                true,
-                base != null && base.deferred(),
+                .withMetadata(AgentToolId.METADATA_KEY, mine.id().value())
+                .withOverrides(overrides)
+                .withDescription(description)
                 // Tightened by either side, relaxed by neither.
-                (base != null && base.needsApproval()) || mine.tightensApproval(),
-                base == null ? null : base.maxResultChars());
+                .withNeedsApproval((base != null && base.needsApproval()) || mine.tightensApproval());
     }
 
     /**
@@ -142,7 +141,7 @@ public class StoredUserToolSource implements UserToolSource {
      * account; a person using the agent fills in what it left open, and does
      * not undo what it fixed.
      */
-    private static Map<String, Object> pinned(AgentTool base, UserTool mine) {
+    private static Map<String, Object> pinned(ToolBinding base, UserTool mine) {
         Map<String, Object> merged = new LinkedHashMap<>(mine.params());
         if (base != null && base.overrides().get(PinnedParamsTool.OVERRIDE_KEY) instanceof Map<?, ?> existing) {
             existing.forEach((key, value) -> merged.put(String.valueOf(key), value));

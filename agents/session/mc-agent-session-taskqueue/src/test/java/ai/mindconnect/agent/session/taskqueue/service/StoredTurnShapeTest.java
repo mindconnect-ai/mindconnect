@@ -56,7 +56,7 @@ class StoredTurnShapeTest {
     @Test
     void a_finished_turn_is_stored_in_the_shape_it_always_had() throws Exception {
         Map<String, Object> written = TurnTaskMapper.finishedState(TurnStatus.INCOMPLETE,
-                TurnOutcome.incomplete(TurnOutcome.IncompleteReason.MAX_ROUNDS, new Usage(10, 2), 3));
+                TurnOutcome.incomplete(TurnOutcome.IncompleteReason.MAX_ROUNDS, Usage.of(10, 2), 3));
 
         assertThat(JSON.readTree(JSON.writeValueAsString(written))).isEqualTo(JSON.readTree(STORED_INCOMPLETE));
     }

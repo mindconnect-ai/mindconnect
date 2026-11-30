@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.virtualenv;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.CommandRunner;
@@ -85,7 +85,7 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
     }
 
     @Override
-    public WorkspaceFiles files(ToolCallScope scope, AgentTool tool, FileRoots localRoots) {
+    public WorkspaceFiles files(ToolCallScope scope, ToolBinding tool, FileRoots localRoots) {
         WorkspaceKey key = key(scope, tool);
         used(key);
         mirrorUploads(scope, key);
@@ -93,7 +93,7 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
     }
 
     @Override
-    public Optional<CommandRunner> commands(ToolCallScope scope, AgentTool tool) {
+    public Optional<CommandRunner> commands(ToolCallScope scope, ToolBinding tool) {
         WorkspaceKey key = key(scope, tool);
         used(key);
         mirrorUploads(scope, key);
@@ -107,7 +107,7 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
         return scope == null || !scope.hasWorkingDir() ? null : Path.of(scope.workingDir()).toAbsolutePath().normalize();
     }
 
-    WorkspaceKey key(ToolCallScope scope, AgentTool tool) {
+    WorkspaceKey key(ToolCallScope scope, ToolBinding tool) {
         Object override = tool == null ? null : tool.overrides().get(ENVIRONMENT_OVERRIDE);
         String template = override == null || String.valueOf(override).isBlank()
                 ? defaultTemplate : String.valueOf(override).strip();

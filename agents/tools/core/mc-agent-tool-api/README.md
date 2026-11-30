@@ -9,7 +9,7 @@ implements `ToolFactory` or `MultiToolProvider` depends on this module alone.
 Decision: [0004 core/adapter module pairs](../../../../doc/decisions/0004-core-adapter-module-pairs.md).
 
 ```
-domain    AgentTool · AgentToolId · ToolCallScope · ToolSettings · ToolVariable
+domain    AgentToolId · ToolCallScope · ToolSettings · ToolVariable
           ConnectionSpec · ConnectionParam · ConnectionTest · ToolConnection
           BoundConnections · Acquisition · FileRoots · WorkspaceEntry
 port.out  ToolFactory · MultiToolProvider · ConnectedTool · ToolRegistry
@@ -23,8 +23,10 @@ port.out  ToolFactory · MultiToolProvider · ConnectedTool · ToolRegistry
 `bash` runs; without a `WorkspaceProvider` in the `ToolEnvironment` the tools
 use this machine (`LocalWorkspaceFiles` in `mc-agent-tool`).
 
-A factory makes a tool for an `Optional<ToolCallScope>`: the caller it works
-for, empty where nobody calls in particular (a bare loop, a catalog).
+A factory makes a tool for an agent's `ToolBinding` (`mc-agent-loop-api`, the
+type `AgentDefinition.tools()` lists) and an `Optional<ToolCallScope>`: the
+caller it works for, empty where nobody calls in particular (a bare loop, a
+catalog).
 
 Dependencies: `mc-agent-loop-api` (JDK only), `mc-agent-domain`, `mc-common`, `mc-schema`.
 

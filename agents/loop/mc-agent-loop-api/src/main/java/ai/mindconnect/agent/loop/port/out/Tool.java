@@ -66,7 +66,24 @@ public interface Tool {
      * promises: {@code (String) arguments.get("zone")} for a required string.
      */
     static Tool of(String name, String description, Schema parameter, Function<Map<String, Object>, String> function) {
-        ToolDefinition definition = ToolDefinition.of(name, description, parameter);
+        return checked(ToolDefinition.of(name, description, parameter), parameter, function);
+    }
+
+    /**
+     * A tool that is a plain Java function, described by a {@link ToolDefinition}. Its arguments are
+     * checked against the definition's schema as with {@link #of(String, String, Schema, Function)},
+     * read as a {@link Schema} ({@link Schema#fromMap}): types, required fields, enums, array items and
+     * object fields. {@code Schema} does not know alternatives ({@code anyOf}) or a list of types, so a
+     * tool whose arguments are described that way, such as one that forwards them to another system,
+     * implements {@code Tool} itself.
+     * What the function returns is the result, what it throws a failed one.
+     */
+    static Tool of(ToolDefinition definition, Function<Map<String, Object>, String> function) {
+        return checked(definition, Schema.fromMap(definition.parametersSchema()), function);
+    }
+
+    private static Tool checked(ToolDefinition definition, Schema parameter,
+                                Function<Map<String, Object>, String> function) {
         return new Tool() {
             @Override
             public ToolDefinition definition() {
@@ -79,21 +96,6 @@ public interface Tool {
                 return wrong.isEmpty()
                         ? ToolOutput.ok(function.apply(call.arguments()))
                         : ToolOutput.failed("Error: the arguments do not fit the tool — " + String.join("; ", wrong));
-            }
-        };
-    }
-
-    /** A tool that is a plain Java function: what it returns is the result, what it throws a failed one. */
-    static Tool of(ToolDefinition definition, Function<Map<String, Object>, String> function) {
-        return new Tool() {
-            @Override
-            public ToolDefinition definition() {
-                return definition;
-            }
-
-            @Override
-            public ToolOutput execute(ToolCall call) {
-                return ToolOutput.ok(function.apply(call.arguments()));
             }
         };
     }

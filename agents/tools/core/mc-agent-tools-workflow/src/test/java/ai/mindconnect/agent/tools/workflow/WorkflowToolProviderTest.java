@@ -7,7 +7,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tools.workflow.step.ToolCallData;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvokers;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
@@ -88,7 +88,7 @@ class WorkflowToolProviderTest {
     private Tool tool(String name) {
         // Mirrors the tool catalog's probe: null userId and sessionId must be tolerated.
         Optional<Tool> tool = provider.create(name,
-                AgentTool.of(name), Optional.of(new ToolCallScope(null, null, null)));
+                ToolBinding.of(name), Optional.of(new ToolCallScope(null, null, null)));
         assertThat(tool).isPresent();
         return tool.get();
     }
@@ -125,7 +125,7 @@ class WorkflowToolProviderTest {
         });
         try {
             ToolCallScope alice = new ToolCallScope(UserId.of("alice"), SessionId.random(), null);
-            Tool tool = provider.create("workflow_probing", AgentTool.of("workflow_probing"), Optional.of(alice))
+            Tool tool = provider.create("workflow_probing", ToolBinding.of("workflow_probing"), Optional.of(alice))
                     .orElseThrow();
 
             assertThat(answer(tool, Map.of())).isEqualTo("probed");
@@ -240,10 +240,10 @@ class WorkflowToolProviderTest {
     @Test
     void unknownWorkflowYieldsNoTool() {
         assertThat(provider.create("workflow_nope",
-                AgentTool.of("workflow_nope"),
+                ToolBinding.of("workflow_nope"),
                 Optional.of(new ToolCallScope(null, null, null)))).isEmpty();
         assertThat(provider.create("not_a_workflow_tool",
-                AgentTool.of("not_a_workflow_tool"),
+                ToolBinding.of("not_a_workflow_tool"),
                 Optional.of(new ToolCallScope(null, null, null)))).isEmpty();
     }
 

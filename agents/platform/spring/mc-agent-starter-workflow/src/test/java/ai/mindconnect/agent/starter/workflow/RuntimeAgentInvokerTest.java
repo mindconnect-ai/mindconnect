@@ -50,7 +50,7 @@ class RuntimeAgentInvokerTest {
     private final ModelGateway model = new ModelGateway() {
         @Override
         public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
-            return LlmAnswer.of(List.of(script.pop()), new Usage(10, 1));
+            return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
         }
 
         @Override

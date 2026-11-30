@@ -2,7 +2,7 @@ package ai.mindconnect.agent.tool.port.out;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.util.List;
@@ -46,7 +46,7 @@ public interface UserToolSource {
      * @param agentRefs what the agent lists, already including what
      *                  {@code tool_search} activated
      */
-    List<AgentTool> apply(UserId userId, AgentId agentId, List<AgentTool> agentRefs);
+    List<ToolBinding> apply(UserId userId, AgentId agentId, List<ToolBinding> agentRefs);
 
     /** Nobody keeps tools of their own — the behaviour before this layer existed. */
     static UserToolSource none() {

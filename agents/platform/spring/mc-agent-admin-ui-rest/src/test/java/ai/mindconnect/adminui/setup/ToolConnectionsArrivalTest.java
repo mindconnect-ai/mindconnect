@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.setup;
 
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
@@ -82,7 +82,7 @@ class ToolConnectionsArrivalTest {
 
     private ToolConnections connections(ConnectionTester tester) {
         ToolRegistry registry = new ToolRegistry() {
-            @Override public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) { return Optional.empty(); }
+            @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) { return Optional.empty(); }
             @Override public List<ConnectionSpec> connectionSpecs() { return List.of(MICROSOFT); }
             @Override public Optional<ConnectionTester> connectionTesterOf(String provider) {
                 return "microsoft".equals(provider) ? Optional.ofNullable(tester) : Optional.empty();

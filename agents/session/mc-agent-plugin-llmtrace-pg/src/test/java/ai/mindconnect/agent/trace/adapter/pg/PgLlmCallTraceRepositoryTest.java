@@ -34,7 +34,7 @@ class PgLlmCallTraceRepositoryTest {
     private LlmCallTrace trace(String turn, String parentTurn, long atMillis) {
         return new LlmCallTrace(TraceId.random(),
                 new TraceContext(session, turn, parentTurn, parentTurn == null ? 0 : 1, "agent"),
-                Instant.ofEpochMilli(atMillis), 12L, "agent-default", "claude-sonnet-5", 100, 20, "stop",
+                Instant.ofEpochMilli(atMillis), 12L, "agent-default", "claude-sonnet-5", 100, 20, 0, 0, "stop",
                 "{\"messages\":[]}", List.of("text"), null, null, null);
     }
 
@@ -97,7 +97,7 @@ class PgLlmCallTraceRepositoryTest {
         SessionId otherSession = SessionId.random();
         LlmCallTrace theirs = new LlmCallTrace(TraceId.random(),
                 new TraceContext(otherSession, turn(), null, 0, "agent"),
-                Instant.ofEpochMilli(2_000), 1L, "c", "m", 1, 1, "stop", "{}", List.of(), null, null, null);
+                Instant.ofEpochMilli(2_000), 1L, "c", "m", 1, 1, 0, 0, "stop", "{}", List.of(), null, null, null);
         repo.save(theirs);
 
         repo.deleteBySession(session);

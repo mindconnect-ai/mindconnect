@@ -89,6 +89,33 @@ class RepositorySessionManagementTest {
     }
 
     @Test
+    void a_users_sessions_of_one_stored_agent_are_those_that_run_on_it() {
+        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
+                "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
+        ManagedAgent lark = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("lark",
+                "Larks.", "You know larks.", ModelSettings.NONE, List.of(), 5, Map.of())));
+        management.useAgent(open("old-owl", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id(), owl.id());
+        management.useAgent(open("lark", "ada", null, "2026-11-02T00:00:00Z", Map.of()).id(), lark.id());
+        open("own", "ada", null, "2026-11-03T00:00:00Z", Map.of());
+        management.useAgent(open("new-owl", "ada", null, "2026-11-04T00:00:00Z", Map.of()).id(), owl.id());
+        management.useAgent(open("eves-owl", "eve", null, "2026-11-05T00:00:00Z", Map.of()).id(), owl.id());
+
+        assertThat(management.list(ADA, owl.id())).extracting(session -> session.id().value())
+                .containsExactly("new-owl", "old-owl");
+    }
+
+    @Test
+    void an_approval_outweighs_a_question_and_nothing_open_waits_for_nobody() {
+        SessionId id = SessionId.of("s1");
+
+        assertThat(ManagedSession.Status.waitingFor(List.of())).isEmpty();
+        assertThat(ManagedSession.Status.waitingFor(List.of(asked(Interruption.USER_INPUT, id, "c1"))))
+                .contains(ManagedSession.Status.NEEDS_INPUT);
+        assertThat(ManagedSession.Status.waitingFor(List.of(asked(Interruption.USER_INPUT, id, "c1"),
+                asked(Interruption.TOOL_APPROVAL, id, "c2")))).contains(ManagedSession.Status.NEEDS_APPROVAL);
+    }
+
+    @Test
     void a_session_shows_what_its_metadata_holds_and_what_it_lacks_reads_as_a_plain_chat() {
         open("plain", "ada", null, "2026-11-01T00:00:00Z", Map.of());
         open("set-up", "ada", null, "2026-11-02T00:00:00Z", Map.of(

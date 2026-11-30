@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -112,14 +113,30 @@ public sealed interface TurnStreamEvent extends StreamEvent
         }
     }
 
-    /** What the turn has cost, as the providers reported it; told when the turn leaves for good. */
-    record TurnUsage(long inputTokens, long outputTokens) implements TurnStreamEvent {
+    /**
+     * What the turn has cost, as the providers reported it; told when the turn leaves for good.
+     * The cached and the reasoning share lie inside the totals, as in {@link Usage}, and are in
+     * the details only where not zero.
+     */
+    record TurnUsage(long inputTokens, long outputTokens, long cachedInputTokens, long reasoningTokens)
+            implements TurnStreamEvent {
+
+        public static TurnUsage of(Usage usage) {
+            return new TurnUsage(usage.inputTokens(), usage.outputTokens(), usage.cachedInputTokens(),
+                    usage.reasoningTokens());
+        }
+
         @Override public String kind() {
             return "turn_usage";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return Map.of("inputTokens", inputTokens, "outputTokens", outputTokens);
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("inputTokens", inputTokens);
+            details.put("outputTokens", outputTokens);
+            if (cachedInputTokens != 0) details.put("cachedInputTokens", cachedInputTokens);
+            if (reasoningTokens != 0) details.put("reasoningTokens", reasoningTokens);
+            return details;
         }
     }
 }

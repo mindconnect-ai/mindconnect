@@ -36,6 +36,11 @@ public interface SessionManagement {
     /** A user's sessions that stand under no other, newest first. */
     List<ManagedSession> list(UserId user);
 
+    /** Of {@link #list(UserId)}, the sessions that run on the stored agent {@code agent}, newest first. */
+    default List<ManagedSession> list(UserId user, AgentId agent) {
+        return list(user).stream().filter(session -> session.agentId().filter(agent::equals).isPresent()).toList();
+    }
+
     /**
      * Opens a session that runs on a definition of its own: the spec's agent.
      * What the spec says beside — its user, the session it is opened under,

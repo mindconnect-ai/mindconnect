@@ -63,14 +63,14 @@ class SessionStatusTest {
         public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request,
                                           TurnEventListener events) {
             if (requestId.startsWith("session-title")) {
-                return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+                return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }
             prompts.add(request);
             Deque<TurnMessage> script = scripts.entrySet().stream()
                     .filter(entry -> request.instructions().startsWith(entry.getKey()))
                     .map(Map.Entry::getValue).findFirst().orElse(new ArrayDeque<>());
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()),
-                    new Usage(10, 1));
+                    Usage.of(10, 1));
         }
 
         @Override

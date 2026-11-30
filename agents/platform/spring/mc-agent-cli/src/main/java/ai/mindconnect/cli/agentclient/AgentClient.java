@@ -2,33 +2,39 @@ package ai.mindconnect.cli.agentclient;
 
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.session.api.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.agent.session.view.TurnEventViewMapper;
 
-import java.util.ArrayList;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 
@@ -53,6 +59,10 @@ public class AgentClient {
         return registry.get(SessionManagement.class);
     }
 
+    private TurnService turns() {
+        return registry.get(TurnService.class);
+    }
+
     // ── Agents ──────────────────────────────────────────────────────────────
 
     public Optional<ManagedAgent> findAgent(AgentId agentId) {
@@ -72,7 +82,7 @@ public class AgentClient {
     /** @param workingDir the directory the session's tools work in; {@code null} for the runtime's default */
     public ManagedSession startSession(AgentId agentId, UserId userId, String workingDir) {
         SessionSpec spec = SessionSpec.of(userId);
-        return sessions().open(workingDir == null ? spec : spec.inDirectory(java.nio.file.Path.of(workingDir)), agentId);
+        return sessions().open(workingDir == null ? spec : spec.inDirectory(Path.of(workingDir)), agentId);
     }
 
     public ManagedSession changeWorkingDir(SessionId sessionId, String workingDir) {
@@ -88,10 +98,20 @@ public class AgentClient {
                 additionalDirs == null ? current.directories().additional() : additionalDirs));
     }
 
+    /**
+     * A directory as typed after {@code /cd} or {@code /add-dir}, as an existing absolute path: a
+     * relative one is meant from where the session works, not from where the CLI was started. Whether
+     * the session may use it is decided when it is given to the session.
+     *
+     * @throws IllegalArgumentException if there is no such directory
+     */
+    public String directory(ManagedSession session, String input) {
+        String working = session.directories().working();
+        return WorkingDirPolicy.unrestricted().validateRelativeTo(input, working == null ? null : Path.of(working));
+    }
+
     public List<ManagedSession> listSessions(AgentId agentId, UserId userId) {
-        return sessions().list(userId).stream()
-                .filter(session -> session.agentId().map(agentId::equals).orElse(false))
-                .toList();
+        return sessions().list(userId, agentId);
     }
 
     public List<ManagedMessage> loadHistory(SessionId sessionId) {
@@ -112,36 +132,61 @@ public class AgentClient {
 
     // ── Chat ────────────────────────────────────────────────────────────────
 
-    /** Sends the message and blocks until the turn is over; what happens meanwhile goes to the handler. */
-    public String chat(SessionId sessionId, String userMessage, Consumer<TurnEventView> eventHandler) {
-        TurnId turnId = sessions().submitOnCurrentAgent(TurnRequest.text(sessionId, userMessage));
-        CompletableFuture<String> answer = new CompletableFuture<>();
-        TurnEventViewMapper mapper = new TurnEventViewMapper(turnId);
-        // The turn's own stream tells all of it: what it and its sub-agents do, that it asks, how it ends.
-        // A turn that asks waits: whoever draws the question answers it through answerApproval.
-        var following = registry.get(TurnService.class).subscribe(turnId, event -> {
-            if (answer.isDone()) {
+    /** Starts a turn with the message, as the agent the session has now; {@link #follow} shows it. */
+    public TurnId submit(SessionId sessionId, String userMessage) {
+        return sessions().submitOnCurrentAgent(TurnRequest.text(sessionId, userMessage));
+    }
+
+    /**
+     * Sets a turn going and blocks until it stands still: it has ended, or it waits for an answer to
+     * something it or a session beneath it asks ({@link #openInterruptions}). What happens meanwhile
+     * goes to the handler, its sub-agents' work wrapped as theirs. The session is heard from before
+     * the turn is set going, so nothing it says is missed and nothing it said before is told again.
+     * A sub-agent in the background that asks while the turn runs on does not stop it.
+     *
+     * @param starting submits or answers, and returns the turn to follow; empty when nothing was set going
+     * @throws CancellationException if the turn was cancelled
+     * @throws RuntimeException      with the turn's error if it broke off
+     */
+    public void follow(SessionId sessionId, Supplier<Optional<TurnId>> starting, Consumer<TurnEventView> eventHandler) {
+        CompletableFuture<TurnId> started = new CompletableFuture<>();
+        CompletableFuture<Void> stopped = new CompletableFuture<>();
+        Subscription following = registry.get(SessionService.class).subscribeIncludingChildSessions(sessionId, event -> {
+            TurnId turnId = started.join();
+            if (turnId == null || stopped.isDone()) {
                 return;
             }
-            mapper.view(event).ifPresent(eventHandler);
-            if (!turnId.equals(event.turnId())) {
-                return;
+            new TurnEventViewMapper(turnId).view(event).ifPresent(eventHandler);
+            if (event.is(EventType.WAITING)) {
+                // Something asks: a stop of this turn only where it waits for the answer too.
+                turns().find(turnId).filter(Turn::waitsForAnswer).ifPresent(turn -> stopped.complete(null));
+            } else if (turnId.equals(event.turnId())) {
+                event.as(EventType.DONE).ifPresent(done -> {
+                    if (done.status() == TurnStatus.CANCELLED) {
+                        stopped.completeExceptionally(new CancellationException("The turn was cancelled"));
+                    } else {
+                        stopped.complete(null);
+                    }
+                });
+                event.as(EventType.ERROR).ifPresent(error ->
+                        stopped.completeExceptionally(error.status() == TurnStatus.CANCELLED
+                                ? new CancellationException("The turn was cancelled")
+                                : new RuntimeException(error.message())));
             }
-            event.as(EventType.DONE).ifPresent(done -> {
-                if (done.status() == TurnStatus.CANCELLED) {
-                    answer.completeExceptionally(new CancellationException("The turn was cancelled"));
-                } else {
-                    answer.complete(done.text() == null ? "" : done.text());
-                }
-            });
-            event.as(EventType.ERROR).ifPresent(error ->
-                    answer.completeExceptionally(error.status() == TurnStatus.CANCELLED
-                            ? new CancellationException("The turn was cancelled")
-                            : new RuntimeException(error.message())));
         });
         try {
-            return answer.join();
-        } catch (java.util.concurrent.CompletionException e) {
+            Optional<TurnId> turnId;
+            try {
+                turnId = starting.get();
+            } catch (RuntimeException e) {
+                started.complete(null);
+                throw e;
+            }
+            started.complete(turnId.orElse(null));
+            if (turnId.isPresent()) {
+                stopped.join();
+            }
+        } catch (CompletionException e) {
             throw e.getCause() instanceof RuntimeException failure ? failure : e;
         } finally {
             following.close();
@@ -149,42 +194,31 @@ public class AgentClient {
     }
 
     /**
-     * Answers the approval a tool call of the session's turn waits for; the
-     * turn goes on within the {@link #chat} call that reported the question.
-     *
-     * @param forSession with {@code approved}: the tool may run for the rest of the session
-     * @return whether the question was still open
+     * What waits for an answer in the session and every session beneath it — a sub-agent's too, also
+     * one in the background after the turn that started it has ended — oldest first.
      */
-    public boolean answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        return registry.get(TurnService.class).answer(sessionId, !approved ? InterruptionAnswer.reject(callId, "")
-                : forSession ? InterruptionAnswer.approveAlways(callId) : InterruptionAnswer.approve(callId))
-                .isPresent();
+    public List<Interruption> openInterruptions(SessionId sessionId) {
+        return turns().openInterruptions(sessionId);
     }
 
-    /** @return whether there was a turn to cancel */
-    public boolean cancelChat(SessionId sessionId) {
-        Optional<Turn> running = registry.get(TurnService.class).runningTurn(sessionId);
-        running.ifPresent(turn -> registry.get(TurnService.class).cancel(turn.id()));
-        return running.isPresent();
+    /**
+     * Answers what waits in the session tree; each turn that waited goes on with its answers.
+     *
+     * @return the turns to follow and the answers nothing waited for any more
+     */
+    public AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers) {
+        return turns().answer(sessionId, answers);
+    }
+
+    /** Tells the turn to stop; it ends cancelled at the next point it can. */
+    public void cancel(TurnId turnId) {
+        turns().cancel(turnId);
     }
 
     // ── Memory ──────────────────────────────────────────────────────────────
 
-    public MemoryView getWorkingMemory(SessionId sessionId) {
-        WorkingMemory memory = registry.get(MemoryInspection.class).inspect(sessionId);
-        List<MemoryView.Entry> sent = new ArrayList<>();
-        for (int i = 0; i < memory.messages().size(); i++) {
-            WorkingMemory.Entry entry = memory.messages().get(i);
-            if (!entry.sent()) {
-                continue;
-            }
-            TurnMessage.Type type = entry.message().type();
-            boolean said = type == TurnMessage.Type.USER || type == TurnMessage.Type.ASSISTANT;
-            sent.add(new MemoryView.Entry(said ? "CHAT" : type.name(), type == TurnMessage.Type.USER ? "USER" : "AGENT",
-                    i + 1, entry.tokens(), entry.message().text(), entry.sentAs() != null, entry.sentAs()));
-        }
-        return new MemoryView(memory.instructions(), memory.instructionTokens(), sent, memory.totalTokens(),
-                memory.contextWindowTokens().isPresent() ? memory.contextWindowTokens().getAsInt() : null);
+    public WorkingMemory workingMemory(SessionId sessionId) {
+        return registry.get(MemoryInspection.class).inspect(sessionId);
     }
 
     /** @return how many messages went into the summary */

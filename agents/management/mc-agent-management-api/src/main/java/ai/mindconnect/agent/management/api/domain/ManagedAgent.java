@@ -36,6 +36,12 @@ public record ManagedAgent(
         long version
 ) {
 
+    /**
+     * The name of the seeded agent a chat runs on when nothing names another — a chat opened from no
+     * agent page, a Responses API call whose {@code model} names no agent.
+     */
+    public static final String DEFAULT_CHAT_AGENT = "default-chat";
+
     /** Whether an agent is in use. Only an {@link #ACTIVE} one is found by name when another agent calls it. */
     public enum Status {
         DRAFT,

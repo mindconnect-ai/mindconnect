@@ -35,7 +35,7 @@ class LlmGatewayBuilderTest {
     private final LlmChatModel echo = (endpoint, request, handler, cancellation, listener) -> {
         seen.set(endpoint);
         handler.accept(new LlmChatStreamChunk.TextDelta(request.model()));
-        handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+        handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
     };
 
     private static LlmChatGatewayRequest ask(String configName) {
@@ -245,7 +245,7 @@ class LlmGatewayBuilderTest {
         LlmChatModel anthropic = (endpoint, request, handler, cancellation, listener) -> {
             seen.set(endpoint);
             asked.set(request);
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
         };
 
         try (LlmGatewayBundle llm = new LlmGatewayBuilder().chatModel(StandardLlmModelProvider.ANTHROPIC, anthropic)

@@ -83,17 +83,11 @@ public final class SessionLifecycle implements SessionEventListener {
      * comes first, then any other question, then whether its turn runs.
      */
     ManagedSession.Status statusOf(SessionId sessionId) {
-        List<Interruption> open = openInterruptions.apply(sessionId);
-        if (open.stream().anyMatch(asked -> Interruption.TOOL_APPROVAL.equals(asked.kind()))) {
-            return ManagedSession.Status.NEEDS_APPROVAL;
-        }
-        if (!open.isEmpty()) {
-            return ManagedSession.Status.NEEDS_INPUT;
-        }
-        return runningTurn.apply(sessionId).map(turn -> switch (turn.status()) {
-            case QUEUED, RUNNING, WAITING, INTERRUPTED -> ManagedSession.Status.BUSY;
-            case COMPLETED, INCOMPLETE, CANCELLED, FAILED -> ManagedSession.Status.IDLE;
-        }).orElse(ManagedSession.Status.IDLE);
+        return ManagedSession.Status.waitingFor(openInterruptions.apply(sessionId))
+                .orElseGet(() -> runningTurn.apply(sessionId).map(turn -> switch (turn.status()) {
+                    case QUEUED, RUNNING, WAITING, INTERRUPTED -> ManagedSession.Status.BUSY;
+                    case COMPLETED, INCOMPLETE, CANCELLED, FAILED -> ManagedSession.Status.IDLE;
+                }).orElse(ManagedSession.Status.IDLE));
     }
 
     /** The status the session's metadata keeps: {@link ManagedSession.Status#IDLE} where none is kept. */

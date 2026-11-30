@@ -9,7 +9,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolVariable;
@@ -65,13 +65,13 @@ public final class ConfiguredToolRegistry implements ToolRegistry {
     }
 
     @Override
-    public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> caller) {
+    public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
         // By the name the registry knows, so an agent's alias for a switched
         // off tool does not bring it back under another name.
-        if (disabled.contains(AliasTool.registryName(agentTool))) {
+        if (disabled.contains(AliasTool.registryName(binding))) {
             return Optional.empty();
         }
-        return delegate.resolve(agentTool, caller);
+        return delegate.resolve(binding, caller);
     }
 
     @Override

@@ -131,8 +131,7 @@ public final class DefaultAgentLoop implements AgentLoop {
             cancelled.remove(requestId);
         }
         if (!outcome.waits()) {
-            turn.events().onEvent(new TurnStreamEvent.TurnUsage(
-                    outcome.usage().inputTokens(), outcome.usage().outputTokens()));
+            turn.events().onEvent(TurnStreamEvent.TurnUsage.of(outcome.usage()));
         }
         return outcome;
     }

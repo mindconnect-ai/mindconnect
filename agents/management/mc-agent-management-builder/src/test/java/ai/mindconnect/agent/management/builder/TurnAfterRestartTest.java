@@ -67,7 +67,7 @@ class TurnAfterRestartTest {
         @Override
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
             if (requestId.startsWith("session-title")) {
-                return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+                return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }
             prompts.add(request);
             try {
@@ -75,7 +75,7 @@ class TurnAfterRestartTest {
                 if (answer == null) {
                     throw new IllegalStateException("The test gave no answer");
                 }
-                return LlmAnswer.of(List.of(answer), new Usage(10, 1));
+                return LlmAnswer.of(List.of(answer), Usage.of(10, 1));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("Interrupted while waiting for the test's answer", e);

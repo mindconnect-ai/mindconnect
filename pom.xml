@@ -165,6 +165,7 @@
         <module>agents/session/mc-agent-session-view</module>
         <module>agents/loop/mc-agent-loop-pebble</module>
         <module>agents/loop/mc-agent-loop-tool-annotation</module>
+        <module>agents/loop/mc-agent-loop-scripted-model</module>
         <module>agents/loop/mc-agent-loop-builder</module>
         <module>agents/management/mc-agent-migration</module>
         <module>agents/session/mc-agent-session-taskqueue</module>
@@ -189,6 +190,7 @@
         <module>agents/demo/mc-agent-mcp-demo</module>
         <module>agents/demo/mc-agent-session-demo</module>
         <module>agents/demo/mc-agent-local-demo</module>
+        <module>agents/demo/mc-agent-spring-demo</module>
         <module>agents/session/mc-agent-plugin-llm</module>
         <module>agents/session/mc-agent-plugin-jtokkit</module>
         <module>agents/session/mc-agent-session-pg</module>

@@ -19,8 +19,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.agent.tools.workflow.step.AgentInvoker;
@@ -112,8 +110,9 @@ final class RuntimeAgentInvoker implements AgentInvoker {
                 if (tool.get("tool") instanceof String alias && !alias.isBlank()) {
                     overrides.putIfAbsent("tool", alias);
                 }
-                tools.add(AgentToolBinding.of(new AgentTool(AgentToolId.random(), text(tool.get("name")),
-                        text(tool.get("description")), overrides)));
+                tools.add(AgentToolBinding.of(text(tool.get("name")))
+                        .withOverrides(overrides)
+                        .withDescription(text(tool.get("description"))));
             }
         }
         return tools;

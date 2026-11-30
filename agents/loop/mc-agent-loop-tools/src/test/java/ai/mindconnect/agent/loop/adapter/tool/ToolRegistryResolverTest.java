@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -28,9 +28,9 @@ class ToolRegistryResolverTest {
     /** Knows "echo" and "shout", and remembers the caller it resolved for. */
     private final ToolRegistry plugins = new ToolRegistry() {
         @Override
-        public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
+        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
             resolvedFor.set(scope);
-            return knownToolNames().contains(agentTool.name()) ? Optional.of(tool(agentTool.name())) : Optional.empty();
+            return knownToolNames().contains(binding.name()) ? Optional.of(tool(binding.name())) : Optional.empty();
         }
 
         @Override
@@ -101,7 +101,7 @@ class ToolRegistryResolverTest {
     /** A registry that knows no tool and says when it is closed. */
     private record ClosableRegistry(Runnable onClose) implements ToolRegistry, AutoCloseable {
         @Override
-        public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> scope) {
+        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
 

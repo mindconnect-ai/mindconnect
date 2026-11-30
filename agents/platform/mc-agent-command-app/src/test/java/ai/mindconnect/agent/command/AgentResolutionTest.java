@@ -85,7 +85,8 @@ class AgentResolutionTest {
         Outcome opened = mc().run("--json", "session", "open", "--agent", "local", "--dir", "other");
 
         assertThat(opened.exitCode()).isZero();
-        assertThat(opened.json().get("workingDirectory").asText()).isEqualTo(other.toString());
+        assertThat(opened.json().get("workingDirectory").asText()).as("as the tools see it, symlinks resolved")
+                .isEqualTo(other.toRealPath().toString());
         assertThat(mc().run("session", "open", "--dir", "missing").exitCode()).isEqualTo(2);
     }
 

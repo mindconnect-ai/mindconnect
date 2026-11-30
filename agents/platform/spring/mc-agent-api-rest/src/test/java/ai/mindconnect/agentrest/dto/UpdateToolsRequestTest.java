@@ -1,6 +1,6 @@
 package ai.mindconnect.agentrest.dto;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -20,10 +20,10 @@ class UpdateToolsRequestTest {
                 """;
 
         UpdateToolsRequest request = new ObjectMapper().readValue(body, UpdateToolsRequest.class);
-        AgentTool search = request.tools().get(0).toTool();
-        AgentTool added = request.tools().get(1).toTool();
+        ToolBinding search = request.tools().get(0).toBinding();
+        ToolBinding added = request.tools().get(1).toBinding();
 
-        assertThat(search.id()).isEqualTo(AgentToolId.of("00000003-0000-0000-0000-000000000020"));
+        assertThat(AgentToolId.of(search)).isEqualTo(AgentToolId.of("00000003-0000-0000-0000-000000000020"));
         assertThat(search.needsApproval()).isTrue();
         assertThat(added.name()).isEqualTo("fetch_tool_result");
     }

@@ -6,7 +6,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
@@ -69,21 +69,21 @@ public final class VectorTools {
 
     public static final class UpsertFactory extends BaseFactory {
         @Override public String name() { return "vector_upsert"; }
-        @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             return new UpsertTool(stores, caller.orElse(null));
         }
     }
 
     public static final class SearchFactory extends BaseFactory {
         @Override public String name() { return "vector_search"; }
-        @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             return new SearchTool(stores, caller.orElse(null));
         }
     }
 
     public static final class DeleteFileFactory extends BaseFactory {
         @Override public String name() { return "vector_delete_file"; }
-        @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             return new DeleteFileTool(stores, caller.orElse(null));
         }
     }

@@ -11,10 +11,10 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 /**
- * Makes optional tool parameters mandatory for one agent. An {@link AgentTool}
+ * Makes optional tool parameters mandatory for one agent. An {@link ToolBinding}
  * override under the {@code requiredParams} key lists parameter names that this
  * agent must supply: they are added to the schema's {@code required} array, and
  * a call that omits one is refused before the tool runs.
@@ -41,7 +41,7 @@ import ai.mindconnect.agent.tool.domain.AgentTool;
  */
 public final class RequiredParamsTool implements Tool {
 
-    /** Key inside {@link AgentTool#overrides()} holding the list of names. */
+    /** Key inside {@link ToolBinding#overrides()} holding the list of names. */
     public static final String OVERRIDE_KEY = "requiredParams";
 
     private final Tool delegate;
@@ -53,11 +53,11 @@ public final class RequiredParamsTool implements Tool {
     }
 
     /** Wraps {@code delegate} when the agent tool requires parameters; identity otherwise. */
-    public static Tool wrap(AgentTool agentTool, Tool delegate) {
-        if (agentTool == null || delegate == null) {
+    public static Tool wrap(ToolBinding binding, Tool delegate) {
+        if (binding == null || delegate == null) {
             return delegate;
         }
-        if (!(agentTool.overrides().get(OVERRIDE_KEY) instanceof Iterable<?> raw)) {
+        if (!(binding.overrides().get(OVERRIDE_KEY) instanceof Iterable<?> raw)) {
             return delegate;
         }
         Set<String> names = new LinkedHashSet<>();

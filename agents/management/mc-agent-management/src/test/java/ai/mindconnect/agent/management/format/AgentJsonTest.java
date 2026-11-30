@@ -16,7 +16,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
+import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -87,10 +87,10 @@ class AgentJsonTest {
                 .containsExactly("bash");
         ToolBinding bash = definition.tools().get(0);
         assertThat(bash.deferred()).isTrue();
-        assertThat(bash.metadata()).containsEntry(AgentToolBinding.TOOL_ID, "t1")
-                .containsEntry(AgentToolBinding.DESCRIPTION, "Runs.")
-                .containsEntry(AgentToolBinding.MAX_RESULT_CHARS, 100)
-                .containsEntry(AgentToolBinding.OVERRIDES, Map.of("timeout", 5))
+        assertThat(bash.metadata()).containsEntry(AgentToolId.METADATA_KEY, "t1")
+                .containsEntry(ToolBinding.DESCRIPTION, "Runs.")
+                .containsEntry(ToolBinding.MAX_RESULT_CHARS, 100)
+                .containsEntry(ToolBinding.OVERRIDES, Map.of("timeout", 5))
                 .containsEntry("needsApproval", true);
         assertThat(definition.metadata()).containsEntry(AgentDefinition.AGENT_ID, "a1")
                 .containsEntry("subAgents", List.of("mouse"))

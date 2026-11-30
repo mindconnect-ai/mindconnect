@@ -9,7 +9,7 @@ import ai.mindconnect.agent.tools.usermemory.MemoryReach;
 import ai.mindconnect.agent.tools.usermemory.MemoryReadTool;
 import ai.mindconnect.agent.tools.usermemory.MemoryWriteTool;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiNode;
@@ -125,7 +125,7 @@ public class MemoryAdminUiController {
      * of it are left from a time they did, so they can still be seen and
      * deleted. The shared memory is not here: it belongs to no agent.
      */
-    public Optional<UiNode> agentTab(AgentId agentId, List<AgentTool> tools) {
+    public Optional<UiNode> agentTab(AgentId agentId, List<ToolBinding> tools) {
         if (memory == null) return Optional.empty();
         List<MemoryEntry> entries = ownEntries(agentId);
         boolean keepsOwn = reach(tools).map(MemoryReach::includesAgent).orElse(false);
@@ -186,13 +186,13 @@ public class MemoryAdminUiController {
     }
 
     /** The reach of the agent's memory tools — the write tool's binding decides, as in the prompt. */
-    private static Optional<MemoryReach> reach(List<AgentTool> tools) {
-        Optional<AgentTool> write = binding(tools, MemoryWriteTool.NAME);
+    private static Optional<MemoryReach> reach(List<ToolBinding> tools) {
+        Optional<ToolBinding> write = binding(tools, MemoryWriteTool.NAME);
         return write.or(() -> binding(tools, MemoryReadTool.NAME)).map(MemoryReach::of);
     }
 
-    private static Optional<AgentTool> binding(List<AgentTool> tools, String name) {
-        return tools.stream().filter(t -> t.enabled() && name.equals(t.name())).findFirst();
+    private static Optional<ToolBinding> binding(List<ToolBinding> tools, String name) {
+        return tools.stream().filter(t -> name.equals(t.name())).findFirst();
     }
 
     /** The memory filter: all, the shared memory, or one agent's — every agent that keeps entries. */

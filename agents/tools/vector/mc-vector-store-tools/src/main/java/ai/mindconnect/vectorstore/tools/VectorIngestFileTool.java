@@ -5,7 +5,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
@@ -135,7 +135,7 @@ public final class VectorIngestFileTool implements Tool {
             this.reader = FileTextReader.chained(env.get(DocumentTextReader.class));
         }
 
-        @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             // The session's directories are where the files are; without a session, the configured default.
             String fallback = baseDir == null || baseDir.isBlank() ? System.getProperty("user.home") : baseDir;
             FileRoots roots = caller.map(scope -> scope.fileRoots(fallback)).orElse(FileRoots.of(Path.of(fallback)));

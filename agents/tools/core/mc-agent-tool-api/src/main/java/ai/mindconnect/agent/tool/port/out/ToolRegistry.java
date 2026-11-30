@@ -2,7 +2,7 @@ package ai.mindconnect.agent.tool.port.out;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolVariable;
@@ -20,11 +20,10 @@ import java.util.Set;
  */
 public interface ToolRegistry {
 
-    Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> caller);
+    Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller);
 
-    default List<Tool> resolveAll(List<AgentTool> agentTools, Optional<ToolCallScope> caller) {
-        return agentTools.stream()
-                .filter(AgentTool::enabled)
+    default List<Tool> resolveAll(List<ToolBinding> bindings, Optional<ToolCallScope> caller) {
+        return bindings.stream()
                 .map(t -> resolve(t, caller))
                 .filter(Optional::isPresent)
                 .map(Optional::get)

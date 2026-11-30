@@ -54,7 +54,7 @@ final class BackendFixture implements AutoCloseable {
                     @Override
                     public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                         synchronized (script) {
-                            return LlmAnswer.of(List.of(script.pop()), new Usage(10, 1));
+                            return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
                         }
                     }
 

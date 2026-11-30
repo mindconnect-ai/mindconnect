@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.command;
 
-import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -32,19 +31,13 @@ final class ScriptedModel implements ModelGateway {
     }
 
     /**
-     * An answer given only once {@code release} completes, or {@code delay} has passed after the call
-     * came in. A call cut off while it waits — its process ends — leaves the answer for the next one.
-     *
-     * @param release {@code null} to wait for {@code delay} instead
+     * An answer given only once {@code release} completes. A call cut off while it waits — its process
+     * ends — leaves the answer for the next one.
      */
-    record Held(CompletableFuture<Void> release, Duration delay, Object answer) {
+    record Held(CompletableFuture<Void> release, Object answer) {
 
         static Held until(CompletableFuture<Void> release, Object answer) {
-            return new Held(release, null, answer);
-        }
-
-        static Held after(Duration delay, Object answer) {
-            return new Held(null, delay, answer);
+            return new Held(release, answer);
         }
     }
 
@@ -67,9 +60,9 @@ final class ScriptedModel implements ModelGateway {
             for (String word : streamed.text().split("(?<= )")) {
                 events.onEvent(new TurnStreamEvent.TextDelta(word));
             }
-            return LlmAnswer.of(List.of(TurnMessage.assistant(streamed.text())), new Usage(10, 2));
+            return LlmAnswer.of(List.of(TurnMessage.assistant(streamed.text())), Usage.of(10, 2));
         }
-        return LlmAnswer.of(List.of((TurnMessage) next), new Usage(10, 1));
+        return LlmAnswer.of(List.of((TurnMessage) next), Usage.of(10, 1));
     }
 
     @Override
@@ -101,11 +94,7 @@ final class ScriptedModel implements ModelGateway {
 
     private Object waitFor(String instructions, Held held) {
         try {
-            if (held.release() == null) {
-                Thread.sleep(held.delay());
-            } else {
-                held.release().get();
-            }
+            held.release().get();
             return held.answer();
         } catch (InterruptedException e) {
             synchronized (this) {

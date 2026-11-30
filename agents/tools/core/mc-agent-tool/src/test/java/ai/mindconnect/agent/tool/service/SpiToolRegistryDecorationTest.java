@@ -11,7 +11,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 
 /**
@@ -26,8 +26,7 @@ class SpiToolRegistryDecorationTest {
         // The point of this test: it did not, before. AliasTool carried the
         // description, and AliasTool only wraps aliased tools — so the field
         // looked effective on every other agent tool and did nothing.
-        AgentTool bound = AgentTool.of("gmail_read_email",
-                "Reads a mail by messageId — use the id from a prior search.");
+        ToolBinding bound = ToolBinding.of("gmail_read_email").withDescription("Reads a mail by messageId — use the id from a prior search.");
 
         Tool tool = SpiToolRegistry.decorate(bound, delegate("gmail_read_email"));
 
@@ -38,14 +37,14 @@ class SpiToolRegistryDecorationTest {
 
     @Test
     void without_a_description_the_sources_own_text_stands() {
-        Tool tool = SpiToolRegistry.decorate(AgentTool.of("glob"), delegate("glob"));
+        Tool tool = SpiToolRegistry.decorate(ToolBinding.of("glob"), delegate("glob"));
 
         assertThat(tool.definition().description()).isEqualTo("description of glob");
     }
 
     @Test
     void a_blank_description_is_not_an_override() {
-        AgentTool bound = AgentTool.of("glob", "   ");
+        ToolBinding bound = ToolBinding.of("glob").withDescription("   ");
 
         assertThat(SpiToolRegistry.decorate(bound, delegate("glob")).definition().description())
                 .isEqualTo("description of glob");
@@ -53,8 +52,7 @@ class SpiToolRegistryDecorationTest {
 
     @Test
     void an_aliased_tool_gets_the_agents_name_and_the_agents_description() {
-        AgentTool aliased = AgentTool.of("search_project_docs", "Searches the handbook.",
-                Map.of(AliasTool.OVERRIDE_KEY, "vector_search"));
+        ToolBinding aliased = ToolBinding.of("search_project_docs").withOverrides(Map.of(AliasTool.OVERRIDE_KEY, "vector_search")).withDescription("Searches the handbook.");
 
         Tool tool = SpiToolRegistry.decorate(aliased, delegate("vector_search"));
 
@@ -64,8 +62,7 @@ class SpiToolRegistryDecorationTest {
 
     @Test
     void an_aliased_tool_without_a_description_keeps_the_targets() {
-        AgentTool aliased = AgentTool.of("search_project_docs", null,
-                Map.of(AliasTool.OVERRIDE_KEY, "vector_search"));
+        ToolBinding aliased = ToolBinding.of("search_project_docs").withOverrides(Map.of(AliasTool.OVERRIDE_KEY, "vector_search"));
 
         Tool tool = SpiToolRegistry.decorate(aliased, delegate("vector_search"));
 
@@ -75,7 +72,7 @@ class SpiToolRegistryDecorationTest {
 
     @Test
     void execution_passes_through_every_layer_untouched() {
-        AgentTool bound = AgentTool.of("glob", "new words");
+        ToolBinding bound = ToolBinding.of("glob").withDescription("new words");
 
         assertThat(answer(SpiToolRegistry.decorate(bound, delegate("glob")), Map.of("path", ".")))
                 .isEqualTo("ran glob");
@@ -85,8 +82,7 @@ class SpiToolRegistryDecorationTest {
     void a_pinned_parameter_still_leaves_the_schema() {
         // Pinning sits outermost and must keep working with a description
         // wrapper underneath it.
-        AgentTool pinned = AgentTool.of("glob", "with a pin",
-                Map.of(PinnedParamsTool.OVERRIDE_KEY, Map.of("path", "/projects")));
+        ToolBinding pinned = ToolBinding.of("glob").withOverrides(Map.of(PinnedParamsTool.OVERRIDE_KEY, Map.of("path", "/projects"))).withDescription("with a pin");
 
         Tool tool = SpiToolRegistry.decorate(pinned, delegate("glob"));
 

@@ -189,6 +189,91 @@ same copy and add what management keeps about a session: the title marked as a
 fork, no status taken over from the source, a summary only where the fork has
 the messages it sums up, and the user told that a session was opened.
 
+### What a session used, and what it cost
+
+Every message a model call produced carries that call's usage, and the model
+that answered: the config the call was routed by and the model the provider was
+asked for (`TurnMessage.usage()`, `llmConfigName()`, `modelName()`). A session's
+usage is counted from them:
+
+```java
+SessionUsage own = runtime.usage(session);                        // the model calls of its own turns
+SessionUsage all = runtime.usageIncludingChildSessions(session);  // and those of its sub-agents' sessions
+own.total();      // Usage(inputTokens, outputTokens, cachedInputTokens, reasoningTokens)
+own.byModel();    // per config, model and UTC day
+```
+
+The input and output totals are what the provider bills as input and output:
+Anthropic's cache reads and cache writes count as input, Gemini's thinking counts
+as output. Inside the totals two shares are kept where the provider reports
+them, and are zero otherwise: `cachedInputTokens`, the input read from the
+provider's prompt cache (OpenAI's `cached_tokens`, Anthropic's
+`cache_read_input_tokens`, Gemini's `cachedContentTokenCount`), and
+`reasoningTokens`, the output the model spent thinking (OpenAI's
+`reasoning_tokens`, Gemini's `thoughtsTokenCount`; Anthropic counts thinking in
+its output without a share of its own). A message stored before the shares were
+kept reads them as zero.
+
+`usage` counts each round of each turn of the session. A sub-agent runs in a
+session of its own, so its calls are in `usageIncludingChildSessions`; the
+history a fork started with is its source's and is not counted again; what the
+runtime asks on its own, such as a session's title, writes no message and is not
+counted. A message stored before messages named their model counts with the
+model unknown.
+
+The money is not the session's business: prices live with the LLM configs
+(`LlmPrice`, per config, model and period). `LlmCostService` (`mc-llm-gateway`)
+prices a list of `LlmUsage` over the price and config repositories; for a
+session, `SessionUsageMapper.llmUsages(usage)` (`mc-agent-plugin-llm`) makes that
+list from `byModel()`:
+
+```java
+LlmCostService costs = new LlmCostService(priceRepository, configRepository);
+LlmCost cost = costs.cost(SessionUsageMapper.llmUsages(all));
+cost.amountByCurrency();   // {USD=0.0123}, unrounded
+cost.unpriced();           // the usages no price covers
+```
+
+A usage routed through an alias is priced by the config the alias points at
+today. Each usage is priced by the period of its config and model that covers
+its UTC day, its cached input at the price's cached-input rate where the price
+has one and at the input rate otherwise; the sums are per currency. What no
+price covers is listed as unpriced: a model without a price on that day, a
+usage that does not say its model, an alias whose target is gone.
+`costOfEach(usages)` prices each usage on its own, for a table with a row per
+model or call. The admin UI shows a session's usage and cost this way, and `mc
+session show` prints it at the prices in the home's `llm-prices/`.
+
+### Testing an agent without a model
+
+`mc-agent-loop-scripted-model` ships `ScriptedModel`, a model a test speaks for.
+Add it with test scope and hand it to any builder's `modelGateway(...)`:
+
+```java
+ScriptedModel model = new ScriptedModel()
+        .callTool("look_up_ticket", Map.of("key", "SUP-42"))   // the loop runs the tool and asks again
+        .answer("SUP-42 is open.");
+try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).tool(lookUpTicket)
+        .without(SessionTitleGeneratorPlugin.class).build()) {
+    assertThat(runtime.ask(runtime.openSession(agent), "How is SUP-42?")).isEqualTo("SUP-42 is open.");
+}
+assertThat(model.requests().get(1).messages().getLast().text()).contains("open");
+```
+
+Each call takes the next step of the script: `answer(text)`, `streamAnswer(text)`,
+`callTool(name, arguments)`, `fail(TurnFailure.Kind, message)` or `fail(exception)`.
+`hold(future)` or `holdFor(duration)` keeps the step after it until the test
+releases it; `usage(input, output)` sets what the answers after it report;
+`alwaysAnswer(text)` answers every call the script has no step for.
+`forAgent(instructionsStart, script)` gives a sub-agent a script of its own, and
+`forRequests(predicate, script)` any other calls. `requests()` are the calls the
+script answered — instructions, tools and messages for assertions — and
+`nextRequest()` waits for the next one, so a test can answer while a call is
+under way: a call that finds no step waits up to ten seconds for one. The
+runtime's own calls, such as a session's title after its first turn, take steps
+too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
+`forRequests(request -> request.requestId().startsWith("session-title"), …)`.
+
 ## What the builder takes
 
 | Call | What it sets |
@@ -378,6 +463,8 @@ session are read only where the program says so: `instructionFiles(userDirectory
 `skillFiles(userDirectory)` (the user's and the project's `.mindconnect/skills`), `projectAgents()`
 (`.mindconnect/agents`), `userAgents(directory)` (the user's agents, same format; a project's agent
 of the same name wins), `settingsFiles(userDirectory)` (permission rules and model settings, below).
+`home(Path)` does all five and `dataDirectory(home/data)` at once, laid out as
+`LocalSessionRuntimeBuilder` lays out its home (`SettingsFilePlugin.DEFAULT_HOME`, `~/.mindconnect`).
 
 The directory adapters these switches turn on live on the session level, in
 `mc-agent-session-directory`: `DirectoryPromptPlugin`, `SkillFilePlugin`, `ProjectAgentPlugin`,

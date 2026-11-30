@@ -14,7 +14,7 @@ import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
+import ai.mindconnect.agent.management.format.AgentToolJson;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -217,8 +217,7 @@ public class AgentApiController {
                                     @RequestBody UpdateToolsRequest req) {
         log.info("PUT /api/agents/{}/tools count={}", agentId, req.tools().size());
         // A tool sent switched off is one the agent does not have.
-        List<ToolBinding> tools = req.tools().stream().map(tool -> tool.toTool())
-                .filter(ai.mindconnect.agent.tool.domain.AgentTool::enabled).map(AgentToolBinding::of).toList();
+        List<ToolBinding> tools = AgentToolJson.bindings(req.tools());
         return changeAgent(agentId, null, stored -> {
             AgentDefinition definition = stored.definition();
             return stored.withDefinition(new AgentDefinition(definition.name(), definition.description(),
@@ -329,8 +328,7 @@ public class AgentApiController {
     public List<SessionResponse> listSessions(@RequestParam String agentId, @CurrentUser UserId caller) {
         log.info("GET /api/sessions agentId={} user={}", agentId, caller);
         List<SessionResponse> sessions = management
-                .list(caller).stream()
-                .filter(session -> session.agentId().map(id -> id.value().equals(agentId)).orElse(false))
+                .list(caller, AgentId.of(agentId)).stream()
                 .map(this::answered).toList();
         log.info("Found {} session(s)", sessions.size());
         return sessions;

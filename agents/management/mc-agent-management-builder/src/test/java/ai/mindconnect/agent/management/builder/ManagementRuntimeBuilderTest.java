@@ -3,6 +3,8 @@ package ai.mindconnect.agent.management.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -11,9 +13,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -22,19 +26,21 @@ import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
 
 /** An installation on files, put together by the builder alone, with a model the test speaks for. */
 @Timeout(20)
 class ManagementRuntimeBuilderTest {
 
+    private static final String ANSWER = "Answered.";
     private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "Helps.", "You help.");
 
     @TempDir
     Path data;
 
     private ManagementRuntime runtime() {
-        return new ManagementRuntimeBuilder().modelGateway(new AnsweringModel()).dataDirectory(data).build();
+        return new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer(ANSWER)).dataDirectory(data).build();
     }
 
     @Test
@@ -42,7 +48,7 @@ class ManagementRuntimeBuilderTest {
         try (ManagementRuntime runtime = runtime()) {
             Session session = runtime.sessionRuntime().openSession(ASSISTANT);
 
-            assertThat(runtime.sessionRuntime().ask(session, "Hello?")).isEqualTo(AnsweringModel.ANSWER);
+            assertThat(runtime.sessionRuntime().ask(session, "Hello?")).isEqualTo(ANSWER);
             assertThat(runtime.sessionManagement().find(session.id())).isPresent();
         }
     }
@@ -61,8 +67,43 @@ class ManagementRuntimeBuilderTest {
     }
 
     @Test
+    void a_home_holds_the_data_and_the_users_files_and_a_session_is_offered_its_projects_agents(
+            @TempDir Path home, @TempDir Path project) throws IOException {
+        Files.writeString(home.resolve("AGENTS.md"), "Answer in haiku.");
+        Files.createDirectories(home.resolve("skills/commit-message"));
+        Files.writeString(home.resolve("skills/commit-message/SKILL.md"), """
+                ---
+                name: commit-message
+                description: How the user writes commit messages
+                ---
+                Imperative subject line.
+                """);
+        Files.writeString(home.resolve("settings.json"), "{\"temperature\": 0.3}");
+        Files.createDirectories(home.resolve("agents"));
+        Files.writeString(home.resolve("agents/helper.md"), "---\ndescription: Helps from home\n---\nYou help from home.");
+        Files.createDirectories(project.resolve(".mindconnect/agents"));
+        Files.writeString(project.resolve(".mindconnect/agents/verifier.md"),
+                "---\ndescription: Checks the build\n---\nYou verify.");
+        ScriptedModel model = new ScriptedModel().alwaysAnswer(ANSWER);
+
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).home(home).build()) {
+            Session session = runtime.sessionRuntime().sessionService()
+                    .open(SessionSpec.of(ASSISTANT).inDirectory(project));
+            runtime.sessionRuntime().ask(session, "Hello?");
+        }
+
+        LlmPrompt asked = model.requests().stream().filter(request -> request.instructions().startsWith("You help."))
+                .findFirst().orElseThrow().prompt();
+        assertThat(asked.instructions()).contains("Answer in haiku.", "commit-message");
+        assertThat(asked.modelSettings().temperature()).isEqualTo(0.3);
+        assertThat(asked.tool()).filteredOn(tool -> tool.name().equals("run_agent")).singleElement()
+                .extracting(ToolDefinition::description).asString().contains("verifier", "helper");
+        assertThat(home.resolve("data")).isDirectory();
+    }
+
+    @Test
     void a_runtime_without_a_data_directory_is_refused() {
-        assertThatThrownBy(() -> new ManagementRuntimeBuilder().modelGateway(new AnsweringModel()).build())
+        assertThatThrownBy(() -> new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer(ANSWER)).build())
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("dataDirectory");
     }
 
@@ -76,7 +117,7 @@ class ManagementRuntimeBuilderTest {
                 if (requestId.startsWith("session-title")) {
                     titleCalls.incrementAndGet();
                 }
-                return LlmAnswer.of(List.of(TurnMessage.assistant(AnsweringModel.ANSWER)), new Usage(10, 1));
+                return LlmAnswer.of(List.of(TurnMessage.assistant(ANSWER)), Usage.of(10, 1));
             }
 
             @Override
@@ -86,7 +127,7 @@ class ManagementRuntimeBuilderTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
             Session session = runtime.sessionRuntime().openSession(ASSISTANT);
-            assertThat(runtime.sessionRuntime().ask(session, "Hello?")).isEqualTo(AnsweringModel.ANSWER);
+            assertThat(runtime.sessionRuntime().ask(session, "Hello?")).isEqualTo(ANSWER);
             Thread.sleep(300);
 
             assertThat(titleCalls).hasValue(0);
@@ -97,7 +138,7 @@ class ManagementRuntimeBuilderTest {
     /** As a host does with its own users or namespaces: the kind is left out of the installation's, the host's own one stays. */
     @Test
     void a_plugin_of_a_kind_left_out_that_the_program_hands_over_is_installed() {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(new AnsweringModel())
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer(ANSWER))
                 .dataDirectory(data).without(NamespacePlugin.class).plugin(new NamespacePlugin()).build()) {
             assertThat(runtime.namespaceService().all()).isNotNull();
         }

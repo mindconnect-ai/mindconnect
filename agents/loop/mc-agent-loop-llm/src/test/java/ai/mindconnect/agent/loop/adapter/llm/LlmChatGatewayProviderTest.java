@@ -41,7 +41,7 @@ class LlmChatGatewayProviderTest {
         AtomicReference<LlmChatGatewayRequest> asked = new AtomicReference<>();
         LlmChatGateway chat = (request, handler, cancellation, listener) -> {
             asked.set(request);
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
         };
         List<TurnMessage> history = List.of(
                 TurnMessage.user(List.of(new ContentPart.Text("What time is it?"))),
@@ -111,7 +111,7 @@ class LlmChatGatewayProviderTest {
         LlmChatGateway chat = (request, handler, cancellation, listener) -> {
             handler.accept(new LlmChatStreamChunk.TextDelta("Twelve "));
             handler.accept(new LlmChatStreamChunk.TextDelta("o'clock."));
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 10, 3));
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 10, 3, 0, 0));
         };
         List<TurnStreamEvent> events = new ArrayList<>();
 
@@ -119,7 +119,7 @@ class LlmChatGatewayProviderTest {
 
         assertThat(answer.message()).extracting(TurnMessage::type, TurnMessage::text)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(TurnMessage.Type.ASSISTANT, "Twelve o'clock."));
-        assertThat(answer.usage()).isEqualTo(new Usage(10, 3));
+        assertThat(answer.usage()).isEqualTo(Usage.of(10, 3));
         assertThat(answer.truncated()).isFalse();
         assertThat(events).containsExactly(
                 new TurnStreamEvent.TextDelta("Twelve "), new TurnStreamEvent.TextDelta("o'clock."));
@@ -129,8 +129,8 @@ class LlmChatGatewayProviderTest {
     void answersWithTheToolCallsTheModelAskedFor() {
         ai.mindconnect.llm.model.api.domain.ToolCall call = new ai.mindconnect.llm.model.api.domain.ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo"));
         LlmChatGateway chat = (request, handler, cancellation, listener) -> {
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.TOOL_CALLS, 5, 2));
-            listener.onCall(new LlmCallEvent(Instant.now(), 1, "mini", "gpt", 5, 2, "tool_calls", "{}",
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.TOOL_CALLS, 5, 2, 0, 0));
+            listener.onCall(new LlmCallEvent(Instant.now(), 1, "mini", "gpt", 5, 2, 0, 0, "tool_calls", "{}",
                     List.of(), new LlmCallEvent.ResponseSummary("", List.of(call)), null, null));
         };
 
@@ -146,7 +146,7 @@ class LlmChatGatewayProviderTest {
     void anAnswerCutOffByTheTokenLimitIsTruncated() {
         LlmChatGateway chat = (request, handler, cancellation, listener) -> {
             handler.accept(new LlmChatStreamChunk.TextDelta("Once upon"));
-            handler.accept(new LlmChatStreamChunk.Done(FinishReason.LENGTH, 4, 100));
+            handler.accept(new LlmChatStreamChunk.Done(FinishReason.LENGTH, 4, 100, 0, 0));
         };
 
         LlmAnswer answer = LlmChatModelGateway.of(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), e -> { });

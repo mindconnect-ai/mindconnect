@@ -1,16 +1,21 @@
 package ai.mindconnect.agent.tool.domain;
 
 import ai.mindconnect.agent.EntityId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 /**
  * Identifies one tool binding of an agent.
  *
  * <p>A binding belongs to exactly one agent and is never looked up outside
- * it, so the value only has to be unique within that agent. The agent an id
+ * it, so the value only has to be unique within that agent. An agent's
+ * definition stores it in the binding's metadata, under {@link #METADATA_KEY}. The agent an id
  * belongs to is known from the {@code AgentDefinition} that lists it, and, at
  * call time, from the {@link ToolCallScope}. See {@link EntityId}.
  */
 public record AgentToolId(String value) implements EntityId {
+
+    /** The key in a {@link ToolBinding}'s metadata under which an agent's definition stores the id. */
+    public static final String METADATA_KEY = "agentToolId";
 
     public AgentToolId {
         EntityId.check(value);
@@ -18,6 +23,14 @@ public record AgentToolId(String value) implements EntityId {
 
     public static AgentToolId of(String value) {
         return new AgentToolId(value);
+    }
+
+    /**
+     * The id {@code binding} carries; a fresh one when it carries none, as a binding written by
+     * hand or by a program may not.
+     */
+    public static AgentToolId of(ToolBinding binding) {
+        return binding.metadata().get(METADATA_KEY) instanceof String id ? of(id) : random();
     }
 
     /** A fresh, unique id. */

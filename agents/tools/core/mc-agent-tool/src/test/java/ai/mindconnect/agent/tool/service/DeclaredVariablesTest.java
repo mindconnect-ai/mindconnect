@@ -17,7 +17,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.domain.ToolVariable;
@@ -117,7 +117,7 @@ class DeclaredVariablesTest {
         @Override public List<ToolVariable> userVariables() {
             return List.of(ToolVariable.required("FACTORY_KEY", "A key", null));
         }
-        @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> scope) { return null; }
+        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> scope) { return null; }
     }
 
     public static final class Provider implements MultiToolProvider {
@@ -127,7 +127,7 @@ class DeclaredVariablesTest {
             return List.of(ToolVariable.required("MC_EMAIL_HOST", "Host", null),
                     ToolVariable.withDefault("MC_EMAIL_PORT", "Port", null, "993"));
         }
-        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
+        @Override public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }
@@ -139,7 +139,7 @@ class DeclaredVariablesTest {
         @Override public List<ToolVariable> userVariables() {
             return List.of(ToolVariable.optional("FACTORY_KEY", "The same key, differently worded", null));
         }
-        @Override public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
+        @Override public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }

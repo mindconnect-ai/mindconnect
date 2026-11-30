@@ -15,7 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
+import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -88,15 +88,15 @@ final class EarlierAgentJson {
 
     private static ToolBinding binding(JsonNode tool, ObjectMapper json) {
         Map<String, Object> metadata = new HashMap<>();
-        metadata.put(AgentToolBinding.TOOL_ID,
+        metadata.put(AgentToolId.METADATA_KEY,
                 text(tool, "id") == null ? UUID.randomUUID().toString() : text(tool, "id"));
-        metadata.put(AgentToolBinding.OVERRIDES,
+        metadata.put(ToolBinding.OVERRIDES,
                 tool.hasNonNull("overrides") ? json.convertValue(tool.get("overrides"), MAP) : Map.of());
         if (text(tool, "description") != null) {
-            metadata.put(AgentToolBinding.DESCRIPTION, text(tool, "description"));
+            metadata.put(ToolBinding.DESCRIPTION, text(tool, "description"));
         }
         if (tool.hasNonNull("maxResultChars")) {
-            metadata.put(AgentToolBinding.MAX_RESULT_CHARS, tool.get("maxResultChars").asInt());
+            metadata.put(ToolBinding.MAX_RESULT_CHARS, tool.get("maxResultChars").asInt());
         }
         if (tool.path("needsApproval").asBoolean(false)) {
             metadata.put(AgentMetadata.NEEDS_APPROVAL, true);

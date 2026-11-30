@@ -37,7 +37,7 @@ public interface ToolFactory {
     default void bind(ToolEnvironment env) {}   // grab dependencies once at startup
     default boolean isAvailable() { return true; } // disable when config is missing
     default Map<String, Object> overridesSchema() { return Map.of(); } // per-agent config knobs
-    Tool create(AgentTool agentTool, Optional<ToolCallScope> caller);
+    Tool create(ToolBinding binding, Optional<ToolCallScope> caller);
 }
 ```
 
@@ -45,6 +45,24 @@ public interface ToolFactory {
 chat's tool picker. `overridesSchema()` describes the keys
 an agent may set in its tool binding's `overrides` map (e.g. `baseDir`) so the
 UI can render a form for them.
+
+`create` gets the agent's `ToolBinding` for this tool — the same type an
+`AgentDefinition` lists in `tools()` (`mc-agent-loop-api`). Besides `name()`
+and `deferred()` it reads what the agent set for the tool:
+`binding.overrides()` (the agent's configuration, an empty map when it set
+none), `binding.description()` (an `Optional` of the agent's own text),
+`binding.needsApproval()` and `binding.maxResultChars()` (an `OptionalInt`).
+A factory usually reads only `overrides()`; the registry already applies the
+description, the alias, pinned and required parameters around the tool it
+returns.
+
+```java
+@Override
+public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+    String baseDir = binding.overrides().get("baseDir") instanceof String dir ? dir : defaultBaseDir;
+    return new MyFileTool(Path.of(baseDir));
+}
+```
 
 ## Example: a `word_count` tool
 
@@ -94,7 +112,7 @@ public final class WordCountTool implements Tool {
 ```java
 package com.example.tools.wordcount;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
@@ -105,7 +123,7 @@ public final class WordCountToolFactory implements ToolFactory {
     @Override public String name() { return WordCountTool.NAME; }
 
     @Override
-    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         return new WordCountTool();
     }
 }
@@ -187,7 +205,7 @@ public final class TodoReadToolFactory implements ToolFactory {
     public String unavailableBecause() { return "the runtime has no TodoListService; TodoPlugin installs it"; }
 
     @Override
-    public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         return new TodoReadTool(service, caller.map(ToolCallScope::sessionId).orElse(null));
     }
 }
@@ -373,7 +391,7 @@ agent they are chatting with. A tool does nothing to support it.
 
 ## Who the tool works for
 
-`create(AgentTool, Optional<ToolCallScope>)` runs once per tool resolution, so
+`create(ToolBinding, Optional<ToolCallScope>)` runs once per tool resolution, so
 a tool is made for the call it serves and keeps what it needs from the caller
 in its constructor; a tool never asks the thread who is calling. The
 `ToolCallScope` carries the user, the session, the agent and the session's
@@ -410,7 +428,7 @@ private TimeZones zones = TimeZones.system();
     zones = TimeZones.of(env);            // the host's resolver, the JVM's zone without one
 }
 
-@Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {
+@Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
     UserId user = caller.map(ToolCallScope::userId).orElse(null);
     return new MyTool(() -> zones.zoneOf(user));
 }
@@ -434,7 +452,7 @@ public interface MultiToolProvider {
     default String group() { return "general"; } // rubric + name prefix convention
     default void bind(ToolEnvironment env) {}
     default boolean isAvailable() { return true; } // false hides the whole bundle
-    Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> caller);
+    Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller);
 }
 ```
 

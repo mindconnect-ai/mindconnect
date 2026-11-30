@@ -97,6 +97,23 @@ class LlmPriceUiControllerTest {
     }
 
     @Test
+    void an_empty_cached_input_rate_is_saved_as_none_and_shown_as_priced_as_input() throws Exception {
+        String saved = json(controller.create(claude.id().value(), form("2026-01-01", "", "USD", "3", "15", ""))
+                .getBody());
+
+        assertThat(prices.findByConfigName("claude")).singleElement()
+                .satisfies(p -> assertThat(p.cachedInputPerMillion()).isNull());
+        assertThat(saved).contains("as input");
+    }
+
+    @Test
+    void the_note_under_the_prices_says_where_costs_are_shown() throws Exception {
+        String section = json(controller.section(claude.id().value()).getBody());
+
+        assertThat(section).contains("Sessions tab").contains("Traces").doesNotContain("Usage reports");
+    }
+
+    @Test
     void anOverlapKeepsTheDialogOpenWithTheReasonAndWhatWasTyped() throws Exception {
         controller.create(claude.id().value(), form("2026-01-01", "", "USD", "3", "15", ""));
 

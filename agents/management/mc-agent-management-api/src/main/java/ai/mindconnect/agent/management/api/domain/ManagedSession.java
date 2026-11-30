@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 
 /**
  * A session as a list of sessions shows it and an operator handles it. The
@@ -123,6 +124,18 @@ public record ManagedSession(
         /** A tool call in the session or a session beneath it waits for an approval. */
         NEEDS_APPROVAL,
         /** The session or a session beneath it asked the user something and waits for the answer. */
-        NEEDS_INPUT
+        NEEDS_INPUT;
+
+        /**
+         * Who the session waits for when these interruptions are open in its tree: an approval comes
+         * first, then any other question; empty when nothing is open.
+         */
+        public static Optional<Status> waitingFor(List<Interruption> open) {
+            if (open.isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(open.stream().anyMatch(asked -> asked.toolApproval().isPresent())
+                    ? NEEDS_APPROVAL : NEEDS_INPUT);
+        }
     }
 }

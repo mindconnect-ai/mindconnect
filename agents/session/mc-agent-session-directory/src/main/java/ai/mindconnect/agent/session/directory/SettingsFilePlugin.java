@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.session.directory;
 
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,6 +23,13 @@ import ai.mindconnect.plugin.Setting;
  * rules in its configuration and leaves this out.
  */
 public final class SettingsFilePlugin implements Plugin {
+
+    /**
+     * The home of one person on their own machine, {@code ~/.mindconnect}, where a program is not
+     * told another: the directory of their {@code settings.json}, {@code AGENTS.md}, skills and
+     * agents, and the data of a local runtime.
+     */
+    public static final Path DEFAULT_HOME = Path.of(System.getProperty("user.home"), ".mindconnect");
 
     /** The name of a settings file, in the user's directory. */
     public static final String FILE_NAME = "settings.json";
@@ -62,5 +70,22 @@ public final class SettingsFilePlugin implements Plugin {
     public static Optional<String> model(Path userDirectory) {
         return Optional.ofNullable(SettingsFile.read(userDirectory.resolve(FILE_NAME),
                 new JsonMapperFactory(List.of()).create()).modelSettings().model());
+    }
+
+    /**
+     * {@link #model}, checked against the model configs a program gives its runtime: a model the
+     * file names has to be one of them, which is said before the runtime is built rather than at
+     * the first turn. No names, for a program whose models are not configs, check nothing.
+     *
+     * @throws IllegalStateException as {@link #model}, and when the file names a model none of
+     *                               {@code configNames} is called
+     */
+    public static Optional<String> modelAmong(Path userDirectory, Collection<String> configNames) {
+        Optional<String> model = model(userDirectory);
+        if (model.isPresent() && !configNames.isEmpty() && !configNames.contains(model.get())) {
+            throw new IllegalStateException("The settings file " + userDirectory.resolve(FILE_NAME)
+                    + " names the model \"" + model.get() + "\", but the model configs are " + configNames);
+        }
+        return model;
     }
 }

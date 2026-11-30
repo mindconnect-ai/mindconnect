@@ -84,7 +84,7 @@ class TurnFrameWireFormatTest {
                 own(new SessionStreamEvent.ApprovalResolved("c6", "s1", "t1", Resolution.APPROVED)),
                 sub(new SessionStreamEvent.Resumed()),
                 sub(new SessionStreamEvent.Steered("m0", "Not there.")),
-                sub(new TurnStreamEvent.TurnUsage(3, 4)),
+                sub(new TurnStreamEvent.TurnUsage(3, 4, 0, 0)),
                 sub(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Found it.", Optional.empty())),
                 sub(new SessionStreamEvent.Failed(TurnStatus.FAILED, "broken")),
                 own(new SessionStreamEvent.SubAgentDone("explorer", "ignored")),
@@ -93,7 +93,7 @@ class TurnFrameWireFormatTest {
                 SessionEvent.of(SESSION, null, null, new TurnStreamEvent.TextDelta("no turn")),
                 own(new SessionStreamEvent.Steered("m1", "Skip vendor C.")),
                 own(new SessionStreamEvent.Failed(TurnStatus.CANCELLED, "cancelled")),
-                own(new TurnStreamEvent.TurnUsage(120, 45)),
+                own(new TurnStreamEvent.TurnUsage(120, 45, 0, 0)),
                 own(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Done.", Optional.empty())));
     }
 

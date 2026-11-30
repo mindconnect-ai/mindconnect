@@ -27,6 +27,12 @@ public interface LlmCallTraceHeader {
 
     int completionTokens();
 
+    /** The part of {@link #promptTokens} read from the provider's cache, what a cached rate prices. */
+    int cachedPromptTokens();
+
+    /** The part of {@link #completionTokens} the model spent thinking. */
+    int reasoningTokens();
+
     String finishReason();
 
     Integer errorStatus();

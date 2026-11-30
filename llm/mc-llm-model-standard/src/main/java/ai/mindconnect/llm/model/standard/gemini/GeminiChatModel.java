@@ -33,7 +33,11 @@ import java.util.function.Consumer;
  *   <li>Tool results are {@code functionResponse} parts in a {@code user} turn.</li>
  *   <li>Tool calls arrive as {@code functionCall} parts, not {@code tool_calls} deltas.</li>
  *   <li>Finish reason and token usage arrive in {@code candidates[0].finishReason}
- *       and {@code usageMetadata} on each chunk (last non-empty value wins).</li>
+ *       and {@code usageMetadata} on each chunk (last non-empty value wins).
+ *       {@code promptTokenCount} includes the cached content
+ *       ({@code cachedContentTokenCount}); {@code candidatesTokenCount} leaves out the
+ *       thinking ({@code thoughtsTokenCount}), which is billed as output and counted here
+ *       as such.</li>
  * </ul>
  */
 public class GeminiChatModel extends SseStreamingChatModel {
@@ -126,15 +130,12 @@ public class GeminiChatModel extends SseStreamingChatModel {
                 finish = parseFinishReason(finishRaw);
             }
 
-            int inputTokens = 0;
-            int outputTokens = 0;
             JsonNode usage = root.path("usageMetadata");
-            if (usage.isObject()) {
-                inputTokens = usage.path("promptTokenCount").asInt(0);
-                outputTokens = usage.path("candidatesTokenCount").asInt(0);
-            }
+            int thoughts = usage.path("thoughtsTokenCount").asInt(0);
             return new StreamDelta(textAcc.length() > 0 ? textAcc.toString() : null,
-                    textDeltas, finish, inputTokens, outputTokens, false);
+                    textDeltas, finish, usage.path("promptTokenCount").asInt(0),
+                    usage.path("candidatesTokenCount").asInt(0) + thoughts,
+                    usage.path("cachedContentTokenCount").asInt(0), thoughts, false);
         } catch (Exception e) {
             log.warn("Failed to parse Gemini event: {} — payload: {}", e.getMessage(), data);
             return StreamDelta.NONE;

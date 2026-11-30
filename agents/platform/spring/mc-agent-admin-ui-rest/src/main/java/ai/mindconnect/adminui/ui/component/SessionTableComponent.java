@@ -3,6 +3,7 @@ package ai.mindconnect.adminui.ui.component;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.adminui.ui.controller.AgentUiController;
+import ai.mindconnect.adminui.ui.controller.SessionUsageUiController;
 import ai.mindconnect.chatui.ui.controller.ChatUiController;
 
 import static ai.mindconnect.ui.mvc.UiActions.ROW_ID;
@@ -21,8 +22,8 @@ import java.util.Map;
 import ai.mindconnect.agent.SessionId;
 
 /**
- * Tabular view of an agent's chat sessions with Open / Delete row
- * actions and a header "New Session" action. The session list is read
+ * Tabular view of an agent's chat sessions with Open / Usage / Delete row
+ * actions and the header actions "New Session" and "Usage of all sessions". The session list is read
  * from the {@link SessionManagement} at render time so it stays
  * current after deletes.
  */
@@ -56,19 +57,22 @@ public final class SessionTableComponent implements UiComponent {
     @Override
     public UiTable render() {
         // The user's sessions that were opened with this stored agent.
-        List<ManagedSession> ofAgent = sessions.list(UserId.of(userId)).stream()
-                .filter(session -> session.agentId().map(id -> id.value().equals(agent.value())).orElse(false))
-                .toList();
+        List<ManagedSession> ofAgent = sessions.list(UserId.of(userId), agent);
 
         var table = UiTable.of(id(), "Sessions").stackOnMobile(true)
                 .action(UiAction.primary("new-session", "New Session").icon("add")
                         .onClick(trigger(on(ChatUiController.class).startSession(agent.value(), null))))
+                // Usage and cost on a click, never per row: counting reads every message of a session.
+                .action(UiAction.secondary("sessions-usage", "Usage of all sessions").icon("coins")
+                        .onClick(trigger(on(SessionUsageUiController.class).agentUsage(agent.value(), null))))
                 .column(UiTable.Column.text("title", "Title").asSortable())
                 .column(UiTable.Column.text("status", "Status"))
                 .column(UiTable.Column.text("userId", "User"))
                 .column(UiTable.Column.date("startedAt", "Started").asSortable())
                 .rowAction(UiAction.secondary("open", "Open").icon("show")
                         .onClick(trigger(on(ChatUiController.class).getSession(ROW_ID.toString(), null))))
+                .rowAction(UiAction.secondary("usage", "Usage").icon("coins")
+                        .onClick(trigger(on(SessionUsageUiController.class).sessionUsage(ROW_ID.toString(), true))))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this session?")
                         .onClick(trigger(on(AgentUiController.class)

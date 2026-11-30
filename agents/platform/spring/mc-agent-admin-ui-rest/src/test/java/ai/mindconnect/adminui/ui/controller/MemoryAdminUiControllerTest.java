@@ -5,7 +5,7 @@ import ai.mindconnect.adminui.ui.component.UserMemoryComponent.Row;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tools.usermemory.adapter.memory.InMemoryUserMemoryRepository;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
@@ -112,12 +112,12 @@ class MemoryAdminUiControllerTest {
     }
 
     /** What the tab is asked with: an agent's id and its tools. */
-    private record Agent(AgentId id, List<AgentTool> tools) { }
+    private record Agent(AgentId id, List<ToolBinding> tools) { }
 
     private static Agent agent(String name, String scope) {
-        List<AgentTool> tools = scope == null
-                ? List.of(AgentTool.of("memory_write"))
-                : List.of(AgentTool.of("memory_write", null, Map.of("scope", scope)));
+        List<ToolBinding> tools = scope == null
+                ? List.of(ToolBinding.of("memory_write"))
+                : List.of(ToolBinding.of("memory_write").withOverrides(Map.of("scope", scope)));
         return new Agent(AgentId.random(), tools);
     }
 

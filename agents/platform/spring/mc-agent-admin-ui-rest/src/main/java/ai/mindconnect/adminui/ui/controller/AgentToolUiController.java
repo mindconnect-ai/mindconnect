@@ -9,7 +9,7 @@ import ai.mindconnect.adminui.ui.page.ToolFormPage;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -96,11 +96,10 @@ public class AgentToolUiController {
                     updateTools(id, tools -> {
                         Set<String> present = new java.util.HashSet<>();
                         tools.forEach(t -> present.add(t.name()));
-                        List<AgentTool> next = new ArrayList<>(tools);
+                        List<ToolBinding> next = new ArrayList<>(tools);
                         for (String name : names) {
                             if (present.add(name)) {
-                                next.add(new AgentTool(AgentToolId.random(), name, null, Map.of(),
-                                        true, deferred, needsApproval, null));
+                                next.add(new ToolBinding(name, deferred, Map.of()).withNeedsApproval(needsApproval));
                             }
                         }
                         return next;
@@ -122,7 +121,7 @@ public class AgentToolUiController {
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> t.id().equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> AgentToolId.of(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(new ToolDetailPage(a, tool, toolRegistry, json).render());
     }
@@ -135,7 +134,7 @@ public class AgentToolUiController {
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> t.id().equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> AgentToolId.of(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(new ToolFormPage(a, tool, toolRegistry, json).render());
     }
@@ -153,7 +152,7 @@ public class AgentToolUiController {
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> t.id().equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> AgentToolId.of(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(toolTestDialog(a, tool, null, null));
     }
@@ -172,7 +171,7 @@ public class AgentToolUiController {
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> t.id().equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> AgentToolId.of(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         var body = new FormBody(raw);
         String argsJson = body.str("arguments");
@@ -186,7 +185,7 @@ public class AgentToolUiController {
      * open and replaces the modal in place on a re-render; a null close-href
      * just removes the overlay without navigating.
      */
-    private UiPatch toolTestDialog(ManagedAgent agent, AgentTool tool,
+    private UiPatch toolTestDialog(ManagedAgent agent, ToolBinding tool,
                                    String previousJson,
                                    ToolTestService.Result result) {
         var component = new ToolTestComponent(agent, tool, toolRegistry, previousJson, result, json);
@@ -204,13 +203,13 @@ public class AgentToolUiController {
         AgentId id = AgentId.of(idValue);
         return agents.find(id)
                 .map(a -> {
-                    AgentTool tool = form.tool(AgentToolId.random(), new FormBody(raw));
+                    ToolBinding tool = form.tool(AgentToolId.random(), new FormBody(raw));
                     updateTools(id, tools -> {
-                        List<AgentTool> next = new ArrayList<>(tools);
+                        List<ToolBinding> next = new ArrayList<>(tools);
                         next.add(tool);
                         return next;
                     });
-                    return detail.page(idValue, "tools", tool.id().value(), user);
+                    return detail.page(idValue, "tools", AgentToolId.of(tool).value(), user);
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -224,9 +223,9 @@ public class AgentToolUiController {
         AgentToolId toolId = AgentToolId.of(toolIdValue);
         return agents.find(id)
                 .map(a -> {
-                    AgentTool updated = form.tool(toolId, new FormBody(raw));
+                    ToolBinding updated = form.tool(toolId, new FormBody(raw));
                     updateTools(id, tools -> tools.stream()
-                            .map(t -> t.id().equals(toolId) ? updated : t)
+                            .map(t -> AgentToolId.of(t).equals(toolId) ? updated : t)
                             .toList());
                     return detail.page(idValue, "tools", toolId.value(), user);
                 })
@@ -243,7 +242,7 @@ public class AgentToolUiController {
         return agents.find(id)
                 .map(a -> {
                     ManagedAgent updated = updateTools(id, tools -> tools.stream()
-                            .filter(t -> !t.id().equals(toolId)).toList());
+                            .filter(t -> !AgentToolId.of(t).equals(toolId)).toList());
                     return ResponseEntity.ok(detail.of(updated, user).refreshTools());
                 })
                 .orElse(ResponseEntity.notFound().build());
@@ -254,7 +253,7 @@ public class AgentToolUiController {
      * list — adding, editing or removing one tool without dropping a tool
      * that was added meanwhile. {@code change} may run more than once.
      */
-    private ManagedAgent updateTools(AgentId id, UnaryOperator<List<AgentTool>> change) {
+    private ManagedAgent updateTools(AgentId id, UnaryOperator<List<ToolBinding>> change) {
         for (int attempt = 1; ; attempt++) {
             ManagedAgent read = agents.find(id).orElseThrow(() -> DomainException.notFound("Agent", id.value()));
             try {

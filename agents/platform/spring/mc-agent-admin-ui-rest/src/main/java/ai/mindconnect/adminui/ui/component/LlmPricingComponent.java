@@ -65,8 +65,9 @@ public final class LlmPricingComponent {
                 + (currentModel == null || currentModel.isBlank() ? "" : " — it serves " + currentModel + " now")
                 + ". Give each model it serves, or served, its own prices. Rates per million tokens. "
                 + "A period runs from its first day up to, not including, its end (UTC); leave the end empty "
-                + "while the price holds. Usage reports price every call with the rate valid on its day, so a "
-                + "correction here applies to past calls too."));
+                + "while the price holds. The cost shown for a session (Usage in an agent's Sessions tab and in "
+                + "the chat) and for each call in its Traces is priced with the rate valid on the call's day, "
+                + "so a correction here applies to past calls too."));
         return stack;
     }
 
@@ -146,7 +147,7 @@ public final class LlmPricingComponent {
                         .hint("The first day it no longer applies. Empty: until further notice."))
                 .field(UiField.text("currency", "Currency", draft.currency()).asEditable().asRequired()
                         .placeholder(LlmPrice.DEFAULT_CURRENCY)
-                        .hint("Three-letter ISO code. Reports sum each currency on its own."))
+                        .hint("Three-letter ISO code. Costs are summed per currency."))
                 .field(UiField.text("inputPerMillion", "Input per 1M tokens", draft.input())
                         .asEditable().asRequired().placeholder("3.00"))
                 .field(UiField.text("cachedInputPerMillion", "Cached input per 1M tokens", draft.cachedInput())

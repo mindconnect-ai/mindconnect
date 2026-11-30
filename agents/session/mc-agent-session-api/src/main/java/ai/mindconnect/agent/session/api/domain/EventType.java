@@ -51,7 +51,8 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
                     new TurnMessageConverter().fromJson(map(details, "message"))));
 
     public static final EventType<TurnStreamEvent.TurnUsage> TURN_USAGE = new EventType<>("turn_usage",
-            details -> new TurnStreamEvent.TurnUsage(number(details, "inputTokens"), number(details, "outputTokens")));
+            details -> new TurnStreamEvent.TurnUsage(number(details, "inputTokens"), number(details, "outputTokens"),
+                    number(details, "cachedInputTokens"), number(details, "reasoningTokens")));
 
     public static final EventType<TurnInterruptionEvent.ApprovalRequested> APPROVAL_REQUESTED =
             new EventType<>("approval_requested", details -> new TurnInterruptionEvent.ApprovalRequested(

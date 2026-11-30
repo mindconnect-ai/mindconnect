@@ -61,10 +61,10 @@ class SessionStateAfterRestartTest {
         public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             if (prompt.instructions().startsWith("Summarise the conversation")) {
                 summarised.add(prompt.history().stream().map(TurnMessage::text).toList().toString());
-                return LlmAnswer.of(List.of(TurnMessage.assistant(summary)), new Usage(1, 1));
+                return LlmAnswer.of(List.of(TurnMessage.assistant(summary)), Usage.of(1, 1));
             }
             asked.add(prompt);
-            return LlmAnswer.of(List.of(answers.pop()), new Usage(10, 1));
+            return LlmAnswer.of(List.of(answers.pop()), Usage.of(10, 1));
         }
 
         @Override

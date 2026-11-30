@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
+
 /**
  * The options of every command, wherever they stand in the call, and the words left for the command.
  *
@@ -18,11 +20,10 @@ import java.util.Map;
 record GlobalOptions(Path home, boolean json, Duration lockWait, Duration backgroundWait, List<String> rest) {
 
     static final String HOME_VARIABLE = "MC_HOME";
-    static final Path DEFAULT_HOME = Path.of(System.getProperty("user.home"), ".mindconnect");
 
     /** @param workingDirectory what a relative {@code --home} is taken from */
     static GlobalOptions read(String[] args, Map<String, String> environment, Path workingDirectory) {
-        Path home = environment.containsKey(HOME_VARIABLE) ? Path.of(environment.get(HOME_VARIABLE)) : DEFAULT_HOME;
+        Path home = environment.containsKey(HOME_VARIABLE) ? Path.of(environment.get(HOME_VARIABLE)) : SettingsFilePlugin.DEFAULT_HOME;
         boolean json = false;
         Duration lockWait = Duration.ZERO;
         Duration backgroundWait = null;

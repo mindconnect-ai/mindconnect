@@ -39,7 +39,7 @@ class TraceTableComponentTest {
                                      int depth, String agent, String model, Integer errorStatus) {
         var ctx = new TraceContext(SESSION, turn, parentTurn, depth, agent);
         return new LlmCallTrace(TraceId.of(id), ctx, at, 1200, "default", model,
-                100, 20, errorStatus == null ? "STOP" : null, "{}", List.of(), null,
+                100, 20, 0, 0, errorStatus == null ? "STOP" : null, "{}", List.of(), null,
                 errorStatus, errorStatus == null ? null : "boom");
     }
 

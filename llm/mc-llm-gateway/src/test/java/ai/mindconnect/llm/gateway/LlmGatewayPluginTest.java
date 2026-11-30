@@ -31,7 +31,7 @@ class LlmGatewayPluginTest {
         public Map<LlmModelProviderId, LlmChatModel> chatModel() {
             return Map.of(StandardLlmModelProvider.OPENAI.providerId(), (endpoint, request, handler, cancellation, listener) -> {
                 handler.accept(new LlmChatStreamChunk.TextDelta("answered by " + request.model()));
-                handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1));
+                handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
             });
         }
 

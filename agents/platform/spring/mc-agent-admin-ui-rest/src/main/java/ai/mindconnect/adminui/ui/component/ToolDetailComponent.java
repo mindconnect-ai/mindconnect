@@ -7,7 +7,8 @@ import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
@@ -32,11 +33,11 @@ import java.util.Optional;
 public final class ToolDetailComponent implements UiComponent {
 
     private final ManagedAgent agent;
-    private final AgentTool tool;
+    private final ToolBinding tool;
     private final ToolRegistry toolRegistry;
     private final ObjectMapper mapper;
 
-    public ToolDetailComponent(ManagedAgent agent, AgentTool tool, ToolRegistry toolRegistry, JsonMapperFactory json) {
+    public ToolDetailComponent(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, JsonMapperFactory json) {
         this.agent = agent;
         this.tool = tool;
         this.toolRegistry = toolRegistry;
@@ -45,7 +46,7 @@ public final class ToolDetailComponent implements UiComponent {
 
     @Override
     public String id() {
-        return "tool-detail-" + tool.id().value();
+        return "tool-detail-" + AgentToolId.of(tool).value();
     }
 
     @Override
@@ -70,14 +71,14 @@ public final class ToolDetailComponent implements UiComponent {
         }
         var detail = UiDetail.of(id(), tool.name())
                 .field(UiField.text("name",        "Name",        tool.name()))
-                .field(UiField.text("description", "Description", tool.description()))
+                .field(UiField.text("description", "Description", tool.description().orElse(null)))
                 .field(UiField.textarea("overrides", "Overrides (JSON)", overridesJson))
                 .action(UiAction.primary("edit", "Edit").icon("edit")
-                        .onClick(trigger(on(AgentToolUiController.class).editToolForm(agent.id().value(), tool.id().value()))))
+                        .onClick(trigger(on(AgentToolUiController.class).editToolForm(agent.id().value(), AgentToolId.of(tool).value()))))
                 .action(UiAction.secondary("test", "Test").icon("flash")
-                        .onClick(trigger(on(AgentToolUiController.class).testToolDialog(agent.id().value(), tool.id().value()))))
+                        .onClick(trigger(on(AgentToolUiController.class).testToolDialog(agent.id().value(), AgentToolId.of(tool).value()))))
                 .link(UiLink.of("back",
-                        "/admin/agents/" + agent.id().value() + "?section=tools&row=" + tool.id().value(),
+                        "/admin/agents/" + agent.id().value() + "?section=tools&row=" + AgentToolId.of(tool).value(),
                         "← Back to Agent"));
 
         // The parameters the LLM will actually be offered (pinned params are

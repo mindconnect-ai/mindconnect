@@ -37,9 +37,23 @@ class StoredJsonTest {
     void a_trace_keeps_its_stored_form_with_its_context() throws IOException {
         assertStoredForm("llm-call-trace", new LlmCallTrace(TraceId.of("trace-1"),
                 new TraceContext(SessionId.of("s-1"), "turn-2", "turn-1", 1, "web-researcher"),
-                CREATED, 1234L, "default", "gpt-4o", 100, 20, "stop", "{\"model\":\"gpt-4o\"}",
+                CREATED, 1234L, "default", "gpt-4o", 100, 20, 60, 5, "stop", "{\"model\":\"gpt-4o\"}",
                 List.of("data: one", "data: two"), new LlmCallEvent.ResponseSummary("Hello", List.of()),
                 null, null));
+    }
+
+    @Test
+    void a_trace_stored_before_the_token_shares_were_kept_reads_with_shares_of_zero() throws IOException {
+        String stored;
+        try (InputStream in = getClass().getResourceAsStream("/stored/llm-call-trace-before-token-shares.json")) {
+            stored = new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
+        }
+
+        LlmCallTrace read = json.readValue(stored, LlmCallTrace.class);
+
+        assertThat(read.promptTokens()).isEqualTo(100);
+        assertThat(read.cachedPromptTokens()).isZero();
+        assertThat(read.reasoningTokens()).isZero();
     }
 
     /**

@@ -60,7 +60,6 @@ public class SessionTurns {
      *         turn that was answered; empty for a card that is stale
      */
     public Optional<TurnId> answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        return registry.get(TurnService.class).answer(sessionId, !approved ? InterruptionAnswer.reject(callId, "")
-                : forSession ? InterruptionAnswer.approveAlways(callId) : InterruptionAnswer.approve(callId));
+        return registry.get(TurnService.class).answer(sessionId, InterruptionAnswer.approval(callId, approved, forSession));
     }
 }

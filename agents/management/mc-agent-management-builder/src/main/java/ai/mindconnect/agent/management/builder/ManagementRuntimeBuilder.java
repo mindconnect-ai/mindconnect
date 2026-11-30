@@ -162,6 +162,23 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
+     * Where the user's files and the data live, laid out as {@code LocalSessionRuntimeBuilder} lays
+     * out its home: the data in {@code data/}, the user's {@code AGENTS.md}, their skills in
+     * {@code skills/}, their {@code settings.json} and their agents in {@code agents/}, and the
+     * agents of each session's project — {@link #dataDirectory}, {@link #instructionFiles},
+     * {@link #skillFiles}, {@link #settingsFiles}, {@link #userAgents} and {@link #projectAgents} at
+     * once, for a program on one person's machine.
+     */
+    public ManagementRuntimeBuilder home(Path home) {
+        return dataDirectory(home.resolve("data"))
+                .instructionFiles(home)
+                .skillFiles(home.resolve("skills"))
+                .settingsFiles(home)
+                .projectAgents()
+                .userAgents(home.resolve("agents"));
+    }
+
+    /**
      * A server's directories: each user has a home below the data directory ({@code users.home} names
      * another), sessions work within it ({@code tools.working-dir-root}, {@code working-dirs.choice}),
      * and the instruction files, the skill files and a project's agents are read, at the places the

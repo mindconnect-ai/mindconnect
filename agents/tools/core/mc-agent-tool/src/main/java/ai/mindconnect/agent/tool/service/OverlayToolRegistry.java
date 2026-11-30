@@ -2,7 +2,7 @@ package ai.mindconnect.agent.tool.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
@@ -64,30 +64,29 @@ public final class OverlayToolRegistry implements ToolRegistry {
     }
 
     @Override
-    public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> caller) {
-        ToolSettings settings = settingsFor(AliasTool.registryName(agentTool));
+    public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+        ToolSettings settings = settingsFor(AliasTool.registryName(binding));
         if (!settings.enabledOrDefault()) {
             // Switched off by the operator. Left out rather than failed: that
             // is how an unavailable provider behaves too, and an agent bound
             // to it keeps working minus this one capability.
             return Optional.empty();
         }
-        Optional<Tool> resolved = delegate.resolve(agentTool, caller);
+        Optional<Tool> resolved = delegate.resolve(binding, caller);
         if (resolved.isEmpty()) {
             return resolved;
         }
         // Per field, not per record. When the agent brought its own
         // description it has already won — SpiToolRegistry applied it inside
         // the call above — but that settles the tool's text and nothing else.
-        ToolSettings effective = agentSpeaksForItself(agentTool)
+        ToolSettings effective = agentSpeaksForItself(binding)
                 ? settings.withoutDescription()
                 : settings;
         return resolved.map(tool -> DescribedTool.wrap(tool, effective));
     }
 
-    private static boolean agentSpeaksForItself(AgentTool agentTool) {
-        return agentTool != null && agentTool.description() != null
-                && !agentTool.description().isBlank();
+    private static boolean agentSpeaksForItself(ToolBinding binding) {
+        return binding != null && binding.description().filter(description -> !description.isBlank()).isPresent();
     }
 
     @Override

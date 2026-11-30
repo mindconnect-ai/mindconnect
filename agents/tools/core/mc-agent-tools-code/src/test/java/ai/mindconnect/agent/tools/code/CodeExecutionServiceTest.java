@@ -4,7 +4,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -206,7 +206,7 @@ class CodeExecutionServiceTest {
                 "dataBaseDir", dir.resolve("data").toString())));
         service = null;
 
-        Tool tool = factory.create(AgentTool.of("code_execute"), Optional.of(new ToolCallScope(
+        Tool tool = factory.create(ToolBinding.of("code_execute"), Optional.of(new ToolCallScope(
                 UserId.of("u"), SessionId.random(), null, null, work.toString(), List.of(docs.toString()))));
         answer(tool, Map.of("language", "python", "code", "print(1)"));
 
@@ -294,14 +294,14 @@ class CodeExecutionServiceTest {
                 "dataBaseDir", dir.resolve("data").toString())));
         service = null; // factory owns its service; nothing extra to close here
 
-        var agentTool = AgentTool.of("code_execute", null, Map.of("network", "bridge"));
-        Tool bridged = factory.create(agentTool,
+        var binding = ToolBinding.of("code_execute").withOverrides(Map.of("network", "bridge"));
+        Tool bridged = factory.create(binding,
                 Optional.of(new ToolCallScope(UserId.of("u"), SessionId.random(), null)));
         assertThat(bridged.definition().description()).contains("Network is on");
         answer(bridged, Map.of("language", "python", "code", "print(1)"));
         assertThat(calls()).anySatisfy(c -> assertThat(c).startsWith("run ").contains("--network bridge"));
 
-        var invalid = AgentTool.of("code_execute", null, Map.of("network", "host"));
+        var invalid = ToolBinding.of("code_execute").withOverrides(Map.of("network", "host"));
         Tool fallback = factory.create(invalid,
                 Optional.of(new ToolCallScope(UserId.of("u"), SessionId.random(), null)));
         assertThat(fallback.definition().description()).contains("There is no network");

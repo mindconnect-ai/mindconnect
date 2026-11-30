@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -28,7 +29,7 @@ class InstallationToolsTest {
 
     @Test
     void an_agent_that_names_the_todo_and_memory_tools_is_offered_them() {
-        AnsweringModel model = new AnsweringModel();
+        ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.");
         AgentDefinition planner = AgentDefinition.of("planner", "Plans.", "You plan.")
                 .withTool("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete");
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build()) {
@@ -36,7 +37,7 @@ class InstallationToolsTest {
 
             runtime.sessionRuntime().ask(session, "Plan my day.");
 
-            assertThat(model.prompts.getFirst().tool()).extracting(ToolDefinition::name)
+            assertThat(model.requests().getFirst().tools()).extracting(ToolDefinition::name)
                     .contains("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete");
         }
     }

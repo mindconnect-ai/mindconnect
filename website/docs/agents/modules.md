@@ -106,6 +106,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 | `mc-agent-loop-llm` | The loop's model on the LLM gateway (`LlmChatModelGateway`, `SingleConfigLlmChatGateway`), for the loop and the session. | — |
 | `mc-agent-loop-tools` | The tools of a tool registry offered to a loop (`ToolRegistryResolver`). | — |
 | `mc-agent-loop-tool-annotation` | Annotated methods as tools: `@ToolMethod`, `@ToolParameter`, `MethodToolResolver.of(object)`. | — |
+| `mc-agent-loop-scripted-model` | A model that follows a script, for tests without a provider: `ScriptedModel` answers, calls tools, fails or holds as the test says and keeps what it was asked. | — |
 | `mc-agent-loop-pebble` | The prompt renderer on Pebble (`PebblePromptRenderer`, `PebblePromptPlugin`). | Pebble |
 
 ### `session/`
@@ -262,12 +263,13 @@ Not published; each runs with `mvn exec:java`. What each class shows is in the
 
 | Module | Shows |
 |--------|-------|
-| `mc-agent-loop-demo` | The bare loop on `AgentLoopBuilder`: a tool from a method, an image, approvals, a question, skills, sub-agents. |
+| `mc-agent-loop-demo` | The bare loop on `AgentLoopBuilder`: a tool from a method, an image, approvals, a question. |
 | `mc-agent-loop-tools-demo` | The loop with the shipped tools. |
 | `mc-agent-mcp-demo` | MCP servers in a loop and in a session runtime. |
 | `mc-agent-session-demo` | Sessions on `SessionRuntimeBuilder`: approvals, steering, guards, hooks, streaming, sessions across a restart. |
 | `mc-agent-local-demo` | `LocalSessionRuntimeBuilder`: a coding agent in a project directory. |
 | `mc-agent-management-demo` | `ManagementRuntimeBuilder`: a user's own tool, namespaces, stored agents and sub-agents, a user's session list. |
+| `mc-agent-spring-demo` | The smallest Spring Boot application on `mc-agent-starter-bundle`: one runner asks one question. |
 | `mc-extension-demo` | The worked example of an [extension](./admin-ui/extensions.md). |
 
 ## From the other areas

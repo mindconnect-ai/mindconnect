@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.builtin;
 
 import java.util.Optional;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
@@ -21,8 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BaseDirsTest {
 
     private static final AgentId AGENT = AgentId.random();
-    private static final AgentTool PLAIN = AgentTool.of("file_read");
-    private static final AgentTool PINNED = AgentTool.of("file_read", null, Map.of("baseDir", "/pinned"));
+    private static final ToolBinding PLAIN = ToolBinding.of("file_read");
+    private static final ToolBinding PINNED = ToolBinding.of("file_read").withOverrides(Map.of("baseDir", "/pinned"));
 
     private static ToolCallScope scope(String workingDir) {
         return ToolCallScope.ofSession(UserId.of("u"), SessionId.random(), workingDir).forAgent(AGENT);

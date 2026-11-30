@@ -87,7 +87,7 @@ class SessionIdleTest {
                 Deque<TurnMessage> script = scripts.getOrDefault(agent, new ArrayDeque<>());
                 answer = script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop();
             }
-            return LlmAnswer.of(List.of(answer), new Usage(10, 1));
+            return LlmAnswer.of(List.of(answer), Usage.of(10, 1));
         }
 
         @Override

@@ -94,7 +94,7 @@ class OpenAiSdkChatModelTest {
         assertThat(chunks).containsExactly(
                 new LlmChatStreamChunk.TextDelta("Rhine, "),
                 new LlmChatStreamChunk.TextDelta("Elbe"),
-                new LlmChatStreamChunk.Done(FinishReason.STOP, 12, 3));
+                new LlmChatStreamChunk.Done(FinishReason.STOP, 12, 3, 0, 0));
         assertThat(event.get().response().text()).isEqualTo("Rhine, Elbe");
         assertThat(event.get().llmConfigName()).as("a model knows no config; the gateway names it").isNull();
         assertThat(event.get().modelName()).isEqualTo("gpt-test");

@@ -59,7 +59,8 @@ import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
  * <p>Images and documents go inline; ones the session keeps in its file store
  * are read through the {@link MediaReader}, and only for a model whose config
  * says it reads them. Every provider call is reported to the
- * {@link LlmCallTraceListener} with the request id.
+ * {@link LlmCallTraceListener} with the request id, and the answer names the
+ * config and model of the call that gave it ({@link TurnMessage#withModel}).
  */
 public final class LlmChatModelGateway implements ModelGateway {
 
@@ -118,12 +119,24 @@ public final class LlmChatModelGateway implements ModelGateway {
             if (!cancellation.isCancelled()) {
                 throw failed(e);
             }
-            return answer.interrupted();
+            return namingTheModel(answer.interrupted(), reported);
         } finally {
             inFlight.remove(requestId);
             reported.forEach(event -> traces.onCall(requestId, event));
         }
-        return cancellation.isCancelled() ? answer.interrupted() : answer.complete(reported);
+        return namingTheModel(cancellation.isCancelled() ? answer.interrupted() : answer.complete(reported), reported);
+    }
+
+    /**
+     * The answer with each message naming the model that gave it — the last call the gateway reports
+     * without an error, a fallback's where one answered — so that its usage can be priced later. A
+     * gateway that reports no call leaves the answer as it is.
+     */
+    private static LlmAnswer namingTheModel(LlmAnswer answer, List<LlmCallEvent> reported) {
+        return reported.stream().filter(call -> call.errorStatus() == null).reduce((earlier, later) -> later)
+                .map(call -> answer.withMessages(answer.message().stream()
+                        .map(message -> message.withModel(call.llmConfigName(), call.modelName())).toList()))
+                .orElse(answer);
     }
 
     /**
@@ -243,7 +256,8 @@ public final class LlmChatModelGateway implements ModelGateway {
                 case LlmChatStreamChunk.ToolCallDelta delta ->
                         toolCalls.computeIfAbsent(delta.index(), index -> new PartialToolCall()).feed(delta);
                 case LlmChatStreamChunk.Done done -> {
-                    usage = new Usage(done.inputTokens(), done.outputTokens());
+                    usage = new Usage(done.inputTokens(), done.outputTokens(), done.cachedInputTokens(),
+                            done.reasoningTokens());
                     truncated = done.finishReason() == FinishReason.LENGTH;
                 }
             }

@@ -3,7 +3,8 @@ package ai.mindconnect.adminui.ui.page;
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.ToolDetailComponent;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiPage;
@@ -15,11 +16,11 @@ import ai.mindconnect.ui.model.UiPage;
 public final class ToolDetailPage extends AdminPage {
 
     private final ManagedAgent agent;
-    private final AgentTool tool;
+    private final ToolBinding tool;
     private final ToolRegistry toolRegistry;
     private final JsonMapperFactory json;
 
-    public ToolDetailPage(ManagedAgent agent, AgentTool tool, ToolRegistry toolRegistry, JsonMapperFactory json) {
+    public ToolDetailPage(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, JsonMapperFactory json) {
         this.agent = agent;
         this.tool = tool;
         this.toolRegistry = toolRegistry;
@@ -28,7 +29,7 @@ public final class ToolDetailPage extends AdminPage {
 
     @Override
     public UiPage render() {
-        return UiPage.of("/admin/agents/" + agent.id().value() + "/tools/" + tool.id().value(),
+        return UiPage.of("/admin/agents/" + agent.id().value() + "/tools/" + AgentToolId.of(tool).value(),
                 new ToolDetailComponent(agent, tool, toolRegistry, json).render());
     }
 }

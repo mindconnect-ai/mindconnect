@@ -25,8 +25,11 @@ import java.util.stream.Collectors;
  * {@link Type#TOOL_RESULT}, {@code callIds} on {@link Type#TOOL_CALL}. An
  * adapter that maps stored messages into this type must fill those keys.
  * The loop adds its own: {@code inputTokens} and {@code outputTokens} on the
- * message a model call produced ({@link #withUsage}), from which a turn's
- * progress is counted. Beyond them the metadata is the adapter's to extend —
+ * message a model call produced, with {@code cachedInputTokens} and
+ * {@code reasoningTokens} where not zero ({@link #withUsage}), from which a turn's
+ * progress is counted. The model gateway names the model that answered:
+ * {@code llmConfigName} and {@code modelName} ({@link #withModel}), what a
+ * usage is priced by. Beyond them the metadata is the adapter's to extend —
  * reasoning blocks a provider wants back, measured durations.
  *
  * @param id        the store's id of this message; {@code null} until stored
@@ -169,22 +172,59 @@ public record TurnMessage(
         return new TurnMessage(id, turnId, type, content, toolCalls, metadata);
     }
 
-    /** Copy that says what the model call that produced this message cost. */
+    /**
+     * Copy that says what the model call that produced this message cost. The cached and
+     * the reasoning share are written only where they are not zero, so a message of a
+     * provider that reports neither looks as it always did.
+     */
     public TurnMessage withUsage(Usage usage) {
-        return with("inputTokens", usage.inputTokens()).with("outputTokens", usage.outputTokens());
+        TurnMessage counted = with("inputTokens", usage.inputTokens()).with("outputTokens", usage.outputTokens());
+        if (usage.cachedInputTokens() != 0) counted = counted.with("cachedInputTokens", usage.cachedInputTokens());
+        return usage.reasoningTokens() == 0 ? counted : counted.with("reasoningTokens", usage.reasoningTokens());
     }
 
     /**
      * What the model call that produced this message cost; empty on a
      * message no model call produced. Reads any number: a store that keeps
      * metadata as JSON gives back an {@code Integer} for a small {@code long}.
+     * A share the message does not carry — written before shares were kept, or
+     * by a provider that reports none — is zero.
      */
     public Optional<Usage> usage() {
         if (metadata.get("inputTokens") instanceof Number input
                 && metadata.get("outputTokens") instanceof Number output) {
-            return Optional.of(new Usage(input.longValue(), output.longValue()));
+            return Optional.of(new Usage(input.longValue(), output.longValue(),
+                    count("cachedInputTokens"), count("reasoningTokens")));
         }
         return Optional.empty();
+    }
+
+    private long count(String key) {
+        return metadata.get(key) instanceof Number number ? number.longValue() : 0;
+    }
+
+    /**
+     * Copy that names the model whose call produced this message: the model
+     * configuration the call was routed by, and the model the provider was
+     * asked for. A name that is {@code null} is left out.
+     */
+    public TurnMessage withModel(String llmConfigName, String modelName) {
+        TurnMessage named = llmConfigName == null ? this : with("llmConfigName", llmConfigName);
+        return modelName == null ? named : named.with("modelName", modelName);
+    }
+
+    /**
+     * The model configuration the call that produced this message was routed
+     * by; empty on a message no model call produced, and on one written
+     * before the gateway named it.
+     */
+    public Optional<String> llmConfigName() {
+        return metadata.get("llmConfigName") instanceof String name ? Optional.of(name) : Optional.empty();
+    }
+
+    /** The model the provider was asked for in the call that produced this message; empty where not named. */
+    public Optional<String> modelName() {
+        return metadata.get("modelName") instanceof String name ? Optional.of(name) : Optional.empty();
     }
 
     private static List<ContentPart> textPart(String text) {

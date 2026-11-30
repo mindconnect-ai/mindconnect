@@ -57,10 +57,10 @@ There are 15 chairs and desks together in stock.
 | [`ImageQuestionDemo`](src/main/java/ai/mindconnect/demo/loop/ImageQuestionDemo.java) | a question with an image inline, the answer streamed, the tokens it cost |
 | [`ApprovalAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/ApprovalAgentLoopDemo.java) | `PermissionRule.ask`: each deletion waits for `y`/`n` on `System.in`, the same turn resumes |
 | [`AskUserAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/AskUserAgentLoopDemo.java) | `AskUserTool`: the agent asks the person, the turn resumes with the answer |
-| [`SkillAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/SkillAgentLoopDemo.java) | skills from a directory of `SKILL.md` files ([`src/main/resources/skills`](src/main/resources/skills)) |
-| [`SubAgentAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/SubAgentAgentLoopDemo.java) | a sub-agent from an agent file ([`src/main/resources/agents`](src/main/resources/agents)), run as a loop of its own |
-
-The same agents in sessions, which the runtime keeps: [`mc-agent-session-demo`](../mc-agent-session-demo/README.md).
+The same agents in sessions, which the runtime keeps: [`mc-agent-session-demo`](../mc-agent-session-demo/README.md),
+where also skills and sub-agents are shown, from code and from files (`SkillDemo`, `SubAgentDemo`). The
+loop builder takes the same `skillDirectory(path)` and `agentDirectory(path)`. Which demo answers which
+question: [the demo index](../README.md).
 
 ## Run
 

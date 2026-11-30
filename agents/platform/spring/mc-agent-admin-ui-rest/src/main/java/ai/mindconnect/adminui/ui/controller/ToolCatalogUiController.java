@@ -8,7 +8,7 @@ import ai.mindconnect.adminui.ui.component.ToolCatalogComponent;
 import ai.mindconnect.adminui.ui.component.ToolCatalogTestComponent;
 import ai.mindconnect.adminui.ui.component.ToolSettingsComponent;
 import ai.mindconnect.adminui.ui.page.ToolListPage;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -169,8 +169,8 @@ public class ToolCatalogUiController {
     public ai.mindconnect.ui.model.UiPatch runTest(@PathVariable String name,
                                                    @RequestBody Map<String, Object> raw) {
         String argsJson = new FormBody(raw).str("arguments");
-        var agentTool = AgentTool.of(name);
-        ToolTestService.Result result = toolTestService.test(agentTool, argsJson);
+        var binding = ToolBinding.of(name);
+        ToolTestService.Result result = toolTestService.test(binding, argsJson);
         return toolTestDialog(name, argsJson, result);
     }
 
@@ -243,7 +243,7 @@ public class ToolCatalogUiController {
         String sourceDescription = null;
         Map<String, String> sourceParameters = new java.util.LinkedHashMap<>();
         try {
-            var resolved = sourceRegistry.resolve(AgentTool.of(name), Optional.empty());
+            var resolved = sourceRegistry.resolve(ToolBinding.of(name), Optional.empty());
             if (resolved.isPresent()) {
                 ToolDefinition tool = resolved.get().definition();
                 sourceDescription = tool.description();
@@ -311,14 +311,14 @@ public class ToolCatalogUiController {
 
     /**
      * Resolves a tool by name to read its description + parameters schema.
-     * Uses a throwaway {@link AgentTool} reference (no overrides) and a null
+     * Uses a throwaway {@link ToolBinding} reference (no overrides) and a null
      * user/session — the same shape the per-agent tool form uses. Tools that
      * can't resolve (e.g. {@code run_agent}, which is handled inline and not
      * in the registry, or a tool whose dependencies are unavailable) still get
      * a row, just without schema details.
      */
     private ToolCatalogComponent.Entry describe(String group, String name, boolean enabled) {
-        AgentTool ref = AgentTool.of(name);
+        ToolBinding ref = ToolBinding.of(name);
         Object overrides = toolRegistry.overridesSchema(name);
         String subgroup = toolRegistry.subgroupOf(name);
         try {

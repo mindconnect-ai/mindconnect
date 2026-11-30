@@ -7,7 +7,7 @@ import java.util.function.Predicate;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
@@ -79,7 +79,7 @@ public final class ToolRegistryResolver implements ToolResolver, AutoCloseable {
 
     private Optional<Tool> resolve(String name, Optional<ToolCallScope> caller) {
         if (!offered.test(name)) return Optional.empty();
-        return plugins.resolve(AgentTool.of(name), caller);
+        return plugins.resolve(ToolBinding.of(name), caller);
     }
 
     @Override

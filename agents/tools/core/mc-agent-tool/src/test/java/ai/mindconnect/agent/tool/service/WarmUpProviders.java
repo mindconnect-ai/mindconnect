@@ -4,7 +4,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -72,7 +72,7 @@ public final class WarmUpProviders {
         @Override public boolean isAvailable() { return bound; }
 
         @Override
-        public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
+        public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }
@@ -96,7 +96,7 @@ public final class WarmUpProviders {
         @Override public void close() { fastCloses.incrementAndGet(); }
 
         @Override
-        public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
+        public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }
@@ -116,7 +116,7 @@ public final class WarmUpProviders {
         }
 
         @Override
-        public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
+        public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }
@@ -140,7 +140,7 @@ public final class WarmUpProviders {
         @Override public boolean isAvailable() { return bound; }
 
         @Override
-        public Optional<Tool> create(String toolName, AgentTool agentTool, Optional<ToolCallScope> scope) {
+        public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();
         }
     }

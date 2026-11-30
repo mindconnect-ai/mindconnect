@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -150,6 +151,25 @@ class SettingsFilesTest {
 
         assertThat(SettingsFilePlugin.model(home)).contains("home-model");
         assertThat(SettingsFilePlugin.model(project)).isEmpty();
+    }
+
+    @Test
+    void the_default_home_is_dot_mindconnect_in_the_accounts_home() {
+        assertThat(SettingsFilePlugin.DEFAULT_HOME).isEqualTo(Path.of(System.getProperty("user.home"), ".mindconnect"));
+    }
+
+    @Test
+    void a_model_the_users_file_names_has_to_be_one_of_the_configs_given() throws IOException {
+        write(home.resolve("settings.json"), "{\"model\": \"home-model\"}");
+
+        assertThat(SettingsFilePlugin.modelAmong(home, List.of("other", "home-model"))).contains("home-model");
+        assertThat(SettingsFilePlugin.modelAmong(project, List.of("other"))).isEmpty();
+        assertThat(SettingsFilePlugin.modelAmong(home, List.of())).as("no configs to check against")
+                .contains("home-model");
+        assertThatThrownBy(() -> SettingsFilePlugin.modelAmong(home, List.of("other")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(home.resolve("settings.json").toString()).hasMessageContaining("home-model")
+                .hasMessageContaining("[other]");
     }
 
     private SettingsFiles files() {
