@@ -14,5 +14,5 @@ import java.io.Serializable;
 @FunctionalInterface
 public interface NoArgumentMethod<R> extends Serializable {
 
-    R apply();
+    R apply() throws Exception;
 }

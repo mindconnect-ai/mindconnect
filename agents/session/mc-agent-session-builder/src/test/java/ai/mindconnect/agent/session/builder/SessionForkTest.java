@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -68,7 +69,7 @@ class SessionForkTest {
             throws InterruptedException {
         model.answer(TurnMessage.assistant(answer));
         runtime.ask(session, message);
-        return ScriptedModel.userTexts(model.nextPrompt());
+        return model.nextRequest().userTexts();
     }
 
     private static List<String> texts(SessionRuntime runtime, Session session) {
@@ -128,7 +129,7 @@ class SessionForkTest {
         Session original = open(runtime, Map.of());
         asked(runtime, original, "List the vendors.", "A, B, C.");
         Turn running = runtime.followUp(original, "Compare them.");
-        model.nextPrompt();
+        model.nextRequest();
 
         Session fork = runtime.sessionService().fork(original.id());
 
@@ -145,7 +146,7 @@ class SessionForkTest {
         asked(runtime, original, "List the vendors.", "A, B, C.");
         model.answer(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
         Turn waiting = runtime.start(original, "Clean up.");
-        model.nextPrompt();
+        model.nextRequest();
 
         Session fork = runtime.sessionService().fork(original.id());
 

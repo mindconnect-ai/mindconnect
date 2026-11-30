@@ -17,10 +17,15 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /**
  * Talking to a turn while it runs: the turn looks up three vendors one at a time, and when the first
- * price comes back the listener says "leave vendor C out" into the turn with {@code steer}. The message
- * becomes part of the running turn — the listener of {@code start} hears when the turn takes it up, between two
- * model calls — and the answer leaves C out. A message that should wait for its own turn is a
- * {@code followUp} ({@code FollowUpDemo}).
+ * lookup starts the listener says "leave vendor C out" into the turn with {@code steer}. The message
+ * becomes part of the running turn — taken up once the lookup underway is done, before the model is
+ * asked again; the listener hears the moment — and the answer leaves C out. A message that should wait
+ * for its own turn is a {@code followUp} ({@code FollowUpDemo}).
+ *
+ * <p>The listener hears events on a thread of its own, so what it steers lands at the next moment the
+ * turn looks: here the lookup takes a second, as a remote price list would, and the message is in
+ * before the model reads A's price. Prints the lookups, {@code >> taken into the turn: Leave vendor C
+ * out, …} after the first, and an answer that names B.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.SteeringDemo}
@@ -36,7 +41,8 @@ public final class SteeringDemo {
         private final Map<String, Integer> prices = Map.of("A", 120, "B", 95, "C", 80);
 
         @ToolMethod("The price of a vendor's office chair, in euros.")
-        int priceOf(@ToolParameter("the vendor: A, B or C") String vendor) {
+        int priceOf(@ToolParameter("the vendor: A, B or C") String vendor) throws InterruptedException {
+            Thread.sleep(1000);
             return prices.getOrDefault(vendor, -1);
         }
     }
@@ -44,7 +50,8 @@ public final class SteeringDemo {
     public static void main(String[] args) {
         AgentDefinition buyer = AgentDefinition.of("buyer", "Compares vendors.",
                 "You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
-                        + "answer, never several at once. Then name the cheapest vendor in one sentence.")
+                        + "answer, never several at once. What the user says while you work changes the task. "
+                        + "Then name the cheapest vendor in one sentence.")
                 .withTool("price_of");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
@@ -63,18 +70,17 @@ public final class SteeringDemo {
             AtomicBoolean steered = new AtomicBoolean();
             runtime.start(session, task, event -> {
                 switch (event.typed()) {
-                    case TurnStreamEvent.ToolCallStarted call ->
-                            System.out.println("  " + call.toolName() + " " + call.arguments());
-                    case TurnStreamEvent.ToolCallResult result -> {
-                        System.out.println("  -> " + result.result());
+                    case TurnStreamEvent.ToolCallStarted call -> {
+                        System.out.println("  " + call.toolName() + " " + call.arguments());
                         // A session runs one turn at a time: the session names the turn to steer.
                         if (steered.compareAndSet(false, true)) {
                             runtime.steer(session, correction);
                         }
                     }
+                    case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result());
                     case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
                     // The moment the turn takes the message up, between two model calls.
-                    case SessionStreamEvent.Steered taken -> System.out.println("\n>> taken into the turn: " + taken.text());
+                    case SessionStreamEvent.Steered taken -> System.out.println(">> taken into the turn: " + taken.text());
                     default -> { }
                 }
             });

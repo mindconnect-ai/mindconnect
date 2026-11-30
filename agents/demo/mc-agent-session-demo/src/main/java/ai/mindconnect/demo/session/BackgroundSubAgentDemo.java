@@ -23,7 +23,8 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
  * A sub-agent in the background: the lead starts a slow researcher with {@code run_agent} and
  * {@code "background": true}, the call returns at once, and the lead answers the user's other
  * question in the same turn. When the researcher is done, its answer arrives in the lead's
- * session under the line {@code [sub-agent session researcher-1]} — a turn of its own for the lead,
+ * session under the line {@code [sub-agent session <name>]}, the name the lead gave the session —
+ * a turn of its own for the lead,
  * since the first has ended by then — and the lead reports the research.
  *
  * <p>The researcher's only tool, {@code archive_search}, takes ten seconds, so the order is plain:

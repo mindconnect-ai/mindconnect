@@ -38,8 +38,8 @@ Done: wrote `numbers.txt`, and the bash output shows 5 lines and a sum of 15.
   without it `web_search` is not offered.
 
 [`ToolboxAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/tools/ToolboxAgentLoopDemo.java) puts
-everything a bare loop can do into one program: the shipped tools (bash, files, web), bash only after
-approval, a question to the user, a skill and a sub-agent read from directories in the resources, and
+everything a bare loop can do into one program: the shipped tools (bash, files, web), the tools that change things (bash,
+file_write) only after approval, a question to the user, a skill and a sub-agent read from directories in the resources, and
 two turns on one conversation. It runs unattended. The same program in a session is `ToolboxDemo` of
 [`mc-agent-session-demo`](../mc-agent-session-demo/README.md), with the same builder calls.
 

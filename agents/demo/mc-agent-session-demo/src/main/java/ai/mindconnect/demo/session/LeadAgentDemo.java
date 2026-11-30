@@ -39,7 +39,7 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
  * {@code send_to_agent} into that same session: the copywriter still has its earlier text, so the
  * lead says only what the check found (the marked step in the lead's instructions). A message a
  * sub-agent sends with {@code send_to_parent} is a turn of its own for the lead, which starts once the
- * lead's turn on the task has ended: it is printed as a second lead turn.
+ * lead's turn on the task has ended: it is printed as a second lead turn, which only acknowledges it.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.LeadAgentDemo}
@@ -66,9 +66,9 @@ public final class LeadAgentDemo {
 
     public static void main(String[] args) {
         AgentDefinition copywriter = AgentDefinition.of("copywriter", "Writes short English product texts.",
-                "You write short English product texts from what you are given. Before you write, tell the "
-                        + "lead in one sentence with send_to_parent which angle you chose. Then answer with the "
-                        + "text only.");
+                "You write short English product texts from what you are given. Before your first text, tell "
+                        + "the lead in one sentence with send_to_parent which angle you chose; not again for a "
+                        + "rework. Then answer with the text only.");
         AgentDefinition translator = AgentDefinition.of("translator", "Translates English texts into German.",
                 "You translate the text you are given into German. Answer with the translation only.");
         AgentDefinition lead = AgentDefinition.of("lead", "Plans the work and has it done by sub-agents.",
@@ -84,7 +84,7 @@ public final class LeadAgentDemo {
                 5. Once the check says none, hand the English text to the translator with run_agent and
                    session "translator-1".
                 6. Answer with "FINAL:", the English and the German text.
-                For a message from a sub-agent: answer in one sentence; do not plan or hand out again.
+                For a message from a sub-agent: answer with the one word "Noted."; do not plan or hand out again.
                 """)
                 .withTool("house_rule_violations")
                 .withSubAgents(List.of("copywriter", "translator"));

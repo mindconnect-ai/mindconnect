@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -15,10 +16,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
@@ -108,7 +109,7 @@ class SessionRuntimeSteeringTest {
     void the_unfinished_turn_is_the_running_one_then_the_waiting_one_and_none_once_it_ended() throws Exception {
         Session session = runtime.openSession(ASSISTANT);
         Turn running = runtime.followUp(session, "Run it");
-        model.nextPrompt();
+        model.nextRequest();
 
         assertThat(runtime.unfinishedTurn(session)).hasValueSatisfying(turn -> assertThat(turn.id()).isEqualTo(running.id()));
 
@@ -128,7 +129,7 @@ class SessionRuntimeSteeringTest {
     void attaching_to_a_running_turn_hands_on_its_events_and_returns_when_it_ends() throws Exception {
         Session session = runtime.openSession(ASSISTANT);
         Turn running = runtime.followUp(session, "Hi");
-        model.nextPrompt();
+        model.nextRequest();
         List<StreamEvent> told = new CopyOnWriteArrayList<>();
 
         CompletableFuture<Turn> attached = CompletableFuture.supplyAsync(
@@ -175,16 +176,16 @@ class SessionRuntimeSteeringTest {
         Session session = runtime.openSession(ASSISTANT);
         List<SessionEvent> heard = heard(session);
         Turn turn = runtime.followUp(session, "Compare the vendors.");
-        model.nextPrompt();
+        model.nextRequest();
 
         assertThat(runtime.steer(session, "Skip vendor C, they went out of business.")).isTrue();
         model.answer(calls("lookup"));
 
-        LlmPrompt next = model.nextPrompt();
-        assertThat(ScriptedModel.userTexts(next))
+        ScriptedModel.Request next = model.nextRequest();
+        assertThat(next.userTexts())
                 .containsExactly("Compare the vendors.", "Skip vendor C, they went out of business.");
-        assertThat(next.history().getLast().text()).isEqualTo("Skip vendor C, they went out of business.");
-        assertThat(next.history().get(next.history().size() - 2).type()).isEqualTo(TurnMessage.Type.TOOL_RESULT);
+        assertThat(next.messages().getLast().text()).isEqualTo("Skip vendor C, they went out of business.");
+        assertThat(next.messages().get(next.messages().size() - 2).type()).isEqualTo(TurnMessage.Type.TOOL_RESULT);
 
         model.answer(TurnMessage.assistant("A and B compared."));
         assertThat(runtime.attach(turn, event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
@@ -212,16 +213,16 @@ class SessionRuntimeSteeringTest {
                         steered.countDown();
                     }
                 }));
-        model.nextPrompt();
+        model.nextRequest();
         model.answer(calls("lookup"));
         assertThat(steered.await(10, TimeUnit.SECONDS)).as("the listener steered without blocking").isTrue();
 
         // Read in the round after the tool, or — where the model was asked before the listener heard
         // of the result — in one more round: the turn does not end while a steering message waits.
-        LlmPrompt next = model.nextPrompt();
-        while (!ScriptedModel.userTexts(next).contains("Skip vendor C.")) {
+        ScriptedModel.Request next = model.nextRequest();
+        while (!next.userTexts().contains("Skip vendor C.")) {
             model.answer(TurnMessage.assistant("A, B and C."));
-            next = model.nextPrompt();
+            next = model.nextRequest();
         }
         model.answer(TurnMessage.assistant("A and B."));
 
@@ -255,17 +256,17 @@ class SessionRuntimeSteeringTest {
     void a_steering_message_said_while_a_tool_runs_is_taken_up_once_the_tool_is_done() throws Exception {
         Session session = runtime.openSession(ASSISTANT);
         Turn turn = runtime.followUp(session, "Take your time.");
-        model.nextPrompt();
+        model.nextRequest();
         model.answer(calls("slow"));
         assertThat(slowToolStarted.await(10, TimeUnit.SECONDS)).isTrue();
 
         assertThat(runtime.steer(session, "Hurry up.")).isTrue();
-        assertThat(model.isAskedSoon()).isFalse();
+        assertThat(model.isAskedWithin(Duration.ofMillis(500))).isFalse();
         slowToolMayEnd.countDown();
 
-        LlmPrompt next = model.nextPrompt();
-        assertThat(ScriptedModel.userTexts(next)).containsExactly("Take your time.", "Hurry up.");
-        assertThat(next.history().get(next.history().size() - 2).text()).isEqualTo("slow result");
+        ScriptedModel.Request next = model.nextRequest();
+        assertThat(next.userTexts()).containsExactly("Take your time.", "Hurry up.");
+        assertThat(next.messages().get(next.messages().size() - 2).text()).isEqualTo("slow result");
         model.answer(TurnMessage.assistant("Done."));
         assertThat(runtime.attach(turn, event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
     }
@@ -274,14 +275,14 @@ class SessionRuntimeSteeringTest {
     void two_steering_messages_are_both_taken_up_once_and_in_order() throws Exception {
         Session session = runtime.openSession(ASSISTANT);
         Turn turn = runtime.followUp(session, "Compare the vendors.");
-        model.nextPrompt();
+        model.nextRequest();
 
         runtime.steer(session, "Skip vendor C.");
         runtime.steer(session, "And keep it short.");
         model.answer(TurnMessage.assistant("A long comparison."));
 
         // The answer came while both waited: the turn goes on instead of ending.
-        assertThat(ScriptedModel.userTexts(model.nextPrompt()))
+        assertThat(model.nextRequest().userTexts())
                 .containsExactly("Compare the vendors.", "Skip vendor C.", "And keep it short.");
         model.answer(TurnMessage.assistant("A and B."));
         Turn ended = runtime.attach(turn, event -> { });
@@ -308,12 +309,12 @@ class SessionRuntimeSteeringTest {
         Session session = runtime.openSession(ASSISTANT);
         model.answer(calls("bash"));
         Turn waiting = runtime.start(session, "Clean up.");
-        model.nextPrompt();
+        model.nextRequest();
 
         assertThat(runtime.steer(session, "Keep the logs.")).isTrue();
 
         // It answers nothing: the turn still asks, and the model is not asked.
-        assertThat(model.isAskedSoon()).isFalse();
+        assertThat(model.isAskedWithin(Duration.ofMillis(500))).isFalse();
         assertThat(runtime.unfinishedTurn(session)).hasValueSatisfying(turn ->
                 assertThat(turn.interruptions()).isEqualTo(waiting.interruptions()));
         assertThat(runtime.turnService().waitingMessages(session.id())).singleElement().satisfies(message -> {
@@ -326,7 +327,7 @@ class SessionRuntimeSteeringTest {
         Turn ended = runtime.resume(waiting, InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(ScriptedModel.userTexts(model.nextPrompt())).containsExactly("Clean up.", "Keep the logs.");
+        assertThat(model.nextRequest().userTexts()).containsExactly("Clean up.", "Keep the logs.");
     }
 
     // ── follow-ups ─────────────────────────────────────────────────────────
@@ -335,7 +336,7 @@ class SessionRuntimeSteeringTest {
     void a_follow_up_runs_after_the_running_turn_and_reads_its_answer() throws Exception {
         Session session = runtime.openSession(ASSISTANT);
         Turn first = runtime.followUp(session, "Compare the vendors.");
-        model.nextPrompt();
+        model.nextRequest();
 
         Turn followUp = runtime.followUp(session, "Then summarise it in three lines.");
 
@@ -345,11 +346,11 @@ class SessionRuntimeSteeringTest {
             assertThat(message.id()).isEqualTo(followUp.id().value());
             assertThat(message.text()).isEqualTo("Then summarise it in three lines.");
         });
-        assertThat(model.isAskedSoon()).isFalse();
+        assertThat(model.isAskedWithin(Duration.ofMillis(500))).isFalse();
 
         model.answer(TurnMessage.assistant("A is cheaper than B."));
-        LlmPrompt next = model.nextPrompt();
-        assertThat(next.history()).extracting(TurnMessage::text)
+        ScriptedModel.Request next = model.nextRequest();
+        assertThat(next.messages()).extracting(TurnMessage::text)
                 .containsSubsequence("A is cheaper than B.", "Then summarise it in three lines.");
         assertThat(runtime.attach(first, event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
 
@@ -363,7 +364,7 @@ class SessionRuntimeSteeringTest {
 
         Turn followUp = runtime.followUp(session, "Hi");
 
-        assertThat(ScriptedModel.userTexts(model.nextPrompt())).containsExactly("Hi");
+        assertThat(model.nextRequest().userTexts()).containsExactly("Hi");
         model.answer(TurnMessage.assistant("Hello."));
         assertThat(runtime.attach(followUp, event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
     }
@@ -372,7 +373,7 @@ class SessionRuntimeSteeringTest {
     void what_waits_is_withdrawn_before_it_is_taken_up_and_leaves_no_trace() throws Exception {
         Session session = runtime.openSession(ASSISTANT);
         Turn first = runtime.followUp(session, "Compare the vendors.");
-        model.nextPrompt();
+        model.nextRequest();
         runtime.steer(session, "Skip vendor C.");
         Turn followUp = runtime.followUp(session, "Then summarise it.");
         Turn afterIt = runtime.followUp(session, "And translate it.");
@@ -387,10 +388,10 @@ class SessionRuntimeSteeringTest {
         // The turn under way is still the first: the one withdrawn behind it does not stand for it.
         assertThat(runtime.unfinishedTurn(session)).hasValueSatisfying(turn ->
                 assertThat(turn.id()).isEqualTo(first.id()));
-        assertThat(model.isAskedSoon()).isFalse();
+        assertThat(model.isAskedWithin(Duration.ofMillis(500))).isFalse();
 
         model.answer(TurnMessage.assistant("A and B."));
-        assertThat(ScriptedModel.userTexts(model.nextPrompt())).containsExactly("Compare the vendors.", "And translate it.");
+        assertThat(model.nextRequest().userTexts()).containsExactly("Compare the vendors.", "And translate it.");
         model.answer(TurnMessage.assistant("A und B."));
         assertThat(runtime.attach(afterIt, event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(runtime.turnService().find(followUp.id())).hasValueSatisfying(turn ->
@@ -402,7 +403,7 @@ class SessionRuntimeSteeringTest {
     void a_follow_up_that_has_started_is_not_withdrawn() throws Exception {
         Session session = runtime.openSession(ASSISTANT);
         Turn followUp = runtime.followUp(session, "Hi");
-        model.nextPrompt();
+        model.nextRequest();
 
         assertThat(runtime.turnService().withdraw(session.id(), followUp.id().value())).isFalse();
 
@@ -414,7 +415,7 @@ class SessionRuntimeSteeringTest {
     void withdrawing_everything_takes_back_steering_and_follow_ups_but_not_the_running_turn() throws Exception {
         Session session = runtime.openSession(ASSISTANT);
         Turn first = runtime.followUp(session, "Compare the vendors.");
-        model.nextPrompt();
+        model.nextRequest();
         runtime.steer(session, "Skip vendor C.");
         runtime.followUp(session, "Then summarise it.");
 
@@ -423,7 +424,7 @@ class SessionRuntimeSteeringTest {
         assertThat(runtime.turnService().waitingMessages(session.id())).isEmpty();
         model.answer(TurnMessage.assistant("A, B and C."));
         assertThat(runtime.attach(first, event -> { }).outcome().orElseThrow().text()).isEqualTo("A, B and C.");
-        assertThat(model.isAskedSoon()).isFalse();
+        assertThat(model.isAskedWithin(Duration.ofMillis(500))).isFalse();
     }
 
     private static int indexOf(List<SessionEvent> events, EventType<?> type) {

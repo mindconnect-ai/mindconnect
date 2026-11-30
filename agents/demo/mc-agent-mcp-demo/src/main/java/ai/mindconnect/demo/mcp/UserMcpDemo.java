@@ -7,6 +7,7 @@ import java.util.List;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
@@ -107,6 +108,8 @@ public final class UserMcpDemo {
                 .plugin(new FileMcpStorePlugin())
                 .setting(InstallationSetting.DATA_DIRECTORY, dataDirectory)
                 .setting(McpGatewayPlugin.ALLOW_PROCESS, true)
+                // An MCP tool asks before it runs; the order server only reads, and this program allows it.
+                .permissionRule(PermissionRule.allow("orders_order_status"))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
     }

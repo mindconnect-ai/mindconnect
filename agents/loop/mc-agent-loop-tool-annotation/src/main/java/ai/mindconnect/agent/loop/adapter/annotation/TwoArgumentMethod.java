@@ -14,5 +14,5 @@ import java.io.Serializable;
 @FunctionalInterface
 public interface TwoArgumentMethod<A, B, R> extends Serializable {
 
-    R apply(A first, B second);
+    R apply(A first, B second) throws Exception;
 }

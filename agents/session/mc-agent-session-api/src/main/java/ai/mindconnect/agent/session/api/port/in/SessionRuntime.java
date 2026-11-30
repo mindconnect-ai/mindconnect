@@ -18,6 +18,7 @@ import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
+import ai.mindconnect.agent.loop.domain.TurnProgress;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
@@ -220,17 +221,17 @@ public interface SessionRuntime extends AutoCloseable {
     void close();
 
     /**
-     * A waiting turn's outcome names what it asks, also where the runtime has recorded none yet; a
-     * turn cancelled while its model was asked has recorded none either.
+     * A waiting turn's outcome names what it asks, also where the runtime has recorded none yet — a
+     * parked turn keeps no outcome, so its rounds and usage are counted from what it wrote; a turn
+     * cancelled while its model was asked has recorded none either.
      */
-    private static TurnOutcome outcomeOf(Turn turn) {
+    private TurnOutcome outcomeOf(Turn turn) {
         if (!turn.waitsForAnswer()) {
             return turn.outcome().orElseGet(() -> TurnOutcome.cancelled(Usage.ZERO, 0));
         }
+        TurnProgress soFar = TurnProgress.of(turnService().messages(turn.id()));
         return TurnOutcome.waiting(
                 turn.interruptions().stream().map(Interruption::id).collect(Collectors.toUnmodifiableSet()),
-                turn.interruptions(),
-                turn.outcome().map(TurnOutcome::usage).orElse(Usage.ZERO),
-                turn.outcome().map(TurnOutcome::rounds).orElse(0));
+                turn.interruptions(), soFar.usage(), soFar.modelRounds());
     }
 }

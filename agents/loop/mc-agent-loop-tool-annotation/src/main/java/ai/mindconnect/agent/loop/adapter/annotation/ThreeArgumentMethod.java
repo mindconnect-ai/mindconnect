@@ -14,5 +14,5 @@ import java.io.Serializable;
 @FunctionalInterface
 public interface ThreeArgumentMethod<A, B, C, R> extends Serializable {
 
-    R apply(A first, B second, C third);
+    R apply(A first, B second, C third) throws Exception;
 }

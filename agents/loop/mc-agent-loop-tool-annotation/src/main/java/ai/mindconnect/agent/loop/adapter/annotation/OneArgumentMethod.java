@@ -14,5 +14,5 @@ import java.io.Serializable;
 @FunctionalInterface
 public interface OneArgumentMethod<A, R> extends Serializable {
 
-    R apply(A argument);
+    R apply(A argument) throws Exception;
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.plugin.datetime.DateTimePlugin;
@@ -31,7 +32,7 @@ class SessionRuntimeWithoutDateTimeTest {
             model.answer(TurnMessage.assistant("Done."));
             runtime.start(session, "Plan.");
 
-            String instructions = model.nextPrompt().instructions();
+            String instructions = model.nextRequest().instructions();
             assertThat(instructions).startsWith("You are planner.").doesNotContain("## Date and time");
             assertThat(registry.find(TokenCounter.class)).isPresent();
         }

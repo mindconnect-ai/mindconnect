@@ -16,13 +16,17 @@ public final class TodoReadToolFactory implements ToolFactory {
 
     @Override public String group() { return "todo"; }
 
+    /** A runtime without the service is not offered the tool: not an error, most runtimes go without. */
     @Override
     public void bind(ToolEnvironment env) {
-        this.service = env.require(TodoListService.class);
+        this.service = env.get(TodoListService.class).orElse(null);
     }
 
     @Override
     public boolean isAvailable() { return service != null; }
+
+    @Override
+    public String unavailableBecause() { return "the runtime has no TodoListService; TodoPlugin installs it"; }
 
     @Override
     public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {

@@ -16,13 +16,17 @@ public final class MemoryDeleteToolFactory implements ToolFactory {
 
     @Override public String group() { return MemoryReadTool.GROUP; }
 
+    /** A runtime without the service is not offered the tool: not an error, most runtimes go without. */
     @Override
     public void bind(ToolEnvironment env) {
-        this.service = env.require(UserMemoryService.class);
+        this.service = env.get(UserMemoryService.class).orElse(null);
     }
 
     @Override
     public boolean isAvailable() { return service != null; }
+
+    @Override
+    public String unavailableBecause() { return "the runtime has no UserMemoryService; UserMemoryPlugin installs it"; }
 
     /** Which memory the tool works on — the user's own, this agent's, or both; see {@link MemoryReach}. */
     @Override

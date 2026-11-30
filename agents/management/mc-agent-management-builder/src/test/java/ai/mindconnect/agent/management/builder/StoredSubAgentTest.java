@@ -1,0 +1,81 @@
+package ai.mindconnect.agent.management.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.management.api.domain.ManagedAgent;
+import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+
+/**
+ * A session on a stored agent that hands work to a stored sub-agent: the sub-agent's session runs on
+ * the sub-agent, not on the stored agent its caller follows.
+ */
+@Timeout(30)
+class StoredSubAgentTest {
+
+    @TempDir
+    Path data;
+
+    @Test
+    void the_sub_agent_of_a_session_on_a_stored_agent_runs_on_its_own_definition() {
+        InstructionsModel model = new InstructionsModel();
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .build()) {
+            runtime.agentManagement().create(ManagedAgent.of(
+                    AgentDefinition.of("researcher", "Researches.", "Researcher instructions.")));
+            ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(
+                    AgentDefinition.of("lead", "Leads.", "Lead instructions.").withSubAgents(List.of("researcher"))));
+            ManagedSession opened = runtime.sessionManagement().open(SessionSpec.of(UserId.of("ada")), lead.id());
+            Session session = runtime.sessionRuntime().session(opened.id());
+
+            runtime.sessionRuntime().ask(session, "Research it.");
+
+            assertThat(model.instructions).hasSizeGreaterThanOrEqualTo(3);
+            assertThat(model.instructions.get(0)).contains("Lead instructions.");
+            assertThat(model.instructions.get(1)).as("the sub-agent's turn")
+                    .contains("Researcher instructions.").doesNotContain("Lead instructions.");
+        }
+    }
+
+    /** The lead hands out once, everyone else answers; keeps the instructions of every turn's model call. */
+    private static final class InstructionsModel implements ModelGateway {
+        private final List<String> instructions = new CopyOnWriteArrayList<>();
+
+        @Override
+        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+            if (requestId.startsWith("session-title")) {
+                return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+            }
+            instructions.add(prompt.instructions());
+            TurnMessage answer = instructions.size() == 1
+                    ? TurnMessage.toolCalls(List.of(new ToolCall("r1", "run_agent",
+                            Map.of("name", "researcher", "message", "Research it."))))
+                    : TurnMessage.assistant("Done.");
+            return LlmAnswer.of(List.of(answer), new Usage(1, 1));
+        }
+
+        @Override
+        public void cancel(String requestId) {
+        }
+    }
+}

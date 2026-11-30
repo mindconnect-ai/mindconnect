@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -92,12 +93,12 @@ class SessionRuntimeRestartTest {
 
             assertThat(resumed.id()).isEqualTo(session.id());
             assertThat(open).hasValueSatisfying(turn -> assertThat(turn.id()).isEqualTo(waiting.id()));
-            model.nextPrompt();
+            model.nextRequest();
             model.answer(TurnMessage.assistant("Deployed to staging."));
             Turn ended = after.resume(open.get(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(ScriptedModel.userTexts(model.nextPrompt())).containsExactly("Deploy it.", "Use the staging server.");
+            assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.", "Use the staging server.");
         }
     }
 }

@@ -36,7 +36,7 @@ public final class RemoteMcpAgentLoopDemo {
                 .mcpServer(McpServer.http("deepwiki", "https://mcp.deepwiki.com/mcp"))
                 // An MCP tool asks before it runs; DeepWiki's only read, and this program allows them.
                 .permissionRule(PermissionRule.allow("deepwiki_read_wiki_structure"),
-                        PermissionRule.allow("deepwiki_read_wiki_contents"), PermissionRule.allow("deepwiki_ask_question"))
+                        PermissionRule.allow("deepwiki_read_wiki_contents"), PermissionRule.allow("deepwiki_ask_wiki_question"))
                 .build()) {
 
             String task = "Which transports does the repository modelcontextprotocol/java-sdk support?";

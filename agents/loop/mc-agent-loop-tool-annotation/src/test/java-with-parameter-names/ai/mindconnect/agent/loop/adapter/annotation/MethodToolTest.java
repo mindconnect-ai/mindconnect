@@ -3,6 +3,7 @@ package ai.mindconnect.agent.loop.adapter.annotation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -63,6 +64,11 @@ class MethodToolTest {
         @ToolMethod("Fails.")
         String broken() {
             throw new IllegalStateException("the sensor is down");
+        }
+
+        @ToolMethod("The reading of a sensor that is not reached.")
+        String unreachable() throws IOException {
+            throw new IOException("no route to the sensor");
         }
 
         @ToolMethod("A count, as a number.")
@@ -244,6 +250,8 @@ class MethodToolTest {
     @Test
     void what_the_method_throws_is_a_failed_result_the_model_reads() {
         assertThat(call(MethodTool.of(clock::broken), Map.of())).isEqualTo(ToolOutput.failed("the sensor is down"));
+        // A checked exception in the signature does not keep the method from being referenced.
+        assertThat(call(MethodTool.of(clock::unreachable), Map.of())).isEqualTo(ToolOutput.failed("no route to the sensor"));
     }
 
     @Test

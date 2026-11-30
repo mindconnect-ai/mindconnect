@@ -243,6 +243,8 @@ class SessionRuntimeBuilderTest {
             assertThatThrownBy(() -> runtime.ask(other, "Weather again?"))
                     .isInstanceOfSatisfying(TurnNotCompletedException.class, notCompleted -> {
                         assertThat(notCompleted.outcome().waits()).isTrue();
+                        // The model round that asked for the call is counted, though a parked turn keeps no outcome.
+                        assertThat(notCompleted.outcome().rounds()).isEqualTo(1);
                         assertThat(notCompleted.outcome().interruptions()).extracting(asked -> asked.call().toolName())
                                 .containsExactly("get_weather");
                     });

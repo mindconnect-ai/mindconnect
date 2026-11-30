@@ -23,11 +23,11 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
 /**
- * Everything at once, in a session: the shipped tools (bash, files, web), bash only after approval, a
- * question to the user, a skill and a sub-agent read from directories ({@code src/main/resources}),
- * and two turns in one session. The agent takes its share of the tools by naming them. It runs
- * unattended: every approval is given, and the user's answer is fixed. The loop level states the same
- * with {@code AgentLoopBuilder}: {@code ToolboxAgentLoopDemo}.
+ * Everything at once, in a session: the shipped tools (bash, files, web), the tools that change things
+ * (bash, file_write) only after approval, a question to the user, a skill and a sub-agent read from
+ * directories ({@code src/main/resources}), and two turns in one session. The agent takes its share of
+ * the tools by naming them. It runs unattended: every approval is given, and the user's answer is
+ * fixed. The loop level states the same with {@code AgentLoopBuilder}: {@code ToolboxAgentLoopDemo}.
  *
  * <p>Run with {@code OPENAI_API_KEY} and {@code TAVILY_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.ToolboxDemo}
