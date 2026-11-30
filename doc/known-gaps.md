@@ -34,8 +34,6 @@ and the rule it violates.
   Found 2026-10-14 while moving knowledge. Size: small. Rule: –.
 - [ ] **agents/runtime/mc-agent-memory-strategies** `SummarizingWindowStrategy` keeps two public methods without a caller (`compressUncompressedToolResults`, `recompressAllToolResults`); delete them.
   Found 2026-10-14 in mc-sandbox claude-todos.md, confirmed in code on 2026-10-15. Size: small. Rule: No defensive redundancy.
-- [ ] **agents/platform/spring/mc-agent-cli** `RemoteAgentClient` (streaming frames, bearer header via `RemoteClientFactory`) has no test; a test against a stubbed HTTP server would cover the CLI's remote path.
-  Found 2026-10-14 in mc-sandbox claude-todos.md. Size: one wave. Rule: D9.
 - [ ] **agents/runtime/mc-agent-runtime-core** `MemoryStrategy` takes an `AuthenticationInfo` in `buildWindow`, `compressEligibleToolResults`, `onAfterTurn` and `compress` next to the `AgentSession` that already carries it; drop the parameter.
   Found 2026-10-14 in mc-sandbox claude-todos.md. Size: one wave. Rule: no defensive redundancy.
 - [ ] **agents/runtime/mc-agent-runtime-core** `WorkingMemoryRepository` takes an `AuthenticationInfo` in all six methods that no adapter uses and whose own javadoc already describes as gone; drop it and fix the callers.

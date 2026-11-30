@@ -284,7 +284,7 @@ mvn -f agents/pom.xml clean install -DskipTests
 # Start the agent server
 mvn -f agents/platform/spring/mc-agent-api-app/pom.xml spring-boot:run
 
-# Start the CLI (connects to a running agent server)
+# Start the CLI (runs the agent runtime in its own process)
 mvn -f agents/platform/spring/mc-agent-cli/pom.xml spring-boot:run
 ```
 

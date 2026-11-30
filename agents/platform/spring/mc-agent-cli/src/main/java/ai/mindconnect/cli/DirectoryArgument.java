@@ -4,9 +4,9 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
 /**
- * A directory as typed after {@code /cd} or {@code /add-dir}. Whoever
- * validates it — the local runtime or a remote server — resolves a relative
- * path against its own process directory, which is not what the user means:
+ * A directory as typed after {@code /cd} or {@code /add-dir}. The runtime
+ * that validates it resolves a relative path against its own process
+ * directory, which is not what the user means:
  * {@code /cd ..} is meant from where the session works. So a relative path
  * is resolved here, against the session's working directory, before it is
  * sent.

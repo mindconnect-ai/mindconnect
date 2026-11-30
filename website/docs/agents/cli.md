@@ -5,9 +5,9 @@ sidebar_position: 7
 
 # CLI client
 
-`mc-agent-cli` is a terminal chat client for the agents. By default it runs
-**locally** — the agent runtime is embedded in the CLI process, so you don't
-need a separate server. It can also connect to a remote agent server.
+`mc-agent-cli` is a terminal chat client for the agents. It runs **locally** —
+the agent runtime is embedded in the CLI process, so you don't need a separate
+server.
 
 ## Run it
 
@@ -15,10 +15,9 @@ need a separate server. It can also connect to a remote agent server.
 mvn -f agents/platform/spring/mc-agent-cli/pom.xml spring-boot:run
 ```
 
-On start it shows whether it's in **local** or **remote** mode, lets you pick
-an agent, and resumes or starts a session. It remembers where you were (agent
-and session) and jumps straight back in on the next start; in the session
-picker, `/delete <n>` removes a stored session.
+On start it lets you pick an agent, and resumes or starts a session. It
+remembers where you were (agent and session) and jumps straight back in on the
+next start; in the session picker, `/delete <n>` removes a stored session.
 
 ## Environment variables
 
@@ -36,24 +35,6 @@ Unlike the Admin UI, the CLI does **not** require
 the environment and stores nothing encrypted.
 :::
 
-## Local vs. remote mode
-
-By default the CLI runs in **local mode** (embedded runtime). To talk to a
-running agent server instead, set the remote URL in
-`agents/platform/spring/mc-agent-cli/src/main/resources/application.yaml`:
-
-```yaml
-mindconnect:
-  remote:
-    url: http://localhost:8080
-```
-
-A server with authentication switched on also needs a token: set
-`mindconnect.remote.token` (or the environment variable `MC_REMOTE_TOKEN`) and
-the CLI sends it as `Authorization: Bearer <token>` with every request. The
-server works out the user from that token; `mindconnect.user.id` only names
-the owner of local-mode data.
-
 ## Using the CLI
 
 Once you're in a session, just type a message and press Enter to send it to the
@@ -69,8 +50,8 @@ current agent. Everything starting with `/` is a command.
 | `/memory` | Show full context: system prompt + current window + token usage |
 | `/compress` | Summarise everything before the last turn — for an agent whose [memory](./memory.md) keeps a summary |
 
-When a tool needs an approval, the turn waits and the CLI asks: in local mode
-answer at the keyboard — `y` allows the call once, `a` allows the tool for
+When a tool needs an approval, the turn waits and the CLI asks: answer at the
+keyboard — `y` allows the call once, `a` allows the tool for
 the rest of the session, `n` denies it — then Enter.
 
 ### Tools & inspection
@@ -99,7 +80,7 @@ the rest of the session, `n` denies it — then Enter.
 
 | Command | What it does |
 |---------|--------------|
-| `/new` | Start a new session (keep the same agent) — in local mode it works in the directory the CLI was launched in |
+| `/new` | Start a new session (keep the same agent) — it works in the directory the CLI was launched in |
 | `/cd <dir>` | Change the session's working directory (`~` and relative paths allowed; `/cd` alone clears it). The file tools and `bash` work there from the next message on, and the model is told |
 | `/add-dir <dir>` | Let the tools reach one more directory by absolute path, beside the working directory |
 | `/dirs` | Show the session's working and additional directories |
@@ -110,7 +91,7 @@ the rest of the session, `n` denies it — then Enter.
 
 ## Where data lives
 
-In local mode the CLI persists under one root, `mindconnect.data.base-dir`
+The CLI persists under one root, `mindconnect.data.base-dir`
 (default `data`):
 
 - `data/system/agents` — agent definitions
@@ -121,7 +102,7 @@ In local mode the CLI persists under one root, `mindconnect.data.base-dir`
 - `data/<namespace>/users/<userId>/workspace` — the user's own workspace files
 
 One process serves a namespace: a second process opening the same namespace of
-the same data directory (the Admin UI, say, while the CLI runs in local mode)
+the same data directory (the Admin UI, say, while the CLI runs)
 stops at startup with a message saying so.
 
 The user id defaults to `mindconnect.user.id` from `application.yaml` — override

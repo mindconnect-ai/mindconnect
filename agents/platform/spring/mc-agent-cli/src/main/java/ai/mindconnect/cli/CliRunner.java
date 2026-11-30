@@ -11,10 +11,7 @@ import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.cli.agentclient.AgentClient;
-import ai.mindconnect.cli.agentclient.LocalAgentClient;
-import ai.mindconnect.cli.agentclient.LocalClientFactory;
 import ai.mindconnect.cli.agentclient.MemoryView;
-import ai.mindconnect.cli.agentclient.RemoteClientFactory;
 import ai.mindconnect.cli.agentclient.StreamEvent;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,22 +30,19 @@ public class CliRunner implements CommandLineRunner {
     private static final DateTimeFormatter DATE_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
-    private final LocalClientFactory localFactory;
-    private final RemoteClientFactory remoteFactory;
+    private final AgentClient client;
     private final InitialDataLoader initialDataLoader;
     private final CliStateStore stateStore;
     private final String userId;
     private final com.fasterxml.jackson.databind.ObjectMapper prettyMapper;
     private final com.fasterxml.jackson.databind.ObjectMapper plainMapper;
 
-    public CliRunner(LocalClientFactory localFactory,
-                     RemoteClientFactory remoteFactory,
+    public CliRunner(AgentClient client,
                      InitialDataLoader initialDataLoader,
                      CliStateStore stateStore,
                      @Value("${mindconnect.user.id:${user.name}}") String userId,
                      JsonMapperFactory json) {
-        this.localFactory = localFactory;
-        this.remoteFactory = remoteFactory;
+        this.client = client;
         this.initialDataLoader = initialDataLoader;
         this.stateStore = stateStore;
         this.userId = userId;
@@ -66,16 +60,6 @@ public class CliRunner implements CommandLineRunner {
         UserId userId = UserId.of(this.userId);
 
         printBanner();
-
-        AgentClient client;
-
-        if (remoteFactory.isConfigured()) {
-            client = remoteFactory.createAgentClient();
-            System.out.println("[Remote mode → " + remoteFactory.getRemoteUrl() + "]\n");
-        } else {
-            client = localFactory.createAgentClient();
-            System.out.println("[Local mode]\n");
-        }
 
         initialDataLoader.load((type, name, diff) -> {
             System.out.println("\n\033[33m⚠ Initial data update: " + type + " '" + name + "' differs from stored version:\033[0m");
@@ -131,7 +115,7 @@ public class CliRunner implements CommandLineRunner {
                 }
 
                 if (input.equals("/new")) {
-                    session = client.startSession(selectedAgent.id(), userId, launchDir(client));
+                    session = client.startSession(selectedAgent.id(), userId, launchDir());
                     stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
                     printSessionHeader(selectedAgent, session);
                     printHistory(session, client);
@@ -273,7 +257,7 @@ public class CliRunner implements CommandLineRunner {
                                              UserId userId, AgentClient client) {
         List<ManagedSession> sessions = client.listSessions(agent.id(), userId);
         if (sessions.isEmpty()) {
-            return client.startSession(agent.id(), userId, launchDir(client));
+            return client.startSession(agent.id(), userId, launchDir());
         }
 
         while (true) {
@@ -306,14 +290,14 @@ public class CliRunner implements CommandLineRunner {
 
             try {
                 int idx = Integer.parseInt(input);
-                if (idx == 0) return client.startSession(agent.id(), userId, launchDir(client));
+                if (idx == 0) return client.startSession(agent.id(), userId, launchDir());
                 if (idx >= 1 && idx <= current.size()) {
                     return current.get(idx - 1);
                 }
             } catch (NumberFormatException ignored) {}
 
             System.out.println("[Invalid selection, starting new session.]");
-            return client.startSession(agent.id(), userId, launchDir(client));
+            return client.startSession(agent.id(), userId, launchDir());
         }
     }
 
@@ -350,13 +334,9 @@ public class CliRunner implements CommandLineRunner {
         return title + "  [" + date + "]  " + session.id().value().substring(0, 8) + "…";
     }
 
-    /**
-     * Where a new session works: the directory the CLI was launched in — in
-     * local mode, where that directory is on this machine. A remote server
-     * has its own filesystem; there the session takes the server's default.
-     */
-    private static String launchDir(AgentClient client) {
-        return client instanceof LocalAgentClient ? System.getProperty("user.dir") : null;
+    /** Where a new session works: the directory the CLI was launched in. */
+    private static String launchDir() {
+        return System.getProperty("user.dir");
     }
 
     private static String rootMessage(Throwable t) {
@@ -538,12 +518,9 @@ public class CliRunner implements CommandLineRunner {
         Thread cancelWatcher = startCancelWatcher(session.id(), client, streamDone, cancelSent, asked);
         try {
             client.chat(session.id(), userMessage, event -> {
-                // After the user has pressed q, drop any further events. In the
-                // local-client path the LLM stream keeps producing tokens
-                // server-side until the loop checks the cancel flag — without
-                // this filter those tokens would still render. In the remote
-                // path the SSE call is hard-aborted in cancelChat(), so this is
-                // mostly defensive (covers a final in-flight frame).
+                // After the user has pressed q, drop any further events. The LLM
+                // stream keeps producing tokens until the loop checks the cancel
+                // flag — without this filter those tokens would still render.
                 if (cancelSent.get()) return;
                 switch (event) {
                     case StreamEvent.Token t -> {
@@ -582,66 +559,10 @@ public class CliRunner implements CommandLineRunner {
                         System.out.flush();
                         inStatus[0] = true;
                     }
-                    case StreamEvent.Reviewing rv -> {
-                        endTextLine(textActive, streamedLines);
-                        System.out.print("\r\033[K  \033[90m⏳ reviewing (" + rv.reviewerName() + ")…\033[0m");
-                        System.out.flush();
-                        inStatus[0] = true;
-                    }
-                    case StreamEvent.ReviewerDecision rd -> {
-                        // Replace the "reviewing…" status line with a permanent
-                        // marker so the user always sees that the reviewer ran.
-                        if (inStatus[0]) {
-                            System.out.print("\r\033[K");
-                            inStatus[0] = false;
-                        }
-                        String marker = switch (rd.verdict()) {
-                            case PASSED   -> "✓";
-                            case MODIFIED -> "✎";
-                            case BLOCKED  -> "⛔";
-                        };
-                        String label = switch (rd.verdict()) {
-                            case PASSED   -> "passed";
-                            case MODIFIED -> "modified";
-                            case BLOCKED  -> "blocked";
-                        };
-                        System.out.println("  \033[90m" + marker + " "
-                                + rd.reviewerName() + " (" + label + ")\033[0m");
-                        // The marker is one line, count it for any follow-up rewriter
-                        // logic (for PASSED nothing else changes; for MODIFIED/BLOCKED
-                        // ResponseRevised will erase streamed lines next).
-                        streamedLines[0]++;
-                    }
-                    case StreamEvent.ResponseRevised rev -> {
-                        // Erase the status line and everything we have streamed so far,
-                        // including the ReviewerDecision marker line printed just before.
-                        if (inStatus[0]) {
-                            System.out.print("\r\033[K");
-                            inStatus[0] = false;
-                        }
-                        for (int i = 0; i < streamedLines[0]; i++) {
-                            System.out.print("\033[1A\033[2K");
-                        }
-                        System.out.print("\r\033[K");
-                        // Reprint a slim header (marker is already shown by the ReviewerDecision
-                        // handler — but that line was just erased, so we emit a fresh one).
-                        String header = rev.blocked() ? "⛔" : "✎";
-                        System.out.println("\033[90m" + header + " " + rev.reason() + "\033[0m");
-                        System.out.print(rev.finalText());
-                        System.out.flush();
-                        streamed[0].setLength(0);
-                        streamed[0].append(rev.finalText());
-                        streamedLines[0] = 1;  // for the header line we just printed
-                        for (int i = 0; i < rev.finalText().length(); i++) {
-                            if (rev.finalText().charAt(i) == '\n') streamedLines[0]++;
-                        }
-                    }
                     // The turn's token counts. Nothing is printed for them:
                     // the REPL has no per-turn footer, and adding one changes
                     // every answer's shape. /memory remains the place to look.
                     case StreamEvent.TurnUsage u -> { }
-                    // Reasoning is shown in the chat UI; the terminal stays quiet.
-                    case StreamEvent.Thinking th -> { }
                     case StreamEvent.Done d -> {
                         if (inStatus[0]) {
                             System.out.print("\r\033[K");
@@ -679,22 +600,11 @@ public class CliRunner implements CommandLineRunner {
                     }
                     case StreamEvent.ApprovalRequested ar -> {
                         if (inStatus[0]) { System.out.print("\r\033[K"); inStatus[0] = false; }
-                        if (client.answersApprovals()) {
-                            System.out.println("\n\033[33m⚠ approval required: tool '" + ar.toolName() + "' "
-                                    + ar.arguments() + "\033[0m");
-                            System.out.print("  allow? [y] once, [a] for this session, [n] deny, then enter: ");
-                            System.out.flush();
-                            asked.set(ar);
-                        } else {
-                            System.out.println("\n\033[33m⚠ approval required: tool '" + ar.toolName()
-                                    + "' — answer the card in the web UI to continue\033[0m");
-                        }
-                    }
-                    case StreamEvent.SubAgentError sErr -> {
-                        endTextLine(textActive, streamedLines);
-                        System.out.println("  \033[90m↳ error: " + sErr.agentName()
-                                + ": " + sErr.error() + "\033[0m");
-                        streamedLines[0]++;
+                        System.out.println("\n\033[33m⚠ approval required: tool '" + ar.toolName() + "' "
+                                + ar.arguments() + "\033[0m");
+                        System.out.print("  allow? [y] once, [a] for this session, [n] deny, then enter: ");
+                        System.out.flush();
+                        asked.set(ar);
                     }
                     // A message of the user's that entered the running turn: shown as what the user said.
                     case StreamEvent.Steered st -> {
@@ -725,7 +635,7 @@ public class CliRunner implements CommandLineRunner {
     /**
      * Spawns a daemon thread that polls {@code System.in.available()} and
      * watches for a {@code q} character followed by a newline. On match, it
-     * fires a single {@code cancelChat} to the server and sets {@code cancelSent}.
+     * fires a single {@code cancelChat} and sets {@code cancelSent}.
      * While the turn waits for an approval, {@code y}, {@code a} or {@code n}
      * answers it instead.
      * The thread exits as soon as {@code streamDone} flips to true (or it is
@@ -823,7 +733,7 @@ public class CliRunner implements CommandLineRunner {
      * transient status line — sub-agent activity has to coexist with the
      * parent's own status updates without flicker). Recursively unwraps
      * nested {@link StreamEvent.SubAgentEvent}s, increasing the indent each
-     * level. Sub-agent {@code Token} / {@code Done} / reviewer events are
+     * level. Sub-agent {@code Token} / {@code Done} events are
      * intentionally suppressed: the sub-agent's draft answer reaches the
      * parent as a {@code tool_call_result}, so the user sees it once.
      *
@@ -869,13 +779,7 @@ public class CliRunner implements CommandLineRunner {
                 System.out.println("\033[90m" + indent + "done: " + sd.agentName() + "\033[0m");
                 return 1;
             }
-            case StreamEvent.SubAgentError sErr -> {
-                System.out.println("\033[90m" + indent + "error: " + sErr.agentName()
-                        + ": " + sErr.error() + "\033[0m");
-                return 1;
-            }
-            // Token / Done / Reviewing / ReviewerDecision / ResponseRevised:
-            // intentionally suppressed for sub-agent activity.
+            // Token / Done: intentionally suppressed for sub-agent activity.
             default -> { return 0; }
         }
     }
@@ -895,7 +799,7 @@ public class CliRunner implements CommandLineRunner {
      * Returns {@code null} when the input cannot be parsed.
      * <p>
      * For aliases that need to know the highest existing sequence number, the
-     * server's current history is loaded once via {@code client.loadHistory}.
+     * session's current history is loaded once via {@code client.loadHistory}.
      */
     private int[] parseDeleteMessageRange(String arg,
                                            ManagedSession session,

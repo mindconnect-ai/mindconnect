@@ -11,8 +11,8 @@ import ai.mindconnect.agent.session.api.domain.TurnId;
 /**
  * An event of a turn of the runtime as the stream event the CLI draws — one,
  * or none for what the CLI does not show. What a sub-agent does shows one
- * level below the turn, however deep it is nested — the same the server's
- * stream tells a remote CLI. Nothing is remembered between two events.
+ * level below the turn, however deep it is nested. Nothing is remembered
+ * between two events.
  */
 final class TurnStreamEvents {
 

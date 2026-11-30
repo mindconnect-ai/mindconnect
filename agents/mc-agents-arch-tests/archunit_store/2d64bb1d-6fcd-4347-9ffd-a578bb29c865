@@ -7,5 +7,3 @@ ai.mindconnect.cli.CliConfig is not in a starter, app, rest, ui or demo module (
 ai.mindconnect.cli.CliRunner is not in a starter, app, rest, ui or demo module (module mc-agent-cli)
 ai.mindconnect.cli.CliStateStore is not in a starter, app, rest, ui or demo module (module mc-agent-cli)
 ai.mindconnect.cli.InitialDataLoader is not in a starter, app, rest, ui or demo module (module mc-agent-cli)
-ai.mindconnect.cli.agentclient.LocalClientFactory is not in a starter, app, rest, ui or demo module (module mc-agent-cli)
-ai.mindconnect.cli.agentclient.RemoteClientFactory is not in a starter, app, rest, ui or demo module (module mc-agent-cli)

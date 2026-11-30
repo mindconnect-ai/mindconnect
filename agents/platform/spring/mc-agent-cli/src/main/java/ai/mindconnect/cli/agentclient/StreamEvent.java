@@ -6,29 +6,18 @@ import java.util.Map;
 import java.util.UUID;
 
 public sealed interface StreamEvent
-        permits StreamEvent.Token, StreamEvent.Thinking,
+        permits StreamEvent.Token,
                 StreamEvent.ToolCallStarted, StreamEvent.ToolCallResult,
                 StreamEvent.ToolCallFailed,
-                StreamEvent.AskingLlm, StreamEvent.Reviewing, StreamEvent.ReviewerDecision,
-                StreamEvent.ResponseRevised, StreamEvent.TurnUsage, StreamEvent.Done,
+                StreamEvent.AskingLlm, StreamEvent.TurnUsage, StreamEvent.Done,
                 StreamEvent.SubAgentStarted, StreamEvent.SubAgentEvent,
-                StreamEvent.SubAgentDone, StreamEvent.SubAgentError,
+                StreamEvent.SubAgentDone,
                 StreamEvent.ApprovalRequested, StreamEvent.Steered {
-
-    /** Verdict a response reviewer reached after running. */
-    enum ReviewerVerdict { PASSED, MODIFIED, BLOCKED }
 
     record Token(String text) implements StreamEvent {}
 
     /** A message of the user that entered the running turn, shown as the user's. */
     record Steered(String messageId, String text) implements StreamEvent {}
-
-    /**
-     * A piece of the model's reasoning, streamed as it forms — what a
-     * reasoning model does before the first {@link Token}. Purely for
-     * showing: the runtime never feeds it back to the model.
-     */
-    record Thinking(String text) implements StreamEvent {}
 
     record ToolCallStarted(String toolName, Map<String, Object> arguments) implements StreamEvent {}
 
@@ -44,29 +33,6 @@ public sealed interface StreamEvent
     record ToolCallFailed(String toolName, String error, long durationMs) implements StreamEvent {}
 
     record AskingLlm() implements StreamEvent {}
-
-    /**
-     * Fired before a response reviewer runs. The CLI may show a "reviewing…" status
-     * line. Always followed by exactly one {@link ReviewerDecision} for that reviewer
-     * — and additionally by a {@link ResponseRevised} when the verdict was MODIFIED
-     * or BLOCKED.
-     */
-    record Reviewing(String reviewerName) implements StreamEvent {}
-
-    /**
-     * Fired after a reviewer finished, regardless of outcome. Lets the CLI replace
-     * the "reviewing…" status line with a short permanent marker like
-     * "✓ answer-relevance-checker (passed)".
-     */
-    record ReviewerDecision(String reviewerName, ReviewerVerdict verdict) implements StreamEvent {}
-
-    /**
-     * Fired only when a reviewer altered the agent's draft answer (verdict MODIFIED
-     * or BLOCKED). Carries the final text the user should see. The CLI is expected
-     * to discard whatever it has already streamed and render {@link #finalText}
-     * instead. Always preceded by a {@link ReviewerDecision} for the same reviewer.
-     */
-    record ResponseRevised(String finalText, String reason, boolean blocked) implements StreamEvent {}
 
     /**
      * What the turn has cost so far: its own total over every model round,
@@ -130,10 +96,4 @@ public sealed interface StreamEvent
      */
     record SubAgentDone(UUID taskId, String agentName, SessionId subSessionId, String finalText)
             implements StreamEvent {}
-
-    /**
-     * Fired when a sub-agent run failed. The parent agent still receives a tool-result
-     * with the error message — this event is for live UI feedback only.
-     */
-    record SubAgentError(UUID taskId, String agentName, String error) implements StreamEvent {}
 }

@@ -27,9 +27,6 @@ mindconnect:
     # be anywhere: one user, their own machine. A server keeps this under
     # its tools base-dir.
     working-dir-root: /
-  # Uncomment to use remote agent server
-  # remote:
-  #   url: http://localhost:8080
 
   logging:
     level:

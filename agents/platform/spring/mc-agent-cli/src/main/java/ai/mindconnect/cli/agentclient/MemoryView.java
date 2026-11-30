@@ -4,8 +4,7 @@ import java.util.List;
 
 /**
  * What the model would be sent for a session right now, as the memory
- * commands print it. The shape is the one the server answers with under
- * {@code /api/sessions/{id}/memory}, so a remote answer is read as it is.
+ * commands print it.
  *
  * @param contextWindowTokens the model's window; {@code null} where it is not known
  */
