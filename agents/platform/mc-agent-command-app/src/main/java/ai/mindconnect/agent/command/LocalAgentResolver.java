@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.command;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -8,29 +10,56 @@ import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
 
 /**
- * The agent a session is opened with, by name: the project's agent of that name in the working
- * directory, else the user's of that name in the home's {@code agents/}, else the stored agent of
- * that name, else — for {@link #DEFAULT_AGENT} — the built-in assistant. Looked up once, when the
- * session is opened: a session keeps an agent file's definition as it was found, and follows a
- * stored agent as it stands when a turn begins.
+ * The agents a session can be opened with, by name: the project's agents in the working directory,
+ * then the user's in the home's {@code agents/}, then the stored agents, then the built-in
+ * {@link #DEFAULT_AGENT}. The first of a name is the one a session is opened with; a later one of
+ * the same name is shadowed by it. Looked up once, when the session is opened: a session keeps an
+ * agent file's definition as it was found, and follows a stored agent as it stands when a turn begins.
  */
 final class LocalAgentResolver {
 
     /** The agent used when none is named: enough to look around a project and change it. */
     static final String DEFAULT_AGENT = "assistant";
 
+    static final String PROJECT = "project";
+    static final String HOME = "home";
+    static final String STORED = "stored";
+    static final String BUILT_IN_SOURCE = "built-in";
+
+    /**
+     * The tools of a coding harness; what cannot be taken back by reading again asks first
+     * ({@link RuntimeOpener}). The sub-agent tools and the skill tool need no naming: they are offered
+     * once there is a project's or the home's agent to hand a task to, or a skill to load.
+     */
     private static final AgentDefinition BUILT_IN = new AgentDefinition(DEFAULT_AGENT,
             "A coding assistant working in the project directory.",
             "You are a coding assistant working in the user's project directory. Look at the files "
                     + "before you answer questions about them, and say what you changed.",
             ModelSettings.NONE,
-            ToolBinding.allOf("file_read", "file_write", "file_list", "grep", "ask_user"),
+            ToolBinding.allOf("file_read", "file_write", "file_edit", "file_list", "grep", "glob", "bash",
+                    "ask_user"),
             30, Map.of());
+
+    /**
+     * An agent as it was found.
+     *
+     * @param source   where: {@link #PROJECT}, {@link #HOME}, {@link #STORED} or {@link #BUILT_IN_SOURCE}
+     * @param stored   the stored agent; {@code null} for every other source
+     * @param shadowed whether an agent of the same name found before it is the one a session gets
+     */
+    record FoundAgent(AgentDefinition definition, String source, ManagedAgent stored, boolean shadowed) {
+
+        /** What a session is opened with: a stored agent by reference, else the definition as found. */
+        SessionAgent sessionAgent() {
+            return stored == null ? new SessionAgent.Own(definition, null) : new SessionAgent.Ref(stored.id());
+        }
+    }
 
     private final Path home;
     private final AgentManagement agents;
@@ -40,13 +69,32 @@ final class LocalAgentResolver {
         this.agents = agents;
     }
 
+    /** Every agent, in the order they are looked up in. */
+    List<FoundAgent> all(Path workingDirectory) {
+        List<FoundAgent> found = new ArrayList<>();
+        new DirectoryAgentResolver(workingDirectory.resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all()
+                .forEach(agent -> add(found, agent, PROJECT, null));
+        new DirectoryAgentResolver(home.resolve("agents")).all().forEach(agent -> add(found, agent, HOME, null));
+        agents.list().forEach(stored -> add(found, stored.definition(), STORED, stored));
+        add(found, BUILT_IN, BUILT_IN_SOURCE, null);
+        return found;
+    }
+
+    /** The agent of that name a session is opened with; empty when there is none. */
+    Optional<FoundAgent> find(String name, Path workingDirectory) {
+        return all(workingDirectory).stream()
+                .filter(agent -> !agent.shadowed() && agent.definition().name().equalsIgnoreCase(name))
+                .findFirst();
+    }
+
     /** @throws CommandException if there is no agent of that name */
     SessionAgent resolve(String name, Path workingDirectory) {
-        return new DirectoryAgentResolver(workingDirectory.resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).resolve(name)
-                .or(() -> new DirectoryAgentResolver(home.resolve("agents")).resolve(name))
-                .<SessionAgent>map(definition -> new SessionAgent.Own(definition, null))
-                .or(() -> agents.findByName(name).map(stored -> new SessionAgent.Ref(stored.id())))
-                .or(() -> DEFAULT_AGENT.equals(name) ? Optional.of(new SessionAgent.Own(BUILT_IN, null)) : Optional.empty())
+        return find(name, workingDirectory).map(FoundAgent::sessionAgent)
                 .orElseThrow(() -> CommandException.of(ExitCode.NOT_FOUND, "There is no agent " + name));
+    }
+
+    private static void add(List<FoundAgent> found, AgentDefinition agent, String source, ManagedAgent stored) {
+        boolean shadowed = found.stream().anyMatch(before -> before.definition().name().equalsIgnoreCase(agent.name()));
+        found.add(new FoundAgent(agent, source, stored, shadowed));
     }
 }

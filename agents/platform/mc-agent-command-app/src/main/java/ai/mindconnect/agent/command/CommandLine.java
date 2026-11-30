@@ -48,7 +48,7 @@ final class CommandLine {
             try (ManagementRuntime runtime = new RuntimeOpener(model).open(options.home(), options.lockWait(),
                     command.runsTurn())) {
                 CommandResult result = command.execute(new CommandContext(runtime, options.home(), workingDirectory,
-                        options.json(), out));
+                        options.json(), out, options.backgroundWait()));
                 print(result, options.json());
                 return result.exitCode().value();
             }

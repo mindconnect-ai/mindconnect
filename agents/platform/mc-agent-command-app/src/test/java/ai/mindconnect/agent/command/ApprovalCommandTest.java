@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.command.CommandRunner.Outcome;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 
 /**
@@ -161,6 +163,80 @@ class ApprovalCommandTest {
         assertThat(mc().run("cancel", session).exitCode()).isEqualTo(4);
         model.answer(TurnMessage.assistant("Hello again."));
         assertThat(mc().run("ask", session, "Still there?").out()).contains("Hello again.");
+    }
+
+    @Test
+    void a_turn_that_waits_reports_what_its_model_calls_cost_so_far_and_the_resume_adds_its_own() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+
+        Outcome asked = mc().run("--json", "ask", session, "Take a note.");
+        Outcome askedInText = mc().run("pending", session);
+
+        assertThat(asked.json().get("usage").get("inputTokens").asLong()).isEqualTo(10);
+        assertThat(asked.json().get("usage").get("outputTokens").asLong()).isEqualTo(1);
+        assertThat(asked.json().get("turns").get(0).get("status").asText()).isEqualTo("needs_approval");
+        assertThat(askedInText.exitCode()).isEqualTo(10);
+        model.answer(TurnMessage.assistant("Written."));
+        Outcome resumed = mc().run("resume", session, "--approve", "c1");
+        assertThat(resumed.out()).contains("usage: 20 input, 2 output tokens");
+    }
+
+    @Test
+    void several_answers_to_one_turn_are_given_in_one_resume() {
+        String session = mc().open();
+        model.answer(TurnMessage.toolCalls(List.of(
+                new ToolCall("c1", "file_write", Map.of("path", "one.txt", "content", "one")),
+                new ToolCall("c2", "file_write", Map.of("path", "two.txt", "content", "two")))));
+        Outcome asked = mc().run("--json", "ask", session, "Take two notes.");
+        assertThat(asked.json().get("interruptions")).extracting(each -> each.get("id").asText())
+                .containsExactlyInAnyOrder("c1", "c2");
+        model.answer(TurnMessage.assistant("One written."));
+
+        Outcome resumed = mc().run("--json", "resume", session, "--approve", "c1", "--reject", "c2", "Not that one");
+
+        assertThat(resumed.exitCode()).isZero();
+        assertThat(resumed.json().get("text").asText()).isEqualTo("One written.");
+        assertThat(project.resolve("one.txt")).hasContent("one");
+        assertThat(project.resolve("two.txt")).doesNotExist();
+    }
+
+    @Test
+    void the_messages_of_a_session_name_the_tool_and_its_arguments_of_each_call() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+        mc().run("ask", session, "Take a note.");
+        model.answer(TurnMessage.assistant("Written."));
+        mc().run("resume", session, "--approve", "c1");
+
+        Outcome shown = mc().run("session", "show", session, "--messages");
+        JsonNode messages = mc().run("--json", "session", "show", session, "--messages").json().get("messages");
+
+        assertThat(shown.out()).containsPattern("#\\d+ tool_call: c1 file_write \\{.*path=notes.txt.*}")
+                .containsPattern("#\\d+ tool_dispatched: c1 file_write")
+                .containsPattern("#\\d+ tool_result: c1 file_write \\S");
+        JsonNode called = messages.get(1).get("calls").get(0);
+        assertThat(messages.get(1).get("type").asText()).isEqualTo("tool_call");
+        assertThat(called.get("tool").asText()).isEqualTo("file_write");
+        assertThat(called.get("arguments").get("content").asText()).isEqualTo("hello");
+        assertThat(messages.get(2).get("calls").get(0).get("callId").asText()).isEqualTo("c1");
+    }
+
+    @Test
+    void the_built_in_assistant_offers_bash_and_asks_before_it_runs() {
+        String session = mc().open();
+        model.answer(call("c1", "bash", Map.of("command", "echo hi > out.txt")));
+
+        Outcome asked = mc().run("--json", "ask", session, "Run it.");
+
+        assertThat(model.prompts.getLast().tool()).extracting(ToolDefinition::name)
+                .contains("bash", "file_edit", "glob", "file_read", "file_write", "file_list", "grep");
+        assertThat(asked.exitCode()).isEqualTo(10);
+        assertThat(asked.json().get("interruptions").get(0).get("tool").asText()).isEqualTo("bash");
+        assertThat(project.resolve("out.txt")).doesNotExist();
+        model.answer(TurnMessage.assistant("Ran it."));
+        assertThat(mc().run("resume", session, "--approve", "c1").exitCode()).isZero();
+        assertThat(project.resolve("out.txt")).exists();
     }
 
     private int toolResults(String session) {

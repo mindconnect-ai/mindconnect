@@ -3,29 +3,71 @@ package ai.mindconnect.agent.command;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 
-/** {@code mc session show <id> [--messages]}: one session, with what was said in it where asked. */
+/**
+ * {@code mc session show <id> [--messages]}: one session and the sessions directly under it, with
+ * what was said in it where asked.
+ */
 record SessionShowCommand(String sessionId, boolean messages) implements Command {
 
-    /** A message as {@code --messages} prints it. */
-    record Message(int sequence, String type, String text) {
+    /**
+     * A tool call a message is about.
+     *
+     * @param tool      {@code null} where the call is not among the session's messages
+     * @param arguments what the model passed; {@code null} on a dispatch or a result, which name the call only
+     */
+    record CalledTool(String callId, String tool, Map<String, Object> arguments) {
 
-        static Message of(ManagedMessage stored) {
-            return new Message(stored.sequence(), stored.message().type().name().toLowerCase(Locale.ROOT),
-                    stored.message().text());
-        }
-
-        String line() {
-            return "#" + sequence + " " + type + ": " + text;
+        String words() {
+            return callId + " " + tool + (arguments == null ? "" : " " + arguments);
         }
     }
 
-    /** @param messages {@code null} without {@code --messages} */
-    record Shown(SessionSummary session, List<Message> messages) {
+    /**
+     * A message as {@code --messages} prints it.
+     *
+     * @param calls the calls a tool call requests, or the one a dispatch or a result is about; empty otherwise
+     */
+    record Message(int sequence, String type, String text, List<CalledTool> calls) {
+
+        static Message of(ManagedMessage stored, Map<String, ToolCall> callsById) {
+            TurnMessage message = stored.message();
+            List<CalledTool> calls = switch (message.type()) {
+                case TOOL_CALL -> message.toolCalls().stream()
+                        .map(call -> new CalledTool(call.callId(), call.toolName(), call.arguments())).toList();
+                case TOOL_DISPATCHED, TOOL_RESULT -> {
+                    String callId = String.valueOf(message.metadata().get("callId"));
+                    ToolCall call = callsById.get(callId);
+                    yield List.of(new CalledTool(callId, call == null ? null : call.toolName(), null));
+                }
+                default -> List.of();
+            };
+            return new Message(stored.sequence(), message.type().name().toLowerCase(Locale.ROOT), message.text(), calls);
+        }
+
+        String line() {
+            List<String> words = new ArrayList<>(calls.stream().map(CalledTool::words).toList());
+            if (!text.isEmpty()) {
+                words.add(text);
+            }
+            return "#" + sequence + " " + type + ": " + String.join(" ", words);
+        }
+    }
+
+    /**
+     * @param messages {@code null} without {@code --messages}
+     * @param children the sessions directly under it: its sub-agents' and its forks taken as children
+     */
+    record Shown(SessionSummary session, List<Message> messages, List<SessionSummary> children) {
     }
 
     static SessionShowCommand read(Arguments arguments) {
@@ -40,11 +82,23 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
         SessionManagement sessions = context.runtime().sessionManagement();
         ManagedSession session = context.managedSession(sessionId);
         SessionSummary summary = SessionSummary.of(session, sessions);
-        List<Message> said = messages ? sessions.messages(session.id()).stream().map(Message::of).toList() : null;
+        List<SessionSummary> children = sessions.children(session.id()).stream()
+                .map(child -> SessionSummary.of(child, sessions)).toList();
+        List<Message> said = messages ? said(sessions.messages(session.id())) : null;
         List<String> lines = new ArrayList<>(List.of(summary.lines()));
+        if (!children.isEmpty()) {
+            lines.add("children:");
+            children.forEach(child -> lines.add("  " + child.line()));
+        }
         if (said != null) {
             said.forEach(message -> lines.add(message.line()));
         }
-        return CommandResult.done(String.join(System.lineSeparator(), lines), new Shown(summary, said));
+        return CommandResult.done(String.join(System.lineSeparator(), lines), new Shown(summary, said, children));
+    }
+
+    private static List<Message> said(List<ManagedMessage> stored) {
+        Map<String, ToolCall> callsById = stored.stream().flatMap(message -> message.message().toolCalls().stream())
+                .collect(Collectors.toMap(ToolCall::callId, Function.identity(), (first, same) -> first));
+        return stored.stream().map(message -> Message.of(message, callsById)).toList();
     }
 }

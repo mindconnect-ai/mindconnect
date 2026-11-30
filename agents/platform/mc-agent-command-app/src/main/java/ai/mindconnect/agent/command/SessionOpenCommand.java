@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.command;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -33,13 +32,8 @@ record SessionOpenCommand(String agent, String directory) implements Command {
 
     @Override
     public CommandResult execute(CommandContext context) {
-        Path working = directory == null ? context.workingDirectory()
-                : context.workingDirectory().resolve(directory).normalize();
-        if (!Files.isDirectory(working)) {
-            throw CommandException.of(ExitCode.WRONG_CALL, "There is no directory " + working);
-        }
-        SessionAgent resolved = new LocalAgentResolver(context.home(), context.runtime().agentManagement())
-                .resolve(agent, working);
+        Path working = context.directory(directory);
+        SessionAgent resolved = context.agents().resolve(agent, working);
         ManagedSession session = context.runtime().sessionManagement().open(SessionSpec.LOCAL_USER, null, resolved,
                 null, new SessionDirectories(working.toString(), List.of()));
         return CommandResult.done(session.id().value(),

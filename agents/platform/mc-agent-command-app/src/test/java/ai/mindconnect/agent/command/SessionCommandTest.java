@@ -109,6 +109,22 @@ class SessionCommandTest {
     }
 
     @Test
+    void a_fork_taken_as_child_is_listed_under_its_source_and_shown_with_it() {
+        String session = mc().open();
+        String child = mc().run("session", "fork", session, "--child").out().strip();
+
+        Outcome children = mc().run("--json", "session", "list", "--children", session);
+        Outcome shown = mc().run("session", "show", session);
+
+        assertThat(children.exitCode()).isZero();
+        assertThat(children.json().get("sessions")).extracting(each -> each.get("id").asText()).containsExactly(child);
+        assertThat(mc().run("session", "list", "--children", session).out()).contains(child, "assistant");
+        assertThat(shown.out()).contains("children:", "  " + child + "  idle  assistant");
+        assertThat(mc().run("--json", "session", "show", child).json().get("children")).isEmpty();
+        assertThat(mc().run("session", "list", "--children", "no-such-session").exitCode()).isEqualTo(4);
+    }
+
+    @Test
     void a_session_that_does_not_exist_is_not_found() {
         assertThat(mc().run("ask", "no-such-session", "Hi.").exitCode()).isEqualTo(4);
         assertThat(mc().run("session", "show", "no-such-session").exitCode()).isEqualTo(4);

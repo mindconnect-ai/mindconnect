@@ -141,6 +141,12 @@ working directory: `AGENTS.md`, `.mindconnect/skills`, `.mindconnect/agents`
 and `.mindconnect/settings.json`. `file_write`, `file_edit` and `bash` ask
 first. An approval has no time limit.
 
+The built-in agent `assistant`, used when `session open` names none, has the
+tools of a coding harness: `file_read`, `file_write`, `file_edit`, `file_list`,
+`grep`, `glob`, `bash` and `ask_user`. It is offered `run_agent` (and the other
+sub-agent tools) once the project or the home keeps an agent to hand a task to,
+and `skill` once there is a skill to load.
+
 The models are the `llm-configs/*.json` files in the format of the Spring CLI's
 seed files (`initial-data/llm-configs`). `${VAR}` placeholders are resolved from
 the environment when the model is called. The default is the `model` of
@@ -154,42 +160,74 @@ check that the default config's key is set before a turn starts, and exit with
 | Command | What it does |
 | --- | --- |
 | `mc session open [--agent NAME] [--dir DIR]` | opens a session and prints its id; `--dir` defaults to the current directory; the agent is looked for in `<dir>/.mindconnect/agents/NAME.md`, `<home>/agents/NAME.md`, the stored agents, then the built-in `assistant` (the default) |
-| `mc session list` | the sessions, newest first |
-| `mc session show <id> [--messages]` | one session, with its messages if asked |
+| `mc session list [--children ID]` | the sessions, newest first; with `--children` the sessions directly under that one (its sub-agents' sessions and its forks taken as children), oldest first |
+| `mc session show <id> [--messages]` | one session and the sessions directly under it (id, status, agent), with its messages if asked; a tool call names its tool and arguments, a dispatch and a result the call id and tool |
 | `mc session fork <id> [--child]` | a new session with everything said so far; prints its id |
 | `mc session rename <id> <title>` | gives a session a title |
 | `mc session delete <id>` | deletes a session and the sessions under it |
-| `mc ask <session> "text"` | runs a turn until it has ended or waits; text mode streams the answer |
-| `mc resume <session> --approve ID [--always] \| --reject ID "why" \| --answer ID "text"` | answers what the turn waits for (repeatable) and runs it on, as `ask` |
+| `mc ask <session> "text"` | runs a turn until it has ended or waits, then until the session tree rests (see below); text mode streams the answers |
+| `mc resume <session> --approve ID [--always] \| --reject ID "why" \| --answer ID "text"` | answers what waits in the session or a session under it (repeatable; the answers to one turn go to it together) and runs on, as `ask` |
 | `mc pending <session>` | what waits for an answer, sub-agents' sessions included; exit code 10 when something waits, 0 when nothing does |
 | `mc cancel <session>` | ends the session's unfinished turn |
-| `mc agent list`, `mc agent show <name>` | the stored agents |
+| `mc agent list [--dir DIR]`, `mc agent show <name> [--dir DIR]` | the agents a session opened in `DIR` (default: the current directory) can run on, looked up where `session open --agent` looks: `project`, `home`, `stored`, `built-in`, each with its source; on a name clash the first is the one `session open` takes and `list` marks the others `shadowed`; `show` shows the one `session open` takes |
 | `mc help` | the usage text |
 
-Global options: `--home DIR`, `--json` (one JSON object instead of lines) and
-`--wait SECONDS` (wait for a data directory another process holds). An `ask` in
+Global options: `--home DIR`, `--json` (one JSON object instead of lines),
+`--wait SECONDS` (wait for a data directory another process holds) and
+`--background-wait SECONDS` (how long `ask` and `resume` wait for the session
+tree once their turn has stopped; default: no limit). An `ask` in
 a session whose turn waits for an answer is refused with exit 2: answer it with
 `resume` or end it with `cancel` first.
+
+### What `ask` and `resume` wait for
+
+A turn may leave work running when it stops: a sub-agent started in the
+background works on, and its report opens a further turn of the session. Since
+that work runs in the process of the call, `ask` and `resume` first wait until
+their turn has ended or waits for an answer, and then until the session tree
+rests: nothing in the session or a session under it works any more, or what is
+left waits for an answer. The session's turns that ran meanwhile are reported
+too, in order, so the result says what the agent said last; text mode streams
+each turn's answer on a line of its own.
+
+With `--background-wait SECONDS` the second wait ends after that time; the call
+then ends with status `busy` and exit 11. What still works is handed back to the
+data directory as the process ends, and goes on when `mc` runs next: the next
+`ask` or `resume` on the session runs it and waits for it as above. A call that
+does not run turns (`pending`, `session show`) picks it up too, but cuts it off
+again when it ends.
 
 ### The result of `ask` and `resume`
 
 ```json
-{"sessionId": "...", "turnId": "...", "status": "needs_approval", "text": null,
+{"sessionId": "...", "turnId": "...", "status": "needs_approval", "text": "Started.",
  "interruptions": [{"id": "call_1", "kind": "tool_approval", "sessionId": "...",
                     "tool": "bash", "arguments": {"command": "make deploy"}, "question": null}],
- "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null}
+ "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null,
+ "turns": [{"turnId": "...", "status": "done", "text": "Started.",
+            "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null}]}
 ```
 
-`status` is `done`, `needs_approval`, `needs_input`, `failed` or `cancelled`. A
-turn that ends without an answer (the round cap) is `failed`, and `error` says
-why. Text mode prints the same as readable lines.
+The fields speak for the whole call. `status` is the session tree's:
+`needs_approval` or `needs_input` while anything in it waits (`interruptions`
+lists it, also when a sub-agent's session asks — `sessionId` names that session,
+and `resume` on the session you asked in answers it), `busy` when
+`--background-wait` passed, else the last turn's: `done`, `failed` or
+`cancelled`. `turnId` is the turn the call started or answered, `text` and
+`error` are the last turn's, `usage` is what the turns' model calls cost
+together (counted from their messages, so a turn that waits reports what it has
+cost so far; a sub-agent's calls are in its own session). `turns` holds each
+turn of the session that ran in the call, in order, with its own `status`,
+`text`, `usage` and `error`. A turn that ends without an answer (the round cap)
+is `failed`, and `error` says why. Text mode prints the same as readable lines.
 
 ### Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | done |
-| 10 | the turn waits for an approval or an answer |
+| 10 | the turn, or a turn in a session under it, waits for an approval or an answer |
+| 11 | the session tree still works when `--background-wait` has passed |
 | 1 | failed: an error, or a turn that failed, was cancelled or ended without an answer |
 | 2 | wrong call (the usage text follows), or the model is not configured |
 | 3 | the data directory is in use by another process |

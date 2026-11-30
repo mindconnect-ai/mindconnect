@@ -2,82 +2,82 @@ package ai.mindconnect.agent.command;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.domain.SessionStatus;
+import ai.mindconnect.agent.session.api.domain.TurnId;
 
 /**
- * How a turn of {@code mc ask} or {@code mc resume} stands when the call returns: ended, or waiting
- * for what {@link #interruptions} lists. The status names are the session's where it waits
- * ({@code needs_approval}, {@code needs_input}) and the turn's where it ended ({@code failed},
- * {@code cancelled}); a turn that ended with an answer is {@code done}.
+ * How the session stands when {@code mc ask} or {@code mc resume} returns, and the session's turns
+ * that ran in the call — the one the call started or answered, then those the work it left running
+ * started, such as the turn a background sub-agent's report opens. The fields beside {@link #turns}
+ * speak for the whole call: the status is the session tree's — {@code needs_approval} or
+ * {@code needs_input} while anything in it waits, {@code busy} when it still works as the wait limit
+ * passes — else the last turn's.
  *
- * @param text  the answer; {@code null} while the turn has none
- * @param error why the turn failed or ended without an answer; {@code null} otherwise
+ * @param turnId        the turn the call started or answered; else the first of the turns, {@code null}
+ *                      when no turn of the session ran
+ * @param text          the last turn's answer; {@code null} while it has none
+ * @param interruptions what waits for an answer anywhere in the session tree
+ * @param usage         what the turns' model calls cost, together; {@code null} when no turn of the session
+ *                      ran in the call (a sub-agent's calls are counted in its own session)
+ * @param error         why the last turn failed or ended without an answer; {@code null} otherwise
  */
 record TurnResult(String sessionId, String turnId, String status, String text, List<OpenInterruption> interruptions,
-                  Usage usage, String error) {
+                  Usage usage, String error, List<TurnSummary> turns) {
 
-    static final String DONE = "done";
-
-    static TurnResult of(Turn turn) {
-        String text = turn.outcome() == null || turn.outcome().text().isEmpty() ? null : turn.outcome().text();
-        Usage usage = turn.outcome() == null ? Usage.ZERO : turn.outcome().usage();
-        return new TurnResult(turn.sessionId().value(), turn.id().value(), status(turn), text,
-                turn.interruptions().stream().map(OpenInterruption::of).toList(), usage, error(turn));
+    /**
+     * @param followed the turn the call started or answered; {@code null} for none of the session's own
+     * @param open     what waits for an answer in the session tree now
+     */
+    static TurnResult of(String sessionId, String followed, List<TurnSummary> turns, SessionStatus rest,
+                         List<Interruption> open) {
+        TurnSummary last = turns.isEmpty() ? null : turns.getLast();
+        String status = switch (rest) {
+            case NEEDS_ANSWER -> TurnSummary.waitingFor(open);
+            case BUSY -> TurnSummary.BUSY;
+            case IDLE -> last == null ? TurnSummary.DONE : last.status();
+        };
+        String turnId = followed != null || turns.isEmpty() ? followed : turns.getFirst().turnId();
+        return new TurnResult(sessionId, turnId, status,
+                last == null ? null : last.text(), open.stream().map(OpenInterruption::of).toList(),
+                turns.isEmpty() ? null : turns.stream().map(TurnSummary::usage).reduce(Usage.ZERO, Usage::plus),
+                last == null ? null : last.error(), turns);
     }
 
     ExitCode exitCode() {
-        if (DONE.equals(status)) {
+        if (TurnSummary.DONE.equals(status)) {
             return ExitCode.DONE;
         }
-        return interruptions.isEmpty() ? ExitCode.FAILED : ExitCode.WAITING;
+        if (TurnSummary.BUSY.equals(status)) {
+            return ExitCode.BUSY;
+        }
+        return TurnSummary.NEEDS_APPROVAL.equals(status) || TurnSummary.NEEDS_INPUT.equals(status)
+                ? ExitCode.WAITING : ExitCode.FAILED;
     }
 
-    /** The result of the call; {@code streamed} when the answer is on stdout already. */
-    CommandResult result(boolean streamed) {
+    /** The result of the call; what {@code stream} printed of the answers already is not printed again. */
+    CommandResult result(TextStream stream) {
         List<String> lines = new ArrayList<>();
-        if (streamed) {
+        if (stream.streamedAny()) {
             // Ends the line the answer stands on.
             lines.add("");
-        } else if (text != null) {
-            lines.add(text);
         }
+        turns.stream().filter(turn -> turn.text() != null && !stream.streamed(TurnId.of(turn.turnId())))
+                .forEach(turn -> lines.add(turn.text()));
         lines.add("status: " + status);
-        lines.add("session: " + sessionId + "  turn: " + turnId);
+        lines.add("session: " + sessionId + (turnId == null ? "" : "  turn: " + turnId));
+        if (turns.size() > 1) {
+            turns.forEach(turn -> lines.add("turn " + turn.turnId() + ": " + turn.status()));
+        }
         interruptions.forEach(interruption -> lines.add(interruption.line()));
-        lines.add("usage: " + usage.inputTokens() + " input, " + usage.outputTokens() + " output tokens");
+        if (usage != null) {
+            lines.add("usage: " + usage.inputTokens() + " input, " + usage.outputTokens() + " output tokens");
+        }
         if (error != null) {
             lines.add("error: " + error);
         }
         return new CommandResult(exitCode(), String.join(System.lineSeparator(), lines), this);
-    }
-
-    private static String status(Turn turn) {
-        if (turn.waitsForAnswer()) {
-            boolean approval = turn.interruptions().stream()
-                    .anyMatch(interruption -> Interruption.TOOL_APPROVAL.equals(interruption.kind()));
-            return name(approval ? ManagedSession.Status.NEEDS_APPROVAL : ManagedSession.Status.NEEDS_INPUT);
-        }
-        return switch (turn.status()) {
-            case COMPLETED -> DONE;
-            case CANCELLED -> name(TurnStatus.CANCELLED);
-            default -> name(TurnStatus.FAILED);
-        };
-    }
-
-    private static String error(Turn turn) {
-        if (turn.status() == TurnStatus.INCOMPLETE) {
-            return "The turn ended without an answer: " + turn.outcome().incompleteReason();
-        }
-        return turn.error();
-    }
-
-    private static String name(Enum<?> status) {
-        return status.name().toLowerCase(Locale.ROOT);
     }
 }

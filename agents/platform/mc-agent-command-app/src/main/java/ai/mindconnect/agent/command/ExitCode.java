@@ -14,7 +14,12 @@ enum ExitCode {
     /** The session, agent or interruption named is not there. */
     NOT_FOUND(4),
     /** The turn waits for an approval or an answer: {@code mc pending}, {@code mc resume}. */
-    WAITING(10);
+    WAITING(10),
+    /**
+     * The session tree still works when {@code --background-wait} has passed: what is left goes on
+     * when {@code mc} runs next.
+     */
+    BUSY(11);
 
     private final int value;
 

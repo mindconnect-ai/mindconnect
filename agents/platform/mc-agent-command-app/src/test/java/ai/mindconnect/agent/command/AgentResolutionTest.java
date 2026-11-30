@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -82,6 +83,45 @@ class AgentResolutionTest {
         assertThat(opened.exitCode()).isZero();
         assertThat(opened.json().get("workingDirectory").asText()).isEqualTo(other.toString());
         assertThat(mc().run("session", "open", "--dir", "missing").exitCode()).isEqualTo(2);
+    }
+
+    @Test
+    void agent_list_and_show_look_where_session_open_looks_and_mark_what_is_shadowed() throws IOException {
+        Files.createDirectories(project.resolve(".mindconnect/agents"));
+        Files.writeString(project.resolve(".mindconnect/agents/reviewer.md"), "You review for the project.");
+        Files.createDirectories(home.resolve("agents"));
+        Files.writeString(home.resolve("agents/reviewer.md"), "You review from home.");
+        Files.writeString(home.resolve("agents/writer.md"), "---\ndescription: Writes.\n---\nYou write.");
+        store(AgentDefinition.of("writer", "Writes as stored.", "You write as stored."),
+                AgentDefinition.of("keeper", "Keeps.", "You keep as stored."));
+
+        Outcome listed = mc().run("--json", "agent", "list");
+
+        assertThat(listed.exitCode()).isZero();
+        assertThat(listed.json().get("agents")).extracting(agent -> agent.get("name").asText() + " "
+                        + agent.get("source").asText() + " " + agent.get("shadowed").asBoolean())
+                .containsExactly("reviewer project false", "reviewer home true", "writer home false",
+                        "keeper stored false", "writer stored true", "assistant built-in false");
+        assertThat(mc().run("agent", "list").out()).contains("reviewer  home (shadowed)", "assistant  built-in");
+        Outcome writer = mc().run("agent", "show", "writer");
+        assertThat(writer.exitCode()).isZero();
+        assertThat(writer.out()).contains("agent: writer", "source: home", "You write.");
+        assertThat(mc().run("--json", "agent", "show", "keeper").json().get("status").asText()).isEqualTo("active");
+        assertThat(mc().run("--json", "agent", "show", "assistant").json().get("tools")).extracting(JsonNode::asText)
+                .contains("bash");
+        assertThat(mc().run("agent", "show", "nobody").exitCode()).isEqualTo(4);
+    }
+
+    @Test
+    void agent_list_with_dir_sees_that_directorys_project_agents() throws IOException {
+        Path other = Files.createDirectories(project.resolve("other"));
+        Files.createDirectories(other.resolve(".mindconnect/agents"));
+        Files.writeString(other.resolve(".mindconnect/agents/local.md"), "You work in the other directory.");
+
+        assertThat(mc().run("agent", "list").out()).doesNotContain("local");
+        assertThat(mc().run("agent", "list", "--dir", "other").out()).contains("local  project");
+        assertThat(mc().run("agent", "show", "local", "--dir", "other").out()).contains("source: project");
+        assertThat(mc().run("agent", "list", "--dir", "missing").exitCode()).isEqualTo(2);
     }
 
     private String instructionsOf(String agent) {
