@@ -37,7 +37,9 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
   - `mc-webscraper`: web scraping and content extraction (jsoup + Playwright backends)
   - `mc-pathaccessor`: navigate / read / write nested object & JSON paths
   - `mc-script-mini`: minimal embeddable script runner (MiniScript)
-  - `mc-initial-data`: seed an app from bundled classpath resources on first run
+  - `mc-initial-data`: seed an app from bundled entries on first run (plain Java, SLF4J only)
+  - `mc-initial-data-spring`: a Spring resource pattern (`classpath*:…/*.json`) as those
+    entries, for the starters and apps that configure one
 
 - **`taskqueue/`** — dependency-free task queue (virtual-thread workers,
   suspend/resume, retries, cron scheduling); the agents sub-agent engine runs on it
@@ -186,9 +188,8 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     and the apps; no tools, session, loop or shared module knows it. Spring lives in
     `platform/spring/` and nowhere else under `agents/` (held by `LevelDependencyTest` on the
     POMs and `AgentsArchitectureTest` on the bytecode; the known exceptions,
-    `mc-agent-tools-virtual-env`, the Spring extension
-    `mc-extension-demo` and, in the bytecode only, `mc-agent-registry-initialdata` and
-    `mc-mcp-gateway` through `common/mc-initial-data`, are listed there). Directly under `platform/` lie the
+    `mc-agent-tools-virtual-env` and the Spring extension
+    `mc-extension-demo`, are listed there). Directly under `platform/` lie the
     Spring-free modules: `mc-agent-protocol`, `mc-agent-protocol-openai`,
     `mc-agent-protocol-runtime`, `mc-agent-local` (`LocalSessionRuntimeBuilder`, the session
     runtime for one machine, without management) and `mc-agent-command-app` (`mc`, the runtime

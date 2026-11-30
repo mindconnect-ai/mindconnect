@@ -58,6 +58,7 @@
         <module>common/mc-file-manager</module>
         <module>common/mc-webscraper</module>
         <module>common/mc-initial-data</module>
+        <module>common/mc-initial-data-spring</module>
         <module>common/mc-arch-rules</module>
         <module>common/mc-common</module>
         <module>common/mc-jackson</module>

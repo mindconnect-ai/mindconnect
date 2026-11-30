@@ -2,6 +2,7 @@ package ai.mindconnect.mcp.gateway.adapter.pg;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.initialdata.InitialData;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
@@ -31,6 +32,8 @@ class PgMcpImportTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final Namespace OTHER = new Namespace("other");
+    private static final List<InitialData> BUNDLED = InitialData.fromClasspath(
+            PgMcpImportTest.class.getClassLoader(), List.of("initial-data/mcp-servers/gmail.json"));
 
     @TempDir
     Path dataDir;
@@ -98,7 +101,7 @@ class PgMcpImportTest {
         new FileMcpServerRepository(dataDir, ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of())).save(registration("files", "Files"));
         McpServerRepository acme = stores.serverRepository(ScopeSupplier.fixed(ACME));
 
-        BundledMcpRegistrations.seed(acme, "classpath:initial-data/mcp-servers/*.json", new JsonMapperFactory(List.of()));
+        BundledMcpRegistrations.seed(acme, BUNDLED, new JsonMapperFactory(List.of()));
 
         assertThat(acme.findAll())
                 .extracting(McpServerRegistration::displayName).containsExactly("Files", "My Gmail");
@@ -108,8 +111,8 @@ class PgMcpImportTest {
     void a_namespace_without_files_is_seeded_into_the_table() {
         McpServerRepository acme = stores.serverRepository(ScopeSupplier.fixed(ACME));
 
-        BundledMcpRegistrations.seed(acme, "classpath:initial-data/mcp-servers/*.json", new JsonMapperFactory(List.of()));
-        BundledMcpRegistrations.seed(acme, "classpath:initial-data/mcp-servers/*.json", new JsonMapperFactory(List.of()));
+        BundledMcpRegistrations.seed(acme, BUNDLED, new JsonMapperFactory(List.of()));
+        BundledMcpRegistrations.seed(acme, BUNDLED, new JsonMapperFactory(List.of()));
 
         assertThat(new PgMcpServerRepository(sql, ScopeSupplier.fixed(ACME)).findAll()).singleElement()
                 .satisfies(r -> {

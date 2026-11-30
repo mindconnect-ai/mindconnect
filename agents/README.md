@@ -184,8 +184,7 @@ one flat folder per module. The Spring-free delivery modules (the protocol and
 `mc-agent-local`, `mc-agent-command-app` — `mc`, the runtime as a shell command) lie directly under `platform/`. The rule is held on the POMs
 (`LevelDependencyTest`) and on the bytecode (`AgentsArchitectureTest`); its known exceptions are
 `mc-agent-tools-virtual-env` (its own Spring auto-configuration, a
-known gap), `mc-extension-demo` (an extension compiled against the admin app's Spring) and, in the
-bytecode only, `mc-agent-registry-initialdata` and `mc-mcp-gateway` (Spring `Resource`s through `common/mc-initial-data`).
+known gap) and `mc-extension-demo` (an extension compiled against the admin app's Spring).
 
 | Module | Purpose |
 |--------|---------|

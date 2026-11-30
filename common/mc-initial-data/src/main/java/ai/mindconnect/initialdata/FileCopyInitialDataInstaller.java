@@ -1,15 +1,14 @@
 package ai.mindconnect.initialdata;
 
-import org.springframework.core.io.Resource;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.stream.Stream;
 
 /**
- * Default {@link InitialDataInstaller}: copies each bundled resource into a
+ * Default {@link InitialDataInstaller}: copies each bundled entry into a
  * target directory verbatim, keeping its file name. An entry "exists" when a
  * file of that name is already in the directory, so user files are never
  * overwritten.
@@ -33,21 +32,20 @@ public class FileCopyInitialDataInstaller implements InitialDataInstaller {
     @Override
     public boolean exists(String id) {
         // Any file starting with "<id>." (whatever the extension) counts.
-        try {
-            return Files.list(targetDir)
-                    .anyMatch(p -> {
-                        String name = p.getFileName().toString();
-                        return name.equals(id) || name.startsWith(id + ".");
-                    });
+        try (Stream<Path> files = Files.list(targetDir)) {
+            return files.anyMatch(p -> {
+                String name = p.getFileName().toString();
+                return name.equals(id) || name.startsWith(id + ".");
+            });
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot list " + targetDir, e);
         }
     }
 
     @Override
-    public void install(String id, Resource resource) throws IOException {
-        Path dest = targetDir.resolve(resource.getFilename());
-        try (InputStream in = resource.getInputStream()) {
+    public void install(String id, InitialData entry) throws IOException {
+        Path dest = targetDir.resolve(entry.name());
+        try (InputStream in = entry.open()) {
             Files.copy(in, dest);
         }
     }

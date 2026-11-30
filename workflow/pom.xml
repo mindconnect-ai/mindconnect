@@ -28,6 +28,7 @@
         <module>../common/mc-pathaccessor</module>
         <module>../common/mc-script-mini</module>
         <module>../common/mc-initial-data</module>
+        <module>../common/mc-initial-data-spring</module>
         <module>../common/mc-schema</module>
         <module>../common/mc-jackson</module>
         <module>../common/mc-plugin</module>

@@ -1,6 +1,7 @@
 package ai.mindconnect.workflow.admin.app;
 
 import ai.mindconnect.initialdata.ImportInitialDataInstaller;
+import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
@@ -34,10 +35,10 @@ public class InitialWorkflowLoader implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         new ImportInitialDataInstaller(
                 workflows::exists,
-                (id, resource) -> {
-                    try (InputStream in = resource.getInputStream()) {
+                (id, entry) -> {
+                    try (InputStream in = entry.open()) {
                         workflows.save(id, serializer.read(in));
                     }
-                }).install(LOCATION);
+                }).install(InitialDataPatternResolver.resolve(LOCATION));
     }
 }

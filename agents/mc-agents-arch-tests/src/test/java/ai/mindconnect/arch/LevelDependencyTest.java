@@ -114,16 +114,10 @@ class LevelDependencyTest {
     /**
      * The modules outside agents/platform/spring whose classes use Spring
      * today, held by the bytecode rule in {@link AgentsArchitectureTest}:
-     * those that declare it, and those that reach it through a library of
-     * common/ without declaring it. The list only shrinks.
+     * those that declare it; none reaches it through a library of common/
+     * without declaring it any more. The list only shrinks.
      */
-    static final Map<String, String> SPRING_USED_OUTSIDE_PLATFORM_SPRING = Stream.concat(
-                    SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING.entrySet().stream(),
-                    Stream.of(entry("mc-agent-registry-initialdata",
-                            "reads seeds as Spring Resources through common/mc-initial-data (spring-core)"),
-                            entry("mc-mcp-gateway",
-                                    "seeds the bundled registrations as Spring Resources through common/mc-initial-data (spring-core)")))
-            .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+    static final Map<String, String> SPRING_USED_OUTSIDE_PLATFORM_SPRING = SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING;
 
     /**
      * The platform modules that are neither a starter nor an app: told by

@@ -15,10 +15,10 @@
     <name>mc-agent-registry-initialdata</name>
     <packaging>jar</packaging>
     <description>
-        The registries an installation starts with, read from
-        initial-data/registries/ on the classpath through mc-initial-data and
-        stored once. A module of its own because mc-initial-data brings
-        spring-core: the registry service stays free of it.
+        The registries an installation starts with, the files the host hands
+        over (a Spring host resolves initial-data/registries/ on the classpath)
+        stored once through mc-initial-data. A module of its own so that the
+        registry service carries no seeding.
     </description>
 
     <dependencies>

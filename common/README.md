@@ -25,6 +25,8 @@ used on its own — pull in just the one you need.
 | `mc-scope` | Which namespace, and for whom, the current call works in — `Tenant`, `TenantScope`, `TenantMap`; no dependencies |
 | `mc-plugin` | Plugin kernel: plugins, the services and contributions they share, hook points any module declares — JDK and SLF4J only |
 | `mc-jackson` | Where every Jackson `ObjectMapper` comes from: `JsonMapperFactory`, with the modules it is given — Jackson databind only |
+| `mc-initial-data` | Seeds an application from bundled entries on first run, never overwriting what is there — `InitialData`, `FileCopyInitialDataInstaller`, `ImportInitialDataInstaller`; SLF4J only |
+| `mc-initial-data-spring` | `InitialDataPatternResolver`: a Spring resource pattern (`classpath*:initial-data/…/*.json`) as `InitialData` entries, for the starters and apps |
 | `mc-jackson-plugin` | `JacksonPlugin`: a host built from plugins gets the factory with every contributed module, and its shared mapper |
 
 ## Build

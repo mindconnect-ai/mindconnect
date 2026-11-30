@@ -42,19 +42,10 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mcp-gateway-api</artifactId>
         </dependency>
-        <!-- McpToolResolver: the in-process gateway a bare agent loop starts its servers with.
-             Without mc-initial-data, which only the seeding of the bundled registrations uses (called
-             from mc-agent-starter-mcp) and which brings spring-core; a Spring host declares the
-             starter and gets it from there. -->
+        <!-- McpToolResolver: the in-process gateway a bare agent loop starts its servers with. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mcp-gateway</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>ai.mindconnect</groupId>
-                    <artifactId>mc-initial-data</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

@@ -159,12 +159,6 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-extension-demo</artifactId>
         </dependency>
-        <!-- Seeds the bundled example workflows into the store on startup -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-initial-data</artifactId>
-            <version>${project.version}</version>
-        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

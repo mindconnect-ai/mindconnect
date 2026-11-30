@@ -57,6 +57,12 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-registry-initialdata</artifactId>
         </dependency>
+        <!-- Resolves the classpath pattern of the registries an application ships. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-initial-data-spring</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-registry-pg</artifactId>

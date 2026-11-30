@@ -2,25 +2,24 @@ package ai.mindconnect.initialdata;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
-import org.springframework.core.io.support.ResourcePatternResolver;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Seeds an application from bundled classpath resources on first run.
+ * Seeds an application from bundled entries on first run.
  *
- * <p>The shared part — scanning a {@code classpath:} pattern and skipping
- * entries that already exist — lives here as {@link #install(String)}. A
- * concrete installer only decides two things per resource: whether it already
- * {@link #exists(String) exists}, and how to {@link #install(String, Resource)
- * install} it. That keeps the file-copy and DB-import strategies tiny and lets
- * apps add their own (S3, JPA, …).
+ * <p>The shared part — skipping entries that already exist and going on past
+ * one that fails — lives here as {@link #install(List)}. A concrete installer
+ * only decides two things per entry: whether it already
+ * {@link #exists(String) exists}, and how to {@link #install(String, InitialData)
+ * install} it. That keeps the file-copy and import strategies tiny and lets
+ * apps add their own (S3, JPA, …). Which entries there are is the host's
+ * business: {@link InitialData} has plain-Java factories, a Spring host
+ * resolves a resource pattern with mc-initial-data-spring.
  *
- * <p><b>id</b> is the resource's file name without its extension — e.g.
- * {@code initial-data/workflows/hello.json} → {@code "hello"}.
+ * <p><b>id</b> is the entry's file name without its extension — e.g.
+ * {@code hello.json} → {@code "hello"}.
  */
 public interface InitialDataInstaller {
 
@@ -29,47 +28,30 @@ public interface InitialDataInstaller {
     /** Whether an entry with this id is already present in the target. */
     boolean exists(String id);
 
-    /** Install one resource under {@code id} (copy a file, import a row, …). */
-    void install(String id, Resource resource) throws Exception;
+    /** Install one entry under {@code id} (copy a file, import a row, …). */
+    void install(String id, InitialData entry) throws Exception;
 
     /**
-     * Scans {@code locationPattern} (e.g.
-     * {@code "classpath:initial-data/workflows/*.json"}) and installs every
-     * resource whose id is not yet {@link #exists present}.
+     * Installs every entry whose id is not yet {@link #exists present}. One
+     * that fails is logged and the others are installed all the same.
      *
-     * @return the ids that were newly installed, in scan order
+     * @return the ids that were newly installed, in the order given
      */
-    default List<String> install(String locationPattern) {
-        ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+    default List<String> install(List<InitialData> entries) {
         List<String> installed = new ArrayList<>();
-        Resource[] resources;
-        try {
-            resources = resolver.getResources(locationPattern);
-        } catch (Exception e) {
-            log.warn("Cannot scan initial data at {}: {}", locationPattern, e.getMessage());
-            return installed;
-        }
-        for (Resource resource : resources) {
-            String id = stripExtension(resource.getFilename());
-            if (id == null || exists(id)) {
+        for (InitialData entry : entries) {
+            String id = entry.id();
+            if (exists(id)) {
                 continue; // keep what the user already has
             }
             try {
-                install(id, resource);
+                install(id, entry);
                 installed.add(id);
                 log.info("Installed initial data '{}'", id);
             } catch (Exception e) {
-                log.warn("Could not install initial data '{}' from {}: {}",
-                        id, resource.getFilename(), e.getMessage());
+                log.warn("Could not install initial data '{}' from {}: {}", id, entry.name(), e.getMessage());
             }
         }
         return installed;
-    }
-
-    /** File name without its extension; null-safe. */
-    static String stripExtension(String filename) {
-        if (filename == null) return null;
-        int dot = filename.lastIndexOf('.');
-        return dot > 0 ? filename.substring(0, dot) : filename;
     }
 }

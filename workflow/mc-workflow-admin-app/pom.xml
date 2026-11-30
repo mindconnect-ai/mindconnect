@@ -35,7 +35,7 @@
         <!-- Seeds the bundled example workflows on first run. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-initial-data</artifactId>
+            <artifactId>mc-initial-data-spring</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- Language modules so Code steps can run in the standalone app -->

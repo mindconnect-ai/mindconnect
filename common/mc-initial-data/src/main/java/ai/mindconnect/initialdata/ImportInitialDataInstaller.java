@@ -1,7 +1,5 @@
 package ai.mindconnect.initialdata;
 
-import org.springframework.core.io.Resource;
-
 import java.util.function.Predicate;
 
 /**
@@ -10,7 +8,7 @@ import java.util.function.Predicate;
  *
  * <ul>
  *   <li>an <b>existence check</b> — does an entry with this id already exist?</li>
- *   <li>an <b>importer</b> — parse the resource and persist it (JSON → object →
+ *   <li>an <b>importer</b> — parse the entry and persist it (JSON → object →
  *       {@code repository.save(...)}, say).</li>
  * </ul>
  *
@@ -18,22 +16,26 @@ import java.util.function.Predicate;
  * <pre>{@code
  * var installer = new ImportInitialDataInstaller(
  *         id -> store.load(id).isPresent(),
- *         (id, res) -> store.save(id, parse(res)));
- * installer.install("classpath:initial-data/workflows/*.json");
+ *         (id, entry) -> {
+ *             try (InputStream in = entry.open()) {
+ *                 store.save(id, parse(in));
+ *             }
+ *         });
+ * installer.install(InitialData.fromDirectory(Path.of("seeds/workflows")));
  * }</pre>
  */
 public class ImportInitialDataInstaller implements InitialDataInstaller {
 
-    /** Parses and persists one bundled resource under {@code id}. */
+    /** Parses and persists one bundled entry under {@code id}. */
     @FunctionalInterface
-    public interface ResourceImporter {
-        void importResource(String id, Resource resource) throws Exception;
+    public interface Importer {
+        void importEntry(String id, InitialData entry) throws Exception;
     }
 
     private final Predicate<String> existsCheck;
-    private final ResourceImporter importer;
+    private final Importer importer;
 
-    public ImportInitialDataInstaller(Predicate<String> existsCheck, ResourceImporter importer) {
+    public ImportInitialDataInstaller(Predicate<String> existsCheck, Importer importer) {
         this.existsCheck = existsCheck;
         this.importer = importer;
     }
@@ -44,7 +46,7 @@ public class ImportInitialDataInstaller implements InitialDataInstaller {
     }
 
     @Override
-    public void install(String id, Resource resource) throws Exception {
-        importer.importResource(id, resource);
+    public void install(String id, InitialData entry) throws Exception {
+        importer.importEntry(id, entry);
     }
 }

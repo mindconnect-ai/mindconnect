@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.mcp;
 
+import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.mcp.gateway.local.config.BundledMcpRegistrations;
 import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
 import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
@@ -84,7 +85,8 @@ public class McpGatewayAutoConfiguration {
         McpServerRepository repository = stores.getIfAvailable(() -> fileStores(environment, dataBaseDir, json))
                 .serverRepository(current);
         StartupScope.run(current, new Namespace(defaultNamespace),
-                () -> BundledMcpRegistrations.seed(repository, "classpath:initial-data/mcp-servers/*.json", json));
+                () -> BundledMcpRegistrations.seed(repository,
+                        InitialDataPatternResolver.resolve("classpath:initial-data/mcp-servers/*.json"), json));
         return repository;
     }
 
