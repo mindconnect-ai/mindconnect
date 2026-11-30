@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import ai.mindconnect.agent.SessionId;
@@ -26,7 +25,8 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 /**
  * A lead agent and its sub-agents: the lead works out a plan, hands the parts to a copywriter and a
  * translator ({@code run_agent}), checks the copywriter's text with a tool only the lead has
- * ({@code house_rule_violations}) and asks for rework while the check finds something. The house rules
+ * ({@code house_rule_violations}) and asks for rework while the check finds something
+ * ({@code send_to_agent}). The house rules
  * live in that tool and nowhere in an agent's instructions, so the lead cannot pass them on in the
  * first hand-out, and the copywriter's first text breaks at least one of them. The copywriter tells the
  * lead which angle it chose while it works ({@code send_to_parent}).
@@ -35,8 +35,10 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
  * ({@code stream(session, true, ...)}): the plan, each hand-out, the sub-agent's message, each result,
  * each check, the rework request and the final result.
  *
- * <p>Each {@code run_agent} call opens a new session for the sub-agent: a rework request is a fresh
- * call that restates the earlier text (the marked step in the lead's instructions). A message a
+ * <p>Each {@code run_agent} call opens a new session for the sub-agent under a name the lead gives
+ * ({@code copywriter-1}); the answer comes under a line {@code [sub-agent session <name>]}. A rework request goes with
+ * {@code send_to_agent} into that same session: the copywriter still has its earlier text, so the
+ * lead says only what the check found (the marked step in the lead's instructions). A message a
  * sub-agent sends with {@code send_to_parent} is a turn of its own for the lead, which starts once the
  * lead's turn on the task has ended: it is printed as a second lead turn.
  *
@@ -75,12 +77,13 @@ public final class LeadAgentDemo {
                 You lead a small team: the sub-agents copywriter and translator. You write no text yourself.
                 For a task:
                 1. Start your answer with "PLAN:" and the steps, one per line.
-                2. Hand the English text to the copywriter with run_agent.
+                2. Hand the English text to the copywriter with run_agent and session "copywriter-1".
                 3. Check the copywriter's text with house_rule_violations. Write "CHECK:" and what it says.
-                4. REWORK STEP: while the check finds something, call run_agent again for the copywriter. It
-                   starts without memory of the earlier call, so put into the message its earlier text word
-                   for word and what the check found. Then check the new text as in step 3.
-                5. Once the check says none, hand the English text to the translator.
+                4. REWORK STEP: while the check finds something, call send_to_agent with session
+                   "copywriter-1". The copywriter still has its earlier text, so do not repeat it: say only
+                   what the check found. Then check the new text as in step 3.
+                5. Once the check says none, hand the English text to the translator with run_agent and
+                   session "translator-1".
                 6. Answer with "FINAL:", the English and the German text.
                 For a message from a sub-agent: answer in one sentence; do not plan or hand out again.
                 """)
@@ -101,7 +104,6 @@ public final class LeadAgentDemo {
 
             Session session = runtime.openSession(lead);
             Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.id(), "lead"));
-            Set<String> handedOut = ConcurrentHashMap.newKeySet();
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             try (Subscription events = runtime.sessionService().stream(session.id(), true, event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
@@ -111,14 +113,17 @@ public final class LeadAgentDemo {
                             leadTurns.size() == 1 ? "the task" : "a message a sub-agent sent while it worked");
                 }
                 switch (event.typed()) {
-                    case SessionStreamEvent.SubAgentStarted started ->
-                            roleBySession.put(event.sessionId(), "sub-agent " + started.agentName());
+                    case SessionStreamEvent.SubAgentStarted started -> roleBySession.put(event.sessionId(),
+                            "sub-agent " + started.agentName() + " (session " + runtime.resumeSession(event.sessionId())
+                                    .metadata().get(Session.SUB_AGENT_SESSION_NAME) + ")");
                     case TurnStreamEvent.TextDelta delta when fromLead -> System.out.print(delta.text());
-                    case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") -> {
-                        String name = String.valueOf(call.arguments().get("name"));
-                        System.out.printf("%n[%s] lead -> sub-agent %s: %s%n",
-                                handedOut.add(name) ? "hand-out" : "rework request", name, call.arguments().get("message"));
-                    }
+                    case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") ->
+                            System.out.printf("%n[hand-out] lead -> sub-agent %s (new session %s): %s%n",
+                                    call.arguments().get("name"), call.arguments().getOrDefault("session", "unnamed"),
+                                    call.arguments().get("message"));
+                    case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("send_to_agent") ->
+                            System.out.printf("%n[rework request] lead -> sub-agent session %s (same session): %s%n",
+                                    call.arguments().get("session"), call.arguments().get("message"));
                     case TurnStreamEvent.ToolCallResult result when fromLead
                             && result.toolName().equals("house_rule_violations") ->
                             System.out.printf("%n[check] house rules broken: %s%n", result.result());
@@ -127,7 +132,8 @@ public final class LeadAgentDemo {
                                     roleBySession.getOrDefault(event.sessionId(), "sub-agent"),
                                     call.arguments().get("message"));
                     case SessionStreamEvent.SubAgentDone done ->
-                            System.out.printf("%n[result] sub-agent %s: %s%n", done.agentName(), done.finalText());
+                            System.out.printf("%n[result] %s: %s%n", roleBySession.getOrDefault(event.sessionId(),
+                                    "sub-agent " + done.agentName()), done.finalText());
                     case SessionStreamEvent.Done done when fromLead && event.turnId() != null ->
                             System.out.printf("%n[lead's turn %d %s]%n", leadTurns.get(event.turnId()), done.status());
                     default -> { }

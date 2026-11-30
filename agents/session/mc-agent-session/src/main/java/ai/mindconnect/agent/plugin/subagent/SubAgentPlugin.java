@@ -21,13 +21,15 @@ import ai.mindconnect.agent.session.api.domain.SessionHook;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 import ai.mindconnect.agent.session.api.port.out.ChildSessionFactory;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Sub-agents: an agent that names sub-agents gets {@code run_agent} to hand
- * one of them a task, {@code run_agents} to hand out several at once and
+ * one of them a task, {@code run_agents} to hand out several at once,
+ * {@code send_to_agent} to continue a sub-agent in the session it has and
  * {@code list_agents} to see who there is, and a child session may write to
  * the one it came from. All are ordinary tools; the turn service only knows that
  * a tool may hand its call to other turns.
@@ -66,20 +68,28 @@ public final class SubAgentPlugin implements Plugin {
         Supplier<List<SessionSubAgentSource>> projects = () -> registry.all(SessionSubAgentSource.class);
         Supplier<TurnService> turns = registry.supplier(TurnService.class);
 
+        Supplier<ChildSessionFactory> children = registry.supplier(ChildSessionFactory.class);
+
         registry.contribute(SessionToolResolver.class, (caller, session) -> {
             ToolResolver sendToParent = ToolResolver.of(List.of(new SendToParentTool(turns, session)));
-            return unlisted(caller.subAgents().isEmpty() ? sendToParent : ToolResolver.combineToolResolvers(List.of(sendToParent,
-                    new SubAgentToolResolver(subAgentsCallableBy(caller, session, agents, projects)))));
+            return unlisted(caller.subAgents().isEmpty() ? sendToParent : ToolResolver.combineToolResolvers(List.of(
+                    sendToParent, ToolResolver.of(List.of(new SendToAgentTool(children, session))),
+                    new SubAgentToolResolver(subAgentsCallableBy(caller, session, agents, projects), true))));
         });
         registry.provide(ChildSessionFactory.class, () -> new SubAgentSessionFactory(agents, projects,
-                registry.supplier(SessionService.class), registry.get(SubAgentInheritance.class)::inherits,
-                registry.setting(MAX_DEPTH)));
+                registry.supplier(SessionService.class), registry.supplier(SessionRepository.class),
+                registry.get(SubAgentInheritance.class)::inherits, registry.setting(MAX_DEPTH)));
 
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
             List<ToolDefinition> offered = new ArrayList<>(tools);
             if (!context.agent().subAgents().isEmpty()) {
-                offered.addAll(new SubAgentToolResolver(
-                        subAgentsCallableBy(context.agent(), context.session(), agents, projects)).toolDefinitions());
+                List<ToolDefinition> subAgentTools = new SubAgentToolResolver(
+                        subAgentsCallableBy(context.agent(), context.session(), agents, projects), true).toolDefinitions();
+                offered.addAll(subAgentTools);
+                // Offered where run_agent is: whoever can open a sub-agent session can continue one.
+                if (!subAgentTools.isEmpty()) {
+                    offered.add(SendToAgentTool.DEFINITION);
+                }
             }
             if (context.session().parentId() != null) {
                 offered.add(SendToParentTool.DEFINITION);

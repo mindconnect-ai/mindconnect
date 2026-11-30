@@ -17,6 +17,10 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
  * <p>One tool with the agent as a parameter and not a tool per agent: the
  * model learns once what delegating is, and the list of tools stays the same
  * when an agent comes or goes. Nothing is offered while there is no agent.
+ *
+ * <p>Where agents run in sessions, a task may name its sub-agent's session
+ * and the descriptions say how to continue one ({@code send_to_agent}, a tool
+ * of the session level); a loop keeps no sessions and offers neither.
  */
 public final class SubAgentToolResolver implements ToolResolver {
 
@@ -32,10 +36,14 @@ public final class SubAgentToolResolver implements ToolResolver {
     private final RunAgentTool single;
     private final List<Tool> tools;
 
-    /** @param agentResolver the agents the caller may hand a task to */
-    public SubAgentToolResolver(AgentResolver agentResolver) {
+    /**
+     * @param agentResolver the agents the caller may hand a task to
+     * @param inSessions    whether the caller runs agents in sessions, which are named and can be
+     *                      continued: {@code true} on the session level, {@code false} in a loop
+     */
+    public SubAgentToolResolver(AgentResolver agentResolver, boolean inSessions) {
         this.agentResolver = agentResolver;
-        this.single = new RunAgentTool(agentResolver);
+        this.single = new RunAgentTool(agentResolver, inSessions);
         this.tools = List.of(single, new RunAgentsTool(single), new ListAgentsTool(agentResolver));
     }
 

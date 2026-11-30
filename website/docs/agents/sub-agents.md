@@ -23,6 +23,21 @@ up to a depth of **5** (`mindconnect.agent.sub-agents.max-depth`); a call
 beyond it fails with an error the calling agent reads. Each sub-agent call
 times out after 2 hours.
 
+## Asking the same sub-agent again
+
+Each sub-agent session has a name, unique among its caller's: the one the
+lead agent passes as `session` (`run_agent("copywriter", "...", session:
+"copywriter-1")`), or `<agent>-1`, `<agent>-2`, … made up per calling
+session. The answer comes under a line `[sub-agent session <name>]`, which is not part of the answer. With
+`send_to_agent(session, message)` the lead sends a message into that session:
+the sub-agent still has what it wrote and read there, so a rework request
+says only what to change. When the sub-agent's session is idle, the message
+is a new turn there and its answer is the call's result; when a turn runs
+there, the message is steered into it and the call returns at once — the
+answer comes with the call that started that turn. Only the caller's own
+sub-agent sessions can be reached; a name given twice is refused. A bare
+agent loop keeps no sessions and has neither the name nor `send_to_agent`.
+
 ![Sub-agent recursion](/img/agents/sub-agent-recursion.svg)
 
 ## Agents a project brings with it

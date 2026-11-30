@@ -68,7 +68,7 @@ final class AgentLoopFactory {
                            SkillResolver picked, AgentResolver callable) {
         SkillToolResolver skillTool = new SkillToolResolver(picked);
         ToolResolver offered = ToolResolver.combineToolResolvers(allowed(named), skillTool,
-                new SubAgentToolResolver(callable));
+                new SubAgentToolResolver(callable, false));
         // What a sub-agent leaves open of its model settings it runs with its caller's, as in a session.
         LoopAgentRunner runner = new LoopAgentRunner(callable,
                 subAgent -> loopFor(subAgent.withModelSettings(subAgent.modelSettings().over(settings))));

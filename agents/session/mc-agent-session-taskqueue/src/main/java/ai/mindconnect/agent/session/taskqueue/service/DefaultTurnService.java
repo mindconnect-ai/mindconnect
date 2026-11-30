@@ -86,6 +86,18 @@ public final class DefaultTurnService implements TurnService {
         return turn.id();
     }
 
+    /**
+     * Lines up a turn a tool call handed to a sub-agent session, which the
+     * call submits as its child: in the session's line it is the turn
+     * {@link #runningTurn} finds while it runs, so a message sent to that
+     * session meanwhile is steered into it instead of starting a second turn.
+     *
+     * @return the turn of the session it has to wait for, empty when none
+     */
+    Optional<TurnId> lineUp(Turn turn) {
+        return order.enqueue(scopeSupplier.namespace().value(), turn.sessionId(), turn.id());
+    }
+
     @Override
     public boolean steer(TurnId turnId, String message) {
         return inbox.steer(turnTaskMapper.turn(turnId).orElseThrow(() ->

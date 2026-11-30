@@ -89,12 +89,14 @@ public final class TaskQueuePlugin implements Plugin {
                             new InstructionRenderer(registry.get(PromptRenderer.class),
                                     () -> registry.all(PromptVariableProvider.class))),
                     scope));
+            DefaultTurnService turnService = new DefaultTurnService(acceptor, sessions, queue,
+                    registry.get(SharedStateStore.class), events, scope);
             queue.register(ToolCallWorker.TYPE, new CallerBoundWorker(
-                    new ToolCallWorker(sessions, tools, hooks, turns, acceptor,
-                            new DelegatedTurnFactory(() -> registry.find(ChildSessionFactory.class))), scope));
+                    new ToolCallWorker(sessions, tools, hooks, turns, new DelegatedCallDispatcher(
+                            () -> registry.find(ChildSessionFactory.class), acceptor, turnService)), scope));
             queue.register(QueuedBackgroundWork.TYPE, new CallerBoundWorker(
                     registry.get(QueuedBackgroundWork.class), scope));
-            return new DefaultTurnService(acceptor, sessions, queue, registry.get(SharedStateStore.class), events, scope);
+            return turnService;
         });
     }
 }

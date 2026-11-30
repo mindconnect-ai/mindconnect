@@ -13,34 +13,36 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 /**
  * Hands several independent tasks to agents at once, and the call's result is
  * all their answers together — without depending on the model asking for
- * several tools in one round.
+ * several tools in one round. Where agents run in sessions, each task may
+ * name its sub-agent's session as {@code run_agent} does.
  */
 final class RunAgentsTool implements Tool {
 
     static final String NAME = "run_agents";
     private static final String TASKS = "tasks";
 
-    static final ToolDefinition DEFINITION = new ToolDefinition(NAME,
+    private static final String DESCRIPTION =
             "Delegates several INDEPENDENT tasks to agents in parallel and returns all their results together. "
                     + "Each task is {\"name\": \"<agent>\", \"message\": \"<self-contained task>\"}. "
                     + "Use this instead of calling run_agent many times when the sub-tasks do not depend on each "
                     + "other — they execute concurrently, so it is much faster. For a single task, or when one "
-                    + "task needs another's output, use run_agent.",
-            Map.of(
-                    "type", "object",
-                    "properties", Map.of(TASKS, Map.of(
-                            "type", "array",
-                            "description", "The independent tasks to run in parallel. Each runs as a fresh sub-agent.",
-                            "items", Map.of(
-                                    "type", "object",
-                                    "properties", Map.of(
-                                            RunAgentTool.AGENT, Map.of("type", "string",
-                                                    "description", "Name of the agent to call, e.g. \"explorer\" "
-                                                            + "or \"web-researcher\""),
-                                            RunAgentTool.MESSAGE, Map.of("type", "string",
-                                                    "description", "The complete, self-contained task for this agent")),
-                                    "required", List.of(RunAgentTool.AGENT, RunAgentTool.MESSAGE)))),
-                    "required", List.of(TASKS)));
+                    + "task needs another's output, use run_agent.";
+
+    private static final Map<String, Object> AGENT_PARAMETER = Map.of("type", "string",
+            "description", "Name of the agent to call, e.g. \"explorer\" or \"web-researcher\"");
+
+    private static final Map<String, Object> MESSAGE_PARAMETER = Map.of("type", "string",
+            "description", "The complete, self-contained task for this agent");
+
+    private static final String TASKS_DESCRIPTION =
+            "The independent tasks to run in parallel. Each runs as a fresh sub-agent.";
+
+    static final ToolDefinition DEFINITION = new ToolDefinition(NAME, DESCRIPTION, parameters(
+            Map.of(RunAgentTool.AGENT, AGENT_PARAMETER, RunAgentTool.MESSAGE, MESSAGE_PARAMETER)));
+
+    private static final ToolDefinition DEFINITION_IN_SESSIONS = new ToolDefinition(NAME,
+            DESCRIPTION + RunAgentTool.CONTINUING, parameters(Map.of(RunAgentTool.AGENT, AGENT_PARAMETER,
+                    RunAgentTool.MESSAGE, MESSAGE_PARAMETER, RunAgentTool.SESSION, RunAgentTool.SESSION_PARAMETER)));
 
     private final RunAgentTool single;
 
@@ -50,7 +52,7 @@ final class RunAgentsTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return DEFINITION;
+        return single.inSessions() ? DEFINITION_IN_SESSIONS : DEFINITION;
     }
 
     @Override
@@ -68,5 +70,18 @@ final class RunAgentsTool implements Tool {
         } catch (IllegalArgumentException e) {
             return ToolOutput.failed("Error: " + e.getMessage());
         }
+    }
+
+    private static Map<String, Object> parameters(Map<String, Object> taskProperties) {
+        return Map.of(
+                "type", "object",
+                "properties", Map.of(TASKS, Map.of(
+                        "type", "array",
+                        "description", TASKS_DESCRIPTION,
+                        "items", Map.of(
+                                "type", "object",
+                                "properties", taskProperties,
+                                "required", List.of(RunAgentTool.AGENT, RunAgentTool.MESSAGE)))),
+                "required", List.of(TASKS));
     }
 }

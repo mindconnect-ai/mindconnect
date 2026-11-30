@@ -137,7 +137,7 @@ class NamespaceIsolationTest {
         assertThat(inB.status()).isEqualTo(TurnStatus.COMPLETED);
         // What the model was sent for B is B's conversation alone, though A's session has the same id.
         assertThat(requests.getLast().history()).extracting(TurnMessage::text).containsExactly("Question of B");
-        assertThat(in("a", () -> conversation())).contains("Question of A", "Found.", "Answer for A.")
+        assertThat(in("a", () -> conversation())).contains("Question of A", "[sub-agent session researcher-1]\n\nFound.", "Answer for A.")
                 .doesNotContain("Question of B", "Answer for B.");
         assertThat(in("b", () -> conversation())).containsExactly("Question of B", "Answer for B.");
         assertThat(eventsOfA).isPositive();

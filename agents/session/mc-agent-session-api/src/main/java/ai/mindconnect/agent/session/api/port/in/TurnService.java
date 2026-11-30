@@ -87,8 +87,9 @@ public interface TurnService {
      * for its tools or has come back interrupted. Turns submitted after it
      * stand in line behind it and are not it. Empty when the session is idle.
      *
-     * <p>Only turns submitted to the session count. The turn of a sub-agent
-     * is found through the turn that called it ({@link Turn#parent}).
+     * <p>A sub-agent's turn counts in the sub-agent's session, where it runs;
+     * in the caller's session it is found through the turn that called it
+     * ({@link Turn#parent}).
      */
     Optional<Turn> runningTurn(SessionId sessionId);
 

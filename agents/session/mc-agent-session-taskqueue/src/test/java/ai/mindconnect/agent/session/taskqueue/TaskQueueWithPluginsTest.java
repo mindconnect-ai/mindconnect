@@ -49,6 +49,7 @@ import ai.mindconnect.agent.session.api.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.session.api.domain.TurnAdmission;
+import ai.mindconnect.agent.session.api.domain.WaitingMessage;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 import ai.mindconnect.agent.session.api.port.out.ChildSessionFactory;
@@ -203,7 +204,7 @@ class TaskQueueWithPluginsTest {
         LlmPrompt asked = model.requests.get(0);
         assertThat(asked.instructions()).startsWith("You lead.").contains("citations: How to cite sources.");
         assertThat(asked.tool()).extracting(ToolDefinition::name).containsExactlyInAnyOrder(
-                "bash", "ask_user", "skill", "tool_search", "run_agent", "run_agents", "list_agents");
+                "bash", "ask_user", "skill", "tool_search", "run_agent", "run_agents", "list_agents", "send_to_agent");
         // The session's title is asked through the same hook, in the background: it may or may not be there yet.
         assertThat(calls).filteredOn(call -> !call.startsWith("model_call session-title"))
                 .containsExactly("model_call turn ok");
@@ -412,7 +413,7 @@ class TaskQueueWithPluginsTest {
         Turn ended = awaitRest(turnId);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(toolResults(turnId)).containsExactly("Paris.");
+        assertThat(toolResults(turnId)).containsExactly("[sub-agent session researcher-1]\n\nParis.");
         LlmPrompt subAgentCall = model.requests.get(1);
         assertThat(subAgentCall.instructions()).startsWith("You research.");
         assertThat(subAgentCall.modelSettings().model()).isEqualTo("small");
@@ -425,6 +426,69 @@ class TaskQueueWithPluginsTest {
     }
 
     @Test
+    void send_to_agent_continues_the_sub_agents_session_and_its_new_turn_sees_the_first()
+            throws InterruptedException {
+        model.script.add(call("c1", "run_agent", Map.of("name", "researcher", "message", "Capital of France?",
+                "session", "geo")));
+        model.script.add(TurnMessage.assistant("Paris."));
+        model.script.add(call("c2", "send_to_agent", Map.of("session", "geo", "message", "And of Germany?")));
+        model.script.add(TurnMessage.assistant("Berlin."));
+        // A name already given is not given again: the lead is pointed to send_to_agent.
+        model.script.add(call("c3", "run_agent", Map.of("name", "researcher", "message", "Again?", "session", "geo")));
+        model.script.add(call("c4", "send_to_agent", Map.of("session", "nobody", "message", "Hello?")));
+        model.script.add(TurnMessage.assistant("Paris and Berlin."));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Two capitals?"));
+        Turn ended = awaitRest(turnId);
+
+        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(toolResults(turnId)).containsExactly(
+                "[sub-agent session geo]\n\nParis.",
+                "[sub-agent session geo]\n\nBerlin.",
+                "Error: you already have a sub-agent session named geo; continue it with send_to_agent, "
+                        + "or give the new one another name",
+                "Error: you have no sub-agent session named nobody. Yours: geo");
+        // Both of the sub-agent's turns ran in one session, and the second read what the first said.
+        TurnId first = TurnId.of(model.requestIds.get(1));
+        TurnId second = TurnId.of(model.requestIds.get(3));
+        assertThat(turns.find(second).orElseThrow().sessionId()).isEqualTo(turns.find(first).orElseThrow().sessionId());
+        assertThat(model.requests.get(3).history()).extracting(TurnMessage::text)
+                .containsExactly("Capital of France?", "Paris.", "And of Germany?");
+        Session called = sessions.find(turns.find(second).orElseThrow().sessionId()).orElseThrow();
+        assertThat(called.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "geo")
+                .containsEntry(Session.OPENED_BY_CALL, "c1");
+    }
+
+    @Test
+    void a_message_for_a_sub_agent_whose_turn_runs_is_steered_into_it_and_the_call_does_not_wait()
+            throws InterruptedException {
+        AgentDefinition operator = new AgentDefinition("operator", "Runs commands.", "You operate.",
+                ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of());
+        registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(operator)));
+        AgentDefinition boss = new AgentDefinition("boss", "Delegates.", "You delegate.", ModelSettings.NONE,
+                List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("operator")));
+        Session lead = sessions.changeAgent(session.id(), boss);
+        // The sub-agent's session with a turn that waits for an approval: it has not ended.
+        Session child = registry.get(ChildSessionFactory.class)
+                .open(List.of(new AgentTask("operator", "Run it.", null, false)), boss, lead, "c0").get(0);
+        model.script.add(call("c1", "bash", Map.of()));
+        TurnId running = turns.submit(TurnRequest.text(child.id(), "Run it."));
+        assertThat(awaitRest(running).status()).isEqualTo(TurnStatus.INTERRUPTED);
+        model.script.add(call("c2", "send_to_agent", Map.of("session", "operator-1", "message", "Use -v.")));
+        model.script.add(TurnMessage.assistant("Told it."));
+
+        Turn ended = awaitRest(turns.submit(TurnRequest.text(lead.id(), "Tell the operator to use -v.")));
+
+        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(toolResults(ended.id())).containsExactly("[sub-agent session operator-1]\n\n"
+                + "The message was delivered into the running turn of "
+                + "sub-agent operator; its result comes with the call that started that turn.");
+        assertThat(turns.waitingMessages(child.id())).extracting(WaitingMessage::text).containsExactly("Use -v.");
+        assertThat(turns.find(running).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        turns.cancel(running);
+    }
+
+    @Test
     void a_sub_agent_as_deep_as_sub_agents_may_go_calls_nobody() {
         ChildSessionFactory childSessionFactory = registry.get(ChildSessionFactory.class);
         // The chat, and below it sub-agents' sessions one under the other.
@@ -434,12 +498,12 @@ class TaskQueueWithPluginsTest {
         }
         Session deepest = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH);
         Session above = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH - 1);
-        AgentTask task = new AgentTask("researcher", "Find the capital of France.");
+        AgentTask task = new AgentTask("researcher", "Find the capital of France.", null, false);
 
-        assertThatThrownBy(() -> childSessionFactory.open(task, LEAD, deepest, "c1"))
+        assertThatThrownBy(() -> childSessionFactory.open(List.of(task), LEAD, deepest, "c1"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Sub-agent depth limit (5) exceeded");
-        assertThat(childSessionFactory.open(task, LEAD, above, "c3").parentId()).isEqualTo(above.id());
+        assertThat(childSessionFactory.open(List.of(task), LEAD, above, "c3").get(0).parentId()).isEqualTo(above.id());
     }
 
     @Test
@@ -457,7 +521,8 @@ class TaskQueueWithPluginsTest {
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(toolResults(ended.id()))
-                .containsExactly("## 1. researcher\nParis.\n\n## 2. researcher\nParis.");
+                .containsExactly("## 1. researcher\n[sub-agent session researcher-1]\n\nParis.\n\n"
+                        + "## 2. researcher\n[sub-agent session researcher-2]\n\nParis.");
         assertThat(ended.outcome().text()).isEqualTo("Both say Paris.");
     }
 

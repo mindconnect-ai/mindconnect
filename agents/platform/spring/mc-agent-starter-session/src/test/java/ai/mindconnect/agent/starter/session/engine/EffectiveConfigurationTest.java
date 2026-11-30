@@ -103,8 +103,8 @@ class EffectiveConfigurationTest {
                     Session child = sessions.open(new SessionSpec(UserId.of("ada"), root.id(), HELPER, Map.of()));
                     Session grandchild = sessions.open(new SessionSpec(UserId.of("ada"), child.id(), HELPER, Map.of()));
                     ChildSessionFactory children = registry.get(ChildSessionFactory.class);
-                    assertThat(children.open(new AgentTask("helper", "Look."), caller, child, "c1")).isNotNull();
-                    assertThatThrownBy(() -> children.open(new AgentTask("helper", "Look."), caller, grandchild, "c2"))
+                    assertThat(children.open(List.of(new AgentTask("helper", "Look.", null, false)), caller, child, "c1")).isNotNull();
+                    assertThatThrownBy(() -> children.open(List.of(new AgentTask("helper", "Look.", null, false)), caller, grandchild, "c2"))
                             .hasMessageContaining("(2)");
 
                     assertThat(registry.find(EncryptionHelper.class)).isPresent();

@@ -42,6 +42,22 @@ public record Session(
      */
     public static final String OPENED_BY_CALL = "parentToolCallId";
 
+    /**
+     * The key in a sub-agent's session metadata for the name its caller
+     * knows it by, such as {@code researcher-1}: unique among the caller's
+     * sub-agent sessions, so a model addresses the session without handling
+     * its id.
+     */
+    public static final String SUB_AGENT_SESSION_NAME = "subAgentSessionName";
+
+    /**
+     * The key in a caller's session metadata for the names its sub-agent
+     * sessions have taken, a list: claimed in one step on the caller's
+     * session, so that two calls running side by side never give two
+     * sessions the same name.
+     */
+    public static final String SUB_AGENT_SESSION_NAMES = "subAgentSessionNames";
+
 
     public Session {
         metadata = Map.copyOf(metadata);

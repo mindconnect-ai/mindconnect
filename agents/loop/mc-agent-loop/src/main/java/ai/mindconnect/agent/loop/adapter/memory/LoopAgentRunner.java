@@ -32,6 +32,9 @@ public final class LoopAgentRunner implements AgentRunner {
 
     @Override
     public String run(AgentTask agentTask) {
+        if (agentTask.sessionName() != null || agentTask.continuesSession()) {
+            throw new IllegalArgumentException("a loop keeps no sub-agent sessions to continue");
+        }
         AgentDefinition agent = agentResolver.resolve(agentTask.agentName()).orElseThrow(
                 () -> new IllegalArgumentException("there is no agent named " + agentTask.agentName()));
         TurnOutcome outcome = loopFactory.apply(agent)

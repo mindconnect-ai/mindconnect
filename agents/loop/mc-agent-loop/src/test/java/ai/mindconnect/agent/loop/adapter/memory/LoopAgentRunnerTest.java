@@ -63,14 +63,21 @@ class LoopAgentRunnerTest {
 
     @Test
     void the_agent_runs_in_a_loop_of_its_own_from_the_task_alone_with_the_tools_it_names() {
-        assertThat(runner.run(new AgentTask("researcher", "Find it."))).isEqualTo("You research. / [search] / Find it. / 1");
-        assertThat(runner.run(new AgentTask("researcher", "Again."))).isEqualTo("You research. / [search] / Again. / 1");
+        assertThat(runner.run(new AgentTask("researcher", "Find it.", null, false))).isEqualTo("You research. / [search] / Find it. / 1");
+        assertThat(runner.run(new AgentTask("researcher", "Again.", null, false))).isEqualTo("You research. / [search] / Again. / 1");
     }
 
     @Test
     void an_agent_there_is_not_is_refused() {
-        assertThatThrownBy(() -> runner.run(new AgentTask("lead", "Lead."))).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> runner.run(new AgentTask("lead", "Lead.", null, false))).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("there is no agent named lead");
+    }
+
+    @Test
+    void a_loop_continues_no_session() {
+        assertThatThrownBy(() -> runner.run(new AgentTask("researcher", "Again.", "researcher-1", true)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("a loop keeps no sub-agent sessions to continue");
     }
 
     private static Tool tool(String name) {

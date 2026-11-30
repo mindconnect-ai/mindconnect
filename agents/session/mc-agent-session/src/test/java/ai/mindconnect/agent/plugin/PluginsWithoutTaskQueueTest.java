@@ -1,6 +1,12 @@
 package ai.mindconnect.agent.plugin;
 
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.service.DefaultSessionService;
+import ai.mindconnect.agent.session.service.SessionEventHub;
+import ai.mindconnect.agent.session.api.port.out.ChildSessionFactory;
+import ai.mindconnect.agent.loop.domain.AgentTask;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import static org.assertj.core.api.Assertions.assertThat;
 import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
@@ -79,6 +85,9 @@ class PluginsWithoutTaskQueueTest {
         registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
         // What the plugins keep of a session they keep with it: the session's store, and the session in it.
         registry.install(new SessionPlugin());
+        // Sessions are opened as the turn service would open them: sub-agent sessions need it.
+        registry.provide(SessionService.class, () -> new DefaultSessionService(registry.get(SessionStore.class),
+                new SessionEventHub(registry.get(SessionStore.class), registry.get(ScopeSupplier.class), List::of)));
         registry.install(new ToolSearchPlugin());
         registry.install(new SubAgentPlugin());
         registry.install(new PermissionPlugin());
@@ -109,7 +118,7 @@ class PluginsWithoutTaskQueueTest {
     @Test
     void the_offer_holds_back_deferred_tools_and_adds_what_the_capabilities_bring() {
         assertThat(offeredNames()).containsExactlyInAnyOrder(
-                "web_search", "bash", "skill", "tool_search", "run_agent", "run_agents", "list_agents");
+                "web_search", "bash", "skill", "tool_search", "run_agent", "run_agents", "list_agents", "send_to_agent");
     }
 
     @Test
@@ -205,6 +214,63 @@ class PluginsWithoutTaskQueueTest {
                         + "- researcher (this project): Knows this project."));
         assertThat(offered().stream().filter(tool -> tool.name().equals("run_agent")).findFirst().orElseThrow()
                 .description()).endsWith("Available to you: checker, researcher.");
+    }
+
+    @Test
+    void send_to_agent_is_offered_where_run_agent_is_and_reaches_only_the_callers_named_sub_agent_sessions() {
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        ChildSessionFactory children = registry.get(ChildSessionFactory.class);
+        Session other = new Session(SessionId.of("s2"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
+        registry.get(SessionStore.class).create(other);
+        Session own = children.open(List.of(new AgentTask("researcher", "Look.", null, false)), LEAD, SESSION, "c1")
+                .get(0);
+        children.open(List.of(new AgentTask("researcher", "Look.", "foreign", false)), LEAD, other, "c2");
+        Tool sendToAgent = tools.forSession(LEAD, SESSION).resolve("send_to_agent").orElseThrow();
+
+        assertThat(own.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "researcher-1")
+                .containsEntry(Session.OPENED_BY_CALL, "c1");
+        assertThat(sendToAgent.execute(new ToolCall("c3", "send_to_agent",
+                Map.of("session", "Researcher-1", "message", "Shorter, please."))))
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Shorter, please.", "Researcher-1", true)));
+        // Another session's sub-agent session is not reached by its name; the error lists the caller's own.
+        assertThat(sendToAgent.execute(new ToolCall("c4", "send_to_agent",
+                Map.of("session", "foreign", "message", "Hello."))))
+                .isEqualTo(ToolOutput.failed("Error: you have no sub-agent session named foreign. Yours: researcher-1"));
+        assertThat(tools.forSession(RESEARCHER, SESSION).resolve("send_to_agent")).isEmpty();
+    }
+
+    @Test
+    void sub_agent_sessions_are_named_per_caller_and_a_name_is_never_given_twice() {
+        ChildSessionFactory children = registry.get(ChildSessionFactory.class);
+        Session other = new Session(SessionId.of("s2"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
+        registry.get(SessionStore.class).create(other);
+        AgentTask unnamed = new AgentTask("researcher", "Look.", null, false);
+
+        List<Session> first = children.open(List.of(unnamed, unnamed), LEAD, SESSION, "c1");
+        Session second = children.open(List.of(unnamed), LEAD, SESSION, "c2").get(0);
+        Session given = children.open(List.of(new AgentTask("researcher", "Look.", "scout", false)), LEAD, SESSION,
+                "c3").get(0);
+        Session elsewhere = children.open(List.of(unnamed), LEAD, other, "c4").get(0);
+
+        assertThat(first).extracting(session -> session.metadata().get(Session.SUB_AGENT_SESSION_NAME))
+                .containsExactly("researcher-1", "researcher-2");
+        assertThat(second.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "researcher-3");
+        assertThat(given.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "scout");
+        assertThat(elsewhere.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "researcher-1");
+        assertThat(children.subAgentSession("scout", SESSION).id()).isEqualTo(given.id());
+        // A name taken, or two tasks of one call with the same name: refused, and nothing is opened.
+        AgentTask scoutAgain = new AgentTask("researcher", "Again.", "Scout", false);
+        AgentTask fresh = new AgentTask("researcher", "New.", "fresh", false);
+        assertThatThrownBy(() -> children.open(List.of(fresh, scoutAgain), LEAD, SESSION, "c5"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("you already have a sub-agent session named Scout; continue it with send_to_agent, "
+                        + "or give the new one another name");
+        assertThatThrownBy(() -> children.open(List.of(fresh, fresh), LEAD, SESSION, "c6"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("two tasks name the session fresh; give each its own name");
+        assertThatThrownBy(() -> children.subAgentSession("fresh", SESSION))
+                .hasMessage("you have no sub-agent session named fresh. "
+                        + "Yours: researcher-1, researcher-2, researcher-3, scout");
     }
 
     /** What the offer hook adds for the lead, whatever the lead itself binds. */
