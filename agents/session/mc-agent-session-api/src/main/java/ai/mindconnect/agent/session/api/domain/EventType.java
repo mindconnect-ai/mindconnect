@@ -52,13 +52,13 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     public static final EventType<TurnInterruptionEvent.ApprovalRequested> APPROVAL_REQUESTED =
             new EventType<>("approval_requested", details -> new TurnInterruptionEvent.ApprovalRequested(
-                    text(details, "requestId"), text(details, "callId"), text(details, "toolName"),
+                    interruptionId(details), text(details, "toolName"),
                     map(details, "arguments"),
                     text(details, "originSessionId"), text(details, "turnId")));
 
     public static final EventType<TurnInterruptionEvent.InputRequested> INPUT_REQUESTED =
             new EventType<>("input_requested", details -> new TurnInterruptionEvent.InputRequested(
-                    text(details, "requestId"), text(details, "interruptionKind"), text(details, "callId"),
+                    interruptionId(details), text(details, "interruptionKind"),
                     text(details, "toolName"), map(details, "details")));
 
     public static final EventType<SessionStreamEvent.Waiting> WAITING = new EventType<>("waiting",
@@ -69,7 +69,7 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     public static final EventType<SessionStreamEvent.ApprovalResolved> APPROVAL_RESOLVED =
             new EventType<>("approval_resolved", details -> new SessionStreamEvent.ApprovalResolved(
-                    text(details, "requestId"), text(details, "callId"), text(details, "originSessionId"),
+                    interruptionId(details), text(details, "originSessionId"),
                     text(details, "turnId"),
                     SessionStreamEvent.ApprovalResolved.Resolution.valueOf(text(details, "resolution"))));
 
@@ -103,6 +103,15 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     private static String text(Map<String, Object> details, String key) {
         return details.get(key) instanceof String text ? text : null;
+    }
+
+    /**
+     * The id of the interruption an event is about: stored under {@code requestId} and, with the
+     * same value, under {@code callId}; either one is enough to read it back.
+     */
+    private static String interruptionId(Map<String, Object> details) {
+        String requestId = text(details, "requestId");
+        return requestId != null ? requestId : text(details, "callId");
     }
 
     private static long number(Map<String, Object> details, String key) {

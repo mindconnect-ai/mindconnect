@@ -36,11 +36,11 @@ class StreamEventTest {
                         new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of("command", "ls"), 1)),
                 new Told<>(EventType.TOOL_CALL_RESULT, new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt")),
                 new Told<>(EventType.TOOL_CALL_FAILED, new TurnStreamEvent.ToolCallFailed("c1", "bash", "no such file")),
-                new Told<>(EventType.APPROVAL_REQUESTED, new TurnInterruptionEvent.ApprovalRequested("i1", "c1", "bash",
+                new Told<>(EventType.APPROVAL_REQUESTED, new TurnInterruptionEvent.ApprovalRequested("c1", "bash",
                         Map.of("command", "rm"), "s2", "t2")),
-                new Told<>(EventType.APPROVAL_RESOLVED, new SessionStreamEvent.ApprovalResolved("i1", "c1", "s2", "t2",
+                new Told<>(EventType.APPROVAL_RESOLVED, new SessionStreamEvent.ApprovalResolved("c1", "s2", "t2",
                         SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT)),
-                new Told<>(EventType.INPUT_REQUESTED, new TurnInterruptionEvent.InputRequested("i2", "user_input", "c2",
+                new Told<>(EventType.INPUT_REQUESTED, new TurnInterruptionEvent.InputRequested("c2", "user_input",
                         "ask_user", Map.of("question", "Which one?"))),
                 new Told<>(EventType.WAITING, new SessionStreamEvent.Waiting()),
                 new Told<>(EventType.RESUMED, new SessionStreamEvent.Resumed()),
@@ -65,6 +65,26 @@ class StreamEventTest {
         assertThat(EventType.TYPES).extracting(EventType::kind)
                 .containsExactlyInAnyOrderElementsOf(Stream.concat(
                         everyKind().map(told -> told.type().kind()), Stream.of("message")).toList());
+    }
+
+    @Test
+    void an_approval_is_stored_and_sent_in_the_shape_it_always_had() {
+        // As stored and sent before the records named the id once: requestId and callId with one value.
+        Map<String, Object> stored = Map.of("requestId", "c1", "callId", "c1", "toolName", "bash",
+                "arguments", Map.of("command", "rm"), "originSessionId", "s2", "turnId", "t2");
+        SessionEvent event = new SessionEvent("approval_requested", SESSION, TURN, null, stored);
+
+        TurnInterruptionEvent.ApprovalRequested read = event.as(EventType.APPROVAL_REQUESTED).orElseThrow();
+
+        assertThat(read.interruptionId()).isEqualTo("c1");
+        assertThat(read.toDetails()).isEqualTo(stored);
+        assertThat(new SessionStreamEvent.ApprovalResolved("c1", "s2", "t2",
+                SessionStreamEvent.ApprovalResolved.Resolution.APPROVED).toDetails())
+                .isEqualTo(Map.of("requestId", "c1", "callId", "c1", "originSessionId", "s2", "turnId", "t2",
+                        "resolution", "APPROVED"));
+        assertThat(new TurnInterruptionEvent.InputRequested("c2", "user_input", "ask_user",
+                Map.of("question", "Which one?")).toDetails())
+                .containsEntry("requestId", "c2").containsEntry("callId", "c2");
     }
 
     @Test

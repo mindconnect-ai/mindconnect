@@ -1,7 +1,12 @@
 package ai.mindconnect.agent.session.api.port.in;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.SessionId;
@@ -16,6 +21,7 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.domain.SessionStatus;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRefusedException;
@@ -64,6 +70,33 @@ public interface SessionRuntime extends AutoCloseable {
      */
     default Optional<Turn> unfinishedTurn(Session session) {
         return turnService().runningTurn(session.id());
+    }
+
+    /**
+     * Waits until the session and every session beneath it no longer work — no turn runs or stands
+     * in line, no message waits, no sub-agent in the background still works or has its answer on
+     * the way — or until {@code timeout} has passed. What a program calls before it reads the
+     * outcome of work it set going, or before it closes the runtime.
+     *
+     * @return {@link SessionStatus#IDLE} when all is done; {@link SessionStatus#NEEDS_ANSWER} when the
+     *         rest waits for an answer, which {@link TurnService#openInterruptions} lists and
+     *         {@link TurnService#answer} gives; {@link SessionStatus#BUSY} when the time limit passed first
+     * @see TurnService#whenIdle
+     */
+    default SessionStatus awaitIdle(SessionId sessionId, Duration timeout) {
+        CompletableFuture<SessionStatus> idle = turnService().whenIdle(sessionId);
+        try {
+            return idle.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            return SessionStatus.BUSY;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for the session", e);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("The wait for the session failed", e.getCause());
+        } finally {
+            idle.cancel(false);     // lets go of the wait; a completed one stays as it is
+        }
     }
 
     /**

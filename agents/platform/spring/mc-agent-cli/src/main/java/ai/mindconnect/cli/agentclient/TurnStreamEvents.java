@@ -43,7 +43,7 @@ final class TurnStreamEvents {
                     shown(own, task, new StreamEvent.ToolCallFailed(failed.toolName(), failed.error(), 0));
             // Whoever asks, the question is drawn with the turn: its user answers it.
             case ai.mindconnect.agent.loop.domain.TurnInterruptionEvent.ApprovalRequested asked ->
-                    Optional.of(new StreamEvent.ApprovalRequested(asked.requestId(), asked.callId(),
+                    Optional.of(new StreamEvent.ApprovalRequested(asked.interruptionId(), asked.interruptionId(),
                             asked.toolName(), asked.arguments(), asked.originSessionId() == null ? null
                                     : ai.mindconnect.agent.SessionId.of(asked.originSessionId()), null));
             case ai.mindconnect.agent.loop.domain.TurnStreamEvent.TurnUsage usage -> own

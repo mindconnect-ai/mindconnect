@@ -13,7 +13,6 @@ import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.WaitingMessage;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.taskqueue.TaskQueue;
 
 /**
@@ -28,15 +27,12 @@ final class SessionInbox {
     private final TaskQueue queue;
     private final TurnTaskMapper turns;
     private final SessionTurnOrder order;
-    private final ScopeSupplier scope;
 
-    SessionInbox(SessionStore sessions, TaskQueue queue, TurnTaskMapper turns, SessionTurnOrder order,
-                 ScopeSupplier scope) {
+    SessionInbox(SessionStore sessions, TaskQueue queue, TurnTaskMapper turns, SessionTurnOrder order) {
         this.sessions = sessions;
         this.queue = queue;
         this.turns = turns;
         this.order = order;
-        this.scope = scope;
     }
 
     /**
@@ -95,7 +91,7 @@ final class SessionInbox {
      */
     private List<WaitingMessage> followUps(SessionId sessionId) {
         List<WaitingMessage> unfinished = new ArrayList<>();
-        Optional<TurnId> next = order.last(scope.namespace().value(), sessionId);
+        Optional<TurnId> next = order.last(sessionId);
         while (next.isPresent()) {
             Optional<Turn> turn = turns.turn(next.get());
             // A turn cancelled while it stood in line ended without being run: the turns before it may still run.

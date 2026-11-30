@@ -13,7 +13,10 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -55,5 +58,24 @@ class SessionEventTranslatorTest {
         assertThat(started(verifier.with(SubAgentToolResolver.ORIGIN, "this project")))
                 .isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", "this project"));
         assertThat(started(verifier)).isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", null));
+    }
+
+    @Test
+    void what_a_turn_asks_is_told_under_the_id_of_the_call_that_waits() {
+        store.create(CHILD);
+        Turn turn = new Turn(TurnId.of("t2"), null, CHILD.id(), null, TurnStatus.INTERRUPTED, List.of(), null, null);
+        SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id()));
+
+        translator.interrupted(List.of(
+                new Interruption("t2", "child", Interruption.TOOL_APPROVAL, new ToolCall("c1", "bash", Map.of()),
+                        Map.of()),
+                new Interruption("t2", "child", Interruption.USER_INPUT, new ToolCall("c2", "ask_user", Map.of()),
+                        Map.of(Interruption.QUESTION, "Which one?"))));
+
+        assertThat(told).extracting(SessionEvent::typed).containsExactly(
+                new TurnInterruptionEvent.ApprovalRequested("c1", "bash", Map.of(), "child", "t2"),
+                new TurnInterruptionEvent.InputRequested("c2", Interruption.USER_INPUT, "ask_user",
+                        Map.of(Interruption.QUESTION, "Which one?")));
+        assertThat(told.get(0).details()).containsEntry("requestId", "c1").containsEntry("callId", "c1");
     }
 }

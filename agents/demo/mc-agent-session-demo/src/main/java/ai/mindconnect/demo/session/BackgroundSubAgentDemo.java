@@ -1,5 +1,6 @@
 package ai.mindconnect.demo.session;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,7 +50,7 @@ public final class BackgroundSubAgentDemo {
                 + "the 'Polar' line since 2004, 1.2 million sold.";
     }
 
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String[] args) {
         AgentDefinition researcher = AgentDefinition.of("researcher", "Researches the company archive. Slow.",
                 "You research with archive_search and answer in two sentences.")
                 .withTool("archive_search");
@@ -75,7 +76,6 @@ public final class BackgroundSubAgentDemo {
 
             Session session = runtime.openSession(lead);
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
-            Map<TurnId, Boolean> leadTurnsEnded = new ConcurrentHashMap<>();
             long start = System.currentTimeMillis();
             try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
@@ -98,22 +98,17 @@ public final class BackgroundSubAgentDemo {
                             System.out.printf("%n%s [researcher's turn %s, session %s]%n", at, done.status(),
                                     runtime.session(event.sessionId()).metadata()
                                             .get(Session.SUB_AGENT_SESSION_NAME));
-                    case SessionStreamEvent.Done done when fromLead && event.turnId() != null -> {
-                        leadTurnsEnded.put(event.turnId(), true);
-                        System.out.printf("%n%s [lead's turn %d %s]%n", at, leadTurns.get(event.turnId()),
-                                done.status());
-                    }
+                    case SessionStreamEvent.Done done when fromLead && event.turnId() != null ->
+                            System.out.printf("%n%s [lead's turn %d %s]%n", at, leadTurns.get(event.turnId()),
+                                    done.status());
                     default -> { }
                 }
             })) {
                 String task = "Find out in our archive how the company started. Meanwhile: what is 17 times 23?";
                 System.out.println("> " + task);
                 runtime.start(session, task);
-                // The research arrives as a second lead turn; wait for it to end, a minute at most.
-                long deadline = System.currentTimeMillis() + 60_000;
-                while (leadTurnsEnded.size() < 2 && System.currentTimeMillis() < deadline) {
-                    Thread.sleep(100);
-                }
+                // The research arrives as a second lead turn: idle is once that one has ended too.
+                System.out.printf("%n[session %s]%n", runtime.awaitIdle(session.id(), Duration.ofMinutes(1)));
             }
         }
     }

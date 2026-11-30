@@ -54,7 +54,7 @@ public final class AskUserAgentLoopDemo {
             while (outcome.waitsForAnswer()) {
                 List<InterruptionAnswer> answers = new ArrayList<>();
                 for (Interruption question : outcome.interruptions()) {
-                    System.out.println("? " + question.details().get(AskUserTool.QUESTION));
+                    System.out.println("? " + question.question().orElseThrow());
                     answers.add(InterruptionAnswer.text(question.id(), console.readLine()));
                 }
                 outcome = loop.resume(turn, answers);

@@ -44,7 +44,7 @@ class TurnFrameTranslatorTest {
     @Test
     void an_approval_a_sub_agent_asks_for_names_the_turn_that_waits() {
         SessionEvent asked = SessionEvent.of(SessionId.of("s1"), TURN, null,
-                new TurnInterruptionEvent.ApprovalRequested("b1", "b1", "bash", Map.of(), "child", "t2"));
+                new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), "child", "t2"));
 
         TurnFrame frame = new TurnFrameTranslator(TURN).frame(asked).orElseThrow();
 
@@ -57,7 +57,7 @@ class TurnFrameTranslatorTest {
     @Test
     void an_approval_that_no_longer_waits_is_an_approval_resolved_frame() {
         SessionEvent resolved = SessionEvent.of(SessionId.of("s1"), TurnId.of("t2"), null,
-                new SessionStreamEvent.ApprovalResolved("b1", "b1", "child", "t2",
+                new SessionStreamEvent.ApprovalResolved("b1", "child", "t2",
                         SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT));
 
         TurnFrame frame = new TurnFrameTranslator(TURN).frame(resolved).orElseThrow();

@@ -2,21 +2,20 @@ package ai.mindconnect.demo.session;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import ai.mindconnect.agent.loop.adapter.annotation.MethodTool;
 import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent.ApprovalRequested;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionStatus;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
@@ -28,8 +27,10 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
  * session's events include the approvals of every session beneath it. The lead hands a restart to
  * an operator with {@code "background": true} and its turn ends; the operator's
  * {@code restart_service} needs approval. The program hears the request on the lead's stream,
- * approves it with the turn and call the event names, and prints the operator's result as it
- * arrives at the lead. An approval nobody answers is rejected after the time limit set here.
+ * waits with {@code awaitIdle} until the session tree stops working, answers what waits with
+ * {@code turnService().answer(session, …)} and waits again, until the operator's result has
+ * arrived at the lead and the session is idle. An approval nobody answers is rejected after the
+ * time limit set here.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.BackgroundApprovalDemo}
@@ -69,37 +70,33 @@ public final class BackgroundApprovalDemo {
                 .build()) {
 
             Session session = runtime.openSession(lead);
-            Map<TurnId, Boolean> leadTurnsEnded = new ConcurrentHashMap<>();
             try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 switch (event.typed()) {
-                    case ApprovalRequested request -> {
-                        System.out.printf("%n[approval asked in session %s] %s %s%n", request.originSessionId(),
-                                request.toolName(), request.arguments());
-                        runtime.turnService().resume(TurnId.of(request.turnId()),
-                                List.of(InterruptionAnswer.approve(request.callId())));
-                        System.out.println("[approved]");
-                    }
+                    case ApprovalRequested request -> System.out.printf("%n[approval asked in session %s] %s %s%n",
+                            request.originSessionId(), request.toolName(), request.arguments());
                     case SessionStreamEvent.ApprovalResolved resolved ->
                             System.out.printf("[approval %s]%n", resolved.resolution());
                     case TurnStreamEvent.ToolCallResult result when !fromLead ->
                             System.out.printf("[operator's %s] %s%n", result.toolName(), result.result());
                     case TurnStreamEvent.TextDelta delta when fromLead -> System.out.print(delta.text());
-                    case SessionStreamEvent.Done done when fromLead && event.turnId() != null -> {
-                        leadTurnsEnded.put(event.turnId(), true);
-                        System.out.printf("%n[lead's turn %s]%n", done.status());
-                    }
+                    case SessionStreamEvent.Done done when fromLead && event.turnId() != null ->
+                            System.out.printf("%n[lead's turn %s]%n", done.status());
                     default -> { }
                 }
             })) {
                 String task = "Please restart the billing service.";
                 System.out.println("> " + task);
                 runtime.start(session, task);
-                // The operator's result arrives as a second lead turn; wait for it to end, a minute at most.
-                long deadline = System.currentTimeMillis() + 60_000;
-                while (leadTurnsEnded.size() < 2 && System.currentTimeMillis() < deadline) {
-                    Thread.sleep(100);
+                // The operator works on in the background; its result arrives as a second lead turn.
+                SessionStatus status;
+                while ((status = runtime.awaitIdle(session.id(), Duration.ofMinutes(1))) == SessionStatus.NEEDS_ANSWER) {
+                    for (Interruption open : runtime.turnService().openInterruptions(session.id())) {
+                        runtime.turnService().answer(session.id(), InterruptionAnswer.approve(open.id()));
+                        System.out.println("[approved]");
+                    }
                 }
+                System.out.printf("[session %s]%n", status);
             }
         }
     }

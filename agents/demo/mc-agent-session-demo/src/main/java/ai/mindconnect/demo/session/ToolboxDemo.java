@@ -80,7 +80,7 @@ public final class ToolboxDemo {
             System.out.println("Allow " + waiting.call().toolName() + " " + waiting.call().arguments() + "? yes");
             return InterruptionAnswer.approve(waiting.id());
         }
-        System.out.println("? " + waiting.details().get(AskUserTool.QUESTION) + " the Java team");
+        System.out.println("? " + waiting.question().orElseThrow() + " the Java team");
         return InterruptionAnswer.text(waiting.id(), "the Java team");
     }
 

@@ -1371,7 +1371,7 @@ public class ChatUiController {
     /** The tool calls the session's turn waits for an approval of. */
     private List<Interruption> openApprovals(SessionId sessionId) {
         return sessionTurns.open(sessionId).stream()
-                .filter(open -> Interruption.TOOL_APPROVAL.equals(open.kind()) && open.call() != null)
+                .filter(open -> open.toolApproval().isPresent())
                 .toList();
     }
 
@@ -1946,14 +1946,14 @@ public class ChatUiController {
                 closeThinking(thinkingFor(thinkings, sessionId, null), liveView, bus, false);
                 // Durable already; this is the live mirror: push the card of the
                 // tool call that waits for an approval into the open stream.
-                publishPatch(bus, liveView.appendApprovalCard(approvalCard(sessionId, approval.callId(),
+                publishPatch(bus, liveView.appendApprovalCard(approvalCard(sessionId, approval.interruptionId(),
                         approval.toolName(), approval.arguments(), approval.originSessionId())));
             }
         };
         // Answered here, in another client, or by nobody in time: the card goes wherever it stands.
         Consumer<SessionStreamEvent.ApprovalResolved> resolved = resolution -> {
             synchronized (liveLock) {
-                publishPatch(bus, liveView.approvalResolved(resolution.callId(),
+                publishPatch(bus, liveView.approvalResolved(resolution.interruptionId(),
                         resolution.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT));
             }
         };

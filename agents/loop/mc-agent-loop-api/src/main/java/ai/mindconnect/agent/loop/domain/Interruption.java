@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.loop.domain;
 
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 
 /**
  * A tool call that cannot go on without someone outside: whether a tool may
@@ -13,7 +15,8 @@ import java.util.Map;
  * tells a caller how to show it and what an answer looks like; what becomes
  * of the answer follows from the kind too — for {@link #TOOL_APPROVAL} it
  * decides whether the call runs, for every other kind the answer IS the
- * call's result.
+ * call's result. {@link #toolApproval()} and {@link #question()} read the
+ * loop's own two kinds.
  *
  * @param turnId    the turn whose call waits — a sub-agent's turn when the
  *                  call is one of its
@@ -21,7 +24,7 @@ import java.util.Map;
  * @param kind      what is asked; {@link #TOOL_APPROVAL} and
  *                  {@link #USER_INPUT} are the loop's own, a tool may bring
  *                  others
- * @param call      the call that waits
+ * @param call      the call that waits; never {@code null}, its id is the interruption's
  * @param details   what whoever answers needs to know — the reason a tool
  *                  needs approval, the question to the user
  */
@@ -34,12 +37,28 @@ public record Interruption(String turnId, String sessionId, String kind, ToolCal
     /** The agent asks the user something: the answer is what the user said. */
     public static final String USER_INPUT = "user_input";
 
+    /** In the details of a {@link #USER_INPUT}: what the agent asks. */
+    public static final String QUESTION = "question";
+
     public Interruption {
+        // Every interruption is a call that waits, and the call's id is what an answer names.
+        Objects.requireNonNull(call, "An interruption is a tool call that waits: call must not be null");
         details = Map.copyOf(details);
     }
 
-    /** What an answer names: the call that waits, since a call waits for one thing at a time. */
+    /** What an answer names ({@link InterruptionAnswer#interruptionId()}): the call that waits, since a call waits for one thing at a time. */
     public String id() {
         return call.callId();
+    }
+
+    /** The call that waits for approval, for a {@link #TOOL_APPROVAL}; empty for every other kind. */
+    public Optional<ToolCall> toolApproval() {
+        return TOOL_APPROVAL.equals(kind) ? Optional.of(call) : Optional.empty();
+    }
+
+    /** What the agent asks the user, for a {@link #USER_INPUT}; empty for every other kind. */
+    public Optional<String> question() {
+        return USER_INPUT.equals(kind) && details.get(QUESTION) instanceof String question
+                ? Optional.of(question) : Optional.empty();
     }
 }

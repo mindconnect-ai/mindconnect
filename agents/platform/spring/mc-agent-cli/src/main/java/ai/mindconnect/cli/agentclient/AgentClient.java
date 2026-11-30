@@ -4,7 +4,6 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
@@ -162,15 +161,9 @@ public class AgentClient {
      * @return whether the question was still open
      */
     public boolean answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        Optional<Turn> running = registry.get(TurnService.class).runningTurn(sessionId);
-        Optional<String> asked = running.map(Turn::interruptions).orElse(List.of()).stream()
-                .filter(open -> open.call() != null && callId.equals(open.call().callId()))
-                .map(Interruption::id)
-                .findFirst();
-        asked.ifPresent(id -> registry.get(TurnService.class).resume(running.orElseThrow().id(), List.of(
-                !approved ? InterruptionAnswer.reject(id, "")
-                        : forSession ? InterruptionAnswer.approveAlways(id) : InterruptionAnswer.approve(id))));
-        return asked.isPresent();
+        return registry.get(TurnService.class).answer(sessionId, !approved ? InterruptionAnswer.reject(callId, "")
+                : forSession ? InterruptionAnswer.approveAlways(callId) : InterruptionAnswer.approve(callId))
+                .isPresent();
     }
 
     /** @return whether there was a turn to cancel */

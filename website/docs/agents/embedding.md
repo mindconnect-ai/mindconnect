@@ -446,13 +446,22 @@ rule — does not end the turn. The turn waits, nothing holds a thread, and
 `runtime.turnService().find(turn)` shows what it waits for:
 
 ```java
-Turn waiting = runtime.turnService().runningTurn(session.id()).orElseThrow();
-for (Interruption open : waiting.interruptions()) {
-    runtime.turnService().resume(waiting.id(), List.of(askUser(open)
+for (Interruption open : runtime.turnService().openInterruptions(session.id())) {
+    ToolCall call = open.toolApproval().orElseThrow();      // open.question() for what an agent asks the user
+    runtime.turnService().answer(session.id(), askUser(call)
             ? InterruptionAnswer.approve(open.id())          // approveAlways: for the rest of the session
-            : InterruptionAnswer.reject(open.id(), "not now")));
+            : InterruptionAnswer.reject(open.id(), "not now"));
 }
 ```
+
+`answer(sessionId, answer)` finds the turn that waits for it anywhere in the session tree — the
+session's own, which hands a sub-agent's question down, or a sub-agent's in the background — and
+pushes it on. It returns the turn to follow; empty when nothing waits under that id any more
+(someone answered first, the time limit rejected it, or it was never asked), and then nothing is
+delivered. An answer is made with `approve`, `approveAlways`, `reject` and `text` and read with
+`approved()`, `remember()` and `text()`; an interruption reads with `toolApproval()` (the call)
+and `question()` (what the agent asks the user). `resume(turnId, answers)` remains for a caller that
+holds the turn.
 
 The same turn goes on from there — until it completes or asks again — so the
 question may be answered from anywhere, much later. A question a sub-agent
@@ -468,12 +477,15 @@ without searching:
 ```java
 runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
     if (event.typed() instanceof TurnInterruptionEvent.ApprovalRequested request) {
-        runtime.turnService().resume(TurnId.of(request.turnId()),
-                List.of(InterruptionAnswer.approve(request.callId())));
+        runtime.turnService().answer(session.id(), InterruptionAnswer.approve(request.interruptionId()));
     }
 });
 List<Interruption> open = runtime.turnService().openInterruptions(session.id());   // the whole tree, each once
 ```
+
+An interruption has one id, `Interruption.id()` — the id of the call that waits — which an answer
+names (`InterruptionAnswer.interruptionId()`) and the events carry as `interruptionId()`. On the
+wire and in the stored events it goes out, as before, under both `requestId` and `callId`.
 
 When the answer reaches the turn, `approval_resolved` says how: `APPROVED`,
 `REJECTED` or `TIMED_OUT`. An approval nobody answers is rejected after
@@ -481,6 +493,32 @@ When the answer reaches the turn, `approval_resolved` says how: `APPROVED`,
 minutes by default; `0s` rejects at once, for a program without a user) —
 the model reads that nobody answered within the limit. An answer that comes
 after that, or after someone else's, is passed over.
+
+### Waiting until the work is done
+
+A program that set work going and wants its outcome waits for it instead of polling:
+
+```java
+TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Restart billing."));
+Turn stopped = runtime.turnService().whenStopped(turnId).join();   // ended, or waits for an answer
+
+SessionStatus status;
+while ((status = runtime.awaitIdle(session.id(), Duration.ofMinutes(5))) == SessionStatus.NEEDS_ANSWER) {
+    for (Interruption open : runtime.turnService().openInterruptions(session.id())) {
+        runtime.turnService().answer(session.id(), InterruptionAnswer.approve(open.id()));
+    }
+}
+// IDLE: everything is done — BUSY: the time limit passed first
+```
+
+`whenStopped(turnId)` completes once the turn has ended or stops to ask, at once for one that
+already stands so. `awaitIdle(sessionId, timeout)` waits for the session and every session beneath
+it: it returns `IDLE` once no turn runs or stands in line, no message waits, and no sub-agent in the
+background still works or has its answer on the way to the session; `NEEDS_ANSWER` once the rest
+waits for an answer; `BUSY` when the time limit passed first. `turnService().sessionStatus(sessionId)`
+says the same without waiting, `turnService().whenIdle(sessionId)` is the future `awaitIdle` waits on.
+The waits are woken by the task queue's transitions in this process; where several processes share a
+queue (Postgres), a wait also looks again every two seconds for work that ended elsewhere.
 
 ### Following a session
 

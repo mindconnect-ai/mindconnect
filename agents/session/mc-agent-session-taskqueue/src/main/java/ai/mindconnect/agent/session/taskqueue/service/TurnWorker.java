@@ -211,7 +211,8 @@ final class TurnWorker implements TaskWorker {
                 continue;
             }
             String interruptionId = (String) notification.payload().get("interruptionId");
-            Map<String, Object> answer = (Map<String, Object>) notification.payload().get("answer");
+            InterruptionAnswer answer = new InterruptionAnswer(interruptionId,
+                    (Map<String, Object>) notification.payload().get("answer"));
             Interruption interruption = decisions.answered(interruptionId, turn.id(), session.id()).orElse(null);
             if (interruption == null) {
                 continue;       // answered twice, or never asked: nothing waits under this id
@@ -219,14 +220,13 @@ final class TurnWorker implements TaskWorker {
             if (Interruption.TOOL_APPROVAL.equals(interruption.kind())) {
                 sessionEvents.resolved(interruption, Boolean.TRUE.equals(notification.payload().get(TIMED_OUT))
                         ? Resolution.TIMED_OUT
-                        : Boolean.TRUE.equals(answer.get(InterruptionAnswer.APPROVED)) ? Resolution.APPROVED
+                        : answer.approved() ? Resolution.APPROVED
                         : Resolution.REJECTED);
                 QueuedToolExecutor.startTool(taskContext, TurnId.of(interruption.turnId()), SessionId.of(interruption.sessionId()),
                         interruption.call(),
-                        Optional.of(new InterruptionAnswer(interruptionId, answer)));
+                        Optional.of(answer));
             } else {
-                decisions.resultFromAnswer(interruptionId,
-                        answer.get(InterruptionAnswer.TEXT) instanceof String said ? said : "");
+                decisions.resultFromAnswer(interruptionId, answer.text().orElse(""));
             }
         }
     }

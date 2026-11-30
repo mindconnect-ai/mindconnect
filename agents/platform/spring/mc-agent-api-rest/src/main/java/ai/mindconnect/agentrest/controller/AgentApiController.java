@@ -697,7 +697,7 @@ public class AgentApiController {
     /** What the session's turn waits for, as the approval cards a client draws. */
     private List<ToolApproval> openApprovals(SessionId sessionId) {
         return sessionTurns.open(sessionId).stream()
-                .filter(open -> Interruption.TOOL_APPROVAL.equals(open.kind()) && open.call() != null)
+                .filter(open -> open.toolApproval().isPresent())
                 .map(open -> new ToolApproval(open.id(), open.call().callId(), open.call().toolName(),
                         callJson(open), SessionId.of(open.sessionId()), sessionId, null, null))
                 .toList();

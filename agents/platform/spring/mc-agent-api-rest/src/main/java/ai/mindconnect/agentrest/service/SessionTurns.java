@@ -66,17 +66,7 @@ public class SessionTurns {
      *         turn that was answered; empty for a card that is stale
      */
     public Optional<TurnId> answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        TurnService turns = registry.get(TurnService.class);
-        Optional<Interruption> asked = turns.openInterruptions(sessionId).stream()
-                .filter(interruption -> interruption.call() != null && callId.equals(interruption.call().callId()))
-                .findFirst();
-        if (asked.isEmpty()) {
-            return Optional.empty();
-        }
-        TurnId waiting = TurnId.of(asked.get().turnId());
-        String id = asked.get().id();
-        turns.resume(waiting, List.of(!approved ? InterruptionAnswer.reject(id, "")
-                : forSession ? InterruptionAnswer.approveAlways(id) : InterruptionAnswer.approve(id)));
-        return Optional.of(turns.runningTurn(sessionId).map(Turn::id).orElse(waiting));
+        return registry.get(TurnService.class).answer(sessionId, !approved ? InterruptionAnswer.reject(callId, "")
+                : forSession ? InterruptionAnswer.approveAlways(callId) : InterruptionAnswer.approve(callId));
     }
 }

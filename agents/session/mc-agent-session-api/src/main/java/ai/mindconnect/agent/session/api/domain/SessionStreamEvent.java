@@ -49,12 +49,15 @@ public interface SessionStreamEvent extends StreamEvent {
      * An approval a turn asked for no longer waits: told once, when the answer reaches the turn,
      * so whoever shows the request can take it away.
      *
-     * @param requestId       what the request was answered by, as in its
+     * <p>Told in the shape clients have always read: the id goes out under both {@code requestId}
+     * and {@code callId}, which carry the same value.
+     *
+     * @param interruptionId  the interruption that was answered, as in its
      *                        {@link ai.mindconnect.agent.loop.domain.TurnInterruptionEvent.ApprovalRequested}
      * @param originSessionId the session the call was made in
      * @param turnId          the turn whose call waited
      */
-    record ApprovalResolved(String requestId, String callId, String originSessionId, String turnId,
+    record ApprovalResolved(String interruptionId, String originSessionId, String turnId,
                             Resolution resolution) implements SessionStreamEvent {
 
         /** How the request was settled. */
@@ -70,7 +73,7 @@ public interface SessionStreamEvent extends StreamEvent {
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("requestId", requestId, "callId", callId,
+            return StreamEvent.detailsOf("requestId", interruptionId, "callId", interruptionId,
                     "originSessionId", originSessionId, "turnId", turnId, "resolution", resolution.name());
         }
     }

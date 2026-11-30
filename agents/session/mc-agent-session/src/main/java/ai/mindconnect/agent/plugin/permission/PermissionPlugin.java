@@ -104,13 +104,12 @@ public final class PermissionPlugin implements Plugin {
             return BeforeOutcome.stop(ToolOutput.interrupt(Interruption.TOOL_APPROVAL,
                     Map.of("tool", toolName, "arguments", invocation.call().arguments())));
         }
-        Map<String, Object> answer = invocation.answer().get().answer();
-        if (!Boolean.TRUE.equals(answer.get(InterruptionAnswer.APPROVED))) {
-            Object note = answer.get(InterruptionAnswer.TEXT);
+        InterruptionAnswer answer = invocation.answer().get();
+        if (!answer.approved()) {
             return BeforeOutcome.stop(ToolOutput.failed(
-                    "The user did not approve this call" + (note == null ? "." : ": " + note)));
+                    "The user did not approve this call" + answer.text().map(note -> ": " + note).orElse(".")));
         }
-        if (Boolean.TRUE.equals(answer.get(InterruptionAnswer.REMEMBER))) {
+        if (answer.remember()) {
             approvals.get().remember(session.id(), toolName);
         }
         return BeforeOutcome.proceed(invocation);

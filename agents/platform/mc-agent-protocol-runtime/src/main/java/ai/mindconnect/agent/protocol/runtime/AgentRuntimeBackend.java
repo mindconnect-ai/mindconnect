@@ -16,7 +16,6 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
@@ -250,15 +249,10 @@ public final class AgentRuntimeBackend {
 
         /** The turn that waits for this answer, going on with it. */
         private TurnId answered(ManagedSession session, ConversationItem.ApprovalResponse answer) {
-            Turn waiting = registry.get(TurnService.class).runningTurn(session.id()).orElse(null);
-            Optional<String> asked = waiting == null ? Optional.empty() : waiting.interruptions().stream()
-                    .filter(open -> open.call() != null && open.call().callId().equals(answer.requestId()))
-                    .map(Interruption::id).findFirst();
-            String interruption = asked.orElseThrow(() -> new RuntimeBackendException("No open approval request "
-                    + answer.requestId() + " in session " + session.id().value()));
-            registry.get(TurnService.class).resume(waiting.id(), List.of(answer.approved()
-                    ? InterruptionAnswer.approve(interruption) : InterruptionAnswer.reject(interruption, "")));
-            return waiting.id();
+            return registry.get(TurnService.class).answer(session.id(), answer.approved()
+                            ? InterruptionAnswer.approve(answer.requestId()) : InterruptionAnswer.reject(answer.requestId(), ""))
+                    .orElseThrow(() -> new RuntimeBackendException("No open approval request "
+                            + answer.requestId() + " in session " + session.id().value()));
         }
 
         /** What the turn, or a turn of an agent it called, reports. */
@@ -410,9 +404,9 @@ public final class AgentRuntimeBackend {
 
     /** The question a tool call waits on, as the item a client answers. */
     static ConversationItem.ApprovalRequest toApprovalRequest(TurnInterruptionEvent.ApprovalRequested open) {
-        return new ConversationItem.ApprovalRequest(open.callId(),
+        return new ConversationItem.ApprovalRequest(open.interruptionId(),
                 ConversationItem.ApprovalRequest.TOOL_APPROVAL,
-                Map.of("callId", open.callId(), "name", open.toolName(),
+                Map.of("callId", open.interruptionId(), "name", open.toolName(),
                         "arguments", open.arguments()),
                 null);
     }

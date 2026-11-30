@@ -79,22 +79,19 @@ public final class SessionEventTranslator {
      */
     public void interrupted(List<Interruption> interruptions) {
         for (Interruption asked : interruptions) {
-            boolean forCall = asked.call() != null;
-            if (Interruption.TOOL_APPROVAL.equals(asked.kind()) && forCall) {
+            if (Interruption.TOOL_APPROVAL.equals(asked.kind())) {
                 publish(new TurnInterruptionEvent.ApprovalRequested(asked.id(),
-                        asked.call().callId(), asked.call().toolName(), asked.call().arguments(),
-                        asked.sessionId(), asked.turnId()));
+                        asked.call().toolName(), asked.call().arguments(), asked.sessionId(), asked.turnId()));
             } else {
                 publish(new TurnInterruptionEvent.InputRequested(asked.id(), asked.kind(),
-                        forCall ? asked.call().callId() : null, forCall ? asked.call().toolName() : null,
-                        asked.details()));
+                        asked.call().toolName(), asked.details()));
             }
         }
     }
 
     /** An approval the turn asked for has its answer, which the turn acts on now: told once for each. */
     public void resolved(Interruption approval, SessionStreamEvent.ApprovalResolved.Resolution resolution) {
-        publish(new SessionStreamEvent.ApprovalResolved(approval.id(), approval.call().callId(),
+        publish(new SessionStreamEvent.ApprovalResolved(approval.id(),
                 approval.sessionId(), approval.turnId(), resolution));
     }
 

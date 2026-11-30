@@ -2,8 +2,8 @@ package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
@@ -11,6 +11,7 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.session.api.domain.SessionStatus;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
@@ -50,12 +51,12 @@ public final class DefaultTurnService implements TurnService {
     private final SessionStore sessionStore;
     private final TaskQueue queue;
     private final TurnTaskMapper turnTaskMapper;
-    private final ScopeSupplier scopeSupplier;
     private final SessionTurnOrder order;
     private final SessionEventHub eventHub;
     private final SessionInbox inbox;
     private final InterruptionAnswerDispatcher answerDispatcher;
     private final Function<SessionId, List<SessionId>> childSessions;
+    private final StopWaiters stopWaiters;
 
     /**
      * @param sharedState where the order of a session's turns is kept — the
@@ -72,22 +73,19 @@ public final class DefaultTurnService implements TurnService {
         this.sessionStore = sessionStore;
         this.queue = queue;
         this.turnTaskMapper = new TurnTaskMapper(queue, scopeSupplier);
-        this.scopeSupplier = scopeSupplier;
-        this.order = new SessionTurnOrder(sharedState);
+        this.order = new SessionTurnOrder(sharedState, scopeSupplier);
         this.eventHub = eventHub;
-        this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper, order, scopeSupplier);
+        this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper, order);
         this.answerDispatcher = new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, eventHub);
         this.childSessions = childSessions;
+        this.stopWaiters = new StopWaiters(this, queue, order::last, childSessions, scopeSupplier);
     }
 
     @Override
     public TurnId submit(TurnRequest request) {
         TurnAcceptor.Accepted accepted = acceptor.accept(request);
         Turn turn = accepted.turn();
-        // Noted here, where the caller's namespace and user are current; the workers that run the turn bind them again.
-        Map<String, Object> caller = CallerBoundWorker.caller(scopeSupplier);
-        queue.submit(TurnTaskMapper.submission(accepted,
-                order.enqueue(scopeSupplier.namespace().value(), turn.sessionId(), turn.id()), caller));
+        turnTaskMapper.submit(accepted, order.enqueue(turn.sessionId(), turn.id()));
         return turn.id();
     }
 
@@ -100,7 +98,7 @@ public final class DefaultTurnService implements TurnService {
      * @return the turn of the session it has to wait for, empty when none
      */
     Optional<TurnId> lineUp(Turn turn) {
-        return order.enqueue(scopeSupplier.namespace().value(), turn.sessionId(), turn.id());
+        return order.enqueue(turn.sessionId(), turn.id());
     }
 
     @Override
@@ -133,7 +131,7 @@ public final class DefaultTurnService implements TurnService {
     public Optional<Turn> runningTurn(SessionId sessionId) {
         // From the end of the session's line back to the first turn that has not ended.
         Optional<Turn> running = Optional.empty();
-        Optional<TurnId> next = order.last(scopeSupplier.namespace().value(), sessionId);
+        Optional<TurnId> next = order.last(sessionId);
         while (next.isPresent()) {
             Optional<Turn> turn = turnTaskMapper.turn(next.get());
             // A turn cancelled while it stood in line ended without being run: the turns before it may still run.
@@ -170,6 +168,24 @@ public final class DefaultTurnService implements TurnService {
         }
         // A sub-agent's interruption is also its caller's turn's while the caller waits for it: once is enough.
         return open.stream().distinct().toList();
+    }
+
+    @Override
+    public CompletableFuture<Turn> whenStopped(TurnId turnId) {
+        if (find(turnId).isEmpty()) {
+            throw new IllegalArgumentException("There is no turn " + turnId);
+        }
+        return stopWaiters.whenStopped(turnId);
+    }
+
+    @Override
+    public SessionStatus sessionStatus(SessionId sessionId) {
+        return stopWaiters.sessionStatus(sessionId);
+    }
+
+    @Override
+    public CompletableFuture<SessionStatus> whenIdle(SessionId sessionId) {
+        return stopWaiters.whenIdle(sessionId);
     }
 
     @Override

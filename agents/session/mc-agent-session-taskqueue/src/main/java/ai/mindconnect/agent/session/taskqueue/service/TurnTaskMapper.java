@@ -63,7 +63,16 @@ final class TurnTaskMapper {
 
     // ── a turn as a task ────────────────────────────────────────────────────
 
-    /** The task that runs this turn, the first of its session. */
+    /**
+     * Puts the task that runs this turn on the queue, as whoever is current now.
+     *
+     * @param after the turn of the same session that has to end first
+     */
+    void submit(TurnAcceptor.Accepted accepted, Optional<TurnId> after) {
+        // Noted here, where the caller's namespace and user are current; the workers that run the turn bind them again.
+        queue.submit(submission(accepted, after, CallerBoundWorker.caller(scope)));
+    }
+
     /**
      * The task that runs this turn.
      *

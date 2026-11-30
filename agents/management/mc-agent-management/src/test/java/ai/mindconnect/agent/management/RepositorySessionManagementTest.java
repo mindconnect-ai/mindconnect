@@ -372,7 +372,7 @@ class RepositorySessionManagementTest {
         open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, below, "c1")));
 
         lifecycle.onEvent(SessionEvent.of(below, TurnId.of("t2"), TurnId.of("t1"), new TurnInterruptionEvent.ApprovalRequested(
-                "c1", "c1", "shell", Map.of(), below.value(), "t2")));
+                "c1", "shell", Map.of(), below.value(), "t2")));
 
         assertThat(watched.list(ADA)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(ManagedSession.Status.NEEDS_APPROVAL);
@@ -390,13 +390,13 @@ class RepositorySessionManagementTest {
 
         open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, top, "c2")));
         lifecycle.onEvent(SessionEvent.of(top, TurnId.of("t1"), null, new SessionStreamEvent.ApprovalResolved(
-                "c1", "c1", top.value(), "t1", SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
+                "c1", top.value(), "t1", SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
         assertThat(kept(sessions, top)).isEqualTo("NEEDS_APPROVAL");
 
         open.remove(top);
         running.put(top, TurnStatus.RUNNING);
         lifecycle.onEvent(SessionEvent.of(top, TurnId.of("t1"), null, new SessionStreamEvent.ApprovalResolved(
-                "c2", "c2", top.value(), "t1", SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
+                "c2", top.value(), "t1", SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
         assertThat(kept(sessions, top)).isEqualTo("BUSY");
 
         // The approval time limit rejected one asked again, and the turn ended meanwhile.
@@ -405,7 +405,7 @@ class RepositorySessionManagementTest {
         open.remove(top);
         running.remove(top);
         lifecycle.onEvent(SessionEvent.of(top, TurnId.of("t1"), null, new SessionStreamEvent.ApprovalResolved(
-                "c3", "c3", top.value(), "t1", SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT)));
+                "c3", top.value(), "t1", SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT)));
         assertThat(kept(sessions, top)).isNull();
 
         for (int i = 0; i < 200 && told.size() < 4; i++) {

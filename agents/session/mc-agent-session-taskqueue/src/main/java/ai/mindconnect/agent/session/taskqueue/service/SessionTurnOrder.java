@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.taskqueue.service;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.taskqueue.SharedStateStore;
 
@@ -23,14 +24,17 @@ final class SessionTurnOrder {
     private static final String LAST = "last";
 
     private final SharedStateStore state;
+    private final ScopeSupplier scope;
 
-    SessionTurnOrder(SharedStateStore state) {
+    /** @param scope whose namespace a session's line is kept in: the one current when it is asked */
+    SessionTurnOrder(SharedStateStore state, ScopeSupplier scope) {
         this.state = state;
+        this.scope = scope;
     }
 
     /** The turn at the end of the session's line; empty when no turn was ever submitted to it. */
-    Optional<TurnId> last(String namespace, SessionId sessionId) {
-        String line = "session-turns:" + namespace + ":" + sessionId.value();
+    Optional<TurnId> last(SessionId sessionId) {
+        String line = lineOf(sessionId);
         Optional<String> last = state.get(line, LAST).map(String::valueOf);
         // The hint may lag behind: on along the chain to its end.
         Optional<String> next = last;
@@ -42,8 +46,8 @@ final class SessionTurnOrder {
     }
 
     /** Lines the turn up in its session; the turn it has to wait for, empty when it is the session's first. */
-    Optional<TurnId> enqueue(String namespace, SessionId sessionId, TurnId turnId) {
-        String line = "session-turns:" + namespace + ":" + sessionId.value();
+    Optional<TurnId> enqueue(SessionId sessionId, TurnId turnId) {
+        String line = lineOf(sessionId);
         // LAST is only a hint where the end is — it may lag behind, which
         // costs a few steps along the chain and never a wrong place.
         String previous = state.get(line, LAST).map(String::valueOf).orElse(FIRST);
@@ -52,5 +56,9 @@ final class SessionTurnOrder {
         }
         state.put(line, LAST, turnId.value());
         return FIRST.equals(previous) ? Optional.empty() : Optional.of(TurnId.of(previous));
+    }
+
+    private String lineOf(SessionId sessionId) {
+        return "session-turns:" + scope.namespace().value() + ":" + sessionId.value();
     }
 }

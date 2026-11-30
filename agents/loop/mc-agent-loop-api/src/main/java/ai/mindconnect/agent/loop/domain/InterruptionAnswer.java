@@ -2,23 +2,26 @@ package ai.mindconnect.agent.loop.domain;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * What someone answered to an {@link Interruption}, handed back with the
- * turn when the caller resumes it. The answer is data whose shape belongs
- * to the interruption's kind; the factories give the shapes the runtime's
- * own kinds use.
+ * turn when the caller resumes it. Made with the factories and read with
+ * {@link #approved()}, {@link #remember()} and {@link #text()}, so nobody
+ * reads keys. Underneath the answer is a map — the shape a parked turn
+ * stores and a client sends — whose keys stay as they are.
  *
- * @param interruptionId which interruption this answers
+ * @param interruptionId which interruption this answers: its {@link Interruption#id()}
+ * @param answer         the answer as data; the factories write it, the readers read it
  */
 public record InterruptionAnswer(String interruptionId, Map<String, Object> answer) {
 
-    /** In an answer to a tool approval: whether the call may run. */
-    public static final String APPROVED = "approved";
-    /** In an answer to a tool approval: do not ask about this tool again. */
-    public static final String REMEMBER = "remember";
-    /** What was said — a rejection's note, the user's reply, a colleague's answer. */
-    public static final String TEXT = "text";
+    /** In an answer to a tool approval: whether the call may run. Stored under this key. */
+    private static final String APPROVED = "approved";
+    /** In an answer to a tool approval: do not ask about this tool again. Stored under this key. */
+    private static final String REMEMBER = "remember";
+    /** What was said — a rejection's note, the user's reply, a colleague's answer. Stored under this key. */
+    private static final String TEXT = "text";
 
     public InterruptionAnswer {
         answer = Map.copyOf(answer);
@@ -48,5 +51,20 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
     /** A reply in words — to a question, a hand-off — which becomes the call's result. */
     public static InterruptionAnswer text(String interruptionId, String text) {
         return new InterruptionAnswer(interruptionId, Map.of(TEXT, text));
+    }
+
+    /** Whether the call may run: {@code true} for {@link #approve} and {@link #approveAlways}. */
+    public boolean approved() {
+        return Boolean.TRUE.equals(answer.get(APPROVED));
+    }
+
+    /** Whether the tool is not to be asked about again: {@code true} for {@link #approveAlways}. */
+    public boolean remember() {
+        return Boolean.TRUE.equals(answer.get(REMEMBER));
+    }
+
+    /** What was said — the reply of {@link #text}, the note of {@link #reject}; empty where nothing was. */
+    public Optional<String> text() {
+        return answer.get(TEXT) == null ? Optional.empty() : Optional.of(String.valueOf(answer.get(TEXT)));
     }
 }

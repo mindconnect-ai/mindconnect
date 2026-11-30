@@ -159,14 +159,14 @@ class SessionTreeApprovalTest {
         Session child = registry.get(ChildSessionFactory.class).subAgentSession("operator-1", lead);
         assertThat(request.turnId()).isEqualTo(turns.runningTurn(child.id()).orElseThrow().id().value());
         assertThat(request.originSessionId()).isEqualTo(child.id().value());
-        assertThat(request.callId()).isEqualTo("b1");
+        assertThat(request.interruptionId()).isEqualTo("b1");
         assertThat(turns.openInterruptions(lead.id())).singleElement().satisfies(open -> {
             assertThat(open.turnId()).isEqualTo(request.turnId());
             assertThat(open.id()).isEqualTo("b1");
         });
 
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
-        turns.resume(TurnId.of(request.turnId()), List.of(InterruptionAnswer.approve(request.callId())));
+        turns.resume(TurnId.of(request.turnId()), List.of(InterruptionAnswer.approve(request.interruptionId())));
 
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.APPROVED);
         assertThat(turns.openInterruptions(lead.id())).isEmpty();
@@ -209,7 +209,7 @@ class SessionTreeApprovalTest {
 
         // An answer that comes after the time limit finds the call answered: it is passed over.
         assertThatCode(() -> turns.resume(TurnId.of(request.turnId()),
-                List.of(InterruptionAnswer.approve(request.callId())))).doesNotThrowAnyException();
+                List.of(InterruptionAnswer.approve(request.interruptionId())))).doesNotThrowAnyException();
         assertThat(heard).filteredOn(ApprovalResolved.class::isInstance).hasSize(1);
     }
 
@@ -267,7 +267,7 @@ class SessionTreeApprovalTest {
         Thread.sleep(200);
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
 
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve(request.callId())));
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve(request.interruptionId())));
         assertThat(awaitEnd(leadTurn).outcome().text()).isEqualTo("Both done.");
     }
 

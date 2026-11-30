@@ -2,6 +2,7 @@ package ai.mindconnect.agentrest.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,7 +34,8 @@ class SessionTurnsTest {
     private static final SessionId SUB_SESSION = SessionId.of("s1-operator");
     private static final TurnId SUB_TURN = TurnId.of("t2");
 
-    private final TurnService turns = mock(TurnService.class);
+    /** The routing of an answer is the port's own: its default method runs, the rest is stubbed. */
+    private final TurnService turns = mock(TurnService.class, CALLS_REAL_METHODS);
     private final SessionTurns sessionTurns = new SessionTurns(runtimeWith(turns));
 
     @Test

@@ -51,7 +51,15 @@ final class BackgroundTurnReporter implements TaskWorker {
         payload.put(TURN_ID, turnId.value());
         payload.put(SESSION_NAME, sessionName);
         payload.put(CALLER_SESSION_ID, callerSessionId.value());
-        queue.submit(TaskSubmission.of(TYPE, payload));
+        queue.submit(TaskSubmission.of(TYPE, payload).withId(reportOf(turnId)));
+    }
+
+    /**
+     * The id of the task that reports the turn's end, made from the turn's: whoever asks whether
+     * a session still has work underway finds the report of its last turn without a list of its own.
+     */
+    static String reportOf(TurnId turnId) {
+        return TYPE + ":" + turnId.value();
     }
 
     @Override

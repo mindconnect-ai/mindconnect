@@ -88,11 +88,11 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         if (interruption == null) {
             throw new IllegalArgumentException("No call " + answer.interruptionId() + " is waiting for an answer");
         }
-        Object said = answer.answer().get(InterruptionAnswer.TEXT);
+        String said = answer.text().orElse(null);
         if (!Interruption.TOOL_APPROVAL.equals(interruption.kind())) {
-            results.put(interruption.id(), ToolResult.ok(said == null ? "" : String.valueOf(said)));
-        } else if (Boolean.TRUE.equals(answer.answer().get(InterruptionAnswer.APPROVED))) {
-            if (Boolean.TRUE.equals(answer.answer().get(InterruptionAnswer.REMEMBER))) {
+            results.put(interruption.id(), ToolResult.ok(said == null ? "" : said));
+        } else if (answer.approved()) {
+            if (answer.remember()) {
                 alwaysApproved.add(interruption.call().toolName());
             }
             run(interruption.turnId(), interruption.sessionId(), interruption.call());

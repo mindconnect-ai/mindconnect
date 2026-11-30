@@ -19,8 +19,8 @@ public final class AskUserTool implements Tool {
 
     /** The name the agent calls it by. */
     public static final String NAME = "ask_user";
-    /** In the interruption's details: what the agent asks. */
-    public static final String QUESTION = "question";
+    /** The argument the agent puts its question in, and where the interruption's details carry it ({@link Interruption#question()}). */
+    public static final String QUESTION = Interruption.QUESTION;
 
     private static final ToolDefinition DEFINITION = new ToolDefinition(NAME,
             "Asks the user a question and returns the answer. Use it when you cannot go on "

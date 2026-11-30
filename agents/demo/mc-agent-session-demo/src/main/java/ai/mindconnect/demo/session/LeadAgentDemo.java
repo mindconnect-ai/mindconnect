@@ -1,9 +1,9 @@
 package ai.mindconnect.demo.session;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import ai.mindconnect.agent.SessionId;
@@ -14,7 +14,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
@@ -65,7 +64,7 @@ public final class LeadAgentDemo {
         return broken.isEmpty() ? "none" : String.join("; ", broken);
     }
 
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String[] args) {
         AgentDefinition copywriter = AgentDefinition.of("copywriter", "Writes short English product texts.",
                 "You write short English product texts from what you are given. Before you write, tell the "
                         + "lead in one sentence with send_to_parent which angle you chose. Then answer with the "
@@ -144,15 +143,7 @@ public final class LeadAgentDemo {
                 System.out.println("> " + task);
                 runtime.start(session, task);
                 // A sub-agent's message is a turn of its own for the lead: it follows the one above.
-                Optional<Turn> next;
-                while ((next = runtime.unfinishedTurn(session)).isPresent()
-                        || !runtime.turnService().waitingMessages(session.id()).isEmpty()) {
-                    if (next.isPresent()) {
-                        runtime.attach(next.get(), event -> { });
-                    } else {
-                        Thread.sleep(100);
-                    }
-                }
+                System.out.printf("%n[session %s]%n", runtime.awaitIdle(session.id(), Duration.ofMinutes(5)));
             }
         }
     }

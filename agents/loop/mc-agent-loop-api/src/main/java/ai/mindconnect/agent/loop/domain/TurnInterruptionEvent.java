@@ -4,19 +4,20 @@ import java.util.Map;
 
 /**
  * The turn stops to ask somebody and stands still until it is resumed with
- * an answer to {@link #requestId}. The loop itself only sees a call that has
+ * an answer to {@link #interruptionId}. The loop itself only sees a call that has
  * not answered yet; whoever runs the tools knows that somebody is asked, and
  * tells so with one of these.
+ *
+ * <p>Told in the shape clients have always read: the id goes out under both
+ * {@code requestId} and {@code callId}, which carry the same value, since an
+ * interruption is named by the call that waits.
  */
 public interface TurnInterruptionEvent extends TurnStreamEvent {
 
-    /** What an answer names, to say which question it answers. */
-    String requestId();
+    /** What an answer names, to say which question it answers: the {@link Interruption#id()}, the id of the call that waits. */
+    String interruptionId();
 
-    /** The tool call that waits; {@code null} when the question belongs to no call. */
-    String callId();
-
-    /** The tool of the call that waits; {@code null} when the question belongs to no call. */
+    /** The tool of the call that waits. */
     String toolName();
 
     /**
@@ -26,14 +27,14 @@ public interface TurnInterruptionEvent extends TurnStreamEvent {
      * @param turnId          the turn whose call waits, which is resumed with the answer — a sub-agent's,
      *                        when one asks
      */
-    record ApprovalRequested(String requestId, String callId, String toolName, Map<String, Object> arguments,
+    record ApprovalRequested(String interruptionId, String toolName, Map<String, Object> arguments,
                              String originSessionId, String turnId) implements TurnInterruptionEvent {
         @Override public String kind() {
             return "approval_requested";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("requestId", requestId, "callId", callId, "toolName", toolName,
+            return StreamEvent.detailsOf("requestId", interruptionId, "callId", interruptionId, "toolName", toolName,
                     "arguments", arguments, "originSessionId", originSessionId, "turnId", turnId);
         }
     }
@@ -42,15 +43,15 @@ public interface TurnInterruptionEvent extends TurnStreamEvent {
      * The turn asks something that is no tool approval — a question to the
      * user, or what a tool of its own kind asks.
      */
-    record InputRequested(String requestId, String interruptionKind, String callId, String toolName,
+    record InputRequested(String interruptionId, String interruptionKind, String toolName,
                           Map<String, Object> details) implements TurnInterruptionEvent {
         @Override public String kind() {
             return "input_requested";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("requestId", requestId, "interruptionKind", interruptionKind,
-                    "callId", callId, "toolName", toolName, "details", details);
+            return StreamEvent.detailsOf("requestId", interruptionId, "interruptionKind", interruptionKind,
+                    "callId", interruptionId, "toolName", toolName, "details", details);
         }
     }
 }

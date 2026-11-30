@@ -1,0 +1,241 @@
+package ai.mindconnect.agent.session.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
+import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionStatus;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
+import ai.mindconnect.plugin.Plugin;
+
+/**
+ * Waiting for work to end, on the real task-queue runtime — in memory and on files: a turn is
+ * waited for until it stands still, a session tree until nothing in it works any more, a sub-agent
+ * in the background included; one that waits for an answer says so, and the answer is given to the
+ * session, which finds the turn that waits.
+ */
+@Timeout(60)
+class SessionIdleTest {
+
+    /** Each agent answers from a script of its own; an agent's calls may be held until the test lets them go. */
+    private static final class ScriptedGateway implements ModelGateway {
+        private final Map<String, Deque<TurnMessage>> scripts = new ConcurrentHashMap<>();
+        private final Map<String, CompletableFuture<Void>> holds = new ConcurrentHashMap<>();
+        private final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
+
+        void add(String instructions, TurnMessage answer) {
+            scripts.computeIfAbsent(instructions, key -> new ArrayDeque<>()).add(answer);
+        }
+
+        CompletableFuture<Void> hold(String instructions) {
+            return holds.computeIfAbsent(instructions, key -> new CompletableFuture<>());
+        }
+
+        @Override
+        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+            prompts.add(request);
+            String agent = scripts.keySet().stream().filter(request.instructions()::startsWith).findFirst().orElse("");
+            holds.getOrDefault(agent, CompletableFuture.completedFuture(null)).join();
+            TurnMessage answer;
+            synchronized (this) {
+                Deque<TurnMessage> script = scripts.getOrDefault(agent, new ArrayDeque<>());
+                answer = script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop();
+            }
+            return LlmAnswer.of(List.of(answer), new Usage(10, 1));
+        }
+
+        @Override
+        public void cancel(String requestId) {
+        }
+    }
+
+    private static final String LEADS = "You delegate.";
+    private static final String OPERATES = "You operate.";
+    private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
+            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final AgentDefinition LEAD = new AgentDefinition("lead", "Delegates.", LEADS,
+            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of())
+            .withSubAgents(List.of("operator"));
+    private static final String REPORT_START = "[sub-agent session operator-1]";
+    private static final Duration LONG_ENOUGH = Duration.ofSeconds(10);
+
+    @TempDir
+    Path directory;
+
+    private final ScriptedGateway model = new ScriptedGateway();
+    private SessionRuntime runtime;
+
+    static Stream<Arguments> queues() {
+        return Stream.of(
+                Arguments.of("in memory", (Function<Path, List<Plugin>>) any -> List.of()),
+                Arguments.of("on files", (Function<Path, List<Plugin>>) any ->
+                        List.of(new FileSessionRepositoryPlugin(), new FileTaskQueuePlugin())));
+    }
+
+    private Session open(Function<Path, List<Plugin>> stores) {
+        SessionRuntimeBuilder builder = new SessionRuntimeBuilder().modelGateway(model)
+                .subAgent(OPERATOR)
+                .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
+                .permissionRule(PermissionRule.ask("bash"))
+                .setting(InstallationSetting.DATA_DIRECTORY, directory)
+                .without(SessionTitleGeneratorPlugin.class);
+        stores.apply(directory).forEach(builder::plugin);
+        runtime = builder.build();
+        return runtime.openSession(LEAD);
+    }
+
+    @AfterEach
+    void close() {
+        model.holds.values().forEach(hold -> hold.complete(null));
+        if (runtime != null) {
+            runtime.close();
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("queues")
+    void a_plain_turn_is_waited_for_until_it_has_ended(String queue,
+                                                        Function<Path, List<Plugin>> stores)
+            throws Exception {
+        Session session = open(stores);
+        model.add(LEADS, TurnMessage.assistant("Hello."));
+
+        TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Hi."));
+
+        assertThat(turns().whenStopped(turnId).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
+        // A turn that has ended already is told at once.
+        assertThat(turns().whenStopped(turnId).getNow(null)).isNotNull();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("queues")
+    void a_session_is_busy_until_its_background_sub_agent_has_reported_after_the_leads_turn(
+            String queue, Function<Path, List<Plugin>> stores) throws Exception {
+        Session session = open(stores);
+        CompletableFuture<Void> operatorMayAnswer = model.hold(OPERATES);
+        model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
+        model.add(LEADS, TurnMessage.assistant("Started it."));
+        model.add(OPERATES, TurnMessage.assistant("Ran it."));
+        model.add(LEADS, TurnMessage.assistant("The operator ran it."));
+
+        TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."));
+        Turn ended = turns().whenStopped(leadTurn).get(10, TimeUnit.SECONDS);
+
+        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(turns().runningTurn(session.id())).isEmpty();
+        // The lead's turn has ended, its sub-agent works on: not idle, and a short wait times out.
+        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
+        assertThat(runtime.awaitIdle(session.id(), Duration.ofMillis(300))).isEqualTo(SessionStatus.BUSY);
+
+        operatorMayAnswer.complete(null);
+
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+        assertThat(model.prompts).anyMatch(prompt -> prompt.instructions().startsWith(LEADS)
+                && prompt.history().getLast().text().equals(REPORT_START + "\n\nRan it."));
+        assertThat(runtime.messages(session)).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("queues")
+    void a_session_that_waits_for_an_approval_needs_an_answer_and_goes_on_once_the_session_is_answered(
+            String queue, Function<Path, List<Plugin>> stores) throws Exception {
+        Session session = open(stores);
+        model.add(LEADS, call("c1", "bash", Map.of()));
+        model.add(LEADS, TurnMessage.assistant("Ran it."));
+
+        TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run it."));
+
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        Turn waiting = turns().whenStopped(turnId).get(10, TimeUnit.SECONDS);
+        assertThat(waiting.waitsForAnswer()).isTrue();
+        Interruption open = turns().openInterruptions(session.id()).getFirst();
+        assertThat(open.toolApproval()).hasValueSatisfying(asked -> assertThat(asked.toolName()).isEqualTo("bash"));
+
+        assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id()))).contains(turnId);
+
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+        assertThat(turns().find(turnId).orElseThrow().outcome().text()).isEqualTo("Ran it.");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("queues")
+    void an_answer_to_the_session_reaches_a_background_sub_agent_and_an_unknown_id_delivers_nothing(
+            String queue, Function<Path, List<Plugin>> stores) throws Exception {
+        Session session = open(stores);
+        model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
+        model.add(LEADS, TurnMessage.assistant("Started it."));
+        model.add(OPERATES, call("b1", "bash", Map.of()));
+        model.add(OPERATES, TurnMessage.assistant("Ran it."));
+        model.add(LEADS, TurnMessage.assistant("The operator ran it."));
+        turns().submit(TurnRequest.text(session.id(), "Have it run."));
+
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        Interruption open = turns().openInterruptions(session.id()).getFirst();
+        assertThat(open.id()).isEqualTo("b1");
+        assertThat(open.sessionId()).isNotEqualTo(session.id().value());
+
+        assertThat(turns().answer(session.id(), InterruptionAnswer.approve("nothing-waits-under-this-id"))).isEmpty();
+        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        // No turn of the lead runs: the caller follows the sub-agent's turn that was answered.
+        assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id())))
+                .contains(TurnId.of(open.turnId()));
+
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+        assertThat(runtime.messages(session)).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
+        // Answered once: a second answer finds nothing waiting.
+        assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id()))).isEmpty();
+    }
+
+    private TurnService turns() {
+        return runtime.turnService();
+    }
+
+    private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {
+        return TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, arguments)));
+    }
+}
