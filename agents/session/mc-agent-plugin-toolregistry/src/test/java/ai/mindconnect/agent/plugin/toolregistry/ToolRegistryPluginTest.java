@@ -2,11 +2,27 @@ package ai.mindconnect.agent.plugin.toolregistry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.session.api.domain.AgentContext;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
+import ai.mindconnect.agent.tool.domain.AgentTool;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
@@ -37,6 +53,39 @@ class ToolRegistryPluginTest {
 
         assertThat(effective).isInstanceOf(OverlayToolRegistry.class);
         assertThat(((OverlayToolRegistry) effective).source()).isSameAs(beneathTheLayer[0]);
+    }
+
+    /**
+     * A session's MCP connections are pooled under its id and reused from
+     * turn to turn; they are let go when the session is deleted, not when the
+     * gateway's idle timeout finally notices.
+     */
+    @Test
+    void a_deleted_session_releases_its_tools_and_an_ended_turn_does_not() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        List<SessionId> released = new ArrayList<>();
+        registry.install(new ToolRegistryPlugin());
+        registry.contribute(ToolRegistryPlugin.Layer.class, tools -> new ToolRegistry() {
+            @Override
+            public Optional<Tool> resolve(AgentTool agentTool, Optional<ToolCallScope> caller) {
+                return tools.resolve(agentTool, caller);
+            }
+
+            @Override
+            public void releaseSession(SessionId sessionId) {
+                released.add(sessionId);
+            }
+        });
+        registry.start();
+        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null, Map.of(), Instant.now());
+        Turn turn = new Turn(TurnId.of("t1"), null, session.id(), null, TurnStatus.COMPLETED, List.of(), null, null);
+
+        registry.run(SessionHook.TURN_END, new AgentContext(session, null, turn.id()), context -> turn);
+        registry.run(SessionHook.TURN_END, new AgentContext(session, null, TurnId.of("t2")), context -> turn);
+        assertThat(released).isEmpty();
+
+        registry.all(SessionCleanup.class).forEach(cleanup -> cleanup.deleted(session));
+        assertThat(released).containsExactly(session.id());
     }
 
     private static final class InMemorySettings implements ToolRepository {

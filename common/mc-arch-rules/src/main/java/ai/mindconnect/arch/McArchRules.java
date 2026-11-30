@@ -47,6 +47,9 @@ public final class McArchRules {
     private static final DescribedPredicate<JavaClass> IN_BOOT_MODULE =
         McModule.inModuleWhere("in a starter, app, rest, ui or demo module", McModule::mayCarrySpringWiring);
 
+    private static final DescribedPredicate<JavaClass> IN_DEMO_MODULE =
+        McModule.inModuleWhere("in a demo module", McModule::isDemo);
+
     private static final Set<String> SPRING_WIRING = Set.of(
         "Component", "Service", "Repository", "Controller", "RestController",
         "Configuration", "AutoConfiguration", "ControllerAdvice", "RestControllerAdvice");
@@ -150,11 +153,14 @@ public final class McArchRules {
     /**
      * D3: a class that needs more than 25 others of the project is hard to
      * change and hard to test. Nested classes count as their top-level class:
-     * a mapper over one family of nested DTOs depends on one thing.
+     * a mapper over one family of nested DTOs depends on one thing. A demo is
+     * exempt: it is one class that wires many things on purpose, to show them
+     * together. The rule text stays as it is, it is the key into the store.
      */
     @ArchTest
     static final ArchRule lowFanOut = FreezingArchRule.freeze(
-        classes().should(dependOnAtMostProjectClasses(25))
+        classes().that(DescribedPredicate.not(IN_DEMO_MODULE))
+            .should(dependOnAtMostProjectClasses(25))
             .as("D3: a class depends on at most 25 other classes of the project"));
 
     /** D4: a suffix like Helper or Manager says the author did not find the role. */

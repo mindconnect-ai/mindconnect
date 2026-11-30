@@ -79,11 +79,11 @@ public interface McpGateway {
      * containers. Idempotent, and safe to call for a key that never used a
      * tool.
      *
-     * <p>Reached through {@code ToolRegistry.releaseSession} — today from the
-     * tool test bench, whose sessions last one call. A chat has no "session
-     * over" hook yet (concept 21, E4); until it does, implementations must
-     * fall back on an idle timeout, or containers outlive the chats that
-     * started them.
+     * <p>Reached through {@code ToolRegistry.releaseSession}: when a session
+     * is deleted, and from the tool test bench, whose sessions last one call.
+     * A session that is never deleted is never released this way, so
+     * implementations still fall back on an idle timeout, or containers
+     * outlive the chats that started them.
      */
     void release(McpCaller caller);
 }

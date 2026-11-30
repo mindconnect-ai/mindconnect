@@ -243,7 +243,8 @@ with prefix `gmail` turns its `search_emails` into `gmail_search_emails`.
   started server inherits only `PATH`, `HOME`, locale, proxy and container-daemon
   variables; anything else it needs goes into its registration's `env`.
 - **How long a connection lives.** In a chat a server's connection belongs to the
-  session; in a bare agent loop, whose tools are made for nobody in particular, it
+  session: the turns of the session reuse it, deleting the session closes it (with
+  the sessions under it), and one left unused (30 minutes by default) is closed anyway; in a bare agent loop, whose tools are made for nobody in particular, it
   lasts as long as the loop's tool resolver and closing the resolver ends it. A workflow
   started for a user outside any chat still gets no MCP call.
 - **In a bare agent loop** a server is named in code, without registering it anywhere:

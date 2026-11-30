@@ -9,6 +9,7 @@ import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.api.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.tool.service.ConfiguredToolRegistry;
@@ -113,6 +114,10 @@ public final class ToolRegistryPlugin implements Plugin {
             registry.get(ToolRegistryRef.class).set(effective);
             return effective;
         });
+        // A deleted session's tools let go of what they hold for it: pooled MCP connections, started
+        // containers. Not at the end of a turn: the next turn of the session reuses them.
+        registry.contribute(SessionCleanup.class,
+                session -> registry.get(ToolRegistry.class).releaseSession(session.id()));
         // Whoever keeps tools in their own account: a service of the runtime or of the host, or nobody.
         ManagedToolResolver resolver = new ManagedToolResolver(registry.supplier(ToolRegistry.class),
                 () -> registry.get(ToolEnvironment.class).get(UserToolSource.class).orElseGet(UserToolSource::none));

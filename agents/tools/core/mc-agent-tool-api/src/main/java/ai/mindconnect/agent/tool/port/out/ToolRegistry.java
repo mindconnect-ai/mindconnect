@@ -102,8 +102,9 @@ public interface ToolRegistry {
 
     /**
      * Lets go of whatever the tools hold for one session — a pooled connection,
-     * a started container. Called by whoever ends the session; today that is
-     * the tool test bench, whose sessions last one call. Idempotent, and safe
+     * a started container. Called by whoever ends the session: deleting a
+     * session (a {@code SessionCleanup} of the tool registry plugin), and the
+     * tool test bench, whose sessions last one call. Idempotent, and safe
      * for a session that never used a tool. Default: nothing is held.
      */
     default void releaseSession(SessionId sessionId) { }

@@ -52,9 +52,14 @@ public final class McModule {
         return artifactId.contains("-starter")
             || artifactId.endsWith("-app")
             || artifactId.endsWith("-rest")
-            || artifactId.contains("-demo")
+            || isDemo(artifactId)
             || artifactId.contains("-ui-")
             || artifactId.endsWith("-ui");
+    }
+
+    /** A demo project: it shows how things fit together, nobody builds on it. */
+    public static boolean isDemo(String artifactId) {
+        return artifactId.contains("-demo");
     }
 
     public static DescribedPredicate<JavaClass> inModuleWhere(String description, Predicate<String> artifactId) {
