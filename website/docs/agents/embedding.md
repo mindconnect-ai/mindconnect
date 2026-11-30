@@ -198,6 +198,20 @@ registry.get(LlmConfigRepository.class).save(config);
 registry.get(AgentManagement.class).create(ManagedAgent.of(definition));
 ```
 
+### MCP servers registered once, switched on per user
+
+`McpGatewayPlugin` (`mc-mcp-gateway-local`) provides the in-process `McpGateway` and its
+`McpRegistryAdmin`; the tool registry's MCP provider finds the gateway, so every registered
+server's tools are tools of the runtime, named `<prefix>_<tool>`. Registrations are kept in
+memory unless `FileMcpStorePlugin` keeps them under `data.base-dir`
+(`<data>/<namespace>/system/mcp-servers`, as a server does). Process and docker targets start
+only where the program allows them: `McpGatewayPlugin.ALLOW_PROCESS` and `ALLOW_DOCKER`
+(stored keys `mcp.allow-process`, `mcp.allow-docker`), off by default. With `UserPlugin`
+installed, a user's row `group:mcp/<server>` in `UserToolService` adds that server's tools to the
+user's sessions without the agent naming them, and switching the row off takes them out again.
+A server's own set exists only once the MCP tools split, that is, with two servers or more.
+`UserMcpDemo` in `agents/demo/mc-agent-mcp-demo` shows it, with a small MCP server of its own.
+
 ### One installation in a builder
 
 `ManagementRuntimeBuilder` (`mc-agent-management-builder`) is that installation on files, ready

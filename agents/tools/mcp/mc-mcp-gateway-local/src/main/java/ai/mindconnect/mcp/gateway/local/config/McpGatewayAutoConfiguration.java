@@ -49,6 +49,8 @@ public class McpGatewayAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(McpGatewayAutoConfiguration.class);
 
+    static final String AUTH_ENABLED = "mindconnect.auth.enabled";
+
     /**
      * The data directory. On files both MCP stores live in the configuration
      * folder of the namespace this process serves — {@code <namespace>/system/mcp-servers}
@@ -149,7 +151,15 @@ public class McpGatewayAutoConfiguration {
         // Whether process and docker targets start is the installation's call:
         // mindconnect.mcp.allow-process / allow-docker, unset following sign-in.
         return new LocalMcpGateway(repository, mcpProxy, sessions, discoveries, current,
-                containerRuntime, McpStartPolicy.from(environment));
+                containerRuntime, startPolicy(environment));
+    }
+
+    /** The two flags, each defaulting to "on exactly while nobody has to sign in". */
+    static McpStartPolicy startPolicy(Environment environment) {
+        boolean signInOff = !environment.getProperty(AUTH_ENABLED, Boolean.class, false);
+        return new McpStartPolicy(
+                environment.getProperty(McpStartPolicy.ALLOW_PROCESS, Boolean.class, signInOff),
+                environment.getProperty(McpStartPolicy.ALLOW_DOCKER, Boolean.class, signInOff));
     }
 
     /**

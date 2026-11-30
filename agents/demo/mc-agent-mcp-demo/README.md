@@ -41,13 +41,22 @@ same with a remote server, DeepWiki, over streamable HTTP: `McpServer.http("deep
 - `mcpServer(server…)` (needs `mc-agent-tools-mcp`, optional in the builder) connects a server the
   first time its tools are asked for; closing the loop ends the connection.
 
+[`UserMcpDemo`](src/main/java/ai/mindconnect/demo/mcp/UserMcpDemo.java) goes one level up: a session
+runtime with `McpGatewayPlugin` and `FileMcpStorePlugin`, where a server is registered once on files
+and a user's row `group:mcp/orders` in `UserToolService` switches its tools on for that user only. The
+agent names no MCP tool. The server is [`OrderMcpServer`](src/main/java/ai/mindconnect/demo/mcp/OrderMcpServer.java),
+a few lines on the MCP SDK, started with the demo's own `java`: no network, no `npx`.
+
 ## Run
 
 ```bash
 export OPENAI_API_KEY=...
 mvn -q -f agents/demo/mc-agent-mcp-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.mcp.McpAgentLoopDemo
 mvn -q -f agents/demo/mc-agent-mcp-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.mcp.RemoteMcpAgentLoopDemo
+mvn -q -f agents/demo/mc-agent-mcp-demo/pom.xml compile exec:exec -Dexec.executable=java "-Dexec.args=-cp %classpath ai.mindconnect.demo.mcp.UserMcpDemo"
 ```
+
+`UserMcpDemo` starts its MCP server with its own class path, so it runs in a JVM of its own (`exec:exec`).
 
 The first needs `npx`. No Spring at run time: the loop builder, the LLM gateway, and for MCP the
 gateway, its proxy and the MCP SDK.

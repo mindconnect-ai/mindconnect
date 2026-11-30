@@ -1,7 +1,5 @@
 package ai.mindconnect.mcp.gateway.local.domain;
 
-import org.springframework.core.env.Environment;
-
 /**
  * Which kinds of MCP server this installation starts on its own machine.
  *
@@ -26,18 +24,9 @@ public record McpStartPolicy(boolean allowProcess, boolean allowDocker) {
 
     public static final String ALLOW_PROCESS = "mindconnect.mcp.allow-process";
     public static final String ALLOW_DOCKER = "mindconnect.mcp.allow-docker";
-    static final String AUTH_ENABLED = "mindconnect.auth.enabled";
 
     /** Both allowed — a single-user installation, or a test. */
     public static McpStartPolicy allowAll() {
         return new McpStartPolicy(true, true);
-    }
-
-    /** The two flags, each defaulting to "on exactly while nobody has to sign in". */
-    public static McpStartPolicy from(Environment environment) {
-        boolean signInOff = !environment.getProperty(AUTH_ENABLED, Boolean.class, false);
-        return new McpStartPolicy(
-                environment.getProperty(ALLOW_PROCESS, Boolean.class, signInOff),
-                environment.getProperty(ALLOW_DOCKER, Boolean.class, signInOff));
     }
 }

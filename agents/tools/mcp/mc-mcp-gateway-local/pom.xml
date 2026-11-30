@@ -44,6 +44,12 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mcp-proxy</artifactId>
         </dependency>
+        <!-- McpGatewayPlugin and FileMcpStorePlugin: the gateway in a plugin host without Spring. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-initial-data</artifactId>

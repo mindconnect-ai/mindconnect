@@ -14,8 +14,8 @@
     <artifactId>mc-agent-mcp-demo</artifactId>
     <name>mc-agent-mcp-demo</name>
     <packaging>jar</packaging>
-    <description>The agent loop as a plain library with the tools of MCP servers, local and remote.
-        No server, no storage.</description>
+    <description>The tools of MCP servers, local and remote: in a plain agent loop, and in a session runtime
+        where servers are registered on files and switched on per user. No server.</description>
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
@@ -47,10 +47,48 @@
             <artifactId>mc-agent-tools-mcp</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- UserMcpDemo: the session runtime, the tool registry the gateway's tools land in, the users and their
+             own tools on files, and the gateway as plugins with its registrations on files (McpGatewayPlugin,
+             FileMcpStorePlugin). OrderMcpServer uses the MCP SDK that mc-mcp-proxy brings. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-builder</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-toolregistry</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user-file</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-gateway-local</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>
