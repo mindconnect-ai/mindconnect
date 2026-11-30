@@ -12,17 +12,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.plugin.llm.SessionUsageMapper;
-import ai.mindconnect.agent.session.api.domain.SessionUsage;
+import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.llm.gateway.service.LlmCostService;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmCost;
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmCost;
+import ai.mindconnect.llm.management.domain.LlmPrice;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 
 /**
  * The prices of the home: every {@code llm-prices/*.json} in the stored form of an {@link LlmPrice}

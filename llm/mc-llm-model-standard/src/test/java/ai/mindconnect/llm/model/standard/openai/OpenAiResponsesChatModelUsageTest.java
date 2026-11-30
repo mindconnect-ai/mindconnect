@@ -1,7 +1,7 @@
 package ai.mindconnect.llm.model.standard.openai;
 
-import ai.mindconnect.llm.model.api.domain.FinishReason;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.model.standard.RecordedStream;
 import ai.mindconnect.llm.model.standard.TestJson;
 import okhttp3.OkHttpClient;

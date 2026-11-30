@@ -268,7 +268,7 @@ Not published; each runs with `mvn exec:java`. What each class shows is in the
 | `mc-agent-mcp-demo` | MCP servers in a loop and in a session runtime. |
 | `mc-agent-session-demo` | Sessions on `SessionRuntimeBuilder`: approvals, steering, guards, hooks, streaming, sessions across a restart. |
 | `mc-agent-local-demo` | `LocalSessionRuntimeBuilder`: a coding agent in a project directory. |
-| `mc-agent-management-demo` | `ManagementRuntimeBuilder`: a user's own tool, namespaces, stored agents and sub-agents, a user's session list. |
+| `mc-agent-management-demo` | `ManagementRuntimeBuilder`: a user's own tool, namespaces, stored agents and sub-agents, a user's session list with its status, and a session renamed, given another agent and cut back to ask again. |
 | `mc-agent-spring-demo` | The smallest Spring Boot application on `mc-agent-starter-bundle`: one runner asks one question. |
 | `mc-extension-demo` | The worked example of an [extension](./admin-ui/extensions.md). |
 

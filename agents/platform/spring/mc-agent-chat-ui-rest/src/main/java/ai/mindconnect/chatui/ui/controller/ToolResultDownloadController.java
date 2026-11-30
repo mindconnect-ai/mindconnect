@@ -2,8 +2,8 @@ package ai.mindconnect.chatui.ui.controller;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.management.api.domain.ManagedMessage;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;

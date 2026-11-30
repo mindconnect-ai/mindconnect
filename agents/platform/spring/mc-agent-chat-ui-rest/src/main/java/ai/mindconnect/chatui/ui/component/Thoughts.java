@@ -1,7 +1,7 @@
 package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.management.api.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
 
 import java.util.List;
 import java.util.Map;

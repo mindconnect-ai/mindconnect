@@ -1,11 +1,11 @@
 package ai.mindconnect.llm.gateway.service;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.port.out.SecretResolver;
-import ai.mindconnect.llm.gateway.api.domain.UnknownLlmConfigException;
-import ai.mindconnect.llm.model.api.port.out.LlmEmbeddingModel;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.gateway.api.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.port.out.SecretResolver;
+import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
+import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 
 import java.util.List;
 

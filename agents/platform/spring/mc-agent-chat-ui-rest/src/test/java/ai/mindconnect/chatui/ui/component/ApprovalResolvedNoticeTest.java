@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class ApprovalResolvedNoticeTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final ai.mindconnect.agent.management.api.domain.ManagedAgent AGENT =
+    private static final ai.mindconnect.agent.management.domain.ManagedAgent AGENT =
             ai.mindconnect.chatui.ChatFixture.agent("coder", "", "", "cfg");
 
     @Test

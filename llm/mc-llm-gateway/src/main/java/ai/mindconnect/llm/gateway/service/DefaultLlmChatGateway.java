@@ -1,17 +1,17 @@
 package ai.mindconnect.llm.gateway.service;
 
-import ai.mindconnect.llm.management.api.port.out.SecretResolver;
-import ai.mindconnect.llm.model.api.domain.LlmModelProviderId;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
-import ai.mindconnect.llm.gateway.api.domain.UnknownLlmConfigException;
-import ai.mindconnect.llm.model.api.domain.Cancellation;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.api.domain.LlmTransientException;
-import ai.mindconnect.llm.model.api.port.out.LlmCallListener;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.SecretResolver;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
+import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
+import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.LlmTransientException;
+import ai.mindconnect.llm.model.port.out.LlmCallListener;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

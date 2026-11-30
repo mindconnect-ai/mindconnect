@@ -7,8 +7,8 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -121,28 +121,28 @@ class NamespaceWriteGuardTest {
     @Test
     void theAgentsTheRuntimeGivesOutAreGuardedTheSame_aUserReadsAndDoesNotWrite() {
         List<String> reached = new ArrayList<>();
-        var managed = new ai.mindconnect.agent.management.api.port.in.AgentManagement() {
-            @Override public List<ai.mindconnect.agent.management.api.domain.ManagedAgent> list() {
+        var managed = new ai.mindconnect.agent.management.port.in.AgentManagement() {
+            @Override public List<ai.mindconnect.agent.management.domain.ManagedAgent> list() {
                 reached.add("list");
                 return List.of();
             }
-            @Override public Optional<ai.mindconnect.agent.management.api.domain.ManagedAgent> find(
+            @Override public Optional<ai.mindconnect.agent.management.domain.ManagedAgent> find(
                     AgentId id) { return Optional.empty(); }
-            @Override public Optional<ai.mindconnect.agent.management.api.domain.ManagedAgent> findByName(String name) {
+            @Override public Optional<ai.mindconnect.agent.management.domain.ManagedAgent> findByName(String name) {
                 return Optional.empty();
             }
-            @Override public ai.mindconnect.agent.management.api.domain.ManagedAgent create(
-                    ai.mindconnect.agent.management.api.domain.ManagedAgent agent) {
+            @Override public ai.mindconnect.agent.management.domain.ManagedAgent create(
+                    ai.mindconnect.agent.management.domain.ManagedAgent agent) {
                 reached.add("create");
                 return agent;
             }
-            @Override public ai.mindconnect.agent.management.api.domain.ManagedAgent update(
+            @Override public ai.mindconnect.agent.management.domain.ManagedAgent update(
                     AgentId id, long expectedVersion,
-                    java.util.function.UnaryOperator<ai.mindconnect.agent.management.api.domain.ManagedAgent> change) {
+                    java.util.function.UnaryOperator<ai.mindconnect.agent.management.domain.ManagedAgent> change) {
                 reached.add("update");
                 return null;
             }
-            @Override public ai.mindconnect.agent.management.api.domain.ManagedAgent copy(
+            @Override public ai.mindconnect.agent.management.domain.ManagedAgent copy(
                     AgentId id) {
                 reached.add("copy");
                 return null;

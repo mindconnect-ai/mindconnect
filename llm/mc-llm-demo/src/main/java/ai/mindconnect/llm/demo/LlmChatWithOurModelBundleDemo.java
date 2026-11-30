@@ -2,10 +2,10 @@ package ai.mindconnect.llm.demo;
 
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.gateway.LlmGatewayBundle;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 
 import java.util.List;
 import ai.mindconnect.llm.builder.LlmGatewayBuilder;

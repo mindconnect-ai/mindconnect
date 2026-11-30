@@ -15,9 +15,9 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionUsage;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionUsage;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /** A session's usage: the model calls of its own turns, per model, with or without its sub-agents' sessions. */
 @Timeout(20)

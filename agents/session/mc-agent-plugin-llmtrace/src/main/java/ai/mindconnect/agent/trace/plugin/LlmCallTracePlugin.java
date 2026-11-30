@@ -4,9 +4,9 @@ import java.util.List;
 
 import ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.trace.adapter.memory.InMemoryLlmCallTraceRepository;
-import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.Setting;

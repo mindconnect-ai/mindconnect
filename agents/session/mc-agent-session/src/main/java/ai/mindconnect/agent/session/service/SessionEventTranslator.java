@@ -8,11 +8,11 @@ import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionEvent;
-import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
 
 /**
  * Puts one turn on its session's stream: what the agent loop reports of it

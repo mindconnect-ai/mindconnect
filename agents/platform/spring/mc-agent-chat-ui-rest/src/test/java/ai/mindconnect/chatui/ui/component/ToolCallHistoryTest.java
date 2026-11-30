@@ -8,7 +8,7 @@ import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.management.api.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;

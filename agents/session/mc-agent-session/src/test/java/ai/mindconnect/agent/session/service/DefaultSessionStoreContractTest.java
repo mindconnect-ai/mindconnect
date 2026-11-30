@@ -4,8 +4,8 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageReposit
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import java.time.Clock;
 
-import ai.mindconnect.agent.session.api.port.out.SessionRepository;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 

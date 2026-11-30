@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.management;
 
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import java.nio.file.Path;
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -17,37 +17,37 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.management.api.domain.ManagedMessage;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.domain.SessionAgent;
-import ai.mindconnect.agent.management.api.domain.SessionAttachment;
-import ai.mindconnect.agent.management.api.domain.SessionDirectories;
-import ai.mindconnect.agent.management.api.port.out.AgentRepository;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.SessionAgent;
+import ai.mindconnect.agent.management.domain.SessionAttachment;
+import ai.mindconnect.agent.management.domain.SessionDirectories;
+import ai.mindconnect.agent.management.port.out.AgentRepository;
 import java.util.Optional;
-import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.session.api.domain.TurnStatus;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.api.domain.SessionEvent;
-import ai.mindconnect.agent.management.api.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
-import ai.mindconnect.agent.session.api.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 
 /** The management API over the same repositories the runtime's session store writes to. */
 class RepositorySessionManagementTest {

@@ -3,7 +3,7 @@ package ai.mindconnect.agent.session.view;
 import java.util.Map;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.domain.SessionStreamEvent.ApprovalResolved.Resolution;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
 
 /**
  * An event of a turn as a client shows it: what {@link TurnEventViewMapper} makes of the events

@@ -2,14 +2,14 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.chatui.ui.controller.FormBody;
-import ai.mindconnect.llm.management.api.domain.LlmCapability;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmModelProvider;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.api.domain.RateLimitConfig;
-import ai.mindconnect.llm.management.api.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.LlmCapability;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.RateLimitConfig;
+import ai.mindconnect.llm.management.domain.RetryConfig;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 
 import java.util.Map;
@@ -125,7 +125,7 @@ final class LlmConfigForm {
      * additionalParams, preserving any other provider keys. A blank/absent
      * value removes the key (so "(default)" in the form means "omit it"). Only
      * touches a key when its field is present in the submitted form. Keys are
-     * driven by the provider's {@link ai.mindconnect.llm.management.api.domain.AdditionalParamSpec}
+     * driven by the provider's {@link ai.mindconnect.llm.management.domain.AdditionalParamSpec}
      * catalog; specs of OTHER providers are dropped so switching the provider
      * never leaves stale parameters behind. Manually-added keys unknown to any
      * catalog pass through untouched.
@@ -136,7 +136,7 @@ final class LlmConfigForm {
                 existing != null ? existing : Map.of());
         java.util.Set<String> mine = provider == null ? java.util.Set.of()
                 : provider.additionalParams().stream()
-                        .map(ai.mindconnect.llm.management.api.domain.AdditionalParamSpec::key)
+                        .map(ai.mindconnect.llm.management.domain.AdditionalParamSpec::key)
                         .collect(java.util.stream.Collectors.toSet());
         for (LlmModelProvider p : StandardLlmModelProvider.values()) {
             for (var spec : p.additionalParams()) {

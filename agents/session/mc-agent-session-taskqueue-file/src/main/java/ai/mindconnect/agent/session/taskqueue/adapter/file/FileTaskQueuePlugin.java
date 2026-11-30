@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
-import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.domain.InstallationSetting;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;

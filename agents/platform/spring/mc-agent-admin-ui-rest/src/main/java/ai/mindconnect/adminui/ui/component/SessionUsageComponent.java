@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.adminui.service.SessionCost;
-import ai.mindconnect.agent.session.api.domain.SessionUsage.ModelUsage;
+import ai.mindconnect.agent.session.domain.SessionUsage.ModelUsage;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.ui.model.UiColumn;
 import ai.mindconnect.ui.model.UiDetail;

@@ -9,14 +9,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * The class path of mc-agent-management-bundle, this demo's only mindconnect dependency, builds a

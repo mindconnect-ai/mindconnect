@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.ui.page;
 
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.ToolFormComponent;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;

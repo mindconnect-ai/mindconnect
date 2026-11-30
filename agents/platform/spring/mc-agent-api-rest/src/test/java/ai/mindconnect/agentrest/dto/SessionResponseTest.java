@@ -7,10 +7,10 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agentrest.SessionFixture;
 
 /**

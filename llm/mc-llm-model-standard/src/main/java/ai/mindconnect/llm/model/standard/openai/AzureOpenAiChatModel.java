@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.model.standard.openai;
 
-import ai.mindconnect.llm.model.api.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
 import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;

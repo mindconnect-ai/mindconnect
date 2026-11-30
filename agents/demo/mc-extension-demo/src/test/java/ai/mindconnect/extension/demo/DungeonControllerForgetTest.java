@@ -7,12 +7,12 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import org.junit.jupiter.api.Test;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;

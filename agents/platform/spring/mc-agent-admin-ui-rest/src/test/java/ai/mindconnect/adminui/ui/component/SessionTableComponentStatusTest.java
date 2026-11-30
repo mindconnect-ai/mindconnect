@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 
 /** A session that waits for someone says so plainly in the table of sessions. */
 class SessionTableComponentStatusTest {

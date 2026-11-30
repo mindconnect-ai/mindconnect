@@ -1,6 +1,6 @@
 package ai.mindconnect.agentrest.dto;
 
-import ai.mindconnect.agent.management.api.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
 
 /**
  * One frame of the user stream ({@code GET /api/users/{userId}/stream}):

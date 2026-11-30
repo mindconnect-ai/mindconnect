@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.session.api.port.out.BackgroundWork;
-import ai.mindconnect.agent.session.api.port.out.BackgroundWorker;
+import ai.mindconnect.agent.session.port.out.BackgroundWork;
+import ai.mindconnect.agent.session.port.out.BackgroundWorker;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;

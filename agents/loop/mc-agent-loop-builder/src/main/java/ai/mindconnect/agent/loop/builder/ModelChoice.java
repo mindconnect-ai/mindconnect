@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
 
 /**
  * Which of the three ways a builder was told its model: configs through our models, an LLM chat

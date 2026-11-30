@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.plugin.toolsearch;
 
 import java.util.Collection;
-import ai.mindconnect.agent.session.api.port.out.ToolActivation;
+import ai.mindconnect.agent.session.port.out.ToolActivation;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 
 /**
  * The tools a session has found, kept in the session's own metadata: they

@@ -2,8 +2,8 @@ package ai.mindconnect.agent.session.adapter.pg;
 
 import java.time.Clock;
 
-import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
-import ai.mindconnect.agent.session.api.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;

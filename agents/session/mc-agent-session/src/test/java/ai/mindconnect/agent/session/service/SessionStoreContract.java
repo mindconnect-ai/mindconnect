@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.session.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnId;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
@@ -22,12 +22,12 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionSteering;
-import ai.mindconnect.agent.session.api.domain.WaitingMessage;
-import ai.mindconnect.agent.session.api.domain.StoredMessage;
-import ai.mindconnect.agent.session.api.port.out.SessionRepository;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSteering;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
+import ai.mindconnect.agent.session.domain.StoredMessage;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 
 /**
  * What every {@link SessionStore} does, whatever holds the messages. A store

@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
 
 import ai.mindconnect.agent.management.RepositoryAgentManagement;
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;

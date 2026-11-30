@@ -17,11 +17,11 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.session.api.domain.AgentContext;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 

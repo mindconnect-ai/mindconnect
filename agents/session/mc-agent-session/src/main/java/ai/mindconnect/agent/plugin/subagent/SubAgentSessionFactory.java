@@ -8,15 +8,15 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.api.port.out.SessionRepository;
-import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
-import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
+import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
-import ai.mindconnect.agent.session.api.port.in.SessionService;
-import ai.mindconnect.agent.session.api.port.out.ChildSessionFactory;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 
 /**
  * Opens a sub-agent's session: the agent a name stands for among the

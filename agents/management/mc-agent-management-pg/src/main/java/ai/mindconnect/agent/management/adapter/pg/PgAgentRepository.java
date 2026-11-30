@@ -5,8 +5,8 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.port.out.AgentRepository;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;

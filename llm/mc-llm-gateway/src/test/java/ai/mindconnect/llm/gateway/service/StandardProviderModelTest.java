@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.gateway.service;
 
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
 import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
 import com.fasterxml.jackson.databind.ObjectMapper;

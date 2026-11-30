@@ -8,11 +8,11 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionEvent;
-import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
-import ai.mindconnect.agent.session.api.port.in.Subscription;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelRegistry;
 

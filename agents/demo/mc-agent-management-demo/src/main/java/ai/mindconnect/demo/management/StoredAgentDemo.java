@@ -5,14 +5,14 @@ import java.nio.file.Files;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * A session that follows its stored agent. The agent is stored with {@code AgentManagement.create}, and

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-import ai.mindconnect.agent.session.api.port.out.TokenCounter;
+import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;

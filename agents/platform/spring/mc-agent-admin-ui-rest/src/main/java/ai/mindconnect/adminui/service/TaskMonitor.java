@@ -2,8 +2,8 @@ package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.taskqueue.service.SessionTask;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.channel.Channel;

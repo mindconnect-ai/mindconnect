@@ -1,8 +1,8 @@
 package ai.mindconnect.filestore.adapter.file;
 
-import ai.mindconnect.filestore.FileId;
-import ai.mindconnect.filestore.FileStore;
-import ai.mindconnect.filestore.StoredFile;
+import ai.mindconnect.filestore.domain.FileId;
+import ai.mindconnect.filestore.port.out.FileStore;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.scope.TenantScope;
 import java.util.List;

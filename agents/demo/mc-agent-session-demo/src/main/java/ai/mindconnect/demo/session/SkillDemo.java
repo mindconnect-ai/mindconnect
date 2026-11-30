@@ -4,16 +4,16 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * An agent with skills from both sources: a {@code SKILL.md} file in a directory, given with

@@ -3,8 +3,8 @@ package ai.mindconnect.agent.management.directory;
 import java.nio.file.Path;
 import java.util.Optional;
 
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.UserId;
 
 /**

@@ -1,8 +1,8 @@
 package ai.mindconnect.llm;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmModelProvider;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -6,11 +6,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 
 /**
  * The smallest Spring Boot application with an agent. The reader learns what the starter bundle

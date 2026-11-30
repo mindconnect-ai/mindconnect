@@ -1,17 +1,17 @@
 package ai.mindconnect.llm.model.standard;
 
-import ai.mindconnect.llm.model.api.domain.Cancellation;
-import ai.mindconnect.llm.model.api.domain.FinishReason;
-import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
-import ai.mindconnect.llm.model.api.domain.LlmChatModelRequest;
-import ai.mindconnect.llm.model.api.domain.LlmModelEndpoint;
-import ai.mindconnect.llm.model.api.domain.LlmParameterMap;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.model.api.domain.LlmChatResponse;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.api.domain.ToolCall;
-import ai.mindconnect.llm.model.api.domain.ToolDefinition;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmCallEvent;
+import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
+import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.domain.LlmParameterMap;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.LlmChatResponse;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.ToolCall;
+import ai.mindconnect.llm.model.domain.ToolDefinition;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import okhttp3.OkHttpClient;
 import org.junit.jupiter.api.Test;
 

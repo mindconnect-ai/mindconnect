@@ -8,17 +8,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.model.api.domain.FinishReason;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.model.api.domain.LlmModelProviderId;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
-import ai.mindconnect.llm.model.api.port.out.LlmModelBundle;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 

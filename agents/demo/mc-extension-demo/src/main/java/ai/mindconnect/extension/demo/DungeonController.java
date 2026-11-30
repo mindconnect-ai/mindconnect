@@ -1,15 +1,15 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.domain.TurnRequest;
-import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.ui.model.UiPage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +30,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.function.Consumer;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
  * Runs the adventures through the runtime: starting one opens a session

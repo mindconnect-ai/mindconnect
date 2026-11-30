@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.management.initialdata;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -1,6 +1,6 @@
 package ai.mindconnect.chatui.service;
 
-import ai.mindconnect.llm.model.api.domain.Cancellation;
+import ai.mindconnect.llm.model.domain.Cancellation;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;

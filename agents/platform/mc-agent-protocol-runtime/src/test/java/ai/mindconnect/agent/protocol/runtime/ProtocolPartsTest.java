@@ -2,11 +2,11 @@ package ai.mindconnect.agent.protocol.runtime;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.protocol.item.ContentPart;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.Role;
-import ai.mindconnect.filestore.FileId;
-import ai.mindconnect.filestore.StoredFile;
+import ai.mindconnect.filestore.domain.FileId;
+import ai.mindconnect.filestore.domain.StoredFile;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

@@ -1,15 +1,15 @@
 package ai.mindconnect.llm.model.standard.openai;
 
 import ai.mindconnect.llm.model.standard.TestJson;
-import ai.mindconnect.llm.model.api.domain.FinishReason;
-import ai.mindconnect.llm.model.api.domain.LlmContent;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmContent;
+import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.model.standard.TestModelSettings;
-import ai.mindconnect.llm.model.api.domain.LlmChatModelRequest;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.api.domain.ThinkingBlock;
-import ai.mindconnect.llm.model.api.domain.ToolCall;
-import ai.mindconnect.llm.model.api.domain.ToolDefinition;
+import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.ThinkingBlock;
+import ai.mindconnect.llm.model.domain.ToolCall;
+import ai.mindconnect.llm.model.domain.ToolDefinition;
 import com.fasterxml.jackson.databind.JsonNode;
 import okhttp3.OkHttpClient;
 import org.junit.jupiter.api.Test;
@@ -228,8 +228,8 @@ class OpenAiResponsesChatModelTest {
 
             TestModelSettings config = server.config("gpt-4.1");
             assertThatThrownBy(() -> chatModel.chatStreaming(config.endpoint(), textRequest(config), chunks::add,
-                    ai.mindconnect.llm.model.api.domain.Cancellation.none(), ai.mindconnect.llm.model.api.port.out.LlmCallListener.NOOP))
-                    .isInstanceOf(ai.mindconnect.llm.model.api.domain.LlmTransientException.class)
+                    ai.mindconnect.llm.model.domain.Cancellation.none(), ai.mindconnect.llm.model.port.out.LlmCallListener.NOOP))
+                    .isInstanceOf(ai.mindconnect.llm.model.domain.LlmTransientException.class)
                     .hasMessageContaining("ended before the response completed");
             assertThat(chunks).noneMatch(c -> c instanceof LlmChatStreamChunk.Done);
         }
@@ -254,9 +254,9 @@ class OpenAiResponsesChatModelTest {
             TestModelSettings config = server.config("gpt-5.6");
 
             chatModel.chatStreaming(config.endpoint(), textRequest(config), chunks::add,
-                    ai.mindconnect.llm.model.api.domain.Cancellation.none(), ai.mindconnect.llm.model.api.port.out.LlmCallListener.NOOP);
+                    ai.mindconnect.llm.model.domain.Cancellation.none(), ai.mindconnect.llm.model.port.out.LlmCallListener.NOOP);
             chatModel.chatStreaming(config.endpoint(), textRequest(config), c -> {},
-                    ai.mindconnect.llm.model.api.domain.Cancellation.none(), ai.mindconnect.llm.model.api.port.out.LlmCallListener.NOOP);
+                    ai.mindconnect.llm.model.domain.Cancellation.none(), ai.mindconnect.llm.model.port.out.LlmCallListener.NOOP);
 
             assertThat(chunks).contains(new LlmChatStreamChunk.TextDelta("ok"));
             assertThat(server.bodies()).hasSize(3);
@@ -274,7 +274,7 @@ class OpenAiResponsesChatModelTest {
             TestModelSettings config = server.config("gpt-5.6", Map.of("reasoning_summary", "detailed"));
 
             assertThatThrownBy(() -> chatModel.chatStreaming(config.endpoint(), textRequest(config), c -> {},
-                    ai.mindconnect.llm.model.api.domain.Cancellation.none(), ai.mindconnect.llm.model.api.port.out.LlmCallListener.NOOP))
+                    ai.mindconnect.llm.model.domain.Cancellation.none(), ai.mindconnect.llm.model.port.out.LlmCallListener.NOOP))
                     .hasMessageContaining("400");
             assertThat(server.bodies()).hasSize(1);
         }

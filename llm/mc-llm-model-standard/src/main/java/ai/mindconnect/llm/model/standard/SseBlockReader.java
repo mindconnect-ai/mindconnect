@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.model.standard;
 
-import ai.mindconnect.llm.model.api.domain.Cancellation;
+import ai.mindconnect.llm.model.domain.Cancellation;
 
 import java.io.BufferedReader;
 import java.io.IOException;

@@ -2,12 +2,12 @@ package ai.mindconnect.llm.service;
 
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
 
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmPrice;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -125,7 +125,7 @@ class LlmPriceServiceTest {
 
     @Test
     void aPriceWithoutAModelIsRefused() {
-        LlmPrice noModel = new LlmPrice(ai.mindconnect.llm.management.api.domain.LlmPriceId.random(), "claude", " ",
+        LlmPrice noModel = new LlmPrice(ai.mindconnect.llm.management.domain.LlmPriceId.random(), "claude", " ",
                 LocalDate.parse("2026-01-01"), null, "USD", BigDecimal.ONE, BigDecimal.ONE, null);
 
         assertThatThrownBy(() -> service.save(noModel)).hasMessageContaining("needs the model");

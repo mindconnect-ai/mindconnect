@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.management.adapter.pg;
 
-import ai.mindconnect.agent.management.api.port.out.AgentRepository;
+import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;

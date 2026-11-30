@@ -5,8 +5,8 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 
 /**
  * The managed agents as the runtime finds them by name: how an agent that

@@ -18,11 +18,11 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.api.domain.SessionEvent;
-import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.api.domain.SessionStreamEvent.ApprovalResolved.Resolution;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.view.TurnEventViewMapper;
 
 /**

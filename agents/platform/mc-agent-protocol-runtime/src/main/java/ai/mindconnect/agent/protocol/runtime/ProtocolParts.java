@@ -4,7 +4,7 @@ import ai.mindconnect.agent.protocol.item.ContentPart;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.Role;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +21,7 @@ final class ProtocolParts {
     }
 
     /** The part of a turn's input for a stored image. */
-    static ai.mindconnect.agent.loop.domain.ContentPart image(ai.mindconnect.filestore.StoredFile stored) {
+    static ai.mindconnect.agent.loop.domain.ContentPart image(ai.mindconnect.filestore.domain.StoredFile stored) {
         return new ai.mindconnect.agent.loop.domain.ContentPart.Image(
                 new ai.mindconnect.agent.loop.domain.ContentPart.MediaSource.FileId(stored.id().value()),
                 ai.mindconnect.agent.loop.domain.ContentPart.Image.Detail.AUTO, stored.name());

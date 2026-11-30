@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.management.format;
 
 import java.time.Instant;
-import ai.mindconnect.agent.session.api.domain.AgentMetadata;
+import ai.mindconnect.agent.session.domain.AgentMetadata;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -14,7 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.tool.domain.AgentToolId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;

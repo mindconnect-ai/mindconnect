@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.trace.domain;
 
-import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
+import ai.mindconnect.llm.model.domain.LlmCallEvent;
 
 import java.time.Instant;
 import java.util.List;

@@ -1,26 +1,26 @@
 package ai.mindconnect.cli.agentclient;
 
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.session.api.domain.AnswerDelivery;
-import ai.mindconnect.agent.session.api.domain.EventType;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.domain.ManagedMessage;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.domain.SessionDirectories;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.SessionDirectories;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.domain.TurnRequest;
-import ai.mindconnect.agent.session.api.domain.TurnStatus;
-import ai.mindconnect.agent.session.api.port.in.SessionService;
-import ai.mindconnect.agent.session.api.port.in.Subscription;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
@@ -36,7 +36,7 @@ import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
  * What the CLI asks of the agent runtime in this process: every call asks the

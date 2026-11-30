@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.command.CommandRunner.Outcome;
-import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 
 /**
  * A data directory another runtime holds is found before the command does anything: exit 3, or

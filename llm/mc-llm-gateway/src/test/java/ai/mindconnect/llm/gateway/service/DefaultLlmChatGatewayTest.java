@@ -1,16 +1,16 @@
 package ai.mindconnect.llm.gateway.service;
 
 
-import ai.mindconnect.llm.model.api.domain.Cancellation;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.*;
-import ai.mindconnect.llm.management.api.domain.*;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.model.api.domain.LlmChatModelRequest;
-import ai.mindconnect.llm.model.api.domain.LlmModelEndpoint;
-import ai.mindconnect.llm.model.api.domain.LlmModelProviderId;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.domain.*;
+import ai.mindconnect.llm.management.domain.*;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
+import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -53,7 +53,7 @@ class DefaultLlmChatGatewayTest {
             public void chatStreaming(LlmModelEndpoint endpoint, LlmChatModelRequest req,
                                       Consumer<LlmChatStreamChunk> handler,
                                       Cancellation cancellation,
-                                      ai.mindconnect.llm.model.api.port.out.LlmCallListener listener) {
+                                      ai.mindconnect.llm.model.port.out.LlmCallListener listener) {
                 handler.accept(new LlmChatStreamChunk.TextDelta("Hello "));
                 handler.accept(new LlmChatStreamChunk.TextDelta("from "));
                 handler.accept(new LlmChatStreamChunk.TextDelta("LM Studio"));
@@ -90,7 +90,7 @@ class DefaultLlmChatGatewayTest {
         LlmChatGatewayRequest request = LlmChatGatewayRequest.of("unknown-config",
                 List.of(LlmMessage.user("Hi")));
         assertThatThrownBy(() -> service.chatStreaming(request, c -> {}))
-                .isInstanceOf(ai.mindconnect.llm.gateway.api.domain.UnknownLlmConfigException.class)
+                .isInstanceOf(ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException.class)
                 .hasMessageContaining("LlmConfig not found");
     }
 }

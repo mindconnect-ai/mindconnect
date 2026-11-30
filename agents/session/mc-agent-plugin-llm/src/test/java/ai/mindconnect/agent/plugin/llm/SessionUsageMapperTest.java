@@ -8,8 +8,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.session.api.domain.SessionUsage;
-import ai.mindconnect.llm.management.api.domain.LlmUsage;
+import ai.mindconnect.agent.session.domain.SessionUsage;
+import ai.mindconnect.llm.management.domain.LlmUsage;
 
 class SessionUsageMapperTest {
 

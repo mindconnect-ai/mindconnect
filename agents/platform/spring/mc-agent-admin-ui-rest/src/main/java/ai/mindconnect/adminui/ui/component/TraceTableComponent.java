@@ -4,7 +4,7 @@ import ai.mindconnect.adminui.ui.controller.SessionUiController;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.trace.domain.LlmCallTraceHeader;
 import ai.mindconnect.agent.trace.domain.TraceId;
-import ai.mindconnect.llm.management.api.domain.LlmCost;
+import ai.mindconnect.llm.management.domain.LlmCost;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiColumn;

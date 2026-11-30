@@ -11,8 +11,8 @@ import ai.mindconnect.jdbc.Json;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.llm.adapter.pg.PgLlmRepositoryFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.llm.management.api.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 
 /**
  * The Postgres store, in a class of its own so that the builder touches the optional modules

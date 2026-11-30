@@ -1,9 +1,9 @@
 package ai.mindconnect.filestore.adapter.pg;
 
 import ai.mindconnect.scope.TenantScope;
-import ai.mindconnect.filestore.FileId;
-import ai.mindconnect.filestore.FileStoreBackend;
-import ai.mindconnect.filestore.StoredFile;
+import ai.mindconnect.filestore.domain.FileId;
+import ai.mindconnect.filestore.port.out.FileStoreBackend;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.jdbc.Sql;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

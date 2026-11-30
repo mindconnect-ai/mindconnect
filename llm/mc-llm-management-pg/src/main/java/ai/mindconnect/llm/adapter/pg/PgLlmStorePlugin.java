@@ -1,8 +1,8 @@
 package ai.mindconnect.llm.adapter.pg;
 
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.llm.management.api.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

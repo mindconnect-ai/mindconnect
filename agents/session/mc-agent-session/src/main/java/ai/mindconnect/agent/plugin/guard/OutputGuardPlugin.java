@@ -3,9 +3,9 @@ package ai.mindconnect.agent.plugin.guard;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.api.port.out.OutputGuard;
-import ai.mindconnect.agent.session.api.port.out.GuardResolver;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.port.out.OutputGuard;
+import ai.mindconnect.agent.session.port.out.GuardResolver;
+import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

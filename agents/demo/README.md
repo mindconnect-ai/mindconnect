@@ -66,7 +66,8 @@ holds.
 - an MCP server registered once and switched on per user → `UserMcpDemo` (mcp)
 - a session that follows its stored agent as it is edited → `StoredAgentDemo` (management)
 - stored agents as each other's sub-agents → `ManagedSubAgentDemo` (management)
-- a user's sessions with what each waits for, answered by session → `SessionManagementDemo` (management)
+- a user's sessions with what each waits for, answered by session → `SessionStatusDemo` (management)
+- a user's sessions listed, one renamed, its agent changed mid-conversation, messages deleted and a question asked again → `SessionEditingDemo` (management)
 - an extension jar that brings a tool, an agent and a page to the Admin UI → `mc-extension-demo`
 
 ## Skills and agents from files: three places

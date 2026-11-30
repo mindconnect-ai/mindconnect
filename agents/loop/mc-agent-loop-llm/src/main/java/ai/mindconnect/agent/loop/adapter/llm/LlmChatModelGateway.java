@@ -25,19 +25,19 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.model.api.domain.Cancellation;
-import ai.mindconnect.llm.model.api.domain.FinishReason;
-import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.model.api.domain.LlmTransientException;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.gateway.api.domain.UnknownLlmConfigException;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.api.domain.ThinkingBlock;
-import ai.mindconnect.llm.model.api.domain.ToolCall;
-import ai.mindconnect.llm.model.api.domain.ToolDefinition;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmCallEvent;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.LlmTransientException;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.ThinkingBlock;
+import ai.mindconnect.llm.model.domain.ToolCall;
+import ai.mindconnect.llm.model.domain.ToolDefinition;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 
 /**
  * The one {@link ModelGateway} on the LLM gateway, for the bare loop and the

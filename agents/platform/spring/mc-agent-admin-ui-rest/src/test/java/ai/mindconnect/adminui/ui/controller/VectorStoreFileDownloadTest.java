@@ -5,7 +5,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.auth.CurrentUserResolver;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
-import ai.mindconnect.filestore.StoredFile;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.jackson.JsonMapperFactory;

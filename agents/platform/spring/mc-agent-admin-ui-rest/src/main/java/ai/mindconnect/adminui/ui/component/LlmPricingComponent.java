@@ -1,8 +1,8 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
-import ai.mindconnect.llm.management.api.domain.LlmPriceList;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.LlmPriceList;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;

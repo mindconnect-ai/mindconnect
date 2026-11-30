@@ -6,8 +6,8 @@ import java.util.List;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
-import ai.mindconnect.agent.session.api.domain.AgentContext;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.SessionHook;
 
 /**
  * Runs the answer hook on the round that ends a turn, before the loop

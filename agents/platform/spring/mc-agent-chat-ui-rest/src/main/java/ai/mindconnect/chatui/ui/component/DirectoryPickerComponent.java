@@ -1,7 +1,7 @@
 package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
 import ai.mindconnect.chatui.ui.controller.ChatUiController;
 import ai.mindconnect.ui.model.UiAction;

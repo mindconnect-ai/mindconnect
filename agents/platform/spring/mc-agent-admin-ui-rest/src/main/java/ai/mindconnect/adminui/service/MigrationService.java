@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.service;
 
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.initialdata.AgentFieldMapper;
 import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.agent.skill.domain.Skill;
@@ -9,8 +9,8 @@ import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;

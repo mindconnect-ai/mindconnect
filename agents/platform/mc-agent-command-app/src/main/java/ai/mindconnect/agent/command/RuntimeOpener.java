@@ -5,12 +5,12 @@ import java.time.Duration;
 import java.time.Instant;
 
 import ai.mindconnect.agent.loop.domain.PermissionRule;
-import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.filerepo.FileRepoException;
 import ai.mindconnect.taskqueue.TaskQueueException;

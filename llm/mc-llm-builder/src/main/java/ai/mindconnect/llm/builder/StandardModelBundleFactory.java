@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.builder;
 
-import ai.mindconnect.llm.model.api.port.out.LlmModelBundle;
+import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
 
 /**

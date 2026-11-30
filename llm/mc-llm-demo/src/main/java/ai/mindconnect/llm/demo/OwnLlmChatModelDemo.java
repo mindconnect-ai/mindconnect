@@ -2,13 +2,13 @@ package ai.mindconnect.llm.demo;
 
 import ai.mindconnect.llm.demo.adapter.openaisdk.OpenAiSdkChatModel;
 import ai.mindconnect.llm.gateway.service.LlmModelRequestMapper;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
-import ai.mindconnect.llm.model.api.domain.Cancellation;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.model.api.port.out.LlmCallListener;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.port.out.LlmCallListener;
 
 import java.util.List;
 

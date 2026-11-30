@@ -1,12 +1,12 @@
 package ai.mindconnect.llm.adapter.file;
 
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.common.Versions;
 import ai.mindconnect.filerepo.Documents;
 import ai.mindconnect.filerepo.FileRepo;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.nio.file.Path;

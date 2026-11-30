@@ -11,10 +11,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.domain.EventType;
-import ai.mindconnect.agent.session.api.domain.SessionEvent;
-import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
-import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.domain.EventType;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.domain.TurnId;
 
 /**
  * Prints the answers of the session's own turns to stdout while they are written, in text mode,

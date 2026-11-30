@@ -9,7 +9,7 @@ import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import javax.sql.DataSource;

@@ -22,7 +22,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.adapter.file.FileSessionMessageRepository;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepository;

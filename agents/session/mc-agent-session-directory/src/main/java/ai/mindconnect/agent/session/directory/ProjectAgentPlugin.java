@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.session.directory;
 
-import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
+import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

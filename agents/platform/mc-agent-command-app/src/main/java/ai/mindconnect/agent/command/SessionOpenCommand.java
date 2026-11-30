@@ -2,9 +2,9 @@ package ai.mindconnect.agent.command;
 
 import java.nio.file.Path;
 
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 
 /**
  * {@code mc session open [--agent NAME] [--dir DIR]}: a session of the local user, working in the

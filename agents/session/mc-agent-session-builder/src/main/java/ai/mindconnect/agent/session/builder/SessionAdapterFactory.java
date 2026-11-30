@@ -14,12 +14,12 @@ import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
 import ai.mindconnect.common.assembly.OptionalModule;
 import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
 import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.model.api.port.out.LlmModelBundle;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.tools.mcp.McpServer;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
 
 /**

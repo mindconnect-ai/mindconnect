@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.protocol.runtime;
 
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,11 +18,11 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.domain.ManagedMessage;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.protocol.Conversation;
 import ai.mindconnect.agent.protocol.Response;
 import ai.mindconnect.agent.protocol.Session;
@@ -39,17 +39,17 @@ import ai.mindconnect.agent.protocol.item.ContentPart;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.api.domain.EventType;
-import ai.mindconnect.agent.session.api.domain.SessionEvent;
-import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.domain.TurnRequest;
-import ai.mindconnect.filestore.FileStore;
+import ai.mindconnect.agent.session.domain.EventType;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.api.port.in.SessionService;
-import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
  * The agent protocol on the runtime: a session is a managed session on a
@@ -204,7 +204,7 @@ public final class AgentRuntimeBackend {
             List<ConversationItem.ApprovalRequest> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
             // Followed before the turn goes on, and from now: a turn that is continued has said things
             // before, and those are in the response that was answered then.
-            ai.mindconnect.agent.session.api.port.in.Subscription following =
+            ai.mindconnect.agent.session.port.in.Subscription following =
                     registry.get(SessionService.class).subscribeIncludingChildSessions(session.id(), event -> {
                         TurnId own = turn.join();
                         if (own != null && !settled.isDone()) {
@@ -347,7 +347,7 @@ public final class AgentRuntimeBackend {
             fileAttacher.attach(sessionId, resolve(doc.source(), doc.name()));
         }
 
-        private ai.mindconnect.filestore.StoredFile attachImage(SessionId sessionId, ContentPart.Image image) {
+        private ai.mindconnect.filestore.domain.StoredFile attachImage(SessionId sessionId, ContentPart.Image image) {
             var stored = resolve(image.source(), inlineImageName(image.source()));
             fileAttacher.attach(sessionId, stored);
             return stored;
@@ -370,11 +370,11 @@ public final class AgentRuntimeBackend {
          * now (Inline). A file the caller may not read is unknown — attaching
          * it would put its content in front of the caller's model.
          */
-        private ai.mindconnect.filestore.StoredFile resolve(ContentPart.MediaSource source, String name) {
+        private ai.mindconnect.filestore.domain.StoredFile resolve(ContentPart.MediaSource source, String name) {
             requireFiles();
             UserId user = caller.get();
             return switch (source) {
-                case ContentPart.MediaSource.FileId f -> fileStore.find(ai.mindconnect.filestore.FileId.of(f.fileId()))
+                case ContentPart.MediaSource.FileId f -> fileStore.find(ai.mindconnect.filestore.domain.FileId.of(f.fileId()))
                         .filter(stored -> stored.readableBy(user == null ? null : user.value()))
                         .orElseThrow(() -> new RuntimeBackendException(
                                 "Unknown file id " + f.fileId() + " — upload via files() first"));
@@ -384,7 +384,7 @@ public final class AgentRuntimeBackend {
             };
         }
 
-        private ai.mindconnect.filestore.StoredFile storeInline(String name,
+        private ai.mindconnect.filestore.domain.StoredFile storeInline(String name,
                                                                 ContentPart.MediaSource.Inline in,
                                                                 UserId user) {
             try {
@@ -424,13 +424,13 @@ public final class AgentRuntimeBackend {
         public Optional<StoredFile> get(String fileId) {
             requireFiles();
             UserId user = caller.get();
-            return fileStore.find(ai.mindconnect.filestore.FileId.of(fileId))
+            return fileStore.find(ai.mindconnect.filestore.domain.FileId.of(fileId))
                     .filter(stored -> stored.readableBy(user == null ? null : user.value()))
                     .map(AgentRuntimeBackend::toProtocolFile);
         }
     };
 
-    private static StoredFile toProtocolFile(ai.mindconnect.filestore.StoredFile stored) {
+    private static StoredFile toProtocolFile(ai.mindconnect.filestore.domain.StoredFile stored) {
         return new StoredFile(stored.id().value(), stored.name(), stored.contentType(), stored.size());
     }
 

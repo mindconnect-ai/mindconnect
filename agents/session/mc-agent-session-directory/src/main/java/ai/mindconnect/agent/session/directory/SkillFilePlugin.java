@@ -3,7 +3,7 @@ package ai.mindconnect.agent.session.directory;
 import java.util.List;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
+import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;

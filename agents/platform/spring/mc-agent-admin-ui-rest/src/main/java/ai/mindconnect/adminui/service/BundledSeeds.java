@@ -1,12 +1,12 @@
 package ai.mindconnect.adminui.service;
 
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.initialdata.SeedReader;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.initialdata.InitialData;
 import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;

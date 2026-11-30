@@ -1,9 +1,9 @@
 package ai.mindconnect.llm.model.standard;
 
-import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.api.domain.ToolCall;
-import ai.mindconnect.llm.model.api.port.out.LlmCallListener;
+import ai.mindconnect.llm.model.domain.LlmCallEvent;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.ToolCall;
+import ai.mindconnect.llm.model.port.out.LlmCallListener;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;

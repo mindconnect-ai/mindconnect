@@ -1,10 +1,10 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.MessageRole;
-import ai.mindconnect.llm.model.api.domain.ToolCall;
-import ai.mindconnect.llm.model.api.domain.ToolDefinition;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.domain.MessageRole;
+import ai.mindconnect.llm.model.domain.ToolCall;
+import ai.mindconnect.llm.model.domain.ToolDefinition;
 
 import java.util.List;
 import java.util.Map;

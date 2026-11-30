@@ -7,8 +7,8 @@ import ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

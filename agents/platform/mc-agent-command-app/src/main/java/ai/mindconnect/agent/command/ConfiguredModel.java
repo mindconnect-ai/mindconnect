@@ -19,10 +19,10 @@ import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * The model configs of the home: every {@code llm-configs/*.json} in the stored form of an

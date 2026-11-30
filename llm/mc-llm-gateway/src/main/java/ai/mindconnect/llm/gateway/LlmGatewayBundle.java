@@ -2,10 +2,10 @@ package ai.mindconnect.llm.gateway;
 
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
-import ai.mindconnect.llm.model.api.port.out.LlmModelBundle;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
-import ai.mindconnect.llm.gateway.api.port.in.LlmEmbeddingGateway;
-import ai.mindconnect.llm.gateway.api.port.in.LlmTranscriptionGateway;
+import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 
 import java.util.List;
 

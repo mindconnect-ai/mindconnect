@@ -2,8 +2,8 @@ package ai.mindconnect.chatui.ui.controller;
 
 import ai.mindconnect.agentrest.service.SessionFileService;
 import ai.mindconnect.chatui.service.SessionOwnership;
-import ai.mindconnect.filestore.FileStore;
-import ai.mindconnect.filestore.StoredFile;
+import ai.mindconnect.filestore.port.out.FileStore;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import org.springframework.http.HttpStatus;
@@ -23,7 +23,7 @@ import java.io.InputStream;
 import java.util.List;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.filestore.FileId;
+import ai.mindconnect.filestore.domain.FileId;
 
 /**
  * The chat UI's attach endpoint: same pipeline as the external
@@ -44,8 +44,8 @@ public class ChatFilesUiController {
     private final SessionFileService sessionFiles;
     /** Whether this installation lets a user choose a chat's directories. */
     private final ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy;
-    private final ai.mindconnect.agent.management.api.port.in.SessionManagement sessionManagement;
-    private final ai.mindconnect.agent.management.api.port.in.AgentManagement agents;
+    private final ai.mindconnect.agent.management.port.in.SessionManagement sessionManagement;
+    private final ai.mindconnect.agent.management.port.in.AgentManagement agents;
     private final SessionOwnership ownership;
     /** Whether a turn is live right now — the composer is redrawn in that state. */
     private final ai.mindconnect.chatui.service.ActiveStreams activeStreams;
@@ -54,17 +54,17 @@ public class ChatFilesUiController {
 
     /** For the model button's label: the model behind the agent's config. */
     private final org.springframework.beans.factory.ObjectProvider<
-            ai.mindconnect.llm.management.api.port.out.LlmConfigRepository> llmConfigs;
+            ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs;
 
     public ChatFilesUiController(FileStore fileStore, SessionFileService sessionFiles,
                                  ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
-                                 ai.mindconnect.agent.management.api.port.in.SessionManagement sessionManagement,
-                                 ai.mindconnect.agent.management.api.port.in.AgentManagement agents,
+                                 ai.mindconnect.agent.management.port.in.SessionManagement sessionManagement,
+                                 ai.mindconnect.agent.management.port.in.AgentManagement agents,
                                  SessionOwnership ownership,
                                  ai.mindconnect.chatui.service.ActiveStreams activeStreams,
                                  ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
                                  org.springframework.beans.factory.ObjectProvider<
-                                         ai.mindconnect.llm.management.api.port.out.LlmConfigRepository> llmConfigs) {
+                                         ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs) {
         this.llmConfigs = llmConfigs;
         this.fileStore = fileStore;
         this.sessionFiles = sessionFiles;

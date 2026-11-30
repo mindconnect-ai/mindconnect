@@ -2,10 +2,10 @@ package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionUsage;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionUsage;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.SessionService;
 
 import java.lang.reflect.Proxy;
 import java.time.Instant;

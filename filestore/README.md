@@ -16,7 +16,7 @@ records who stored it, so a host can let only that user read it by its id
 
 Consumers depend on `mc-file-store-api` alone. A backend of your own
 implements `FileStoreBackend` and registers it in
-`META-INF/services/ai.mindconnect.filestore.FileStoreBackend`.
+`META-INF/services/ai.mindconnect.filestore.port.out.FileStoreBackend`.
 
 The area knows no agents and builds on its own with the few `common` modules
 it needs:

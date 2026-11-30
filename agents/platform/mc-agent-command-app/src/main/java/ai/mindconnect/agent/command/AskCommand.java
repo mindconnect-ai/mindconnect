@@ -2,10 +2,10 @@ package ai.mindconnect.agent.command;
 
 import java.util.Optional;
 
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 
 /**
  * {@code mc ask <session> <text>}: a turn in the session, run until it has ended or waits for an

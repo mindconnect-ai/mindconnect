@@ -1,16 +1,16 @@
 package ai.mindconnect.llm.model.standard.openai;
 
-import ai.mindconnect.llm.model.api.domain.Cancellation;
+import ai.mindconnect.llm.model.domain.Cancellation;
 import ai.mindconnect.llm.model.standard.TestJson;
 import ai.mindconnect.llm.model.standard.ToolCallBuilder;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
 import ai.mindconnect.llm.model.standard.TestModelSettings;
-import ai.mindconnect.llm.model.api.domain.LlmModelEndpoint;
-import ai.mindconnect.llm.model.api.domain.LlmChatModelRequest;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.api.domain.ToolDefinition;
-import ai.mindconnect.llm.model.api.port.out.LlmCallListener;
+import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.ToolDefinition;
+import ai.mindconnect.llm.model.port.out.LlmCallListener;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpServer;
 import okhttp3.OkHttpClient;

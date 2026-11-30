@@ -1,15 +1,15 @@
 package ai.mindconnect.llm.gateway.service;
 
 
-import ai.mindconnect.llm.management.api.port.out.SecretResolver;
-import ai.mindconnect.llm.gateway.api.domain.UnknownLlmConfigException;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.gateway.api.domain.LlmTranscriptionGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
-import ai.mindconnect.llm.gateway.api.port.in.LlmTranscriptionGateway;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.model.api.port.out.LlmTranscriptionModel;
+import ai.mindconnect.llm.management.port.out.SecretResolver;
+import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 
 import java.util.function.Consumer;
 

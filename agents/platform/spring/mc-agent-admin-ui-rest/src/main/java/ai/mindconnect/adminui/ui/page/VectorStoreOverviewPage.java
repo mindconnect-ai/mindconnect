@@ -5,7 +5,7 @@ import ai.mindconnect.adminui.ui.component.FileUsageDialogComponent;
 import ai.mindconnect.agentrest.service.FileUsageService.FileUsage;
 import ai.mindconnect.agentrest.service.VectorStoreContents.StoreSummary;
 import ai.mindconnect.agentrest.service.VectorStoreService.IndexInfo;
-import ai.mindconnect.filestore.StoredFile;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiNode;

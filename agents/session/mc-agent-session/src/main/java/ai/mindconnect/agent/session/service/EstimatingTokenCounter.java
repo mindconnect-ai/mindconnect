@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.session.service;
 
-import ai.mindconnect.agent.session.api.port.out.TokenCounter;
+import ai.mindconnect.agent.session.port.out.TokenCounter;
 
 /**
  * Counts tokens by a rule of thumb, four characters to one. Wrong by a

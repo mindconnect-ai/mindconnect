@@ -8,8 +8,8 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.adapter.file.FileLlmRepositoryFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.llm.management.api.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 
 /**
  * The file store, in a class of their own so that the builder touches the optional modules it

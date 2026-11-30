@@ -4,12 +4,12 @@ import ai.mindconnect.chatui.ui.component.ChatFormComponent;
 import ai.mindconnect.chatui.ui.component.MessageListComponent;
 import ai.mindconnect.chatui.ui.component.TaskCardComponent;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.domain.SessionAgent;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.chatui.ui.component.ChatAgent;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
-import ai.mindconnect.agent.management.api.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiSection;
@@ -198,7 +198,7 @@ public final class ChatPage {
 
 
     /** The files hanging on the conversation, counted on the composer's "+" and in its menu. */
-    public ChatPage withAttachments(java.util.List<ai.mindconnect.agent.management.api.domain.SessionAttachment> attachments) {
+    public ChatPage withAttachments(java.util.List<ai.mindconnect.agent.management.domain.SessionAttachment> attachments) {
         this.chatForm.withAttachments(attachments);
         return this;
     }

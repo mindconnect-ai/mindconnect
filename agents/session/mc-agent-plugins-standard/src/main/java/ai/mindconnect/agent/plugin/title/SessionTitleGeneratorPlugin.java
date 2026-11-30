@@ -2,13 +2,13 @@ package ai.mindconnect.agent.plugin.title;
 
 import java.util.Map;
 
-import ai.mindconnect.agent.session.api.domain.BackgroundModel;
-import ai.mindconnect.agent.session.api.domain.TurnStatus;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
-import ai.mindconnect.agent.session.api.port.out.BackgroundWork;
-import ai.mindconnect.agent.session.api.port.out.BackgroundWorker;
-import ai.mindconnect.agent.session.api.port.out.SessionEventPublisher;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.domain.BackgroundModel;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.port.out.BackgroundWork;
+import ai.mindconnect.agent.session.port.out.BackgroundWorker;
+import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

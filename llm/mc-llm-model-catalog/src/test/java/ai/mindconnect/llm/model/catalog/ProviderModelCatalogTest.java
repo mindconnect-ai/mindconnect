@@ -1,7 +1,7 @@
 package ai.mindconnect.llm.model.catalog;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 import org.junit.jupiter.api.Test;
@@ -121,7 +121,7 @@ class ProviderModelCatalogTest {
 
     @Test
     void aProviderThatNeedsAKeyIsNotAskedWithoutOne() {
-        var answer = catalog.fetch(ai.mindconnect.llm.management.api.domain.LlmConfig.builder()
+        var answer = catalog.fetch(ai.mindconnect.llm.management.domain.LlmConfig.builder()
                 .name("m")
                 .provider(StandardLlmModelProvider.MISTRAL)
                 .model("x")
@@ -146,8 +146,8 @@ class ProviderModelCatalogTest {
         server.start();
         try {
             String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
-            var config = new ai.mindconnect.llm.management.api.domain.LlmConfig(
-                    ai.mindconnect.llm.management.api.domain.LlmConfigId.random(), "g", StandardLlmModelProvider.GOOGLE_GEMINI,
+            var config = new ai.mindconnect.llm.management.domain.LlmConfig(
+                    ai.mindconnect.llm.management.domain.LlmConfigId.random(), "g", StandardLlmModelProvider.GOOGLE_GEMINI,
                     "gemini-2.5-flash", baseUrl, "AIzaSECRET", 0.7, 8192, java.util.Map.of(), null,
                     false, null, null, null, null, null);
 
@@ -162,7 +162,7 @@ class ProviderModelCatalogTest {
 
     @Test
     void aBaseUrlWithoutSchemeIsReportedInsteadOfThrown() {
-        var answer = catalog.fetch(ai.mindconnect.llm.management.api.domain.LlmConfig.builder()
+        var answer = catalog.fetch(ai.mindconnect.llm.management.domain.LlmConfig.builder()
                 .name("o")
                 .provider(StandardLlmModelProvider.OLLAMA)
                 .model("llama3")
@@ -175,7 +175,7 @@ class ProviderModelCatalogTest {
 
     @Test
     void aKeyAnHttpHeaderCannotCarryIsReportedWithoutQuotingIt() {
-        var answer = catalog.fetch(ai.mindconnect.llm.management.api.domain.LlmConfig.builder()
+        var answer = catalog.fetch(ai.mindconnect.llm.management.domain.LlmConfig.builder()
                 .name("c")
                 .provider(StandardLlmModelProvider.ANTHROPIC)
                 .model("claude-opus-5")

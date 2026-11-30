@@ -13,11 +13,11 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
-import ai.mindconnect.llm.management.api.domain.LlmCapability;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.model.api.domain.LlmContent;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmCapability;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.model.domain.LlmContent;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /** A stored file in a user's message: shown to a model that reads it, in the turn that brought it. */
 class MediaPartsTest {

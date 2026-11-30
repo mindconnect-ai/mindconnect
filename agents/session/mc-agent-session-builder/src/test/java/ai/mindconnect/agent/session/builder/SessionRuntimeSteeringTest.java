@@ -30,15 +30,15 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
-import ai.mindconnect.agent.session.api.domain.EventType;
-import ai.mindconnect.agent.session.api.domain.SessionEvent;
-import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnStatus;
-import ai.mindconnect.agent.session.api.domain.WaitingMessage;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.api.port.in.Subscription;
+import ai.mindconnect.agent.session.domain.EventType;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.Subscription;
 
 /**
  * A program that holds a session: opens and resumes it, finds and follows the turn that is under

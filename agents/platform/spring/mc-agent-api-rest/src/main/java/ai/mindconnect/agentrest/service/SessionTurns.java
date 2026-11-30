@@ -8,13 +8,13 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
  * The turns of a managed session, as the REST API and the chat page address

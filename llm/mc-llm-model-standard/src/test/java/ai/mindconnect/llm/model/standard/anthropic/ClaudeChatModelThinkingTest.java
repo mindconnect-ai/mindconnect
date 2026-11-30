@@ -1,11 +1,11 @@
 package ai.mindconnect.llm.model.standard.anthropic;
 
 import ai.mindconnect.llm.model.standard.TestJson;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.model.api.domain.LlmChatModelRequest;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.standard.TestModelSettings;
-import ai.mindconnect.llm.model.api.domain.ThinkingBlock;
-import ai.mindconnect.llm.model.api.domain.ToolCall;
+import ai.mindconnect.llm.model.domain.ThinkingBlock;
+import ai.mindconnect.llm.model.domain.ToolCall;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;

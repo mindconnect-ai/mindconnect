@@ -1,15 +1,15 @@
 package ai.mindconnect.llm.gateway.service;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.model.api.domain.LlmChatModelRequest;
-import ai.mindconnect.llm.model.api.domain.LlmModelEndpoint;
-import ai.mindconnect.llm.model.api.domain.LlmTranscriptionModelRequest;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.gateway.api.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
+import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionModelRequest;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;

@@ -49,7 +49,7 @@ class AgentApiControllerOwnershipTest {
             org.mockito.Mockito.mock(ai.mindconnect.agentrest.service.SessionTurns.class);
     private final ai.mindconnect.agentrest.service.TurnFrameStream frameStream =
             org.mockito.Mockito.mock(ai.mindconnect.agentrest.service.TurnFrameStream.class);
-    private final ai.mindconnect.agent.management.api.port.in.SessionManagement management = sessions.management();
+    private final ai.mindconnect.agent.management.port.in.SessionManagement management = sessions.management();
     private final MemoryCompaction compaction =
             org.mockito.Mockito.mock(MemoryCompaction.class);
     private MockMvc mvc;
@@ -71,7 +71,7 @@ class AgentApiControllerOwnershipTest {
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
     }
 
-    private List<ai.mindconnect.agent.management.api.domain.ManagedSession> sessionsOf(String user) {
+    private List<ai.mindconnect.agent.management.domain.ManagedSession> sessionsOf(String user) {
         return management.list(UserId.of(user));
     }
 

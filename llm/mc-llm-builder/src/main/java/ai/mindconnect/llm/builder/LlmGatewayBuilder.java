@@ -19,18 +19,18 @@ import ai.mindconnect.llm.gateway.service.LlmPriceService;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmEmbeddingGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmTranscriptionGateway;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmModelProvider;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
-import ai.mindconnect.llm.management.api.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
-import ai.mindconnect.llm.management.api.port.out.SecretResolver;
-import ai.mindconnect.llm.model.api.domain.LlmModelProviderId;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
-import ai.mindconnect.llm.model.api.port.out.LlmEmbeddingModel;
-import ai.mindconnect.llm.model.api.port.out.LlmModelBundle;
-import ai.mindconnect.llm.model.api.port.out.LlmTranscriptionModel;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.SecretResolver;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
+import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 
 /**
  * Puts an {@link LlmGatewayBundle} together from what the program names, with defaults for the

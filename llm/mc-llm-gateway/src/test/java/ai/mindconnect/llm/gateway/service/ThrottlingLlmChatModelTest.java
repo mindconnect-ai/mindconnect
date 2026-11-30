@@ -1,15 +1,15 @@
 package ai.mindconnect.llm.gateway.service;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.model.api.domain.Cancellation;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.model.api.domain.LlmChatModelRequest;
-import ai.mindconnect.llm.model.api.domain.LlmModelEndpoint;
-import ai.mindconnect.llm.model.api.domain.LlmParameterMap;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.management.api.domain.RateLimitConfig;
-import ai.mindconnect.llm.model.api.port.out.LlmCallListener;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
+import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.domain.LlmParameterMap;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.management.domain.RateLimitConfig;
+import ai.mindconnect.llm.model.port.out.LlmCallListener;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

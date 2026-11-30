@@ -13,10 +13,10 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import ai.mindconnect.agent.session.api.port.in.SessionService;
-import ai.mindconnect.agent.session.api.port.in.TurnService;
-import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
-import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener;
 import ai.mindconnect.plugin.PluginRegistry;
 

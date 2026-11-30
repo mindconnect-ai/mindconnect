@@ -1,13 +1,13 @@
 package ai.mindconnect.agentrest.service;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.gateway.api.domain.LlmTranscriptionGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
-import ai.mindconnect.llm.gateway.api.port.in.LlmEmbeddingGateway;
-import ai.mindconnect.llm.gateway.api.port.in.LlmTranscriptionGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import org.springframework.beans.factory.ObjectProvider;
 import org.slf4j.Logger;

@@ -1,13 +1,13 @@
 package ai.mindconnect.llm.model.standard;
 
-import ai.mindconnect.llm.model.api.domain.Cancellation;
-import ai.mindconnect.llm.model.api.domain.FinishReason;
-import ai.mindconnect.llm.model.api.domain.LlmChatModelRequest;
-import ai.mindconnect.llm.model.api.domain.LlmModelEndpoint;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.api.domain.ToolCall;
-import ai.mindconnect.llm.model.api.port.out.LlmCallListener;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
+import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.ToolCall;
+import ai.mindconnect.llm.model.port.out.LlmCallListener;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -32,7 +32,7 @@ import java.util.function.Consumer;
  * request and how one block is parsed; nothing else differs on the wire.
  *
  * <p>A transient provider error (rate limit, overload) leaves as an
- * {@link ai.mindconnect.llm.model.api.domain.LlmTransientException} before anything
+ * {@link ai.mindconnect.llm.model.domain.LlmTransientException} before anything
  * streamed, which is what lets the retry decorator try again safely.
  */
 public abstract class SseStreamingChatModel implements LlmChatModel {

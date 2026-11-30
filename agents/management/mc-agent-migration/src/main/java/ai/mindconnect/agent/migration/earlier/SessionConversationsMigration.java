@@ -6,10 +6,10 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.migration.Migration;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.StoredMessage;
-import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
-import ai.mindconnect.agent.session.api.port.out.SessionRepository;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.StoredMessage;
+import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 
 /**
  * Moves the messages of the runtime's sessions that were kept as

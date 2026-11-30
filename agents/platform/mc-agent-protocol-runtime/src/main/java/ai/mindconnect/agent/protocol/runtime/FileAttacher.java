@@ -17,5 +17,5 @@ import ai.mindconnect.agent.SessionId;
 public interface FileAttacher {
 
     /** Attaches {@code file} to {@code sessionId}; returns a human-readable status. */
-    String attach(SessionId sessionId, ai.mindconnect.filestore.StoredFile file);
+    String attach(SessionId sessionId, ai.mindconnect.filestore.domain.StoredFile file);
 }

@@ -8,8 +8,8 @@ import java.util.Comparator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 
 /**
  * Removes a deleted session's own directory under its user's home — its

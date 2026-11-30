@@ -1,0 +1,17 @@
+package ai.mindconnect.agent.session.port.out;
+
+import java.util.List;
+
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.session.domain.Session;
+
+/**
+ * The layers of model settings that lie below the request, the session and
+ * the agent: a user's, a project's, the default of the installation. A
+ * harness reads them from settings files, a server from its configuration.
+ */
+public interface ModelSettingsResolver {
+
+    /** The layers for this session, strongest first; empty when there are none. */
+    List<ModelSettings> layers(Session session);
+}

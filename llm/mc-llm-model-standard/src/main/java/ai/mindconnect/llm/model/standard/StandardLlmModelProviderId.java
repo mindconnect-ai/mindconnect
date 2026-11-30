@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.model.standard;
 
-import ai.mindconnect.llm.model.api.domain.LlmModelProviderId;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 
 /**
  * The providers our models serve, by the id a stored config names them with. The

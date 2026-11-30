@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Set;
 
 import ai.mindconnect.agent.loop.builder.ModelChoice;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.adapter.tool.ToolRegistryResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -25,13 +25,13 @@ import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.session.api.port.out.InputGuard;
-import ai.mindconnect.agent.session.api.port.out.OutputGuard;
-import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.agent.session.port.out.InputGuard;
+import ai.mindconnect.agent.session.port.out.OutputGuard;
+import ai.mindconnect.agent.session.port.out.ApprovalMemory;
+import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

@@ -1,13 +1,13 @@
 package ai.mindconnect.chatui.ui.controller;
 
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.plugin.attachment.Attachment;
-import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.AgentMetadata;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -16,18 +16,18 @@ import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.domain.SessionAgent;
-import ai.mindconnect.agent.management.api.domain.SessionDirectories;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.SessionAgent;
+import ai.mindconnect.agent.management.domain.SessionDirectories;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
-import ai.mindconnect.agent.session.api.domain.SessionEvent;
-import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.chatui.ui.component.MessageComponent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.tools.todo.TodoListService;
@@ -60,7 +60,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.SessionService;
 
 @RestController
 @RequestMapping("/chat/api")
@@ -89,7 +89,7 @@ public class ChatUiController {
     private final ai.mindconnect.agentrest.service.SessionFileService sessionFiles;
     /** What the embedding app adds to the chat — none in a standalone chat app. */
     private final ai.mindconnect.chatui.ui.ChatHostLinks hostLinks;
-    private final ai.mindconnect.llm.management.api.port.out.LlmConfigRepository llmConfigRepository;
+    private final ai.mindconnect.llm.management.port.out.LlmConfigRepository llmConfigRepository;
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
     /** The server's tree a user may pick a working directory from. */
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
@@ -106,7 +106,7 @@ public class ChatUiController {
                              ai.mindconnect.chatui.service.SessionStreams sessionStreams,
                              ai.mindconnect.agentrest.service.SessionFileService sessionFiles,
                              org.springframework.beans.factory.ObjectProvider<ai.mindconnect.chatui.ui.ChatHostLinks> hostLinks,
-                             ai.mindconnect.llm.management.api.port.out.LlmConfigRepository llmConfigRepository,
+                             ai.mindconnect.llm.management.port.out.LlmConfigRepository llmConfigRepository,
                              ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
                              org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agent.management.directory.WorkingDirBrowser> dirBrowser) {
         this.dirBrowser = dirBrowser.getIfAvailable(() ->
@@ -852,7 +852,7 @@ public class ChatUiController {
      */
     private String defaultLlmConfigName() {
         var names = llmConfigRepository.findAll().stream()
-                .map(ai.mindconnect.llm.management.api.domain.LlmConfig::name)
+                .map(ai.mindconnect.llm.management.domain.LlmConfig::name)
                 .toList();
         return names.stream().filter("agent-default"::equals).findFirst()
                 .or(() -> names.stream().findFirst())
@@ -1508,10 +1508,10 @@ public class ChatUiController {
     }
 
     /** The first USER CHAT message in a (sub-)session — the task it was given. */
-    private static String firstUserText(List<ai.mindconnect.agent.management.api.domain.ManagedMessage> history) {
+    private static String firstUserText(List<ai.mindconnect.agent.management.domain.ManagedMessage> history) {
         return history.stream()
                 .filter(m -> m.message().type() == ai.mindconnect.agent.loop.domain.TurnMessage.Type.USER)
-                .min(java.util.Comparator.comparingInt(ai.mindconnect.agent.management.api.domain.ManagedMessage::sequence))
+                .min(java.util.Comparator.comparingInt(ai.mindconnect.agent.management.domain.ManagedMessage::sequence))
                 .map(m -> m.message().text())
                 .orElse(null);
     }
@@ -1700,7 +1700,7 @@ public class ChatUiController {
     private String userBubble(ManagedSession session, java.util.List<ai.mindconnect.agent.loop.domain.ContentPart> parts) {
         var id = session.id();
         var history = sessionManagement.messages(id).stream()
-                .map(ai.mindconnect.agent.management.api.domain.ManagedMessage::message).toList();
+                .map(ai.mindconnect.agent.management.domain.ManagedMessage::message).toList();
         var attached = Attachment.of(
                 sessionManagement.find(id).orElseThrow().metadata());
         return ai.mindconnect.chatui.ui.component.MessageComponent.userBubble(SessionOwnership.idOf(session),

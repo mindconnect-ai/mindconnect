@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.plugin.memory;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.domain.Session;
 
 /**
  * How a plugin hands a stored message to the model, when that is not as

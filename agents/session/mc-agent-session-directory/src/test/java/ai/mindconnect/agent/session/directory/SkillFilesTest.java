@@ -13,7 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
-import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.domain.Session;
 
 /** An agent's skills from the user's files and the project's files; the project's win a name. */
 class SkillFilesTest {

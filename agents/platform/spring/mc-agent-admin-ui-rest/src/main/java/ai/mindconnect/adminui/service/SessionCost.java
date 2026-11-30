@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.service;
 
-import ai.mindconnect.agent.session.api.domain.SessionUsage;
-import ai.mindconnect.llm.management.api.domain.LlmCost;
+import ai.mindconnect.agent.session.domain.SessionUsage;
+import ai.mindconnect.llm.management.domain.LlmCost;
 
 import java.util.List;
 

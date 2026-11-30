@@ -2,8 +2,8 @@ package ai.mindconnect.agent.responses.controller;
 
 import ai.mindconnect.agent.protocol.StoredFile;
 import ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend;
-import ai.mindconnect.filestore.FileId;
-import ai.mindconnect.filestore.FileStore;
+import ai.mindconnect.filestore.domain.FileId;
+import ai.mindconnect.filestore.port.out.FileStore;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;

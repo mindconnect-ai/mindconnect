@@ -1,9 +1,9 @@
 package ai.mindconnect.llm.gateway.port.out;
 
-import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
-import ai.mindconnect.llm.management.api.domain.LlmPriceId;
+import ai.mindconnect.llm.management.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.LlmPriceId;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

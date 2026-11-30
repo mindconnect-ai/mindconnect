@@ -4,7 +4,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.management.api.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MessageListCancelledTurnTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final ai.mindconnect.agent.management.api.domain.ManagedAgent AGENT =
+    private static final ai.mindconnect.agent.management.domain.ManagedAgent AGENT =
             ai.mindconnect.chatui.ChatFixture.agent("coder", "", "", "cfg");
 
     @Test

@@ -9,9 +9,9 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.agent.session.api.domain.AgentContext;
-import ai.mindconnect.agent.session.api.domain.ModelCall;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.ModelCall;
+import ai.mindconnect.agent.session.domain.SessionHook;
 
 /**
  * The session's hooks around the one {@link ModelGateway}, for one turn: the

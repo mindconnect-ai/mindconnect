@@ -8,10 +8,10 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.service.EstimatingTokenCounter;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
-import ai.mindconnect.agent.session.api.port.out.SessionRepository;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
-import ai.mindconnect.agent.session.api.port.out.TokenCounter;
+import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

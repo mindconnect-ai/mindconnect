@@ -6,9 +6,9 @@ import java.time.Duration;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
-import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.session.domain.Session;
 
 /**
  * What a command works with: the runtime of this call, the home, the directory the call was made

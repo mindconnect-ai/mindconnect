@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.session.service;
 
-import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import java.util.HashMap;
 import java.util.List;
@@ -8,8 +8,8 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
-import ai.mindconnect.agent.session.api.domain.AgentContext;
-import ai.mindconnect.agent.session.api.port.out.PromptVariableProvider;
+import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
 
 /**
  * An agent's instructions as the model reads them: the template rendered

@@ -1,18 +1,18 @@
 package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
-import ai.mindconnect.agent.session.api.port.in.TurnService;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.AgentMetadata;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.domain.SessionDirectories;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.format.AgentToolJson;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -33,7 +33,7 @@ import ai.mindconnect.agentrest.dto.UpdateToolsRequest;
 import ai.mindconnect.agentrest.dto.UserEventFrame;
 import ai.mindconnect.agentrest.dto.WorkingMemoryResponse;
 import ai.mindconnect.agentrest.stream.TurnFrame;
-import ai.mindconnect.filestore.FileId;
+import ai.mindconnect.filestore.domain.FileId;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
@@ -74,12 +74,12 @@ public class AgentApiController {
     private final WorkingDirPolicy workingDirPolicy;
     private final ai.mindconnect.agentrest.service.SessionTurns sessionTurns;
     private final ai.mindconnect.agentrest.service.TurnFrameStream frameStream;
-    private final ai.mindconnect.agent.management.api.port.in.SessionManagement management;
+    private final ai.mindconnect.agent.management.port.in.SessionManagement management;
     private final MemoryCompaction compaction;
     /** Asked for what only some assemblies have: a service is looked up when it is needed. */
     private final PluginRegistry registry;
     private final ai.mindconnect.agentrest.service.ChatOpening chatOpener;
-    private final ai.mindconnect.filestore.FileStore fileStore;
+    private final ai.mindconnect.filestore.port.out.FileStore fileStore;
     private final SessionAccess sessionAccess;
     private final ObjectMapper compactMapper;
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
@@ -90,7 +90,7 @@ public class AgentApiController {
                             PluginRegistry registry,
                             MemoryCompaction compaction,
                             ai.mindconnect.agentrest.service.ChatOpening chatOpener,
-                            ai.mindconnect.filestore.FileStore fileStore,
+                            ai.mindconnect.filestore.port.out.FileStore fileStore,
                             SessionAccess sessionAccess,
                             ObjectMapper objectMapper,
                             @org.springframework.lang.Nullable
@@ -102,7 +102,7 @@ public class AgentApiController {
         this.workingDirPolicy = workingDirPolicy;
         this.sessionTurns = sessionTurns;
         this.frameStream = frameStream;
-        this.management = registry.get(ai.mindconnect.agent.management.api.port.in.SessionManagement.class);
+        this.management = registry.get(ai.mindconnect.agent.management.port.in.SessionManagement.class);
         this.compaction = compaction;
         this.registry = registry;
         this.chatOpener = chatOpener;
@@ -394,7 +394,7 @@ public class AgentApiController {
         if (part.fileId() == null || part.fileId().isBlank()) {
             throw new IllegalArgumentException("A part needs a fileId — upload via POST /api/files first");
         }
-        ai.mindconnect.filestore.StoredFile stored = fileStore.find(FileId.of(part.fileId()))
+        ai.mindconnect.filestore.domain.StoredFile stored = fileStore.find(FileId.of(part.fileId()))
                 .filter(file -> file.readableBy(caller.value()))
                 .orElseThrow(() -> new IllegalArgumentException("Unknown fileId '" + part.fileId()
                         + "' — upload via POST /api/files first"));

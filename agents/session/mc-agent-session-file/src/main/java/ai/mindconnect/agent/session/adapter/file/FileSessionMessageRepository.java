@@ -13,10 +13,10 @@ import java.util.function.UnaryOperator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
-import ai.mindconnect.agent.session.api.domain.StoredMessage;
+import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.filerepo.RecordLog;

@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
-import ai.mindconnect.agent.management.api.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
 
 /**
  * A message of a session as the REST API answers with it: its place, when it

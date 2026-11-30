@@ -7,9 +7,9 @@ import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
  * {@code mc resume <session> --approve ID [--always] | --reject ID WHY | --answer ID TEXT ...}:

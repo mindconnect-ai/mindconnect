@@ -9,8 +9,8 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 
 /**
  * Reads a tool result of the session, a page at a time. The session keeps

@@ -11,15 +11,15 @@ import org.junit.jupiter.api.Timeout;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.model.api.domain.FinishReason;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.api.domain.LlmModelProviderId;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
-import ai.mindconnect.llm.model.api.port.out.LlmModelBundle;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 

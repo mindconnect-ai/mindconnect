@@ -9,17 +9,17 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.domain.TurnRequest;
-import ai.mindconnect.agent.session.api.domain.TurnStatus;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
-import ai.mindconnect.agent.session.api.domain.TurnAdmission;
-import ai.mindconnect.agent.session.api.domain.TurnInput;
-import ai.mindconnect.agent.session.api.domain.TurnRefusedException;
-import ai.mindconnect.agent.session.api.port.out.ModelSettingsResolver;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.TurnAdmission;
+import ai.mindconnect.agent.session.domain.TurnInput;
+import ai.mindconnect.agent.session.domain.TurnRefusedException;
+import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 
 /**
  * Decides what a turn is before it runs: whether it may start at all and

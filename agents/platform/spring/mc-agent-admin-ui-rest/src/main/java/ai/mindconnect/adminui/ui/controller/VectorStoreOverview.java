@@ -8,7 +8,7 @@ import ai.mindconnect.agentrest.service.FileUsageService;
 import ai.mindconnect.agentrest.service.VectorStoreContents;
 import ai.mindconnect.agentrest.service.VectorStoreService;
 import ai.mindconnect.agentrest.service.VectorStoreService.IndexInfo;
-import ai.mindconnect.filestore.FileStore;
+import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
 import org.springframework.stereotype.Component;

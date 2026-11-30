@@ -6,13 +6,13 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
-import ai.mindconnect.agent.session.api.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionSteering;
-import ai.mindconnect.agent.session.api.domain.StoredMessage;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSteering;
+import ai.mindconnect.agent.session.domain.StoredMessage;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 
 /**
  * The runtime's session store, put together from the sessions and their

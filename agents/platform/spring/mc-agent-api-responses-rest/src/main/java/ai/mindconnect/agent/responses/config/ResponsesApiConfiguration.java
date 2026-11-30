@@ -1,14 +1,14 @@
 package ai.mindconnect.agent.responses.config;
 
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend;
 import ai.mindconnect.agent.responses.ModelResolver;
 import ai.mindconnect.agent.responses.ResponsesMapper;
 import ai.mindconnect.agent.responses.SessionBinder;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -47,7 +47,7 @@ public class ResponsesApiConfiguration {
     public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, CurrentUsers currentUsers,
                                                        org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agentrest.service.SessionFileService> sessionFiles) {
         AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, currentUsers::require);
-        var store = registry.find(ai.mindconnect.filestore.FileStore.class);
+        var store = registry.find(ai.mindconnect.filestore.port.out.FileStore.class);
         var attach = sessionFiles.getIfAvailable();
         if (store.isEmpty() || attach == null) {
             return backend;

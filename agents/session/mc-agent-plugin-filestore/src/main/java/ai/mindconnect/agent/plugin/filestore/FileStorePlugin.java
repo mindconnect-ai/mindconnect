@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.plugin.filestore;
 
 import java.nio.file.Path;
-import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.domain.InstallationSetting;
 import java.util.List;
 import ai.mindconnect.plugin.Setting;
 import java.util.Map;
@@ -9,7 +9,7 @@ import java.util.Map;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.filestore.FileStore;
+import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.SpiFileStoreFactory;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;

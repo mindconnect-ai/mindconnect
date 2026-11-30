@@ -2,7 +2,7 @@ package ai.mindconnect.llm.model.catalog.lmstudio;
 
 import ai.mindconnect.llm.model.catalog.ModelListing;
 import ai.mindconnect.llm.model.catalog.ModelListingReader;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;

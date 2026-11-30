@@ -8,8 +8,8 @@ import java.util.List;
 import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 
 /**
  * The skills an agent may load in a session from files: the user's own and

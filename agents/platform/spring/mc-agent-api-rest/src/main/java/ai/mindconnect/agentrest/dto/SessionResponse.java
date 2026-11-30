@@ -4,9 +4,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 
 /**
  * A session as the REST API answers with it: who owns it, which agent it

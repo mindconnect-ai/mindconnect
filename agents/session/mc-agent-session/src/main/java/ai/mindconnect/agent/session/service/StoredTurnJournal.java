@@ -6,7 +6,7 @@ import java.util.function.BooleanSupplier;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 
 /**
  * The loop's journal of one turn: the session's messages in the

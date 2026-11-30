@@ -4,7 +4,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.taskqueue.SharedStateStore;
 
 /**

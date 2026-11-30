@@ -19,11 +19,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ChatPageTypingBubbleTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final ai.mindconnect.agent.management.api.domain.ManagedAgent AGENT =
+    private static final ai.mindconnect.agent.management.domain.ManagedAgent AGENT =
             ai.mindconnect.chatui.ChatFixture.agent("coder", "", "", "cfg");
     private static final String TYPING = "bot-typing-s-1";
 
-    private final ai.mindconnect.agent.management.api.domain.ManagedSession session =
+    private final ai.mindconnect.agent.management.domain.ManagedSession session =
             ai.mindconnect.chatui.ChatFixture.session("u", AGENT, null, List.of());
     private final ChatPage page = new ChatPage(session, AGENT, List.of(), null, new JsonMapperFactory(List.of()).create());
 

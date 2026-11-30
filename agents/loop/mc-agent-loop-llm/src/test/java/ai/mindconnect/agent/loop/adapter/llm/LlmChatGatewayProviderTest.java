@@ -23,14 +23,14 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.llm.model.api.domain.FinishReason;
-import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
-import ai.mindconnect.llm.model.api.domain.LlmContent;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.api.domain.MessageRole;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmCallEvent;
+import ai.mindconnect.llm.model.domain.LlmContent;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.MessageRole;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 
 class LlmChatGatewayProviderTest {
 
@@ -55,13 +55,13 @@ class LlmChatGatewayProviderTest {
         assertThat(request.configName()).isEqualTo("mini");
         assertThat(request.temperature()).as("no override: the config decides").isNull();
         assertThat(request.maxOutputTokens()).isNull();
-        assertThat(request.tools()).containsExactly(ai.mindconnect.llm.model.api.domain.ToolDefinition.of(
+        assertThat(request.tools()).containsExactly(ai.mindconnect.llm.model.domain.ToolDefinition.of(
                 "current_time", "The time.", Map.of("type", "object")));
         assertThat(request.messages()).extracting(LlmMessage::role).containsExactly(
                 MessageRole.SYSTEM, MessageRole.USER, MessageRole.ASSISTANT, MessageRole.TOOL);
         assertThat(request.messages().get(0).content()).isEqualTo("Be brief.");
         assertThat(request.messages().get(2).toolCalls())
-                .containsExactly(new ai.mindconnect.llm.model.api.domain.ToolCall("c1", "current_time", Map.of("zone", "UTC")));
+                .containsExactly(new ai.mindconnect.llm.model.domain.ToolCall("c1", "current_time", Map.of("zone", "UTC")));
         assertThat(request.messages().get(3).toolCallId()).isEqualTo("c1");
         assertThat(request.messages().get(3).content()).isEqualTo("12:00");
     }
@@ -127,7 +127,7 @@ class LlmChatGatewayProviderTest {
 
     @Test
     void answersWithTheToolCallsTheModelAskedFor() {
-        ai.mindconnect.llm.model.api.domain.ToolCall call = new ai.mindconnect.llm.model.api.domain.ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo"));
+        ai.mindconnect.llm.model.domain.ToolCall call = new ai.mindconnect.llm.model.domain.ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo"));
         LlmChatGateway chat = (request, handler, cancellation, listener) -> {
             handler.accept(new LlmChatStreamChunk.Done(FinishReason.TOOL_CALLS, 5, 2, 0, 0));
             listener.onCall(new LlmCallEvent(Instant.now(), 1, "mini", "gpt", 5, 2, 0, 0, "tool_calls", "{}",

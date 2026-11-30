@@ -1,10 +1,10 @@
 package ai.mindconnect.llm.model.standard.openai;
 
 import ai.mindconnect.llm.model.standard.TestJson;
-import ai.mindconnect.llm.model.api.domain.LlmModelEndpoint;
-import ai.mindconnect.llm.model.api.domain.LlmParameterMap;
-import ai.mindconnect.llm.model.api.domain.LlmTranscriptionModelRequest;
-import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.domain.LlmParameterMap;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionModelRequest;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import okhttp3.OkHttpClient;

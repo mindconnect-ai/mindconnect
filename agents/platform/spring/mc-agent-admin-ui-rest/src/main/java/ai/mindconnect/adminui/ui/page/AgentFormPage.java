@@ -2,8 +2,8 @@ package ai.mindconnect.adminui.ui.page;
 
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.AgentFormComponent;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.ui.model.UiPage;
 
 /**

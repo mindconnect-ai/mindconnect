@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.domain.InstallationSetting;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 

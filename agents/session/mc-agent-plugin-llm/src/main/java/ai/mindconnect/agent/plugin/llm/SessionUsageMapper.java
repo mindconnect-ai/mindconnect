@@ -2,8 +2,8 @@ package ai.mindconnect.agent.plugin.llm;
 
 import java.util.List;
 
-import ai.mindconnect.agent.session.api.domain.SessionUsage;
-import ai.mindconnect.llm.management.api.domain.LlmUsage;
+import ai.mindconnect.agent.session.domain.SessionUsage;
+import ai.mindconnect.llm.management.domain.LlmUsage;
 
 /**
  * A session's usage as the LLM prices look at it: one {@link LlmUsage} per model configuration,

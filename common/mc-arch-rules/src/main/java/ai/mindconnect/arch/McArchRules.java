@@ -244,7 +244,8 @@ public final class McArchRules {
     static final ArchRule contractsKnowNoJackson = FreezingArchRule.freeze(
         noClasses().that().resideInAPackage("ai.mindconnect.agent")
             .or().resideInAnyPackage("ai.mindconnect.agent.scope..", "ai.mindconnect.agent.tool..",
-                "ai.mindconnect.agent.session.api..", "ai.mindconnect.agent.loop..")
+                "ai.mindconnect.agent.session.domain..", "ai.mindconnect.agent.session.port..",
+                "ai.mindconnect.agent.loop..")
             .and().resideOutsideOfPackage("..adapter..")
             .should().dependOnClassesThat().resideInAPackage("com.fasterxml..")
             .as("Contracts: the agents' contracts know no Jackson"));

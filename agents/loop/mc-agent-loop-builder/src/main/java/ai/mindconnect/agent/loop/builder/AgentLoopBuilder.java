@@ -25,8 +25,8 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tools.mcp.McpServer;
 import ai.mindconnect.common.assembly.CloseableGroup;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Setting;
 
 /**

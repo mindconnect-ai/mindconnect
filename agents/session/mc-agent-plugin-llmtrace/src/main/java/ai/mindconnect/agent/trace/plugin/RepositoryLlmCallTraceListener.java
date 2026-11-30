@@ -3,13 +3,13 @@ package ai.mindconnect.agent.trace.plugin;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.domain.TurnId;
-import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
 import ai.mindconnect.agent.trace.domain.TraceContext;
 import ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
-import ai.mindconnect.llm.model.api.domain.LlmCallEvent;
+import ai.mindconnect.llm.model.domain.LlmCallEvent;
 
 /**
  * Every provider call of a turn into the application's trace repository,

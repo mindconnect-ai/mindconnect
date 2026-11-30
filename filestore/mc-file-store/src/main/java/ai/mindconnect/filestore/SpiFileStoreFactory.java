@@ -1,5 +1,8 @@
 package ai.mindconnect.filestore;
 
+import ai.mindconnect.filestore.port.out.FileStore;
+import ai.mindconnect.filestore.port.out.FileStoreBackend;
+import ai.mindconnect.filestore.port.out.FileStoreFactory;
 import ai.mindconnect.scope.TenantScope;
 import java.util.Map;
 

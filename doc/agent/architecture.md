@@ -91,7 +91,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
       namespace, see `NamespaceSeeding` — is a `NamespaceFirstUse` (`mc-agent-scope`)
       registered with `ThreadBoundScopeSupplier.onBind`, so requests, tasks and start-up routines all
       trigger it
-    - `mc-agent-session-api` / `mc-agent-session` (packages `ai.mindconnect.agent.session.api.*` /
+    - `mc-agent-session-api` / `mc-agent-session` (packages `ai.mindconnect.agent.session.domain`, `…port.in`, `…port.out` /
       `ai.mindconnect.agent.session.service`, `ai.mindconnect.agent.plugin.*`): the session level — the
       services sessions and turns run through, the ports and the hook points (`SessionHook`) plugins
       attach to / the session service, the store over a session and a message repository, and the

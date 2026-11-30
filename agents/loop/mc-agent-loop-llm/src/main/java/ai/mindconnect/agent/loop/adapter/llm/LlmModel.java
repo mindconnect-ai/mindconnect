@@ -10,7 +10,7 @@ import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.llm.gateway.LlmGatewayBundle;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfig;
 
 /**
  * Configs as the loop's model, with the LLM gateway bundle behind it, which closing ends. An agent

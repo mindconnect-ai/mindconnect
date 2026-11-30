@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 
 /**
  * Keeps a session's summary with the session itself, in its metadata: it

@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 
 import java.util.concurrent.Callable;
 

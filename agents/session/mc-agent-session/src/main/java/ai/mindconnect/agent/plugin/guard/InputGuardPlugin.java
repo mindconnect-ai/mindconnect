@@ -2,11 +2,11 @@ package ai.mindconnect.agent.plugin.guard;
 
 import java.util.List;
 
-import ai.mindconnect.agent.session.api.domain.SessionHook;
-import ai.mindconnect.agent.session.api.port.out.InputGuard;
-import ai.mindconnect.agent.session.api.port.out.GuardResolver;
-import ai.mindconnect.agent.session.api.domain.TurnAdmission;
-import ai.mindconnect.agent.session.api.domain.TurnInput;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.port.out.InputGuard;
+import ai.mindconnect.agent.session.port.out.GuardResolver;
+import ai.mindconnect.agent.session.domain.TurnAdmission;
+import ai.mindconnect.agent.session.domain.TurnInput;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;

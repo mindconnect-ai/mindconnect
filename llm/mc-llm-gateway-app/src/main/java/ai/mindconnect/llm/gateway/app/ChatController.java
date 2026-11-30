@@ -1,9 +1,9 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.llm.model.api.domain.Cancellation;
-import ai.mindconnect.llm.model.api.domain.LlmChatResponse;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.llm.model.domain.LlmChatResponse;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;

@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.plugin.toolsearch;
 
 import java.util.List;
-import ai.mindconnect.agent.session.api.port.out.ToolActivation;
+import ai.mindconnect.agent.session.port.out.ToolActivation;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -12,7 +12,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 /**

@@ -10,8 +10,8 @@ import ai.mindconnect.agent.tools.mcp.McpServer;
 import ai.mindconnect.agent.tools.mcp.McpToolResolver;
 import ai.mindconnect.common.assembly.OptionalModule;
 import ai.mindconnect.llm.builder.LlmGatewayBuilder;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
 
 /**
  * The loop's adapters from the modules a builder takes only when the program adds them, each

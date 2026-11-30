@@ -20,7 +20,7 @@ import ai.mindconnect.agent.command.CommandRunner.Outcome;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.LlmPrice;
 
 /** {@code mc session show} says what a session's model calls used and, at the home's prices, cost. */
 @Timeout(60)

@@ -2,9 +2,9 @@ package ai.mindconnect.filestore.adapter.file;
 
 import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.scope.TenantScope;
-import ai.mindconnect.filestore.FileId;
-import ai.mindconnect.filestore.FileStore;
-import ai.mindconnect.filestore.StoredFile;
+import ai.mindconnect.filestore.domain.FileId;
+import ai.mindconnect.filestore.port.out.FileStore;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;

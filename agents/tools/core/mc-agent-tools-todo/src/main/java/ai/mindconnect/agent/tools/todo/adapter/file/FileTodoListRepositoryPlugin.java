@@ -7,7 +7,7 @@ import ai.mindconnect.agent.tools.todo.TodoListRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.domain.InstallationSetting;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** The sessions' todo lists on files under the data directory, a folder per namespace. */

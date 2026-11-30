@@ -8,10 +8,10 @@ import org.junit.jupiter.api.Timeout;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
-import ai.mindconnect.llm.model.api.domain.FinishReason;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 
 /**
  * A program with the builder and an LLM chat gateway but without {@code mc-agent-tools-mcp}, an

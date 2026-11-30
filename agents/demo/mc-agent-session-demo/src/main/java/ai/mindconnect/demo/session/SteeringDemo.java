@@ -3,17 +3,17 @@ package ai.mindconnect.demo.session;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.loop.adapter.annotation.MethodTool;
 import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * Talking to a turn while it runs: the turn looks up three vendors one at a time, and when the first

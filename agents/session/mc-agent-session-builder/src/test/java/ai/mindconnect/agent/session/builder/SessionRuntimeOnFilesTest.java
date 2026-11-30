@@ -13,12 +13,12 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
-import ai.mindconnect.agent.session.api.domain.InstallationSetting;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
-import ai.mindconnect.llm.model.api.domain.FinishReason;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
+import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 
 /** A runtime that keeps its sessions on files needs the file plugin and a directory, nothing more. */
 @Timeout(20)

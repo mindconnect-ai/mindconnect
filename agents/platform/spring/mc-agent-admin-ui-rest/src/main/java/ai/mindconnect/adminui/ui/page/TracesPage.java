@@ -5,7 +5,7 @@ import ai.mindconnect.adminui.ui.component.TraceTableComponent;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.trace.domain.LlmCallTraceHeader;
 import ai.mindconnect.agent.trace.domain.TraceId;
-import ai.mindconnect.llm.management.api.domain.LlmCost;
+import ai.mindconnect.llm.management.domain.LlmCost;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiSection;
 

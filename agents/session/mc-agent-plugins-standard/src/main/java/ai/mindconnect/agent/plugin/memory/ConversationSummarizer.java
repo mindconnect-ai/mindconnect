@@ -11,10 +11,10 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.session.api.domain.AgentContext;
-import ai.mindconnect.agent.session.api.domain.BackgroundModel;
-import ai.mindconnect.agent.session.api.domain.ModelCall;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.BackgroundModel;
+import ai.mindconnect.agent.session.domain.ModelCall;
+import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**

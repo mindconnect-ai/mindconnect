@@ -37,7 +37,7 @@ class UserStreamTest {
     private LocalTaskQueue queue;
     private TaskMonitor monitor;
     /** The sessions of the installation: what changes about one is what its user's stream tells. */
-    private ai.mindconnect.agent.management.api.port.in.SessionManagement sessions;
+    private ai.mindconnect.agent.management.port.in.SessionManagement sessions;
     private UserStream stream;
     private final CountDownLatch started = new CountDownLatch(1);
     private final CountDownLatch release = new CountDownLatch(1);
@@ -82,7 +82,7 @@ class UserStreamTest {
         sessions = new ai.mindconnect.agent.management.RepositorySessionManagement(stored,
                 new DefaultSessionStore(stored, messages),
                 new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ScopeSupplier.local()),
-                ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy.unrestricted(), List.of(),
+                ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy.unrestricted(), List.of(),
                 new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> Optional.empty(), session -> java.util.List.of(),
                 request -> { throw new UnsupportedOperationException("no turns here"); }));
         stream = new UserStream(Optional.of(monitor), sessions, new ObjectMapper());
@@ -175,7 +175,7 @@ class UserStreamTest {
                 new ai.mindconnect.agent.loop.domain.AgentDefinition("helper", "Helps.", "You help.",
                         ai.mindconnect.agent.loop.domain.ModelSettings.NONE, List.of(), 5, Map.of());
         SessionId opened = sessions.open(
-                ai.mindconnect.agent.session.api.domain.SessionSpec.of(UserId.of("alice"), helper)).id();
+                ai.mindconnect.agent.session.domain.SessionSpec.of(UserId.of("alice"), helper)).id();
         assertThat(alice.userArrived.await(5, TimeUnit.SECONDS)).isTrue();
 
         String frame = alice.frames.stream().filter(f -> f.contains("event:user")).findFirst().orElseThrow();

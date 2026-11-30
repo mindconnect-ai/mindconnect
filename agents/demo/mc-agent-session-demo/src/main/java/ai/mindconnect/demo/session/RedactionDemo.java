@@ -2,19 +2,19 @@ package ai.mindconnect.demo.session;
 
 import java.util.List;
 
-import ai.mindconnect.agent.session.api.domain.EventType;
+import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.adapter.annotation.MethodToolResolver;
 import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionSpec;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * Personal data kept from the model by a plugin of one's own, {@link RedactionPlugin}: the model reads

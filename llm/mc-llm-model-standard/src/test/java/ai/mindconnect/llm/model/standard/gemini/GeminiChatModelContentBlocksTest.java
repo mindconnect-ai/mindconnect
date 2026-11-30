@@ -1,9 +1,9 @@
 package ai.mindconnect.llm.model.standard.gemini;
 
 import ai.mindconnect.llm.model.standard.TestJson;
-import ai.mindconnect.llm.model.api.domain.LlmContent;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.model.api.domain.LlmChatModelRequest;
+import ai.mindconnect.llm.model.domain.LlmContent;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.standard.TestModelSettings;
 import com.fasterxml.jackson.databind.JsonNode;
 import okhttp3.OkHttpClient;

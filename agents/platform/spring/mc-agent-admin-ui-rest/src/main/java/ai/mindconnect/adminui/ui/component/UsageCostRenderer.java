@@ -1,8 +1,8 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.llm.management.api.domain.LlmCost;
-import ai.mindconnect.llm.management.api.domain.LlmUsage;
+import ai.mindconnect.llm.management.domain.LlmCost;
+import ai.mindconnect.llm.management.domain.LlmUsage;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

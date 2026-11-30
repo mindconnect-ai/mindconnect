@@ -17,8 +17,8 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.command.CommandRunner.Outcome;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /** The model configs of the home, the default among them, and the key checked before a turn; no model is called. */
 @Timeout(60)

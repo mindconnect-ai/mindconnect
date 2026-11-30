@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MessageListAgentBadgeTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final ai.mindconnect.agent.management.api.domain.ManagedAgent AGENT =
+    private static final ai.mindconnect.agent.management.domain.ManagedAgent AGENT =
             ai.mindconnect.chatui.ChatFixture.agent("coder", "", "", "cfg");
 
     @Test

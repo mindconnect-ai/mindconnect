@@ -3,13 +3,13 @@ package ai.mindconnect.agent.loop.adapter.llm;
 import java.util.function.Consumer;
 
 import ai.mindconnect.llm.gateway.service.LlmModelRequestMapper;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
-import ai.mindconnect.llm.model.api.domain.Cancellation;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
-import ai.mindconnect.llm.model.api.port.out.LlmCallListener;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.model.port.out.LlmCallListener;
 
 /**
  * One chat model with one config, as an {@link LlmChatGateway}: for a caller who holds

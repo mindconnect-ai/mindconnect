@@ -6,8 +6,8 @@ import java.util.List;
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
 
 /**
  * The agents a user keeps in their own directory, {@code <name>.md} each in

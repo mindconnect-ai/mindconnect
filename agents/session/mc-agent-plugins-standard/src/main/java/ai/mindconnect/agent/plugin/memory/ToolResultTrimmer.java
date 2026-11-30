@@ -7,8 +7,8 @@ import java.util.function.BiConsumer;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
-import ai.mindconnect.agent.session.api.port.out.TokenCounter;
+import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.TokenCounter;
 
 /**
  * The first and cheapest way to keep a long history small: old tool results

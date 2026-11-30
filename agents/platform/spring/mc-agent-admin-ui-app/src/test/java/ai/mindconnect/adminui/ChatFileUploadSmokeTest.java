@@ -1,10 +1,10 @@
 package ai.mindconnect.adminui;
 
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.domain.SessionAttachment;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.SessionAttachment;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agentrest.service.ChatOpening;
 import ai.mindconnect.agentrest.service.SessionFileService;
 import ai.mindconnect.agent.scope.Scope;

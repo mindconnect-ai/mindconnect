@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.llm.model.api.domain.LlmMessage;
-import ai.mindconnect.llm.gateway.api.domain.LlmChatGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.ToolDefinition;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.model.domain.ToolDefinition;
 
 /**
  * An agent's model settings as a request to the LLM gateway: which config,

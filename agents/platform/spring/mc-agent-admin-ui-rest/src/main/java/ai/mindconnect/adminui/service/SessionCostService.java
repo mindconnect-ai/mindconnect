@@ -1,17 +1,17 @@
 package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.plugin.llm.SessionUsageMapper;
-import ai.mindconnect.agent.session.api.domain.SessionUsage;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.SessionUsage;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.trace.domain.LlmCallTraceHeader;
 import ai.mindconnect.agent.trace.domain.TraceId;
 import ai.mindconnect.llm.gateway.service.LlmCostService;
-import ai.mindconnect.llm.management.api.domain.LlmCost;
-import ai.mindconnect.llm.management.api.domain.LlmUsage;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.domain.LlmCost;
+import ai.mindconnect.llm.management.domain.LlmUsage;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;

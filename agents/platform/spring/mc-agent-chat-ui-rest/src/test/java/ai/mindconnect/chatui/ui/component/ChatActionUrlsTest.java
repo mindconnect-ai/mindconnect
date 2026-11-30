@@ -87,7 +87,7 @@ class ChatActionUrlsTest {
 
     @Test
     void aUserMessageCanBeRegeneratedAndDeletedFromHere() throws Exception {
-        var message = new ai.mindconnect.agent.management.api.domain.ManagedMessage(UUID.randomUUID().toString(), 7,
+        var message = new ai.mindconnect.agent.management.domain.ManagedMessage(UUID.randomUUID().toString(), 7,
                 java.time.Instant.now(), ai.mindconnect.agent.loop.domain.TurnMessage.user(
                         java.util.List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("hi"))), null, null);
         var item = new MessageComponent(SESSION, null, message, true,

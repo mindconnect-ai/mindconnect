@@ -1,9 +1,9 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agentrest.service.FileUsageService.FileUsage;
 import ai.mindconnect.chatui.ui.UiComponent;
-import ai.mindconnect.filestore.StoredFile;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiStack;

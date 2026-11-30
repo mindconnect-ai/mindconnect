@@ -1,10 +1,10 @@
 package ai.mindconnect.adminui.namespaces;
 
-import ai.mindconnect.agent.management.api.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;

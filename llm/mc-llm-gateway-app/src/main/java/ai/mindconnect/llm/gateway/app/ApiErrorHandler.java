@@ -2,8 +2,8 @@ package ai.mindconnect.llm.gateway.app;
 
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
-import ai.mindconnect.llm.model.api.domain.LlmTransientException;
-import ai.mindconnect.llm.gateway.api.domain.UnknownLlmConfigException;
+import ai.mindconnect.llm.model.domain.LlmTransientException;
+import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;

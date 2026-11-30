@@ -11,7 +11,7 @@ import ai.mindconnect.agent.migration.adapter.file.FileEarlierRuntimeData;
 import ai.mindconnect.agent.migration.adapter.file.FileNamespaceDocuments;
 import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.domain.InstallationSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;

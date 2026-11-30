@@ -2,9 +2,9 @@ package ai.mindconnect.agentrest.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
-import ai.mindconnect.filestore.FileId;
-import ai.mindconnect.filestore.FileStore;
-import ai.mindconnect.filestore.StoredFile;
+import ai.mindconnect.filestore.domain.FileId;
+import ai.mindconnect.filestore.port.out.FileStore;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex.IndexedEntity;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.MetadataFilter;

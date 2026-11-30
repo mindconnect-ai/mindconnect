@@ -7,10 +7,10 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
-import ai.mindconnect.agent.session.api.port.out.ModelSettingsResolver;
-import ai.mindconnect.agent.session.api.port.out.PermissionRuleSource;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.ApprovalMemory;
+import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
+import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;

@@ -1,8 +1,8 @@
 package ai.mindconnect.filestore.adapter.pg;
 
 import ai.mindconnect.scope.TenantScope;
-import ai.mindconnect.filestore.FileStore;
-import ai.mindconnect.filestore.FileStoreBackend;
+import ai.mindconnect.filestore.port.out.FileStore;
+import ai.mindconnect.filestore.port.out.FileStoreBackend;
 import org.postgresql.ds.PGSimpleDataSource;
 
 import java.util.Map;

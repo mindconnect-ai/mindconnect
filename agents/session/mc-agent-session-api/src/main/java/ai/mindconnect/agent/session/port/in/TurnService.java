@@ -1,0 +1,230 @@
+package ai.mindconnect.agent.session.port.in;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
+
+/**
+ * Turns, without a handle: a turn is started, watched, resumed and
+ * cancelled by its id, from any process — the one that started it need not
+ * be the one that watches it.
+ */
+public interface TurnService {
+
+    /**
+     * Accepts the turn and returns at once with its id; the turn runs in the
+     * background. Nothing else comes back: how the turn stands, as which
+     * agent it runs and how it ended is asked with {@link #find}, what
+     * happens in it is followed with {@link #subscribe}.
+     *
+     * <p>The turns of a session run one after the other, in the order they
+     * were submitted: a turn submitted while another runs or waits for an
+     * answer is a follow-up, and starts once that one has ended. With no
+     * turn underway it starts at once.
+     *
+     * <p>What can be known at once is refused at once: a session or an agent
+     * that does not exist is an exception here, not a failed turn later.
+     *
+     * @throws ai.mindconnect.agent.session.domain.TurnRefusedException if a guard refuses the
+     *         input; its reason is what the user is told
+     */
+    TurnId submit(TurnRequest request);
+
+    /**
+     * Says {@code message} into a turn that has not ended. It is taken up
+     * between two rounds — once the tool calls of the model's current answer
+     * are done, before the model is asked again — together with every other
+     * steering message waiting then. A model call underway is not
+     * interrupted, and a turn that waits for an answer takes it up only
+     * after it is resumed: the message answers nothing.
+     *
+     * @return whether the message was accepted; {@code false} when the turn
+     *         has ended, so the caller can submit it as a follow-up instead
+     * @throws IllegalArgumentException if there is no such turn
+     */
+    boolean steer(TurnId turnId, String message);
+
+    /**
+     * What waits in the session to be taken up, oldest first: the steering
+     * messages no round has taken yet, then the follow-ups that have not
+     * started.
+     */
+    List<WaitingMessage> waitingMessages(SessionId sessionId);
+
+    /**
+     * Takes a waiting message back before it is taken up: a steering
+     * message no round has taken, or a follow-up that has not started.
+     *
+     * @return whether it was withdrawn; {@code false} when it has already
+     *         been taken up or started, or is not known
+     */
+    boolean withdraw(SessionId sessionId, String messageId);
+
+    /**
+     * Takes back everything that waits in the session, as {@link #withdraw}
+     * does each message; what has already started goes on.
+     *
+     * @return how many messages were withdrawn
+     */
+    int withdrawAll(SessionId sessionId);
+
+    /**
+     * The turn as it stands now — its status while it runs, the
+     * interruptions it came back with, its outcome once it is over. Empty
+     * for an id no turn was accepted under.
+     */
+    Optional<Turn> find(TurnId turnId);
+
+    /**
+     * The turn of this session that has not ended: the one that runs, waits
+     * for its tools or has come back interrupted. Turns submitted after it
+     * stand in line behind it and are not it. Empty when the session is idle.
+     *
+     * <p>A sub-agent's turn counts in the sub-agent's session, where it runs;
+     * in the caller's session it is found through the turn that called it
+     * ({@link Turn#parent}).
+     */
+    Optional<Turn> runningTurn(SessionId sessionId);
+
+    /**
+     * What the turn has written into its session so far, oldest first — the
+     * user's message that opened it, its tool calls and results, its answer.
+     * A sub-agent's messages are its own turn's, in its own session, and
+     * not among these. Empty for an id no turn was accepted under.
+     */
+    List<TurnMessage> messages(TurnId turnId);
+
+    /**
+     * Pushes on a turn that came back interrupted: the answered calls run,
+     * are refused or get the answer as their result, and the turn goes on in
+     * the background as after {@link #submit}. Interruptions left unanswered
+     * stay open, and the turn comes back with them again.
+     *
+     * <p>An answer comes late when the call it answers waits no longer — someone answered
+     * first, or the approval time limit rejected it: it is passed over, since the call has its
+     * answer.
+     *
+     * @param answers answers to interruptions of {@link Turn#interruptions()};
+     *                one for a call the turn never had is refused
+     */
+    void resume(TurnId turnId, List<InterruptionAnswer> answers);
+
+    /**
+     * What waits for an answer in this session and in every session beneath it — a
+     * sub-agent's, also one that runs in the background: the interruptions of their turns that
+     * have not ended, each once. Each names the turn to {@link #resume} with its answer; or
+     * {@link #answer(SessionId, List)} finds the turns itself.
+     */
+    List<Interruption> openInterruptions(SessionId sessionId);
+
+    /**
+     * Answers {@link #openInterruptions} of the session tree and pushes on each turn that waits for
+     * them, as {@link #resume} does, once with all of its answers: the session's own turn for a
+     * question that is one of its — a sub-agent's question it waits for, which it hands down — else
+     * the turn that asked, a sub-agent's in the background. Every answer is matched against what
+     * waits before any turn is pushed on, so several answers to one turn all reach it.
+     *
+     * @param answers answers to what waits in the session tree, each naming its
+     *                {@link InterruptionAnswer#interruptionId()}
+     * @return the turns to follow and the answers that were not delivered, see {@link AnswerDelivery}
+     */
+    default AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers) {
+        List<Interruption> open = openInterruptions(sessionId);
+        Optional<Turn> unfinished = runningTurn(sessionId);
+        Map<TurnId, List<InterruptionAnswer>> byTurn = new LinkedHashMap<>();
+        List<InterruptionAnswer> notDelivered = new ArrayList<>();
+        Set<String> answered = new HashSet<>();
+        for (InterruptionAnswer answer : answers) {
+            Optional<Interruption> asked = open.stream()
+                    .filter(waiting -> waiting.id().equals(answer.interruptionId()))
+                    .findFirst();
+            if (asked.isEmpty() || !answered.add(answer.interruptionId())) {
+                notDelivered.add(answer);
+                continue;
+            }
+            TurnId waiting = unfinished.filter(turn -> turn.interruptions().contains(asked.get()))
+                    .map(Turn::id)
+                    .orElse(TurnId.of(asked.get().turnId()));
+            byTurn.computeIfAbsent(waiting, any -> new ArrayList<>()).add(answer);
+        }
+        byTurn.forEach(this::resume);
+        List<TurnId> turns = byTurn.keySet().stream()
+                .map(waiting -> unfinished.map(Turn::id).orElse(waiting))
+                .distinct()
+                .toList();
+        return new AnswerDelivery(turns, notDelivered);
+    }
+
+    /**
+     * {@link #answer(SessionId, List)} for one answer.
+     *
+     * @return the turn a caller follows from here; empty when nothing waited under the answer's
+     *         {@link InterruptionAnswer#interruptionId()} and nothing was delivered
+     */
+    default Optional<TurnId> answer(SessionId sessionId, InterruptionAnswer answer) {
+        return answer(sessionId, List.of(answer)).turns().stream().findFirst();
+    }
+
+    /**
+     * Completes once the turn stands still: it has ended, or it stops to ask and waits for an
+     * answer ({@link Turn#waitsForAnswer()}) — at once for a turn that already stands so. A turn
+     * that is answered and goes on is waited for anew with another call. The future is the
+     * caller's to drop: cancelling it lets go of the wait.
+     *
+     * @return the turn as it stood then
+     * @throws IllegalArgumentException if there is no such turn
+     */
+    CompletableFuture<Turn> whenStopped(TurnId turnId);
+
+    /**
+     * Where the session and every session beneath it stand right now: {@link SessionStatus#BUSY}
+     * while anything in the tree works — a turn that runs or stands in line, a message waiting to be
+     * taken up, a sub-agent's turn in the background or its answer on its way to the session —
+     * else {@link SessionStatus#NEEDS_ANSWER} when something waits for an answer, else
+     * {@link SessionStatus#IDLE}.
+     */
+    SessionStatus sessionStatus(SessionId sessionId);
+
+    /**
+     * Completes once the session tree no longer works ({@link #sessionStatus} is no longer
+     * {@link SessionStatus#BUSY}): with {@link SessionStatus#IDLE}, or {@link SessionStatus#NEEDS_ANSWER}
+     * when the rest waits for an answer — at once for a session that stands so already. The future
+     * is the caller's to drop: cancelling it lets go of the wait; {@code SessionRuntime#awaitIdle}
+     * waits with a time limit.
+     */
+    CompletableFuture<SessionStatus> whenIdle(SessionId sessionId);
+
+    /**
+     * Follows the turn, and the turns it starts, until the subscription is
+     * closed or the turn is over: the events of its session's stream that
+     * belong to it. A listener that comes late is first told what the
+     * runtime still keeps of the turn, so subscribing right after
+     * {@link #submit} loses nothing; one that comes long after may hear only
+     * the rest. That the turn is over it is told in any case, and last, as
+     * the turn's own {@code done} or {@code error}. What the turn said is in
+     * the session whenever it is asked for.
+     *
+     * <p>The listener is told on a thread of its own, in the order things
+     * happened: a listener that is slow holds up nobody but itself.
+     */
+    Subscription subscribe(TurnId turnId, SessionEventListener listener);
+
+    /** Tells the turn to stop; it ends cancelled at the next point it can. */
+    void cancel(TurnId turnId);
+}

@@ -1,13 +1,13 @@
 package ai.mindconnect.llm.adapter.pg;
 
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.jdbc.Json;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
@@ -67,8 +67,8 @@ class PgLlmConfigRepositoryTest {
                 "claude-sonnet-5", "https://api.anthropic.com", "sk-secret", 0.3, 8192,
                 Map.of("top_p", 0.9, "stop", List.of("END")), 200_000, false, null, null, null,
                 LlmConfigType.CHAT,
-                java.util.Set.of(ai.mindconnect.llm.management.api.domain.LlmCapability.TOOL_CALLING,
-                        ai.mindconnect.llm.management.api.domain.LlmCapability.VISION));
+                java.util.Set.of(ai.mindconnect.llm.management.domain.LlmCapability.TOOL_CALLING,
+                        ai.mindconnect.llm.management.domain.LlmCapability.VISION));
         repo.save(config);
 
         assertThat(repo.findById(config.id())).contains(config.withVersion(1L));

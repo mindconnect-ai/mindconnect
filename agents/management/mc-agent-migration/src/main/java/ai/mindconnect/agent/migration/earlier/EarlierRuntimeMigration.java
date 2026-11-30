@@ -13,17 +13,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.format.AgentJson;
-import ai.mindconnect.agent.management.api.port.out.AgentRepository;
+import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.migration.Migration;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.StoredMessage;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.plugin.memory.ConversationSummary;
 import ai.mindconnect.agent.plugin.memory.SessionSummaryStore;
-import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
-import ai.mindconnect.agent.session.api.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 
 /**
  * Takes over what the earlier runtime kept: its agents become managed agents,

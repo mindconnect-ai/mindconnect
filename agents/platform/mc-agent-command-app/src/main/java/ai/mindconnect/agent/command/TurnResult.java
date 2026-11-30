@@ -5,8 +5,8 @@ import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.session.api.domain.SessionStatus;
-import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.TurnId;
 
 /**
  * How the session stands when {@code mc ask} or {@code mc resume} returns, and the session's turns

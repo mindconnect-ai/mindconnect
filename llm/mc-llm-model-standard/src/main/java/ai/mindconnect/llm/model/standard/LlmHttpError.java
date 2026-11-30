@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.model.standard;
 
-import ai.mindconnect.llm.model.api.domain.LlmTransientException;
+import ai.mindconnect.llm.model.domain.LlmTransientException;
 import org.slf4j.Logger;
 
 /**

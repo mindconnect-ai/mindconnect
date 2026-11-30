@@ -5,7 +5,7 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
+import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.session.directory.SkillFilePlugin;
 import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.skill.domain.Skill;

@@ -2,7 +2,7 @@ package ai.mindconnect.agent.plugin.datetime;
 
 import java.time.Clock;
 import java.util.function.Supplier;
-import ai.mindconnect.agent.session.api.port.out.UserTimeZone;
+import ai.mindconnect.agent.session.port.out.UserTimeZone;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -11,9 +11,9 @@ import java.util.Locale;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
-import ai.mindconnect.agent.session.api.port.out.PromptVariableProvider;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

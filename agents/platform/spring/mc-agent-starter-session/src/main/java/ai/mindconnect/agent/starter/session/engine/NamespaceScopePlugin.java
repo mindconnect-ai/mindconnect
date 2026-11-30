@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.starter.session.engine;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.persistence.port.WorkflowPartition;

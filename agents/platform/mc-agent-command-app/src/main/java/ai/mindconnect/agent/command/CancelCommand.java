@@ -2,8 +2,8 @@ package ai.mindconnect.agent.command;
 
 import java.util.Map;
 
-import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.TurnService;
 
 /** {@code mc cancel <session>}: ends the session's unfinished turn — one that waits for an answer, typically. */
 record CancelCommand(String sessionId) implements Command {

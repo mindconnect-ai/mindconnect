@@ -1,7 +1,7 @@
 package ai.mindconnect.llm.model.catalog.lmstudio;
 
-import ai.mindconnect.llm.management.api.domain.LlmCapability;
-import ai.mindconnect.llm.management.api.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.LlmCapability;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
 
 import java.util.EnumSet;
 import java.util.Set;

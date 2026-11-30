@@ -10,8 +10,8 @@ import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
-import ai.mindconnect.filestore.FileId;
-import ai.mindconnect.filestore.FileStore;
+import ai.mindconnect.filestore.domain.FileId;
+import ai.mindconnect.filestore.port.out.FileStore;
 
 /** The content of a file a message refers to, from the application's file store. */
 final class FileStoreMediaReader implements MediaReader {

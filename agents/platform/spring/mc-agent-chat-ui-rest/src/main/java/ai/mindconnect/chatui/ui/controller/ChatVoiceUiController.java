@@ -1,9 +1,9 @@
 package ai.mindconnect.chatui.ui.controller;
 
 import ai.mindconnect.chatui.ui.component.ChatFormComponent;
-import ai.mindconnect.llm.gateway.api.domain.LlmTranscriptionGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
-import ai.mindconnect.llm.gateway.api.port.in.LlmTranscriptionGateway;
+import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import org.slf4j.Logger;

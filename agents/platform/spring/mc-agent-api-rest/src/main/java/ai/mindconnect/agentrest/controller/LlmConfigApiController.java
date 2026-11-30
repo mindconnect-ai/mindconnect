@@ -1,12 +1,12 @@
 package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agentrest.service.LlmConfigTestService;
-import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,7 +52,7 @@ public class LlmConfigApiController {
 
     /** One provider with the additional-parameter fields its chat model understands. */
     public record ProviderInfo(String name,
-                               List<ai.mindconnect.llm.management.api.domain.AdditionalParamSpec> additionalParams) {}
+                               List<ai.mindconnect.llm.management.domain.AdditionalParamSpec> additionalParams) {}
 
     @Operation(summary = "List providers and their additional parameters",
             description = "Every supported provider plus the catalog of keys its chat model reads "
@@ -60,7 +60,7 @@ public class LlmConfigApiController {
                     + "values, config type they apply to).")
     @GetMapping("/providers")
     public List<ProviderInfo> providers() {
-        return java.util.Arrays.stream(ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider.values())
+        return java.util.Arrays.stream(ai.mindconnect.llm.management.domain.StandardLlmModelProvider.values())
                 .map(p -> new ProviderInfo(p.name(), p.additionalParams()))
                 .toList();
     }

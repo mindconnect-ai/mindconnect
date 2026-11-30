@@ -5,7 +5,7 @@ import java.util.List;
 
 import ai.mindconnect.agent.management.directory.DirectoryPlugin;
 import ai.mindconnect.agent.management.directory.SkillSourcePlugin;
-import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
+import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
 import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;

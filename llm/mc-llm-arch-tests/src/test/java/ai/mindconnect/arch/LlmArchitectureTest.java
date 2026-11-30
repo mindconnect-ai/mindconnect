@@ -40,21 +40,21 @@ class LlmArchitectureTest {
     @ArchTest
     static final ArchRule standardModelsNeedOnlyTheModelApi = noClasses().that().resideInAPackage("ai.mindconnect.llm.model.standard..")
             .should().dependOnClassesThat(resideInAPackage("ai.mindconnect..")
-                    .and(not(resideInAnyPackage("ai.mindconnect.llm.model.standard..", "ai.mindconnect.llm.model.api..",
+                    .and(not(resideInAnyPackage("ai.mindconnect.llm.model.standard..", "ai.mindconnect.llm.model.domain..", "ai.mindconnect.llm.model.port..",
                             "ai.mindconnect.jackson.."))))
             .as("The standard LLM models depend on the model API and the mapper factory alone");
 
     /** The bottom of llm/: whoever writes a model takes the model API and nothing with it, not even a logging facade. */
     @ArchTest
-    static final ArchRule modelApiNeedsOnlyTheJdk = classes().that().resideInAPackage("ai.mindconnect.llm.model.api..")
-            .should().onlyDependOnClassesThat(resideInAnyPackage("java..", "ai.mindconnect.llm.model.api.."))
+    static final ArchRule modelApiNeedsOnlyTheJdk = classes().that().resideInAnyPackage("ai.mindconnect.llm.model.domain..", "ai.mindconnect.llm.model.port..")
+            .should().onlyDependOnClassesThat(resideInAnyPackage("java..", "ai.mindconnect.llm.model.domain..", "ai.mindconnect.llm.model.port.."))
             .as("The LLM model API depends on the JDK alone");
 
     /** Whoever only calls a gateway takes the gateway API, and with it the model API whose values it shares. */
     @ArchTest
-    static final ArchRule gatewayApiNeedsOnlyTheModelApi = classes().that().resideInAPackage("ai.mindconnect.llm.gateway.api..")
-            .should().onlyDependOnClassesThat(resideInAnyPackage("java..", "ai.mindconnect.llm.model.api..",
-                    "ai.mindconnect.llm.gateway.api.."))
+    static final ArchRule gatewayApiNeedsOnlyTheModelApi = classes().that().resideInAnyPackage("ai.mindconnect.llm.gateway.domain..", "ai.mindconnect.llm.gateway.port..")
+            .should().onlyDependOnClassesThat(resideInAnyPackage("java..", "ai.mindconnect.llm.model.domain..", "ai.mindconnect.llm.model.port..",
+                    "ai.mindconnect.llm.gateway.domain..", "ai.mindconnect.llm.gateway.port.."))
             .as("The LLM gateway API depends on the JDK and the model API alone");
 
     /**
@@ -62,8 +62,8 @@ class LlmArchitectureTest {
      * API's identity and knows nothing of the gateways that route by its configs.
      */
     @ArchTest
-    static final ArchRule managementApiNeedsOnlyTheModelApi = classes().that().resideInAPackage("ai.mindconnect.llm.management.api..")
+    static final ArchRule managementApiNeedsOnlyTheModelApi = classes().that().resideInAnyPackage("ai.mindconnect.llm.management.domain..", "ai.mindconnect.llm.management.port..")
             .should().onlyDependOnClassesThat(resideInAnyPackage("java..", "org.slf4j..",
-                    "ai.mindconnect.llm.model.api..", "ai.mindconnect.llm.management.api.."))
+                    "ai.mindconnect.llm.model.domain..", "ai.mindconnect.llm.model.port..", "ai.mindconnect.llm.management.domain..", "ai.mindconnect.llm.management.port.."))
             .as("The LLM management API depends on the JDK, SLF4J and the model API alone");
 }

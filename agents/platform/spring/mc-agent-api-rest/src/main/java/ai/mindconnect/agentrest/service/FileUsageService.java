@@ -1,8 +1,8 @@
 package ai.mindconnect.agentrest.service;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agentrest.auth.VectorStoreAccess;
 import ai.mindconnect.vectorstore.embedding.EntityType;
 import ai.mindconnect.vectorstore.tools.VectorStoreInstance;

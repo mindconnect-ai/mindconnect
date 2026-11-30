@@ -1,10 +1,10 @@
 package ai.mindconnect.llm.adapter.price;
 
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.TestJson;
 import ai.mindconnect.llm.adapter.file.FileLlmPriceRepository;
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
-import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.domain.LlmPrice;
+import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.gateway.port.out.LlmPriceRepositoryContract;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

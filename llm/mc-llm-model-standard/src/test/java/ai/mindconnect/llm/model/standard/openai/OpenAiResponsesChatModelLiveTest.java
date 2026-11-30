@@ -3,7 +3,7 @@ package ai.mindconnect.llm.model.standard.openai;
 import ai.mindconnect.llm.model.standard.TestJson;
 import ai.mindconnect.llm.model.standard.LiveChatModelContract;
 import ai.mindconnect.llm.model.standard.LiveTestEnvironment;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import org.junit.jupiter.api.condition.EnabledIf;
 
 import java.util.Map;

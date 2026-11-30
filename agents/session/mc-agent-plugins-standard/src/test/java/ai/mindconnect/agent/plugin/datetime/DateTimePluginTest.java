@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.plugin.datetime;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import ai.mindconnect.agent.session.api.port.out.UserTimeZone;
+import ai.mindconnect.agent.session.port.out.UserTimeZone;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -13,14 +13,14 @@ import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.session.api.domain.AgentContext;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
-import ai.mindconnect.agent.session.api.port.out.PromptVariableProvider;
+import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;

@@ -1,6 +1,6 @@
 package ai.mindconnect.agentrest.stream;
 
-import ai.mindconnect.agent.session.api.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.Subscription;
 
 /**
  * What attaching to a session's stream hands back.

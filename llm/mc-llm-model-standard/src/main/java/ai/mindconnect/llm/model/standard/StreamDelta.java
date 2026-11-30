@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.model.standard;
 
-import ai.mindconnect.llm.model.api.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.FinishReason;
 
 /**
  * What one SSE block contributed to the answer, as the chat model's stream

@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.session.api.domain.SessionUsage;
-import ai.mindconnect.llm.management.api.domain.LlmCost;
+import ai.mindconnect.agent.session.domain.SessionUsage;
+import ai.mindconnect.llm.management.domain.LlmCost;
 
 /**
  * What {@code mc session show} says a session used and cost: the model calls of its own turns,

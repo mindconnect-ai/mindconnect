@@ -2,11 +2,11 @@ package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.auth.CurrentUser;
-import ai.mindconnect.filestore.FileId;
-import ai.mindconnect.filestore.FileStore;
+import ai.mindconnect.filestore.domain.FileId;
+import ai.mindconnect.filestore.port.out.FileStore;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import ai.mindconnect.filestore.StoredFile;
+import ai.mindconnect.filestore.domain.StoredFile;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;

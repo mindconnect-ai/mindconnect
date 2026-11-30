@@ -1,12 +1,12 @@
 package ai.mindconnect.agentrest.service;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.filestore.FileId;
-import ai.mindconnect.filestore.FileStore;
-import ai.mindconnect.filestore.StoredFile;
-import ai.mindconnect.llm.gateway.api.domain.LlmTranscriptionGatewayRequest;
-import ai.mindconnect.llm.model.api.domain.LlmTranscriptionResult;
-import ai.mindconnect.llm.gateway.api.port.in.LlmTranscriptionGateway;
+import ai.mindconnect.filestore.domain.FileId;
+import ai.mindconnect.filestore.port.out.FileStore;
+import ai.mindconnect.filestore.domain.StoredFile;
+import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskQueue;

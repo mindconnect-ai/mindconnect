@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.adminui.ui.component.TaskMonitorComponent;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agentrest.dto.UserEventFrame;
 import ai.mindconnect.channel.Subscription;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -60,7 +60,7 @@ public class UserStream {
     /** SSE comment keeping idle connections alive through proxies. */
     private static final long HEARTBEAT_SECONDS = 20;
 
-    private record Attached(Subscription tasks, ai.mindconnect.agent.session.api.port.in.Subscription events) {
+    private record Attached(Subscription tasks, ai.mindconnect.agent.session.port.in.Subscription events) {
         void close() {
             if (tasks != null) tasks.close();
             events.close();

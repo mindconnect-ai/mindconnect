@@ -1,9 +1,9 @@
 package ai.mindconnect.llm.adapter.file;
 
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
-import ai.mindconnect.llm.management.api.port.out.LlmRepositoryFactory;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.nio.file.Path;

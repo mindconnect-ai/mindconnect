@@ -1,8 +1,8 @@
 package ai.mindconnect.llm.model.standard.openai;
 
 import ai.mindconnect.llm.model.standard.LlmHttpError;
-import ai.mindconnect.llm.model.api.domain.LlmModelEndpoint;
-import ai.mindconnect.llm.model.api.port.out.LlmEmbeddingModel;
+import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;

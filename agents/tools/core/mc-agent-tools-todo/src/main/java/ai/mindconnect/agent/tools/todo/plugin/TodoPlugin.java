@@ -9,9 +9,9 @@ import ai.mindconnect.agent.tools.todo.TodoPromptVariable;
 import ai.mindconnect.agent.tools.todo.TodoReadTool;
 import ai.mindconnect.agent.tools.todo.TodoWriteTool;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
-import ai.mindconnect.agent.session.api.port.out.PromptVariableProvider;
-import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import java.util.function.Supplier;
 

@@ -1,12 +1,12 @@
 package ai.mindconnect.agent.plugin.permission;
 
 import java.util.ArrayList;
-import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
+import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import java.util.List;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 
 /**
  * Approvals kept in the session's own metadata: they last as long as the

@@ -1,12 +1,12 @@
 package ai.mindconnect.llm.model.standard.bundle;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.llm.model.api.domain.LlmModelProviderId;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
-import ai.mindconnect.llm.model.api.port.out.LlmEmbeddingModel;
-import ai.mindconnect.llm.model.api.port.out.LlmChatModel;
-import ai.mindconnect.llm.model.api.port.out.LlmModelBundle;
-import ai.mindconnect.llm.model.api.port.out.LlmTranscriptionModel;
+import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
+import ai.mindconnect.llm.model.port.out.LlmChatModel;
+import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 import ai.mindconnect.llm.model.standard.anthropic.ClaudeChatModel;
 import ai.mindconnect.llm.model.standard.gemini.GeminiChatModel;
 import ai.mindconnect.llm.model.standard.openai.AzureOpenAiChatModel;

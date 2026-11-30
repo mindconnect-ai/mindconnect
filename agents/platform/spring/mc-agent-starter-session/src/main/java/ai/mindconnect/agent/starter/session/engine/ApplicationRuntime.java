@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.starter.session.engine;
 
-import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**

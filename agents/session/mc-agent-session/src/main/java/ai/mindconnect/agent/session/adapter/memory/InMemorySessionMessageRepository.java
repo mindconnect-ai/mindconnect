@@ -11,9 +11,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.api.domain.StoredMessage;
+import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 
 /** Sessions' messages that live as long as the process: for a library user who keeps nothing, and for tests. */

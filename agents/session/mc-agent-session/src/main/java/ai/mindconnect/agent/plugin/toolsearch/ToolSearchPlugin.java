@@ -1,17 +1,17 @@
 package ai.mindconnect.agent.plugin.toolsearch;
 
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 import java.util.ArrayList;
 import java.util.function.Supplier;
-import ai.mindconnect.agent.session.api.port.out.ToolActivation;
+import ai.mindconnect.agent.session.port.out.ToolActivation;
 import java.util.List;
 import java.util.Set;
 
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.session.api.domain.SessionHook;
-import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

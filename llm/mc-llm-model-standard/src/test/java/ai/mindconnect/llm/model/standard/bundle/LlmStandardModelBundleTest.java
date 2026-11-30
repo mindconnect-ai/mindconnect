@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.model.standard.bundle;
 
-import ai.mindconnect.llm.model.api.domain.LlmModelProviderId;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
 import ai.mindconnect.llm.model.standard.TestJson;
 import ai.mindconnect.llm.model.standard.anthropic.ClaudeChatModel;

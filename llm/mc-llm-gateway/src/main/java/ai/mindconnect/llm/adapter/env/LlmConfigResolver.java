@@ -2,8 +2,8 @@ package ai.mindconnect.llm.adapter.env;
 
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.llm.management.api.port.out.SecretResolver;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.port.out.SecretResolver;
+import ai.mindconnect.llm.management.domain.LlmConfig;
 
 /**
  * The harness's {@link SecretResolver}: placeholders from its environment chain,
