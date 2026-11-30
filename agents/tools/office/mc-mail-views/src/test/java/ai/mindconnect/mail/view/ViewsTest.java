@@ -1,10 +1,10 @@
 package ai.mindconnect.mail.view;
 
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.Outcome;
-import ai.mindconnect.mail.MailStore;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.domain.Outcome;
+import ai.mindconnect.mail.port.out.MailStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

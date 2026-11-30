@@ -11,6 +11,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.jackson.JacksonPlugin;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerInfo;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -72,5 +74,23 @@ class IdJsonModuleTest {
                 .isInstanceOf(JsonMappingException.class);
         assertThatThrownBy(() -> json.readValue("{\"value\":\"acme\"}", Namespace.class))
                 .isInstanceOf(MismatchedInputException.class);
+    }
+
+    /**
+     * Stored registrations and REST clients hold an MCP server id as its plain string, and the record
+     * knows no Jackson: this module is what reads such a document and writes it again byte for byte.
+     */
+    @Test
+    void an_mcp_server_id_stays_the_plain_string_it_was_stored_as() throws Exception {
+        String stored = "{\"id\":\"github-official\",\"displayName\":\"GitHub\","
+                + "\"description\":\"Issues and pull requests\",\"toolNamePrefix\":\"github\"}";
+
+        McpServerInfo read = json.readValue(stored, McpServerInfo.class);
+
+        assertThat(read.id()).isEqualTo(McpServerId.of("github-official"));
+        assertThat(json.writeValueAsString(read)).isEqualTo(stored);
+        assertThat(json.writeValueAsString(Map.of(McpServerId.of("gmail"), 1))).isEqualTo("{\"gmail\":1}");
+        assertThatThrownBy(() -> json.readValue("\"GitHub\"", McpServerId.class))
+                .isInstanceOf(JsonMappingException.class).hasMessageContaining("not a valid id");
     }
 }

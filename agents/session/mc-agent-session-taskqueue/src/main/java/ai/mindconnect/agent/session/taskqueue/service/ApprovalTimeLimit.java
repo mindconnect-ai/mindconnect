@@ -35,7 +35,10 @@ final class ApprovalTimeLimit implements TaskWorker {
     private final TurnTaskMapper turns;
     private final InterruptionAnswerDispatcher answerDispatcher;
 
-    /** @param limit how long an approval waits; {@link Duration#ZERO} rejects at once */
+    /**
+     * @param limit how long an approval waits; {@link Duration#ZERO} rejects at once, a negative
+     *              duration sets no limit
+     */
     ApprovalTimeLimit(TaskQueue queue, Duration limit, TurnTaskMapper turns,
                       InterruptionAnswerDispatcher answerDispatcher) {
         this.queue = queue;
@@ -48,9 +51,12 @@ final class ApprovalTimeLimit implements TaskWorker {
      * Starts the time limit of an approval the turn of {@code turnTask} waits for, once: the
      * task's id is made from the turn and the call, so starting it again on the next park
      * starts nothing. A root task: as a child of the turn's task it would hold the turn until
-     * it ran.
+     * it ran. Without a limit nothing is started.
      */
     void watch(TaskRecord turnTask, Interruption approval) {
+        if (limit.isNegative()) {
+            return;
+        }
         Map<String, Object> payload = new LinkedHashMap<>(CallerBoundWorker.callerOf(turnTask));
         payload.put(TURN_ID, approval.turnId());
         payload.put(CALL_ID, approval.id());

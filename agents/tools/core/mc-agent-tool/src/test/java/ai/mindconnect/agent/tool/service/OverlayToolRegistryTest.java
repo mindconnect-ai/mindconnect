@@ -11,9 +11,6 @@ import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
-import ai.mindconnect.agent.tool.service.AliasTool;
-import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
-import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;

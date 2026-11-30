@@ -1,8 +1,8 @@
 package ai.mindconnect.mail.view;
 
-import ai.mindconnect.mail.Fetched;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailMessage;
+import ai.mindconnect.mail.domain.Fetched;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailMessage;
 
 import java.time.Instant;
 import java.util.Map;

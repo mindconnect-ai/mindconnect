@@ -9,7 +9,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.mcp.gateway.domain.McpCaller;
-import ai.mindconnect.mcp.gateway.port.out.McpGateway;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import ai.mindconnect.mcp.gateway.domain.McpServerInfo;
 import ai.mindconnect.mcp.gateway.domain.McpTool;

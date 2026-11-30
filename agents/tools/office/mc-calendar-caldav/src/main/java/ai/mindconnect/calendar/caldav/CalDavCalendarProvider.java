@@ -1,9 +1,9 @@
 package ai.mindconnect.calendar.caldav;
 
 import ai.mindconnect.agent.tool.domain.ToolConnection;
-import ai.mindconnect.calendar.CalendarProvider;
-import ai.mindconnect.calendar.CalendarStore;
-import ai.mindconnect.calendar.CalendarStoreException;
+import ai.mindconnect.calendar.port.out.CalendarProvider;
+import ai.mindconnect.calendar.port.out.CalendarStore;
+import ai.mindconnect.calendar.domain.CalendarStoreException;
 
 /**
  * CalDAV as a kind of calendar account — the one every self-hosted calendar

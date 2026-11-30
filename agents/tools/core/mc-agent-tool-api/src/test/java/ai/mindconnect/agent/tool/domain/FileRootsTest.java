@@ -9,7 +9,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ai.mindconnect.agent.tool.domain.FileRoots;
 
 /**
  * One base for relative paths, more roots for absolute ones — and nothing

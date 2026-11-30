@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ai.mindconnect.agent.tool.domain.ConnectionTest;
 
 /** A verdict, and — when the source can tell — whose account it was. */
 class ConnectionTestTest {

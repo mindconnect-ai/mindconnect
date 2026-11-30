@@ -10,7 +10,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.starter.namespace.HostNamespaces;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
-import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.adminui.ui.component.NotificationsComponent;

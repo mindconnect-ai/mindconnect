@@ -23,10 +23,7 @@ import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ConnectionTester;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 

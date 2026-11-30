@@ -11,7 +11,7 @@ import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.mcp.gateway.domain.McpCaller;
-import ai.mindconnect.mcp.gateway.port.out.McpGateway;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.domain.McpGatewayException;
 import ai.mindconnect.mcp.gateway.domain.McpResult;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;

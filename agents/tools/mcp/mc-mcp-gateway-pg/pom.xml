@@ -29,7 +29,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-mcp-gateway-local</artifactId>
+            <artifactId>mc-mcp-gateway</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

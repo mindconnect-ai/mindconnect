@@ -1,11 +1,11 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.calendar.CalendarEvent;
-import ai.mindconnect.calendar.CalendarStore;
-import ai.mindconnect.calendar.CalendarStoreException;
-import ai.mindconnect.calendar.EventDraft;
-import ai.mindconnect.calendar.ReminderSupport;
-import ai.mindconnect.calendar.UserCalendar;
+import ai.mindconnect.calendar.domain.CalendarEvent;
+import ai.mindconnect.calendar.port.out.CalendarStore;
+import ai.mindconnect.calendar.domain.CalendarStoreException;
+import ai.mindconnect.calendar.domain.EventDraft;
+import ai.mindconnect.calendar.domain.ReminderSupport;
+import ai.mindconnect.calendar.domain.UserCalendar;
 
 import java.net.URI;
 import java.time.Instant;

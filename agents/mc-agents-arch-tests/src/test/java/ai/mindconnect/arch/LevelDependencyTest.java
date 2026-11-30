@@ -109,7 +109,6 @@ class LevelDependencyTest {
      */
     static final Map<String, String> SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING = Map.ofEntries(
             entry("mc-agent-tools-virtual-env", "carries its own Spring auto-configuration and a controller (known gap)"),
-            entry("mc-mcp-gateway-local", "carries its own Spring auto-configuration (known gap)"),
             entry("mc-extension-demo", "an extension for the Spring admin app: it compiles against the host's Spring"));
 
     /**
@@ -121,7 +120,9 @@ class LevelDependencyTest {
     static final Map<String, String> SPRING_USED_OUTSIDE_PLATFORM_SPRING = Stream.concat(
                     SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING.entrySet().stream(),
                     Stream.of(entry("mc-agent-registry-initialdata",
-                            "reads seeds as Spring Resources through common/mc-initial-data (spring-core)")))
+                            "reads seeds as Spring Resources through common/mc-initial-data (spring-core)"),
+                            entry("mc-mcp-gateway",
+                                    "seeds the bundled registrations as Spring Resources through common/mc-initial-data (spring-core)")))
             .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
 
     /**

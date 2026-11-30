@@ -14,7 +14,7 @@ import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpDiscoveryStore
 import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpServerRepository;
 import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
 import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
-import ai.mindconnect.mcp.gateway.port.out.McpGateway;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.proxy.McpProxy;
 import ai.mindconnect.mcp.proxy.McpSessionRegistry;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;

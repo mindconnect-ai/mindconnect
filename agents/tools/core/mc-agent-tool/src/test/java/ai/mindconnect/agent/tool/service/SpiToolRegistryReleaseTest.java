@@ -2,7 +2,6 @@ package ai.mindconnect.agent.tool.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

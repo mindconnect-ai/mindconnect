@@ -90,24 +90,25 @@ Plain Java, no Spring: these modules lie directly under `platform/`.
 
 | Module | Purpose |
 |--------|---------|
-| `mc-mail-core` | `MailStore`: folders, paging, search, reading, organising, sending — and `MailProvider`, the seam a kind of mailbox plugs into |
+| `mc-mail-api` | `MailStore`: folders, paging, search, reading, organising, sending — and `MailProvider`, the seam a kind of mailbox plugs into |
+| `mc-mail` | `MailAccounts`: the mailboxes a user attached, opened through every `MailProvider` on the classpath |
 | `mc-mail-imap` | IMAP, POP3 and SMTP: the Mailbox card a user fills in, its Test button, and the provider that opens it |
 | `mc-agent-tools-mail` | The mail tools (`mail_list`, `mail_read`, `mail_send` …) over every mailbox a user connected, named `provider.key` or `all` |
-| `mc-calendar-core` | `CalendarStore`: the calendars, a period of appointments, creating, changing, deleting — and `CalendarProvider` |
+| `mc-calendar-api` | `CalendarStore`: the calendars, a period of appointments, creating, changing, deleting — and `CalendarProvider` |
 | `mc-calendar-caldav` | CalDAV: the card, its Test button, and enough iCalendar to read and write an appointment |
 | `mc-agent-tools-calendar` | The calendar tools (`calendar_events`, `calendar_create` …) over every calendar account, named `provider.key` or `all` |
 
 ### `tools/mcp/` — Model Context Protocol servers as tools
 
 Registered, not compiled in: an operator adds a server in the admin UI and its
-tools join the catalog. Split like the rest of `agents/` — ports in `-core`,
-the in-process implementation beside them — so a gateway can later run on a
+tools join the catalog. Split like the rest of `agents/` — contracts in `-api`,
+the in-process implementation beside them, its Spring wiring in a starter — so a gateway can later run on a
 server of its own without the tool side noticing.
 
 | Module | Purpose |
 |--------|---------|
-| `mc-mcp-gateway-core` | Ports and types: `McpGateway`, `McpRegistryAdmin`, `McpCatalog`, `McpServerRegistration`, `McpTarget` |
-| `mc-mcp-gateway-local` | The in-process gateway — registrations and discovery cache on disk or in memory, Docker catalog |
+| `mc-mcp-gateway-api` | Contracts: `McpGateway`, `McpRegistryAdmin`, `McpCatalog`, the stores the gateway needs, `McpServerRegistration`, `McpTarget` |
+| `mc-mcp-gateway` | The in-process gateway without Spring — registrations and discovery cache on disk or in memory, Docker catalog, its plugins; wired for Spring Boot by `platform/spring/mc-agent-starter-mcp` |
 | `mc-mcp-proxy` | Talks to one server over stdio or streamable HTTP, on the official MCP Java SDK |
 | `mc-agent-tools-mcp` | The `MultiToolProvider` that turns every registered server's tools into agent tools |
 
@@ -180,11 +181,11 @@ are plain libraries — a Spring Boot server gets their wiring from the two star
 Spring lives in `platform/spring/` and nowhere else under `agents/`: the Spring Boot
 applications, the REST and UI libraries they embed, security, the Spring CLI and the starters,
 one flat folder per module. The Spring-free delivery modules (the protocol and
-`mc-agent-local`, `mc-agent-cli-local`) lie directly under `platform/`. The rule is held on the POMs
+`mc-agent-local`, `mc-agent-command-app` — `mc`, the runtime as a shell command) lie directly under `platform/`. The rule is held on the POMs
 (`LevelDependencyTest`) and on the bytecode (`AgentsArchitectureTest`); its known exceptions are
-`mc-agent-tools-virtual-env` and `mc-mcp-gateway-local` (their own Spring auto-configuration, a
+`mc-agent-tools-virtual-env` (its own Spring auto-configuration, a
 known gap), `mc-extension-demo` (an extension compiled against the admin app's Spring) and, in the
-bytecode only, `mc-agent-registry-initialdata` (Spring `Resource`s through `common/mc-initial-data`).
+bytecode only, `mc-agent-registry-initialdata` and `mc-mcp-gateway` (Spring `Resource`s through `common/mc-initial-data`).
 
 | Module | Purpose |
 |--------|---------|

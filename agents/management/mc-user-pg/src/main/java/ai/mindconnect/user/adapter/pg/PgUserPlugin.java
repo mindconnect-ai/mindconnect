@@ -2,11 +2,6 @@ package ai.mindconnect.user.adapter.pg;
 
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.user.adapter.pg.PgApiTokenRepository;
-import ai.mindconnect.user.adapter.pg.PgNotificationRepository;
-import ai.mindconnect.user.adapter.pg.PgPreferenceRepository;
-import ai.mindconnect.user.adapter.pg.PgUserRepository;
-import ai.mindconnect.user.adapter.pg.PgUserToolRepository;
 import ai.mindconnect.user.port.out.ApiTokenRepository;
 import ai.mindconnect.user.port.out.NotificationRepository;
 import ai.mindconnect.user.port.out.PreferenceRepository;

@@ -49,11 +49,17 @@ public final class PermissionPlugin implements Plugin {
      * How long a tool approval waits for an answer before the call is rejected as by a user, with a
      * result that says nobody answered. One rule for every approval of a session tree, a sub-agent's
      * in the background included; {@link Duration#ZERO} rejects at once — how a program without a
-     * user says that nobody will answer.
+     * user says that nobody will answer. A negative duration, such as {@link #NO_APPROVAL_TIME_LIMIT},
+     * sets no limit: the approval waits until it is answered, and nothing is queued to reject it —
+     * where an answer may come days later, a limit that long would keep a queued task per approval.
      */
     public static final Setting<Duration> APPROVAL_TIME_LIMIT = Setting.duration("agent.approval.time-limit",
-            "how long a tool approval waits for an answer before the call is rejected, e.g. 10m; 0s rejects at once")
+            "how long a tool approval waits for an answer before the call is rejected, e.g. 10m; "
+                    + "0s rejects at once, a negative value such as -1s sets no limit")
             .defaultsTo(Duration.ofMinutes(10));
+
+    /** The value of {@link #APPROVAL_TIME_LIMIT} for an approval that waits until it is answered. */
+    public static final Duration NO_APPROVAL_TIME_LIMIT = Duration.ofSeconds(-1);
 
     private Supplier<ApprovalMemory> approvals;
 

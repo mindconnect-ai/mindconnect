@@ -13,8 +13,6 @@ import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.agent.tool.port.out.ConnectedTool;
 import ai.mindconnect.agent.tool.port.out.Connections;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.service.ConnectionBoundTool;
-import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.schema.Schema;
 import org.junit.jupiter.api.Test;
 

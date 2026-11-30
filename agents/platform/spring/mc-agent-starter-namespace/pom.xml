@@ -52,8 +52,14 @@
         <!-- the purge of a deleted namespace in the in-process MCP gateway, when the host has the gateway -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-mcp-gateway-local</artifactId>
+            <artifactId>mc-mcp-gateway</artifactId>
             <optional>true</optional>
+        </dependency>
+        <!-- McpGatewayPurgeAutoConfigurationTest starts the gateway's own auto-configuration beside the purge. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-starter-mcp</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

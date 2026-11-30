@@ -1,11 +1,11 @@
 package ai.mindconnect.mcp.gateway.admin.ui;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mcp.gateway.port.out.McpCatalog;
+import ai.mindconnect.mcp.gateway.port.in.McpCatalog;
 import ai.mindconnect.mcp.gateway.domain.McpCatalogEntry;
-import ai.mindconnect.mcp.gateway.port.out.McpGateway;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
-import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;

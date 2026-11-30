@@ -1,10 +1,5 @@
 package ai.mindconnect.extension.domain;
 
-import ai.mindconnect.extension.domain.Extension;
-import ai.mindconnect.extension.domain.ExtensionId;
-import ai.mindconnect.extension.domain.ExtensionManifest;
-import ai.mindconnect.extension.domain.ExtensionRegistry;
-import ai.mindconnect.extension.domain.ExtensionRuntime;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

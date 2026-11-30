@@ -1,0 +1,140 @@
+package ai.mindconnect.agent.command;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.stream.Stream;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
+import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
+import ai.mindconnect.common.env.EnvVarResolver;
+import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.llm.jackson.LlmJsonModule;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.LlmConfigId;
+import ai.mindconnect.llm.management.api.domain.LlmConfigType;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+
+/**
+ * The model configs of the home: every {@code llm-configs/*.json} in the stored form of an
+ * {@link LlmConfig} — the format of the Spring CLI's seed files — or, where there is none, OpenAI's
+ * {@value #DEFAULT_MODEL} with the key from {@code OPENAI_API_KEY}. The config an agent that names
+ * none runs on is the {@code model} of the home's {@code settings.json}, else the first config by
+ * file name. A {@code ${VAR}} in a config is resolved by the gateway when it calls the model; that the
+ * key of the default config is there is checked before a turn starts, so a script learns it at once.
+ */
+final class ConfiguredModel implements ModelSource {
+
+    static final String CONFIG_DIRECTORY = "llm-configs";
+    static final String DEFAULT_MODEL = "gpt-5-mini";
+    private static final int MAX_OUTPUT_TOKENS = 16_000;
+
+    private final EnvVarResolver environment;
+
+    /** @param environment where the gateway finds the variables of a config: the process environment */
+    ConfiguredModel(EnvVarResolver environment) {
+        this.environment = environment;
+    }
+
+    @Override
+    public void configure(ManagementRuntimeBuilder builder, Path home, boolean turn) {
+        List<LlmConfig> configs = configs(home);
+        LlmConfig chosen = chosen(configs, home);
+        if (turn) {
+            requireKey(resolved(chosen, configs));
+        }
+        builder.model(configs.toArray(LlmConfig[]::new)).defaultModel(chosen.name());
+    }
+
+    /** The configs of the home, by file name; the built-in one where the home has none. */
+    List<LlmConfig> configs(Path home) {
+        Path directory = home.resolve(CONFIG_DIRECTORY);
+        if (!Files.isDirectory(directory)) {
+            return List.of(builtIn());
+        }
+        ObjectMapper mapper = new JsonMapperFactory(List.of(new LlmJsonModule())).create();
+        List<LlmConfig> configs = new ArrayList<>();
+        try (Stream<Path> files = Files.list(directory)) {
+            for (Path file : files.filter(each -> each.getFileName().toString().endsWith(".json")).sorted().toList()) {
+                configs.add(read(mapper, file));
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot list " + directory, e);
+        }
+        return configs.isEmpty() ? List.of(builtIn()) : configs;
+    }
+
+    /** The config of the settings file's {@code model}, else the first. */
+    LlmConfig chosen(List<LlmConfig> configs, Path home) {
+        Optional<String> named = SettingsFilePlugin.model(home);
+        if (named.isEmpty()) {
+            return configs.getFirst();
+        }
+        return configs.stream().filter(config -> config.name().equals(named.get())).findFirst()
+                .orElseThrow(() -> CommandException.of(ExitCode.WRONG_CALL, "The settings file "
+                        + home.resolve(SettingsFilePlugin.FILE_NAME) + " names the model \"" + named.get()
+                        + "\", but the model configs are " + configs.stream().map(LlmConfig::name).toList()));
+    }
+
+    private static LlmConfig read(ObjectMapper mapper, Path file) {
+        try {
+            return mapper.readValue(file.toFile(), LlmConfig.class);
+        } catch (IOException e) {
+            throw CommandException.of(ExitCode.WRONG_CALL, "Cannot read the model config " + file + ": " + e.getMessage());
+        }
+    }
+
+    private static LlmConfig resolved(LlmConfig chosen, List<LlmConfig> configs) {
+        Function<String, LlmConfig> byName = name -> configs.stream()
+                .filter(config -> config.name().equals(name)).findFirst().orElse(null);
+        try {
+            return chosen.resolveAlias(byName);
+        } catch (IllegalStateException e) {
+            throw CommandException.of(ExitCode.WRONG_CALL, e.getMessage());
+        }
+    }
+
+    /**
+     * A config that names no key needs none — a model on this machine. One that takes it from
+     * variables needs each of them set; the message names the variables, never a value.
+     */
+    private void requireKey(LlmConfig config) {
+        if (config.apiKey() == null || config.apiKey().isBlank()) {
+            return;
+        }
+        String key;
+        try {
+            key = environment.resolve(config.apiKey());
+        } catch (IllegalStateException unset) {
+            key = "";
+        }
+        if (key.isBlank()) {
+            throw CommandException.of(ExitCode.WRONG_CALL, "The model config \"" + config.name()
+                    + "\" takes its API key from " + variables(config.apiKey()) + ", which is not set");
+        }
+    }
+
+    private static List<String> variables(String value) {
+        List<String> names = new ArrayList<>();
+        Matcher placeholder = EnvVarResolver.PLACEHOLDER.matcher(value);
+        while (placeholder.find()) {
+            names.add(placeholder.group(1));
+        }
+        return names;
+    }
+
+    private static LlmConfig builtIn() {
+        return new LlmConfig(LlmConfigId.random(), DEFAULT_MODEL, StandardLlmModelProvider.OPENAI, DEFAULT_MODEL,
+                null, "${OPENAI_API_KEY}", 0.0, MAX_OUTPUT_TOKENS, Map.of(), null, false, null, null, null,
+                LlmConfigType.CHAT, null);
+    }
+}

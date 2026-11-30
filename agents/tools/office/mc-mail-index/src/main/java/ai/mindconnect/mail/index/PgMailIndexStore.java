@@ -4,8 +4,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.JdbcException;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailMessage;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

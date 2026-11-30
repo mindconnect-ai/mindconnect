@@ -109,7 +109,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-mcp-gateway-local</artifactId>
+            <artifactId>mc-agent-starter-mcp</artifactId>
         </dependency>
         <!-- LLM gateways -->
         <dependency>

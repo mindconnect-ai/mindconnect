@@ -21,8 +21,7 @@ class OptionalDependencyTest {
      * starter or app, each with why; the list only shrinks.
      */
     private static final Map<String, String> EXCEPTION = Map.ofEntries(
-            entry("mc-agent-tools-virtual-env", "Spring wiring in a library (known gap): it needs Spring only in a Spring host"),
-            entry("mc-mcp-gateway-local", "Spring auto-configuration and the namespace store, taken only where the host has them"));
+            entry("mc-agent-tools-virtual-env", "Spring wiring in a library (known gap): it needs Spring only in a Spring host"));
 
     @Test
     void optional_dependencies_only_in_a_builder_starter_or_app_and_the_exceptions_only_shrink() {

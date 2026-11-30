@@ -22,7 +22,7 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpStorePlugin;
 import ai.mindconnect.mcp.gateway.local.plugin.McpGatewayPlugin;
-import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.user.adapter.file.FileUserPlugin;

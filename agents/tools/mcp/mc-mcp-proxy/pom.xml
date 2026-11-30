@@ -21,7 +21,7 @@
         tools/call. Streamable HTTP is not implemented yet. Stateless, no
         user sessions, no credential resolution: the caller brings
         ready-made connection parameters. Value types live in
-        mc-mcp-gateway-core.
+        mc-mcp-gateway-api.
     </description>
 
     <properties>
@@ -31,7 +31,7 @@
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-mcp-gateway-core</artifactId>
+            <artifactId>mc-mcp-gateway-api</artifactId>
         </dependency>
         <dependency>
             <groupId>io.modelcontextprotocol.sdk</groupId>

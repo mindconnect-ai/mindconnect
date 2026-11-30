@@ -9,7 +9,7 @@ import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpStoreFactory;
 import ai.mindconnect.mcp.gateway.local.config.BundledMcpRegistrations;
 import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpServerRepository;
-import ai.mindconnect.mcp.gateway.local.port.out.McpServerRepository;
+import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

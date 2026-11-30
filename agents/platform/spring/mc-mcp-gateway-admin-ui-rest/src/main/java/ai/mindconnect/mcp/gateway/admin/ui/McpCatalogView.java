@@ -1,6 +1,6 @@
 package ai.mindconnect.mcp.gateway.admin.ui;
 
-import ai.mindconnect.mcp.gateway.port.out.McpCatalog;
+import ai.mindconnect.mcp.gateway.port.in.McpCatalog;
 import ai.mindconnect.mcp.gateway.domain.McpCatalogEntry;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;

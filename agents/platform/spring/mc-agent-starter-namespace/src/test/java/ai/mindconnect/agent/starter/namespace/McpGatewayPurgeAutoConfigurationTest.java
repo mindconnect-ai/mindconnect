@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.starter.namespace;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mcp.gateway.local.config.McpGatewayAutoConfiguration;
+import ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

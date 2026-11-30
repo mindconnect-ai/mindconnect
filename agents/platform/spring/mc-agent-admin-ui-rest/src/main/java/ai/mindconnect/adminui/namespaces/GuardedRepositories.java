@@ -15,7 +15,7 @@ import ai.mindconnect.llm.management.api.domain.LlmPriceId;
 import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
 import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
 import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
-import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.workflow.domain.WorkflowData;

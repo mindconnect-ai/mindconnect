@@ -1,7 +1,7 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailMessage;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailMessage;
 import jakarta.mail.Transport;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import jakarta.mail.FetchProfile;

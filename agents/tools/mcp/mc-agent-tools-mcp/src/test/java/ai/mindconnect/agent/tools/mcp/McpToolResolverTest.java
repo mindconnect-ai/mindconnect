@@ -14,7 +14,7 @@ import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import ai.mindconnect.mcp.gateway.domain.McpServerInfo;
 import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import ai.mindconnect.mcp.gateway.domain.McpTool;
-import ai.mindconnect.mcp.gateway.port.out.McpGateway;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

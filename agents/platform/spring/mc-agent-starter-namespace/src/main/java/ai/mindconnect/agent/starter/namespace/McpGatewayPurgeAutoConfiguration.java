@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Bean;
  * {@code @ConditionalOnBean} only sees the beans registered before it, and
  * the purge belongs to an enabled, present gateway only.
  */
-@AutoConfiguration(afterName = "ai.mindconnect.mcp.gateway.local.config.McpGatewayAutoConfiguration")
+@AutoConfiguration(afterName = "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration")
 @ConditionalOnClass(name = "ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway")
 @ConditionalOnProperty(prefix = "mindconnect.mcp", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class McpGatewayPurgeAutoConfiguration {

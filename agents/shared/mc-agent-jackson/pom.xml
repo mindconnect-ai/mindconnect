@@ -16,7 +16,7 @@
     <packaging>jar</packaging>
     <description>
         How the ids of the agents stand in JSON, package ai.mindconnect.agent.jackson:
-        IdJsonModule writes AgentId, SessionId, UserId, AgentToolId and Namespace as
+        IdJsonModule writes AgentId, SessionId, UserId, AgentToolId, Namespace and McpServerId as
         their plain value and reads them back; IdJsonPlugin contributes it to a
         runtime, so every mapper of the runtime's JsonMapperFactory has it, and the
         contracts it serves need no Jackson of their own.
@@ -38,6 +38,10 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-gateway-api</artifactId>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

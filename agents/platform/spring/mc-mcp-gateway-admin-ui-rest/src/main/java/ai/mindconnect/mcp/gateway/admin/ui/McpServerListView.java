@@ -1,6 +1,6 @@
 package ai.mindconnect.mcp.gateway.admin.ui;
 
-import ai.mindconnect.mcp.gateway.port.out.McpGateway;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import ai.mindconnect.ui.model.UiAction;

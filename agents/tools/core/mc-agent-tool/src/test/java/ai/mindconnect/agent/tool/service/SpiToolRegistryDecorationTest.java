@@ -13,9 +13,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.service.AliasTool;
-import ai.mindconnect.agent.tool.service.PinnedParamsTool;
-import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 
 /**
  * The order every resolved tool passes through. Tested on

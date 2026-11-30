@@ -10,7 +10,6 @@ import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.format.AgentJson;
-import ai.mindconnect.cli.agentclient.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import com.fasterxml.jackson.core.type.TypeReference;

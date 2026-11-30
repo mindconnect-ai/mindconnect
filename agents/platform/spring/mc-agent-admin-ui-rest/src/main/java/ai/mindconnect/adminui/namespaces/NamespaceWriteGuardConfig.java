@@ -5,7 +5,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
-import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import org.springframework.beans.BeansException;

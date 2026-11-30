@@ -5,7 +5,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.mcp.gateway.domain.McpCaller;
-import ai.mindconnect.mcp.gateway.port.out.McpGateway;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.domain.McpResult;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import org.slf4j.Logger;

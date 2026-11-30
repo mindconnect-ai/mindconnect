@@ -1,8 +1,8 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.calendar.CalendarEvent;
-import ai.mindconnect.calendar.EventDraft;
-import ai.mindconnect.calendar.EventTime;
+import ai.mindconnect.calendar.domain.CalendarEvent;
+import ai.mindconnect.calendar.domain.EventDraft;
+import ai.mindconnect.calendar.domain.EventTime;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

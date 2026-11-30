@@ -152,8 +152,8 @@
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-tools-mcp</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-scope</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-scope</classpathDependencyExclude>
-                                <classpathDependencyExclude>ai.mindconnect:mc-mcp-gateway-core</classpathDependencyExclude>
-                                <classpathDependencyExclude>ai.mindconnect:mc-mcp-gateway-local</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-mcp-gateway-api</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-mcp-gateway</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-mcp-proxy</classpathDependencyExclude>
                             </classpathDependencyExcludes>
                         </configuration>

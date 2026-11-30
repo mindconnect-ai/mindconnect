@@ -1,0 +1,182 @@
+package ai.mindconnect.agent.command;
+
+import static ai.mindconnect.agent.command.ScriptedModel.call;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import ai.mindconnect.agent.command.CommandRunner.Outcome;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+
+/**
+ * A turn that needs an approval or an answer comes back with exit 10 and what it asks; the next
+ * call — the next "process" — answers it with {@code mc resume}.
+ */
+@Timeout(60)
+class ApprovalCommandTest {
+
+    @TempDir
+    Path home;
+    @TempDir
+    Path project;
+
+    private final ScriptedModel model = new ScriptedModel();
+
+    private CommandRunner mc() {
+        return CommandRunner.scripted(home, project, model);
+    }
+
+    @Test
+    void a_turn_that_needs_an_approval_waits_and_is_approved_in_the_next_call_and_the_tool_runs_once() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+
+        Outcome asked = mc().run("--json", "ask", session, "Take a note.");
+
+        assertThat(asked.exitCode()).isEqualTo(10);
+        JsonNode result = asked.json();
+        assertThat(result.get("status").asText()).isEqualTo("needs_approval");
+        JsonNode interruption = result.get("interruptions").get(0);
+        assertThat(interruption.get("id").asText()).isEqualTo("c1");
+        assertThat(interruption.get("kind").asText()).isEqualTo("tool_approval");
+        assertThat(interruption.get("sessionId").asText()).isEqualTo(session);
+        assertThat(interruption.get("tool").asText()).isEqualTo("file_write");
+        assertThat(interruption.get("arguments").get("path").asText()).isEqualTo("notes.txt");
+        assertThat(project.resolve("notes.txt")).doesNotExist();
+
+        Outcome pending = mc().run("pending", session);
+        assertThat(pending.exitCode()).isZero();
+        assertThat(pending.out()).contains("interruption c1: tool_approval file_write");
+
+        model.answer(TurnMessage.assistant("Written."));
+        Outcome resumed = mc().run("--json", "resume", session, "--approve", "c1");
+
+        assertThat(resumed.exitCode()).isZero();
+        assertThat(resumed.json().get("status").asText()).isEqualTo("done");
+        assertThat(resumed.json().get("text").asText()).isEqualTo("Written.");
+        assertThat(project.resolve("notes.txt")).hasContent("hello");
+        assertThat(toolResults(session)).isEqualTo(1);
+        assertThat(mc().run("--json", "pending", session).json().get("interruptions")).isEmpty();
+    }
+
+    @Test
+    void a_rejected_approval_does_not_run_the_tool() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+        mc().run("ask", session, "Take a note.");
+        model.answer(TurnMessage.assistant("Not written."));
+
+        Outcome resumed = mc().run("resume", session, "--reject", "c1", "Not here");
+
+        assertThat(resumed.exitCode()).isZero();
+        assertThat(resumed.out()).contains("Not written.", "status: done");
+        assertThat(project.resolve("notes.txt")).doesNotExist();
+        assertThat(model.prompts.getLast().history().getLast().text()).contains("Not here");
+    }
+
+    @Test
+    void a_question_to_the_user_is_answered_in_the_next_call() {
+        String session = mc().open();
+        model.answer(call("c1", "ask_user", Map.of("question", "Which name?")));
+
+        Outcome asked = mc().run("--json", "ask", session, "Name it.");
+
+        assertThat(asked.exitCode()).isEqualTo(10);
+        assertThat(asked.json().get("status").asText()).isEqualTo("needs_input");
+        assertThat(asked.json().get("interruptions").get(0).get("question").asText()).isEqualTo("Which name?");
+        model.answer(TurnMessage.assistant("Ada it is."));
+
+        Outcome resumed = mc().run("resume", session, "--answer", "c1", "Ada");
+
+        assertThat(resumed.exitCode()).isZero();
+        assertThat(resumed.out()).contains("Ada it is.");
+        assertThat(model.prompts.getLast().history().getLast().text()).contains("Ada");
+    }
+
+    @Test
+    void always_is_written_to_the_homes_settings_file_and_the_next_write_does_not_ask() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+        mc().run("ask", session, "Take a note.");
+        model.answer(TurnMessage.assistant("Written."));
+
+        assertThat(mc().run("resume", session, "--approve", "c1", "--always").exitCode()).isZero();
+
+        assertThat(home.resolve("settings.json")).content().contains("file_write", project.toString());
+        model.answer(call("c2", "file_write", Map.of("path", "more.txt", "content", "again")),
+                TurnMessage.assistant("Written again."));
+        assertThat(mc().run("ask", session, "Another.").exitCode()).isZero();
+        assertThat(project.resolve("more.txt")).hasContent("again");
+    }
+
+    @Test
+    void no_time_limit_task_is_queued_for_an_approval() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+
+        assertThat(mc().run("ask", session, "Take a note.").exitCode()).isEqualTo(10);
+
+        assertThat(taskFiles()).isNotEmpty().noneMatch(name -> name.startsWith("approval-time-limit"));
+    }
+
+    @Test
+    void an_answer_to_an_interruption_that_does_not_exist_is_not_found_and_changes_nothing() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+        mc().run("ask", session, "Take a note.");
+
+        Outcome resumed = mc().run("resume", session, "--approve", "c1", "--approve", "no-such-call");
+
+        assertThat(resumed.exitCode()).isEqualTo(4);
+        assertThat(resumed.err()).contains("no-such-call");
+        assertThat(mc().run("pending", session).out()).contains("interruption c1");
+        assertThat(mc().run("resume", "no-such-session", "--approve", "c1").exitCode()).isEqualTo(4);
+        assertThat(mc().run("resume", session).exitCode()).isEqualTo(2);
+    }
+
+    @Test
+    void an_ask_in_a_session_whose_turn_waits_is_refused_and_cancel_ends_that_turn() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+        mc().run("ask", session, "Take a note.");
+
+        Outcome refused = mc().run("ask", session, "Something else.");
+        Outcome cancelled = mc().run("cancel", session);
+
+        assertThat(refused.exitCode()).isEqualTo(2);
+        assertThat(refused.err()).contains("mc resume", "mc cancel");
+        assertThat(cancelled.exitCode()).isZero();
+        assertThat(mc().run("--json", "pending", session).json().get("interruptions")).isEmpty();
+        assertThat(mc().run("cancel", session).exitCode()).isEqualTo(4);
+        model.answer(TurnMessage.assistant("Hello again."));
+        assertThat(mc().run("ask", session, "Still there?").out()).contains("Hello again.");
+    }
+
+    private int toolResults(String session) {
+        JsonNode messages = mc().run("--json", "session", "show", session, "--messages").json().get("messages");
+        int count = 0;
+        for (JsonNode message : messages) {
+            count += "tool_result".equals(message.get("type").asText()) ? 1 : 0;
+        }
+        return count;
+    }
+
+    private List<String> taskFiles() {
+        try (Stream<Path> files = Files.list(home.resolve("data/task-queue/tasks"))) {
+            return files.map(file -> file.getFileName().toString()).filter(name -> name.endsWith(".json")).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

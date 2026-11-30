@@ -7,7 +7,7 @@ import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.calendar.UserCalendar;
+import ai.mindconnect.calendar.domain.UserCalendar;
 
 import java.util.List;
 import java.util.Optional;

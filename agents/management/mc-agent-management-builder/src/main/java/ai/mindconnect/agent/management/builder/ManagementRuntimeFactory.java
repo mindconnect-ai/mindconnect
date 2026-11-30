@@ -48,6 +48,10 @@ final class ManagementRuntimeFactory {
             registry.contribute(NamespacePurge.class, new FileNamespacePurge(part.dataDirectory));
         }
         part.plugins.forEach(sessions::plugin);
+        // A kind left out goes for the sessions' default plugins too, but not for a plugin of that
+        // kind the program hands over itself: the session builder would leave that one out as well.
+        part.left.stream().filter(left -> part.plugins.stream().noneMatch(given -> given.getClass() == left))
+                .forEach(sessions::without);
         // Start-up work — the first look at the stores — runs in the installation's own namespace;
         // a strict scope would otherwise refuse the unbound thread.
         Namespace startup = new Namespace(registry.setting(NamespacePlugin.DEFAULT_NAMESPACE));

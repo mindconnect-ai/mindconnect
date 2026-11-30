@@ -110,12 +110,13 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
   - `tools/vector/` — `mc-vector-store-tools`: named stores as member lists of entity refs,
     templates, the `vector_*` tools over the knowledge layer in `vectorstore/`
   - `tools/office/` — a person's own things, one port per kind
-    - `mc-mail-core`, `mc-mail-imap`, `mc-agent-tools-mail`:
+    - `mc-mail-api`, `mc-mail`, `mc-mail-imap`, `mc-agent-tools-mail`:
       a person's mail. `MailStore` is the port and `MailProvider` the seam a kind
       of mailbox plugs into (ServiceLoader); IMAP is one, and a distribution that
       adds Outlook or Gmail adds a provider, not a tool. The tools name a mailbox
       `provider.key` or `all`, and every change (`mail_send`, `mail_delete`) is a
-      tool of its own so a binding can make it ask for approval
+      tool of its own so a binding can make it ask for approval. `MailAccounts`
+      (`mc-mail`) opens a user's mailbox through the providers
     - `mc-mail-views`: a list of mail as a thing with a name — `MailListView`
       (a folder, all inboxes, what an agent gathered) with a `ViewState` that is
       saved with it, `MailListViewFactory` as the seam for a new kind, a file
@@ -128,16 +129,17 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
       the window and says how far it reached (`MailIndex.Coverage`);
       `everything=true` on `mail_list` asks the provider instead. No
       background sync yet — that is Concept 42, step 3
-    - `mc-calendar-core`, `mc-calendar-caldav`,
+    - `mc-calendar-api`, `mc-calendar-caldav`,
       `mc-agent-tools-calendar`: the same shape for a person's calendar.
       `CalendarProvider` is the seam, CalDAV the open kind (its own card, its
       Test button, a small iCalendar reader/writer), and the tools name an
       account `provider.key` or `all`
   - `platform/mc-agent-protocol` (+ `-openai`, `-runtime`) — the protocol a client talks to an
     agent with: protocol vocabulary and backend adapters, no Spring
-  - `tools/mcp/` — MCP servers as registered tools, split like the rest (ports in `-core`)
-    - `mc-mcp-gateway-core` / `mc-mcp-gateway-local`: gateway ports and types / the in-process gateway
-      (registrations on disk, discovery cache, Docker catalog; Postgres: `tools/mcp/mc-mcp-gateway-pg`)
+  - `tools/mcp/` — MCP servers as registered tools, split like the rest (contracts in `-api`)
+    - `mc-mcp-gateway-api` / `mc-mcp-gateway`: gateway contracts and types / the in-process gateway
+      without Spring (registrations on disk, discovery cache, Docker catalog, its plugins; Postgres:
+      `tools/mcp/mc-mcp-gateway-pg`; Spring Boot wiring: `platform/spring/mc-agent-starter-mcp`)
     - `mc-mcp-proxy`: one server over stdio or streamable HTTP, on the MCP Java SDK
     - `mc-agent-tools-mcp`: the `MultiToolProvider` exposing registered servers' tools
   - `vectorstore/` — the knowledge layer: `mc-vector-store` (the `EmbeddingIndex` — one per
@@ -184,13 +186,13 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     and the apps; no tools, session, loop or shared module knows it. Spring lives in
     `platform/spring/` and nowhere else under `agents/` (held by `LevelDependencyTest` on the
     POMs and `AgentsArchitectureTest` on the bytecode; the known exceptions,
-    `mc-agent-tools-virtual-env`, `mc-mcp-gateway-local`, the Spring extension
-    `mc-extension-demo` and, in the bytecode only, `mc-agent-registry-initialdata` through
-    `common/mc-initial-data`, are listed there). Directly under `platform/` lie the
+    `mc-agent-tools-virtual-env`, the Spring extension
+    `mc-extension-demo` and, in the bytecode only, `mc-agent-registry-initialdata` and
+    `mc-mcp-gateway` through `common/mc-initial-data`, are listed there). Directly under `platform/` lie the
     Spring-free modules: `mc-agent-protocol`, `mc-agent-protocol-openai`,
     `mc-agent-protocol-runtime`, `mc-agent-local` (`LocalSessionRuntimeBuilder`, the session
-    runtime for one machine, without management) and `mc-agent-cli-local` (a coding harness on
-    it)
+    runtime for one machine, without management) and `mc-agent-command-app` (`mc`, the runtime
+    as a shell command on `ManagementRuntimeBuilder`)
     - `spring/`, one flat folder per module:
       - apps: `mc-agent-api-app` (agent server, streaming via SSE), `mc-agent-admin-ui-app`
         (admin UI, port 9090)

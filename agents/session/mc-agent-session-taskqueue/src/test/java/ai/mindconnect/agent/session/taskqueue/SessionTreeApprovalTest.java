@@ -229,6 +229,28 @@ class SessionTreeApprovalTest {
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.TIMED_OUT);
     }
 
+    /**
+     * Without a limit nothing is queued to reject the approval — not even a task due far ahead —
+     * and the turn waits until it is answered.
+     */
+    @Test
+    void with_no_time_limit_no_limit_task_is_queued_and_the_approval_waits_for_its_answer() throws InterruptedException {
+        assemble(PermissionPlugin.NO_APPROVAL_TIME_LIMIT);
+        model.add(LEADS, call("c1", "bash", Map.of()));
+        model.add(LEADS, TurnMessage.assistant("Ran it."));
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."));
+        awaitRequest();
+        await(() -> turns.find(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
+        Thread.sleep(200);
+
+        assertThat(queue.get("approval-time-limit/" + leadTurn.value() + "/c1")).isEmpty();
+        assertThat(turns.find(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
+        assertThat(awaitEnd(leadTurn).outcome().text()).isEqualTo("Ran it.");
+        assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.APPROVED);
+    }
+
     @Test
     void a_request_is_told_once_though_the_turn_parks_again_when_another_call_ends() throws InterruptedException {
         assemble(Duration.ofMinutes(10));

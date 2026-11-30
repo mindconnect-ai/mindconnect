@@ -4,9 +4,9 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.mcp.gateway.local.port.out.McpDiscoveryStore;
-import ai.mindconnect.mcp.gateway.local.port.out.McpServerRepository;
-import ai.mindconnect.mcp.gateway.local.port.out.McpStoreFactory;
+import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
+import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
+import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

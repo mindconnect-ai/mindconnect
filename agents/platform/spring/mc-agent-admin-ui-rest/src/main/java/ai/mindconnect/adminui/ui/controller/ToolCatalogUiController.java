@@ -16,7 +16,7 @@ import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;

@@ -204,7 +204,11 @@ public final class ManagementRuntimeBuilder {
     /**
      * Leaves one of the installation's own plugins out — the users on files, say, or the task queue
      * on files ({@code FileTaskQueuePlugin}) — for a program that installs that part itself, with
-     * {@link #plugin} where its order says, or into its {@link #registry} before.
+     * {@link #plugin} where its order says, or into its {@link #registry} before. As
+     * {@link SessionRuntimeBuilder#without} for a default plugin of the sessions: a program started
+     * per command leaves out {@code SessionTitleGeneratorPlugin}, whose model call in the background
+     * the end of the process would cut off. A plugin of the kind left out that the program hands
+     * over with {@link #plugin} is installed all the same, at either level.
      */
     public ManagementRuntimeBuilder without(Class<? extends Plugin> plugin) {
         part.left.add(plugin);

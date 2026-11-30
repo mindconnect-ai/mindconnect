@@ -1,9 +1,6 @@
 package ai.mindconnect.extension.adapter.pg;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.extension.adapter.pg.PgBrandActivationRepository;
-import ai.mindconnect.extension.adapter.pg.PgExtensionActivationRepository;
-import ai.mindconnect.extension.adapter.pg.PgInstalledSeedRepository;
 import ai.mindconnect.extension.port.out.BrandActivationRepository;
 import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
 import ai.mindconnect.extension.port.out.InstalledSeedRepository;

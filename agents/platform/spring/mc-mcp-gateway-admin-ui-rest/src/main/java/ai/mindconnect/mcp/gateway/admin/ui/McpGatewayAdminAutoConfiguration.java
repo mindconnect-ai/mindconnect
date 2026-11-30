@@ -1,9 +1,9 @@
 package ai.mindconnect.mcp.gateway.admin.ui;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mcp.gateway.port.out.McpCatalog;
-import ai.mindconnect.mcp.gateway.port.out.McpGateway;
-import ai.mindconnect.mcp.gateway.port.out.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.in.McpCatalog;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Bean;
  * depend on any particular implementation to say so.
  */
 @AutoConfiguration
-@AutoConfigureAfter(name = "ai.mindconnect.mcp.gateway.local.config.McpGatewayAutoConfiguration")
+@AutoConfigureAfter(name = "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration")
 public class McpGatewayAdminAutoConfiguration {
 
     @Bean

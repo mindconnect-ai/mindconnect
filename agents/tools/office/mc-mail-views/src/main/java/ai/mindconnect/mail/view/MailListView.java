@@ -1,8 +1,8 @@
 package ai.mindconnect.mail.view;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailMessage;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailMessage;
 
 import java.util.Collection;
 import java.util.Map;

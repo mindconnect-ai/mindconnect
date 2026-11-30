@@ -1,9 +1,9 @@
 package ai.mindconnect.mail.index;
 
-import ai.mindconnect.mail.Fetched;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.MailQuery;
+import ai.mindconnect.mail.domain.Fetched;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.domain.MailQuery;
 
 import java.time.Instant;
 import java.util.ArrayList;

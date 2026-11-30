@@ -65,8 +65,9 @@ Plain Java, no Spring: these modules lie directly under `platform/`.
 
 | Module | Purpose |
 |--------|---------|
-| `mc-mcp-gateway-core` | Ports and types: `McpGateway`, `McpRegistryAdmin`, `McpCatalog`, `McpServerRegistration`, `McpTarget`, `McpServerId`. |
-| `mc-mcp-gateway-local` | The in-process gateway: registrations and discovery cache on disk or in memory, Docker MCP catalog. |
+| `mc-mcp-gateway-api` | Contracts: `McpGateway`, `McpRegistryAdmin`, `McpCatalog` (`port.in`), `McpServerRepository`, `McpDiscoveryStore`, `McpStoreFactory` (`port.out`), `McpServerRegistration`, `McpTarget`, `McpServerId` (`domain`). |
+| `mc-mcp-gateway` | The in-process gateway, without Spring: registrations and discovery cache on disk or in memory, Docker MCP catalog, `McpGatewayPlugin` and `FileMcpStorePlugin`. |
+| `mc-agent-starter-mcp` | (in `platform/spring/`) The gateway's Spring Boot auto-configuration: file or Postgres stores, bundled registrations, catalog, start policy. |
 | `mc-mcp-proxy` | One server over stdio or streamable HTTP, on the official MCP Java SDK. |
 | `mc-agent-tools-mcp` | The `MultiToolProvider` that exposes every registered server's tools as agent tools. |
 
@@ -119,7 +120,7 @@ An app has both persistence starters on the classpath; the property picks.
 | `session/mc-agent-session-builder` | The runtime for a Java program: one dependency and one builder, `SessionRuntimeBuilder`, that put the engine and the default capabilities together and build the runtime API's `SessionRuntime` — see [Embedding](./embedding.md). |
 | `management/mc-agent-management-builder` | One installation for a Java program: `ManagementRuntimeBuilder` (sessions, agents, skills, users, namespaces and each user's own tools on files, the management, the tool registry and the built-in tools; one runtime for many namespaces through `runIn(scope, …)`; the directory adapters switched on by name), building the management API's `ManagementRuntime`; the Spring starter builds its runtime with it, its own services and stores handed in — see [Embedding](./embedding.md). |
 | `platform/mc-agent-local` | `LocalSessionRuntimeBuilder`: a `SessionRuntime` for one person on one machine, everything under one home (`~/.mindconnect`): sessions on files, the directory adapters, the built-in tools; no management — see [Embedding](./embedding.md). |
-| `platform/mc-agent-cli-local` | A coding harness on the command line that runs wholly on this machine, on `LocalSessionRuntimeBuilder` under `~/.mindconnect` (agents, skills, `settings.json` with permissions and the model; "always" approvals are written there): no server and no Spring. |
+| `platform/mc-agent-command-app` | `mc`, the runtime as a shell command: one command per process with a result and an exit code a script branches on; a turn that waits for an approval or an answer is answered by the next call. Built on `ManagementRuntimeBuilder` with its file stores under `~/.mindconnect`; no Spring — see [CLI](./cli.md#mc-the-runtime-as-a-shell-command). |
 | `demo/mc-agent-loop-demo`, `demo/mc-agent-loop-tools-demo`, `demo/mc-agent-mcp-demo` | Runnable examples of the bare agent loop on `AgentLoopBuilder`: a tool from an annotated method, an image, approvals, a question to the user, skills, sub-agents, the shipped tools and MCP servers. |
 | `demo/mc-agent-session-demo` | Runnable examples of sessions on `SessionRuntimeBuilder`: approvals, skills, sub-agents, steering and follow-ups, guards, hooks, streaming, sessions kept on files across a restart, and the same agent on the loop and in a session. |
 | `demo/mc-agent-local-demo` | Runnable examples on `LocalSessionRuntimeBuilder`: a coding agent in a project directory with the home's and the project's instructions, skills and agents, and several sessions of one user heard through one subscription. |
@@ -131,7 +132,7 @@ An app has both persistence starters on the classpath; the property picks.
 `platform/` is delivery only. Spring lives in `platform/spring/` and nowhere else under
 `agents/`: the Spring Boot applications, the REST and UI libraries they embed, security, the
 Spring CLI and the starters, one flat folder per module. The Spring-free delivery modules (the
-protocol and `mc-agent-cli-local`) lie directly under `platform/`. The installation around the runtime (users,
+protocol, `mc-agent-local` and `mc-agent-command-app`) lie directly under `platform/`. The installation around the runtime (users,
 namespaces, credentials, registries and extensions) is product core and lives in `management/`.
 
 | Module | Purpose |

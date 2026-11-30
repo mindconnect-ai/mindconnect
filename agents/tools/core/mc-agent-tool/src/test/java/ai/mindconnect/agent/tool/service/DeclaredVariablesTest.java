@@ -26,10 +26,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
-import ai.mindconnect.agent.tool.service.ConfiguredToolRegistry;
-import ai.mindconnect.agent.tool.service.MapToolEnvironment;
-import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
-import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 
 /**
  * What a registry answers when asked what the installed tools need from a

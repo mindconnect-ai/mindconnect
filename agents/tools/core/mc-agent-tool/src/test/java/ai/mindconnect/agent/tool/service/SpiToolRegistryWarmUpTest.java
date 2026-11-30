@@ -11,7 +11,6 @@ import java.util.function.BooleanSupplier;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 
 /**
  * Binding providers is no longer part of starting up. The registry is usable

@@ -1,6 +1,5 @@
 package ai.mindconnect.cli.agentclient;
 
-import ai.mindconnect.cli.agentclient.StreamEvent;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;

@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tools.document.DocumentReader;
 
 /**
  * Module-local singleton {@link DocumentReader}. Shared by the three

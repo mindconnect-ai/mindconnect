@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tools.document.DocumentModel;
-import ai.mindconnect.agent.tools.document.DocumentReader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

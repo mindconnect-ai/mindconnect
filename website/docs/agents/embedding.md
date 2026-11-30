@@ -229,7 +229,7 @@ registry.get(AgentManagement.class).create(ManagedAgent.of(definition));
 
 ### MCP servers registered once, switched on per user
 
-`McpGatewayPlugin` (`mc-mcp-gateway-local`) provides the in-process `McpGateway` and its
+`McpGatewayPlugin` (`mc-mcp-gateway`) provides the in-process `McpGateway` and its
 `McpRegistryAdmin`; the tool registry's MCP provider finds the gateway, so every registered
 server's tools are tools of the runtime, named `<prefix>_<tool>`. Registrations are kept in
 memory unless `FileMcpStorePlugin` keeps them under `data.base-dir`
@@ -384,7 +384,7 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
 #### Settings files
 
 With `SettingsFilePlugin` — `settingsFiles(userDirectory)` of `ManagementRuntimeBuilder`, always on
-in `LocalSessionRuntimeBuilder` and so in the local CLI (`mc-agent-cli-local`) — two
+in `LocalSessionRuntimeBuilder` and in the command-line tool `mc` (`mc-agent-command-app`) — two
 `settings.json` files hold for a session: the user's `<home>/settings.json` and the project's
 `<working directory>/.mindconnect/settings.json`. Every field is optional; a missing or empty file
 says nothing, a malformed one or a field of the wrong type is an error naming the file and the

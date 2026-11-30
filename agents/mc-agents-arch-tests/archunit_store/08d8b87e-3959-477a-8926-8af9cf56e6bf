@@ -83,10 +83,10 @@ ai.mindconnect.agent.trace.adapter.pg.PgLlmCallTraceRepository has 3 constructor
 ai.mindconnect.agentrest.controller.MemoryApiController has 2 constructors
 ai.mindconnect.agentrest.dto.StartSessionRequest has 3 constructors
 ai.mindconnect.agentrest.service.TranscriptionChannels has 2 constructors
-ai.mindconnect.calendar.CalendarAccounts has 2 constructors
-ai.mindconnect.calendar.CalendarEvent has 2 constructors
-ai.mindconnect.calendar.CalendarStoreException has 2 constructors
-ai.mindconnect.calendar.EventDraft has 2 constructors
+ai.mindconnect.office.tools.CalendarAccounts has 2 constructors
+ai.mindconnect.calendar.domain.CalendarEvent has 2 constructors
+ai.mindconnect.calendar.domain.CalendarStoreException has 2 constructors
+ai.mindconnect.calendar.domain.EventDraft has 2 constructors
 ai.mindconnect.calendar.caldav.CalDavCalendarProvider has 2 constructors
 ai.mindconnect.calendar.caldav.CalDavCalendarStore has 2 constructors
 ai.mindconnect.calendar.caldav.CalDavClient has 2 constructors
@@ -113,9 +113,9 @@ ai.mindconnect.extension.domain.ExtensionRegistry has 2 constructors
 ai.mindconnect.extension.service.DefaultExtensionService has 2 constructors
 ai.mindconnect.extension.port.in.ExtensionService$Status has 2 constructors
 ai.mindconnect.mail.MailAccounts has 2 constructors
-ai.mindconnect.mail.MailDraft has 3 constructors
-ai.mindconnect.mail.MailPage has 2 constructors
-ai.mindconnect.mail.MailStoreException has 2 constructors
+ai.mindconnect.mail.domain.MailDraft has 3 constructors
+ai.mindconnect.mail.domain.MailPage has 2 constructors
+ai.mindconnect.mail.domain.MailStoreException has 2 constructors
 ai.mindconnect.mail.imap.MailAccessException has 2 constructors
 ai.mindconnect.mail.index.FileMailIndexStore has 2 constructors
 ai.mindconnect.mail.index.MailIndex has 2 constructors

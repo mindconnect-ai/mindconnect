@@ -3,17 +3,17 @@ package ai.mindconnect.office.tools;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.TimeZones;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.Outcome;
-import ai.mindconnect.mail.ConnectedMailbox;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.domain.Outcome;
+import ai.mindconnect.mail.domain.ConnectedMailbox;
 import ai.mindconnect.mail.MailAccounts;
-import ai.mindconnect.mail.MailDraft;
-import ai.mindconnect.mail.MailFolder;
-import ai.mindconnect.mail.MailPage;
-import ai.mindconnect.mail.MailQuery;
-import ai.mindconnect.mail.MailStore;
-import ai.mindconnect.mail.MailStoreException;
-import ai.mindconnect.mail.Location;
+import ai.mindconnect.mail.domain.MailDraft;
+import ai.mindconnect.mail.domain.MailFolder;
+import ai.mindconnect.mail.domain.MailPage;
+import ai.mindconnect.mail.domain.MailQuery;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.MailStoreException;
+import ai.mindconnect.mail.domain.Location;
 import ai.mindconnect.mail.index.MailIndex;
 
 import java.time.ZoneId;
@@ -444,13 +444,13 @@ final class MailTools {
         }
         if (left.isEmpty()) return;
         // The heads, before they leave the window they are in.
-        Map<String, ai.mindconnect.mail.Fetched<MailMessage>> heads =
+        Map<String, ai.mindconnect.mail.domain.Fetched<MailMessage>> heads =
                 to == null ? Map.of() : index.heads(user, at, left);
         writeThrough(user, at, () -> index.removed(user, at, left));
         if (to == null || !index.has(user, to)) return;
         for (Outcome outcome : outcomes) {
             if (!(outcome instanceof Outcome.Moved moved)) continue;
-            ai.mindconnect.mail.Fetched<MailMessage> head = heads.get(moved.id());
+            ai.mindconnect.mail.domain.Fetched<MailMessage> head = heads.get(moved.id());
             if (moved.newId() == null || head == null) {
                 writeThrough(user, to, () -> index.forget(user, to));
                 return;

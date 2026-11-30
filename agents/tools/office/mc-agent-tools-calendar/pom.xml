@@ -17,14 +17,14 @@
     <description>
         The mail tools — mail_list, mail_read, mail_send and the rest — over
         every mailbox a user connected, named provider.key or "all". On
-        mc-calendar-core, so a new kind of mailbox needs no new tool. Carries the
+        mc-calendar-api, so a new kind of mailbox needs no new tool. Carries the
         pieces every Office tool family shares: OfficeTool and Accounts.
     </description>
 
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-calendar-core</artifactId>
+            <artifactId>mc-calendar-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- The shared pieces: OfficeTool and Accounts. -->

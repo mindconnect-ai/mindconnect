@@ -62,6 +62,12 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mcp-gateway-pg</artifactId>
         </dependency>
+        <!-- PostgresMcpStoresTest starts the gateway's auto-configuration on the tables. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-starter-mcp</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>

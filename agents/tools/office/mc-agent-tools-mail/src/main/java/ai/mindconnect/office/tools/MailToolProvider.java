@@ -26,7 +26,7 @@ import java.util.Set;
  * <p>A call names its mailbox as {@code provider.key} ({@code email.work}),
  * or asks {@code all} where a listing can span them. Which kinds exist is
  * {@link MailAccounts}' business: IMAP with this module's neighbour on the
- * classpath, and whatever other {@link ai.mindconnect.mail.MailProvider}s a
+ * classpath, and whatever other {@link ai.mindconnect.mail.port.out.MailProvider}s a
  * distribution adds — the tools, their names and their arguments stay the
  * same.
  *

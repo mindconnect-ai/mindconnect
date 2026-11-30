@@ -120,7 +120,7 @@
         <module>session/mc-agent-session-builder</module>
         <module>management/mc-agent-management-builder</module>
         <module>platform/mc-agent-local</module>
-        <module>platform/mc-agent-cli-local</module>
+        <module>platform/mc-agent-command-app</module>
         <module>platform/spring/mc-agent-cli</module>
 
         <module>tools/core/mc-agent-tools</module>
@@ -130,12 +130,13 @@
         <module>tools/core/mc-agent-tools-web</module>
 
         <!-- Office: one port per kind of thing, one module per provider. -->
-        <module>tools/office/mc-mail-core</module>
+        <module>tools/office/mc-mail-api</module>
+        <module>tools/office/mc-mail</module>
         <module>tools/office/mc-mail-imap</module>
         <module>tools/office/mc-mail-views</module>
         <module>tools/office/mc-mail-index</module>
         <module>tools/office/mc-agent-tools-mail</module>
-        <module>tools/office/mc-calendar-core</module>
+        <module>tools/office/mc-calendar-api</module>
         <module>tools/office/mc-calendar-caldav</module>
         <module>tools/office/mc-agent-tools-calendar</module>
         <module>tools/core/mc-agent-tools-web-browser</module>
@@ -148,8 +149,9 @@
         <module>management/mc-agent-registry-initialdata</module>
         <module>management/mc-agent-registry-workflow</module>
         <module>tools/mcp/mc-mcp-proxy</module>
-        <module>tools/mcp/mc-mcp-gateway-core</module>
-        <module>tools/mcp/mc-mcp-gateway-local</module>
+        <module>tools/mcp/mc-mcp-gateway-api</module>
+        <module>tools/mcp/mc-mcp-gateway</module>
+        <module>platform/spring/mc-agent-starter-mcp</module>
         <module>tools/mcp/mc-mcp-gateway-pg</module>
         <module>tools/mcp/mc-agent-tools-mcp</module>
         <module>platform/spring/mc-mcp-gateway-admin-ui-rest</module>

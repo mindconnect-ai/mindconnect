@@ -6,7 +6,7 @@ import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.local.service.McpRegistrationJson;
-import ai.mindconnect.mcp.gateway.local.port.out.McpServerRepository;
+import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;

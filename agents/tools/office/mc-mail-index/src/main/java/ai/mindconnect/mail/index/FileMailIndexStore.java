@@ -2,7 +2,7 @@ package ai.mindconnect.mail.index;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mail.Location;
+import ai.mindconnect.mail.domain.Location;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;

@@ -100,11 +100,16 @@ its cause.
 
 ## Architecture
 
-- **Hexagonal, per module pair.** A `-core` module holds domain and ports, the
-  sibling the adapters, Postgres adapters (`mc-*-pg`) sit beside their core module in the same layer directory.
-  A service depends on ports, never on an adapter.
-- **No framework in the core.** `-core` modules and the engines (`mc-workflow`,
-  `mc-task-queue`) import neither Spring nor Jackson databind nor JDBC. Spring
+- **Hexagonal, per area.** An `<area>-api` module holds the contracts — packages
+  `domain`, `port.in` (what a caller uses) and `port.out` (what the implementation
+  needs from outside) — and no foreign library. Beside it the base module `<area>`
+  (no suffix) holds the Spring-free implementation and its plugin, and each foreign
+  dependency or store gets an adapter module of its own; Postgres adapters (`mc-*-pg`)
+  sit beside them in the same layer directory. Dependencies point downward. A service
+  depends on ports, never on an adapter.
+- **No framework in the contracts.** `-api` modules and the engines (`mc-workflow`,
+  `mc-task-queue`) import neither Spring nor Jackson databind nor JDBC (rule D1 still
+  recognises them by the former `-core` suffix, which no module carries any more). Spring
   wiring lives in a starter, an `-app`, `-rest` or `-ui` module; in `agents/`,
   Spring lives under `agents/platform/spring/` and nowhere else (the known
   exceptions, each with its reason, are listed in `LevelDependencyTest`).

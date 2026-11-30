@@ -1,8 +1,8 @@
 package ai.mindconnect.mail.index;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailMessage;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailMessage;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

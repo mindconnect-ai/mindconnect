@@ -1,7 +1,7 @@
 package ai.mindconnect.office.tools;
 
-import ai.mindconnect.mail.ConnectedMailbox;
-import ai.mindconnect.mail.MailFolder;
+import ai.mindconnect.mail.domain.ConnectedMailbox;
+import ai.mindconnect.mail.domain.MailFolder;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;

@@ -6,8 +6,6 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
-import ai.mindconnect.agent.tools.document.DocumentModel;
-import ai.mindconnect.agent.tools.document.DocumentReader;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;

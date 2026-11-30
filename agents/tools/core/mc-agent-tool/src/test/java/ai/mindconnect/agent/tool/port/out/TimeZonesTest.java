@@ -1,8 +1,6 @@
 package ai.mindconnect.agent.tool.port.out;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
-import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import org.junit.jupiter.api.Test;
 

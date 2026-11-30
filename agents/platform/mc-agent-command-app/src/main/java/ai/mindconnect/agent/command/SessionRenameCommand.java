@@ -1,0 +1,21 @@
+package ai.mindconnect.agent.command;
+
+import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.management.api.port.in.SessionManagement;
+
+/** {@code mc session rename <id> <title>}. */
+record SessionRenameCommand(String sessionId, String title) implements Command {
+
+    static SessionRenameCommand read(Arguments arguments) {
+        SessionRenameCommand command = new SessionRenameCommand(arguments.next("session id"), arguments.next("title"));
+        arguments.requireEnd();
+        return command;
+    }
+
+    @Override
+    public CommandResult execute(CommandContext context) {
+        SessionManagement sessions = context.runtime().sessionManagement();
+        ManagedSession renamed = sessions.rename(context.managedSession(sessionId).id(), title);
+        return CommandResult.done(renamed.id().value() + "  " + renamed.title(), SessionSummary.of(renamed, sessions));
+    }
+}

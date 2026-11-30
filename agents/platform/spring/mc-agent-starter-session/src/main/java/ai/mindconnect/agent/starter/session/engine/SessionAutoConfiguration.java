@@ -136,7 +136,7 @@ import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
                 "ai.mindconnect.agent.starter.registry.RegistryAutoConfiguration",
                 "ai.mindconnect.agent.starter.workflow.NamespacedWorkflowStoresAutoConfiguration",
                 "ai.mindconnect.agent.starter.workflow.McAgentWorkflowStepsAutoConfiguration",
-                "ai.mindconnect.mcp.gateway.local.config.McpGatewayAutoConfiguration"})
+                "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration"})
 @Import({SessionAutoConfiguration.Exports.class, SessionAutoConfiguration.ModelAndStoreExports.class,
         PostgresExports.class})
 public class SessionAutoConfiguration {

@@ -133,24 +133,101 @@ it to keep data per user.
 - **[Admin UI](./admin-ui/index.md)** — visual: configure agents, inspect working
   memory, traces, todos and the workspace.
 
-## The local harness without Spring
+## `mc`: the runtime as a shell command
 
-`mc-agent-cli-local` is a smaller coding harness on `LocalSessionRuntimeBuilder`
-(`mc-agent-local`): no server, no Spring, no management. It works in the
-directory it is started in, everything of the user's under `~/.mindconnect`.
+`mc-agent-command-app` is a command-line tool without Spring for scripts: every
+call is one command in its own process. It returns at once with a result and an
+exit code. A turn that needs an approval or an answer comes back saying so, and
+the script answers with a second call. It is built on `ManagementRuntimeBuilder`
+with its file stores. A turn that waits survives the end of the process.
 
 ```bash
-mc-local [--agent NAME] [-p PROMPT]
+mvn -o install -f agents/platform/mc-agent-command-app/pom.xml
+agents/platform/mc-agent-command-app/mc help     # or link the script into a directory on the PATH
 ```
 
-- The model is OpenAI's, from `OPENAI_API_KEY`; which one, the `model` field of
-  `~/.mindconnect/settings.json` says (`gpt-5-mini` where it names none). The
-  `MC_MODEL` environment variable is gone.
-- `--agent NAME` looks in the project's `.mindconnect/agents/NAME.md`, then in
-  `~/.mindconnect/agents/NAME.md`, then for the built-in `assistant`. There are
-  no stored agents.
-- `file_write`, `file_edit` and `bash` ask first. "Always" is written to
-  `~/.mindconnect/settings.json` under `projects` and the project's directory;
-  a project's own `.mindconnect/settings.json` may only narrow (its `ask` and
-  `deny` apply, its `allow` and model are ignored). See
-  [Settings files](./embedding.md#settings-files).
+The script runs `java -jar` on the module's
+`target/mc-agent-command-app-<version>-jar-with-dependencies.jar`, adding any
+JVM options from `MC_JAVA_OPTS`.
+
+### The home
+
+`--home DIR`, else `$MC_HOME`, else `~/.mindconnect`. It holds the user's
+`AGENTS.md`, `skills/`, `agents/`, `settings.json` (permission rules, "always"
+approvals, the default `model`), `llm-configs/` and the data under `data/`
+(namespace `local`, user `local`). A session also reads the files of its
+working directory: `AGENTS.md`, `.mindconnect/skills`, `.mindconnect/agents`
+and `.mindconnect/settings.json`. `file_write`, `file_edit` and `bash` ask
+first. An approval has no time limit.
+
+The models are the `llm-configs/*.json` files in the format of the Spring CLI's
+seed files (`initial-data/llm-configs`). `${VAR}` placeholders are resolved from
+the environment when the model is called. The default is the `model` of
+`settings.json`, else the first config by file name. Without configs the model
+is OpenAI's `gpt-5-mini` with the key from `OPENAI_API_KEY`. `ask` and `resume`
+check that the default config's key is set before a turn starts, and exit with
+2 if it is not.
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `mc session open [--agent NAME] [--dir DIR]` | opens a session and prints its id; `--dir` defaults to the current directory; the agent is looked for in `<dir>/.mindconnect/agents/NAME.md`, `<home>/agents/NAME.md`, the stored agents, then the built-in `assistant` (the default) |
+| `mc session list` | the sessions, newest first |
+| `mc session show <id> [--messages]` | one session, with its messages if asked |
+| `mc session fork <id> [--child]` | a new session with everything said so far; prints its id |
+| `mc session rename <id> <title>` | gives a session a title |
+| `mc session delete <id>` | deletes a session and the sessions under it |
+| `mc ask <session> "text"` | runs a turn until it has ended or waits; text mode streams the answer |
+| `mc resume <session> --approve ID [--always] \| --reject ID "why" \| --answer ID "text"` | answers what the turn waits for (repeatable) and runs it on, as `ask` |
+| `mc pending <session>` | what waits for an answer, sub-agents' sessions included |
+| `mc cancel <session>` | ends the session's unfinished turn |
+| `mc agent list`, `mc agent show <name>` | the stored agents |
+| `mc help` | the usage text |
+
+Global options: `--home DIR`, `--json` (one JSON object instead of lines) and
+`--wait SECONDS` (wait for a data directory another process holds). An `ask` in
+a session whose turn waits for an answer is refused with exit 2: answer it with
+`resume` or end it with `cancel` first.
+
+### The result of `ask` and `resume`
+
+```json
+{"sessionId": "...", "turnId": "...", "status": "needs_approval", "text": null,
+ "interruptions": [{"id": "call_1", "kind": "tool_approval", "sessionId": "...",
+                    "tool": "bash", "arguments": {"command": "make deploy"}, "question": null}],
+ "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null}
+```
+
+`status` is `done`, `needs_approval`, `needs_input`, `failed` or `cancelled`. A
+turn that ends without an answer (the round cap) is `failed`, and `error` says
+why. Text mode prints the same as readable lines.
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | done |
+| 10 | the turn waits for an approval or an answer |
+| 1 | failed: an error, or a turn that failed, was cancelled or ended without an answer |
+| 2 | wrong call (the usage text follows), or the model is not configured |
+| 3 | the data directory is in use by another process |
+| 4 | not found: session, agent or interruption |
+
+The data directory is one process's at a time. `mc` takes all of its locks
+before a command starts, so a command never fails halfway.
+
+### A script
+
+```bash
+session=$(mc session open --agent assistant)
+result=$(mc --json ask "$session" "Deploy the release")
+code=$?
+while [ $code -eq 10 ]; do
+    id=$(echo "$result" | jq -r '.interruptions[0].id')
+    result=$(mc --json resume "$session" --approve "$id")
+    code=$?
+done
+echo "$result" | jq -r '.text'
+exit $code
+```

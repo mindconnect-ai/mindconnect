@@ -1,17 +1,17 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.mail.MailStoreException;
-import ai.mindconnect.mail.MailStore;
-import ai.mindconnect.mail.MailQuery;
-import ai.mindconnect.mail.MailPage;
-import ai.mindconnect.mail.MailFolder;
-import ai.mindconnect.mail.MailFile;
-import ai.mindconnect.mail.MailDraft;
-import ai.mindconnect.mail.MailBody;
-import ai.mindconnect.mail.MailAttachment;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.Outcome;
+import ai.mindconnect.mail.domain.MailStoreException;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.MailQuery;
+import ai.mindconnect.mail.domain.MailPage;
+import ai.mindconnect.mail.domain.MailFolder;
+import ai.mindconnect.mail.domain.MailFile;
+import ai.mindconnect.mail.domain.MailDraft;
+import ai.mindconnect.mail.domain.MailBody;
+import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.Outcome;
 
 import java.util.ArrayList;
 import java.util.Comparator;

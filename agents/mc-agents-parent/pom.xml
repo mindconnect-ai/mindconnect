@@ -414,12 +414,17 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-mcp-gateway-core</artifactId>
+                <artifactId>mc-mcp-gateway-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-mcp-gateway-local</artifactId>
+                <artifactId>mc-mcp-gateway</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-agent-starter-mcp</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

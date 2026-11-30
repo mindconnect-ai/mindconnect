@@ -6,9 +6,6 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.extension.adapter.file.FileBrandActivationRepository;
-import ai.mindconnect.extension.adapter.file.FileExtensionActivationRepository;
-import ai.mindconnect.extension.adapter.file.FileInstalledSeedRepository;
 import ai.mindconnect.extension.port.out.BrandActivationRepository;
 import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
 import ai.mindconnect.extension.port.out.InstalledSeedRepository;

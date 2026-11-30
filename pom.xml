@@ -190,7 +190,7 @@
         <module>agents/session/mc-agent-session-builder</module>
         <module>agents/management/mc-agent-management-builder</module>
         <module>agents/platform/mc-agent-local</module>
-        <module>agents/platform/mc-agent-cli-local</module>
+        <module>agents/platform/mc-agent-command-app</module>
         <module>agents/platform/spring/mc-agent-cli</module>
         <module>agents/platform/spring/mc-agent-starter-session</module>
 
@@ -201,12 +201,13 @@
         <module>agents/tools/core/mc-agent-tools-web</module>
 
         <!-- Office: one port per kind of thing, one module per provider. -->
-        <module>agents/tools/office/mc-mail-core</module>
+        <module>agents/tools/office/mc-mail-api</module>
+        <module>agents/tools/office/mc-mail</module>
         <module>agents/tools/office/mc-mail-imap</module>
         <module>agents/tools/office/mc-mail-views</module>
         <module>agents/tools/office/mc-mail-index</module>
         <module>agents/tools/office/mc-agent-tools-mail</module>
-        <module>agents/tools/office/mc-calendar-core</module>
+        <module>agents/tools/office/mc-calendar-api</module>
         <module>agents/tools/office/mc-calendar-caldav</module>
         <module>agents/tools/office/mc-agent-tools-calendar</module>
         <module>agents/tools/core/mc-agent-tools-web-browser</module>
@@ -219,8 +220,9 @@
         <module>agents/management/mc-agent-registry-initialdata</module>
         <module>agents/management/mc-agent-registry-workflow</module>
         <module>agents/tools/mcp/mc-mcp-proxy</module>
-        <module>agents/tools/mcp/mc-mcp-gateway-core</module>
-        <module>agents/tools/mcp/mc-mcp-gateway-local</module>
+        <module>agents/tools/mcp/mc-mcp-gateway-api</module>
+        <module>agents/tools/mcp/mc-mcp-gateway</module>
+        <module>agents/platform/spring/mc-agent-starter-mcp</module>
         <module>agents/tools/mcp/mc-mcp-gateway-pg</module>
         <module>agents/tools/mcp/mc-agent-tools-mcp</module>
         <module>agents/platform/spring/mc-mcp-gateway-admin-ui-rest</module>
