@@ -7,12 +7,14 @@ import java.nio.file.Path;
 import java.util.List;
 
 import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.builder.LocalManagementRuntimeBuilder;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.agent.session.api.domain.Session;
-import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.common.util.McEnv;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 
 /**
  * Starts the harness in the directory it is called from.
@@ -23,6 +25,8 @@ import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
  *
  * Without {@code -p} it converses; with it, it runs the one turn and ends.
  * The model is OpenAI's, from {@code OPENAI_API_KEY} and {@code MC_MODEL}.
+ * Everything it keeps and reads of the user's lives under {@code ~/.mindconnect}
+ * ({@code LocalManagementRuntimeBuilder}); writing a file or running a command asks first.
  */
 public final class LocalCliApplication {
 
@@ -32,7 +36,7 @@ public final class LocalCliApplication {
     }
 
     public static void main(String[] args) {
-        String agent = option(args, "--agent", LocalRuntime.DEFAULT_AGENT);
+        String agent = option(args, "--agent", LocalAgentResolver.DEFAULT_AGENT);
         String prompt = option(args, "-p", null);
         String apiKey = McEnv.get("OPENAI_API_KEY", "");
         if (apiKey.isBlank()) {
@@ -40,18 +44,16 @@ public final class LocalCliApplication {
             System.exit(2);
         }
         String model = McEnv.get("MC_MODEL", DEFAULT_MODEL);
-        Path home = Path.of(System.getProperty("user.home"));
-        // Built before the runtime, whose factory does not exist yet; the id module keeps the session files as they were.
         JsonMapperFactory json = new JsonMapperFactory(List.of(new IdJsonModule(), new LlmJsonModule()));
-        LocalRuntime local = new LocalRuntime(home, json);
-        try (SessionRuntime runtime = local.builder()
-                // The model to use where no agent and no settings file names one: the weakest layer.
+        try (ManagementRuntime runtime = installation()
+                // The model to use where no agent names one.
                 .chatGateway(new OpenAiChat(apiKey, model, json).chat())
                 .defaultModel(model)
                 .build()) {
-            Session session = runtime.sessionService().open(local.sessionIn(
-                    Path.of(""), UserId.of(System.getProperty("user.name")), agent));
-            LocalCli cli = new LocalCli(runtime, session,
+            Path directory = Path.of("").toAbsolutePath();
+            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(
+                    new LocalAgentResolver(runtime.agentManagement()).resolve(agent, directory)).inDirectory(directory));
+            LocalCli cli = new LocalCli(runtime.sessionRuntime(), session,
                     new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)), System.out);
             if (prompt == null) {
                 cli.converse();
@@ -59,6 +61,14 @@ public final class LocalCliApplication {
                 cli.ask(prompt);
             }
         }
+    }
+
+    /** The harness's installation, but for the model. */
+    static LocalManagementRuntimeBuilder installation() {
+        return new LocalManagementRuntimeBuilder()
+                // What cannot be taken back by reading again asks first.
+                .permissionRule(PermissionRule.ask("file_write"), PermissionRule.ask("file_edit"),
+                        PermissionRule.ask("bash"));
     }
 
     private static String option(String[] args, String name, String otherwise) {

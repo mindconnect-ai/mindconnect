@@ -43,8 +43,6 @@ import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
  */
 final class ProjectAgentFiles implements SessionSubAgentSource {
 
-    private static final String DIRECTORY = ".mindconnect/agents";
-
     @Override
     public List<AgentDefinition> subAgents(AgentDefinition caller, Session session) {
         if (!(session.metadata().get(ManagedSession.WORKING_DIRECTORY) instanceof String working)
@@ -52,7 +50,7 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
             return List.of();
         }
         try {
-            return new DirectoryAgentResolver(Path.of(working).resolve(DIRECTORY)).all().stream()
+            return new DirectoryAgentResolver(Path.of(working).resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all().stream()
                     .map(file -> narrowed(file, caller).with(SubAgentToolResolver.ORIGIN, "this project"))
                     .toList();
         } catch (InvalidPathException e) {

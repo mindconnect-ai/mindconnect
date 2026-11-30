@@ -16,10 +16,11 @@
     <packaging>jar</packaging>
     <description>
         A coding harness on the command line that runs wholly on this
-        machine: the runtime in the process, agents, skills, settings and
-        permissions read from .mc folders in the home and working directory,
-        sessions kept as files, file tools working in the directory it was
-        started in. No server and no Spring.
+        machine: the installation of LocalManagementRuntimeBuilder in the
+        process, with instructions, skills and data under ~/.mindconnect, the
+        project's instructions, skills and agents read from the directory it
+        was started in, and the built-in tools working there. No server and
+        no Spring.
     </description>
 
     <dependencies>
@@ -37,17 +38,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-scope</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-builder</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-file</artifactId>
+            <artifactId>mc-agent-management-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

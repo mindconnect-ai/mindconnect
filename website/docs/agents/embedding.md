@@ -198,6 +198,35 @@ registry.get(LlmConfigRepository.class).save(config);
 registry.get(AgentManagement.class).create(ManagedAgent.of(definition));
 ```
 
+### One installation in a builder
+
+`ManagementRuntimeBuilder` (`mc-agent-management-builder`) is that installation on files, ready
+made: sessions, stored agents and stored skills under one data directory, `ManagementPlugin` over
+them and the built-in tools working in each session's working directory. It builds a
+`ManagementRuntime` (`mc-agent-management-api`): `sessionRuntime()`, `agentManagement()`,
+`sessionManagement()` and `subscribe(user, listener)`, which hears every event of every session of
+one user — those opened later and the sub-agents' too — each naming its session. The files around a
+session are read only where the program says so: `instructionFiles(userDirectory)` (`AGENTS.md`),
+`skillFiles(userDirectory)` (the user's and the project's `.mindconnect/skills`), `projectAgents()`
+(`.mindconnect/agents`).
+
+`LocalManagementRuntimeBuilder` is the same for one person on one machine: everything under one
+home (`~/.mindconnect` unless `home(path)` says otherwise) — `AGENTS.md`, `skills/`, `data/` — with
+every file of the working directory read, for `SessionSpec.LOCAL_USER`:
+
+```java
+try (ManagementRuntime runtime = new LocalManagementRuntimeBuilder().model(config).agent(coder).build()) {
+    Session session = runtime.sessionRuntime().sessionService()
+            .open(SessionSpec.of(coder).inDirectory(project));
+    try (Subscription events = runtime.subscribe(SessionSpec.LOCAL_USER, event ->
+            System.out.println(event.sessionId().value() + " " + event.kind()))) {
+        runtime.sessionRuntime().ask(session, "Fix the failing test.");
+    }
+}
+```
+
+`ParallelSessionsDemo` and `ProjectDirectoryDemo` in `agents/demo/mc-agent-management-demo` show both.
+
 ## Tools that need an approval
 
 A tool call that has to ask first — a binding marked `needsApproval`, an `ASK`

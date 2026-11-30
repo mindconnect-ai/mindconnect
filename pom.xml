@@ -187,6 +187,7 @@
         <module>agents/session/mc-agent-session-pg</module>
         <module>agents/management/mc-agent-migration-pg</module>
         <module>agents/session/mc-agent-session-builder</module>
+        <module>agents/management/mc-agent-management-builder</module>
         <module>agents/platform/mc-agent-cli-local</module>
         <module>agents/platform/spring/mc-agent-cli</module>
         <module>agents/platform/spring/mc-agent-starter-session</module>

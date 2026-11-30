@@ -14,16 +14,18 @@
     <artifactId>mc-agent-management-demo</artifactId>
     <name>mc-agent-management-demo</name>
     <packaging>jar</packaging>
-    <description>Sessions that work in a directory, inside a plain Java program: the user's home and the project
-        bring instructions (AGENTS.md), skills and agents from files, read by the plugins of mc-agent-management.
+    <description>An installation inside a plain Java program, put together by LocalManagementRuntimeBuilder:
+        sessions that work in a directory, where the user's home and the project bring instructions (AGENTS.md),
+        skills and agents from files, and several sessions of one user heard through one subscription.
         One step up from mc-agent-session-demo.</description>
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
-        <!-- The session runtime put together: SessionRuntimeBuilder, with the default capabilities. -->
+        <!-- One installation put together: LocalManagementRuntimeBuilder, with the built-in tools and the
+             directory plugins: instruction files, the skills of home and project, the project's agents. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-builder</artifactId>
+            <artifactId>mc-agent-management-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- What model(LlmConfig...) needs, optional in the builders: the LLM runtime and our models. -->
@@ -35,29 +37,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-model-standard</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- What tools(BuiltInTools) needs: the tools from the tool SPI, and the shipped files and bash tools. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-tools</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- The directory plugins: instruction files, the skills of home and project, the project's agents. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-management</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- ManagedSession.WORKING_DIRECTORY, the metadata key of a session's working directory. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-management-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

@@ -16,8 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -27,13 +25,12 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
-import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 
 /** The harness with a scripted model and a scripted user, on real files in a temporary home and project. */
 class LocalCliTest {
@@ -46,14 +43,18 @@ class LocalCliTest {
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();
     private final ByteArrayOutputStream printed = new ByteArrayOutputStream();
-    private SessionRuntime runtime;
+    private ManagementRuntime runtime;
 
     @BeforeEach
     void start() {
-        runtime = new LocalRuntime(home, new JsonMapperFactory(List.of(new IdJsonModule()))).builder()
+        runtime = LocalCliApplication.installation().home(home)
                 .modelGateway(new ModelGateway() {
                     @Override
                     public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+                        // The title a session is given in the background is none of the script's business.
+                        if (requestId.startsWith("session-title")) {
+                            return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), new Usage(1, 1));
+                        }
                         requests.add(request);
                         return LlmAnswer.of(List.of(script.pop()), new Usage(10, 1));
                     }
@@ -62,7 +63,6 @@ class LocalCliTest {
                     public void cancel(String requestId) {
                     }
                 })
-                .without(SessionTitleGeneratorPlugin.class)
                 .build();
     }
 
@@ -74,39 +74,44 @@ class LocalCliTest {
     @Test
     void the_built_in_agent_reads_a_file_of_the_project_without_asking() throws IOException {
         Files.writeString(project.resolve("README.md"), "A project about owls.");
-        script.add(call("c1", "read_file", Map.of("path", "README.md")));
+        script.add(call("c1", "file_read", Map.of("path", "README.md")));
         script.add(TurnMessage.assistant("It is about owls."));
 
-        converse(LocalRuntime.DEFAULT_AGENT, "What is this?\n");
+        converse(LocalAgentResolver.DEFAULT_AGENT, "What is this?\n");
 
         assertThat(output()).contains("It is about owls.").doesNotContain("Allow");
-        assertThat(requests.get(1).history()).extracting(TurnMessage::text).contains("A project about owls.");
+        // The file tool numbers the lines it reads.
+        assertThat(requests.get(1).history()).extracting(TurnMessage::text)
+                .anySatisfy(text -> assertThat(text).contains("A project about owls."));
     }
 
     @Test
-    void writing_a_file_asks_the_user_and_always_is_kept_in_the_projects_settings() throws IOException {
-        script.add(call("c1", "write_file", Map.of("path", "notes.txt", "content", "hello")));
+    void writing_a_file_asks_the_user_and_always_holds_for_the_rest_of_the_session() {
+        script.add(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
         script.add(TurnMessage.assistant("Written."));
+        script.add(call("c2", "file_write", Map.of("path", "more.txt", "content", "again")));
+        script.add(TurnMessage.assistant("Written again."));
 
-        converse(LocalRuntime.DEFAULT_AGENT, "Take a note\na\n");
+        converse(LocalAgentResolver.DEFAULT_AGENT, "Take a note\na\nAnother\n");
 
-        assertThat(output()).contains("Allow write_file", "Written.");
+        assertThat(output()).contains("Allow file_write", "Written.", "Written again.");
+        assertThat(output().split("Allow file_write", -1)).hasSize(2);
         assertThat(project.resolve("notes.txt")).hasContent("hello");
-        assertThat(project.resolve(".mc/settings.json")).content().contains("write_file");
+        assertThat(project.resolve("more.txt")).hasContent("again");
     }
 
     @Test
-    void an_agent_and_a_skill_from_the_projects_mc_folder_are_used() throws IOException {
-        Files.createDirectories(project.resolve(".mc/agents"));
-        Files.writeString(project.resolve(".mc/agents/reviewer.md"), """
+    void an_agent_and_a_skill_from_the_projects_mindconnect_folder_are_used() throws IOException {
+        Files.createDirectories(project.resolve(".mindconnect/agents"));
+        Files.writeString(project.resolve(".mindconnect/agents/reviewer.md"), """
                 ---
                 description: Reviews code
-                tools: read_file
+                tools: file_read
                 ---
                 You review code.
                 """.stripIndent().stripLeading());
-        Files.createDirectories(project.resolve(".mc/skills/style"));
-        Files.writeString(project.resolve(".mc/skills/style/SKILL.md"), """
+        Files.createDirectories(project.resolve(".mindconnect/skills/style"));
+        Files.writeString(project.resolve(".mindconnect/skills/style/SKILL.md"), """
                 ---
                 description: The house style
                 ---
@@ -119,13 +124,14 @@ class LocalCliTest {
         LlmPrompt asked = requests.get(0);
         assertThat(asked.instructions()).startsWith("You review code.").contains("style: The house style");
         assertThat(asked.tool()).extracting(ToolDefinition::name)
-                .containsExactlyInAnyOrder("read_file", "skill");
+                .contains("file_read", "skill").doesNotContain("file_write", "bash");
         assertThat(output()).contains("Looks fine.");
     }
 
     private void converse(String agent, String typed) {
-        Session session = runtime.sessionService().open(new LocalRuntime(home, new JsonMapperFactory(List.of(new IdJsonModule()))).sessionIn(project, UserId.of("ada"), agent));
-        new LocalCli(runtime, session, new BufferedReader(new StringReader(typed)),
+        Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(
+                new LocalAgentResolver(runtime.agentManagement()).resolve(agent, project)).inDirectory(project));
+        new LocalCli(runtime.sessionRuntime(), session, new BufferedReader(new StringReader(typed)),
                 new PrintStream(printed, true, StandardCharsets.UTF_8)).converse();
     }
 

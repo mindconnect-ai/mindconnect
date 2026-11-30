@@ -6,20 +6,17 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
-import ai.mindconnect.agent.management.directory.DirectoryPromptPlugin;
-import ai.mindconnect.agent.management.directory.ProjectAgentPlugin;
-import ai.mindconnect.agent.management.directory.SkillSourcePlugin;
+import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.builder.LocalManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
 
@@ -27,9 +24,9 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
  * A coding agent in a session that works in a project directory, and everything the files around it
  * bring: the user's home holds a central {@code AGENTS.md} and a skill, the project its own
  * {@code AGENTS.md}, a skill under {@code .mindconnect/skills}, an agent under
- * {@code .mindconnect/agents} and a bug. The home is a temporary directory given by settings, not
- * {@code ~/.mindconnect}. The instructions chain the parts together: the home's {@code AGENTS.md}
- * wants a commit message written by its skill, the project's wants tests written by its skill and every
+ * {@code .mindconnect/agents} and a bug. The home is a temporary directory given to
+ * {@code LocalManagementRuntimeBuilder}, not {@code ~/.mindconnect}; the builder reads all of these
+ * files. The instructions chain the parts together: the home's {@code AGENTS.md} wants a commit message written by its skill, the project's wants tests written by its skill and every
  * change checked by its {@code verifier} agent.
  *
  * <p>Printed from the events of the session and its sub-agent's ({@code stream(session, true, ...)}):
@@ -97,23 +94,15 @@ public final class ProjectDirectoryDemo {
                                 + "a skill before doing what it is for.")
                 .withTool("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob");
 
-        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+        try (ManagementRuntime installation = new LocalManagementRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
                         .model("gpt-5.4-mini")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                // In a session, the tools work in the session's working directory.
-                .tools(BuiltInTools.all())
-                // AGENTS.md of the home and of the working directory, in the system prompt.
-                .plugin(new DirectoryPromptPlugin())
-                .setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, home.toString())
-                // Skills of the home and of the working directory's .mindconnect/skills.
-                .plugin(new SkillSourcePlugin())
-                .setting(SkillSourcePlugin.USER_SKILLS, home.resolve("skills").toString())
-                // Agents of the working directory's .mindconnect/agents, as sub-agents no agent has to name.
-                .plugin(new ProjectAgentPlugin())
+                .home(home)
                 .build()) {
+            SessionRuntime runtime = installation.sessionRuntime();
             Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
 
             Map<String, String> skillByCall = new ConcurrentHashMap<>();

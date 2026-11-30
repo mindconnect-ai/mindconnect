@@ -1,0 +1,130 @@
+package ai.mindconnect.agent.management.builder;
+
+import java.nio.file.Path;
+
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.Setting;
+
+/**
+ * Puts one installation together in this process: sessions, stored agents and stored skills on files
+ * under the {@link #dataDirectory data directory}, the management API over them, and the built-in
+ * tools — bash, files — working in each session's working directory. The model is said as
+ * {@link SessionRuntimeBuilder} says it.
+ *
+ * <pre>{@code
+ * try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+ *         .model(config)
+ *         .dataDirectory(Path.of("/var/lib/agents"))
+ *         .build()) {
+ *     Session session = runtime.sessionRuntime().sessionService()
+ *             .open(SessionSpec.of(user, coder).inDirectory(project));
+ * }
+ * }</pre>
+ *
+ * <p>The files around a session — instruction files, skills, a project's agents — are read only
+ * where a method below switches them on: a server does not read the directories its users work in
+ * unless it was told to.
+ */
+public final class ManagementRuntimeBuilder {
+
+    private final SessionRuntimeBuilder sessions = new SessionRuntimeBuilder();
+    private final ManagementPart part = new ManagementPart();
+
+    /** As {@link SessionRuntimeBuilder#model}; needs {@code mc-llm-model-standard} on the class path. */
+    public ManagementRuntimeBuilder model(LlmConfig... config) {
+        sessions.model(config);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#chatGateway}. */
+    public ManagementRuntimeBuilder chatGateway(LlmChatGateway gateway) {
+        sessions.chatGateway(gateway);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#defaultModel}. */
+    public ManagementRuntimeBuilder defaultModel(String configName) {
+        sessions.defaultModel(configName);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#modelGateway}. */
+    public ManagementRuntimeBuilder modelGateway(ModelGateway gateway) {
+        sessions.modelGateway(gateway);
+        return this;
+    }
+
+    /**
+     * Where the installation keeps its files, a folder per namespace below it: the one value of
+     * every store's {@code data.base-dir}. Required.
+     */
+    public ManagementRuntimeBuilder dataDirectory(Path directory) {
+        part.dataDirectory = directory;
+        sessions.setting(InstallationSetting.DATA_DIRECTORY, directory);
+        return this;
+    }
+
+    /**
+     * The standing instructions of {@code AGENTS.md} files in the system prompt: the user's in
+     * {@code userDirectory}, the project's in each session's working directory, and where that is.
+     */
+    public ManagementRuntimeBuilder instructionFiles(Path userDirectory) {
+        part.instructionDirectory = userDirectory;
+        return this;
+    }
+
+    /**
+     * Skills from {@code SKILL.md} files beside the stored ones: the user's below {@code userDirectory},
+     * the project's below {@code .mindconnect/skills} of each session's working directory.
+     */
+    public ManagementRuntimeBuilder skillFiles(Path userDirectory) {
+        part.skillDirectory = userDirectory;
+        return this;
+    }
+
+    /**
+     * The agents a project keeps in {@code .mindconnect/agents} of a session's working directory, as
+     * sub-agents every agent of that session may hand a task to.
+     */
+    public ManagementRuntimeBuilder projectAgents() {
+        part.projectAgents = true;
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#agent}: an agent the sessions' agents find by name, beside the stored ones. */
+    public ManagementRuntimeBuilder agent(AgentDefinition agent) {
+        sessions.agent(agent);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#permissionRule}. */
+    public ManagementRuntimeBuilder permissionRule(PermissionRule... rule) {
+        sessions.permissionRule(rule);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#plugin}; installed after the installation's own. */
+    public ManagementRuntimeBuilder plugin(Plugin plugin) {
+        part.plugins.add(plugin);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#setting}. */
+    public <T> ManagementRuntimeBuilder setting(Setting<T> setting, T value) {
+        sessions.setting(setting, value);
+        return this;
+    }
+
+    /** @throws IllegalStateException without a data directory, or when nothing provides a model */
+    public ManagementRuntime build() {
+        return ManagementRuntimeFactory.create(sessions, part);
+    }
+}
