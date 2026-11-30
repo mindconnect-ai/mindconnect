@@ -49,21 +49,21 @@ public final class SessionLifecycle implements SessionEventListener {
     private static final Duration IDLE = Duration.ofMinutes(10);
 
     private final SessionRepository sessions;
-    private final Function<SessionId, Optional<Turn>> runningTurn;
+    private final Function<SessionId, Optional<Turn>> unfinishedTurn;
     private final Function<SessionId, List<Interruption>> openInterruptions;
     private final Function<TurnRequest, TurnId> submit;
     private final ChannelRegistry channels = new ChannelRegistry().withIdleEviction(IDLE);
 
     /**
-     * @param runningTurn       the turn of a session that has not ended, if there is one
+     * @param unfinishedTurn       the turn of a session that has not ended, if there is one
      * @param openInterruptions what waits for an answer in a session and every session beneath it
      * @param submit            starts a turn in a session, as the runtime's turn service does
      */
-    public SessionLifecycle(SessionRepository sessions, Function<SessionId, Optional<Turn>> runningTurn,
+    public SessionLifecycle(SessionRepository sessions, Function<SessionId, Optional<Turn>> unfinishedTurn,
                             Function<SessionId, List<Interruption>> openInterruptions,
                             Function<TurnRequest, TurnId> submit) {
         this.sessions = sessions;
-        this.runningTurn = runningTurn;
+        this.unfinishedTurn = unfinishedTurn;
         this.openInterruptions = openInterruptions;
         this.submit = submit;
     }
@@ -74,8 +74,8 @@ public final class SessionLifecycle implements SessionEventListener {
     }
 
     /** The turn of the session that has not ended, if there is one. */
-    Optional<Turn> runningTurn(SessionId sessionId) {
-        return runningTurn.apply(sessionId);
+    Optional<Turn> unfinishedTurn(SessionId sessionId) {
+        return unfinishedTurn.apply(sessionId);
     }
 
     /**
@@ -84,7 +84,7 @@ public final class SessionLifecycle implements SessionEventListener {
      */
     ManagedSession.Status statusOf(SessionId sessionId) {
         return ManagedSession.Status.waitingFor(openInterruptions.apply(sessionId))
-                .orElseGet(() -> runningTurn.apply(sessionId).map(turn -> switch (turn.status()) {
+                .orElseGet(() -> unfinishedTurn.apply(sessionId).map(turn -> switch (turn.status()) {
                     case QUEUED, RUNNING, WAITING, INTERRUPTED -> ManagedSession.Status.BUSY;
                     case COMPLETED, INCOMPLETE, CANCELLED, FAILED -> ManagedSession.Status.IDLE;
                 }).orElse(ManagedSession.Status.IDLE));
@@ -153,7 +153,7 @@ public final class SessionLifecycle implements SessionEventListener {
             case SessionStreamEvent.ApprovalResolved resolved -> changed(event);
             case SessionStreamEvent.Resumed resumed -> changed(event);
             case SessionStreamEvent.Done done -> changed(event);
-            case SessionStreamEvent.Failed failed -> changed(event);
+            case SessionStreamEvent.BrokenOff brokenOff -> changed(event);
             case SessionStreamEvent.Other other when TITLE_FOUND.equals(event.kind()) ->
                     sessions.find(event.sessionId()).ifPresent(session -> tell(session.userId(),
                             new SessionLifecycleEvent.Renamed(session.id(),

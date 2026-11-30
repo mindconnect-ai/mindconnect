@@ -59,13 +59,13 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public void execute(String requestId, String sessionId, ToolCall call) {
+    public void execute(String turnId, String sessionId, ToolCall call) {
         if (asks(call.toolName()) && !alwaysApproved.contains(call.toolName())) {
-            waiting.put(call.callId(), new Interruption(requestId, sessionId, Interruption.TOOL_APPROVAL, call,
+            waiting.put(call.callId(), new Interruption(turnId, sessionId, Interruption.TOOL_APPROVAL, call,
                     Map.of("tool", call.toolName(), "arguments", call.arguments())));
             return;
         }
-        run(requestId, sessionId, call);
+        run(turnId, sessionId, call);
     }
 
     @Override
@@ -76,14 +76,14 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public void cancel(String requestId) {
+    public void cancel(String turnId) {
         // A call is over when execute returns; one that waits for an answer waits no longer.
-        waiting.values().removeIf(interruption -> interruption.turnId().equals(requestId));
+        waiting.values().removeIf(interruption -> interruption.turnId().equals(turnId));
     }
 
     @Override
-    public List<Interruption> waitingInterruptions(String requestId) {
-        return waiting.values().stream().filter(interruption -> interruption.turnId().equals(requestId)).toList();
+    public List<Interruption> waitingInterruptions(String turnId) {
+        return waiting.values().stream().filter(interruption -> interruption.turnId().equals(turnId)).toList();
     }
 
     @Override
@@ -106,18 +106,18 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         }
     }
 
-    private void run(String requestId, String sessionId, ToolCall call) {
+    private void run(String turnId, String sessionId, ToolCall call) {
         toolResolver.resolve(call.toolName()).ifPresentOrElse(
-                tool -> keep(requestId, sessionId, call, outputOf(tool, call)),
+                tool -> keep(turnId, sessionId, call, outputOf(tool, call)),
                 () -> results.put(call.callId(), ToolResult.failed("No tool named " + call.toolName())));
     }
 
-    private void keep(String requestId, String sessionId, ToolCall call, ToolOutput output) {
+    private void keep(String turnId, String sessionId, ToolCall call, ToolOutput output) {
         switch (output) {
             case ToolOutput.Completed completed -> results.put(call.callId(),
                     new ToolResult.Finished(completed.text(), completed.failed(), 0));
             case ToolOutput.Interrupted interrupted -> waiting.put(call.callId(),
-                    new Interruption(requestId, sessionId, interrupted.kind(), call, interrupted.details()));
+                    new Interruption(turnId, sessionId, interrupted.kind(), call, interrupted.details()));
             case ToolOutput.Delegated delegated -> results.put(call.callId(), handedOn(delegated));
         }
     }
@@ -139,7 +139,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     private boolean asks(String toolName) {
-        return PermissionRule.effectOf(permissionRule, toolName, Optional.empty(), false,
+        return PermissionRule.effectOf(permissionRule, toolName, Optional.empty(),
                 () -> toolResolver.resolve(toolName).map(Tool::needsApproval).orElse(false)) == PermissionEffect.ASK;
     }
 

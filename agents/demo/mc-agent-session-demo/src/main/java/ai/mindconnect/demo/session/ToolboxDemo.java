@@ -46,7 +46,7 @@ public final class ToolboxDemo {
                         "You keep notes in your working directory. You have no web access yourself: hand anything on "
                                 + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
                                 + "the user with ask_user whatever only the user knows.")
-                .withTool("bash", "file_read", "file_write", "ask_user")
+                .withTools(List.of("bash", "file_read", "file_write", "ask_user"))
                 .withSubAgents(List.of("web-researcher"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
@@ -68,9 +68,9 @@ public final class ToolboxDemo {
                     "In which year was Java 1.0 released? Write a note about it to notes.md and show the file with bash.",
                     "Add to the note who created Java, then show the note with bash.")) {
                 System.out.println("> " + question);
-                Turn turn = runtime.start(session, question, ToolboxDemo::print);
+                Turn turn = runtime.start(session.id(), question, ToolboxDemo::print);
                 while (turn.waitsForAnswer()) {
-                    turn = runtime.resume(turn, turn.interruptions().stream().map(ToolboxDemo::answer).toList(),
+                    turn = runtime.resume(turn.id(), turn.interruptions().stream().map(ToolboxDemo::answer).toList(),
                             ToolboxDemo::print);
                 }
                 System.out.printf("%n[%s]%n%n", turn.status());

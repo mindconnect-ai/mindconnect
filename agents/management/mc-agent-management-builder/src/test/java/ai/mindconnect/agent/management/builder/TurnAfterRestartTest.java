@@ -102,7 +102,7 @@ class TurnAfterRestartTest {
 
     private static final UserId ADA = UserId.of("ada");
     private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "Deploys.", "You operate.")
-            .withTool("deploy", "ask_user");
+            .withTools(List.of("deploy", "ask_user"));
     private static final Pattern ENDED_AT = Pattern.compile("\"endedAt\" : \"([^\"]+)\"");
 
     @TempDir
@@ -178,7 +178,7 @@ class TurnAfterRestartTest {
         try (ManagementRuntime before = installation()) {
             session = open(before);
             model.answer(TurnMessage.assistant("Hello."));
-            first = before.sessionRuntime().start(session, "Hi.");
+            first = before.sessionRuntime().start(session.id(), "Hi.");
             assertThat(first.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(before.sessionRuntime().turnService().find(first.id())).isPresent();
         }
@@ -187,7 +187,7 @@ class TurnAfterRestartTest {
         try (ManagementRuntime after = installation()) {
             SessionRuntime sessions = after.sessionRuntime();
             model.answer(TurnMessage.assistant("Hello again."));
-            Turn second = sessions.start(sessions.session(session.id()), "Still there?");
+            Turn second = sessions.start(session.id(), "Still there?");
 
             assertThat(second.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(sessions.turnService().find(first.id())).isEmpty();
@@ -238,10 +238,10 @@ class TurnAfterRestartTest {
             SessionRuntime sessions = after.sessionRuntime();
             Session resumed = sessions.session(session.id());
             model.answer(TurnMessage.assistant("Done."), TurnMessage.assistant("Still here."));
-            Turn ended = sessions.attach(sessions.turnService().find(running).orElseThrow(), event -> { });
+            Turn ended = sessions.attach(sessions.turnService().find(running).orElseThrow().id(), event -> { });
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(sessions.ask(resumed, "Are you there?")).isEqualTo("Still here.");
+            assertThat(sessions.ask(resumed.id(), "Are you there?")).isEqualTo("Still here.");
         }
     }
 
@@ -272,7 +272,7 @@ class TurnAfterRestartTest {
             assertThat(sessions.turnService().find(running)).hasValueSatisfying(turn ->
                     assertThat(turn.status()).isEqualTo(TurnStatus.FAILED));
             model.answer(TurnMessage.assistant("Hello again."));
-            assertThat(sessions.ask(resumed, "Are you there?")).isEqualTo("Hello again.");
+            assertThat(sessions.ask(resumed.id(), "Are you there?")).isEqualTo("Hello again.");
         }
     }
 
@@ -305,7 +305,7 @@ class TurnAfterRestartTest {
         try (ManagementRuntime before = installation(approvalTimeLimit)) {
             Session session = open(before);
             model.answer(call);
-            Turn waiting = before.sessionRuntime().start(session, "Deploy it.");
+            Turn waiting = before.sessionRuntime().start(session.id(), "Deploy it.");
             assertThat(waiting.waitsForAnswer()).isTrue();
             assertThat(deployed).hasValue(0);
             return session.id();
@@ -320,7 +320,7 @@ class TurnAfterRestartTest {
 
     private static Turn resume(ManagementRuntime runtime, Interruption open, InterruptionAnswer answer) {
         SessionRuntime sessions = runtime.sessionRuntime();
-        return sessions.resume(sessions.turnService().find(TurnId.of(open.turnId())).orElseThrow(), answer);
+        return sessions.resume(sessions.turnService().find(TurnId.of(open.turnId())).orElseThrow().id(), answer);
     }
 
     private static TurnMessage call(String toolName, Map<String, Object> arguments) {

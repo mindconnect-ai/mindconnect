@@ -49,13 +49,13 @@ class SessionRuntimeOnFilesTest {
         Session session;
         try (SessionRuntime before = runtime()) {
             session = before.openSession(ASSISTANT);
-            assertThat(before.ask(session, "Hi?")).isEqualTo("Hello.");
+            assertThat(before.ask(session.id(), "Hi?")).isEqualTo("Hello.");
         }
 
         try (SessionRuntime after = runtime()) {
             Session resumed = after.session(session.id());
             assertThat(resumed.id()).isEqualTo(session.id());
-            assertThat(after.ask(resumed, "And now?")).isEqualTo("Hello.");
+            assertThat(after.ask(resumed.id(), "And now?")).isEqualTo("Hello.");
         }
 
         // The second call carries the first exchange: the conversation came back from the files.

@@ -38,8 +38,8 @@ public final class LlmModel implements ModelGateway, AutoCloseable {
     }
 
     @Override
-    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
-        return gateway.ask(requestId, sessionId, prompt, events);
+    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+        return gateway.ask(turnId, sessionId, prompt, events);
     }
 
     @Override
@@ -48,8 +48,8 @@ public final class LlmModel implements ModelGateway, AutoCloseable {
     }
 
     @Override
-    public void cancel(String requestId) {
-        gateway.cancel(requestId);
+    public void cancel(String turnId) {
+        gateway.cancel(turnId);
     }
 
     /** Ends the gateway bundle and with it the model bundles' HTTP clients. */

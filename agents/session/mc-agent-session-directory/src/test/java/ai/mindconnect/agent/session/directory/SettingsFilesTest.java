@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -177,7 +178,7 @@ class SettingsFilesTest {
     }
 
     private PermissionEffect effect(Session session, String toolName) {
-        return PermissionRule.effectOf(files.rules(session), toolName, PermissionEffect.ASK);
+        return PermissionRule.effectOf(files.rules(session), toolName, Optional.of(PermissionEffect.ASK), () -> false);
     }
 
     private Session session(Path workingDirectory) {

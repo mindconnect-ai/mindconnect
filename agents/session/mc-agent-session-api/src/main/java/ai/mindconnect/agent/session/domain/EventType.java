@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -81,9 +82,14 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
             details -> new SessionStreamEvent.Done(status(details), text(details, "text"),
                     incompleteReason(details)));
 
-    /** The kind {@code error}: a turn that broke off, read as {@link SessionStreamEvent.Failed}. */
-    public static final EventType<SessionStreamEvent.Failed> ERROR = new EventType<>("error",
-            details -> new SessionStreamEvent.Failed(status(details), text(details, "message")));
+    /**
+     * The kind {@code error}: a turn that broke off, read as {@link SessionStreamEvent.Cancelled} when
+     * it is kept with the status {@code CANCELLED}, as {@link SessionStreamEvent.Failed} otherwise.
+     */
+    public static final EventType<SessionStreamEvent.BrokenOff> ERROR = new EventType<>("error",
+            details -> status(details) == TurnStatus.CANCELLED
+                    ? new SessionStreamEvent.Cancelled(text(details, "message"))
+                    : new SessionStreamEvent.Failed(new TurnFailure(failureKind(details), text(details, "message"))));
 
     public static final EventType<SessionStreamEvent.Steered> STEERED = new EventType<>("steered",
             details -> new SessionStreamEvent.Steered(text(details, "messageId"), text(details, "text")));
@@ -134,6 +140,14 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
         return Arrays.stream(TurnOutcome.IncompleteReason.values())
                 .filter(reason -> reason.name().equals(stored))
                 .findFirst();
+    }
+
+    /** The kind as the failure names it; {@code OTHER} where none is kept, or one this version does not know. */
+    private static TurnFailure.Kind failureKind(Map<String, Object> details) {
+        String stored = text(details, "failureKind");
+        return Arrays.stream(TurnFailure.Kind.values())
+                .filter(kind -> kind.name().equals(stored))
+                .findFirst().orElse(TurnFailure.Kind.OTHER);
     }
 
     private static TurnStatus status(Map<String, Object> details) {

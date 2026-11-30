@@ -1,6 +1,7 @@
 package ai.mindconnect.cli.agentclient;
 
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.EventType;
@@ -81,8 +82,8 @@ public class AgentClient {
 
     /** @param workingDir the directory the session's tools work in; {@code null} for the runtime's default */
     public ManagedSession startSession(AgentId agentId, UserId userId, String workingDir) {
-        SessionSpec spec = SessionSpec.of(userId);
-        return sessions().open(workingDir == null ? spec : spec.inDirectory(Path.of(workingDir)), agentId);
+        SessionSpec spec = sessions().specOn(userId, agentId);
+        return sessions().open(workingDir == null ? spec : spec.inDirectory(Path.of(workingDir)));
     }
 
     public ManagedSession changeWorkingDir(SessionId sessionId, String workingDir) {
@@ -169,7 +170,7 @@ public class AgentClient {
                     }
                 });
                 event.as(EventType.ERROR).ifPresent(error ->
-                        stopped.completeExceptionally(error.status() == TurnStatus.CANCELLED
+                        stopped.completeExceptionally(error instanceof SessionStreamEvent.Cancelled
                                 ? new CancellationException("The turn was cancelled")
                                 : new RuntimeException(error.message())));
             }

@@ -13,7 +13,7 @@ together; the program opens a session for an agent and talks in it. Every demo i
 
 ```java
 AgentDefinition assistant = AgentDefinition.of("assistant", "Knows the warehouse.",
-        "You answer questions about the warehouse in one sentence. Use the tools.").withTool("in_stock");
+        "You answer questions about the warehouse in one sentence. Use the tools.").withTools(List.of("in_stock"));
 
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
         .model(LlmConfig.builder()
@@ -23,7 +23,7 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .build())
         .toolResolver(MethodToolResolver.of(new Warehouse()))
         .build()) {
-    Session session = runtime.openSession(assistant);
+    SessionId session = runtime.openSession(assistant).id();
     System.out.println(runtime.ask(session, "How many chairs and desks are in stock?"));
     System.out.println(runtime.ask(session, "And how many of both together?"));
 }
@@ -34,8 +34,8 @@ There are 12 chairs and 3 desks in stock.
 There are 15 chairs and desks altogether.
 ```
 
-The agent is offered the tools it names. `runtime.ask` returns the answer; `runtime.start(session,
-message, listener)` and `runtime.resume(turn, answers, listener)` return the `Turn` for a turn that
+The agent is offered the tools it names. `runtime.ask` returns the answer; `runtime.start(sessionId,
+message, listener)` and `runtime.resume(turnId, answers, listener)` return the `Turn` for a turn that
 may stop to ask.
 
 ## The other demos

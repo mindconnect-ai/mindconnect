@@ -168,7 +168,7 @@ class SessionForkTest {
     void a_fork_of_a_session_on_a_stored_agent_stays_on_that_agent() {
         ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, null, null, null,
                 ManagedAgent.Status.ACTIVE, null, null, 0));
-        ManagedSession source = management.open(SessionSpec.of(ADA), stored.id());
+        ManagedSession source = management.open(management.specOn(ADA, stored.id()));
 
         ManagedSession fork = management.fork(source.id());
 

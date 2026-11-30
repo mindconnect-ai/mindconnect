@@ -41,7 +41,7 @@ import ai.mindconnect.demo.local.CompanyPolicyDemo.CompanyPolicy;
 class CompanyPolicyDemoTest {
 
     private static final AgentDefinition CODER = AgentDefinition.of("coder", "Codes.", "You code.")
-            .withTool("file_write", "file_read", "bash");
+            .withTools(List.of("file_write", "file_read", "bash"));
 
     @TempDir
     Path home;
@@ -94,7 +94,7 @@ class CompanyPolicyDemoTest {
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
 
-            Turn turn = runtime.start(session, "Write notes.txt.");
+            Turn turn = runtime.start(session.id(), "Write notes.txt.");
 
             assertThat(model.offered()).contains("bash");
             assertThat(turn.waitsForAnswer()).isFalse();
@@ -119,7 +119,7 @@ class CompanyPolicyDemoTest {
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
 
-            Turn turn = runtime.start(session, "Write notes.txt.");
+            Turn turn = runtime.start(session.id(), "Write notes.txt.");
 
             assertThat(model.offered()).contains("file_write").doesNotContain("bash");
             assertThat(turn.waitsForAnswer()).isTrue();
@@ -127,11 +127,11 @@ class CompanyPolicyDemoTest {
             assertThat(project.resolve("notes.txt")).doesNotExist();
 
             // The developer answers "allow always": the call runs, the next one asks again.
-            turn = runtime.resume(turn, InterruptionAnswer.approveAlways(turn.interruptions().getFirst().id()));
+            turn = runtime.resume(turn.id(), InterruptionAnswer.approveAlways(turn.interruptions().getFirst().id()));
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
-            assertThat(runtime.start(session, "Write it again.").waitsForAnswer()).isTrue();
+            assertThat(runtime.start(session.id(), "Write it again.").waitsForAnswer()).isTrue();
         }
     }
 }

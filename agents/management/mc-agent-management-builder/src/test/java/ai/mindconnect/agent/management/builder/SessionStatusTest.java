@@ -83,7 +83,7 @@ class SessionStatusTest {
     private static final String OPERATES = "You operate.";
     private static final AgentDefinition OPERATOR = askingToDeploy(AgentDefinition.of("operator", "Deploys.", OPERATES));
     private static final AgentDefinition LEAD = askingToDeploy(AgentDefinition.of("lead", "Delegates.", LEADS)
-            .withTool("hold").withSubAgents(List.of("operator")));
+            .withTools(List.of("hold")).withSubAgents(List.of("operator")));
 
     @TempDir
     Path data;
@@ -172,7 +172,7 @@ class SessionStatusTest {
         // The report reaches the lead as a turn of its own; once that one ended, nothing goes on in the tree.
         await(() -> model.prompts.stream().anyMatch(prompt -> prompt.instructions().startsWith(LEADS)
                 && prompt.history().getLast().text().endsWith("Deployed it.")));
-        await(() -> turns.runningTurn(lead.id()).isEmpty() && turns.openInterruptions(lead.id()).isEmpty());
+        await(() -> turns.unfinishedTurn(lead.id()).isEmpty() && turns.openInterruptions(lead.id()).isEmpty());
         await(() -> listed() == ManagedSession.Status.IDLE);
     }
 

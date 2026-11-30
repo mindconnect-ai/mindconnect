@@ -113,7 +113,7 @@ class AgentLoopBuilderTest {
             }
         };
         AgentLoop loop = new AgentLoopBuilder().modelGateway(echo)
-                .agent(ai.mindconnect.agent.loop.domain.AgentDefinition.of("a", "A.", "Go.").withTool("ask_user", "bash"))
+                .agent(ai.mindconnect.agent.loop.domain.AgentDefinition.of("a", "A.", "Go.").withTools(List.of("ask_user", "bash")))
                 .toolResolver(registry)
                 .tool(tool("ask_user"))
                 .build();

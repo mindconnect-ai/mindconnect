@@ -58,7 +58,7 @@ public final class SkillPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        SessionSkillResolver every = SessionSkillResolver.combined(() -> registry.all(SessionSkillResolver.class));
+        SessionSkillResolver every = SessionSkillResolver.combinedEachTime(() -> registry.all(SessionSkillResolver.class));
         registry.contribute(SessionToolResolver.class,
                 (agent, session) -> new SkillToolResolver(picked(agent, every.forSession(session))));
         registry.after(SessionHook.INSTRUCTIONS, (context, instructions) -> {

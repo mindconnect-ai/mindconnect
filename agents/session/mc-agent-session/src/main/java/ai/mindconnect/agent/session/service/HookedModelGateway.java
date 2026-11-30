@@ -33,14 +33,14 @@ public final class HookedModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener listener) {
+    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener listener) {
         String instructions = hooks.run(SessionHook.INSTRUCTIONS, context, asked -> prompt.instructions());
         // Starts from what exists and the agent names; who may see what is the hooks' business.
         List<ToolDefinition> offered = hooks.run(SessionHook.TOOL_OFFER, context, asked ->
                 prompt.tool().stream().filter(tool -> asked.agent().uses(tool.name())).toList());
         LlmPrompt hooked = new LlmPrompt(prompt.modelSettings(), instructions, offered, prompt.history());
         return hooks.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked, ModelCall.TURN, listener::onEvent),
-                call -> gateway.ask(requestId, sessionId, call.prompt(), call.listener()::accept));
+                call -> gateway.ask(turnId, sessionId, call.prompt(), call.listener()::accept));
     }
 
     @Override
@@ -49,7 +49,7 @@ public final class HookedModelGateway implements ModelGateway {
     }
 
     @Override
-    public void cancel(String requestId) {
-        gateway.cancel(requestId);
+    public void cancel(String turnId) {
+        gateway.cancel(turnId);
     }
 }

@@ -3,7 +3,6 @@ package ai.mindconnect.chatui.ui.controller;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.plugin.attachment.Attachment;
-import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.agent.session.domain.Session;
@@ -442,10 +441,10 @@ public class ChatUiController {
             switch (event.typed()) {
                 case SessionStreamEvent.Done done -> answer.complete(done.text() == null ? "" : done.text());
                 // A turn that dies does not end itself; its stream says how it broke off.
+                case SessionStreamEvent.Cancelled cancelled -> answer.completeExceptionally(
+                        new java.util.concurrent.CancellationException("The turn was cancelled"));
                 case SessionStreamEvent.Failed failed -> answer.completeExceptionally(
-                        failed.status() == TurnStatus.CANCELLED
-                                ? new java.util.concurrent.CancellationException("The turn was cancelled")
-                                : new IllegalStateException("The turn failed"));
+                        new IllegalStateException("The turn failed"));
                 default -> { }
             }
         };
@@ -1163,12 +1162,12 @@ public class ChatUiController {
         long start = System.currentTimeMillis();
         ManagedSession test = null;
         try {
-            SessionSpec spec = SessionSpec.of(chat.userId()).childOf(chat.id()).withAdditionalDirectories(
+            SessionSpec spec = sessionManagement.specOn(chat.userId(), def.id()).childOf(chat.id()).withAdditionalDirectories(
                     chat.directories().additional().stream().map(java.nio.file.Path::of).toList());
             if (chat.directories().working() != null) {
                 spec = spec.inDirectory(java.nio.file.Path.of(chat.directories().working()));
             }
-            test = sessionManagement.open(spec, def.id());
+            test = sessionManagement.open(spec);
             // A title of its own spares the title generator a call for a
             // session that is gone again in a minute.
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());

@@ -64,7 +64,7 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
                 });
         return new TurnFollower(context, session).follow(() -> {
             turns.answer(session.id(), answers);
-            return turns.runningTurn(session.id()).map(Turn::id);
+            return turns.unfinishedTurn(session.id()).map(Turn::id);
         });
     }
 }

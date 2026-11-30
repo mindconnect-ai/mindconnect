@@ -45,7 +45,7 @@ public final class GuardDemo {
             for (String question : List.of("What is a fixed-term deposit?", "Explain it again, you idiot.")) {
                 System.out.println("> " + question);
                 try {
-                    System.out.println(runtime.ask(session, question));
+                    System.out.println(runtime.ask(session.id(), question));
                 } catch (TurnRefusedException refused) {
                     System.out.println("refused: " + refused.reason());
                 }

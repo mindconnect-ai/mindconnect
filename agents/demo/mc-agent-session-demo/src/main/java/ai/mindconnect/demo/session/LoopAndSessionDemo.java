@@ -1,5 +1,6 @@
 package ai.mindconnect.demo.session;
 
+import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.annotation.MethodToolResolver;
@@ -45,7 +46,7 @@ public final class LoopAndSessionDemo {
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build();
         AgentDefinition assistant = AgentDefinition.of("assistant", "Knows the warehouse.",
-                "You answer questions about the warehouse in one sentence. Use the tools.").withTool("in_stock");
+                "You answer questions about the warehouse in one sentence. Use the tools.").withTools(List.of("in_stock"));
         String question = "How many desks are in stock?";
 
         try (AgentLoop loop = new AgentLoopBuilder().model(model).agent(assistant)
@@ -55,7 +56,7 @@ public final class LoopAndSessionDemo {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().model(model)
                 .toolResolver(MethodToolResolver.of(new Warehouse())).build()) {
-            System.out.println("session: " + runtime.ask(runtime.openSession(assistant), question));
+            System.out.println("session: " + runtime.ask(runtime.openSession(assistant).id(), question));
         }
     }
 }

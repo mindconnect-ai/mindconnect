@@ -44,12 +44,12 @@ final class ConversationSummarizer {
 
     /**
      * @param context   for whom the summary is made, and in which turn, if any
-     * @param requestId the id the model is asked under: the turn's, so a cancel of the turn
+     * @param turnId the id the model is asked under: the turn's, so a cancel of the turn
      *                  ends the summarising too
      * @param settings the model that summarises where the assembly names none for such tasks — the agent's own
      * @param earlier  the summary so far, which the new one has to contain
      */
-    String summarize(AgentContext context, String requestId, ModelSettings settings,
+    String summarize(AgentContext context, String turnId, ModelSettings settings,
                      Optional<ConversationSummary> earlier, List<TurnMessage> messages) {
         String conversation = earlier.map(summary -> "Summary of what came before:\n" + summary.text() + "\n\n")
                 .orElse("")
@@ -61,7 +61,7 @@ final class ConversationSummarizer {
                 INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation)))));
         LlmAnswer answer = registry.run(SessionHook.MODEL_CALL,
                 new ModelCall(context, prompt, MemoryPlugin.NAME, event -> { }),
-                call -> registry.get(ModelGateway.class).ask(requestId, context.session().id().value(),
+                call -> registry.get(ModelGateway.class).ask(turnId, context.session().id().value(),
                         call.prompt(), call.listener()::accept));
         return answer.message().stream().map(TurnMessage::text).collect(Collectors.joining("\n")).strip();
     }

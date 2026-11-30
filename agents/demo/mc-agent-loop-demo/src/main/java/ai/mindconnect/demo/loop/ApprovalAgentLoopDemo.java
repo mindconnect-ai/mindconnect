@@ -62,7 +62,7 @@ public final class ApprovalAgentLoopDemo {
                         .build())
                 .agent(AgentDefinition.of("cleaner", "Cleans up a folder.", "You keep a folder tidy. Use the tools. "
                                 + "Report only what the tool results say: a deletion that was refused deleted nothing.")
-                        .withTool("list_files", "delete_file"))
+                        .withTools(List.of("list_files", "delete_file")))
                 .toolResolver(MethodToolResolver.of(new Folder()))
                 .permissionRule(PermissionRule.ask("delete_file"))
                 .build()) {

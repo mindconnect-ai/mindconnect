@@ -18,12 +18,23 @@ public interface SessionSkillResolver {
 
     SkillResolver forSession(Session session);
 
+    /** Several as one, the one named first winning a name. */
+    static SessionSkillResolver combined(SessionSkillResolver... resolvers) {
+        return combined(List.of(resolvers));
+    }
+
+    /** As {@link #combined(SessionSkillResolver...)}, for resolvers gathered at run time. */
+    static SessionSkillResolver combined(List<SessionSkillResolver> resolvers) {
+        List<SessionSkillResolver> fixed = List.copyOf(resolvers);
+        return combinedEachTime(() -> fixed);
+    }
+
     /**
-     * Several as one, the contribution installed first winning a name. Takes a
-     * supplier because resolvers are contributed and the list is not complete
-     * until every plugin is installed.
+     * Several as one, the contribution installed first winning a name; the list is read anew
+     * each time it is asked, because resolvers are contributed and the list is not complete until
+     * every plugin is installed.
      */
-    static SessionSkillResolver combined(Supplier<List<SessionSkillResolver>> resolvers) {
+    static SessionSkillResolver combinedEachTime(Supplier<List<SessionSkillResolver>> resolvers) {
         return session -> SkillResolver.combined(resolvers.get().stream()
                 .map(each -> each.forSession(session))
                 .toList());

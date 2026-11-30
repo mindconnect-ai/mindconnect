@@ -83,7 +83,7 @@ public final class UserToolDemo {
     private static String ask(ManagementRuntime runtime, Scope scope, AgentDefinition agent, String question) {
         return runtime.runIn(scope, () -> {
             Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(scope.user(), agent));
-            return runtime.sessionRuntime().ask(session, question);
+            return runtime.sessionRuntime().ask(session.id(), question);
         });
     }
 }

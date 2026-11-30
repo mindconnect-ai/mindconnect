@@ -4,7 +4,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.protocol.IncompleteReason;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.protocol.Response;
@@ -129,13 +128,8 @@ public final class ResponseAssembler {
                 addItem(ConversationItem.Message.user(steered.text()));
             }
             case SessionStreamEvent.Done done -> onEnded(done);
-            case SessionStreamEvent.Failed failed -> {
-                if (failed.status() == TurnStatus.CANCELLED) {
-                    cancelled();
-                } else {
-                    fail(failed.message());
-                }
-            }
+            case SessionStreamEvent.Cancelled cancelled -> cancelled();
+            case SessionStreamEvent.Failed failed -> fail(failed.message());
             // Status only, or told another way: nothing of them is an item.
             default -> { }
         }

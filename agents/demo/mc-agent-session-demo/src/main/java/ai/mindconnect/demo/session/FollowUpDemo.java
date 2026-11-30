@@ -43,17 +43,17 @@ public final class FollowUpDemo {
             String compare = "Compare the three vendors by price, one line each.";
             String cheapest = "Which of them is the cheapest? One sentence.";
 
-            Turn comparison = runtime.followUp(session, compare);
-            Turn answer = runtime.followUp(session, cheapest);
+            Turn comparison = runtime.followUp(session.id(), compare);
+            Turn answer = runtime.followUp(session.id(), cheapest);
             System.out.println("queued while the first turn runs: " + runtime.turnService().waitingMessages(session.id())
                     .stream().map(WaitingMessage::text).toList());
 
             SessionEventListener printed = event ->
                     event.as(EventType.TEXT_DELTA).ifPresent(delta -> System.out.print(delta.text()));
             System.out.println("> " + compare);
-            runtime.attach(comparison, printed);
+            runtime.attach(comparison.id(), printed);
             System.out.println("\n> " + cheapest);
-            runtime.attach(answer, printed);
+            runtime.attach(answer.id(), printed);
             System.out.println();
         }
     }

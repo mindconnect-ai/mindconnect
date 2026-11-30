@@ -78,7 +78,7 @@ public interface AgentLoop extends AutoCloseable {
     }
 
     /**
-     * Cancels the turn of {@code requestId} that is underway in this loop;
+     * Cancels the turn of {@code turnId} that is underway in this loop;
      * callable from any thread. The turn ends
      * {@link TurnOutcome.Status#CANCELLED} at the next point it can: a model
      * call in flight is aborted, running tools are told to stop, and no
@@ -89,7 +89,7 @@ public interface AgentLoop extends AutoCloseable {
      * elsewhere — is not reached by this call. It is cancelled through its
      * journal, which every start and resume asks first.
      */
-    void cancel(String requestId);
+    void cancel(String turnId);
 
     /** Lets go of what the loop holds; nothing for a loop that holds nothing. A turn underway is not waited for. */
     @Override

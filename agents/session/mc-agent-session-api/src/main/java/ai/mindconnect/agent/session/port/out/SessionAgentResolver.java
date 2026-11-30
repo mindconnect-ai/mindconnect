@@ -17,12 +17,23 @@ public interface SessionAgentResolver {
 
     AgentResolver forSession(Session session);
 
+    /** Several as one, the one named first winning a name. */
+    static SessionAgentResolver combined(SessionAgentResolver... resolvers) {
+        return combined(List.of(resolvers));
+    }
+
+    /** As {@link #combined(SessionAgentResolver...)}, for resolvers gathered at run time. */
+    static SessionAgentResolver combined(List<SessionAgentResolver> resolvers) {
+        List<SessionAgentResolver> fixed = List.copyOf(resolvers);
+        return combinedEachTime(() -> fixed);
+    }
+
     /**
-     * Several as one, the contribution installed first winning a name. Takes a
-     * supplier because resolvers are contributed and the list is not complete
-     * until every plugin is installed.
+     * Several as one, the contribution installed first winning a name; the list is read anew
+     * each time it is asked, because resolvers are contributed and the list is not complete until
+     * every plugin is installed.
      */
-    static SessionAgentResolver combined(Supplier<List<SessionAgentResolver>> resolvers) {
+    static SessionAgentResolver combinedEachTime(Supplier<List<SessionAgentResolver>> resolvers) {
         return session -> AgentResolver.combined(resolvers.get().stream()
                 .map(each -> each.forSession(session))
                 .toList());

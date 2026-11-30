@@ -74,7 +74,7 @@ class RegistryToolPermissionTest {
 
     private static final UserId ADA = UserId.of("ada");
     private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "Deploys.", "You operate.")
-            .withTool("deploy");
+            .withTools(List.of("deploy"));
 
     @TempDir
     Path data;

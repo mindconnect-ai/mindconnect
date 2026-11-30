@@ -35,31 +35,18 @@ public record PermissionRule(String toolName, PermissionEffect effect) {
     }
 
     /**
-     * What the rules say about a tool: the first rule that covers it decides,
-     * so a narrower rule goes before a wider one; {@code unruled} when none
-     * does.
-     */
-    public static PermissionEffect effectOf(List<PermissionRule> rule, String toolName, PermissionEffect unruled) {
-        return rule.stream().filter(each -> each.covers(toolName)).map(PermissionRule::effect).findFirst()
-                .orElse(unruled);
-    }
-
-    /**
      * What holds for a call of a tool — one decision for a bare loop, a session and an installation.
-     * The first stated rule that covers the tool decides. Where none does, {@code unruled} decides if
-     * it was chosen; if not, the tool runs, unless it says it changes things ({@code toolAsks}, asked
-     * only then): then it asks. Last, an agent binding that says to ask ({@code bindingAsks}) makes a
-     * tool that would run ask; it never lets a denied tool through.
+     * The first rule that covers the tool decides, so a narrower rule goes before a wider one. Where
+     * none does, {@code unruled} decides if it was chosen; if not, the tool runs, unless it says it
+     * changes things ({@code toolAsks}, asked only then): then it asks.
      *
      * @param unruled what was chosen for every tool no rule covers; empty when nothing was
      */
-    public static PermissionEffect effectOf(List<PermissionRule> rule, String toolName,
-                                            Optional<PermissionEffect> unruled, boolean bindingAsks,
-                                            BooleanSupplier toolAsks) {
-        PermissionEffect effect = rule.stream().filter(each -> each.covers(toolName)).map(PermissionRule::effect)
+    public static PermissionEffect effectOf(List<PermissionRule> rules, String toolName,
+                                            Optional<PermissionEffect> unruled, BooleanSupplier toolAsks) {
+        return rules.stream().filter(each -> each.covers(toolName)).map(PermissionRule::effect)
                 .findFirst()
                 .or(() -> unruled)
                 .orElseGet(() -> toolAsks.getAsBoolean() ? PermissionEffect.ASK : PermissionEffect.ALLOW);
-        return effect == PermissionEffect.ALLOW && bindingAsks ? PermissionEffect.ASK : effect;
     }
 }

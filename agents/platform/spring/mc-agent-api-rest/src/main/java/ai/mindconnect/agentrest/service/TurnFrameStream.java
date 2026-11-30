@@ -105,7 +105,7 @@ public class TurnFrameStream {
         SessionEventHub events = registry.get(SessionEventHub.class);
         long firstBuffered = events.earliestBufferedSeq(sessionId);
         long latest = events.lastSeq(sessionId);
-        String liveTurnId = registry.get(TurnService.class).runningTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
+        String liveTurnId = registry.get(TurnService.class).unfinishedTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
         Subscription attached = events.replay(sessionId, afterSeq, numbered -> {
             TurnId turnId = numbered.submittedTurn();
             if (turnId != null) {

@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.protocol.runtime;
 
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -166,8 +165,7 @@ public final class AgentRuntimeBackend {
         public Session open(String agentName) {
             ManagedAgent agent = registry.get(AgentManagement.class).findByName(agentName)
                     .orElseThrow(() -> new RuntimeBackendException("No agent named '" + agentName + "'"));
-            return toProtocol(sessionManagement().open(
-                    SessionSpec.of(caller.get()), agent.id()));
+            return toProtocol(sessionManagement().open(sessionManagement().specOn(caller.get(), agent.id())));
         }
 
         @Override

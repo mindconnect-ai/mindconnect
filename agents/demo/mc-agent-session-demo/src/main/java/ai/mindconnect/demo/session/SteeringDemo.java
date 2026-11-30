@@ -1,5 +1,6 @@
 package ai.mindconnect.demo.session;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -52,7 +53,7 @@ public final class SteeringDemo {
                 "You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
                         + "answer, never several at once. What the user says while you work changes the task. "
                         + "Then name the cheapest vendor in one sentence.")
-                .withTool("price_of");
+                .withTools(List.of("price_of"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -68,13 +69,13 @@ public final class SteeringDemo {
 
             System.out.println("> " + task);
             AtomicBoolean steered = new AtomicBoolean();
-            runtime.start(session, task, event -> {
+            runtime.start(session.id(), task, event -> {
                 switch (event.typed()) {
                     case TurnStreamEvent.ToolCallStarted call -> {
                         System.out.println("  " + call.toolName() + " " + call.arguments());
                         // A session runs one turn at a time: the session names the turn to steer.
                         if (steered.compareAndSet(false, true)) {
-                            runtime.steer(session, correction);
+                            runtime.steer(session.id(), correction);
                         }
                     }
                     case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result());

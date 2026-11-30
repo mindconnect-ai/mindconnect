@@ -47,7 +47,7 @@ public class SpringBootDemo {
             Session session = runtime.openSession(assistant);
             String question = "What is the capital of Australia?";
             System.out.println("> " + question);
-            System.out.println(runtime.ask(session, question));
+            System.out.println(runtime.ask(session.id(), question));
         };
     }
 }

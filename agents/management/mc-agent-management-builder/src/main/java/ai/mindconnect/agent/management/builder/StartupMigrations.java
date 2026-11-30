@@ -9,6 +9,7 @@ import ai.mindconnect.agent.migration.AppliedMigration;
 import ai.mindconnect.agent.migration.MigrationRunner;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.NamespaceFirstUse;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
@@ -16,9 +17,11 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 
 /**
- * Brings every namespace's data up to this version, with the migrations it has not had, the first
- * time the namespace is bound after the build — a namespace bound for the first time waits for it —
- * or at once where the runtime works in one fixed scope.
+ * Brings every namespace's data up to this version, with the migrations it has not had: the
+ * installation's own namespace at once, during the build, and any other the first time it is bound
+ * after the build — a namespace bound for the first time waits for it. The own namespace is the one
+ * a call outside any scope works in, which binds nothing: migrated only when a worker first bound it,
+ * it would have its migrations run over what the program had written meanwhile.
  */
 final class StartupMigrations {
 
@@ -45,7 +48,11 @@ final class StartupMigrations {
                     migrations.dataVersion().orElse("(none migrated)"));
         };
         if (scope instanceof ThreadBoundScopeSupplier bound) {
-            bound.onBind(new NamespaceFirstUse("Migrating data", migrate));
+            NamespaceFirstUse firstUse = new NamespaceFirstUse("Migrating data", migrate);
+            bound.onBind(firstUse);
+            bound.runIn(Scope.of(startup), () -> {
+                firstUse.ensure(startup);
+            });
         } else {
             StartupScope.run(scope, startup, () -> migrate.accept(startup));
         }

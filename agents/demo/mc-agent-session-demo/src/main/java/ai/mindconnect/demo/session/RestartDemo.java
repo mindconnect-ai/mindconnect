@@ -3,6 +3,7 @@ package ai.mindconnect.demo.session;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -40,14 +41,14 @@ public final class RestartDemo {
         Path dataDirectory = Files.createTempDirectory("restart-demo");
         AgentDefinition assistant = AgentDefinition.of("assistant", "Remembers the conversation and deploys.",
                 "You are a helpful assistant. When asked to deploy, call the deploy tool. Answer in one short sentence.")
-                .withTool("deploy");
+                .withTools(List.of("deploy"));
 
         SessionId sessionId;
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
             Session session = runtime.openSession(assistant);
             sessionId = session.id();
             String introduction = "My name is Ada and my favourite colour is teal.";
-            System.out.println("> " + introduction + "\n" + runtime.ask(session, introduction));
+            System.out.println("> " + introduction + "\n" + runtime.ask(session.id(), introduction));
         }
 
         System.out.println("--- the runtime is closed; a new one reads " + dataDirectory + " ---");
@@ -55,11 +56,11 @@ public final class RestartDemo {
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
             Session session = runtime.session(sessionId);
             String question = "What is my name and my favourite colour?";
-            System.out.println("> " + question + "\n" + runtime.ask(session, question));
+            System.out.println("> " + question + "\n" + runtime.ask(session.id(), question));
 
             // Part two: a turn that waits for an approval when the runtime closes.
             String request = "Deploy version 1.2 to staging.";
-            Turn waiting = runtime.start(session, request);
+            Turn waiting = runtime.start(session.id(), request);
             System.out.println("> " + request);
             if (!waiting.waitsForAnswer()) {
                 System.out.println("The model did not ask to deploy: " + waiting.outcome().orElseThrow().text());
@@ -73,9 +74,9 @@ public final class RestartDemo {
 
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
             Session session = runtime.session(sessionId);
-            Turn open = runtime.unfinishedTurn(session).orElseThrow();
+            Turn open = runtime.unfinishedTurn(session.id()).orElseThrow();
             System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
-            Turn ended = runtime.resume(open, InterruptionAnswer.approve(open.interruptions().getFirst().id()));
+            Turn ended = runtime.resume(open.id(), InterruptionAnswer.approve(open.interruptions().getFirst().id()));
             System.out.println(ended.outcome().orElseThrow().text() + "\n[" + ended.status() + "]");
         }
     }

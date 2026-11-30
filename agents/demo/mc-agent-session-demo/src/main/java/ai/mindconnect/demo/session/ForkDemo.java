@@ -34,22 +34,22 @@ public final class ForkDemo {
                         .build())
                 .build()) {
             Session original = runtime.openSession(assistant);
-            System.out.println("[original] " + runtime.ask(original, "Remember the code word: falcon."));
+            System.out.println("[original] " + runtime.ask(original.id(), "Remember the code word: falcon."));
 
             Session fork = runtime.sessionService().fork(original.id());
 
-            System.out.println("[original] " + runtime.ask(original, "Also remember the number 7."));
-            System.out.println("[fork]     " + runtime.ask(fork, "Also remember the colour blue."));
+            System.out.println("[original] " + runtime.ask(original.id(), "Also remember the number 7."));
+            System.out.println("[fork]     " + runtime.ask(fork.id(), "Also remember the colour blue."));
 
             String question = "List everything I asked you to remember.";
-            System.out.println("[original] " + runtime.ask(original, question));
-            System.out.println("[fork]     " + runtime.ask(fork, question));
+            System.out.println("[original] " + runtime.ask(original.id(), question));
+            System.out.println("[fork]     " + runtime.ask(fork.id(), question));
 
             System.out.println("Sessions, newest first:");
             for (Session session : runtime.sessionService().list(SessionSpec.LOCAL_USER)) {
                 String name = session.id().equals(fork.id()) ? "fork" : "original";
                 System.out.println("  " + session.id().value() + " (" + name + ", "
-                        + runtime.messages(session).size() + " messages)");
+                        + runtime.messages(session.id()).size() + " messages)");
             }
         }
     }

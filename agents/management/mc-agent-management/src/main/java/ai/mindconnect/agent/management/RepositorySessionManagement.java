@@ -69,31 +69,27 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public ManagedSession open(SessionSpec spec) {
-        if (spec.agent() == null) {
-            throw new IllegalArgumentException("A session needs an agent");
-        }
         Map<String, Object> metadata = new LinkedHashMap<>(spec.metadata());
-        metadata.put(ManagedSession.AGENT, ManagedSession.OWN);
+        // A spec from specOn refers to its stored agent, which every turn follows; any other runs on its own.
+        if (!ManagedSession.REF.equals(metadata.get(ManagedSession.AGENT))) {
+            metadata.put(ManagedSession.AGENT, ManagedSession.OWN);
+        }
         return opened(spec, spec.agent(), metadata);
     }
 
     @Override
-    public ManagedSession open(SessionSpec spec, AgentId agent) {
-        if (spec.agent() != null) {
-            throw new IllegalArgumentException("A session on a stored agent names no agent of its own");
-        }
+    public SessionSpec specOn(UserId user, AgentId agent) {
         AgentDefinition definition = agents.find(agent).map(ManagedAgent::definition).orElseThrow(() ->
                 new IllegalArgumentException("There is no agent " + agent.value()));
-        Map<String, Object> metadata = new LinkedHashMap<>(spec.metadata());
-        metadata.put(ManagedSession.AGENT_ID, agent.value());
-        metadata.put(ManagedSession.AGENT, ManagedSession.REF);
-        return opened(spec, definition, metadata);
+        return SessionSpec.of(user, definition)
+                .withMetadata(ManagedSession.AGENT_ID, agent.value())
+                .withMetadata(ManagedSession.AGENT, ManagedSession.REF);
     }
 
     /** The session the spec describes, on this definition, its directories admitted by the policy. */
     private ManagedSession opened(SessionSpec spec, AgentDefinition definition, Map<String, Object> metadata) {
         UserId user = spec.userId();
-        SessionId parent = spec.parentId();
+        SessionId parent = spec.parentId().orElse(null);
         SessionId id = SessionId.of(UUID.randomUUID().toString());
         // Where the session above it works was admitted when that one was given it.
         Set<String> held = new HashSet<>();
@@ -197,7 +193,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public ManagedSession attach(SessionId sessionId, SessionAttachment file) {
+    public ManagedSession attachFile(SessionId sessionId, SessionAttachment file) {
         return changed(sessionId, session -> {
             List<Object> attached = new ArrayList<>(without(session, file.name()));
             Map<String, Object> entry = new LinkedHashMap<>();
@@ -214,7 +210,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public ManagedSession detach(SessionId sessionId, String fileName) {
+    public ManagedSession detachFile(SessionId sessionId, String fileName) {
         return changed(sessionId, session ->
                 session.withMetadata(ManagedSession.ATTACHMENTS, without(session, fileName)));
     }

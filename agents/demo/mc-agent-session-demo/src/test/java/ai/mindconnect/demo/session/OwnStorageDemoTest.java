@@ -61,7 +61,7 @@ class OwnStorageDemoTest {
                 .build()) {
             Session session = runtime.openSession(AgentDefinition.of("assistant", "Answers.", "You answer."));
 
-            assertThat(runtime.ask(session, "What is the capital of Australia?")).isEqualTo("Canberra.");
+            assertThat(runtime.ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
 
             assertThat(store.sessions).containsKey(session.id());
             assertThat(store.messages.get(session.id())).extracting(StoredMessage::message)

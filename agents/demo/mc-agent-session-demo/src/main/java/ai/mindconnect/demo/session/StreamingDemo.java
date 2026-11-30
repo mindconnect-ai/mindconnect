@@ -36,7 +36,7 @@ public final class StreamingDemo {
 
             String question = "Name the eight planets of the solar system in order from the sun, one per line.";
             System.out.println("> " + question);
-            Turn turn = runtime.start(session, question, event ->
+            Turn turn = runtime.start(session.id(), question, event ->
                     event.as(EventType.TEXT_DELTA).ifPresent(delta -> System.out.print(delta.text())));
             Usage usage = turn.outcome().orElseThrow().usage();
             System.out.printf("%n[%s, %d tokens in, %d out]%n", turn.status(), usage.inputTokens(), usage.outputTokens());

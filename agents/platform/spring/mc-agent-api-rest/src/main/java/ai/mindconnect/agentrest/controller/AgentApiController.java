@@ -320,7 +320,7 @@ public class AgentApiController {
     /** The session with the turn underway in it: what a list of sessions shows as busy or waiting. */
     private SessionResponse answered(ManagedSession session) {
         return SessionResponse.of(session, registry.find(TurnService.class)
-                .flatMap(turns -> turns.runningTurn(session.id())));
+                .flatMap(turns -> turns.unfinishedTurn(session.id())));
     }
 
     @Operation(tags = "Sessions", summary = "List the caller's sessions for an agent")

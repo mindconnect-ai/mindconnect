@@ -82,20 +82,20 @@ class SessionRuntimeRestartTest {
         try (LocalTaskQueue queue = new LocalTaskQueue(tasks); SessionRuntime before = runtime(queue)) {
             session = before.openSession(ASSISTANT);
             model.answer(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
-            waiting = before.start(session, "Deploy it.");
+            waiting = before.start(session.id(), "Deploy it.");
             assertThat(waiting.waitsForAnswer()).isTrue();
-            assertThat(before.steer(session, "Use the staging server.")).isTrue();
+            assertThat(before.steer(session.id(), "Use the staging server.")).isTrue();
         }
 
         try (LocalTaskQueue queue = new LocalTaskQueue(tasks); SessionRuntime after = runtime(queue)) {
             Session resumed = after.session(session.id());
-            Optional<Turn> open = after.unfinishedTurn(resumed);
+            Optional<Turn> open = after.unfinishedTurn(resumed.id());
 
             assertThat(resumed.id()).isEqualTo(session.id());
             assertThat(open).hasValueSatisfying(turn -> assertThat(turn.id()).isEqualTo(waiting.id()));
             model.nextRequest();
             model.answer(TurnMessage.assistant("Deployed to staging."));
-            Turn ended = after.resume(open.get(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
+            Turn ended = after.resume(open.get().id(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.", "Use the staging server.");

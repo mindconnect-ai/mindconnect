@@ -59,10 +59,10 @@ public final class ScriptedModel implements ModelGateway {
     /**
      * One call of the model, as it came in.
      *
-     * @param requestId who the call is for: the turn's id, or the name of a background task with
-     *                  the session's id, such as {@code session-title-<session>}
+     * @param turnId who the call is for: the turn's id, or the name of a background task with
+     *               the session's id, such as {@code session-title-<session>}
      */
-    public record Request(String requestId, String sessionId, LlmPrompt prompt) {
+    public record Request(String turnId, String sessionId, LlmPrompt prompt) {
 
         public String instructions() {
             return prompt.instructions();
@@ -224,11 +224,11 @@ public final class ScriptedModel implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
-        Request request = new Request(requestId, sessionId, prompt);
+    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+        Request request = new Request(turnId, sessionId, prompt);
         for (Route route : routes) {
             if (route.which().test(request)) {
-                return route.script().ask(requestId, sessionId, prompt, events);
+                return route.script().ask(turnId, sessionId, prompt, events);
             }
         }
         Step step = next(request);
@@ -244,7 +244,7 @@ public final class ScriptedModel implements ModelGateway {
 
     /** Nothing to abort: a call answers at once, and one that is held stays held. */
     @Override
-    public void cancel(String requestId) {
+    public void cancel(String turnId) {
     }
 
     private ScriptedModel add(Step step) {
@@ -262,7 +262,7 @@ public final class ScriptedModel implements ModelGateway {
             while (steps.isEmpty() && always == null) {
                 long left = deadline - System.nanoTime();
                 if (left <= 0) {
-                    throw new IllegalStateException("The script has no step left for the call of " + request.requestId());
+                    throw new IllegalStateException("The script has no step left for the call of " + request.turnId());
                 }
                 wait(Math.max(1, left / 1_000_000));
             }

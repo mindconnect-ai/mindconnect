@@ -110,7 +110,7 @@ class ChangingToolPermissionTest {
     }
 
     private static AgentDefinition agentNaming(String toolName) {
-        return AgentDefinition.of("operator", "Operates.", "You operate.").withTool(toolName);
+        return AgentDefinition.of("operator", "Operates.", "You operate.").withTools(List.of(toolName));
     }
 
     /** One turn in which the model calls the tool; the turn as it stands once it ended or waits. */

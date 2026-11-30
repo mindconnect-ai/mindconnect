@@ -41,8 +41,9 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
  * implementation's business — how it learns that a turn stands still depends on what runs the turns.
  * {@link TurnService#submit} and {@link #followUp} return at once, and the turn runs in the
  * background, followed with {@link TurnService#subscribe} or {@link #attach}. Everything else here
- * only connects the two services. The parameters stand in one order: the target — session or
- * turn — then the input, then the listener.
+ * only connects the two services. A session or a turn is named by its id, as the services name
+ * them; what comes back is the object as it stands. The parameters stand in one order: the
+ * target — session or turn — then the input, then the listener.
  */
 public interface SessionRuntime extends AutoCloseable {
 
@@ -71,8 +72,8 @@ public interface SessionRuntime extends AutoCloseable {
      * The session's turn that has not ended yet — one that runs, waits for its tools or waits
      * for an answer — as it stands now; empty when the session is idle.
      */
-    default Optional<Turn> unfinishedTurn(Session session) {
-        return turnService().runningTurn(session.id());
+    default Optional<Turn> unfinishedTurn(SessionId sessionId) {
+        return turnService().unfinishedTurn(sessionId);
     }
 
     /**
@@ -106,15 +107,17 @@ public interface SessionRuntime extends AutoCloseable {
      * Follows a turn that is already under way, as {@link #start} does a new one: its further
      * events go to {@code listener}, and it returns when the turn has ended or waits for an
      * answer — at once for a turn that already stands still.
+     *
+     * @throws IllegalArgumentException if there is no such turn
      */
-    Turn attach(Turn turn, SessionEventListener listener);
+    Turn attach(TurnId turnId, SessionEventListener listener);
 
     /**
      * The messages stored in the session, oldest first: what every turn of it wrote — the user's
      * messages, the tool calls and results, the answers — as the session keeps them. A hook on the
      * model call changes what the model reads, not this.
      */
-    List<TurnMessage> messages(Session session);
+    List<TurnMessage> messages(SessionId sessionId);
 
     /**
      * What the model calls of the session's own turns used, in all and per model and day: each
@@ -123,13 +126,13 @@ public interface SessionRuntime extends AutoCloseable {
      * fork started with, which its source's turns wrote; not what the runtime asks on its own,
      * such as a session's title, which writes no message.
      */
-    SessionUsage usage(Session session);
+    SessionUsage usage(SessionId sessionId);
 
     /**
      * As {@link #usage}, together with that of every session under this one, however deep: the
      * sessions of its sub-agents and its forks taken as children.
      */
-    SessionUsage usageIncludingChildSessions(Session session);
+    SessionUsage usageIncludingChildSessions(SessionId sessionId);
 
     /**
      * Says {@code message} into the turn that runs in the session now: it becomes part of that
@@ -141,8 +144,8 @@ public interface SessionRuntime extends AutoCloseable {
      * @return {@code false} when no turn runs in the session, or it ended meanwhile; then
      *         {@link #followUp} is the way
      */
-    default boolean steer(Session session, String message) {
-        return unfinishedTurn(session).map(turn -> turnService().steer(turn.id(), message)).orElse(false);
+    default boolean steer(SessionId sessionId, String message) {
+        return unfinishedTurn(sessionId).map(turn -> turnService().steer(turn.id(), message)).orElse(false);
     }
 
     /**
@@ -152,8 +155,8 @@ public interface SessionRuntime extends AutoCloseable {
      *
      * @throws TurnRefusedException if a guard refuses the message
      */
-    default Turn followUp(Session session, String message) {
-        TurnId turnId = turnService().submit(TurnRequest.text(session.id(), message));
+    default Turn followUp(SessionId sessionId, String message) {
+        TurnId turnId = turnService().submit(TurnRequest.text(sessionId, message));
         return turnService().find(turnId).orElseThrow();
     }
 
@@ -167,27 +170,29 @@ public interface SessionRuntime extends AutoCloseable {
      * happened: what the loop reports ({@code TurnStreamEvent}: text, tool calls, messages, the
      * approvals and questions it asks), what the runtime adds of it ({@code SessionStreamEvent}:
      * {@code Steered}, {@code ApprovalResolved}, {@code Waiting}, {@code Resumed}, the start and end of
-     * the sub-agents it calls, and its own {@code Done} or {@code Failed}) and the events plugins
+     * the sub-agents it calls, and its own {@code Done}, {@code Failed} or {@code Cancelled}) and the events plugins
      * tell in its session. What the sub-agents say in their own sessions it does not hear. Every
      * event it hears has been handed to it before this method returns. {@link SessionEvent#typed()}
      * gives an event's typed form, {@link SessionEvent#as} a plugin's.
      *
      * @throws TurnRefusedException if a guard refuses the message; no turn exists then
      */
-    Turn start(Session session, String message, SessionEventListener listener);
+    Turn start(SessionId sessionId, String message, SessionEventListener listener);
 
     /**
      * Answers what the turn asked and waits again until it has ended or stops to ask once more;
      * {@code listener} hears what {@link #start} would.
+     *
+     * @throws IllegalArgumentException if there is no such turn
      */
-    Turn resume(Turn turn, List<InterruptionAnswer> answers, SessionEventListener listener);
+    Turn resume(TurnId turnId, List<InterruptionAnswer> answers, SessionEventListener listener);
 
     /**
      * Tells the turn to stop, without waiting; it ends cancelled at the next point it can — what a
      * {@link #start} that blocks on it then returns.
      */
-    default void cancel(Turn turn) {
-        turnService().cancel(turn.id());
+    default void cancel(TurnId turnId) {
+        turnService().cancel(turnId);
     }
 
     /**
@@ -199,14 +204,14 @@ public interface SessionRuntime extends AutoCloseable {
      */
     Subscription subscribe(UserId user, SessionEventListener listener);
 
-    /** As {@link #start(Session, String, SessionEventListener)}, for a program that reads the answer when the turn is over. */
-    default Turn start(Session session, String message) {
-        return start(session, message, event -> { });
+    /** As {@link #start(SessionId, String, SessionEventListener)}, for a program that reads the answer when the turn is over. */
+    default Turn start(SessionId sessionId, String message) {
+        return start(sessionId, message, event -> { });
     }
 
-    /** As {@link #resume(Turn, List, SessionEventListener)}, nobody watching. */
-    default Turn resume(Turn turn, InterruptionAnswer... answers) {
-        return resume(turn, List.of(answers), event -> { });
+    /** As {@link #resume(TurnId, List, SessionEventListener)}, nobody watching. */
+    default Turn resume(TurnId turnId, InterruptionAnswer... answers) {
+        return resume(turnId, List.of(answers), event -> { });
     }
 
     /**
@@ -217,12 +222,12 @@ public interface SessionRuntime extends AutoCloseable {
      * says which and lists what the turn asks; a turn that failed is thrown as a
      * {@link TurnFailedException}, whose failure says what went wrong in a form the caller can act
      * on — a rate limit to wait out, a model that is not configured. A program whose turns may ask uses
-     * {@link #start(Session, String)} and {@link #resume(Turn, InterruptionAnswer...)}.
+     * {@link #start(SessionId, String)} and {@link #resume(TurnId, InterruptionAnswer...)}.
      *
      * @throws TurnRefusedException if a guard refuses the message
      */
-    default String ask(Session session, String message) {
-        Turn turn = start(session, message);
+    default String ask(SessionId sessionId, String message) {
+        Turn turn = start(sessionId, message);
         if (turn.failure().isPresent()) {
             throw new TurnFailedException(turn.failure().get(), null);
         }

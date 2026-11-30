@@ -88,7 +88,7 @@ public final class SessionEditingDemo {
     /** Asks in the session and prints the answer under the name of the agent the session runs on now. */
     private static void ask(ManagementRuntime runtime, SessionId session, String question) {
         String agent = runtime.sessionManagement().agentOf(session).orElseThrow().name();
-        String answer = runtime.sessionRuntime().ask(runtime.sessionRuntime().session(session), question);
+        String answer = runtime.sessionRuntime().ask(session, question);
         System.out.println(agent + " answers \"" + question + "\": " + answer);
     }
 

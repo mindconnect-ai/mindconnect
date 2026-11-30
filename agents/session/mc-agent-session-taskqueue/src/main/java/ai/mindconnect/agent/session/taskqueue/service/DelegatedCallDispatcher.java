@@ -95,7 +95,7 @@ final class DelegatedCallDispatcher {
             TreeMap<Integer, Turn> running = new TreeMap<>();
             for (int i = 0; i < tasks.size(); i++) {
                 Optional<Turn> underway = tasks.get(i).continuesSession()
-                        ? turnService.runningTurn(children.get(i).id()) : Optional.empty();
+                        ? turnService.unfinishedTurn(children.get(i).id()) : Optional.empty();
                 if (underway.isPresent()) {
                     running.put(i, underway.get());
                 } else {

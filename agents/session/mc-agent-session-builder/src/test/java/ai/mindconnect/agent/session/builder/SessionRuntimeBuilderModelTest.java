@@ -57,8 +57,8 @@ class SessionRuntimeBuilderModelTest {
             Session helped = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), assistant));
             Session advised = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), expert));
 
-            assertThat(runtime.ask(helped, "Hi?")).isEqualTo("answered on fast");
-            assertThat(runtime.ask(advised, "Hi?")).isEqualTo("answered on big");
+            assertThat(runtime.ask(helped.id(), "Hi?")).isEqualTo("answered on fast");
+            assertThat(runtime.ask(advised.id(), "Hi?")).isEqualTo("answered on big");
         }
         assertThat(routedTo).containsExactly("fast", "big");
     }

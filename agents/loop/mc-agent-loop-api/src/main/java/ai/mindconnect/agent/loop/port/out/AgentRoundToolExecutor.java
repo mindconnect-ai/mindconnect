@@ -14,7 +14,7 @@ import ai.mindconnect.agent.loop.domain.ToolResult;
  * after another — and what lets a queue-backed implementation run them as
  * child tasks.
  *
- * <p>Progress reporting is the implementation's business: it knows requestId
+ * <p>Progress reporting is the implementation's business: it knows turnId
  * and callId and can publish on the request's channel. The round hands
  * nothing through — a sink it passed along would belong to a round that is
  * long over when the tool finishes.
@@ -29,23 +29,23 @@ public interface AgentRoundToolExecutor {
      * crash — only idempotency here keeps a non-repeatable tool from running
      * twice.
      */
-    void execute(String requestId, String sessionId, ToolCall call);
+    void execute(String turnId, String sessionId, ToolCall call);
 
     /** The state of a started execution. */
     ToolResult result(String sessionId, String callId);
 
     /**
-     * Tells the executions started for {@code requestId} to stop. Their calls
+     * Tells the executions started for {@code turnId} to stop. Their calls
      * stay open in the conversation; the turn that asked for them is over.
      */
-    void cancel(String requestId);
+    void cancel(String turnId);
 
     /**
-     * The calls started for {@code requestId} that wait for someone outside —
+     * The calls started for {@code turnId} that wait for someone outside —
      * a tool that asked instead of answering, a call that needs approval
      * first. They read as running until answered.
      */
-    default List<Interruption> waitingInterruptions(String requestId) {
+    default List<Interruption> waitingInterruptions(String turnId) {
         return List.of();
     }
 

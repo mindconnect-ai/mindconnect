@@ -91,7 +91,7 @@ public final class PermissionPlugin implements Plugin {
                 .filter(tool -> effect(registry, tool.name(), context, () -> false) != PermissionEffect.DENY)
                 .toList());
 
-        SessionToolResolver everyTool = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver everyTool = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
         registry.before(SessionHook.TOOL_CALL, invocation ->
                 switch (effect(registry, invocation.call().toolName(), invocation.context(),
                         () -> everyTool.forSession(invocation.context().agent(), invocation.context().session())
@@ -126,14 +126,16 @@ public final class PermissionPlugin implements Plugin {
 
     /**
      * What holds for a tool, decided as a bare loop decides it ({@link PermissionRule#effectOf(List,
-     * String, Optional, boolean, BooleanSupplier)}): the session's rules, the setting for un-ruled
-     * tools, the agent's own binding and what the tool says of itself.
+     * String, Optional, BooleanSupplier)}): the session's rules, the setting for un-ruled tools and
+     * what the tool says of itself. Last, an agent binding that says to ask makes a tool that would
+     * run ask; it never lets a denied tool through.
      */
     private PermissionEffect effect(PluginRegistry registry, String toolName, AgentContext context,
                                     BooleanSupplier toolAsks) {
         boolean bindingAsks = context.agent().binding(toolName).map(ToolBinding::needsApproval).orElse(false);
-        return PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
+        PermissionEffect effect = PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(context.session()).stream())
-                .toList(), toolName, registry.setting(UNRULED), bindingAsks, toolAsks);
+                .toList(), toolName, registry.setting(UNRULED), toolAsks);
+        return effect == PermissionEffect.ALLOW && bindingAsks ? PermissionEffect.ASK : effect;
     }
 }

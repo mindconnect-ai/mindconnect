@@ -63,7 +63,7 @@ public final class SkillDemo {
             String task = "Write a commit message for this change: the config loader used to throw a "
                     + "NullPointerException when the file had no API key line; now it falls back to the environment.";
             System.out.println("> " + task);
-            Turn turn = runtime.start(session, task, SkillDemo::print);
+            Turn turn = runtime.start(session.id(), task, SkillDemo::print);
             System.out.printf("%n[%s]%n", turn.status());
         }
     }

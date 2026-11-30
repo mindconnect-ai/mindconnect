@@ -62,7 +62,7 @@ public final class SubAgentDemo {
                 """);
         AgentDefinition researcher = AgentDefinition.of("web-researcher", "Reads the web and reports what it says.",
                 "Use web_search, then web_read on the most promising result if needed. Be brief and name the URL.")
-                .withTool("web_search", "web_read");
+                .withTools(List.of("web_search", "web_read"));
         AgentDefinition assistant = AgentDefinition.of("assistant", "Delegates what it cannot do itself.",
                 "You have no web access and no stock list yourself. Hand the web to the web-researcher and "
                         + "the stock to the stock-keeper, then answer in two sentences.")
@@ -86,7 +86,7 @@ public final class SubAgentDemo {
             String question = "How many desks do we have in stock, and who invented the standing desk? "
                     + "Look the second up on the web.";
             System.out.println("> " + question);
-            Turn turn = runtime.start(session, question, SubAgentDemo::print);
+            Turn turn = runtime.start(session.id(), question, SubAgentDemo::print);
             System.out.printf("%n[%s]%n", turn.status());
         }
     }

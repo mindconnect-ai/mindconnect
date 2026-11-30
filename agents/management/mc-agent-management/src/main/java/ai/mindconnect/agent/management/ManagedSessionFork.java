@@ -33,7 +33,7 @@ final class ManagedSessionFork {
         this.sessions = sessions;
         this.store = store;
         this.lifecycle = lifecycle;
-        this.fork = new SessionFork(store, lifecycle::runningTurn);
+        this.fork = new SessionFork(store, lifecycle::unfinishedTurn);
     }
 
     /** The copy of {@code source} under {@code parentId}, told as an opened session where it has no parent. */

@@ -1,5 +1,6 @@
 package ai.mindconnect.demo.session;
 
+import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.annotation.MethodToolResolver;
@@ -38,7 +39,7 @@ public final class SessionDemo {
 
     public static void main(String[] args) {
         AgentDefinition assistant = AgentDefinition.of("assistant", "Knows the warehouse.",
-                "You answer questions about the warehouse in one sentence. Use the tools.").withTool("in_stock");
+                "You answer questions about the warehouse in one sentence. Use the tools.").withTools(List.of("in_stock"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -50,8 +51,8 @@ public final class SessionDemo {
                 .build()) {
             Session session = runtime.openSession(assistant);
 
-            System.out.println(runtime.ask(session, "How many chairs and desks are in stock?"));
-            System.out.println(runtime.ask(session, "And how many of both together?"));
+            System.out.println(runtime.ask(session.id(), "How many chairs and desks are in stock?"));
+            System.out.println(runtime.ask(session.id(), "And how many of both together?"));
         }
     }
 }

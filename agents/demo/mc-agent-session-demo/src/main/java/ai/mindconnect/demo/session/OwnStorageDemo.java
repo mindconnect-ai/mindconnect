@@ -184,7 +184,7 @@ public final class OwnStorageDemo {
             Session session = runtime.openSession(assistant);
             String question = "What is the capital of Australia?";
             System.out.println("> " + question);
-            System.out.println(runtime.ask(session, question));
+            System.out.println(runtime.ask(session.id(), question));
 
             System.out.println("In my store: " + store.sessions.size() + " session, its messages:");
             store.messages.get(session.id()).forEach(stored ->

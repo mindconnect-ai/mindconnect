@@ -44,8 +44,8 @@ public final class SessionRuntimeStub {
         return (SessionRuntime) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{SessionRuntime.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "sessionService" -> service;
-                    case "usage" -> own.get(((Session) args[0]).id());
-                    case "usageIncludingChildSessions" -> withChildren.get(((Session) args[0]).id());
+                    case "usage" -> own.get((SessionId) args[0]);
+                    case "usageIncludingChildSessions" -> withChildren.get((SessionId) args[0]);
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
     }

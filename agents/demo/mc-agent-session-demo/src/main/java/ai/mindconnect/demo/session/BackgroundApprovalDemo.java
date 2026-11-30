@@ -48,7 +48,7 @@ public final class BackgroundApprovalDemo {
     public static void main(String[] args) throws InterruptedException {
         AgentDefinition operator = AgentDefinition.of("operator", "Operates the production server.",
                 "You restart services with restart_service and answer in one sentence.")
-                .withTool("restart_service");
+                .withTools(List.of("restart_service"));
         AgentDefinition lead = AgentDefinition.of("lead", "Answers the user and has operations done.",
                 """
                 You answer the user. Work on the server goes to the sub-agent operator: start it with run_agent
@@ -87,7 +87,7 @@ public final class BackgroundApprovalDemo {
             })) {
                 String task = "Please restart the billing service.";
                 System.out.println("> " + task);
-                runtime.start(session, task);
+                runtime.start(session.id(), task);
                 // The operator works on in the background; its result arrives as a second lead turn.
                 SessionStatus status;
                 while ((status = runtime.awaitIdle(session.id(), Duration.ofMinutes(1))) == SessionStatus.NEEDS_ANSWER) {

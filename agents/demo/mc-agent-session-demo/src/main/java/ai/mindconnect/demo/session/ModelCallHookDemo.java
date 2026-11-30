@@ -40,9 +40,9 @@ public final class ModelCallHookDemo {
 
             AgentDefinition assistant = AgentDefinition.of("assistant", "Answers questions.", "Answer in one sentence.");
             Session session = runtime.openSession(assistant);
-            runtime.start(session, "What is the capital of France?");
+            runtime.start(session.id(), "What is the capital of France?");
             System.out.println("Stored in the session:");
-            for (TurnMessage message : runtime.messages(session)) {
+            for (TurnMessage message : runtime.messages(session.id())) {
                 System.out.println("  " + message.type() + ": " + message.text());
             }
         }

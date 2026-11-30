@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -237,20 +238,20 @@ class TaskQueueWithPluginsTest {
     void the_sessions_running_turn_is_the_one_that_has_not_ended() throws InterruptedException {
         model.script.add(call("c1", "bash", Map.of()));
         model.script.add(TurnMessage.assistant("Done."));
-        assertThat(turns.runningTurn(session.id())).isEmpty();
+        assertThat(turns.unfinishedTurn(session.id())).isEmpty();
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
         Turn interrupted = awaitRest(turnId);
         // A turn that waits for an answer has not ended, and one lined up behind it is not the running one.
         TurnId behind = turns.submit(TurnRequest.text(session.id(), "And then?"));
-        assertThat(turns.runningTurn(session.id())).map(Turn::id).contains(turnId);
+        assertThat(turns.unfinishedTurn(session.id())).map(Turn::id).contains(turnId);
 
         model.script.add(TurnMessage.assistant("Nothing."));
         turns.resume(turnId, List.of(InterruptionAnswer.approve(interrupted.interruptions().get(0).id())));
         awaitRest(turnId);
         awaitRest(behind);
 
-        assertThat(turns.runningTurn(session.id())).isEmpty();
+        assertThat(turns.unfinishedTurn(session.id())).isEmpty();
     }
 
     @Test
@@ -494,7 +495,7 @@ class TaskQueueWithPluginsTest {
         // The chat, and below it sub-agents' sessions one under the other.
         List<Session> chain = new ArrayList<>(List.of(session));
         for (int depth = 1; depth <= SubAgentPlugin.DEFAULT_MAX_DEPTH; depth++) {
-            chain.add(sessions.open(new SessionSpec(UserId.of("ada"), chain.get(depth - 1).id(), LEAD, Map.of())));
+            chain.add(sessions.open(new SessionSpec(UserId.of("ada"), Optional.of(chain.get(depth - 1).id()), LEAD, Map.of())));
         }
         Session deepest = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH);
         Session above = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH - 1);

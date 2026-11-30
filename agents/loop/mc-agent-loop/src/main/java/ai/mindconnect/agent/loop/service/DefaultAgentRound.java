@@ -67,23 +67,23 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     @Override
-    public RoundOutcome execute(String requestId, String sessionId, List<TurnMessage> history,
+    public RoundOutcome execute(String turnId, String sessionId, List<TurnMessage> history,
                                 TurnEventListener events) {
         List<TurnMessage> turn = TurnHistory.currentTurn(history);
         return TurnHistory.allToolCallDone(turn)
-                ? askModel(requestId, sessionId, history, events)
-                : advanceCalls(requestId, sessionId, turn);
+                ? askModel(turnId, sessionId, history, events)
+                : advanceCalls(turnId, sessionId, turn);
     }
 
     @Override
-    public void cancel(String requestId) {
-        llm.cancel(requestId);
-        agentRoundToolExecutor.cancel(requestId);
+    public void cancel(String turnId) {
+        llm.cancel(turnId);
+        agentRoundToolExecutor.cancel(turnId);
     }
 
     @Override
-    public List<Interruption> waitingInterruptions(String requestId) {
-        return agentRoundToolExecutor.waitingInterruptions(requestId);
+    public List<Interruption> waitingInterruptions(String turnId) {
+        return agentRoundToolExecutor.waitingInterruptions(turnId);
     }
 
     @Override
@@ -91,10 +91,10 @@ public final class DefaultAgentRound implements AgentRound {
         agentRoundToolExecutor.answer(answer);
     }
 
-    private RoundOutcome askModel(String requestId, String sessionId, List<TurnMessage> history,
+    private RoundOutcome askModel(String turnId, String sessionId, List<TurnMessage> history,
                                   TurnEventListener events) {
         events.onEvent(new TurnStreamEvent.AskingLlm());
-        LlmAnswer answer = llm.ask(requestId, sessionId, prompt(history), events);
+        LlmAnswer answer = llm.ask(turnId, sessionId, prompt(history), events);
         return new RoundOutcome(answer.message(), outcomeOf(answer), answer.usage(), List.of());
     }
 
@@ -110,7 +110,7 @@ public final class DefaultAgentRound implements AgentRound {
         return callsRequested ? RoundOutcome.Outcome.CALLS_REQUESTED : RoundOutcome.Outcome.ANSWERED;
     }
 
-    private RoundOutcome advanceCalls(String requestId, String sessionId, List<TurnMessage> turn) {
+    private RoundOutcome advanceCalls(String turnId, String sessionId, List<TurnMessage> turn) {
         List<TurnMessage> added = new ArrayList<>();
         List<String> running = new ArrayList<>();
         boolean advanced = false;
@@ -131,7 +131,7 @@ public final class DefaultAgentRound implements AgentRound {
             // gated call is dispatched like any other and simply
             // takes as long as the human takes.
             added.add(TurnMessage.dispatched(call.callId()));
-            agentRoundToolExecutor.execute(requestId, sessionId, call);
+            agentRoundToolExecutor.execute(turnId, sessionId, call);
             advanced = true;
         }
         RoundOutcome.Outcome outcome = advanced

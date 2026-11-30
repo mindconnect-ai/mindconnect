@@ -48,7 +48,7 @@ class ManagementRuntimeBuilderTest {
         try (ManagementRuntime runtime = runtime()) {
             Session session = runtime.sessionRuntime().openSession(ASSISTANT);
 
-            assertThat(runtime.sessionRuntime().ask(session, "Hello?")).isEqualTo(ANSWER);
+            assertThat(runtime.sessionRuntime().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             assertThat(runtime.sessionManagement().find(session.id())).isPresent();
         }
     }
@@ -89,7 +89,7 @@ class ManagementRuntimeBuilderTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = runtime.sessionRuntime().sessionService()
                     .open(SessionSpec.of(ASSISTANT).inDirectory(project));
-            runtime.sessionRuntime().ask(session, "Hello?");
+            runtime.sessionRuntime().ask(session.id(), "Hello?");
         }
 
         LlmPrompt asked = model.requests().stream().filter(request -> request.instructions().startsWith("You help."))
@@ -127,7 +127,7 @@ class ManagementRuntimeBuilderTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
             Session session = runtime.sessionRuntime().openSession(ASSISTANT);
-            assertThat(runtime.sessionRuntime().ask(session, "Hello?")).isEqualTo(ANSWER);
+            assertThat(runtime.sessionRuntime().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             Thread.sleep(300);
 
             assertThat(titleCalls).hasValue(0);

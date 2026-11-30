@@ -94,14 +94,14 @@ class SessionStateAfterRestartTest {
             // Bash, allowed for the rest of the session.
             answers.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
             answers.add(TurnMessage.assistant(LONG));
-            Turn asking = before.start(session, "Run bash.");
+            Turn asking = before.start(session.id(), "Run bash.");
             assertThat(asking.waitsForAnswer()).isTrue();
-            assertThat(before.resume(asking, InterruptionAnswer.approveAlways(asking.interruptions().get(0).id()))
+            assertThat(before.resume(asking.id(), InterruptionAnswer.approveAlways(asking.interruptions().get(0).id()))
                     .status()).isEqualTo(TurnStatus.COMPLETED);
             // The PDF reader, found through the tool search.
             answers.add(TurnMessage.toolCalls(List.of(new ToolCall("c2", "tool_search", Map.of("query", "pdf")))));
             answers.add(TurnMessage.assistant(LONG));
-            assertThat(before.start(session, "Find something that reads PDFs.").status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(before.start(session.id(), "Find something that reads PDFs.").status()).isEqualTo(TurnStatus.COMPLETED);
         }
 
         assertThat(summarised).as("compacted before the restart").isNotEmpty();
@@ -114,7 +114,7 @@ class SessionStateAfterRestartTest {
             answers.add(TurnMessage.toolCalls(List.of(new ToolCall("c3", "bash", Map.of()))));
             answers.add(TurnMessage.assistant("Done again."));
 
-            Turn again = after.start(resumed, "Run bash again.");
+            Turn again = after.start(resumed.id(), "Run bash again.");
 
             // The approval held: bash ran without asking.
             assertThat(again.status()).isEqualTo(TurnStatus.COMPLETED);

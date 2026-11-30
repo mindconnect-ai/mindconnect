@@ -34,7 +34,7 @@ public interface AgentRoundAdvisor {
     }
 
     /** What an advisor may know about the round it wraps. */
-    record RoundContext(String requestId, String sessionId, List<TurnMessage> history) { }
+    record RoundContext(String turnId, String sessionId, List<TurnMessage> history) { }
 
     default RoundOutcome aroundRound(RoundContext context, Execution execution) {
         return execution.proceed();

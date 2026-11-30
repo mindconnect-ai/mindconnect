@@ -100,7 +100,7 @@ public interface TurnService {
      * in the caller's session it is found through the turn that called it
      * ({@link Turn#parent}).
      */
-    Optional<Turn> runningTurn(SessionId sessionId);
+    Optional<Turn> unfinishedTurn(SessionId sessionId);
 
     /**
      * What the turn has written into its session so far, oldest first — the
@@ -146,7 +146,7 @@ public interface TurnService {
      */
     default AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers) {
         List<Interruption> open = openInterruptions(sessionId);
-        Optional<Turn> unfinished = runningTurn(sessionId);
+        Optional<Turn> unfinished = unfinishedTurn(sessionId);
         Map<TurnId, List<InterruptionAnswer>> byTurn = new LinkedHashMap<>();
         List<InterruptionAnswer> notDelivered = new ArrayList<>();
         Set<String> answered = new HashSet<>();

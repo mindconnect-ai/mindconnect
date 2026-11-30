@@ -81,7 +81,7 @@ class LocalSessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
-            runtime.ask(session, "Hello?");
+            runtime.ask(session.id(), "Hello?");
         }
 
         ScriptedModel.Request asked = model.requests().get(0);
@@ -103,7 +103,7 @@ class LocalSessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(searcher).inDirectory(project));
-            runtime.ask(session, "Hello?");
+            runtime.ask(session.id(), "Hello?");
         }
 
         ScriptedModel.Request asked = model.requests().get(0);
@@ -140,7 +140,7 @@ class LocalSessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
-            runtime.ask(session, "Hello?");
+            runtime.ask(session.id(), "Hello?");
         }
 
         assertThat(asked.get(0).tool()).filteredOn(tool -> tool.name().equals("run_agent")).singleElement()
@@ -177,14 +177,14 @@ class LocalSessionRuntimeBuilderTest {
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
                 .permissionRule(PermissionRule.ask("file_write")).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
-            Turn asking = runtime.start(session, "Take a note.");
+            Turn asking = runtime.start(session.id(), "Take a note.");
             assertThat(asking.waitsForAnswer()).isTrue();
-            runtime.resume(asking, InterruptionAnswer.approveAlways(asking.interruptions().get(0).id()));
+            runtime.resume(asking.id(), InterruptionAnswer.approveAlways(asking.interruptions().get(0).id()));
         }
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
                 .permissionRule(PermissionRule.ask("file_write")).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
-            assertThat(runtime.ask(session, "Another note.")).isEqualTo("Written.");
+            assertThat(runtime.ask(session.id(), "Another note.")).isEqualTo("Written.");
         }
 
         assertThat(home.resolve("settings.json")).content().contains("\"projects\"",
@@ -215,14 +215,14 @@ class LocalSessionRuntimeBuilderTest {
     void an_own_tool_is_offered_beside_the_built_in_tools_and_wins_a_name_it_shares_with_one() throws IOException {
         Tool ticket = Tool.of("look_up_ticket", "Looks a ticket up.", Schema.object(), arguments -> "Ticket open.");
         Tool bash = Tool.of("bash", "Our own shell.", Schema.object(), arguments -> "Our own bash ran.");
-        AgentDefinition coder = CODER.withTool("look_up_ticket", "bash", "file_read");
+        AgentDefinition coder = CODER.withTools(List.of("look_up_ticket", "bash", "file_read"));
         List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
         ModelGateway model = callingFirst(new ToolCall("c1", "bash", Map.of("command", "ls")), asked);
 
         String answer;
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
                 .tool(ticket, bash).build()) {
-            answer = runtime.ask(runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project)), "List.");
+            answer = runtime.ask(runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project)).id(), "List.");
         }
 
         assertThat(answer).isEqualTo("Our own bash ran.");
@@ -254,7 +254,7 @@ class LocalSessionRuntimeBuilderTest {
                 .skill(SkillDefinition.of("commit-message", "The company's way of writing commit messages",
                         "Start with the ticket number."))
                 .build()) {
-            runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project)), "Hello?");
+            runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project)).id(), "Hello?");
         }
 
         assertThat(model.requests().get(0).instructions())
@@ -281,7 +281,7 @@ class LocalSessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(answering()).home(home)
                 .plugin(inMemory).build()) {
-            assertThat(runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER)), "Hello?"))
+            assertThat(runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER)).id(), "Hello?"))
                     .isEqualTo(ANSWER);
         }
 
@@ -322,7 +322,7 @@ class LocalSessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
                 .plugin(company).setting(houseRule, "Name the ticket.").build()) {
-            runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER.withTool("file_read")).inDirectory(project)),
+            runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER.withTools(List.of("file_read"))).inDirectory(project)).id(),
                     "Read the notes.");
         }
 
@@ -349,9 +349,9 @@ class LocalSessionRuntimeBuilderTest {
                 .outputGuard((context, answer) -> answer.withText(answer.text() + " (Internal.)"))
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER));
-            assertThatThrownBy(() -> runtime.ask(session, "My password is 123."))
+            assertThatThrownBy(() -> runtime.ask(session.id(), "My password is 123."))
                     .isInstanceOf(TurnRefusedException.class).hasMessageContaining("no passwords");
-            assertThat(runtime.ask(session, "Hello?")).isEqualTo(ANSWER + " (Internal.)");
+            assertThat(runtime.ask(session.id(), "Hello?")).isEqualTo(ANSWER + " (Internal.)");
         }
 
         assertThat(model.requests()).hasSize(1);
@@ -365,8 +365,8 @@ class LocalSessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
                 .unruledTools(PermissionEffect.DENY).build()) {
-            runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER.withTool("grep", "bash"))
-                    .inDirectory(project)), "Hello?");
+            runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER.withTools(List.of("grep", "bash")))
+                    .inDirectory(project)).id(), "Hello?");
         }
 
         assertThat(model.requests().get(0).tools()).extracting(ToolDefinition::name).contains("grep").doesNotContain("bash");
@@ -376,7 +376,7 @@ class LocalSessionRuntimeBuilderTest {
     /** Answers every turn the same; the title a session gets after its first turn has a script of its own. */
     private static ScriptedModel answering() {
         return new ScriptedModel().alwaysAnswer(ANSWER)
-                .forRequests(request -> request.requestId().startsWith("session-title"),
+                .forRequests(request -> request.turnId().startsWith("session-title"),
                         new ScriptedModel().alwaysAnswer("A title"));
     }
 

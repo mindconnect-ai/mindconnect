@@ -3,6 +3,7 @@ package ai.mindconnect.demo.management;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.List;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -45,7 +46,7 @@ public final class SessionStatusDemo {
         UserId ada = UserId.of("ada");
         AgentDefinition assistant = AgentDefinition.of("assistant", "Helps with operations.",
                 "Use your tools. Ask the user with ask_user what only the user knows. Answer in one sentence.")
-                .withTool("restart_service", "ask_user");
+                .withTools(List.of("restart_service", "ask_user"));
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -64,7 +65,7 @@ public final class SessionStatusDemo {
                 ManagedSession managed = runtime.sessionManagement().open(SessionSpec.of(ada, assistant));
                 runtime.sessionManagement().rename(managed.id(), each[0]);
                 // Returns when the turn has ended or waits for an answer.
-                runtime.sessionRuntime().start(runtime.sessionRuntime().session(managed.id()), each[1]);
+                runtime.sessionRuntime().start(managed.id(), each[1]);
             }
             print(runtime, ada);
 

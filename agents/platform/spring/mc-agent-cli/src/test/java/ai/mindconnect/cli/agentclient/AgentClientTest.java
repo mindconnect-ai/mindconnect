@@ -82,9 +82,9 @@ class AgentClientTest {
     private static final String LEADS = "You delegate.";
     private static final String OPERATES = "You operate.";
     private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "Deploys.", OPERATES)
-            .withTool("deploy");
+            .withTools(List.of("deploy"));
     private static final AgentDefinition LEAD = AgentDefinition.of("lead", "Delegates.", LEADS)
-            .withTool("ask_user").withSubAgents(List.of("operator"));
+            .withTools(List.of("ask_user")).withSubAgents(List.of("operator"));
 
     @TempDir
     Path data;

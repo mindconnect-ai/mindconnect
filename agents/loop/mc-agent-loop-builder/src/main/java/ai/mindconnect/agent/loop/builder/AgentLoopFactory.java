@@ -61,8 +61,7 @@ final class AgentLoopFactory {
         // A binding that says to ask makes a tool ask that would run; a denied one stays denied.
         List<PermissionRule> rule = new ArrayList<>();
         runner.tools().stream().filter(ToolBinding::needsApproval)
-                .filter(binding -> PermissionRule.effectOf(permissionRule, binding.name(), PermissionEffect.ALLOW)
-                        != PermissionEffect.DENY)
+                .filter(binding -> !denied(binding.name()))
                 .forEach(binding -> rule.add(PermissionRule.ask(binding.name())));
         rule.addAll(permissionRule);
         return loop(runner.instructions(), runner.modelSettings(), runner.maxRounds(),
@@ -91,8 +90,7 @@ final class AgentLoopFactory {
 
     /** The program's tools as far as {@code named} lets them through and no rule forbids them. */
     private ToolResolver allowed(Predicate<String> named) {
-        Predicate<String> offered = name -> named.test(name)
-                && PermissionRule.effectOf(permissionRule, name, PermissionEffect.ALLOW) != PermissionEffect.DENY;
+        Predicate<String> offered = name -> named.test(name) && !denied(name);
         return new ToolResolver() {
             @Override
             public List<ToolDefinition> toolDefinitions() {
@@ -110,6 +108,11 @@ final class AgentLoopFactory {
      * Which tools a loop takes and the rules its calls are asked by: the program's, behind what the
      * agent's own bindings say.
      */
+    /** Whether a rule takes the tool away; whether the tool asks makes no difference to that. */
+    private boolean denied(String toolName) {
+        return PermissionRule.effectOf(permissionRule, toolName, Optional.empty(), () -> false) == PermissionEffect.DENY;
+    }
+
     private record ToolChoice(Predicate<String> named, List<PermissionRule> rule) { }
 
     private static String withListing(String instructions, String skillListing) {

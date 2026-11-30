@@ -30,7 +30,7 @@ class SessionRuntimeWithoutDateTimeTest {
                 .without(DateTimePlugin.class).without(SessionTitleGeneratorPlugin.class).build()) {
             Session session = runtime.openSession(agent);
             model.answer(TurnMessage.assistant("Done."));
-            runtime.start(session, "Plan.");
+            runtime.start(session.id(), "Plan.");
 
             String instructions = model.nextRequest().instructions();
             assertThat(instructions).startsWith("You are planner.").doesNotContain("## Date and time");

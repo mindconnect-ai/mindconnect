@@ -3,6 +3,7 @@ package ai.mindconnect.adminui.service;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.plugin.llm.SessionUsageMapper;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.trace.domain.LlmCallTraceHeader;
@@ -43,7 +44,7 @@ public class SessionCostService {
 
     /** What the session and every session under it cost; empty for no such session. */
     public Optional<SessionCost> costOf(SessionId sessionId) {
-        return runtime.sessionService().find(sessionId).map(runtime::usageIncludingChildSessions).map(this::costOf);
+        return runtime.sessionService().find(sessionId).map(Session::id).map(runtime::usageIncludingChildSessions).map(this::costOf);
     }
 
     /** What {@code sessions} cost together, each with the sessions under it; a session gone meanwhile adds nothing. */
@@ -51,7 +52,7 @@ public class SessionCostService {
         SessionUsage total = SessionUsage.NONE;
         for (ManagedSession session : sessions) {
             total = total.plus(runtime.sessionService().find(session.id())
-                    .map(runtime::usageIncludingChildSessions).orElse(SessionUsage.NONE));
+                    .map(Session::id).map(runtime::usageIncludingChildSessions).orElse(SessionUsage.NONE));
         }
         return costOf(total);
     }

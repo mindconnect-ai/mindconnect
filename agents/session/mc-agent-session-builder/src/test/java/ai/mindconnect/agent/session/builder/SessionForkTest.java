@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -61,19 +62,19 @@ class SessionForkTest {
     }
 
     private Session open(SessionRuntime runtime, Map<String, Object> metadata) {
-        return runtime.sessionService().open(new SessionSpec(ADA, null, ASSISTANT, metadata));
+        return runtime.sessionService().open(new SessionSpec(ADA, Optional.empty(), ASSISTANT, metadata));
     }
 
     /** Asks in the session with the answer given beforehand, and returns the user's messages the model read. */
     private List<String> asked(SessionRuntime runtime, Session session, String message, String answer)
             throws InterruptedException {
         model.answer(TurnMessage.assistant(answer));
-        runtime.ask(session, message);
+        runtime.ask(session.id(), message);
         return model.nextRequest().userTexts();
     }
 
     private static List<String> texts(SessionRuntime runtime, Session session) {
-        return runtime.messages(session).stream().map(TurnMessage::text).toList();
+        return runtime.messages(session.id()).stream().map(TurnMessage::text).toList();
     }
 
     @Test
@@ -128,15 +129,15 @@ class SessionForkTest {
     void a_turn_that_has_not_ended_stays_with_the_original() throws InterruptedException {
         Session original = open(runtime, Map.of());
         asked(runtime, original, "List the vendors.", "A, B, C.");
-        Turn running = runtime.followUp(original, "Compare them.");
+        Turn running = runtime.followUp(original.id(), "Compare them.");
         model.nextRequest();
 
         Session fork = runtime.sessionService().fork(original.id());
 
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
-        assertThat(runtime.unfinishedTurn(fork)).isEmpty();
+        assertThat(runtime.unfinishedTurn(fork.id())).isEmpty();
         model.answer(TurnMessage.assistant("B is cheapest."));
-        assertThat(runtime.attach(running, event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(runtime.attach(running.id(), event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
     }
 
@@ -145,7 +146,7 @@ class SessionForkTest {
         Session original = open(runtime, Map.of());
         asked(runtime, original, "List the vendors.", "A, B, C.");
         model.answer(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
-        Turn waiting = runtime.start(original, "Clean up.");
+        Turn waiting = runtime.start(original.id(), "Clean up.");
         model.nextRequest();
 
         Session fork = runtime.sessionService().fork(original.id());
@@ -154,7 +155,7 @@ class SessionForkTest {
         assertThat(runtime.turnService().openInterruptions(fork.id())).isEmpty();
         assertThat(asked(runtime, fork, "Drop C.", "A, B.")).containsExactly("List the vendors.", "Drop C.");
         model.answer(TurnMessage.assistant("Cleaned up."));
-        Turn ended = runtime.resume(waiting, InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+        Turn ended = runtime.resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
     }
 

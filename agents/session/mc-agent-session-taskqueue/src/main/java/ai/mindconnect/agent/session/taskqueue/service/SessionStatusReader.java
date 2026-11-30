@@ -65,7 +65,7 @@ final class SessionStatusReader {
      * answer too; with no turn underway they are about to start one.
      */
     private SessionStatus ownStatus(SessionId sessionId) {
-        Optional<Turn> running = turns.runningTurn(sessionId);
+        Optional<Turn> running = turns.unfinishedTurn(sessionId);
         if (running.isPresent()) {
             return running.get().waitsForAnswer() ? SessionStatus.NEEDS_ANSWER : SessionStatus.BUSY;
         }

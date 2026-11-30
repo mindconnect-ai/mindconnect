@@ -75,24 +75,24 @@ class TurnOnFilesAfterRestartTest {
         try (SessionRuntime before = runtime(directory)) {
             session = before.openSession(ASSISTANT);
             model.answer(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
-            waiting = before.start(session, "Deploy it.");
+            waiting = before.start(session.id(), "Deploy it.");
             assertThat(waiting.waitsForAnswer()).isTrue();
         }
 
         try (SessionRuntime after = runtime(directory)) {
             Session resumed = after.session(session.id());
-            Optional<Turn> open = after.unfinishedTurn(resumed);
+            Optional<Turn> open = after.unfinishedTurn(resumed.id());
 
             assertThat(open).hasValueSatisfying(turn -> {
                 assertThat(turn.id()).isEqualTo(waiting.id());
                 assertThat(turn.waitsForAnswer()).isTrue();
             });
             model.answer(TurnMessage.assistant("Deployed."));
-            Turn ended = after.resume(open.get(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
+            Turn ended = after.resume(open.get().id(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.");
-            assertThat(after.unfinishedTurn(resumed)).isEmpty();
+            assertThat(after.unfinishedTurn(resumed.id())).isEmpty();
         }
     }
 
@@ -114,14 +114,14 @@ class TurnOnFilesAfterRestartTest {
             Session resumed = after.session(session.id());
 
             // The queue runs a turn once the runtime's turn service is first used — here by this question.
-            assertThat(after.unfinishedTurn(resumed)).hasValueSatisfying(turn ->
+            assertThat(after.unfinishedTurn(resumed.id())).hasValueSatisfying(turn ->
                     assertThat(turn.id()).isEqualTo(running));
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.");
             model.answer(TurnMessage.assistant("Deployed."));
-            Turn ended = after.attach(after.turnService().find(running).orElseThrow(), event -> { });
+            Turn ended = after.attach(after.turnService().find(running).orElseThrow().id(), event -> { });
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(after.unfinishedTurn(resumed)).isEmpty();
+            assertThat(after.unfinishedTurn(resumed.id())).isEmpty();
         }
     }
 
@@ -145,7 +145,7 @@ class TurnOnFilesAfterRestartTest {
                 .build()) {
             Session found = reading.session(session.id());
             // Handed back, it reads as begun (RUNNING) until a worker takes it up again.
-            assertThat(reading.unfinishedTurn(found)).hasValueSatisfying(turn ->
+            assertThat(reading.unfinishedTurn(found.id())).hasValueSatisfying(turn ->
                     assertThat(turn.id()).isEqualTo(handedBack));
             queued = reading.turnService().submit(TurnRequest.text(session.id(), "And test it."));
             assertThat(model.isAskedWithin(Duration.ofMillis(500))).as("nothing runs without workers").isFalse();
@@ -155,16 +155,16 @@ class TurnOnFilesAfterRestartTest {
 
         try (SessionRuntime after = runtime(directory)) {
             Session resumed = after.session(session.id());
-            assertThat(after.unfinishedTurn(resumed)).hasValueSatisfying(turn ->
+            assertThat(after.unfinishedTurn(resumed.id())).hasValueSatisfying(turn ->
                     assertThat(turn.id()).isEqualTo(handedBack));
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.");
             model.answer(TurnMessage.assistant("Deployed."));
-            assertThat(after.attach(after.turnService().find(handedBack).orElseThrow(), event -> { }).status())
+            assertThat(after.attach(after.turnService().find(handedBack).orElseThrow().id(), event -> { }).status())
                     .isEqualTo(TurnStatus.COMPLETED);
             model.answer(TurnMessage.assistant("Tested."));
-            assertThat(after.attach(after.turnService().find(queued).orElseThrow(), event -> { }).status())
+            assertThat(after.attach(after.turnService().find(queued).orElseThrow().id(), event -> { }).status())
                     .isEqualTo(TurnStatus.COMPLETED);
-            assertThat(after.unfinishedTurn(resumed)).isEmpty();
+            assertThat(after.unfinishedTurn(resumed.id())).isEmpty();
         }
     }
 
@@ -192,9 +192,9 @@ class TurnOnFilesAfterRestartTest {
 
             assertThat(after.turnService().find(running)).hasValueSatisfying(turn ->
                     assertThat(turn.status()).isEqualTo(TurnStatus.FAILED));
-            assertThat(after.unfinishedTurn(resumed)).isEmpty();
+            assertThat(after.unfinishedTurn(resumed.id())).isEmpty();
             model.answer(TurnMessage.assistant("Hello again."));
-            assertThat(after.ask(resumed, "Are you there?")).isEqualTo("Hello again.");
+            assertThat(after.ask(resumed.id(), "Are you there?")).isEqualTo("Hello again.");
         }
     }
 

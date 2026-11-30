@@ -50,7 +50,7 @@ class UsersAndNamespacesTest {
 
     /** Answers every turn the same; the title a session gets after its first turn has a script of its own. */
     private final ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.")
-            .forRequests(request -> request.requestId().startsWith("session-title"),
+            .forRequests(request -> request.turnId().startsWith("session-title"),
                     new ScriptedModel().alwaysAnswer("A title"));
 
     private ManagementRuntime runtime() {
@@ -62,8 +62,8 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = runtime.sessionRuntime().sessionService()
-                        .open(SessionSpec.of(ANNA, ASSISTANT.withTool(ORDER_STATUS_NAME)));
-                runtime.sessionRuntime().ask(session, "What is the status of order A-1002?");
+                        .open(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
+                runtime.sessionRuntime().ask(session.id(), "What is the status of order A-1002?");
             });
 
             assertThat(model.requests().getLast().tools()).extracting(ToolDefinition::name).contains(ORDER_STATUS_NAME);
@@ -130,7 +130,7 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             sameId = runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = open(runtime, ANNA);
-                runtime.sessionRuntime().ask(session, "Question in acme");
+                runtime.sessionRuntime().ask(session.id(), "Question in acme");
                 return session.id();
             });
         }
@@ -139,7 +139,7 @@ class UsersAndNamespacesTest {
 
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(GLOBEX, ANNA), () -> {
-                runtime.sessionRuntime().ask(runtime.sessionRuntime().session(sameId), "Question in globex");
+                runtime.sessionRuntime().ask(sameId, "Question in globex");
             });
 
             assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> said(runtime, sameId)))
@@ -205,7 +205,7 @@ class UsersAndNamespacesTest {
 
     private static Session asked(ManagementRuntime runtime, UserId user) {
         Session session = open(runtime, user);
-        runtime.sessionRuntime().ask(session, "What is the status of order A-1002?");
+        runtime.sessionRuntime().ask(session.id(), "What is the status of order A-1002?");
         return session;
     }
 

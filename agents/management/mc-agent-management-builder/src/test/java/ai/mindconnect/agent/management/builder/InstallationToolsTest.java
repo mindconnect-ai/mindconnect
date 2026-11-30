@@ -3,6 +3,7 @@ package ai.mindconnect.agent.management.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -31,11 +32,11 @@ class InstallationToolsTest {
     void an_agent_that_names_the_todo_and_memory_tools_is_offered_them() {
         ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.");
         AgentDefinition planner = AgentDefinition.of("planner", "Plans.", "You plan.")
-                .withTool("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete");
+                .withTools(List.of("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete"));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build()) {
             Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(UserId.of("ada"), planner));
 
-            runtime.sessionRuntime().ask(session, "Plan my day.");
+            runtime.sessionRuntime().ask(session.id(), "Plan my day.");
 
             assertThat(model.requests().getFirst().tools()).extracting(ToolDefinition::name)
                     .contains("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete");

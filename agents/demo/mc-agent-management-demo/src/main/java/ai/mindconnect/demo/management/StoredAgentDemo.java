@@ -10,13 +10,12 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * A session that follows its stored agent. The agent is stored with {@code AgentManagement.create}, and
- * the session is opened on it by id ({@code SessionManagement.open(spec, agentId)}) instead of on a copy
+ * the session is opened on it by id ({@code SessionManagement.specOn(user, agentId)}) instead of on a copy
  * of its definition. Then the stored agent's instructions change — from English to German — and the
  * next question in the same session is answered in German: every turn of the session runs on the
  * agent as it stands when the turn begins, whichever way the turn starts ({@code SessionRuntime.ask}
@@ -47,17 +46,17 @@ public final class StoredAgentDemo {
                 .build()) {
             ManagedAgent agent = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of(
                     "explainer", "Explains household things.", "Answer in one short sentence, in English.")));
-            ManagedSession managed = runtime.sessionManagement().open(SessionSpec.of(ada), agent.id());
+            ManagedSession managed = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ada, agent.id()));
             Session session = runtime.sessionRuntime().session(managed.id());
 
-            System.out.println("1. agent version " + agent.version() + ": " + runtime.sessionRuntime().ask(session, question));
+            System.out.println("1. agent version " + agent.version() + ": " + runtime.sessionRuntime().ask(session.id(), question));
 
             ManagedAgent changed = runtime.agentManagement().update(agent.id(), agent.version(), stored ->
                     stored.withDefinition(AgentDefinition.of("explainer", "Explains household things.",
                             "Answer in one short sentence, in German.")));
 
             System.out.println("2. agent version " + changed.version() + ", same session: "
-                    + runtime.sessionRuntime().ask(session, question));
+                    + runtime.sessionRuntime().ask(session.id(), question));
         }
     }
 }

@@ -24,7 +24,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 
 /**
  * A session on a stored agent that hands work to a stored sub-agent: the sub-agent's session runs on
@@ -45,10 +44,10 @@ class StoredSubAgentTest {
                     AgentDefinition.of("researcher", "Researches.", "Researcher instructions.")));
             ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(
                     AgentDefinition.of("lead", "Leads.", "Lead instructions.").withSubAgents(List.of("researcher"))));
-            ManagedSession opened = runtime.sessionManagement().open(SessionSpec.of(UserId.of("ada")), lead.id());
+            ManagedSession opened = runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
             Session session = runtime.sessionRuntime().session(opened.id());
 
-            runtime.sessionRuntime().ask(session, "Research it.");
+            runtime.sessionRuntime().ask(session.id(), "Research it.");
 
             assertThat(model.instructions).hasSizeGreaterThanOrEqualTo(3);
             assertThat(model.instructions.get(0)).contains("Lead instructions.");

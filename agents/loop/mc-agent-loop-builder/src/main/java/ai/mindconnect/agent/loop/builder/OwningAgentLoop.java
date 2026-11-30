@@ -35,8 +35,8 @@ final class OwningAgentLoop implements AgentLoop {
     }
 
     @Override
-    public void cancel(String requestId) {
-        loop.cancel(requestId);
+    public void cancel(String turnId) {
+        loop.cancel(turnId);
     }
 
     @Override

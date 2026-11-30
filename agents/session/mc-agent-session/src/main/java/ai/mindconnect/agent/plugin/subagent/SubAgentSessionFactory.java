@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -69,7 +70,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
         List<Session> opened = new ArrayList<>();
         try {
             for (int i = 0; i < agentTasks.size(); i++) {
-                opened.add(sessions.get().open(new SessionSpec(callerSession.userId(), callerSession.id(),
+                opened.add(sessions.get().open(new SessionSpec(callerSession.userId(), Optional.of(callerSession.id()),
                         called.get(i), metadata(callerSession, callId, names.get(i)))));
             }
         } finally {

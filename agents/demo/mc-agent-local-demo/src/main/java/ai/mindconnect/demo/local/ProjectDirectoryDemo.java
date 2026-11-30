@@ -3,6 +3,7 @@ package ai.mindconnect.demo.local;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -95,7 +96,7 @@ public final class ProjectDirectoryDemo {
         AgentDefinition coder = AgentDefinition.of("coder", "Changes code in the working directory.",
                         "You are a coding agent. Follow the instructions of the user and of the project, and load "
                                 + "a skill before doing what it is for.")
-                .withTool("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob");
+                .withTools(List.of("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob"));
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -128,7 +129,7 @@ public final class ProjectDirectoryDemo {
                 String task = "A 25 % discount on 80 should give 60, but PriceCalculator gives 80. Fix it, add a "
                         + "test and propose a commit message.";
                 System.out.println("> " + task);
-                Turn turn = runtime.start(session, task);
+                Turn turn = runtime.start(session.id(), task);
                 System.out.printf("%n%s%n[%s]%n", turn.outcome().map(TurnOutcome::text).orElse(""), turn.status());
             }
         }

@@ -39,7 +39,7 @@ public final class ApprovalDemo {
         Path workspace = Files.createTempDirectory("approval-demo");
         AgentDefinition assistant = AgentDefinition.of("assistant", "Works in a directory of its own.",
                 "You work in a directory of your own. Use the tools, then answer in one sentence.")
-                .withTool("file_write", "bash");
+                .withTools(List.of("file_write", "bash"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -55,7 +55,7 @@ public final class ApprovalDemo {
             Session session = runtime.openSession(assistant);
             String task = "Write hello.txt containing 'hello', then use bash to count the characters in it.";
             System.out.println("> " + task);
-            Turn turn = runtime.start(session, task, ApprovalDemo::print);
+            Turn turn = runtime.start(session.id(), task, ApprovalDemo::print);
             while (turn.waitsForAnswer()) {
                 List<InterruptionAnswer> answers = new ArrayList<>();
                 for (Interruption waiting : turn.interruptions()) {
@@ -64,7 +64,7 @@ public final class ApprovalDemo {
                             ? InterruptionAnswer.approve(waiting.id())
                             : InterruptionAnswer.reject(waiting.id(), "the user said no"));
                 }
-                turn = runtime.resume(turn, answers, ApprovalDemo::print);
+                turn = runtime.resume(turn.id(), answers, ApprovalDemo::print);
             }
             System.out.printf("%n[%s]%n", turn.status());
         }

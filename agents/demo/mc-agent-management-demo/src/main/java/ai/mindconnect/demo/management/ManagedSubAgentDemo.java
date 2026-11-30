@@ -20,7 +20,6 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
@@ -79,7 +78,7 @@ public final class ManagedSubAgentDemo {
             runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher",
                     "Looks things up in the archive of the company Nordlicht.",
                     "Search the archive with a few keywords, then answer in one sentence from what it returns.")
-                    .withTool("archive_search")));
+                    .withTools(List.of("archive_search"))));
             ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("lead",
                     "Answers questions about the company Nordlicht.",
                     "You have no archive: hand every question about Nordlicht to the researcher with run_agent, "
@@ -90,7 +89,7 @@ public final class ManagedSubAgentDemo {
                     .withSubAgents(List.of("researcher"))));
 
             SessionRuntime sessions = runtime.sessionRuntime();
-            ManagedSession managed = runtime.sessionManagement().open(SessionSpec.of(UserId.of("ada")), lead.id());
+            ManagedSession managed = runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
             Session session = sessions.session(managed.id());
             Map<SessionId, String> labels = new ConcurrentHashMap<>();
             try (Subscription events = sessions.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
@@ -108,12 +107,12 @@ public final class ManagedSubAgentDemo {
             })) {
                 String alone = "When was Nordlicht founded, and by whom?";
                 System.out.println("> " + alone);
-                sessions.ask(session, alone);
+                sessions.ask(session.id(), alone);
 
                 String withOther = "What was Nordlicht's first product, and how many sold in its first year? "
                         + "And what is 17 times 23?";
                 System.out.println("> " + withOther);
-                sessions.start(session, withOther);
+                sessions.start(session.id(), withOther);
                 System.out.println("[session " + sessions.awaitIdle(session.id(), Duration.ofMinutes(2)) + "]");
             }
         }

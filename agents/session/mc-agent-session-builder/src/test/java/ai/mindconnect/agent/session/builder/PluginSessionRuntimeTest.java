@@ -81,7 +81,7 @@ class PluginSessionRuntimeTest {
         try (SessionRuntime runtime = runtime()) {
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
 
-            Turn turn = runtime.start(session, "Hi", NOBODY);
+            Turn turn = runtime.start(session.id(), "Hi", NOBODY);
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("Hello.");
@@ -94,10 +94,10 @@ class PluginSessionRuntimeTest {
 
         try (SessionRuntime runtime = runtime()) {
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
-            Turn ended = runtime.start(session, "Hi", NOBODY);
+            Turn ended = runtime.start(session.id(), "Hi", NOBODY);
 
             // Nothing answered, nothing set going: the turn has long stood still when the wait begins.
-            Turn again = runtime.resume(ended, List.of(), NOBODY);
+            Turn again = runtime.resume(ended.id(), List.of(), NOBODY);
 
             assertThat(again.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(again.id()).isEqualTo(ended.id());
@@ -111,7 +111,7 @@ class PluginSessionRuntimeTest {
         try (SessionRuntime runtime = runtime()) {
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
 
-            Turn turn = runtime.start(session, "Run it", NOBODY);
+            Turn turn = runtime.start(session.id(), "Run it", NOBODY);
 
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(turn.interruptions()).hasSize(1);
@@ -127,8 +127,8 @@ class PluginSessionRuntimeTest {
 
         try (SessionRuntime runtime = runtime()) {
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
-            Turn waiting = runtime.start(session, "Run it", event -> started.add(event.kind()));
-            runtime.resume(waiting, List.of(InterruptionAnswer.approve("c1")), event -> resumed.add(event.kind()));
+            Turn waiting = runtime.start(session.id(), "Run it", event -> started.add(event.kind()));
+            runtime.resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")), event -> resumed.add(event.kind()));
         }
 
         assertThat(started).contains("asking_llm", "approval_requested").last().isEqualTo("waiting");
@@ -143,7 +143,7 @@ class PluginSessionRuntimeTest {
         try (SessionRuntime runtime = runtime()) {
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
 
-            assertThatThrownBy(() -> runtime.ask(session, "Hi"))
+            assertThatThrownBy(() -> runtime.ask(session.id(), "Hi"))
                     .isInstanceOfSatisfying(TurnFailedException.class, failed -> assertThat(failed.failure())
                             .isEqualTo(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "rate limit (HTTP 429)")));
         }
@@ -156,7 +156,7 @@ class PluginSessionRuntimeTest {
         try (SessionRuntime runtime = runtime()) {
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
 
-            Turn turn = runtime.start(session, "Hi", NOBODY);
+            Turn turn = runtime.start(session.id(), "Hi", NOBODY);
 
             assertThat(turn.status()).isEqualTo(TurnStatus.FAILED);
         }

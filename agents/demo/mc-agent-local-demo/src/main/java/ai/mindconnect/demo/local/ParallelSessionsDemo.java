@@ -61,15 +61,15 @@ public final class ParallelSessionsDemo {
                          System.out.println(session + "done: " + done.status());
                          answered.countDown();
                      }
-                     case SessionStreamEvent.Failed failed -> {
-                         System.out.println(session + "failed: " + failed.message());
+                     case SessionStreamEvent.BrokenOff brokenOff -> {
+                         System.out.println(session + "broke off: " + brokenOff.message());
                          answered.countDown();
                      }
                      default -> { }
                  }
              })) {
             // Queued without waiting: the three turns run side by side.
-            questions.forEach(question -> runtime.followUp(runtime.openSession(assistant), question));
+            questions.forEach(question -> runtime.followUp(runtime.openSession(assistant).id(), question));
             // Until the subscription has heard each turn end.
             answered.await();
         }

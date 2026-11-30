@@ -50,9 +50,9 @@ class AgentLoopBuilderAgentTest {
     @Test
     void the_agent_takes_the_tools_and_skills_it_names_and_calls_only_the_sub_agents_it_names() {
         AgentDefinition lead = AgentDefinition.of("lead", "Leads.", "You lead.").withModel("big")
-                .withTool("search").withSkills(List.of("citations")).withSubAgents(List.of("researcher"));
+                .withTools(List.of("search")).withSkills(List.of("citations")).withSubAgents(List.of("researcher"));
         AgentDefinition researcher = AgentDefinition.of("researcher", "Looks things up.", "You research.")
-                .withModel("small").withTool("bash");
+                .withModel("small").withTools(List.of("bash"));
         AgentDefinition stranger = AgentDefinition.of("stranger", "Nobody called.", "You lurk.");
 
         TurnOutcome outcome = new AgentLoopBuilder()

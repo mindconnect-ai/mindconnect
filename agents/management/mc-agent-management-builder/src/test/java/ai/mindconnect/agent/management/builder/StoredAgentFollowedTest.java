@@ -22,7 +22,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -47,7 +46,7 @@ class StoredAgentFollowedTest {
                 .build()) {
             ManagedAgent stored = runtime.agentManagement().create(ManagedAgent.of(
                     AgentDefinition.of("helper", "Helps.", "First instructions.")));
-            ManagedSession session = runtime.sessionManagement().open(SessionSpec.of(ADA), stored.id());
+            ManagedSession session = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ADA, stored.id()));
             TurnService turns = runtime.sessionRuntime().turnService();
 
             awaitEnd(turns, turns.submit(TurnRequest.text(session.id(), "One.")));
@@ -66,12 +65,12 @@ class StoredAgentFollowedTest {
                 .build()) {
             ManagedAgent stored = runtime.agentManagement().create(ManagedAgent.of(
                     AgentDefinition.of("helper", "Helps.", "First instructions.")));
-            ManagedSession opened = runtime.sessionManagement().open(SessionSpec.of(ADA), stored.id());
+            ManagedSession opened = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ADA, stored.id()));
             Session session = runtime.sessionRuntime().sessionService().find(opened.id()).orElseThrow();
 
-            runtime.sessionRuntime().start(session, "One.");
+            runtime.sessionRuntime().start(session.id(), "One.");
             edit(runtime, stored, "Second instructions.");
-            runtime.sessionRuntime().start(session, "Two.");
+            runtime.sessionRuntime().start(session.id(), "Two.");
 
             assertThat(model.instructions).hasSize(2);
             assertThat(model.instructions.get(1)).contains("Second instructions.").doesNotContain("First instructions.");

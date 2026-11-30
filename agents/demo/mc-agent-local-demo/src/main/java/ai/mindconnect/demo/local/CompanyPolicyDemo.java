@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -96,7 +97,7 @@ public final class CompanyPolicyDemo {
 
         /** {@code ALLOW} for a tool the company says nothing about: then the other rules decide. */
         private PermissionEffect effect(String tool) {
-            return PermissionRule.effectOf(rules, tool, PermissionEffect.ALLOW);
+            return PermissionRule.effectOf(rules, tool, Optional.of(PermissionEffect.ALLOW), () -> false);
         }
     }
 
@@ -113,7 +114,7 @@ public final class CompanyPolicyDemo {
 
         AgentDefinition coder = AgentDefinition.of("coder", "Writes files and runs commands.",
                 "You work in the project with your tools. Answer in one sentence.")
-                .withTool("file_write", "file_read", "bash");
+                .withTools(List.of("file_write", "file_read", "bash"));
 
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -135,7 +136,7 @@ public final class CompanyPolicyDemo {
                     .inDirectory(Files.createTempDirectory("project")));
             String task = "Write notes.txt containing 'hello', then show it with `cat notes.txt` in bash.";
             System.out.println("> " + task);
-            Turn turn = runtime.start(session, task, CompanyPolicyDemo::print);
+            Turn turn = runtime.start(session.id(), task, CompanyPolicyDemo::print);
             while (turn.waitsForAnswer()) {
                 List<InterruptionAnswer> answers = new ArrayList<>();
                 for (Interruption waiting : turn.interruptions()) {
@@ -143,7 +144,7 @@ public final class CompanyPolicyDemo {
                             + " -> yes (answered by the demo)");
                     answers.add(InterruptionAnswer.approve(waiting.id()));
                 }
-                turn = runtime.resume(turn, answers, CompanyPolicyDemo::print);
+                turn = runtime.resume(turn.id(), answers, CompanyPolicyDemo::print);
             }
             System.out.printf("%n[%s]%n", turn.status());
         }

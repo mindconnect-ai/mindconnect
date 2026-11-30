@@ -68,6 +68,6 @@ class SkillSourcePluginTest {
         registry.set(SkillFilePlugin.USER_SKILLS, userSkills);
         registry.provide(SkillRepository.class, () -> stored);
         registry.install(new SkillSourcePlugin());
-        return SessionSkillResolver.combined(() -> registry.all(SessionSkillResolver.class)).forSession(session);
+        return SessionSkillResolver.combinedEachTime(() -> registry.all(SessionSkillResolver.class)).forSession(session);
     }
 }

@@ -94,7 +94,7 @@ public final class TaskQueuePlugin implements Plugin {
         registry.provide(SessionService.class, () -> new DefaultSessionService(
                 registry.get(SessionStore.class), registry.get(SessionRepository.class),
                 new SessionFork(registry.get(SessionStore.class),
-                        sessionId -> registry.get(TurnService.class).runningTurn(sessionId)),
+                        sessionId -> registry.get(TurnService.class).unfinishedTurn(sessionId)),
                 registry.get(SessionEventHub.class)));
         registry.provide(QueuedBackgroundWork.class,
                 () -> new QueuedBackgroundWork(queue.get(),
@@ -109,7 +109,7 @@ public final class TaskQueuePlugin implements Plugin {
                     ? queue::register : (type, worker) -> { };
             SessionStore sessions = registry.get(SessionStore.class);
             HookRunner hooks = registry::run;
-            SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
+            SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
             SessionEventHub events = registry.get(SessionEventHub.class);
             TurnAcceptor acceptor = new TurnAcceptor(sessions,
                     () -> registry.all(ModelSettingsResolver.class), hooks);

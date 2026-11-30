@@ -103,15 +103,15 @@ public final class LlmChatModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
         Cancellation cancellation = new Cancellation();
-        inFlight.put(requestId, cancellation);
+        inFlight.put(turnId, cancellation);
         StreamedAnswer answer = new StreamedAnswer(events);
         // The gateway reports on a thread of its own; what it reports is handed on
         // from this one, where the turn's namespace is bound.
         List<LlmCallEvent> reported = new CopyOnWriteArrayList<>();
         try {
-            chat.chatStreaming(gatewayRequest(requestId, prompt), answer::accept, cancellation, reported::add);
+            chat.chatStreaming(gatewayRequest(turnId, prompt), answer::accept, cancellation, reported::add);
         } catch (RuntimeException e) {
             // A closed connection surfaces as a failed call; for a call that
             // was told to stop it is the expected end, and what arrived
@@ -121,8 +121,8 @@ public final class LlmChatModelGateway implements ModelGateway {
             }
             return namingTheModel(answer.interrupted(), reported);
         } finally {
-            inFlight.remove(requestId);
-            reported.forEach(event -> traces.onCall(requestId, event));
+            inFlight.remove(turnId);
+            reported.forEach(event -> traces.onCall(turnId, event));
         }
         return namingTheModel(cancellation.isCancelled() ? answer.interrupted() : answer.complete(reported), reported);
     }
@@ -164,8 +164,8 @@ public final class LlmChatModelGateway implements ModelGateway {
     }
 
     @Override
-    public void cancel(String requestId) {
-        Cancellation cancellation = inFlight.get(requestId);
+    public void cancel(String turnId) {
+        Cancellation cancellation = inFlight.get(turnId);
         if (cancellation != null) {
             cancellation.cancel();
         }
@@ -178,13 +178,13 @@ public final class LlmChatModelGateway implements ModelGateway {
         return model == null ? Optional.empty() : configurations.apply(model);
     }
 
-    private LlmChatGatewayRequest gatewayRequest(String requestId, LlmPrompt prompt) {
+    private LlmChatGatewayRequest gatewayRequest(String turnId, LlmPrompt prompt) {
         ModelSettings settings = prompt.modelSettings();
         List<LlmMessage> messages = new ArrayList<>();
         if (!prompt.instructions().isBlank()) {
             messages.add(LlmMessage.system(prompt.instructions()));
         }
-        MediaParts mediaParts = new MediaParts(media, configuration(settings).orElse(null), requestId, prompt.tool());
+        MediaParts mediaParts = new MediaParts(media, configuration(settings).orElse(null), turnId, prompt.tool());
         prompt.history().forEach(message -> llmMessage(message, mediaParts).ifPresent(messages::add));
 
         return LlmChatGatewayRequestMapper.request(settings, defaultConfig, messages, prompt.tool().stream()

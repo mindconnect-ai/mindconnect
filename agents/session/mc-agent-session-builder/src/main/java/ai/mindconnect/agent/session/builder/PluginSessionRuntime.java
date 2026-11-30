@@ -69,24 +69,24 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public List<TurnMessage> messages(Session session) {
-        return registry.get(SessionStore.class).messages(session.id());
+    public List<TurnMessage> messages(SessionId sessionId) {
+        return registry.get(SessionStore.class).messages(sessionId);
     }
 
     @Override
-    public SessionUsage usage(Session session) {
+    public SessionUsage usage(SessionId sessionId) {
         Map<String, Boolean> ofThisSession = new HashMap<>();
-        return SessionUsage.of(registry.get(SessionStore.class).history(session.id()).stream()
+        return SessionUsage.of(registry.get(SessionStore.class).history(sessionId).stream()
                 .filter(stored -> stored.message().turnId() == null || ofThisSession.computeIfAbsent(
-                        stored.message().turnId(), turnId -> isTurnOf(session, turnId)))
+                        stored.message().turnId(), turnId -> isTurnOf(sessionId, turnId)))
                 .toList());
     }
 
     @Override
-    public SessionUsage usageIncludingChildSessions(Session session) {
-        SessionUsage counted = usage(session);
-        for (Session child : registry.get(SessionRepository.class).findByParent(session.id())) {
-            counted = counted.plus(usageIncludingChildSessions(child));
+    public SessionUsage usageIncludingChildSessions(SessionId sessionId) {
+        SessionUsage counted = usage(sessionId);
+        for (Session child : registry.get(SessionRepository.class).findByParent(sessionId)) {
+            counted = counted.plus(usageIncludingChildSessions(child.id()));
         }
         return counted;
     }
@@ -96,28 +96,34 @@ public final class PluginSessionRuntime implements SessionRuntime {
      * service does not know counts as the session's: what a fork was given stays counted once its
      * source is gone.
      */
-    private boolean isTurnOf(Session session, String turnId) {
-        return turnService().find(TurnId.of(turnId)).map(turn -> turn.sessionId().equals(session.id())).orElse(true);
+    private boolean isTurnOf(SessionId sessionId, String turnId) {
+        return turnService().find(TurnId.of(turnId)).map(turn -> turn.sessionId().equals(sessionId)).orElse(true);
     }
 
     @Override
-    public Turn start(Session session, String message, SessionEventListener listener) {
-        return untilItStops(session.id(), listener, true,
-                () -> turnService().submit(TurnRequest.text(session.id(), message)));
+    public Turn start(SessionId sessionId, String message, SessionEventListener listener) {
+        return untilItStops(sessionId, listener, true,
+                () -> turnService().submit(TurnRequest.text(sessionId, message)));
     }
 
     @Override
-    public Turn resume(Turn turn, List<InterruptionAnswer> answers, SessionEventListener listener) {
-        return untilItStops(turn.sessionId(), listener, !answers.isEmpty(), () -> {
-            turnService().resume(turn.id(), answers);
-            return turn.id();
+    public Turn resume(TurnId turnId, List<InterruptionAnswer> answers, SessionEventListener listener) {
+        return untilItStops(sessionOf(turnId), listener, !answers.isEmpty(), () -> {
+            turnService().resume(turnId, answers);
+            return turnId;
         });
     }
 
     @Override
-    public Turn attach(Turn turn, SessionEventListener listener) {
+    public Turn attach(TurnId turnId, SessionEventListener listener) {
         // Nothing is set going: a turn that already stands still is looked at once, any other waited for.
-        return untilItStops(turn.sessionId(), listener, false, turn::id);
+        return untilItStops(sessionOf(turnId), listener, false, () -> turnId);
+    }
+
+    /** The session the turn runs in, whose stream the wait follows. */
+    private SessionId sessionOf(TurnId turnId) {
+        return turnService().find(turnId).map(Turn::sessionId).orElseThrow(() ->
+                new IllegalArgumentException("There is no turn " + turnId.value()));
     }
 
     /**

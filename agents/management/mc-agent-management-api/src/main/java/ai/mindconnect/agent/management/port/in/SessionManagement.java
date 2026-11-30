@@ -42,8 +42,8 @@ public interface SessionManagement {
     }
 
     /**
-     * Opens a session that runs on a definition of its own: the spec's agent.
-     * What the spec says beside — its user, the session it is opened under,
+     * Opens a session that runs on the spec's agent: a definition of its own, or, for a spec made by
+     * {@link #specOn}, the stored agent as it stands when a turn begins. What the spec says beside — its user, the session it is opened under,
      * its directories, other metadata such as {@link ManagedSession#TYPE} —
      * is the session's. Under a parent, the new session may work where the
      * parent works without the policy being asked again.
@@ -54,20 +54,19 @@ public interface SessionManagement {
      * directory the session gets the one the policy assigns. Without a
      * {@link ManagedSession#TYPE} it is a {@link ManagedSession#CHAT}.
      *
-     * @throws IllegalArgumentException for a spec without an agent, or a
-     *         directory the policy refuses
+     * @throws IllegalArgumentException for a directory the policy refuses
      */
     ManagedSession open(SessionSpec spec);
 
     /**
-     * Opens a session that runs on a stored agent, as that agent stands when a
-     * turn begins; the spec ({@link SessionSpec#of(UserId)}) names no agent of
-     * its own. Otherwise as {@link #open(SessionSpec)}.
+     * The spec of the user's session on a stored agent, to be made further with the spec's own
+     * methods and opened with {@link #open(SessionSpec)}: its agent is the stored one as it stands
+     * now, and its metadata refers to it ({@link ManagedSession#AGENT_ID}), so the session follows
+     * the stored agent from turn to turn.
      *
-     * @throws IllegalArgumentException for an agent that does not exist, a
-     *         spec that names an agent too, or a directory the policy refuses
+     * @throws IllegalArgumentException for an agent that does not exist
      */
-    ManagedSession open(SessionSpec spec, AgentId agent);
+    SessionSpec specOn(UserId user, AgentId agent);
 
     /**
      * A new session that starts where this one stands: with everything said so far, and from then on
@@ -119,10 +118,10 @@ public interface SessionManagement {
     ManagedSession setMetadata(SessionId sessionId, String key, Object value);
 
     /** Attaches a file to the session; a file of the same name it already holds is replaced. */
-    ManagedSession attach(SessionId sessionId, SessionAttachment file);
+    ManagedSession attachFile(SessionId sessionId, SessionAttachment file);
 
     /** Takes the file of that name from the session; nothing changes if it holds none. */
-    ManagedSession detach(SessionId sessionId, String fileName);
+    ManagedSession detachFile(SessionId sessionId, String fileName);
 
     /**
      * A definition of the session's own to run on; what was said stays. A

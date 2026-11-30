@@ -53,8 +53,8 @@ final class RuntimeChatTurn implements WorkflowAgentCalls.PendingAnswer {
                                 "the turn ended " + done.status().name().toLowerCase(Locale.ROOT)));
                     }
                 }
-                case SessionStreamEvent.Failed failed when own ->
-                        outcome.completeExceptionally(new IllegalStateException(failed.message()));
+                case SessionStreamEvent.BrokenOff brokenOff when own ->
+                        outcome.completeExceptionally(new IllegalStateException(brokenOff.message()));
                 default -> { }
             }
         });

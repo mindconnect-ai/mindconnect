@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionEvent;
@@ -108,7 +109,8 @@ class TurnEventViewMapperTest {
     void what_a_client_does_not_show_has_no_view() {
         assertThat(view(own(new SessionStreamEvent.Waiting()))).isEmpty();
         assertThat(view(own(new SessionStreamEvent.Resumed()))).isEmpty();
-        assertThat(view(own(new SessionStreamEvent.Failed(TurnStatus.FAILED, "broken")))).isEmpty();
+        assertThat(view(own(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "broken"))))).isEmpty();
+        assertThat(view(own(new SessionStreamEvent.Cancelled("cancelled")))).isEmpty();
         assertThat(view(own(new TurnInterruptionEvent.InputRequested("q1", "question", "ask_user", Map.of()))))
                 .isEmpty();
         assertThat(view(new SessionEvent("review.started", SESSION, TURN, null, Map.of()))).isEmpty();

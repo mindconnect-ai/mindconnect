@@ -54,7 +54,7 @@ public final class NamespaceDemo {
                     AgentDefinition assistant = runtime.agentManagement().findByName("assistant").orElseThrow().definition();
                     Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(anna, assistant));
                     System.out.println(scope.namespace().value() + ": "
-                            + runtime.sessionRuntime().ask(session, "Who do you work for, and what do you make?"));
+                            + runtime.sessionRuntime().ask(session.id(), "Who do you work for, and what do you make?"));
                 });
             }
             for (Scope scope : List.of(acme, globex, Scope.local())) {

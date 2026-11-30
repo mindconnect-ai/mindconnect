@@ -197,7 +197,7 @@ class BackgroundSubAgentTest {
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Both ran.");
         assertThat(turns.messages(leadTurn)).extracting(TurnMessage::text).contains(REPORT);
-        assertThat(turns.runningTurn(lead.id())).isEmpty();
+        assertThat(turns.unfinishedTurn(lead.id())).isEmpty();
     }
 
     @Test
@@ -224,8 +224,8 @@ class BackgroundSubAgentTest {
     /** The turn of the lead's sub-agent session operator-1 that has not ended. */
     private TurnId backgroundTurn() throws InterruptedException {
         Session child = registry.get(ChildSessionFactory.class).subAgentSession("operator-1", lead);
-        await(() -> turns.runningTurn(child.id()).isPresent());
-        return turns.runningTurn(child.id()).orElseThrow().id();
+        await(() -> turns.unfinishedTurn(child.id()).isPresent());
+        return turns.unfinishedTurn(child.id()).orElseThrow().id();
     }
 
     /** Waits until the turn stands still: ended, or interrupted and waiting for an answer. */

@@ -1,11 +1,9 @@
 package ai.mindconnect.agent.loop.domain;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 /**
  * What an agent is: its instructions, the model it prefers, the tools it may
@@ -83,11 +81,13 @@ public record AgentDefinition(
                 modelSettings.reasoningEffort(), modelSettings.extra()));
     }
 
-    /** This agent with these tools too, each offered at once. */
-    public AgentDefinition withTool(String... toolName) {
-        List<ToolBinding> more = new ArrayList<>(tools);
-        Stream.of(toolName).filter(name -> !uses(name)).map(ToolBinding::of).forEach(more::add);
-        return new AgentDefinition(name, description, instructions, modelSettings, more, maxRounds, metadata);
+    /**
+     * This agent with exactly these tools, by name, each offered at once, in place of the ones it
+     * named before; an empty list is none.
+     */
+    public AgentDefinition withTools(List<String> toolNames) {
+        return new AgentDefinition(name, description, instructions, modelSettings,
+                toolNames.stream().distinct().map(ToolBinding::of).toList(), maxRounds, metadata);
     }
 
     /**

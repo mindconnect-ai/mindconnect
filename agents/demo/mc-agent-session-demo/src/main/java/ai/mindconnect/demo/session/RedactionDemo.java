@@ -58,12 +58,12 @@ public final class RedactionDemo {
                     AgentDefinition.of("assistant", "Confirms contact details.",
                             "Send the confirmation, then confirm the user's name, login, e-mail and phone in two lines. "
                                     + "Keep placeholders in square brackets exactly as written.")
-                            .withTool("send_confirmation")));
+                            .withTools(List.of("send_confirmation"))));
 
             String message = "I am Ada Lovelace, login alovelace, e-mail ada@example.com, phone +44 20 7946 0018. "
                     + "Please confirm.";
             System.out.println("user wrote:     " + message);
-            String answer = runtime.ask(session, message);
+            String answer = runtime.ask(session.id(), message);
             System.out.println("model was sent: " + redaction.lastUserMessage());
             System.out.println("user sees:\n" + answer);
 
@@ -72,12 +72,12 @@ public final class RedactionDemo {
             String again = "Repeat my e-mail address and phone number, each on a line of its own.";
             System.out.println("\nuser wrote:     " + again);
             System.out.println("user sees, as it streams:");
-            runtime.start(session, again, event ->
+            runtime.start(session.id(), again, event ->
                     event.as(EventType.TEXT_DELTA).ifPresent(delta -> System.out.print(delta.text())));
             System.out.println("\nmodel was sent: " + redaction.lastUserMessage());
 
             System.out.println("\nstored in the session:");
-            for (TurnMessage stored : runtime.messages(session)) {
+            for (TurnMessage stored : runtime.messages(session.id())) {
                 System.out.println("  " + stored.type() + ": " + stored.text());
             }
         }

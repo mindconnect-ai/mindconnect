@@ -123,7 +123,7 @@ public class SessionFileService {
      */
     private boolean record(SessionId sessionId, SessionAttachment attached, java.util.Optional<Path> copy) {
         try {
-            ManagedSession session = sessions().attach(sessionId, attached);
+            ManagedSession session = sessions().attachFile(sessionId, attached);
             copy.map(c -> c.getParent().getParent().toString())
                     .filter(dir -> !reaches(session.directories(), Path.of(dir)))
                     .ifPresent(dir -> {
@@ -232,7 +232,7 @@ public class SessionFileService {
                 // The record and the entry are gone; a stale copy is harmless.
             }
         }));
-        sessions().detach(sessionId, fileName);
+        sessions().detachFile(sessionId, fileName);
     }
 
     /**

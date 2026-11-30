@@ -37,6 +37,7 @@ import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -168,7 +169,7 @@ class TurnStopEventTest {
     }
 
     @Test
-    void a_turn_whose_model_is_rate_limited_fails_with_that_kind_and_keeps_the_error_it_always_kept()
+    void a_turn_whose_model_is_rate_limited_fails_with_that_kind_and_tells_it_beside_the_error_it_always_kept()
             throws InterruptedException {
         script.add(new TurnFailedException(
                 new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"), null));
@@ -179,8 +180,13 @@ class TurnStopEventTest {
         assertThat(turns.find(turnId).orElseThrow().failure())
                 .contains(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"));
         assertThat(heard).filteredOn(event -> event.is(EventType.ERROR)).singleElement()
-                .satisfies(event -> assertThat(event.details())
-                        .isEqualTo(Map.of("status", "FAILED", "message", "OpenAI rate limit (HTTP 429)")));
+                .satisfies(event -> {
+                    // The shape it always had, the kind one key more.
+                    assertThat(event.details()).isEqualTo(Map.of("status", "FAILED",
+                            "message", "OpenAI rate limit (HTTP 429)", "failureKind", "RATE_LIMITED"));
+                    assertThat(event.typed()).isEqualTo(new SessionStreamEvent.Failed(
+                            new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)")));
+                });
     }
 
     @Test
@@ -243,6 +249,13 @@ class TurnStopEventTest {
 
         assertThat(stopsOf(turnId, 2)).containsExactly("waiting", "error");
         assertThat(statusAtStop).containsExactly(TurnStatus.INTERRUPTED, TurnStatus.CANCELLED);
+        // Told in the shape it always had, kind error with the status CANCELLED, and read as a cancellation.
+        assertThat(heard).filteredOn(event -> event.is(EventType.ERROR)).singleElement()
+                .satisfies(event -> {
+                    assertThat(event.details()).containsOnlyKeys("status", "message")
+                            .containsEntry("status", "CANCELLED");
+                    assertThat(event.typed()).isInstanceOf(SessionStreamEvent.Cancelled.class);
+                });
     }
 
     @Test

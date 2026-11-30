@@ -33,7 +33,7 @@ class SessionRuntimeWithoutMcpTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().chatGateway(chatGateway).defaultModel("fast")
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            assertThat(runtime.ask(runtime.openSession(AgentDefinition.of("assistant", "Greets.", "Greet.")), "Hi"))
+            assertThat(runtime.ask(runtime.openSession(AgentDefinition.of("assistant", "Greets.", "Greet.")).id(), "Hi"))
                     .isEqualTo("answered on fast");
         }
     }

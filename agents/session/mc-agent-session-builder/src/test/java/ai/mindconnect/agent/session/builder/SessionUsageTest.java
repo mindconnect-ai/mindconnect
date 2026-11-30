@@ -42,12 +42,12 @@ class SessionUsageTest {
     void two_turns_on_different_models_are_summed_and_kept_apart_per_model() {
         model.usage(100, 10).answer("First.").usage(200, 20).answer("Second.");
         Session session = runtime.openSession(ASSISTANT);
-        runtime.ask(session, "One?");
+        runtime.ask(session.id(), "One?");
         runtime.sessionService().changeAgent(session.id(), ASSISTANT.withModelSettings(ModelSettings.ofModel("strong")));
 
-        runtime.ask(session, "Two?");
+        runtime.ask(session.id(), "Two?");
 
-        SessionUsage usage = runtime.usage(session);
+        SessionUsage usage = runtime.usage(session.id());
         assertThat(usage.total()).isEqualTo(Usage.of(300, 30));
         assertThat(usage.byModel()).extracting(SessionUsage.ModelUsage::llmConfigName, SessionUsage.ModelUsage::usage)
                 .containsExactly(tuple("fast", Usage.of(100, 10)), tuple("strong", Usage.of(200, 20)));
@@ -61,10 +61,10 @@ class SessionUsageTest {
                 .answer("It is found.");
         Session session = runtime.openSession(ASSISTANT.withSubAgents(List.of("researcher")));
 
-        runtime.ask(session, "Where is SUP-42?");
+        runtime.ask(session.id(), "Where is SUP-42?");
 
-        assertThat(runtime.usage(session).total()).isEqualTo(Usage.of(200, 20));
-        SessionUsage withChildren = runtime.usageIncludingChildSessions(session);
+        assertThat(runtime.usage(session.id()).total()).isEqualTo(Usage.of(200, 20));
+        SessionUsage withChildren = runtime.usageIncludingChildSessions(session.id());
         assertThat(withChildren.total()).isEqualTo(Usage.of(250, 25));
         assertThat(withChildren.byModel()).extracting(SessionUsage.ModelUsage::llmConfigName)
                 .containsExactly("fast", "small");
@@ -74,12 +74,12 @@ class SessionUsageTest {
     void a_fork_counts_its_own_turns_and_not_the_history_it_started_with() {
         model.usage(100, 10).answer("Before the fork.").answer("In the fork.");
         Session source = runtime.openSession(ASSISTANT);
-        runtime.ask(source, "Before?");
+        runtime.ask(source.id(), "Before?");
         Session fork = runtime.sessionService().fork(source.id());
 
-        runtime.ask(fork, "After?");
+        runtime.ask(fork.id(), "After?");
 
-        assertThat(runtime.usage(fork).total()).isEqualTo(Usage.of(100, 10));
-        assertThat(runtime.usage(source).total()).isEqualTo(Usage.of(100, 10));
+        assertThat(runtime.usage(fork.id()).total()).isEqualTo(Usage.of(100, 10));
+        assertThat(runtime.usage(source.id()).total()).isEqualTo(Usage.of(100, 10));
     }
 }

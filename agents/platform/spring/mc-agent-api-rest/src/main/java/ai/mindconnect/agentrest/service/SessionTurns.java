@@ -38,7 +38,7 @@ public class SessionTurns {
 
     /** Whether there was a turn to cancel. */
     public boolean cancel(SessionId sessionId) {
-        Optional<Turn> running = registry.get(TurnService.class).runningTurn(sessionId);
+        Optional<Turn> running = registry.get(TurnService.class).unfinishedTurn(sessionId);
         running.ifPresent(turn -> registry.get(TurnService.class).cancel(turn.id()));
         return running.isPresent();
     }

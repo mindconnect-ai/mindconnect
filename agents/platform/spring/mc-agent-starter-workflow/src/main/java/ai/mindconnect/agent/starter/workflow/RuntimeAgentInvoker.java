@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.starter.workflow;
 
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -43,9 +42,11 @@ final class RuntimeAgentInvoker implements AgentInvoker {
         this.callers = callers;
         this.calls = new WorkflowAgentCalls(
                 name -> agents().findByName(name).map(agent -> agent.id()),
-                (agent, user) -> SessionId.of(registry.get(SessionManagement.class).open(
-                        SessionSpec.of(user).withMetadata(ManagedSession.TYPE, WorkflowAgentCalls.SESSION_TYPE),
-                        agent).id().value()),
+                (agent, user) -> {
+                    SessionManagement sessions = registry.get(SessionManagement.class);
+                    return SessionId.of(sessions.open(sessions.specOn(user, agent)
+                            .withMetadata(ManagedSession.TYPE, WorkflowAgentCalls.SESSION_TYPE)).id().value());
+                },
                 (session, message) -> new RuntimeChatTurn(registry,
                         session, message),
                 timeout);

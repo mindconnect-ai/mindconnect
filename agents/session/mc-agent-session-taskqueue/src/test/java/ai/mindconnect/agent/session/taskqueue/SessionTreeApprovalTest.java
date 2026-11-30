@@ -157,7 +157,7 @@ class SessionTreeApprovalTest {
 
         ApprovalRequested request = awaitRequest();
         Session child = registry.get(ChildSessionFactory.class).subAgentSession("operator-1", lead);
-        assertThat(request.turnId()).isEqualTo(turns.runningTurn(child.id()).orElseThrow().id().value());
+        assertThat(request.turnId()).isEqualTo(turns.unfinishedTurn(child.id()).orElseThrow().id().value());
         assertThat(request.originSessionId()).isEqualTo(child.id().value());
         assertThat(request.interruptionId()).isEqualTo("b1");
         assertThat(turns.openInterruptions(lead.id())).singleElement().satisfies(open -> {

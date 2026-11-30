@@ -27,11 +27,9 @@ final class RepositoryLlmCallTraceListener implements LlmCallTraceListener {
     }
 
     @Override
-    public void onCall(String requestId, LlmCallEvent event) {
-        // In a session the request id of a model call is its turn's id.
-        TurnId turnId = TurnId.of(requestId);
-        turns.get().find(turnId).ifPresent(turn -> traces.save(LlmCallTrace.of(
-                new TraceContext(turn.sessionId(), turnId.value(), null, 0, turn.agent().name()),
+    public void onCall(String turnId, LlmCallEvent event) {
+        turns.get().find(TurnId.of(turnId)).ifPresent(turn -> traces.save(LlmCallTrace.of(
+                new TraceContext(turn.sessionId(), turnId, null, 0, turn.agent().name()),
                 event)));
     }
 }

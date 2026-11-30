@@ -19,7 +19,7 @@ for several users as `mc-agent-management-bundle` (see
 Tool weather = Tool.of("get_weather", "The weather in a city.",
         Schema.object().prop("city", Schema.string()).require("city"),
         arguments -> "Sunny in " + arguments.get("city"));
-AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.").withTool("get_weather");
+AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.").withTools(List.of("get_weather"));
 
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
         .model(LlmConfig.builder()
@@ -29,13 +29,13 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .build())
         .tool(weather)
         .build()) {
-    Session session = runtime.sessionService().open(SessionSpec.of(assistant));
+    SessionId session = runtime.sessionService().open(SessionSpec.of(assistant)).id();
     System.out.println(runtime.ask(session, "Weather in Paris?"));
     System.out.println(runtime.ask(session, "And in Rome?"));      // the same conversation
 }
 ```
 
-`runtime.ask(session, message)` says the message, waits for the turn and returns
+`runtime.ask(sessionId, message)` says the message, waits for the turn and returns
 the answer. A turn that ends without one — it stops to ask, reaches the round
 cap or is cancelled — is thrown as a `TurnNotCompletedException` rather than
 returned as an empty answer, the same exception the loop's `ask` throws; its
@@ -45,7 +45,7 @@ program can act on — `RATE_LIMITED` (try later), `MODEL_UNAVAILABLE` (the prov
 is overloaded or down, after the config's retries and fallbacks),
 `MODEL_NOT_CONFIGURED`, or `OTHER` for anything the runtime does not tell apart —
 and the `message` the turn keeps as its error. A program whose turns may ask takes
-`runtime.start(session, message)` and `runtime.resume(turn, answers…)`, which
+`runtime.start(sessionId, message)` and `runtime.resume(turnId, answers…)`, which
 return the `Turn`; both take a `SessionEventListener` as well, for a program that
 shows the turn as it goes. `Turn.outcome()` and `Turn.failure()` are `Optional`s:
 the outcome is there once the turn came to one, the failure only for a turn that
@@ -59,7 +59,7 @@ The listener hears the turn's events on its session's stream, in order, and all
 of them before `start` returns: what the loop reports (text as it is written,
 tool calls, messages, the approvals and questions the turn asks), what the
 runtime adds (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, the start and
-end of the sub-agents it calls, its own `Done` or `Failed`) and what plugins tell
+end of the sub-agents it calls, its own `Done`, `Failed` — with the `TurnFailure` — or `Cancelled`) and what plugins tell
 in the session. `event.typed()` gives the typed form, `event.as(type)` one kind:
 
 ```java
@@ -110,14 +110,14 @@ A program that lets its user talk while a turn runs, or comes back to a session
 after a restart, has eight more calls:
 
 ```java
-Session session = runtime.openSession(assistant);                 // new session
-Session session = runtime.session(sessionId);                     // continue after a restart
+SessionId session = runtime.openSession(assistant).id();          // new session
+Session stored = runtime.session(sessionId);                      // continue after a restart
 Optional<Turn> open = runtime.unfinishedTurn(session);            // a turn still running or waiting
-Turn turn = runtime.attach(open.get(), listener);                 // follow a turn already under way
+Turn turn = runtime.attach(open.get().id(), listener);            // follow a turn already under way
 runtime.steer(session, "Skip vendor C, they went out of business."); // into the running turn
 runtime.followUp(session, "Then summarise it in three lines.");      // queued for after the turn
-List<TurnMessage> stored = runtime.messages(session);               // what the session stored, oldest first
-runtime.cancel(turn);                                              // stop it; it ends cancelled
+List<TurnMessage> said = runtime.messages(session);                 // what the session stored, oldest first
+runtime.cancel(turn.id());                                         // stop it; it ends cancelled
 ```
 
 - `session(sessionId)` returns the stored session and throws an
@@ -255,7 +255,7 @@ ScriptedModel model = new ScriptedModel()
         .answer("SUP-42 is open.");
 try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).tool(lookUpTicket)
         .without(SessionTitleGeneratorPlugin.class).build()) {
-    assertThat(runtime.ask(runtime.openSession(agent), "How is SUP-42?")).isEqualTo("SUP-42 is open.");
+    assertThat(runtime.ask(runtime.openSession(agent).id(), "How is SUP-42?")).isEqualTo("SUP-42 is open.");
 }
 assertThat(model.requests().get(1).messages().getLast().text()).contains("open");
 ```
@@ -272,7 +272,7 @@ script answered — instructions, tools and messages for assertions — and
 under way: a call that finds no step waits up to ten seconds for one. The
 runtime's own calls, such as a session's title after its first turn, take steps
 too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
-`forRequests(request -> request.requestId().startsWith("session-title"), …)`.
+`forRequests(request -> request.turnId().startsWith("session-title"), …)`.
 
 ## What the builder takes
 
@@ -375,9 +375,10 @@ session of one user — in every namespace, those opened later and the sub-agent
 its session.
 
 A session on a stored agent is opened through the management, with the same `SessionSpec` the
-session runtime takes, naming the agent by its id:
-`sessionManagement().open(SessionSpec.of(user).inDirectory(project), agent.id())`; one on a
-definition of its own is `sessionManagement().open(SessionSpec.of(user, definition))`. The spec
+session runtime takes, made by the management from the agent's id:
+`sessionManagement().open(sessionManagement().specOn(user, agent.id()).inDirectory(project))`; one on a
+definition of its own is `sessionManagement().open(SessionSpec.of(user, definition))`. There is no
+spec without an agent. The spec
 also says `childOf(parent)`, `withAdditionalDirectories(…)` and `withMetadata(ManagedSession.TYPE,
 …)`; each directory passes the installation's `SessionDirectoryPolicy`. A turn in such a session is
 started with `sessionManagement().submitOnCurrentAgent(TurnRequest.text(sessionId, text))`, so it
@@ -451,7 +452,7 @@ try (ManagementRuntime runtime = new ManagementRuntimeBuilder().model(config).da
     Scope anna = Scope.of(new Namespace("acme"), UserId.of("anna"));
     runtime.userToolService().add(anna.user(), NewUserTool.of("order_status").build());
     String answer = runtime.runIn(anna, () -> runtime.sessionRuntime().ask(
-            runtime.sessionRuntime().sessionService().open(SessionSpec.of(anna.user(), assistant)),
+            runtime.sessionRuntime().sessionService().open(SessionSpec.of(anna.user(), assistant)).id(),
             "What is the status of order A-1002?"));
 }
 ```
@@ -481,7 +482,7 @@ from code (`subAgent(…)`), the project and the home.
 
 ```java
 try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).subAgent(coder).build()) {
-    Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
+    SessionId session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project)).id();
     try (Subscription events = runtime.subscribe(SessionSpec.LOCAL_USER, event ->
             System.out.println(event.sessionId().value() + " " + event.kind()))) {
         runtime.ask(session, "Fix the failing test.");
@@ -529,7 +530,7 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
             return BeforeOutcome.proceed(invocation);
         }))
         .build()) {
-    runtime.ask(runtime.sessionService().open(SessionSpec.of(companyCoder).inDirectory(project)),
+    runtime.ask(runtime.sessionService().open(SessionSpec.of(companyCoder).inDirectory(project)).id(),
             "A customer asks about SUP-42. What do I tell them?");
 }
 ```
@@ -710,6 +711,8 @@ runtime.sessionService().subscribeIncludingChildSessions(sessionId, event -> {
         case TurnStreamEvent.ToolCallStarted call -> show(call.toolName(), call.arguments());
         case TurnInterruptionEvent.ApprovalRequested asked -> ask(asked);
         case SessionStreamEvent.Done done -> finish(done.text());
+        case SessionStreamEvent.Failed failed -> fail(failed.failure());  // RATE_LIMITED, MODEL_UNAVAILABLE, …
+        case SessionStreamEvent.Cancelled cancelled -> finish("");
         default -> { }
     }
 });
@@ -747,7 +750,7 @@ same stream; a client that does not know the kind passes it by
 (`SessionStreamEvent.Other`).
 
 The stream tells what happens from now on. A client that opens while a turn
-runs asks `runtime.turnService().runningTurn(sessionId)`: the turn that has not
+runs asks `runtime.turnService().unfinishedTurn(sessionId)`: the turn that has not
 ended, with its status. Over REST a session carries that as `turnId` and
 `turnStatus`. Whoever submitted a turn and follows that one turn to its end
 subscribes to the turn (`runtime.turnService().subscribe(turnId, …)`): the same
@@ -756,7 +759,7 @@ listener that comes late.
 
 Events are told inside the process that runs the turn. With a task queue
 shared by several nodes, a listener on another node hears nothing;
-`runningTurn` is right on every node.
+`unfinishedTurn` is right on every node.
 
 ### Following a user's sessions
 

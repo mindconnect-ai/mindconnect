@@ -86,7 +86,7 @@ public final class LeadAgentDemo {
                 6. Answer with "FINAL:", the English and the German text.
                 For a message from a sub-agent: answer with the one word "Noted."; do not plan or hand out again.
                 """)
-                .withTool("house_rule_violations")
+                .withTools(List.of("house_rule_violations"))
                 .withSubAgents(List.of("copywriter", "translator"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
@@ -141,7 +141,7 @@ public final class LeadAgentDemo {
                 String task = "Write a product text for our steel thermos bottle 'Polar' (keeps drinks hot for "
                         + "12 hours, 0.5 litres, dishwasher-safe) and a German version of it.";
                 System.out.println("> " + task);
-                runtime.start(session, task);
+                runtime.start(session.id(), task);
                 // A sub-agent's message is a turn of its own for the lead: it follows the one above.
                 System.out.printf("%n[session %s]%n", runtime.awaitIdle(session.id(), Duration.ofMinutes(5)));
             }

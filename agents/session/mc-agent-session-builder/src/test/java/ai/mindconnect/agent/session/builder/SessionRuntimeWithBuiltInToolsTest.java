@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 class SessionRuntimeWithBuiltInToolsTest {
 
     private static final AgentDefinition READER = AgentDefinition.of("reader", "Reads.", "You read.")
-            .withTool("file_read");
+            .withTools(List.of("file_read"));
 
     private final ModelGateway silent = new ModelGateway() {
         @Override
@@ -78,13 +79,13 @@ class SessionRuntimeWithBuiltInToolsTest {
         List<String> changing = List.of("bash", "file_write", "file_edit", "process_kill");
         List<String> reading = List.of("file_read", "file_list", "glob", "grep", "process_list");
         AgentDefinition worker = AgentDefinition.of("worker", "Works.", "You work.")
-                .withTool(changing.toArray(String[]::new)).withTool(reading.toArray(String[]::new));
+                .withTools(Stream.concat(changing.stream(), reading.stream()).toList());
         PluginRegistry registry = new DefaultPluginRegistry();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
                 .tools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(worker));
-            ToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class))
+            ToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                     .forSession(worker, session);
 
             changing.forEach(name -> assertThat(tools.resolve(name).orElseThrow().needsApproval()).as(name).isTrue());
@@ -93,7 +94,7 @@ class SessionRuntimeWithBuiltInToolsTest {
     }
 
     private static String read(PluginRegistry registry, Session session) {
-        ToolOutput output = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class))
+        ToolOutput output = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                 .forSession(READER, session).resolve("file_read").orElseThrow()
                 .execute(new ToolCall("c1", "file_read", Map.of("path", "notes.txt")));
         return ((ToolOutput.Completed) output).text();

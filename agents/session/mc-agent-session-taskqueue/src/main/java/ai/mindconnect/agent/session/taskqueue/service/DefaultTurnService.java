@@ -92,7 +92,7 @@ public final class DefaultTurnService implements TurnService {
     /**
      * Lines up a turn a tool call handed to a sub-agent session, which the
      * call submits as its child: in the session's line it is the turn
-     * {@link #runningTurn} finds while it runs, so a message sent to that
+     * {@link #unfinishedTurn} finds while it runs, so a message sent to that
      * session meanwhile is steered into it instead of starting a second turn.
      *
      * @return the turn of the session it has to wait for, empty when none
@@ -128,7 +128,7 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public Optional<Turn> runningTurn(SessionId sessionId) {
+    public Optional<Turn> unfinishedTurn(SessionId sessionId) {
         // From the end of the session's line back to the first turn that has not ended.
         Optional<Turn> running = Optional.empty();
         Optional<TurnId> next = order.last(sessionId);
@@ -162,7 +162,7 @@ public final class DefaultTurnService implements TurnService {
     @Override
     public List<Interruption> openInterruptions(SessionId sessionId) {
         List<Interruption> open = new ArrayList<>();
-        runningTurn(sessionId).ifPresent(turn -> open.addAll(turn.interruptions()));
+        unfinishedTurn(sessionId).ifPresent(turn -> open.addAll(turn.interruptions()));
         for (SessionId child : childSessions.apply(sessionId)) {
             open.addAll(openInterruptions(child));
         }

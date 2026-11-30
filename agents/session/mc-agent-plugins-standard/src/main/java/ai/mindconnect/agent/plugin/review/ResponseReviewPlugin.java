@@ -119,7 +119,7 @@ public final class ResponseReviewPlugin implements Plugin {
                         "role", message.type() == TurnMessage.Type.USER ? "user" : "agent",
                         "content", message.text()))
                 .toList();
-        AgentResolver agents = SessionAgentResolver.combined(() -> registry.all(SessionAgentResolver.class))
+        AgentResolver agents = SessionAgentResolver.combinedEachTime(() -> registry.all(SessionAgentResolver.class))
                 .forSession(context.session());
         String response = answer.text();
         for (String name : reviewers) {

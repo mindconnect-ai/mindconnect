@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
 
 /**
@@ -103,16 +104,45 @@ public sealed interface SessionStreamEvent extends StreamEvent {
     }
 
     /**
-     * The turn broke off: it failed ({@link TurnStatus#FAILED}), or was cancelled before it could end
-     * itself ({@link TurnStatus#CANCELLED}). Its kind on a stream is {@code error}.
+     * The turn broke off before it came to an outcome: it {@linkplain Failed failed}, or it was
+     * {@linkplain Cancelled cancelled}. Both are one kind on a stream, {@code error}, told apart by
+     * the {@code status} it is kept with.
      */
-    record Failed(TurnStatus status, String message) implements SessionStreamEvent {
-        @Override public String kind() {
+    sealed interface BrokenOff extends SessionStreamEvent {
+
+        /** What happened, for a person. */
+        String message();
+
+        @Override default String kind() {
             return "error";
+        }
+    }
+
+    /**
+     * The turn failed ({@link TurnStatus#FAILED}); its failure says what went wrong in a form a
+     * listener can act on, as {@code Turn.failure()} does. Kept with the status {@code FAILED},
+     * the {@code message} and, for any kind but {@link TurnFailure.Kind#OTHER}, the kind under
+     * {@code failureKind}; an event kept without one reads back as {@code OTHER}.
+     */
+    record Failed(TurnFailure failure) implements BrokenOff {
+        @Override public String message() {
+            return failure.message();
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("status", status.name(), "message", message);
+            Map<String, Object> details = StreamEvent.detailsOf("status", TurnStatus.FAILED.name(),
+                    "message", failure.message());
+            if (failure.kind() != TurnFailure.Kind.OTHER) {
+                details.put("failureKind", failure.kind().name());
+            }
+            return details;
+        }
+    }
+
+    /** The turn was cancelled before it could end itself ({@link TurnStatus#CANCELLED}). */
+    record Cancelled(String message) implements BrokenOff {
+        @Override public Map<String, Object> toDetails() {
+            return StreamEvent.detailsOf("status", TurnStatus.CANCELLED.name(), "message", message);
         }
     }
 

@@ -197,7 +197,7 @@ class RepositorySessionManagementTest {
                             submitted.add(request);
                             return TurnId.of("t1");
                         }));
-        SessionId id = submitting.open(SessionSpec.of(ADA), owl.id()).id();
+        SessionId id = submitting.open(submitting.specOn(ADA, owl.id())).id();
         AgentDefinition edited = new AgentDefinition("owl", "Owls.", "You know barn owls.", ModelSettings.NONE,
                 List.of(), 5, Map.of());
         agents.update(owl.id(), agent -> agent.withDefinition(edited));
@@ -242,12 +242,15 @@ class RepositorySessionManagementTest {
                         session -> List.of(),
                 request -> { throw new UnsupportedOperationException("no turns here"); }));
 
-        ManagedSession referring = placing.open(SessionSpec.of(ADA), owl.id());
+        ManagedSession referring = placing.open(placing.specOn(ADA, owl.id()));
         assertThat(referring.agent()).isEqualTo(new SessionAgent.Ref(owl.id()));
         assertThat(referring.type()).isEqualTo(ManagedSession.CHAT);
         assertThat(referring.directories().working()).isEqualTo("/home/ada/" + referring.id().value());
         // The runtime finds it, with the agent's definition to run on.
         assertThat(runtime.find(referring.id()).orElseThrow().agent()).isEqualTo(owl.definition());
+        // Kept as a session on a stored agent has always been kept: the reference under these keys.
+        assertThat(runtime.find(referring.id()).orElseThrow().metadata())
+                .containsEntry("agentId", owl.id().value()).containsEntry("agent", "ref");
         assertThat(placing.list(ADA)).extracting(ManagedSession::id).containsExactly(referring.id());
 
         ManagedSession ofItsOwn = placing.open(SessionSpec.of(ADA, HELPER)
@@ -263,11 +266,10 @@ class RepositorySessionManagementTest {
         assertThat(under.parentId()).isEqualTo(referring.id());
         assertThat(placing.children(referring.id())).extracting(ManagedSession::id).containsExactly(under.id());
 
-        assertThatThrownBy(() -> placing.open(SessionSpec.of(ADA), AgentId.of("unknown"))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> placing.specOn(ADA, AgentId.of("unknown"))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> placing.open(SessionSpec.of(ADA, HELPER).inDirectory(Path.of("/etc")))).isInstanceOf(IllegalArgumentException.class);
-        // A session runs on one agent: a stored one or one of its own, never both or neither.
-        assertThatThrownBy(() -> placing.open(SessionSpec.of(ADA, HELPER), owl.id())).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> placing.open(SessionSpec.of(ADA))).isInstanceOf(IllegalArgumentException.class);
+        // A session runs on one agent: there is no spec without one.
+        assertThatThrownBy(() -> SessionSpec.of(ADA, null)).isInstanceOf(NullPointerException.class);
     }
 
     @Test
@@ -276,18 +278,18 @@ class RepositorySessionManagementTest {
         SessionAttachment owl = new SessionAttachment("f-1", "owl.png", "image/png", 3, null);
         SessionAttachment notes = new SessionAttachment("f-2", "notes.docx", null, 9, "/srv/ada/notes.docx");
 
-        management.attach(id, owl);
-        assertThat(management.attach(id, notes).attachments()).containsExactly(owl, notes);
+        management.attachFile(id, owl);
+        assertThat(management.attachFile(id, notes).attachments()).containsExactly(owl, notes);
         SessionAttachment larger = new SessionAttachment("f-3", "owl.png", "image/png", 30, null);
-        assertThat(management.attach(id, larger).attachments()).containsExactly(notes, larger);
+        assertThat(management.attachFile(id, larger).attachments()).containsExactly(notes, larger);
         // The runtime finds them where it reads a session's attachments.
         assertThat(runtime.find(id).orElseThrow().metadata().get(ManagedSession.ATTACHMENTS))
                 .isEqualTo(List.of(Map.of("id", "f-2", "name", "notes.docx", "sizeBytes", 9L,
                                 "path", "/srv/ada/notes.docx"),
                         Map.of("id", "f-3", "name", "owl.png", "mediaType", "image/png", "sizeBytes", 30L)));
 
-        assertThat(management.detach(id, "notes.docx").attachments()).containsExactly(larger);
-        assertThat(management.detach(id, "unknown.txt").attachments()).containsExactly(larger);
+        assertThat(management.detachFile(id, "notes.docx").attachments()).containsExactly(larger);
+        assertThat(management.detachFile(id, "unknown.txt").attachments()).containsExactly(larger);
     }
 
     @Test

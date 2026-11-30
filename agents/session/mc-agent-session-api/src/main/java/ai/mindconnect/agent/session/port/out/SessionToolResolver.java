@@ -28,11 +28,22 @@ public interface SessionToolResolver {
      */
     ToolResolver forSession(AgentDefinition agent, Session session);
 
+    /** Several resolvers as one: every tool of each, by name the first that knows it. */
+    static SessionToolResolver combined(SessionToolResolver... resolvers) {
+        return combined(List.of(resolvers));
+    }
+
+    /** As {@link #combined(SessionToolResolver...)}, for resolvers gathered at run time. */
+    static SessionToolResolver combined(List<SessionToolResolver> resolvers) {
+        List<SessionToolResolver> fixed = List.copyOf(resolvers);
+        return combinedEachTime(() -> fixed);
+    }
+
     /**
-     * Several resolvers as one. Takes a supplier because resolvers are
-     * contributed and the list is not complete until every plugin is installed.
+     * Several resolvers as one, read anew each time it is asked: resolvers are contributed, and
+     * the list is not complete until every plugin is installed.
      */
-    static SessionToolResolver combined(Supplier<List<SessionToolResolver>> resolvers) {
+    static SessionToolResolver combinedEachTime(Supplier<List<SessionToolResolver>> resolvers) {
         return (agent, session) -> ToolResolver.combined(resolvers.get().stream()
                 .map(each -> each.forSession(agent, session))
                 .toList());

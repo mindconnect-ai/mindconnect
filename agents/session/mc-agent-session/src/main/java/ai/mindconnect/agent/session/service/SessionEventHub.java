@@ -177,9 +177,10 @@ public final class SessionEventHub implements SessionEventPublisher {
      */
     public static SessionEvent endOf(Turn turn) {
         if (turn.outcome().isEmpty()) {
-            return SessionEvent.of(turn.sessionId(), turn.id(), turn.parent(),
-                    new SessionStreamEvent.Failed(turn.status(), turn.failure().map(TurnFailure::message)
-                            .orElse("The turn " + (turn.status() == TurnStatus.CANCELLED ? "was cancelled" : "failed"))));
+            return SessionEvent.of(turn.sessionId(), turn.id(), turn.parent(), turn.status() == TurnStatus.CANCELLED
+                    ? new SessionStreamEvent.Cancelled(turn.failure().map(TurnFailure::message).orElse("The turn was cancelled"))
+                    : new SessionStreamEvent.Failed(turn.failure().orElse(
+                            new TurnFailure(TurnFailure.Kind.OTHER, "The turn failed"))));
         }
         TurnOutcome outcome = turn.outcome().get();
         return SessionEvent.of(turn.sessionId(), turn.id(), turn.parent(), new SessionStreamEvent.Done(

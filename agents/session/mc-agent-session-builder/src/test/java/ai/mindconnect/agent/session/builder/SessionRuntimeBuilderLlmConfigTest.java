@@ -67,8 +67,8 @@ class SessionRuntimeBuilderLlmConfigTest {
             Session helped = runtime.openSession(assistant);
             Session advised = runtime.openSession(expert);
 
-            assertThat(runtime.ask(helped, "Hi?")).isEqualTo("answered by gpt-5.4-mini");
-            assertThat(runtime.ask(advised, "Hi?")).isEqualTo("answered by claude-opus-4-8");
+            assertThat(runtime.ask(helped.id(), "Hi?")).isEqualTo("answered by gpt-5.4-mini");
+            assertThat(runtime.ask(advised.id(), "Hi?")).isEqualTo("answered by claude-opus-4-8");
         }
 
         assertThat(closed).hasValue(1);

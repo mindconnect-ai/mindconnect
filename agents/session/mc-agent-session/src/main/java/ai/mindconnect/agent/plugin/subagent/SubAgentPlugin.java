@@ -76,7 +76,7 @@ public final class SubAgentPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.provideDefault(SubAgentInheritance.class, () -> key -> true);
-        SessionAgentResolver agents = SessionAgentResolver.combined(() -> registry.all(SessionAgentResolver.class));
+        SessionAgentResolver agents = SessionAgentResolver.combinedEachTime(() -> registry.all(SessionAgentResolver.class));
         Supplier<List<SessionSubAgentSource>> projects = () -> registry.all(SessionSubAgentSource.class);
         Supplier<TurnService> turns = registry.supplier(TurnService.class);
 

@@ -54,7 +54,7 @@ public final class BackgroundSubAgentDemo {
     public static void main(String[] args) {
         AgentDefinition researcher = AgentDefinition.of("researcher", "Researches the company archive. Slow.",
                 "You research with archive_search and answer in two sentences.")
-                .withTool("archive_search");
+                .withTools(List.of("archive_search"));
         AgentDefinition lead = AgentDefinition.of("lead", "Answers the user and has research done.",
                 """
                 You answer the user. Research about the company goes to the sub-agent researcher, which is slow:
@@ -107,7 +107,7 @@ public final class BackgroundSubAgentDemo {
             })) {
                 String task = "Find out in our archive how the company started. Meanwhile: what is 17 times 23?";
                 System.out.println("> " + task);
-                runtime.start(session, task);
+                runtime.start(session.id(), task);
                 // The research arrives as a second lead turn: idle is once that one has ended too.
                 System.out.printf("%n[session %s]%n", runtime.awaitIdle(session.id(), Duration.ofMinutes(1)));
             }

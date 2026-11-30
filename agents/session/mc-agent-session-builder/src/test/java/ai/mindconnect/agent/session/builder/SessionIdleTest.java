@@ -170,7 +170,7 @@ class SessionIdleTest {
         Turn ended = turns().whenStopped(leadTurn).get(10, TimeUnit.SECONDS);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turns().runningTurn(session.id())).isEmpty();
+        assertThat(turns().unfinishedTurn(session.id())).isEmpty();
         // The lead's turn has ended, its sub-agent works on: not idle, and a short wait times out.
         assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
         assertThat(runtime.awaitIdle(session.id(), Duration.ofMillis(300))).isEqualTo(SessionStatus.BUSY);
@@ -180,7 +180,7 @@ class SessionIdleTest {
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(model.prompts).anyMatch(prompt -> prompt.instructions().startsWith(LEADS)
                 && prompt.history().getLast().text().equals(REPORT_START + "\n\nRan it."));
-        assertThat(runtime.messages(session)).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
+        assertThat(runtime.messages(session.id())).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
     }
 
     @ParameterizedTest(name = "{0}")
@@ -229,7 +229,7 @@ class SessionIdleTest {
                 .contains(TurnId.of(open.turnId()));
 
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
-        assertThat(runtime.messages(session)).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
+        assertThat(runtime.messages(session.id())).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
         // Answered once: a second answer finds nothing waiting.
         assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id()))).isEmpty();
     }
@@ -244,7 +244,7 @@ class SessionIdleTest {
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
         List<SessionEvent> heard = new CopyOnWriteArrayList<>();
 
-        Turn ended = runtime.start(session, "Have it run.", heard::add);
+        Turn ended = runtime.start(session.id(), "Have it run.", heard::add);
 
         assertThat(heard).extracting(SessionEvent::kind)
                 .contains("sub_agent_started", "sub_agent_done", "tool_call_result")

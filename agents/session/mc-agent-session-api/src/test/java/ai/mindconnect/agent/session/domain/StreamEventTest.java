@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import org.junit.jupiter.api.Test;
@@ -49,7 +50,9 @@ class StreamEventTest {
                 new Told<>(EventType.TURN_USAGE, new TurnStreamEvent.TurnUsage(1200, 340, 0, 0)),
                 new Told<>(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.INCOMPLETE, "",
                         Optional.of(TurnOutcome.IncompleteReason.MAX_ROUNDS))),
-                new Told<>(EventType.ERROR, new SessionStreamEvent.Failed(TurnStatus.FAILED, "The model did not answer")),
+                new Told<>(EventType.ERROR, new SessionStreamEvent.Failed(
+                        new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "The model did not answer"))),
+                new Told<>(EventType.ERROR, new SessionStreamEvent.Cancelled("The turn was cancelled")),
                 new Told<>(EventType.STEERED, new SessionStreamEvent.Steered("m7", "Skip vendor C.")),
                 new Told<>(EventType.SUB_AGENT_STARTED,new SessionStreamEvent.SubAgentStarted("researcher", "this project")),
                 new Told<>(EventType.SUB_AGENT_DONE, new SessionStreamEvent.SubAgentDone("researcher", "Paris.")));
@@ -67,7 +70,7 @@ class StreamEventTest {
         // A kind that is added gets a line above, so that it is read back too.
         assertThat(EventType.TYPES).extracting(EventType::kind)
                 .containsExactlyInAnyOrderElementsOf(Stream.concat(
-                        everyKind().map(told -> told.type().kind()), Stream.of("message")).toList());
+                        everyKind().map(told -> told.type().kind()).distinct(), Stream.of("message")).toList());
     }
 
     @Test
@@ -102,12 +105,15 @@ class StreamEventTest {
         completed.put("text", "Paris.");
         completed.put("incompleteReason", null);
         Map<String, Object> failed = Map.of("status", "FAILED", "message", "The model did not answer");
+        Map<String, Object> cancelled = Map.of("status", "CANCELLED", "message", "The turn was cancelled");
 
         SessionStreamEvent.Done readIncomplete = new SessionEvent("done", SESSION, TURN, null, incomplete)
                 .as(EventType.DONE).orElseThrow();
         SessionStreamEvent.Done readCompleted = new SessionEvent("done", SESSION, TURN, null, completed)
                 .as(EventType.DONE).orElseThrow();
-        SessionStreamEvent.Failed readFailed = new SessionEvent("error", SESSION, TURN, null, failed)
+        SessionStreamEvent.BrokenOff readFailed = new SessionEvent("error", SESSION, TURN, null, failed)
+                .as(EventType.ERROR).orElseThrow();
+        SessionStreamEvent.BrokenOff readCancelled = new SessionEvent("error", SESSION, TURN, null, cancelled)
                 .as(EventType.ERROR).orElseThrow();
 
         assertThat(readIncomplete.incompleteReason()).contains(TurnOutcome.IncompleteReason.MAX_OUTPUT_TOKENS);
@@ -115,7 +121,28 @@ class StreamEventTest {
         assertThat(readCompleted.incompleteReason()).isEmpty();
         assertThat(readCompleted.toDetails()).isEqualTo(completed);
         assertThat(readFailed.kind()).isEqualTo("error");
+        assertThat(readFailed).isEqualTo(new SessionStreamEvent.Failed(
+                new TurnFailure(TurnFailure.Kind.OTHER, "The model did not answer")));
         assertThat(readFailed.toDetails()).isEqualTo(failed);
+        assertThat(readCancelled).isEqualTo(new SessionStreamEvent.Cancelled("The turn was cancelled"));
+        assertThat(readCancelled.kind()).isEqualTo("error");
+        assertThat(readCancelled.toDetails()).isEqualTo(cancelled);
+    }
+
+    @Test
+    void a_failure_keeps_its_kind_beside_the_shape_it_always_had() {
+        // The kind is one key more; a failure of no kind the runtime tells apart is kept as before.
+        Map<String, Object> rateLimited = Map.of("status", "FAILED", "message", "429 from the provider",
+                "failureKind", "RATE_LIMITED");
+
+        SessionStreamEvent.BrokenOff read = new SessionEvent("error", SESSION, TURN, null, rateLimited)
+                .as(EventType.ERROR).orElseThrow();
+
+        assertThat(read).isEqualTo(new SessionStreamEvent.Failed(
+                new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "429 from the provider")));
+        assertThat(read.toDetails()).isEqualTo(rateLimited);
+        assertThat(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "boom")).toDetails())
+                .isEqualTo(Map.of("status", "FAILED", "message", "boom"));
     }
 
     @Test

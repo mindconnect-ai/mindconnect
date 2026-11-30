@@ -10,26 +10,28 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * What the caller decides about a new session; the id and the time are the
  * runtime's. See {@link Session} for what each part is.
  *
- * @param parentId the session it is opened under; {@code null} for one of its own
- * @param agent    the agent that answers in the session. A session without
- *                 one could not run a turn, so {@code SessionService.open}
- *                 refuses a spec without one; only a spec for a session on a
- *                 stored agent names none ({@link #of(UserId)}), since the
- *                 session management takes the agent from where it is stored
+ * @param parentId the session it is opened under; empty for one of its own
+ * @param agent    the agent that answers in the session: a session without one
+ *                 could not run a turn, so there is no spec without one. A
+ *                 session on a stored agent starts from the spec the session
+ *                 management makes for it ({@code SessionManagement.specOn})
  */
 public record SessionSpec(
         UserId userId,
-        SessionId parentId,
+        Optional<SessionId> parentId,
         AgentDefinition agent,
         Map<String, Object> metadata
 ) {
 
     public SessionSpec {
+        Objects.requireNonNull(parentId, "parentId");
+        Objects.requireNonNull(agent, "a session needs an agent");
         metadata = Map.copyOf(metadata);
     }
 
@@ -42,8 +44,7 @@ public record SessionSpec(
 
     /** A session of its own for the user, with no parent and no metadata. */
     public static SessionSpec of(UserId userId, AgentDefinition agent) {
-        Objects.requireNonNull(agent, "a session needs an agent");
-        return new SessionSpec(userId, null, agent, Map.of());
+        return new SessionSpec(userId, Optional.empty(), agent, Map.of());
     }
 
     /** A session for a program that has no users: one of {@link #LOCAL_USER}, with no parent and no metadata. */
@@ -52,20 +53,11 @@ public record SessionSpec(
     }
 
     /**
-     * A session for the user that runs on a stored agent, which the session management names
-     * when it opens the session ({@code SessionManagement.open(spec, agentId)}). The session
-     * runtime opens no session from it: it has no agent to run.
-     */
-    public static SessionSpec of(UserId userId) {
-        return new SessionSpec(userId, null, null, Map.of());
-    }
-
-    /**
      * This session opened under {@code parent}: it is found among the parent's children, heard
      * with it, and deleted with it.
      */
     public SessionSpec childOf(SessionId parent) {
-        return new SessionSpec(userId, Objects.requireNonNull(parent, "parent"), agent, metadata);
+        return new SessionSpec(userId, Optional.of(parent), agent, metadata);
     }
 
     /**

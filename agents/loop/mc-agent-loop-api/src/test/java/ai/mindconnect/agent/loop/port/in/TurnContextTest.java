@@ -22,7 +22,7 @@ class TurnContextTest {
         TurnContext first = TurnContext.of(journal, event -> { });
         TurnContext second = TurnContext.of(journal, event -> { });
 
-        assertThat(first.requestId()).isNotBlank().isNotEqualTo(second.requestId());
+        assertThat(first.turnId()).isNotBlank().isNotEqualTo(second.turnId());
         assertThat(first.sessionId()).isEqualTo("local");
         assertThat(first.journal()).isSameAs(journal);
         assertThat(first.steering().drain()).isEmpty();

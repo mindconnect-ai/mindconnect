@@ -3,6 +3,7 @@ package ai.mindconnect.demo.session;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -41,7 +42,7 @@ class AgentBundleTest {
             .model("gpt-5.4-mini").apiKey("not-used").build();
 
     private static final AgentDefinition READER = AgentDefinition.of("reader", "Reads.", "You read.")
-            .withTool("file_read", "web_read");
+            .withTools(List.of("file_read", "web_read"));
 
     @TempDir
     Path data;
@@ -76,7 +77,7 @@ class AgentBundleTest {
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(READER));
 
-            ToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class))
+            ToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                     .forSession(READER, session);
             assertThat(tools.resolve("file_read")).isPresent();
             assertThat(tools.resolve("web_read")).isPresent();

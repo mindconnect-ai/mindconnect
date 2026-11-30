@@ -41,7 +41,7 @@ class SessionTurnsTest {
     @Test
     void an_approval_is_answered_on_the_interruption_of_its_tool_call() {
         when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(TURN, SESSION, "c1")));
-        when(turns.runningTurn(SESSION)).thenReturn(Optional.of(waitingFor("c1")));
+        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.of(waitingFor("c1")));
 
         assertThat(sessionTurns.answerApproval(SESSION, "c1", true, false)).contains(TURN);
 
@@ -68,7 +68,7 @@ class SessionTurnsTest {
     @Test
     void an_approval_a_background_sub_agent_asks_for_resumes_the_sub_sessions_turn() {
         when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(SUB_TURN, SUB_SESSION, "b1")));
-        when(turns.runningTurn(SESSION)).thenReturn(Optional.empty());
+        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.empty());
 
         assertThat(sessionTurns.answerApproval(SESSION, "b1", false, false)).contains(SUB_TURN);
 
@@ -78,7 +78,7 @@ class SessionTurnsTest {
     @Test
     void while_the_sessions_own_turn_runs_the_caller_follows_that_turn() {
         when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(SUB_TURN, SUB_SESSION, "b1")));
-        when(turns.runningTurn(SESSION)).thenReturn(Optional.of(waitingFor("b1")));
+        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.of(waitingFor("b1")));
 
         assertThat(sessionTurns.answerApproval(SESSION, "b1", true, true)).contains(TURN);
 
@@ -87,7 +87,7 @@ class SessionTurnsTest {
 
     @Test
     void a_session_without_a_running_turn_has_nothing_to_cancel() {
-        when(turns.runningTurn(SESSION)).thenReturn(Optional.empty());
+        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.empty());
 
         assertThat(sessionTurns.cancel(SESSION)).isFalse();
         assertThat(sessionTurns.open(SESSION)).isEmpty();

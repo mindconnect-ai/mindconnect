@@ -40,6 +40,11 @@ public interface AgentResolver {
      * the resolver named first wins: put the more specific source first — a
      * project's own reviewer over the one an installation keeps.
      */
+    static AgentResolver combined(AgentResolver... resolvers) {
+        return combined(List.of(resolvers));
+    }
+
+    /** As {@link #combined(AgentResolver...)}, for resolvers gathered at run time. */
     static AgentResolver combined(List<AgentResolver> resolvers) {
         List<AgentResolver> fixed = List.copyOf(resolvers);
         return new AgentResolver() {

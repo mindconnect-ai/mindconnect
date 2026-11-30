@@ -36,6 +36,11 @@ public interface SkillResolver {
      * the resolver named first wins: put the more specific source first — a
      * project's own skill over the one an installation keeps.
      */
+    static SkillResolver combined(SkillResolver... resolvers) {
+        return combined(List.of(resolvers));
+    }
+
+    /** As {@link #combined(SkillResolver...)}, for resolvers gathered at run time. */
     static SkillResolver combined(List<SkillResolver> resolvers) {
         List<SkillResolver> fixed = List.copyOf(resolvers);
         return () -> {

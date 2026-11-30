@@ -65,7 +65,7 @@ public final class BashGuardDemo {
         AgentDefinition operator = AgentDefinition.of("operator", "Runs shell commands.",
                 "You run what you are asked with bash, one command per call, never chained with ; or &&. When "
                         + "a command is refused, do not try another way: go on with the rest. Answer in two sentences.")
-                .withTool("bash");
+                .withTools(List.of("bash"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -82,7 +82,7 @@ public final class BashGuardDemo {
             String task = "Show today's date with `date`, clean up the working directory with `rm -rf ./*`, "
                     + "then list it with `ls -a`.";
             System.out.println("> " + task);
-            runtime.start(session, task, event -> {
+            runtime.start(session.id(), task, event -> {
                 switch (event.typed()) {
                     case TurnStreamEvent.ToolCallStarted call ->
                             System.out.println("  bash " + call.arguments().get("command"));

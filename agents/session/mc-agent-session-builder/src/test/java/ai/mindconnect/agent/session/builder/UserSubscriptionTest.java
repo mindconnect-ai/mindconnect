@@ -68,7 +68,7 @@ class UserSubscriptionTest {
             Session later = open(ADA);
             Session bobs = open(BOB);
             for (Session session : List.of(first, second, later, bobs)) {
-                runtime.ask(session, "Hello?");
+                runtime.ask(session.id(), "Hello?");
             }
 
             awaitDone(heard, first.id(), second.id(), later.id());
@@ -84,7 +84,7 @@ class UserSubscriptionTest {
         try (Subscription witness = runtime.subscribe(ADA, open::add)) {
             runtime.subscribe(ADA, closed::add).close();
 
-            runtime.ask(session, "Hello?");
+            runtime.ask(session.id(), "Hello?");
 
             awaitDone(open, session.id());
             assertThat(closed).isEmpty();

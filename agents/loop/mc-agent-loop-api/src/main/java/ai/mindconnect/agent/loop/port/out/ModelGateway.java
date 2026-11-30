@@ -8,8 +8,10 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 
 /**
  * The one way to the model, for the bare loop and the session alike.
- * {@code requestId} and {@code sessionId} tell the implementation who it
- * works for: what to cancel, which turn a stored attachment belongs to.
+ * {@code turnId} and {@code sessionId} tell the implementation who it
+ * works for: what to cancel, which turn a stored attachment belongs to. A
+ * call no turn makes, such as a session's title, names the task that makes
+ * it in place of a turn.
  *
  * <p>Instructions, tools and the agent's model settings come with every
  * call, in the {@link LlmPrompt} the round puts together: the implementation
@@ -29,7 +31,7 @@ public interface ModelGateway {
      *               {@code TurnStreamEvent.Thinking}. The complete answer is
      *               still what this method returns.
      */
-    LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events);
+    LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener events);
 
     /**
      * How many tokens the model these settings name can read at once; empty
@@ -41,11 +43,11 @@ public interface ModelGateway {
     }
 
     /**
-     * Aborts the call of {@code requestId} that is in flight, from another
+     * Aborts the call of {@code turnId} that is in flight, from another
      * thread: close the live connection instead of waiting for the last
      * token. The aborted {@link #ask} returns what it has — the text so far,
      * or no message at all — and never a tool call it did not receive
      * completely. Nothing in flight: nothing to do.
      */
-    void cancel(String requestId);
+    void cancel(String turnId);
 }

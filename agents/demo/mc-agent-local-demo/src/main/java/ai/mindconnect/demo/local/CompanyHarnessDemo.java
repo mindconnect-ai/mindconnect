@@ -3,6 +3,7 @@ package ai.mindconnect.demo.local;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -47,7 +48,7 @@ public final class CompanyHarnessDemo {
         AgentDefinition companyCoder = AgentDefinition.of("company-coder", "The company's coding agent.", """
                         You are the coding agent of ACME. House rules: look up every ticket a request names before
                         you answer, never guess its state, and load a skill before doing what it is for.""")
-                .withTool("look_up_ticket", "bash", "file_read", "file_list", "grep");
+                .withTools(List.of("look_up_ticket", "bash", "file_read", "file_list", "grep"));
 
         Path workingDirectory = Files.createTempDirectory("project");
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
@@ -77,7 +78,7 @@ public final class CompanyHarnessDemo {
             Session session = runtime.sessionService().open(SessionSpec.of(companyCoder).inDirectory(workingDirectory));
             String question = "A customer asks about SUP-42. What do I tell them?";
             System.out.println("> " + question);
-            System.out.println(runtime.ask(session, question));
+            System.out.println(runtime.ask(session.id(), question));
         }
     }
 }

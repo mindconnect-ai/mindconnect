@@ -16,7 +16,7 @@ import ai.mindconnect.llm.model.domain.LlmCallEvent;
 public interface LlmCallTraceListener {
 
     /** For a runtime that keeps no such traces. */
-    LlmCallTraceListener NONE = (requestId, event) -> { };
+    LlmCallTraceListener NONE = (turnId, event) -> { };
 
-    void onCall(String requestId, LlmCallEvent event);
+    void onCall(String turnId, LlmCallEvent event);
 }

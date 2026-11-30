@@ -33,22 +33,22 @@ public interface AgentRound {
      * <p>Returns what the round produced, unpersisted; the caller turns again
      * while {@link RoundOutcome.Outcome#continues()}.
      *
-     * @param requestId identifies the whole turn (the user's request)
+     * @param turnId    identifies the whole turn (the user's request)
      * @param events    where the model call reports the answer it is receiving
      */
-    RoundOutcome execute(String requestId, String sessionId, List<TurnMessage> history,
+    RoundOutcome execute(String turnId, String sessionId, List<TurnMessage> history,
                          TurnEventListener events);
 
     /**
-     * Stops what a round of {@code requestId} has in flight — the model call,
+     * Stops what a round of {@code turnId} has in flight — the model call,
      * the tools it started. An {@link #execute} underway returns with what it
      * has; whether another round follows is the loop's decision, not this
      * one's.
      */
-    void cancel(String requestId);
+    void cancel(String turnId);
 
     /** The calls of the turn that wait for someone outside; none when every open call waits for a tool. */
-    default List<Interruption> waitingInterruptions(String requestId) {
+    default List<Interruption> waitingInterruptions(String turnId) {
         return List.of();
     }
 

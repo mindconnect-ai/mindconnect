@@ -45,7 +45,7 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public void execute(String requestId, String sessionId, ToolCall call) {
+    public void execute(String turnId, String sessionId, ToolCall call) {
         if (decisions.knows(call.callId()) || childOf(call.callId()).isPresent()) {
             return;     // started or decided before: a call is not started twice
         }
@@ -121,12 +121,12 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public List<Interruption> waitingInterruptions(String requestId) {
+    public List<Interruption> waitingInterruptions(String turnId) {
         return decisions.interruptions(turn.id(), session.id());
     }
 
     @Override
-    public void cancel(String requestId) {
+    public void cancel(String turnId) {
         // Cancelling the turn's task cancels its children: the queue walks the tree.
     }
 }
