@@ -2,6 +2,7 @@ package ai.mindconnect.agent.command;
 
 import java.util.Optional;
 
+import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
@@ -10,7 +11,8 @@ import ai.mindconnect.agent.session.api.domain.TurnRequest;
  * {@code mc ask <session> <text>}: a turn in the session, run until it has ended or waits for an
  * approval or an answer, and then until the work it left running in the session tree rests
  * ({@link TurnFollower}). A session whose turn waits already is answered first: a new turn would
- * queue behind it and the call would never return.
+ * queue behind it and the call would never return. The turn runs on the session's agent as it stands
+ * now: a stored agent as last edited, an agent file as it reads now ({@link LocalAgentResolver#current}).
  */
 record AskCommand(String sessionId, String text) implements Command {
 
@@ -32,7 +34,10 @@ record AskCommand(String sessionId, String text) implements Command {
             throw CommandException.of(ExitCode.WRONG_CALL, "A turn of session " + sessionId
                     + " waits for an answer: answer it with mc resume, or end it with mc cancel (mc pending lists it)");
         });
+        SessionManagement sessions = context.runtime().sessionManagement();
+        context.agents().current(session).filter(current -> !current.equals(session.agent()))
+                .ifPresent(current -> sessions.changeAgent(session.id(), current));
         return new TurnFollower(context, session).follow(() -> Optional.of(
-                context.runtime().sessionRuntime().turnService().submit(TurnRequest.text(session.id(), text))));
+                sessions.submitOnCurrentAgent(TurnRequest.text(session.id(), text))));
     }
 }

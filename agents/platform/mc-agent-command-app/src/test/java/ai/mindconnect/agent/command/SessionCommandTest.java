@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.command.CommandRunner.Outcome;
+import ai.mindconnect.agent.loop.domain.TurnFailedException;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 
 /** Sessions opened, asked in, listed, forked, renamed, shown and deleted — one call per "process". */
@@ -69,6 +71,7 @@ class SessionCommandTest {
         assertThat(result.get("interruptions")).isEmpty();
         assertThat(result.get("usage").get("inputTokens").asLong()).isEqualTo(10);
         assertThat(result.get("error").isNull()).isTrue();
+        assertThat(result.get("errorKind").isNull()).isTrue();
         assertThat(mc().run("--json", "session", "list").json().get("sessions"))
                 .extracting(each -> each.get("id").asText()).containsExactly(session);
     }
@@ -83,6 +86,28 @@ class SessionCommandTest {
         assertThat(asked.exitCode()).isEqualTo(1);
         assertThat(asked.json().get("status").asText()).isEqualTo("failed");
         assertThat(asked.json().get("error").asText()).contains("The provider is down");
+        assertThat(asked.json().get("errorKind").asText()).isEqualTo("other");
+    }
+
+    @Test
+    void a_turn_refused_for_the_rate_limit_says_its_kind_in_json_and_in_text() {
+        String session = mc().open();
+        model.answer(rateLimited(), rateLimited());
+
+        Outcome asked = mc().run("--json", "ask", session, "Hi.");
+        Outcome askedInText = mc().run("ask", session, "Hi again.");
+
+        assertThat(asked.exitCode()).isEqualTo(1);
+        JsonNode result = asked.json();
+        assertThat(result.get("error").asText()).contains("rate limit");
+        assertThat(result.get("errorKind").asText()).isEqualTo("rate_limited");
+        assertThat(result.get("turns").get(0).get("errorKind").asText()).isEqualTo("rate_limited");
+        assertThat(askedInText.exitCode()).isEqualTo(1);
+        assertThat(askedInText.out()).contains("status: failed", "error kind: rate_limited");
+    }
+
+    private static TurnFailedException rateLimited() {
+        return new TurnFailedException(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "rate limit (HTTP 429)"), null);
     }
 
     @Test

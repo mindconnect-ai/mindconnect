@@ -147,6 +147,15 @@ tools of a coding harness: `file_read`, `file_write`, `file_edit`, `file_list`,
 sub-agent tools) once the project or the home keeps an agent to hand a task to,
 and `skill` once there is a skill to load.
 
+A session follows its agent where `session open` found it: each `ask` runs its
+turn on the agent as it stands then. A stored agent runs as last edited; an
+agent file (`<dir>/.mindconnect/agents/NAME.md` in the session's working
+directory, or `<home>/agents/NAME.md`) is read again before the turn, so an
+edit between two calls holds from the next `ask` on; the built-in `assistant`
+runs as the installed `mc` defines it. A file that is gone or cannot be read
+leaves the session on the definition it last ran on. A turn that waits keeps
+the agent it started with when `resume` answers it.
+
 The models are the `llm-configs/*.json` files in the format of the Spring CLI's
 seed files (`initial-data/llm-configs`). `${VAR}` placeholders are resolved from
 the environment when the model is called. The default is the `model` of
@@ -168,7 +177,7 @@ check that the default config's key is set before a turn starts, and exit with
 | `mc ask <session> "text"` | runs a turn until it has ended or waits, then until the session tree rests (see below); text mode streams the answers |
 | `mc resume <session> --approve ID [--always] \| --reject ID "why" \| --answer ID "text"` | answers what waits in the session or a session under it (repeatable; the answers to one turn go to it together) and runs on, as `ask` |
 | `mc pending <session>` | what waits for an answer, sub-agents' sessions included; exit code 10 when something waits, 0 when nothing does |
-| `mc cancel <session>` | ends the session's unfinished turn |
+| `mc cancel <session>` | ends the session's unfinished turn, with the sub-agent turns under it: it is `cancelled` when the call returns |
 | `mc agent list [--dir DIR]`, `mc agent show <name> [--dir DIR]` | the agents a session opened in `DIR` (default: the current directory) can run on, looked up where `session open --agent` looks: `project`, `home`, `stored`, `built-in`, each with its source; on a name clash the first is the one `session open` takes and `list` marks the others `shadowed`; `show` shows the one `session open` takes |
 | `mc help` | the usage text |
 
@@ -193,9 +202,10 @@ each turn's answer on a line of its own.
 With `--background-wait SECONDS` the second wait ends after that time; the call
 then ends with status `busy` and exit 11. What still works is handed back to the
 data directory as the process ends, and goes on when `mc` runs next: the next
-`ask` or `resume` on the session runs it and waits for it as above. A call that
-does not run turns (`pending`, `session show`) picks it up too, but cuts it off
-again when it ends.
+`ask` or `resume` on the session runs it and waits for it as above. Only `ask`
+and `resume` run work: every other command (`pending`, `session show`,
+`session list`, `agent list`, `cancel`, …) leaves it queued and makes no model
+call.
 
 ### The result of `ask` and `resume`
 
@@ -203,9 +213,9 @@ again when it ends.
 {"sessionId": "...", "turnId": "...", "status": "needs_approval", "text": "Started.",
  "interruptions": [{"id": "call_1", "kind": "tool_approval", "sessionId": "...",
                     "tool": "bash", "arguments": {"command": "make deploy"}, "question": null}],
- "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null,
+ "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null, "errorKind": null,
  "turns": [{"turnId": "...", "status": "done", "text": "Started.",
-            "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null}]}
+            "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null, "errorKind": null}]}
 ```
 
 The fields speak for the whole call. `status` is the session tree's:
@@ -218,8 +228,13 @@ and `resume` on the session you asked in answers it), `busy` when
 together (counted from their messages, so a turn that waits reports what it has
 cost so far; a sub-agent's calls are in its own session). `turns` holds each
 turn of the session that ran in the call, in order, with its own `status`,
-`text`, `usage` and `error`. A turn that ends without an answer (the round cap)
-is `failed`, and `error` says why. Text mode prints the same as readable lines.
+`text`, `usage`, `error` and `errorKind`. A turn that ends without an answer (the
+round cap) is `failed`, and `error` says why. A turn that failed also says what
+kind of failure it was in `errorKind`: `rate_limited` (the provider's rate
+limit; trying later may succeed), `model_unavailable` (the provider cannot serve
+for now), `model_not_configured` (the agent names a model no config is called)
+or `other`; it is `null` for a turn that did not fail. Text mode prints the same
+as readable lines (`error kind: rate_limited`).
 
 ### Exit codes
 

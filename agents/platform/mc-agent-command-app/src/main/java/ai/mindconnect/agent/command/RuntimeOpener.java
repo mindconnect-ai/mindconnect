@@ -11,6 +11,7 @@ import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.filerepo.FileRepoException;
 import ai.mindconnect.taskqueue.TaskQueueException;
 
@@ -32,7 +33,8 @@ final class RuntimeOpener {
     }
 
     /**
-     * @param turn whether the command may start a turn
+     * @param turn whether the command may start a turn; only then does the runtime run the work on
+     *             its queue
      * @throws CommandException with {@link ExitCode#IN_USE} when the data directory is still held by
      *                          another process once {@code wait} is over
      */
@@ -56,7 +58,9 @@ final class RuntimeOpener {
      * lives for one command: the tools' providers are bound when a tool is used, not at the start,
      * and no title is generated in the background, since the end of the process would cut its
      * model call off and the next process would start it again. An approval has no time limit: a
-     * script answers it when it answers, and no limit task is queued.
+     * script answers it when it answers, and no limit task is queued. A command that runs no turn
+     * runs no workers either: work an earlier call handed back stays queued for the next call that
+     * runs turns, instead of being started here and cut off as the command ends.
      */
     private ManagementRuntime build(Path home, boolean turn) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()
@@ -71,6 +75,7 @@ final class RuntimeOpener {
                         PermissionRule.ask("bash"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
+                .setting(TaskQueuePlugin.RUN_WORKERS, turn)
                 .without(SessionTitleGeneratorPlugin.class);
         model.configure(builder, home, turn);
         return builder.build();

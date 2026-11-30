@@ -11,16 +11,17 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
 
 /**
  * The agents a session can be opened with, by name: the project's agents in the working directory,
  * then the user's in the home's {@code agents/}, then the stored agents, then the built-in
  * {@link #DEFAULT_AGENT}. The first of a name is the one a session is opened with; a later one of
- * the same name is shadowed by it. Looked up once, when the session is opened: a session keeps an
- * agent file's definition as it was found, and follows a stored agent as it stands when a turn begins.
+ * the same name is shadowed by it. Looked up by name when the session is opened; from then on a
+ * session follows its agent where it was found ({@link #current}): a stored agent as last edited, an
+ * agent file as it reads before each turn, the built-in one as this program has it.
  */
 final class LocalAgentResolver {
 
@@ -31,6 +32,12 @@ final class LocalAgentResolver {
     static final String HOME = "home";
     static final String STORED = "stored";
     static final String BUILT_IN_SOURCE = "built-in";
+
+    /**
+     * The session metadata that says where the agent of a session on a definition of its own was
+     * found: {@link #PROJECT}, {@link #HOME} or {@link #BUILT_IN_SOURCE}.
+     */
+    static final String SOURCE_METADATA = "agentSource";
 
     /**
      * The tools of a coding harness; what cannot be taken back by reading again asks first
@@ -54,11 +61,6 @@ final class LocalAgentResolver {
      * @param shadowed whether an agent of the same name found before it is the one a session gets
      */
     record FoundAgent(AgentDefinition definition, String source, ManagedAgent stored, boolean shadowed) {
-
-        /** What a session is opened with: a stored agent by reference, else the definition as found. */
-        SessionAgent sessionAgent() {
-            return stored == null ? new SessionAgent.Own(definition, null) : new SessionAgent.Ref(stored.id());
-        }
     }
 
     private final Path home;
@@ -88,9 +90,29 @@ final class LocalAgentResolver {
     }
 
     /** @throws CommandException if there is no agent of that name */
-    SessionAgent resolve(String name, Path workingDirectory) {
-        return find(name, workingDirectory).map(FoundAgent::sessionAgent)
+    FoundAgent resolve(String name, Path workingDirectory) {
+        return find(name, workingDirectory)
                 .orElseThrow(() -> CommandException.of(ExitCode.NOT_FOUND, "There is no agent " + name));
+    }
+
+    /**
+     * The agent file or built-in agent of the session's {@link #SOURCE_METADATA} as it reads now: the
+     * project's in the session's working directory, or the home's, of the name the session's agent
+     * has. Empty for a session on a stored agent, which the session management follows itself, for
+     * one opened without the metadata, and when the file is gone or cannot be read: the session then
+     * keeps the definition it last ran on.
+     */
+    Optional<AgentDefinition> current(Session session) {
+        Object source = session.metadata().get(SOURCE_METADATA);
+        String name = session.agent().name();
+        if (PROJECT.equals(source) && session.metadata().get(Session.WORKING_DIRECTORY) instanceof String directory) {
+            return new DirectoryAgentResolver(Path.of(directory).resolve(ProjectAgentPlugin.AGENT_DIRECTORY))
+                    .resolve(name);
+        }
+        if (HOME.equals(source)) {
+            return new DirectoryAgentResolver(home.resolve("agents")).resolve(name);
+        }
+        return BUILT_IN_SOURCE.equals(source) ? Optional.of(BUILT_IN) : Optional.empty();
     }
 
     private static void add(List<FoundAgent> found, AgentDefinition agent, String source, ManagedAgent stored) {

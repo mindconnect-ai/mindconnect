@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.command.CommandRunner.Outcome;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
@@ -122,6 +126,65 @@ class AgentResolutionTest {
         assertThat(mc().run("agent", "list", "--dir", "other").out()).contains("local  project");
         assertThat(mc().run("agent", "show", "local", "--dir", "other").out()).contains("source: project");
         assertThat(mc().run("agent", "list", "--dir", "missing").exitCode()).isEqualTo(2);
+    }
+
+    @Test
+    void an_edit_of_a_stored_agent_between_two_asks_is_seen_by_the_second() {
+        store(new AgentDefinition("keeper", "Keeps.", "You keep as stored.", ModelSettings.NONE,
+                ToolBinding.allOf("file_read"), 10, Map.of()));
+        String session = mc().open("--agent", "keeper");
+        model.answer(TurnMessage.assistant("Kept."), TurnMessage.assistant("Kept again."));
+        mc().run("ask", session, "Hi.");
+        assertThat(model.prompts.getLast().tool()).extracting(ToolDefinition::name).contains("file_read")
+                .doesNotContain("grep");
+
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
+                .dataDirectory(home.resolve("data")).build()) {
+            ManagedAgent keeper = runtime.agentManagement().list().getFirst();
+            runtime.agentManagement().update(keeper.id(), keeper.version(), stored -> stored.withDefinition(
+                    new AgentDefinition("keeper", "Keeps.", "You keep as edited.", ModelSettings.NONE,
+                            ToolBinding.allOf("file_read", "grep"), 10, Map.of())));
+        }
+        mc().run("ask", session, "Again.");
+
+        assertThat(model.prompts.getLast().instructions()).startsWith("You keep as edited.");
+        assertThat(model.prompts.getLast().tool()).extracting(ToolDefinition::name)
+                .contains("file_read", "grep");
+    }
+
+    @Test
+    void an_edit_of_a_homes_agent_file_between_two_asks_is_seen_by_the_second() throws IOException {
+        Files.createDirectories(home.resolve("agents"));
+        Files.writeString(home.resolve("agents/helper.md"), "---\ntools: file_read\n---\nYou help from home.");
+        String session = mc().open("--agent", "helper");
+        model.answer(TurnMessage.assistant("Helped."), TurnMessage.assistant("Helped again."));
+        mc().run("ask", session, "Hi.");
+
+        Files.writeString(home.resolve("agents/helper.md"), "---\ntools: file_read, grep\n---\nYou help as edited.");
+        mc().run("ask", session, "Again.");
+
+        assertThat(model.prompts.getLast().instructions()).startsWith("You help as edited.");
+        assertThat(model.prompts.getLast().tool()).extracting(ToolDefinition::name)
+                .contains("file_read", "grep");
+    }
+
+    @Test
+    void an_edit_of_a_projects_agent_file_is_seen_and_a_deleted_file_leaves_the_session_on_its_last_definition()
+            throws IOException {
+        Files.createDirectories(project.resolve(".mindconnect/agents"));
+        Files.writeString(project.resolve(".mindconnect/agents/reviewer.md"), "You review for the project.");
+        String session = mc().open("--agent", "reviewer");
+        model.answer(TurnMessage.assistant("Reviewed."), TurnMessage.assistant("Reviewed again."),
+                TurnMessage.assistant("Still reviewing."));
+        mc().run("ask", session, "Hi.");
+
+        Files.writeString(project.resolve(".mindconnect/agents/reviewer.md"), "You review as edited.");
+        mc().run("ask", session, "Again.");
+        assertThat(model.prompts.getLast().instructions()).startsWith("You review as edited.");
+
+        Files.delete(project.resolve(".mindconnect/agents/reviewer.md"));
+        assertThat(mc().run("ask", session, "Still there?").exitCode()).isZero();
+        assertThat(model.prompts.getLast().instructions()).startsWith("You review as edited.");
     }
 
     private String instructionsOf(String agent) {

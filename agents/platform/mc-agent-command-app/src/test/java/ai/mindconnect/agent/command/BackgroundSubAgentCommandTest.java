@@ -154,6 +154,13 @@ class BackgroundSubAgentCommandTest {
         assertThat(asked.json().get("status").asText()).isEqualTo("busy");
         assertThat(asked.json().get("text").asText()).isEqualTo("Started.");
 
+        // A command that runs no turn leaves the handed-back turn queued: no model call is made.
+        int calls = model.prompts.size();
+        assertThat(mc().run("pending", session).exitCode()).isZero();
+        assertThat(mc().run("session", "show", session).exitCode()).isZero();
+        assertThat(mc().run("session", "list").exitCode()).isZero();
+        assertThat(model.prompts).hasSize(calls);
+
         // The operator's turn was handed back as the process ended; the next call runs it, and its
         // report comes before, into or after the turn asked for: the lead reads it in this call.
         operatorMayAnswer.complete(null);

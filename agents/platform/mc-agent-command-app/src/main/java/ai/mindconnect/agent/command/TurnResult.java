@@ -23,9 +23,11 @@ import ai.mindconnect.agent.session.api.domain.TurnId;
  * @param usage         what the turns' model calls cost, together; {@code null} when no turn of the session
  *                      ran in the call (a sub-agent's calls are counted in its own session)
  * @param error         why the last turn failed or ended without an answer; {@code null} otherwise
+ * @param errorKind     what kind of failure the last turn's was ({@link TurnSummary#errorKind()});
+ *                      {@code null} when it did not fail
  */
 record TurnResult(String sessionId, String turnId, String status, String text, List<OpenInterruption> interruptions,
-                  Usage usage, String error, List<TurnSummary> turns) {
+                  Usage usage, String error, String errorKind, List<TurnSummary> turns) {
 
     /**
      * @param followed the turn the call started or answered; {@code null} for none of the session's own
@@ -43,7 +45,7 @@ record TurnResult(String sessionId, String turnId, String status, String text, L
         return new TurnResult(sessionId, turnId, status,
                 last == null ? null : last.text(), open.stream().map(OpenInterruption::of).toList(),
                 turns.isEmpty() ? null : turns.stream().map(TurnSummary::usage).reduce(Usage.ZERO, Usage::plus),
-                last == null ? null : last.error(), turns);
+                last == null ? null : last.error(), last == null ? null : last.errorKind(), turns);
     }
 
     ExitCode exitCode() {
@@ -77,6 +79,9 @@ record TurnResult(String sessionId, String turnId, String status, String text, L
         }
         if (error != null) {
             lines.add("error: " + error);
+        }
+        if (errorKind != null) {
+            lines.add("error kind: " + errorKind);
         }
         return new CommandResult(exitCode(), String.join(System.lineSeparator(), lines), this);
     }

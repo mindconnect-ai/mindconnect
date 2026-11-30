@@ -1,26 +1,22 @@
 package ai.mindconnect.agent.command;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.Turn;
-import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 
 /**
  * {@code mc resume <session> --approve ID [--always] | --reject ID WHY | --answer ID TEXT ...}:
  * answers what waits in the session tree and follows the work on as {@code mc ask} does. The
- * answers to one turn go to it together: a turn that is answered goes on at once, and what else it
- * asked is no longer open to a second answer. Each goes to the turn that asked — a sub-agent's,
- * also one in the background; a turn of the session that waits for that sub-agent goes on once it
- * has ended. Unknown ids are refused before anything is delivered.
+ * runtime takes the answers to one turn to it together and finds the turn that waits for each — a
+ * sub-agent's, also one in the background ({@link TurnService#answer}). Unknown ids are refused
+ * before anything is delivered.
  */
 record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) implements Command {
 
@@ -57,19 +53,17 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
     public CommandResult execute(CommandContext context) {
         TurnService turns = context.runtime().sessionRuntime().turnService();
         Session session = context.session(sessionId);
-        Map<String, Interruption> open = turns.openInterruptions(session.id()).stream()
-                .collect(Collectors.toMap(Interruption::id, Function.identity(), (first, same) -> first));
-        Map<String, List<InterruptionAnswer>> byTurn = new LinkedHashMap<>();
-        for (InterruptionAnswer answer : answers) {
-            Interruption asked = open.get(answer.interruptionId());
-            if (asked == null) {
-                throw CommandException.of(ExitCode.NOT_FOUND, "Session " + sessionId + " has no open interruption "
-                        + answer.interruptionId());
-            }
-            byTurn.computeIfAbsent(asked.turnId(), any -> new ArrayList<>()).add(answer);
-        }
+        // TurnService.answer delivers what it can match and reports the rest: checked first, an
+        // unknown id delivers nothing.
+        Set<String> open = turns.openInterruptions(session.id()).stream().map(Interruption::id)
+                .collect(Collectors.toSet());
+        answers.stream().map(InterruptionAnswer::interruptionId).filter(id -> !open.contains(id)).findFirst()
+                .ifPresent(unknown -> {
+                    throw CommandException.of(ExitCode.NOT_FOUND, "Session " + sessionId
+                            + " has no open interruption " + unknown);
+                });
         return new TurnFollower(context, session).follow(() -> {
-            byTurn.forEach((turnId, given) -> turns.resume(TurnId.of(turnId), given));
+            turns.answer(session.id(), answers);
             return turns.runningTurn(session.id()).map(Turn::id);
         });
     }

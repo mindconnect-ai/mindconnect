@@ -51,6 +51,12 @@
             <artifactId>mc-agent-session-directory</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Its setting that keeps a runtime without workers, for the commands that run no turn. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-taskqueue</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-api</artifactId>

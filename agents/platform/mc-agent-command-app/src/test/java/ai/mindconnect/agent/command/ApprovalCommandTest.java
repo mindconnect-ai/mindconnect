@@ -20,6 +20,11 @@ import ai.mindconnect.agent.command.CommandRunner.Outcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 
 /**
  * A turn that needs an approval or an answer comes back with exit 10 and what it asks; the next
@@ -145,6 +150,43 @@ class ApprovalCommandTest {
         assertThat(mc().run("pending", session).out()).contains("interruption c1");
         assertThat(mc().run("resume", "no-such-session", "--approve", "c1").exitCode()).isEqualTo(4);
         assertThat(mc().run("resume", session).exitCode()).isEqualTo(2);
+    }
+
+    @Test
+    void an_unknown_id_among_several_answers_delivers_none_of_them_and_ends_with_exit_4() {
+        String session = mc().open();
+        model.answer(TurnMessage.toolCalls(List.of(
+                new ToolCall("c1", "file_write", Map.of("path", "one.txt", "content", "one")),
+                new ToolCall("c2", "file_write", Map.of("path", "two.txt", "content", "two")))));
+        mc().run("ask", session, "Take two notes.");
+        int asked = model.prompts.size();
+
+        Outcome resumed = mc().run("resume", session, "--approve", "c1", "--approve", "no-such-call",
+                "--approve", "c2");
+
+        assertThat(resumed.exitCode()).isEqualTo(4);
+        assertThat(resumed.err()).contains("no-such-call");
+        assertThat(mc().run("--json", "pending", session).json().get("interruptions"))
+                .extracting(each -> each.get("id").asText()).containsExactlyInAnyOrder("c1", "c2");
+        assertThat(project.resolve("one.txt")).doesNotExist();
+        assertThat(project.resolve("two.txt")).doesNotExist();
+        assertThat(model.prompts).hasSize(asked);
+    }
+
+    @Test
+    void cancel_ends_the_waiting_turn_as_cancelled_before_its_process_ends() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+        String turnId = mc().run("--json", "ask", session, "Take a note.").json().get("turnId").asText();
+
+        assertThat(mc().run("cancel", session).exitCode()).isZero();
+
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
+                .dataDirectory(home.resolve("data")).setting(TaskQueuePlugin.RUN_WORKERS, false).build()) {
+            assertThat(runtime.sessionRuntime().turnService().find(TurnId.of(turnId)))
+                    .hasValueSatisfying(turn -> assertThat(turn.status()).isEqualTo(TurnStatus.CANCELLED));
+        }
+        assertThat(project.resolve("notes.txt")).doesNotExist();
     }
 
     @Test
