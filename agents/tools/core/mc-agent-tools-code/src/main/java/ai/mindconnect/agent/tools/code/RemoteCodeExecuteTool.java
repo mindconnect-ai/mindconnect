@@ -46,6 +46,12 @@ public class RemoteCodeExecuteTool implements Tool {
         return schema;
     }
 
+    /** Runs a program in the session's container, where the session's files are. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition("code_execute", "Executes a program in this session's own Linux container and returns its exit code and output. "

@@ -89,12 +89,63 @@ public record Connection(
         settings = settings == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(settings));
     }
 
-    /** A freshly attached connection. */
-    public static Connection of(UserId userId, String provider, String key, String label,
-                                UserCredentials credentials, Map<String, String> settings,
-                                boolean isDefault, Instant now) {
-        return new Connection(ConnectionId.random(), userId, provider, key, label,
-                ConnectionState.CONNECTED, null, credentials, settings, isDefault, now, now);
+    /**
+     * Starts a freshly attached connection; label, credentials, settings and
+     * the default flag are optional.
+     *
+     * <pre>{@code
+     * Connection.of(userId, "email", "arbeit", now)
+     *         .label("Arbeit").credentials(credentials).settings(settings).isDefault(true).build();
+     * }</pre>
+     */
+    public static Builder of(UserId userId, String provider, String key, Instant now) {
+        return new Builder(userId, provider, key, now);
+    }
+
+    /** Collects the optional values of a freshly attached {@link Connection}. */
+    public static final class Builder {
+
+        private final UserId userId;
+        private final String provider;
+        private final String key;
+        private final Instant now;
+        private String label;
+        private UserCredentials credentials;
+        private Map<String, String> settings = Map.of();
+        private boolean isDefault;
+
+        private Builder(UserId userId, String provider, String key, Instant now) {
+            this.userId = userId;
+            this.provider = provider;
+            this.key = key;
+            this.now = now;
+        }
+
+        /** What the user called it; without one the key is shown. */
+        public Builder label(String label) {
+            this.label = label;
+            return this;
+        }
+
+        public Builder credentials(UserCredentials credentials) {
+            this.credentials = credentials;
+            return this;
+        }
+
+        public Builder settings(Map<String, String> settings) {
+            this.settings = settings;
+            return this;
+        }
+
+        public Builder isDefault(boolean isDefault) {
+            this.isDefault = isDefault;
+            return this;
+        }
+
+        public Connection build() {
+            return new Connection(ConnectionId.random(), userId, provider, key, label,
+                    ConnectionState.CONNECTED, null, credentials, settings, isDefault, now, now);
+        }
     }
 
     /**

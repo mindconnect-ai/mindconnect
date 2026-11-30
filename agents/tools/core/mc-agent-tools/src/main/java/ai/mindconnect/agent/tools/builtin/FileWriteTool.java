@@ -35,6 +35,12 @@ public class FileWriteTool implements Tool {
         this.baseDir = roots.base();
     }
 
+    /** Writes a file. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition("file_write", "Writes content to a file at the given path (relative to the base directory). Creates parent directories if needed.", Map.of(

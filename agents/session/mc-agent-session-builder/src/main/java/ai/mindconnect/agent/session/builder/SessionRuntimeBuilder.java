@@ -29,8 +29,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Puts a session runtime together in this process. Without a word it is complete but for the
- * model: sessions kept in memory, every default plugin on, tools allowed unless a rule says
- * otherwise. Everything a caller says here either hands something over — a sub-agent, a tool, a
+ * model: sessions kept in memory, every default plugin on, a tool that only reads running and one
+ * that changes things asking, unless a rule says otherwise. Everything a caller says here either hands something over — a sub-agent, a tool, a
  * rule — or swaps a part. The parts a loop has are named as {@code AgentLoopBuilder} names them.
  *
  * <pre>{@code
@@ -196,7 +196,11 @@ public final class SessionRuntimeBuilder {
         return this;
     }
 
-    /** What holds for a tool no rule covers. Allowed unless said otherwise: the program chose its tools itself. */
+    /**
+     * What holds for a tool no rule covers. Unless said otherwise a tool that says it changes things
+     * ({@code Tool.needsApproval()}) asks and every other runs; {@link PermissionEffect#ALLOW} lets the
+     * changing ones run unasked too.
+     */
     public SessionRuntimeBuilder unruledTools(PermissionEffect effect) {
         part.unruledTools(effect);
         return this;

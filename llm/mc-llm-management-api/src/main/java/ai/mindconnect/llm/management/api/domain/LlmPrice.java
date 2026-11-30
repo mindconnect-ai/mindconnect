@@ -78,12 +78,69 @@ public record LlmPrice(
         if (cachedInputPerMillion != null) cachedInputPerMillion = requireRate(cachedInputPerMillion, "Cached input");
     }
 
-    /** A new period with a fresh id; the model is required. */
-    public static LlmPrice of(String configName, String model, LocalDate validFrom, LocalDate validTo,
-                              String currency, BigDecimal inputPerMillion, BigDecimal outputPerMillion,
-                              BigDecimal cachedInputPerMillion) {
-        return new LlmPrice(LlmPriceId.random(), configName, requireModel(model), validFrom, validTo, currency,
-                inputPerMillion, outputPerMillion, cachedInputPerMillion);
+    /**
+     * Starts a new period with a fresh id; the model is required, and so are
+     * the input and output rates the builder is given.
+     *
+     * <pre>{@code
+     * LlmPrice.of("openai-default", "gpt-5.4-mini", LocalDate.parse("2026-01-01"))
+     *         .currency("USD").inputPerMillion(input).outputPerMillion(output).build();
+     * }</pre>
+     */
+    public static Builder of(String configName, String model, LocalDate validFrom) {
+        return new Builder(configName, model, validFrom);
+    }
+
+    /** Collects the remaining values of a new {@link LlmPrice}. */
+    public static final class Builder {
+
+        private final String configName;
+        private final String model;
+        private final LocalDate validFrom;
+        private LocalDate validTo;
+        private String currency;
+        private BigDecimal inputPerMillion;
+        private BigDecimal outputPerMillion;
+        private BigDecimal cachedInputPerMillion;
+
+        private Builder(String configName, String model, LocalDate validFrom) {
+            this.configName = configName;
+            this.model = model;
+            this.validFrom = validFrom;
+        }
+
+        /** The first day it no longer applies; without one the period is open-ended. */
+        public Builder validTo(LocalDate validTo) {
+            this.validTo = validTo;
+            return this;
+        }
+
+        /** ISO 4217 code; without one it is {@code USD}. */
+        public Builder currency(String currency) {
+            this.currency = currency;
+            return this;
+        }
+
+        public Builder inputPerMillion(BigDecimal inputPerMillion) {
+            this.inputPerMillion = inputPerMillion;
+            return this;
+        }
+
+        public Builder outputPerMillion(BigDecimal outputPerMillion) {
+            this.outputPerMillion = outputPerMillion;
+            return this;
+        }
+
+        /** Without one, cached input is priced as input. */
+        public Builder cachedInputPerMillion(BigDecimal cachedInputPerMillion) {
+            this.cachedInputPerMillion = cachedInputPerMillion;
+            return this;
+        }
+
+        public LlmPrice build() {
+            return new LlmPrice(LlmPriceId.random(), configName, requireModel(model), validFrom, validTo, currency,
+                    inputPerMillion, outputPerMillion, cachedInputPerMillion);
+        }
     }
 
     /** {@code model}, stripped; refuses a missing one — what a new or edited price must name. */

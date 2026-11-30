@@ -18,6 +18,10 @@ class LlmArchitectureTest {
     @ArchTest
     static final ArchTests conventions = ArchTests.in(McArchRules.class);
 
+    /** Not part of {@code conventions}: asserted here because this area holds no violation; see the rule. */
+    @ArchTest
+    static final ArchRule narrowMethods = McArchRules.narrowMethods;
+
     /** The gateway stands on its own: a library user takes it without agents; of mindconnect only common/ comes along. */
     @ArchTest
     static final ArchRule gatewayKnowsOnlyCommon = noClasses().that().resideInAPackage("ai.mindconnect.llm..")

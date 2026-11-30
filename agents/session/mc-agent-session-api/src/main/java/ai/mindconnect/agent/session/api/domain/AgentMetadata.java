@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.session.api.domain;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 /**
  * What the session level keeps in an agent's metadata beside what the loop keeps there: whether
@@ -23,7 +24,7 @@ public final class AgentMetadata {
      * this tool by this agent has to be approved: {@code true}. It makes an
      * allowed tool ask; a tool a rule denies stays denied.
      */
-    public static final String NEEDS_APPROVAL = "needsApproval";
+    public static final String NEEDS_APPROVAL = ToolBinding.NEEDS_APPROVAL;
 
     private AgentMetadata() {
     }

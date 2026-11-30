@@ -104,12 +104,14 @@ public class MemoryWriteTool implements Tool {
     public String execute(Map<String, Object> arguments) {
         if (userId == null) return "No user in this chat — there is no memory to write to.";
         AgentId target = MemoryTarget.forWrite(reach, agentId, arguments.get(MemoryTarget.ARG));
-        UserMemoryService.Written written = service.write(userId, target,
-                string(arguments.get("name")),
-                MemoryType.parse(string(arguments.get("type"))),
-                string(arguments.get("description")),
-                string(arguments.get("content")),
-                sessionId);
+        UserMemoryService.Written written = service.write(NewMemory.of(userId,
+                        string(arguments.get("name")),
+                        MemoryType.parse(string(arguments.get("type"))),
+                        string(arguments.get("description")))
+                .forAgent(target)
+                .content(string(arguments.get("content")))
+                .sourceSessionId(sessionId)
+                .build());
         String verb = written.created() ? "Saved memory '" : "Updated memory '";
         return reach == MemoryReach.BOTH
                 ? verb + written.entry().name() + "' in " + MemoryTarget.label(target) + "."

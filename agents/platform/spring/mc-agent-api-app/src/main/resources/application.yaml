@@ -45,6 +45,13 @@ mindconnect:
     password: ${MC_POSTGRES_PASSWORD:}
   agent:
     storage-dir: data/agents
+    # What holds for a tool no permission rule covers (MINDCONNECT_AGENT_TOOLS_UNRULED).
+    # Unset: a tool that changes something — bash, file_write, mail_send, an MCP
+    # tool — waits for the user's approval, every other runs. ALLOW runs every
+    # un-ruled tool unasked, changing ones included (how it was before); ASK asks
+    # for every tool; DENY offers none.
+    # tools:
+    #   unruled: ALLOW
   workspace:
     base-dir: data/workspaces
   tools:

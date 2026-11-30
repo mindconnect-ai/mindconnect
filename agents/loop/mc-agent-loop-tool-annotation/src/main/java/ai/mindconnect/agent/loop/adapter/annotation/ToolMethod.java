@@ -32,4 +32,11 @@ public @interface ToolMethod {
 
     /** What the model reads to decide when to call the tool, for when {@link #name()} is given too. */
     String description() default "";
+
+    /**
+     * Whether the method changes something outside the conversation — writes a file, sends a mail — so
+     * that a call waits for a person's approval unless a permission rule allows it. A method that only
+     * reads keeps the default.
+     */
+    boolean needsApproval() default false;
 }

@@ -200,7 +200,7 @@ the messages it sums up, and the user told that a session was opened.
 | `mcpServer(McpServer…)` | the tools of MCP servers; needs `mc-agent-tools-mcp` |
 | `skillResolver(…)`, `agentResolver(…)`, `skillDirectory(Path)`, `agentDirectory(Path)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads |
 | `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves. A refused message throws a `TurnRefusedException` from `start`, `ask` and `followUp`, whose `reason()` is what the guard said; it is an `IllegalArgumentException`, so the REST APIs answer it with 400 as before. An input guard reads the text with `request().text()`; an output guard changes the answer with `answer.withText(…)`, which keeps its id and metadata |
-| `permissionRule(PermissionRule…)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `AgentLoopBuilder`; tools no rule names are allowed by default. `unruledTools(effect)` is the plugin setting `PermissionPlugin.UNRULED` (`agent.tools.unruled`), which a `setting(…)` or a setting source can give as well |
+| `permissionRule(PermissionRule…)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `AgentLoopBuilder`. A tool no rule names runs if it only reads and asks if it changes something (see [which calls ask](#which-calls-ask)); `unruledTools(ALLOW)` lets every un-ruled tool run unasked, `ASK` asks for all, `DENY` offers none. `unruledTools(effect)` is the plugin setting `PermissionPlugin.UNRULED` (`agent.tools.unruled`), which a `setting(…)` or a setting source can give as well |
 | `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-loop-pebble`; without one instructions are read as written |
 | `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
@@ -329,7 +329,7 @@ no `skillDirectory(…)` or `agentDirectory(…)`; and skills or agents from els
 `plugin(…)` that contributes a `SessionSkillResolver` or `SessionAgentResolver`, not from
 `skillResolver(…)` or `agentResolver(…)`.
 
-`registryTool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: unlike the session builder's `tool(…)`, which only offers it to the agents that name it, a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. The registry allows every tool an agent names only where no rule says otherwise: `permissionRule(…)` and the settings files hold for a registry tool as for any other.
+`registryTool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: unlike the session builder's `tool(…)`, which only offers it to the agents that name it, a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. An agent naming a registry tool is what offers it; whether a call runs, asks or is refused is decided as for any other tool ([which calls ask](#which-calls-ask)) — the registry states no permission rule of its own, so `permissionRule(…)`, the settings files and `unruledTools(…)` (in the Spring starter `mindconnect.agent.tools.unruled`) hold for a registry tool as for any other.
 
 On its own files the installation goes on in the next runtime over the same data directory — the
 next process of a command-line tool that runs one command per process: the sessions and their
@@ -492,10 +492,37 @@ The user's agents in `<home>/agents/<name>.md` (the format of a project's `.mind
 offered to every agent as sub-agents, their tools cut from the caller's; the local CLI's
 `--agent NAME` finds them too, after the project's agent of that name.
 
+## Which calls ask
+
+One rule decides, the same for a bare loop, a session, a managed installation and the Spring
+starter, like Claude Code: a tool that only reads runs, a tool that changes something outside the
+conversation asks first, unless the program chose otherwise.
+
+1. **A stated permission rule** decides first — `permissionRule(…)`, the settings files, a user's
+   own tool settings; the first rule that covers the tool wins.
+2. **No rule covers the tool:** the choice for un-ruled tools decides where one was made
+   (`unruledTools(effect)`, `PermissionPlugin.UNRULED`, `mindconnect.agent.tools.unruled`):
+   `ALLOW` runs every un-ruled tool unasked — the explicit unsafe choice — `ASK` asks for every
+   one, `DENY` offers none.
+3. **Nothing was chosen:** the tool asks if it says it changes things (`Tool.needsApproval()`,
+   see [creating a tool](./creating-a-tool.md#a-tool-that-changes-things)) and runs otherwise.
+   Which built-in tools ask is listed on [built-in tools](./built-in-tools.md).
+4. **The agent's binding** marked `needsApproval` makes a tool that would run ask, whatever the
+   tool says of itself; it never lets a denied tool through.
+
+So `bash`, `file_write`, `mail_send` or an MCP tool waits for a person by default, `file_read` or
+`web_search` does not. The narrowest way to let a changing tool run is a rule for it,
+`permissionRule(PermissionRule.allow("bash"))`; `unruledTools(PermissionEffect.ALLOW)` lets every
+tool run unasked, as every un-ruled tool did before this release.
+
+Where nobody can answer, an ask does not hang: a bare loop's turn stops `WAITING` and the caller
+answers with `resume`; a session's approval is rejected after `agent.approval.time-limit`
+(10 minutes; `0s` rejects at once — how a program without a user says that nobody will answer).
+
 ## Tools that need an approval
 
-A tool call that has to ask first — a binding marked `needsApproval`, an `ASK`
-rule — does not end the turn. The turn waits, nothing holds a thread, and
+A tool call that has to ask first — a tool that changes things and no rule allows, a binding
+marked `needsApproval`, an `ASK` rule — does not end the turn. The turn waits, nothing holds a thread, and
 `runtime.turnService().find(turn)` shows what it waits for:
 
 ```java

@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.adminui.service.MigrationService.FieldDiff;
+import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.adminui.service.MigrationService.PendingMigration;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
@@ -68,7 +68,7 @@ class MigrationServiceApplyFieldTest {
                 .filter(p -> p.id().equals(ID)).findFirst().orElseThrow();
 
         assertThat(pending.status()).isEqualTo(MigrationService.Status.CHANGED);
-        assertThat(pending.diffs()).extracting(FieldDiff::field)
+        assertThat(pending.diffs()).extracting(FieldChange::field)
                 .containsExactly("model", "apiKey");
     }
 
@@ -85,7 +85,7 @@ class MigrationServiceApplyFieldTest {
         // Only the api key is left to reconcile now.
         PendingMigration pending = service.pending().stream()
                 .filter(p -> p.id().equals(ID)).findFirst().orElseThrow();
-        assertThat(pending.diffs()).extracting(FieldDiff::field)
+        assertThat(pending.diffs()).extracting(FieldChange::field)
                 .containsExactly("apiKey");
     }
 

@@ -42,8 +42,12 @@ class LlmPriceServiceTest {
     }
 
     static LlmPrice price(String config, String model, String from, String to) {
-        return LlmPrice.of(config, model, LocalDate.parse(from), to == null ? null : LocalDate.parse(to), "USD",
-                new BigDecimal("3"), new BigDecimal("15"), null);
+        return LlmPrice.of(config, model, LocalDate.parse(from))
+                .validTo(to == null ? null : LocalDate.parse(to))
+                .currency("USD")
+                .inputPerMillion(new BigDecimal("3"))
+                .outputPerMillion(new BigDecimal("15"))
+                .build();
     }
 
     @Test

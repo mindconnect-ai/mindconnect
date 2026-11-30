@@ -34,7 +34,6 @@ import org.springframework.core.env.Environment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
@@ -51,7 +50,6 @@ import ai.mindconnect.agent.session.api.domain.BackgroundModel;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
-import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.api.port.out.ToolActivation;
 import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
 import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
@@ -205,8 +203,8 @@ public class SessionAutoConfiguration {
                 .registry(registry)
                 .scope(scope)
                 .dataDirectory(registry.setting(InstallationSetting.DATA_DIRECTORY))
-                // A server switches a tool on; a command line has it unless a rule says otherwise.
-                .setting(PermissionPlugin.UNRULED, PermissionEffect.DENY)
+                // What holds for a tool no rule covers is mindconnect.agent.tools.unruled, read like every
+                // setting: unset, a tool that changes things asks and every other runs.
                 // The tools bind once the context is up — see toolWarmUp — not while the runtime is built inside it.
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
                 // Stored agents write their instructions as Pebble templates.

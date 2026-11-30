@@ -26,6 +26,7 @@ tool written for a bare loop implements; a tool module depends on
 public interface Tool {
     ToolDefinition definition();                // name, description, JSON Schema of the arguments
     ToolOutput execute(ToolCall call);          // a result, a question, or a hand-over to agents
+    default boolean needsApproval() { return false; } // true: it changes things, a call asks first
 }
 ```
 
@@ -126,6 +127,39 @@ com.example.tools.wordcount.WordCountToolFactory
 
 That's it. On startup the runtime loads every `ToolFactory`, and `word_count`
 becomes available to any agent that lists it.
+
+## A tool that changes things
+
+A tool that only reads — `word_count`, a search, a lookup — keeps the default and
+runs unasked. A tool that changes something outside the conversation — runs a
+command, writes or deletes a file, sends a mail, creates an appointment, starts a
+process — says so, and a call of it then waits for a person's approval unless a
+permission rule allows it or the program chose `unruledTools(ALLOW)` (the rule is
+on [embedding](./embedding.md#which-calls-ask)):
+
+```java
+public final class DeployTool implements Tool {
+
+    /** Deploys: changes what runs in production. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+    // definition() and execute(…) as above
+}
+```
+
+The same for the other ways a tool is made:
+
+- a plain function: `Tool.needingApproval(Tool.of("deploy", "Deploys.", schema, args -> deploy(args)))`;
+- an annotated method: `@ToolMethod(value = "Deploys a version.", needsApproval = true)`;
+- a `MultiToolProvider` whose tools differ: wrap the ones that change things in its
+  `create(…)` with `Tool.needingApproval(tool)`, as the mail and calendar tools do.
+
+A tool that wraps another — to rename it, pin parameters, add a description — forwards
+`needsApproval()` to the wrapped tool; the architecture tests check every wrapper in the
+code base does (`ToolWrapperTest`). An agent's binding can still make any tool ask
+(`needsApproval` on the binding), but never make a changing tool run unasked: that takes a rule.
 
 ## Using dependencies
 

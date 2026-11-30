@@ -61,10 +61,15 @@ mvn clean install -DskipTests          # everything, from the root aggregator
 Build parent POMs and core modules before what depends on them; after changing
 a shared module, rebuild it before its dependents. Some tests skip themselves
 without their service (pgvector Postgres on 5433, an LM Studio model): a green
-run may mean "skipped", read the `Tests run:` and `Skipped:` counts. The
-`*LiveTest` classes of `mc-llm-gateway` call the real providers and run only
-with `LLM_TEST=true` and the provider's key (`OPENAI_API_KEY`,
-`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`) in `mc.env` or the environment.
+run may mean "skipped", read the `Tests run:` and `Skipped:` counts. Tests
+that call a real, paid model — the `*LiveTest` classes of
+`mc-llm-model-standard` and `mc-agent-loop`, the OpenAI tests of
+`mc-agent-protocol-openai` — run only when asked for on the command line,
+`mvn -f <module>/pom.xml test -Dlive.tests=true`, and then only with their
+switch and key in `mc.env` or the environment: `LLM_TEST=true` and the
+provider's key (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`) for
+the model tests, `TEST_OPENAI=true` and `OPENAI_API_KEY` for the others. A
+plain `mvn test` never calls a model, whatever `mc.env` says.
 
 ## Branch, run
 

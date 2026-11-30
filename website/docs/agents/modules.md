@@ -216,6 +216,7 @@ REST, the screens, security, the CLI, the starters and the apps.
 | `management/mc-credentials-api` / `mc-credentials` / `mc-credentials-file` / `mc-credentials-pg` | A user's connections to external services, OAuth2 tokens and API keys encrypted at rest: domain and ports (`ConnectionService`) / the service, OAuth with auto-refresh and the registrations modules bring, the stores in memory and the credentials' plugin (`CredentialsPlugin`) / the stores on files / on Postgres, each with its plugin. |
 | `management/mc-agent-registry-api` / `mc-agent-registry` | Importing LLM configs, agents, workflows and packages from a registry, a GitHub project with an index: domain and ports (`RegistryService`) / the import service and the installers for LLM configs, agents and skills.; the core plugin (`RegistryPlugin`), with a plugin per store, seed and client beside it. |
 | `management/mc-agent-registry-github` / `-file` / `-pg` / `-initialdata` | The registry's adapters: the GitHub client; the store of configured registries on files and on Postgres; the registries an installation starts with, from initial data. |
+| `management/mc-agent-management-initialdata` | The bundled agents, skills and LLM configs read from `initial-data/` (`SeedReader`), and the field-by-field difference between a stored record and its seed with the API key masked (`FieldChange`, `AgentFieldMapper`) — what the CLI and the Admin UI's seeding and Migrations screen share. |
 | `management/mc-agent-registry-workflow` | The registry's workflow installer, a module of its own so the registry does not drag in the workflow engine. |
 | `management/mc-extension-api` / `mc-extension` / `mc-extension-file` / `mc-extension-pg` | What an extension is (manifest, API routes, menu contributions, content per namespace): domain and ports (`ExtensionService`) / the service, the classpath loader and audit, the stores in memory and the extensions' plugin / the stores on files / on Postgres. |
 
@@ -224,3 +225,4 @@ REST, the screens, security, the CLI, the starters and the apps.
 | Module | Purpose |
 |--------|---------|
 | `mc-agent-cli` | Terminal REPL client — wires the whole platform in a single JVM ([CLI docs](./cli.md)) |
+| `platform/mc-agent-seeds` | Resources only: the [initial data](./initial-data.md) the CLI and the Admin UI both ship — the agents, LLM configs, skills and the MCP servers under `initial-data/`. |

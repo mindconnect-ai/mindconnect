@@ -111,6 +111,11 @@ public final class SessionToolRegistryResolver implements SessionToolResolver, A
                     return ToolOutput.failed(e.getMessage());
                 }
             }
+
+            @Override
+            public boolean needsApproval() {
+                return tool.needsApproval();
+            }
         };
     }
 }

@@ -96,16 +96,16 @@ public class TranscriptionJobService {
     /**
      * Stores the recording and queues its transcription.
      *
-     * @param configName the LLM config to transcribe with, or {@code null} for
-     *                   the default name — an alias is followed
-     * @param requester  who asked: recorded on the job for the owner check and
-     *                   as the creator of the stored recording; {@code null}
-     *                   submits on nobody's behalf, a job anyone may read
      * @return the queued task's id
      */
-    public Job submit(byte[] audio, String filename, String contentType,
-                      String configName, String language, String prompt, UserId requester)
-            throws IOException {
+    public Job submit(Submission submission) throws IOException {
+        byte[] audio = submission.audio();
+        String filename = submission.filename();
+        String contentType = submission.contentType();
+        String configName = submission.configName();
+        String language = submission.language();
+        String prompt = submission.prompt();
+        UserId requester = submission.requester();
         StoredFile stored;
         try (InputStream content = new java.io.ByteArrayInputStream(audio)) {
             stored = fileStore.save(filename, contentType, content, requester == null ? null : requester.value());
@@ -134,6 +134,81 @@ public class TranscriptionJobService {
 
     /** A queued job: the task to follow, and the recording it reads. */
     public record Job(String taskId, String fileId) { }
+
+    /**
+     * A recording to transcribe, and how; only the audio and its file name are
+     * required.
+     *
+     * <pre>{@code
+     * jobs.submit(Submission.of(audio, "speech.webm")
+     *         .contentType("audio/webm").language("en").requester(caller).build());
+     * }</pre>
+     *
+     * @param audio       the recording
+     * @param filename    what it is stored as
+     * @param contentType its media type, or {@code null} when unknown
+     * @param configName  the LLM config to transcribe with, or {@code null} for
+     *                    the default name — an alias is followed
+     * @param language    the spoken language, or {@code null} to let the model tell
+     * @param prompt      words the model should expect, or {@code null}
+     * @param requester   who asked: recorded on the job for the owner check and
+     *                    as the creator of the stored recording; {@code null}
+     *                    submits on nobody's behalf, a job anyone may read
+     */
+    public record Submission(byte[] audio, String filename, String contentType, String configName,
+                             String language, String prompt, UserId requester) {
+
+        /** Starts a submission of {@code audio}, stored as {@code filename}. */
+        public static Builder of(byte[] audio, String filename) {
+            return new Builder(audio, filename);
+        }
+
+        /** Collects the optional values of a {@link Submission}. */
+        public static final class Builder {
+
+            private final byte[] audio;
+            private final String filename;
+            private String contentType;
+            private String configName;
+            private String language;
+            private String prompt;
+            private UserId requester;
+
+            private Builder(byte[] audio, String filename) {
+                this.audio = audio;
+                this.filename = filename;
+            }
+
+            public Builder contentType(String contentType) {
+                this.contentType = contentType;
+                return this;
+            }
+
+            public Builder configName(String configName) {
+                this.configName = configName;
+                return this;
+            }
+
+            public Builder language(String language) {
+                this.language = language;
+                return this;
+            }
+
+            public Builder prompt(String prompt) {
+                this.prompt = prompt;
+                return this;
+            }
+
+            public Builder requester(UserId requester) {
+                this.requester = requester;
+                return this;
+            }
+
+            public Submission build() {
+                return new Submission(audio, filename, contentType, configName, language, prompt, requester);
+            }
+        }
+    }
 
     /** The job as it stands, or empty when no task has that id. */
     public Optional<TaskRecord> find(String taskId) {

@@ -5,9 +5,9 @@ sidebar_position: 9
 
 # Bundled agents
 
-The Admin UI and the CLI ship almost the same set of agent definitions
-(`src/main/resources/initial-data/agent-definitions/`) — the Admin UI adds one
-extra, `summarizer`. They're loaded on first start and you can edit or add to
+The Admin UI and the CLI ship the same set of agent definitions
+(`initial-data/agent-definitions/` of `agents/platform/mc-agent-seeds`) — the
+Admin UI adds one extra, `summarizer`, in its own resources. They're loaded on first start and you can edit or add to
 them.
 
 An agent is *system prompt + LLM config + tools*. All of them reference the

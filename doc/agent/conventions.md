@@ -192,7 +192,8 @@ The size and coupling rules, and how they count:
   constructors and lambdas not (constructors have their own limit above). A
   method with 7 or more fails: the values belong in a parameter object, or in
   an object the caller already has. 5 or 6 are listed as a warning in the test
-  output and never fail. A demo is exempt. The rule has no store: it is
+  output and never fail. A demo is exempt, and so is a Spring `@Bean` method,
+  whose parameters Spring injects instead of a caller. The rule has no store: it is
   asserted by name (`McArchRules.narrowMethods`) in the arch-tests modules of
   the areas that hold no violation (common, conversation, filestore,
   workflow); agents, llm and taskqueue still have violations and do not

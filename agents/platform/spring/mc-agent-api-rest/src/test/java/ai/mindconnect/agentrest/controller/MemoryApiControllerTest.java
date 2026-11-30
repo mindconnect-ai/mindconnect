@@ -6,6 +6,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tools.usermemory.adapter.memory.InMemoryUserMemoryRepository;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
+import ai.mindconnect.agent.tools.usermemory.NewMemory;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,9 +26,10 @@ class MemoryApiControllerTest {
 
     @Test
     void theCallerListsTheirOwnEntriesAndNarrowsToOneMemory() {
-        memory.write(ALICE, "role", MemoryType.USER, "Buyer", "c", null);
-        memory.write(ALICE, SECRETARY, "travel", MemoryType.PROJECT, "Egencia", "c", null);
-        memory.write(BOB, "role", MemoryType.USER, "Engineer", "c", null);
+        memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Buyer").content("c").build());
+        memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
+                .forAgent(SECRETARY).content("c").build());
+        memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Engineer").content("c").build());
 
         assertThat(controller.list(ALICE, null)).extracting(MemoryEntry::description)
                 .containsExactlyInAnyOrder("Buyer", "Egencia");
@@ -37,8 +39,9 @@ class MemoryApiControllerTest {
 
     @Test
     void getAndDeleteReachOnlyTheCallersOwnEntry() {
-        memory.write(BOB, "role", MemoryType.USER, "Engineer", "c", null);
-        memory.write(ALICE, SECRETARY, "travel", MemoryType.PROJECT, "Egencia", "c", null);
+        memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Engineer").content("c").build());
+        memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
+                .forAgent(SECRETARY).content("c").build());
 
         assertThat(controller.get(ALICE, "role", null).getStatusCode().value()).isEqualTo(404);
         assertThat(controller.delete(ALICE, "role", null).getStatusCode().value()).isEqualTo(404);

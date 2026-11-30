@@ -80,8 +80,9 @@ public class DefaultConnectionService implements ConnectionService {
             List<Connection> existing = of(userId, provider);
             Split split = Split.of(values, secretFields, Map.of());
             Connection created = Connection.of(userId, provider,
-                    uniqueKey(existing, Connection.keyFrom(label)), label,
-                    split.credentials(), split.settings(), existing.isEmpty(), clock.instant());
+                            uniqueKey(existing, Connection.keyFrom(label)), clock.instant())
+                    .label(label).credentials(split.credentials()).settings(split.settings())
+                    .isDefault(existing.isEmpty()).build();
             connections.save(created);
             return created;
         }
@@ -94,8 +95,9 @@ public class DefaultConnectionService implements ConnectionService {
         synchronized (lockFor(userId)) {
             List<Connection> existing = of(userId, provider);
             Connection created = Connection.of(userId, provider,
-                    uniqueKey(existing, Connection.keyFrom(label)), label,
-                    credentials, settings, existing.isEmpty(), clock.instant());
+                            uniqueKey(existing, Connection.keyFrom(label)), clock.instant())
+                    .label(label).credentials(credentials).settings(settings)
+                    .isDefault(existing.isEmpty()).build();
             connections.save(created);
             return created;
         }

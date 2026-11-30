@@ -145,6 +145,18 @@ class CalendarToolsTest {
     }
 
     @Test
+    void the_tools_that_change_an_appointment_need_approval_and_the_ones_that_read_do_not() {
+        MemoryCalendar caldav = new MemoryCalendar("caldav", ReminderSupport.ANY);
+
+        for (String name : List.of("calendar_create", "calendar_update", "calendar_delete")) {
+            assertThat(tool(caldav, name).needsApproval()).as(name).isTrue();
+        }
+        for (String name : List.of("calendar_calendars", "calendar_events", "calendar_read")) {
+            assertThat(tool(caldav, name).needsApproval()).as(name).isFalse();
+        }
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void create_and_update_take_reminders_as_minutes_and_say_what_leaving_them_out_means() {
         MemoryCalendar caldav = new MemoryCalendar("caldav", ReminderSupport.ANY);

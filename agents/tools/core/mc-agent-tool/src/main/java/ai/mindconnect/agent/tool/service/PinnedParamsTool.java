@@ -84,6 +84,11 @@ public final class PinnedParamsTool implements Tool {
     }
 
     @Override
+    public boolean needsApproval() {
+        return delegate.needsApproval();
+    }
+
+    @Override
     public ToolOutput execute(ToolCall call) {
         Map<String, Object> merged = new LinkedHashMap<>(call.arguments());
         merged.putAll(pinned);

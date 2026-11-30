@@ -83,8 +83,13 @@ public class TranscriptionApiController {
             return ResponseEntity.badRequest().build();
         }
         String filename = file.getOriginalFilename() == null ? "recording.webm" : file.getOriginalFilename();
-        TranscriptionJobService.Job job = jobs.submit(file.getBytes(), filename, file.getContentType(),
-                model, language, prompt, caller);
+        TranscriptionJobService.Job job = jobs.submit(TranscriptionJobService.Submission.of(file.getBytes(), filename)
+                .contentType(file.getContentType())
+                .configName(model)
+                .language(language)
+                .prompt(prompt)
+                .requester(caller)
+                .build());
 
         log.info("POST /api/transcriptions file=\"{}\" ({} bytes) → job {}, recording {}",
                 filename, file.getSize(), job.taskId(), job.fileId());

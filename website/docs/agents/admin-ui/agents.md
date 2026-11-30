@@ -60,6 +60,16 @@ it shouldn't have. Each row shows the binding's **Overrides**, **Enabled**,
 **test dialog** lets you run a tool with concrete arguments right there. The
 tool catalogue itself lives in the [Tools](./tools.md) section.
 
+**Approval** adds a question to every call of that tool by this agent. A tool
+that changes something outside the conversation — `bash`, `file_write`,
+`file_edit`, `code_execute`, `mail_send`, `calendar_create`, a workflow, every
+MCP tool ([the list](../built-in-tools.md#which-tools-ask-first)) — asks
+anyway, flag or not, unless the installation allows it: set
+`mindconnect.agent.tools.unruled=ALLOW` (environment
+`MINDCONNECT_AGENT_TOOLS_UNRULED=ALLOW`) to let every tool no permission rule
+covers run unasked, as all of them did before; `DENY` offers no such tool at
+all. Unset, a tool that only reads runs and one that changes things asks.
+
 ## Sessions
 
 The **Sessions** tab lists the agent's conversations (title, status, user,
@@ -80,7 +90,8 @@ a turn is not supported yet. The chat view also offers:
 
 - **file attachments** on a turn, and a **Stop** button for a running stream
   (streams survive a page reload — you can re-attach);
-- **tool-call approvals** — tools flagged `needsApproval` pause the turn with
+- **tool-call approvals** — a tool flagged `needsApproval`, and a tool that
+  changes things where the installation does not allow it, pause the turn with
   an approve/deny card. A sub-agent's request shows in the chat too, also one
   of a sub-agent running in the background, and its card names the sub-agent
   session that asks (`operator-1`). The card goes once the request is answered

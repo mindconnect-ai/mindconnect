@@ -23,8 +23,9 @@ class TaskCardUpdateTest {
 
     @Test
     void aFinishedToolSwapsItsSummaryAndBodyNotTheListItem() throws Exception {
-        var done = TaskCardComponent.doneTool("task-tool-top-0-bash", "bash",
-                Map.of("command", "ls"), "a.txt", 12, null, new JsonMapperFactory(List.of()).create());
+        var done = TaskCardComponent.finishedTool("task-tool-top-0-bash", "bash",
+                TaskCardComponent.prettyJson(Map.of("command", "ls"), new JsonMapperFactory(List.of()).create()),
+                new TaskCardComponent.ToolOutcome("a.txt", 12, false, null));
 
         var ops = done.updateInPlace();
 

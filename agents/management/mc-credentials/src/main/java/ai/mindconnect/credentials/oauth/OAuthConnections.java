@@ -80,23 +80,18 @@ public class OAuthConnections {
         return flow.start(provider, redirectUri, scopes);
     }
 
-    /**
-     * The code from the callback, as a stored connection.
-     *
-     * @param connectionProvider what the connection is stored under — the
-     *                           {@code ConnectionSpec}'s provider, which may
-     *                           differ from the app registration's name
-     * @param label              what to call it; the user renames it afterwards if they like
-     */
-    public Connection complete(UserId user, String connectionProvider, String providerName, String label,
-                               String code, String codeVerifier, String redirectUri) {
+    /** The code from the callback, as a stored connection. */
+    public Connection complete(UserId user, OAuthCallback callback) {
+        String providerName = callback.providerName();
         OAuthProvider provider = providers.findByName(providerName).orElseThrow(() ->
                 new OAuthException("No app registration called \"" + providerName + "\" any more."));
-        OAuth2UserCreds credentials = flow.exchange(provider, code, codeVerifier, redirectUri);
+        OAuth2UserCreds credentials = flow.exchange(provider, callback.code(), callback.codeVerifier(),
+                callback.redirectUri());
         Map<String, String> settings = new LinkedHashMap<>();
         settings.put(PROVIDER_SETTING, providerName);
-        Connection created = connections.attach(user, connectionProvider, label, credentials, settings);
-        log.info("Connected {} for {} through {}", connectionProvider, user.value(), providerName);
+        Connection created = connections.attach(user, callback.connectionProvider(), callback.label(),
+                credentials, settings);
+        log.info("Connected {} for {} through {}", callback.connectionProvider(), user.value(), providerName);
         return created;
     }
 

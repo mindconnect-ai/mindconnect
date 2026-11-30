@@ -20,6 +20,8 @@ import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.agent.session.view.TurnEventView;
+import ai.mindconnect.agent.session.view.TurnEventViewMapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -111,17 +113,17 @@ public class AgentClient {
     // ── Chat ────────────────────────────────────────────────────────────────
 
     /** Sends the message and blocks until the turn is over; what happens meanwhile goes to the handler. */
-    public String chat(SessionId sessionId, String userMessage, Consumer<StreamEvent> eventHandler) {
+    public String chat(SessionId sessionId, String userMessage, Consumer<TurnEventView> eventHandler) {
         TurnId turnId = sessions().submitOnCurrentAgent(TurnRequest.text(sessionId, userMessage));
         CompletableFuture<String> answer = new CompletableFuture<>();
-        TurnStreamEvents translator = new TurnStreamEvents(turnId);
+        TurnEventViewMapper mapper = new TurnEventViewMapper(turnId);
         // The turn's own stream tells all of it: what it and its sub-agents do, that it asks, how it ends.
         // A turn that asks waits: whoever draws the question answers it through answerApproval.
         var following = registry.get(TurnService.class).subscribe(turnId, event -> {
             if (answer.isDone()) {
                 return;
             }
-            translator.drawn(event).ifPresent(eventHandler);
+            mapper.view(event).ifPresent(eventHandler);
             if (!turnId.equals(event.turnId())) {
                 return;
             }

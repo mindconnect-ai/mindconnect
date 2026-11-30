@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.api.domain.Session;
@@ -68,6 +70,25 @@ class SessionRuntimeWithBuiltInToolsTest {
             assertThat(inProject.metadata()).containsEntry("workingDir", project.toString());
             assertThat(read(registry, inProject)).contains("from the project");
             assertThat(read(registry, elsewhere)).contains("from the fallback");
+        }
+    }
+
+    @Test
+    void the_built_in_tools_that_change_things_need_approval_and_the_ones_that_read_do_not() {
+        List<String> changing = List.of("bash", "file_write", "file_edit", "process_kill");
+        List<String> reading = List.of("file_read", "file_list", "glob", "grep", "process_list");
+        AgentDefinition worker = AgentDefinition.of("worker", "Works.", "You work.")
+                .withTool(changing.toArray(String[]::new)).withTool(reading.toArray(String[]::new));
+        PluginRegistry registry = new DefaultPluginRegistry();
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
+                .tools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(worker));
+            ToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class))
+                    .forSession(worker, session);
+
+            changing.forEach(name -> assertThat(tools.resolve(name).orElseThrow().needsApproval()).as(name).isTrue());
+            reading.forEach(name -> assertThat(tools.resolve(name).orElseThrow().needsApproval()).as(name).isFalse());
         }
     }
 

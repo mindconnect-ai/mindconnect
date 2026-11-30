@@ -1490,14 +1490,18 @@ public class ChatUiController {
                 // final yet (the live done patch appends it on completion).
                 String finalText = running ? null : childComp.lastAssistantText();
                 boolean failed = !running && (finalText == null || finalText.isBlank());
+                // The sub-agent's answer: prefer the persisted CHAT text (rendered as
+                // a chat bubble); fall back to the raw tool-result string.
+                String answer = (finalText != null && !finalText.isBlank()) ? finalText : resultText;
                 // Node id MUST match the live stream's id (task-sub-{sessionId})
                 // so a reload mid-run produces the same <li> and the run's
                 // continuing live patches keep landing on it.
                 String nodeId = "task-sub-" + SessionOwnership.idOf(child).value();
                 cards.add(TaskCardComponent.historicSubAgent(
-                        nodeId, agentName, SessionOwnership.idOf(child).value(),
-                        running, failed, 0L, childInput, resultText,
-                        childList, finalText));
+                        new TaskCardComponent.SubAgentCall(nodeId, agentName,
+                                SessionOwnership.idOf(child).value(), childInput),
+                        childList,
+                        running ? null : new TaskCardComponent.ToolOutcome(answer, 0L, failed, null)));
             } catch (Exception e) {
                 log.warn("Failed to build sub-agent card for session {}: {}",
                         SessionOwnership.idOf(child), e.getMessage());
@@ -1811,18 +1815,8 @@ public class ChatUiController {
         // card of its own.
         java.util.Map<String, LiveThinking> thinkings = new java.util.HashMap<>();
 
-        // Per-task state, keyed by tool-call id (regular tools) or sub-agent
-        // taskId (run_agent). Insertion order = render order in the chat.
-        java.util.LinkedHashMap<String, LiveTask> liveTasks = new java.util.LinkedHashMap<>();
-        /** Holds the id of the currently-open card so it can be collapsed when a new one starts. */
-        final String[] openTaskNodeId = new String[]{null};
-        // Maps an ephemeral run taskId → the durable sub-session id. All
-        // sub-agent card/list ids are keyed on the session id, so a page
-        // reload mid-run rebuilds the same nodes from persisted state and the
-        // run's continuing live patches still land. Child tool events are
-        // correlated only by taskId, so this is how we resolve their
-        // container's session-keyed id.
-        java.util.Map<java.util.UUID, SessionId> taskToSession = new java.util.concurrent.ConcurrentHashMap<>();
+        // The tool and sub-agent cards of this turn.
+        LiveTurn live = new LiveTurn(liveView, bus);
         // One event at a time. Parallel sub-agents (run_agents) deliver their events from
         // several task-queue workers at once, and the live state above — the thinking
         // cards, the open tasks, the reply so far — lives in plain maps and fields: a
@@ -1870,8 +1864,7 @@ public class ChatUiController {
                             sessionStreams.forgetCardsStartingWith(channelId,
                                     "task-think-" + sessionId.value() + "-");
                         }
-                        drawToolMessage(appended.message(), null, liveView, liveTasks, openTaskNodeId, bus,
-                                taskToSession);
+                        drawToolMessage(appended.message(), null, live);
                     }
                     default -> { }
                 }
@@ -1881,7 +1874,7 @@ public class ChatUiController {
         java.util.function.BiConsumer<SessionId, String> onSubAgentStarted = (subSession, agentName) -> {
             synchronized (liveLock) {
                 java.util.UUID taskId = taskOf(subSession);
-                if (liveTasks.containsKey("sub-" + taskId)) {
+                if (live.tasks.containsKey("sub-" + taskId)) {
                     return;
                 }
                 log.info("sub-agent started: {}", agentName);
@@ -1889,9 +1882,8 @@ public class ChatUiController {
                 java.util.UUID caller = runtimeSessions.find(subSession)
                         .map(Session::parentId)
                         .map(ChatUiController::taskOf).orElse(null);
-                startSubAgentCard(liveView, liveTasks, openTaskNodeId, bus, taskToSession,
-                        liveTasks.containsKey("sub-" + caller) ? caller : null,
-                        taskId, agentName, subSession, "");
+                startSubAgentCard(live, live.tasks.containsKey("sub-" + caller) ? caller : null,
+                        subSession, agentName);
             }
         };
         java.util.function.BiConsumer<SessionId, StreamEvent> onSubAgentEvent =
@@ -1899,14 +1891,14 @@ public class ChatUiController {
             synchronized (liveLock) {
                 closeThinking(thinkingFor(thinkings, sessionId, null), liveView, bus, false);
                 java.util.UUID taskId = taskOf(subSession);
-                LiveTask card = liveTasks.get("sub-" + taskId);
+                LiveTask card = live.tasks.get("sub-" + taskId);
                 if (card == null) {
                     return;
                 }
                 String agentName = card.name;
                 // The sub-agent's own reasoning, in its nested list — same rule as
                 // at the top level: anything but more thinking closes its card.
-                String scope = scopeOf(taskId, taskToSession);
+                String scope = scopeOf(taskId, live.taskToSession);
                 LiveThinking thinking = thinkingFor(thinkings, sessionId, scope);
                 if (!(event instanceof TurnStreamEvent.Thinking)) {
                     closeThinking(thinking, liveView, bus, false);
@@ -1915,12 +1907,10 @@ public class ChatUiController {
                     case TurnStreamEvent.Thinking reasoning ->
                         onThinking(thinking, scope, reasoning.text(), liveView, bus);
                     case TurnStreamEvent.MessageWritten appended ->
-                        drawToolMessage(appended.message(), taskId, liveView, liveTasks, openTaskNodeId, bus,
-                                taskToSession);
+                        drawToolMessage(appended.message(), taskId, live);
                     case SessionStreamEvent.SubAgentDone ended -> {
                         log.info("sub-agent done: {}", agentName);
-                        finishSubAgentCard(liveView, liveTasks, openTaskNodeId, bus, taskToSession, taskId,
-                                agentName, ended.finalText() == null ? "" : ended.finalText(), null);
+                        finishSubAgentCard(live, taskId, ended.finalText() == null ? "" : ended.finalText());
                     }
                     default -> { }
                 }
@@ -1996,7 +1986,7 @@ public class ChatUiController {
                     // running on screen: no result event comes for it any more.
                     synchronized (liveLock) {
                         for (LiveThinking open : thinkings.values()) closeThinking(open, liveView, bus, false);
-                        failOpenTasks(liveView, liveTasks, bus, taskToSession,
+                        failOpenTasks(live,
                                 cause instanceof java.util.concurrent.CancellationException
                                         ? "Cancelled by user before the tool finished"
                                         : "The turn failed before the tool finished: " + message);
@@ -2208,30 +2198,54 @@ public class ChatUiController {
         }
     }
 
+    /**
+     * The tool and sub-agent cards of one streaming turn, and where their
+     * patches go: the page that shapes them and the stream that carries them.
+     */
+    private static final class LiveTurn {
+        final ChatPage view;
+        final ai.mindconnect.chatui.service.StreamBus bus;
+        /**
+         * Per-task state, keyed by tool-call id (regular tools) or sub-agent
+         * taskId (run_agent). Insertion order = render order in the chat.
+         */
+        final java.util.LinkedHashMap<String, LiveTask> tasks = new java.util.LinkedHashMap<>();
+        /**
+         * Maps an ephemeral run taskId → the durable sub-session id. All
+         * sub-agent card/list ids are keyed on the session id, so a page
+         * reload mid-run rebuilds the same nodes from persisted state and the
+         * run's continuing live patches still land. Child tool events are
+         * correlated only by taskId, so this is how we resolve their
+         * container's session-keyed id.
+         */
+        final java.util.Map<java.util.UUID, SessionId> taskToSession =
+                new java.util.concurrent.ConcurrentHashMap<>();
+        /** The id of the currently-open card so it can be collapsed when a new one starts. */
+        String openTaskNodeId;
+
+        LiveTurn(ChatPage view, ai.mindconnect.chatui.service.StreamBus bus) {
+            this.view = view;
+            this.bus = bus;
+        }
+    }
+
     /** A tool call or its result on the record, as its live card; any other message draws nothing. */
-    private void drawToolMessage(TurnMessage message, java.util.UUID parentTaskId,
-                                 ChatPage liveView,
-                                 java.util.LinkedHashMap<String, LiveTask> liveTasks,
-                                 String[] openTaskNodeId,
-                                 ai.mindconnect.chatui.service.StreamBus bus,
-                                 java.util.Map<java.util.UUID, SessionId> taskToSession) {
+    private void drawToolMessage(TurnMessage message, java.util.UUID parentTaskId, LiveTurn live) {
         switch (message.type()) {
             // One card per call; a message with several calls announces the first,
             // the rest show with their results.
             case TOOL_CALL -> message.toolCalls().stream().findFirst().ifPresent(call -> {
                 log.info("tool started: {}", call.toolName());
-                startToolCard(liveView, liveTasks, openTaskNodeId, bus, taskToSession,
-                        parentTaskId, call.toolName(), call.arguments());
+                startToolCard(live, parentTaskId, call.toolName(), call.arguments());
             });
             case TOOL_RESULT -> {
                 String toolName = String.valueOf(message.metadata().getOrDefault("toolName", "tool"));
                 boolean failed = Boolean.TRUE.equals(message.metadata().get("failed"));
                 log.info("tool {}: {}", failed ? "failed" : "done", toolName);
                 // The session the result is kept in: the sub-agent's for one of its calls, else the chat's.
-                SessionId keptIn = parentTaskId == null ? liveView.sessionId() : taskToSession.get(parentTaskId);
-                finishToolCard(liveView, liveTasks, openTaskNodeId, bus,
-                        parentTaskId, toolName, message.text(), 0, failed,
-                        ToolResultDownloadController.url(keptIn, message.id()));
+                SessionId keptIn = parentTaskId == null ? live.view.sessionId() : live.taskToSession.get(parentTaskId);
+                finishToolCard(live, parentTaskId, toolName, new TaskCardComponent.ToolOutcome(message.text(), 0,
+                        failed, ToolResultDownloadController.url(keptIn, message.id())));
             }
             default -> { }
         }
@@ -2268,43 +2282,31 @@ public class ChatUiController {
         return Long.toString(LIVE_NODE_SEQ.incrementAndGet(), 36);
     }
 
-    private void startToolCard(ChatPage liveView,
-                               java.util.LinkedHashMap<String, LiveTask> liveTasks,
-                               String[] openTaskNodeId,
-                               ai.mindconnect.chatui.service.StreamBus bus,
-                               java.util.Map<java.util.UUID, SessionId> taskToSession,
-                               java.util.UUID parentTaskId, String toolName, java.util.Map<String, Object> arguments) {
-        String scope = scopeOf(parentTaskId, taskToSession);
+    private void startToolCard(LiveTurn live, java.util.UUID parentTaskId, String toolName,
+                               java.util.Map<String, Object> arguments) {
+        String scope = scopeOf(parentTaskId, live.taskToSession);
         // A key of its own rather than the count of this turn's tools, which
         // restarted at 0 and collided with a card a cancelled turn left behind.
         String key  = "tool-" + (scope == null ? "top" : scope) + "-" + liveNodeKey() + "-" + toolName;
         String node = "task-" + key;
-        liveTasks.put(key, new LiveTask(node, toolName, false, arguments, parentTaskId));
-        openTaskNodeId[0] = null;
+        live.tasks.put(key, new LiveTask(node, toolName, false, arguments, parentTaskId));
+        live.openTaskNodeId = null;
         var card = TaskCardComponent.runningTool(node, toolName, arguments, objectMapper);
-        publishPatch(bus, appendCard(liveView, scope, card));
-        openTaskNodeId[0] = node;
+        publishPatch(live.bus, appendCard(live.view, scope, card));
+        live.openTaskNodeId = node;
     }
 
-    private void finishToolCard(ChatPage liveView,
-                                java.util.LinkedHashMap<String, LiveTask> liveTasks,
-                                String[] openTaskNodeId,
-                                ai.mindconnect.chatui.service.StreamBus bus,
-                                java.util.UUID parentTaskId, String toolName,
-                                String resultOrError, long durationMs, boolean failed,
-                                String fullResultUrl) {
-        LiveTask lt = findOpenTool(liveTasks, toolName, parentTaskId);
+    private void finishToolCard(LiveTurn live, java.util.UUID parentTaskId, String toolName,
+                                TaskCardComponent.ToolOutcome outcome) {
+        LiveTask lt = findOpenTool(live.tasks, toolName, parentTaskId);
         if (lt == null) return;
-        lt.output = resultOrError;
-        lt.durationMs = durationMs;
+        lt.output = outcome.output();
+        lt.durationMs = outcome.durationMs();
         lt.done = true;
-        var card = failed
-                ? TaskCardComponent.failedTool(lt.nodeId, toolName, lt.input, resultOrError, durationMs,
-                        fullResultUrl, objectMapper)
-                : TaskCardComponent.doneTool(lt.nodeId, toolName, lt.input, resultOrError, durationMs,
-                        fullResultUrl, objectMapper);
-        publishPatch(bus, liveView.streamTaskUpdate(card));
-        if (lt.nodeId.equals(openTaskNodeId[0])) openTaskNodeId[0] = null;
+        var card = TaskCardComponent.finishedTool(lt.nodeId, toolName,
+                TaskCardComponent.prettyJson(lt.input, objectMapper), outcome);
+        publishPatch(live.bus, live.view.streamTaskUpdate(card));
+        if (lt.nodeId.equals(live.openTaskNodeId)) live.openTaskNodeId = null;
     }
 
     /**
@@ -2313,12 +2315,8 @@ public class ChatUiController {
      * result event never comes then — the cancel stub is written to the store,
      * not to the stream — and the card would spin until the page is reloaded.
      */
-    private void failOpenTasks(ChatPage liveView,
-                               java.util.LinkedHashMap<String, LiveTask> liveTasks,
-                               ai.mindconnect.chatui.service.StreamBus bus,
-                               java.util.Map<java.util.UUID, SessionId> taskToSession,
-                               String reason) {
-        var open = new java.util.ArrayList<>(liveTasks.entrySet());
+    private void failOpenTasks(LiveTurn live, String reason) {
+        var open = new java.util.ArrayList<>(live.tasks.entrySet());
         java.util.Collections.reverse(open);
         for (var e : open) {
             LiveTask lt = e.getValue();
@@ -2327,65 +2325,55 @@ public class ChatUiController {
             long durationMs = System.currentTimeMillis() - lt.startedAt;
             if (lt.isSubAgent) {
                 java.util.UUID taskId = java.util.UUID.fromString(e.getKey().substring("sub-".length()));
-                SessionId subSession = taskToSession.get(taskId);
+                SessionId subSession = live.taskToSession.get(taskId);
                 String tid = subSession != null ? subSession.value() : taskId.toString();
-                publishPatch(bus, liveView.streamSubAgentDone(
+                publishPatch(live.bus, live.view.streamSubAgentDone(
                         TaskCardComponent.failedSubAgentSummary(tid, lt.name),
                         TaskCardComponent.stackId(tid),
                         TaskCardComponent.subAgentAnswer(tid, reason)));
             } else {
-                publishPatch(bus, liveView.streamTaskUpdate(
-                        TaskCardComponent.failedTool(lt.nodeId, lt.name, lt.input, reason, durationMs, null, objectMapper)));
+                publishPatch(live.bus, live.view.streamTaskUpdate(
+                        TaskCardComponent.finishedTool(lt.nodeId, lt.name,
+                                TaskCardComponent.prettyJson(lt.input, objectMapper),
+                                new TaskCardComponent.ToolOutcome(reason, durationMs, true, null))));
             }
         }
     }
 
-    private void startSubAgentCard(ChatPage liveView,
-                                   java.util.LinkedHashMap<String, LiveTask> liveTasks,
-                                   String[] openTaskNodeId,
-                                   ai.mindconnect.chatui.service.StreamBus bus,
-                                   java.util.Map<java.util.UUID, SessionId> taskToSession,
-                                   java.util.UUID parentTaskId, java.util.UUID taskId, String agentName,
-                                   SessionId subSessionId, String input) {
+    /** The card of a sub-agent whose session began a turn, keyed on that session. */
+    private void startSubAgentCard(LiveTurn live, java.util.UUID parentTaskId, SessionId subSession,
+                                   String agentName) {
+        java.util.UUID taskId = taskOf(subSession);
         // Key the card on the durable session id so a reload rebuilds the
         // identical node and continuing patches still target it.
-        String cardKey = subSessionId != null ? subSessionId.value() : taskId.toString();
-        if (subSessionId != null) taskToSession.put(taskId, subSessionId);
-        String scope = scopeOf(parentTaskId, taskToSession);
+        String cardKey = subSession.value();
+        live.taskToSession.put(taskId, subSession);
+        String scope = scopeOf(parentTaskId, live.taskToSession);
         String node  = "task-sub-" + cardKey;
-        liveTasks.put("sub-" + taskId, new LiveTask(node, agentName, true, null, parentTaskId));
-        openTaskNodeId[0] = null;
-        // The run_agent task message is carried on SubAgentStarted, so the
-        // Input block shows immediately — like a normal tool call. The
-        // open-session link uses the durable session id.
-        var card = TaskCardComponent.runningSubAgent(node, agentName, cardKey,
-                cardKey, input);
-        publishPatch(bus, appendCard(liveView, scope, card));
-        openTaskNodeId[0] = node;
+        live.tasks.put("sub-" + taskId, new LiveTask(node, agentName, true, null, parentTaskId));
+        live.openTaskNodeId = null;
+        // The open-session link uses the durable session id. No Input block:
+        // SubAgentStarted does not carry the run_agent task message.
+        var card = TaskCardComponent.runningSubAgent(
+                new TaskCardComponent.SubAgentCall(node, agentName, cardKey, ""));
+        publishPatch(live.bus, appendCard(live.view, scope, card));
+        live.openTaskNodeId = node;
     }
 
-    private void finishSubAgentCard(ChatPage liveView,
-                                    java.util.LinkedHashMap<String, LiveTask> liveTasks,
-                                    String[] openTaskNodeId,
-                                    ai.mindconnect.chatui.service.StreamBus bus,
-                                    java.util.Map<java.util.UUID, SessionId> taskToSession,
-                                    java.util.UUID taskId, String agentName,
-                                    String finalText, String error) {
-        LiveTask lt = liveTasks.get("sub-" + taskId);
+    private void finishSubAgentCard(LiveTurn live, java.util.UUID taskId, String finalText) {
+        LiveTask lt = live.tasks.get("sub-" + taskId);
         if (lt == null) return;
         lt.done = true;
         // Don't REPLACE the whole sub-agent card — that would morph its
         // nested child <ul> back to empty and wipe the children already
         // streamed into it. Instead flip the summary marker (visible while
         // collapsed) in place and append the answer beneath the nested tree.
-        SessionId subSession = taskToSession.get(taskId);
+        SessionId subSession = live.taskToSession.get(taskId);
         String tid = subSession != null ? subSession.value() : taskId.toString();
-        var summary = error != null
-                ? TaskCardComponent.failedSubAgentSummary(tid, agentName)
-                : TaskCardComponent.doneSubAgentSummary(tid, agentName, lt.durationMs);
-        var answer = TaskCardComponent.subAgentAnswer(tid, error != null ? error : finalText);
-        publishPatch(bus, liveView.streamSubAgentDone(summary, TaskCardComponent.stackId(tid), answer));
-        if (lt.nodeId.equals(openTaskNodeId[0])) openTaskNodeId[0] = null;
+        var summary = TaskCardComponent.doneSubAgentSummary(tid, lt.name, lt.durationMs);
+        var answer = TaskCardComponent.subAgentAnswer(tid, finalText);
+        publishPatch(live.bus, live.view.streamSubAgentDone(summary, TaskCardComponent.stackId(tid), answer));
+        if (lt.nodeId.equals(live.openTaskNodeId)) live.openTaskNodeId = null;
     }
 
     /**

@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -40,6 +41,8 @@ public final class BuiltInToolsAgentLoopDemo {
                         .build())
                 .instructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
                 .tools(BuiltInTools.in(workspace).only("file_write", "file_read", "bash"))
+                // Writing and running commands ask unless allowed; here they work in a directory of their own.
+                .permissionRule(PermissionRule.allow("file_write"), PermissionRule.allow("bash"))
                 .build()) {
 
             String task = "Write the numbers 1 to 5 to numbers.txt, one per line, then use bash to print the "

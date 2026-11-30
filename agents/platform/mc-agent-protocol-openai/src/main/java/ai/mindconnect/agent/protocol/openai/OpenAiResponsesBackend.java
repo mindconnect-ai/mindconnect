@@ -64,6 +64,14 @@ public final class OpenAiResponsesBackend {
     /** What create() knew — so a later get() can map identically. */
     private record ResponseMeta(String sessionId, String agentName, Set<String> functionToolNames) { }
 
+    /**
+     * What every round of one logical response sends alike; only the input
+     * changes from round to round. {@code poll} waits for a background run
+     * to end, as a child's rounds do.
+     */
+    private record LogicalRequest(SessionState state, List<ToolDefinition> clientTools, boolean background,
+                                  boolean poll, Set<String> functionNames) { }
+
     private final OpenAiHttp http;
     private final OpenAiMapper mapper;
     private final Map<String, PseudoAgent> agents = new ConcurrentHashMap<>();
@@ -241,10 +249,11 @@ public final class OpenAiResponsesBackend {
         List<ConversationItemRecord> aggregate = new ArrayList<>();
         Usage usage = Usage.ZERO;
         Response last = null;
+        LogicalRequest logicalRequest = new LogicalRequest(state, request.clientTools(), request.background(),
+                depth > 0, functionNames);
 
         for (int round = 0; round < MAX_DELEGATION_ROUNDS; round++) {
-            JsonNode res = postRound(state, agent, input, request.clientTools(),
-                    request.background(), depth > 0, functionNames);
+            JsonNode res = postRound(logicalRequest, input);
             last = mapper.response(res, state.session().id(), agent.name(), functionNames);
             if (logicalId == null) logicalId = last.id();
             usage = usage.plus(last.usage());
@@ -271,9 +280,9 @@ public final class OpenAiResponsesBackend {
     }
 
     /** One POST /responses; registers the id, optionally polls a background run to its end. */
-    private JsonNode postRound(SessionState state, PseudoAgent agent, List<ConversationItem> input,
-                               List<ToolDefinition> clientTools, boolean bodyBackground,
-                               boolean poll, Set<String> functionNames) {
+    private JsonNode postRound(LogicalRequest request, List<ConversationItem> input) {
+        SessionState state = request.state();
+        PseudoAgent agent = state.agent();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", agent.model());
         if (agent.instructions() != null) body.put("instructions", agent.instructions());
@@ -281,17 +290,17 @@ public final class OpenAiResponsesBackend {
         body.put("input", input.stream().map(OpenAiMapper::inputItemJson).toList());
         List<Map<String, Object>> tools = new ArrayList<>(agent.hostedTools());
         agent.tools().forEach(t -> tools.add(OpenAiMapper.functionToolJson(t)));
-        clientTools.forEach(t -> tools.add(OpenAiMapper.functionToolJson(t)));
+        request.clientTools().forEach(t -> tools.add(OpenAiMapper.functionToolJson(t)));
         if (!agent.agentTools().isEmpty()) tools.add(OpenAiMapper.functionToolJson(runAgentTool(agent)));
         if (!tools.isEmpty()) body.put("tools", tools);
         if (agent.toolChoice() != null) body.put("tool_choice", agent.toolChoice());
         body.put("store", true);
-        if (bodyBackground || poll) body.put("background", true);
+        if (request.background() || request.poll()) body.put("background", true);
 
         JsonNode res = http.post("/responses", body);
         responseMeta.putIfAbsent(res.path("id").asText(),
-                new ResponseMeta(state.session().id(), agent.name(), functionNames));
-        return poll ? awaitTerminal(res.path("id").asText()) : res;
+                new ResponseMeta(state.session().id(), agent.name(), request.functionNames()));
+        return request.poll() ? awaitTerminal(res.path("id").asText()) : res;
     }
 
     /** Executes one run_agent call: spawns the child, rewrites the item, returns the output. */

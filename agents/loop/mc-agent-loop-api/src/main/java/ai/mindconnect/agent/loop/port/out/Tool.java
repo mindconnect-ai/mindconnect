@@ -27,6 +27,39 @@ public interface Tool {
     ToolOutput execute(ToolCall call);
 
     /**
+     * Whether the tool changes something outside the conversation — runs a command, writes a file,
+     * sends a mail — so that a call of it waits for a person's approval where no permission rule and
+     * no choice for un-ruled tools says otherwise. A tool that only reads keeps the default. A tool
+     * that wraps another answers what the wrapped one answers.
+     */
+    default boolean needsApproval() {
+        return false;
+    }
+
+    /**
+     * {@code tool} as one that changes things: its calls wait for approval unless a rule allows them.
+     * For a tool made with {@link #of} that writes, sends or runs something.
+     */
+    static Tool needingApproval(Tool tool) {
+        return new Tool() {
+            @Override
+            public ToolDefinition definition() {
+                return tool.definition();
+            }
+
+            @Override
+            public ToolOutput execute(ToolCall call) {
+                return tool.execute(call);
+            }
+
+            @Override
+            public boolean needsApproval() {
+                return true;
+            }
+        };
+    }
+
+    /**
      * A tool that is a plain Java function, its arguments stated as a {@link Schema}. A call whose
      * arguments do not match the schema — a required one missing, a number where a string belongs —
      * fails with what is wrong before the function runs, so the function may read what the schema

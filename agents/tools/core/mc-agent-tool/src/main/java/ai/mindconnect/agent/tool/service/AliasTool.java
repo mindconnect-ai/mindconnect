@@ -59,6 +59,11 @@ public final class AliasTool implements Tool {
         return new ToolDefinition(name, underlying.description(), underlying.parametersSchema());
     }
 
+    @Override
+    public boolean needsApproval() {
+        return delegate.needsApproval();
+    }
+
     /** The underlying tool reads the call under its own name. */
     @Override
     public ToolOutput execute(ToolCall call) {

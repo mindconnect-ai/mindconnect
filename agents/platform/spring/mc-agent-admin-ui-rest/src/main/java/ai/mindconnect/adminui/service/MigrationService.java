@@ -2,7 +2,8 @@ package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
-import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
+import ai.mindconnect.agent.management.initialdata.AgentFieldMapper;
+import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -13,7 +14,6 @@ import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -22,11 +22,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Computes and applies "migrations" — pending imports of bundled initial data
@@ -50,7 +48,8 @@ import java.util.Set;
  * seeding does not, it installs only what a namespace never had.
  *
  * <p>What is bundled is read through {@link BundledSeeds}, like the start-up
- * and per-namespace seeding read it.
+ * and per-namespace seeding read it; the field diff and an agent's fields are
+ * {@link FieldChange} and {@link AgentFieldMapper}, which the CLI shares.
  *
  * <p>A pending migration is identified by a stable {@link PendingMigration#id()}
  * derived from its entity type and name, so the UI can round-trip an "apply"
@@ -86,13 +85,6 @@ public class MigrationService {
     }
 
     /**
-     * One top-level field that differs. {@code before} is null when the field
-     * is new, {@code after} is null when the bundled version dropped it. Values
-     * are JSON, pretty-printed for objects and arrays.
-     */
-    public record FieldDiff(String field, String before, String after) {}
-
-    /**
      * One reviewable change. {@code diffs} is empty for NEW records, where
      * there is nothing to compare against.
      */
@@ -100,7 +92,7 @@ public class MigrationService {
             EntityType entityType,
             String name,
             Status status,
-            List<FieldDiff> diffs) {
+            List<FieldChange> diffs) {
 
         /** Stable, URL-safe id used to round-trip an apply request. */
         public String id() {
@@ -115,6 +107,7 @@ public class MigrationService {
     private final ObjectMapper objectMapper;
     private final EncryptionHelper encryption;
     private final BundledSeeds seeds;
+    private final AgentFieldMapper agentFields;
     /** Workflows carry {@code @class} type info — diffed and merged with the workflow stores' mapper. */
     private final ObjectMapper workflowMapper;
 
@@ -136,6 +129,7 @@ public class MigrationService {
         this.objectMapper = objectMapper;
         this.encryption = encryption.orElseGet(EncryptionHelper::noEncryption);
         this.seeds = new BundledSeeds(objectMapper, json);
+        this.agentFields = new AgentFieldMapper(objectMapper);
         this.workflowMapper = WorkflowObjectMapperFactory.create(json);
     }
 
@@ -167,8 +161,8 @@ public class MigrationService {
         List<PendingMigration> result = new ArrayList<>();
         for (BundledSeeds.Seed<ManagedAgent> seed : seeds.agents()) {
             Optional<ManagedAgent> existing = agents.findByName(seed.name());
-            pendingFor(EntityType.AGENT, seed.name(), existing.map(this::fieldsOf).orElse(null),
-                    fieldsOf(seed.record()), objectMapper)
+            pendingFor(EntityType.AGENT, seed.name(), existing.map(agentFields::toFields).orElse(null),
+                    agentFields.toFields(seed.record()), objectMapper)
                     .ifPresent(result::add);
         }
         return result;
@@ -207,8 +201,8 @@ public class MigrationService {
         if (existing == null) {
             return Optional.of(new PendingMigration(type, name, Status.NEW, List.of()));
         }
-        List<FieldDiff> diffs = diffFields(existing, incoming, mapper);
-        if (diffs == null) return Optional.empty(); // up to date
+        List<FieldChange> diffs = FieldChange.between(existing, incoming, mapper);
+        if (diffs.isEmpty()) return Optional.empty(); // up to date
         return Optional.of(new PendingMigration(type, name, Status.CHANGED, diffs));
     }
 
@@ -258,8 +252,8 @@ public class MigrationService {
         if (stored.isEmpty()) {
             agents.create(incoming.get());
         } else {
-            ObjectNode fields = fieldsOf(incoming.get());
-            agents.update(stored.get().id(), stored.get().version(), current -> withFields(current, fields));
+            ObjectNode fields = agentFields.toFields(incoming.get());
+            agents.update(stored.get().id(), stored.get().version(), current -> agentFields.withFields(current, fields));
         }
         log.info("Applied migration for agent '{}'", name);
         return true;
@@ -313,10 +307,10 @@ public class MigrationService {
                     .orElse(false);
             case AGENT -> bundledAgent(name)
                     .flatMap(incoming -> agents.findByName(name)
-                            .flatMap(stored -> mergeField(fieldsOf(stored), fieldsOf(incoming), field,
-                                    ObjectNode.class, objectMapper)
+                            .flatMap(stored -> mergeField(agentFields.toFields(stored), agentFields.toFields(incoming),
+                                    field, ObjectNode.class, objectMapper)
                                     .map(merged -> agents.update(stored.id(), stored.version(),
-                                            current -> withFields(current, merged)))))
+                                            current -> agentFields.withFields(current, merged)))))
                     .isPresent();
             case SKILL -> false; // only ever NEW: nothing stored to merge into
             case WORKFLOW -> bundledWorkflow(name)
@@ -358,73 +352,6 @@ public class MigrationService {
         return seeds.agent(name);
     }
 
-    // ── agents as fields ────────────────────────────────────────────────────────
-
-    /** Metadata of a stored definition that says nothing about how the agent works. */
-    private static final Set<String> NOT_COMPARED = Set.of(AgentDefinition.AGENT_ID, "earlier.definition");
-
-    /**
-     * An agent as the fields an admin compares and takes one by one: what the
-     * definition and the agent say, side by side, and every setting a
-     * capability reads under its own name. Without the id, the times and the
-     * version: they tell two installations apart, not two versions of an agent.
-     */
-    private ObjectNode fieldsOf(ManagedAgent agent) {
-        ObjectNode fields = objectMapper.valueToTree(agent.definition());
-        ObjectNode metadata = (ObjectNode) fields.remove("metadata");
-        fields.put("group", agent.group());
-        fields.put("icon", agent.icon());
-        fields.put("welcomeMessage", agent.welcomeMessage());
-        fields.put("status", agent.status().name());
-        metadata.fields().forEachRemaining(entry -> {
-            // No reviewers is no reviewers, whether the agent says so with an empty list or not at all.
-            boolean noReviewers = ResponseReviewPlugin.REVIEWERS.equals(entry.getKey()) && entry.getValue().isEmpty();
-            if (!NOT_COMPARED.contains(entry.getKey()) && !noReviewers) {
-                fields.set(entry.getKey(), entry.getValue());
-            }
-        });
-        return fields;
-    }
-
-    /** The stored agent with these fields; it stays the agent it is. */
-    private ManagedAgent withFields(ManagedAgent stored, ObjectNode fields) {
-        ObjectNode definition = fields.deepCopy();
-        ObjectNode metadata = objectMapper.createObjectNode();
-        metadata.put(AgentDefinition.AGENT_ID, stored.id().value());
-        for (String field : List.of("group", "icon", "welcomeMessage", "status")) {
-            definition.remove(field);
-        }
-        for (String field : List.copyOf(fieldNames(definition))) {
-            if (!DEFINITION_FIELDS.contains(field)) {
-                metadata.set(field, definition.remove(field));
-            }
-        }
-        definition.set("metadata", metadata);
-        try {
-            return new ManagedAgent(stored.id(),
-                    objectMapper.treeToValue(definition, ai.mindconnect.agent.loop.domain.AgentDefinition.class),
-                    text(fields, "group"), text(fields, "icon"), text(fields, "welcomeMessage"),
-                    ManagedAgent.Status.valueOf(fields.get("status").asText()),
-                    stored.createdAt(), stored.updatedAt(), stored.version());
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalArgumentException("Not an agent: " + e.getOriginalMessage(), e);
-        }
-    }
-
-    /** What an agent's definition has a field of its own for; everything else of it is metadata. */
-    private static final Set<String> DEFINITION_FIELDS =
-            Set.of("name", "description", "instructions", "modelSettings", "tools", "maxRounds");
-
-    private static List<String> fieldNames(ObjectNode node) {
-        List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
-        return names;
-    }
-
-    private static String text(ObjectNode fields, String field) {
-        return fields.hasNonNull(field) ? fields.get(field).asText() : null;
-    }
-
     private Optional<WorkflowData> bundledWorkflow(String id) {
         return seeds.workflow(id);
     }
@@ -453,59 +380,5 @@ public class MigrationService {
         } catch (RuntimeException e) {
             return key;
         }
-    }
-
-    /** A secret's value never reaches the diff — only whether and how it is stored. */
-    static String maskSecret(JsonNode value) {
-        if (value == null) return null;
-        String text = value.asText();
-        if (EnvVarResolver.containsPlaceholder(text)) return text;
-        if (text.startsWith(EncryptionHelper.ENC)) return "(encrypted)";
-        return "••••••••";
-    }
-
-    /**
-     * Field-level before/after diff between stored and incoming, or {@code null}
-     * if identical (ignoring {@code createdAt} / {@code updatedAt}).
-     */
-    private List<FieldDiff> diffFields(Object stored, Object incoming, ObjectMapper mapper) {
-        try {
-            JsonNode storedNode   = mapper.valueToTree(stored);
-            JsonNode incomingNode = mapper.valueToTree(incoming);
-            // The version counts saves, not content: a stored agent has one, a bundled one never does.
-            for (String field : List.of("createdAt", "updatedAt", "version")) {
-                ((ObjectNode) storedNode).remove(field);
-                ((ObjectNode) incomingNode).remove(field);
-            }
-            if (storedNode.equals(incomingNode)) return null;
-
-            // Incoming's field order first, then anything only the stored version has.
-            Set<String> fields = new LinkedHashSet<>();
-            incomingNode.fieldNames().forEachRemaining(fields::add);
-            storedNode.fieldNames().forEachRemaining(fields::add);
-
-            List<FieldDiff> diffs = new ArrayList<>();
-            for (String field : fields) {
-                JsonNode oldVal = storedNode.get(field);
-                JsonNode newVal = incomingNode.get(field);
-                if (oldVal == null ? newVal == null : oldVal.equals(newVal)) continue;
-                boolean secret = "apiKey".equals(field);
-                diffs.add(new FieldDiff(field,
-                        secret ? maskSecret(oldVal) : render(oldVal),
-                        secret ? maskSecret(newVal) : render(newVal)));
-            }
-            if (diffs.isEmpty()) {
-                diffs.add(new FieldDiff("(structural difference)", null, null));
-            }
-            return diffs;
-        } catch (Exception e) {
-            return List.of(new FieldDiff("(could not diff)", null, e.getMessage()));
-        }
-    }
-
-    /** Containers pretty-printed so the diff table stays readable; scalars as-is. */
-    private static String render(JsonNode value) {
-        if (value == null) return null;
-        return value.isContainerNode() ? value.toPrettyString() : value.asText();
     }
 }

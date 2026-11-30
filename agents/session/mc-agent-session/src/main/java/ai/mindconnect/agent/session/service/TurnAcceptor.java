@@ -53,7 +53,8 @@ public final class TurnAcceptor {
             throw new TurnRefusedException(refused.reason());
         }
         TurnRequest request = ((TurnAdmission.Admitted) admission).request();
-        AgentDefinition agent = agentOf(session);
+        // Read again: a hook may have brought the session up to date, as management does with a stored agent.
+        AgentDefinition agent = agentOf(sessions.find(session.id()).orElse(session));
         Turn turn = new Turn(TurnId.of(UUID.randomUUID().toString()), null, session.id(),
                 agent.withModelSettings(modelSettingsOf(session, agent)),
                 TurnStatus.QUEUED, List.of(), Optional.empty(), Optional.empty());

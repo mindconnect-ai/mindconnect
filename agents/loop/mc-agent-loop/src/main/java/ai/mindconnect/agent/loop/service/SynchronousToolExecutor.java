@@ -3,6 +3,7 @@ package ai.mindconnect.agent.loop.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -46,7 +47,10 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     /** The tools a person allowed for good: theirs is asked about no more while this executor lives. */
     private final Set<String> alwaysApproved = ConcurrentHashMap.newKeySet();
 
-    /** @param permissionRule which calls wait for a person to allow them; a tool no rule names runs */
+    /**
+     * @param permissionRule which calls wait for a person to allow them; a tool no rule names runs,
+     *                       unless it says it changes things ({@link Tool#needsApproval()}): it asks
+     */
     public SynchronousToolExecutor(ToolResolver toolResolver, AgentRunner agentRunner,
                                    List<PermissionRule> permissionRule) {
         this.toolResolver = toolResolver;
@@ -135,7 +139,8 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     private boolean asks(String toolName) {
-        return PermissionRule.effectOf(permissionRule, toolName, PermissionEffect.ALLOW) == PermissionEffect.ASK;
+        return PermissionRule.effectOf(permissionRule, toolName, Optional.empty(), false,
+                () -> toolResolver.resolve(toolName).map(Tool::needsApproval).orElse(false)) == PermissionEffect.ASK;
     }
 
     private static ToolOutput outputOf(Tool tool, ToolCall call) {

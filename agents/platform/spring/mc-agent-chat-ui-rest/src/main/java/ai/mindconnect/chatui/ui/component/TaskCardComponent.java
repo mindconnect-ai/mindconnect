@@ -153,6 +153,26 @@ public final class TaskCardComponent implements UiComponent {
                 UiPatch.Operation.replace(body.getId(), body));
     }
 
+    /**
+     * What a finished tool or sub-agent call came to.
+     *
+     * @param output         the result, or the error when the call failed
+     * @param fullResultUrl  where the whole output is downloaded; {@code null}
+     *                       when there is nowhere
+     */
+    public record ToolOutcome(String output, long durationMs, boolean failed, String fullResultUrl) {
+    }
+
+    /**
+     * The sub-agent call a card stands for.
+     *
+     * @param taskId    the durable session id the card is keyed on
+     * @param inputJson the {@code run_agent} call's arguments, or {@code null}
+     *                  when not known
+     */
+    public record SubAgentCall(String nodeId, String agentName, String taskId, String inputJson) {
+    }
+
     // ── Factory helpers for tool-call cards ────────────────────────────────
 
     /** Card representing a tool call that has just started. */
@@ -163,13 +183,18 @@ public final class TaskCardComponent implements UiComponent {
                 true);
     }
 
-    /** Card representing a tool call that finished successfully. */
-    public static TaskCardComponent doneTool(String nodeId, String toolName,
-                                             Object arguments, String result, long durationMs,
-                                             String fullResultUrl, ObjectMapper json) {
+    /**
+     * Card representing a tool call that finished, successfully or not.
+     *
+     * @param inputJson the call's arguments as {@link #prettyJson} prints them
+     */
+    public static TaskCardComponent finishedTool(String nodeId, String toolName, String inputJson,
+                                                 ToolOutcome outcome) {
         return new TaskCardComponent(nodeId,
-                doneToolHeader(toolName, durationMs),
-                taskCardBody(prettyJson(arguments, json), result, fullResultUrl),
+                outcome.failed()
+                        ? failedToolHeader(toolName, outcome.durationMs())
+                        : doneToolHeader(toolName, outcome.durationMs()),
+                taskCardBody(inputJson, outcome.output(), outcome.fullResultUrl()),
                 false);
     }
 
@@ -192,16 +217,6 @@ public final class TaskCardComponent implements UiComponent {
         return new TaskCardComponent(nodeId,
                 reviewerVerdictHeader(reviewerName, verdict),
                 taskCardBody("Checking the answer before it is final.", detail),
-                false);
-    }
-
-    /** Card representing a tool call that failed. */
-    public static TaskCardComponent failedTool(String nodeId, String toolName,
-                                               Object arguments, String error, long durationMs,
-                                               String fullResultUrl, ObjectMapper json) {
-        return new TaskCardComponent(nodeId,
-                failedToolHeader(toolName, durationMs),
-                taskCardBody(prettyJson(arguments, json), error, fullResultUrl),
                 false);
     }
 
@@ -291,21 +306,18 @@ public final class TaskCardComponent implements UiComponent {
      * known) the input, then the nested child list; the final answer is
      * appended beneath it on done.
      *
-     * <p>{@code subSessionId} is the durable session id this card is keyed on
-     * (== {@code taskId} for live cards). {@code inputJson} is the
-     * {@code run_agent} call's arguments, or null when not yet known live.
+     * <p>The link opens the session the card is keyed on, {@link SubAgentCall#taskId()}.
      */
-    public static TaskCardComponent runningSubAgent(String nodeId, String agentName, String taskId,
-                                                    String subSessionId, String inputJson) {
-        var stack = UiStack.of(stackId(taskId));
-        stack.child(openSessionLink(subSessionId));
-        if (inputJson != null && !inputJson.isBlank()) {
-            stack.child(UiMarkdown.of(nodeId + "-io",
-                    taskCardBody(inputJson, null)).<UiMarkdown>withCssClass("task-card-body"));
+    public static TaskCardComponent runningSubAgent(SubAgentCall call) {
+        var stack = UiStack.of(stackId(call.taskId()));
+        stack.child(openSessionLink(call.taskId()));
+        if (call.inputJson() != null && !call.inputJson().isBlank()) {
+            stack.child(UiMarkdown.of(call.nodeId() + "-io",
+                    taskCardBody(call.inputJson(), null)).<UiMarkdown>withCssClass("task-card-body"));
         }
-        stack.child(subAgentChildList(taskId));
-        return new TaskCardComponent(nodeId, runningSubAgentHeader(agentName), stack, true,
-                summaryId(taskId));
+        stack.child(subAgentChildList(call.taskId()));
+        return new TaskCardComponent(call.nodeId(), runningSubAgentHeader(call.agentName()), stack, true,
+                summaryId(call.taskId()));
     }
 
     /** The nested child list ({@code subtasks-{taskId}}) that child cards append into. */
@@ -345,46 +357,40 @@ public final class TaskCardComponent implements UiComponent {
 
     /**
      * Sub-agent card rebuilt from persisted state on a full page load.
-     * Keyed on the sub-session id ({@code taskId}) so its ids match the ones
-     * the live stream uses — a reload mid-run produces the identical nodes
-     * and the run's continuing live patches (summary flip, answer append)
-     * still land. {@code childList} holds the recursively-built child cards;
-     * pass {@code finalTextMarkdown == null} while the sub-agent is still
-     * running so no answer block is shown yet.
+     * Keyed on the sub-session id ({@link SubAgentCall#taskId()}) so its ids
+     * match the ones the live stream uses — a reload mid-run produces the
+     * identical nodes and the run's continuing live patches (summary flip,
+     * answer append) still land. {@code childList} holds the recursively-built
+     * child cards.
      *
      * <p>The body reads like a normal tool card plus the tree: a link to open
-     * the sub-session in a new tab, the call's **Input** (and **Output** when
-     * it differs from the rendered answer), the nested child tree, then the
-     * sub-agent's final answer as a chat bubble.
+     * the sub-session in a new tab, the call's **Input**, the nested child
+     * tree, then the sub-agent's final answer as a chat bubble.
      *
-     * @param running    when true the summary shows the ⧖ marker and the card
-     *                   starts open; the summary id lets a later done patch flip it.
-     * @param inputJson  the {@code run_agent} call's pretty-printed arguments, or null.
-     * @param resultText the persisted tool-result text (≈ the answer), or null while running.
+     * @param outcome the answer the sub-agent gave, or {@code null} while it
+     *                is still running: the summary then shows the ⧖ marker,
+     *                the card starts open and no answer block is shown yet;
+     *                the summary id lets a later done patch flip it
      */
-    public static TaskCardComponent historicSubAgent(String nodeId, String agentName, String taskId,
-                                                     boolean running, boolean failed,
-                                                     long durationMs, String inputJson, String resultText,
-                                                     UiList childList, String finalTextMarkdown) {
+    public static TaskCardComponent historicSubAgent(SubAgentCall call, UiList childList, ToolOutcome outcome) {
+        String taskId = call.taskId();
         var stack = UiStack.of(stackId(taskId));
         stack.child(openSessionLink(taskId));
-        if (inputJson != null && !inputJson.isBlank()) {
-            stack.child(UiMarkdown.of(nodeId + "-io",
-                    taskCardBody(inputJson, null)).<UiMarkdown>withCssClass("task-card-body"));
+        if (call.inputJson() != null && !call.inputJson().isBlank()) {
+            stack.child(UiMarkdown.of(call.nodeId() + "-io",
+                    taskCardBody(call.inputJson(), null)).<UiMarkdown>withCssClass("task-card-body"));
         }
         stack.child(childList);
-        // The sub-agent's answer: prefer the persisted CHAT text (rendered as
-        // a chat bubble); fall back to the raw tool-result string.
-        String answer = (finalTextMarkdown != null && !finalTextMarkdown.isBlank())
-                ? finalTextMarkdown : resultText;
+        boolean running = outcome == null;
+        String answer = running ? null : outcome.output();
         if (answer != null && !answer.isBlank()) {
             stack.child(UiMarkdown.of("subanswer-" + taskId, MarkdownText.safe(answer))
                     .<UiMarkdown>withCssClass("sub-agent-answer bot-message"));
         }
-        String header = running ? runningSubAgentHeader(agentName)
-                : failed       ? failedSubAgentHeader(agentName)
-                :                doneSubAgentHeader(agentName, durationMs);
-        return new TaskCardComponent(nodeId, header, stack, running, summaryId(taskId));
+        String header = running         ? runningSubAgentHeader(call.agentName())
+                : outcome.failed()      ? failedSubAgentHeader(call.agentName())
+                :                         doneSubAgentHeader(call.agentName(), outcome.durationMs());
+        return new TaskCardComponent(call.nodeId(), header, stack, running, summaryId(taskId));
     }
 
     // ── Header / body string helpers ───────────────────────────────────────

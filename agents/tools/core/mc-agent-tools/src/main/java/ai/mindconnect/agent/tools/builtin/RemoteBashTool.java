@@ -49,6 +49,12 @@ public class RemoteBashTool implements Tool {
         return Map.of("type", "object", "properties", props, "required", new String[]{"command"});
     }
 
+    /** Runs a command in the session's container, where the session's files are. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition("bash", "Runs a bash command in this session's own Linux container, in the working directory "

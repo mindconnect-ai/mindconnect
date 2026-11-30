@@ -27,6 +27,12 @@
             <artifactId>mc-agent-starter-session</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- What happened in a turn, for display: the wire frames are filled from it. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-view</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- What is attached to a session is kept through the management API. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

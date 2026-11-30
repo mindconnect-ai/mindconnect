@@ -91,16 +91,17 @@ public class UserMemoryService {
     /**
      * Creates the entry, or replaces the one of the same name — keeping when
      * it was first written. Without content, the description is the content. Throws {@link IllegalArgumentException} with a
-     * message the model can act on when a field is out of bounds.
+     * message the model can act on when a field is out of bounds. The entry
+     * goes into the memory {@code memory.agentId()} names — {@code null} for
+     * the user's own.
      */
-    public Written write(UserId userId, String name, MemoryType type, String description, String content,
-                         SessionId sourceSessionId) {
-        return write(userId, null, name, type, description, content, sourceSessionId);
-    }
-
-    /** The same, in the memory {@code agentId} names — {@code null} for the user's own. */
-    public Written write(UserId userId, AgentId agentId, String name, MemoryType type, String description,
-                         String content, SessionId sourceSessionId) {
+    public Written write(NewMemory memory) {
+        UserId userId = memory.userId();
+        AgentId agentId = memory.agentId();
+        MemoryType type = memory.type();
+        String content = memory.content();
+        String name = memory.name();
+        String description = memory.description();
         if (userId == null) throw new IllegalArgumentException("a memory needs a user");
         if (type == null) throw new IllegalArgumentException("'type' is required");
         String key = normaliseName(name);
@@ -125,7 +126,7 @@ public class UserMemoryService {
             Instant now = Instant.now();
             Instant created = existing.map(MemoryEntry::createdAt).orElse(now);
             MemoryEntry saved = repository.save(
-                    new MemoryEntry(userId, agentId, key, type, line, body, sourceSessionId, created, now));
+                    new MemoryEntry(userId, agentId, key, type, line, body, memory.sourceSessionId(), created, now));
             return new Written(saved, existing.isEmpty());
         }
     }

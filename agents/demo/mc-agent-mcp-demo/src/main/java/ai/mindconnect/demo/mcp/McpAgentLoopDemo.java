@@ -6,6 +6,7 @@ import java.nio.file.Path;
 
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -42,6 +43,8 @@ public final class McpAgentLoopDemo {
                         + "then answer in one sentence.")
                 .mcpServer(McpServer.process("fs", "npx", "-y", "@modelcontextprotocol/server-filesystem",
                         workspace.toString()))
+                // An MCP tool asks before it runs; this program allows the two its task needs.
+                .permissionRule(PermissionRule.allow("fs_read_text_file"), PermissionRule.allow("fs_write_file"))
                 .build()) {
 
             String task = "Read todo.txt and write its first item to done.txt.";

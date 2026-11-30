@@ -1,0 +1,128 @@
+package ai.mindconnect.agent.session.view;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.session.api.domain.SessionEvent;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent.ApprovalResolved.Resolution;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+
+class TurnEventViewMapperTest {
+
+    private static final SessionId SESSION = SessionId.of("s1");
+    private static final SessionId CHILD = SessionId.of("child");
+    private static final TurnId TURN = TurnId.of("t1");
+    private static final TurnId SUB_TURN = TurnId.of("t2");
+    private static final String SUB_TASK =
+            UUID.nameUUIDFromBytes("t2".getBytes(StandardCharsets.UTF_8)).toString();
+
+    private final TurnEventViewMapper mapper = new TurnEventViewMapper(TURN);
+
+    @Test
+    void what_the_model_says_and_does_in_the_own_turn_is_shown_as_it_is() {
+        assertThat(view(own(new TurnStreamEvent.AskingLlm()))).contains(new TurnEventView.AskingLlm());
+        assertThat(view(own(new TurnStreamEvent.TextDelta("Hi")))).contains(new TurnEventView.TextDelta("Hi"));
+        assertThat(view(own(new TurnStreamEvent.Thinking("hm")))).contains(new TurnEventView.Thinking("hm"));
+        assertThat(view(own(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of("command", "ls"), 0))))
+                .contains(new TurnEventView.ToolCallStarted("bash", Map.of("command", "ls")));
+        assertThat(view(own(new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt"))))
+                .contains(new TurnEventView.ToolCallResult("bash", "a.txt"));
+        assertThat(view(own(new TurnStreamEvent.ToolCallFailed("c1", "bash", "boom"))))
+                .contains(new TurnEventView.ToolCallFailed("bash", "boom"));
+    }
+
+    @Test
+    void the_end_the_cost_and_a_steering_message_of_the_own_turn_are_shown() {
+        assertThat(view(own(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "ok", Optional.empty()))))
+                .contains(new TurnEventView.Done());
+        assertThat(view(own(new TurnStreamEvent.TurnUsage(10, 20)))).contains(new TurnEventView.TurnUsage(10, 20));
+        assertThat(view(own(new SessionStreamEvent.Steered("m1", "Skip vendor C."))))
+                .contains(new TurnEventView.Steered("m1", "Skip vendor C."));
+    }
+
+    @Test
+    void a_request_for_several_tool_calls_announces_only_the_first() {
+        assertThat(view(own(new TurnStreamEvent.ToolCallStarted("c2", "read", Map.of(), 1)))).isEmpty();
+        assertThat(view(sub(new TurnStreamEvent.ToolCallStarted("c2", "read", Map.of(), 1)))).isEmpty();
+    }
+
+    @Test
+    void what_a_sub_agent_does_is_wrapped_under_the_task_its_turn_runs_as() {
+        assertThat(view(sub(new TurnStreamEvent.AskingLlm())))
+                .contains(new TurnEventView.SubAgentEvent(SUB_TASK, new TurnEventView.AskingLlm()));
+        assertThat(view(sub(new TurnStreamEvent.Thinking("hm"))))
+                .contains(new TurnEventView.SubAgentEvent(SUB_TASK, new TurnEventView.Thinking("hm")));
+        assertThat(view(sub(new TurnStreamEvent.ToolCallResult("c1", "grep", "Main.java"))))
+                .contains(new TurnEventView.SubAgentEvent(SUB_TASK,
+                        new TurnEventView.ToolCallResult("grep", "Main.java")));
+    }
+
+    @Test
+    void a_sub_agent_starts_and_ends_under_its_task_with_its_own_session() {
+        assertThat(view(sub(new SessionStreamEvent.SubAgentStarted("explorer", "this project"))))
+                .contains(new TurnEventView.SubAgentStarted(SUB_TASK, "explorer", CHILD));
+        assertThat(view(sub(new SessionStreamEvent.SubAgentDone("explorer", "found"))))
+                .contains(new TurnEventView.SubAgentDone(SUB_TASK, "explorer", CHILD, "found"));
+    }
+
+    @Test
+    void the_own_turn_is_no_sub_agent_of_itself() {
+        assertThat(view(own(new SessionStreamEvent.SubAgentStarted("explorer", null)))).isEmpty();
+        assertThat(view(own(new SessionStreamEvent.SubAgentDone("explorer", "found")))).isEmpty();
+    }
+
+    @Test
+    void the_end_the_cost_and_steering_of_a_sub_agent_are_not_shown() {
+        assertThat(view(sub(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "ok", Optional.empty())))).isEmpty();
+        assertThat(view(sub(new TurnStreamEvent.TurnUsage(1, 2)))).isEmpty();
+        assertThat(view(sub(new SessionStreamEvent.Steered("m1", "Skip.")))).isEmpty();
+    }
+
+    @Test
+    void an_approval_a_sub_agent_asks_for_stands_with_the_turn_and_names_the_turn_that_waits() {
+        assertThat(view(sub(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), "child", "t2"))))
+                .contains(new TurnEventView.ApprovalRequested("b1", "bash", Map.of(), "child", "t2"));
+    }
+
+    @Test
+    void an_approval_without_an_origin_names_the_session_of_its_event() {
+        assertThat(view(own(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), null, "t1"))))
+                .contains(new TurnEventView.ApprovalRequested("b1", "bash", Map.of(), "s1", "t1"));
+        assertThat(view(sub(new SessionStreamEvent.ApprovalResolved("b1", null, "t2", Resolution.TIMED_OUT))))
+                .contains(new TurnEventView.ApprovalResolved("b1", "child", "t2", Resolution.TIMED_OUT));
+    }
+
+    @Test
+    void what_a_client_does_not_show_has_no_view() {
+        assertThat(view(own(new SessionStreamEvent.Waiting()))).isEmpty();
+        assertThat(view(own(new SessionStreamEvent.Resumed()))).isEmpty();
+        assertThat(view(own(new SessionStreamEvent.Failed(TurnStatus.FAILED, "broken")))).isEmpty();
+        assertThat(view(own(new TurnInterruptionEvent.InputRequested("q1", "question", "ask_user", Map.of()))))
+                .isEmpty();
+        assertThat(view(new SessionEvent("review.started", SESSION, TURN, null, Map.of()))).isEmpty();
+    }
+
+    private Optional<TurnEventView> view(SessionEvent event) {
+        return mapper.view(event);
+    }
+
+    private static SessionEvent own(StreamEvent event) {
+        return SessionEvent.of(SESSION, TURN, null, event);
+    }
+
+    private static SessionEvent sub(StreamEvent event) {
+        return SessionEvent.of(CHILD, SUB_TURN, TURN, event);
+    }
+}

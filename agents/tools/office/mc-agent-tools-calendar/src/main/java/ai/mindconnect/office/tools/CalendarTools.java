@@ -68,13 +68,14 @@ final class CalendarTools {
     Optional<Tool> create(String name, UserId user) {
         Accounts<ConnectedCalendar> accounts = new Accounts<>(calendars.of(user), ConnectedCalendar::id,
                 ConnectedCalendar::key, ConnectedCalendar::describe, ConnectedCalendar::usable);
+        // Reading runs; what changes an appointment — and may tell its attendees — asks first.
         return Optional.ofNullable(switch (name) {
             case CALENDARS -> calendarList(user, accounts);
             case EVENTS -> events(user, accounts);
             case READ -> read(user, accounts);
-            case CREATE -> createEvent(user, accounts);
-            case UPDATE -> updateEvent(user, accounts);
-            case DELETE -> deleteEvent(user, accounts);
+            case CREATE -> Tool.needingApproval(createEvent(user, accounts));
+            case UPDATE -> Tool.needingApproval(updateEvent(user, accounts));
+            case DELETE -> Tool.needingApproval(deleteEvent(user, accounts));
             default -> null;
         });
     }

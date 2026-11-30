@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -103,6 +104,9 @@ public final class ProjectDirectoryDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .home(home)
+                // Commands and file changes ask unless allowed; this project is a temporary directory.
+                .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),
+                        PermissionRule.allow("file_edit"))
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
 

@@ -105,6 +105,11 @@ public final class DescribedTool implements Tool {
     }
 
     @Override
+    public boolean needsApproval() {
+        return delegate.needsApproval();
+    }
+
+    @Override
     public ToolOutput execute(ToolCall call) {
         return delegate.execute(call);
     }

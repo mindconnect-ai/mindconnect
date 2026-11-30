@@ -144,8 +144,10 @@ public interface SessionManagement {
     /**
      * Starts a turn in the session on the agent it runs on now ({@link #agentOf}): a session that
      * refers to a stored agent runs on that agent as last edited, not as it was when the session
-     * was opened or last ran. What a caller uses in place of {@code TurnService.submit} for a
-     * managed session; otherwise the same — the turn is queued and runs as the runtime runs turns.
+     * was opened or last ran. Every turn of a managed session does — {@code TurnService.submit} and
+     * {@code SessionRuntime.start} as well; this is {@code TurnService.submit} that refuses a session
+     * without an agent with an {@link IllegalStateException}, and a convenience for callers that hold
+     * the management API.
      *
      * @return the turn, to follow or wait for through the {@code TurnService}
      * @throws IllegalArgumentException if there is no such session

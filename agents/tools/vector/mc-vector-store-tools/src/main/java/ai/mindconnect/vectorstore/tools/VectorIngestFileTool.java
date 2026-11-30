@@ -64,6 +64,12 @@ public final class VectorIngestFileTool implements Tool {
         return schema;
     }
 
+    /** Changes what a vector store holds, which everyone who searches it reads. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition(name(), "Reads a file (Word, PDF, markdown, text) and ingests its content into a vector "

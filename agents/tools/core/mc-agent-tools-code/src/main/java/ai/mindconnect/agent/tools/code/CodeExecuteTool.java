@@ -133,6 +133,12 @@ public final class CodeExecuteTool implements Tool {
         return schema;
     }
 
+    /** Runs a program, which may write to the session's directories. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition("code_execute", "Runs a program in a container and returns its exit code, stdout and stderr. "

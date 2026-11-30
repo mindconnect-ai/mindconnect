@@ -8,12 +8,12 @@ import java.util.function.Supplier;
 import ai.mindconnect.agentrest.dto.SessionStreamFrame;
 import ai.mindconnect.agentrest.stream.StreamAttachment;
 import ai.mindconnect.agentrest.stream.TurnFrame;
-import ai.mindconnect.agentrest.stream.TurnFrameTranslator;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.session.service.SessionEventHub;
+import ai.mindconnect.agent.session.view.TurnEventViewMapper;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
@@ -63,7 +63,7 @@ public class TurnFrameStream {
             if (over.isDone() || turnId == null) {
                 return;
             }
-            new TurnFrameTranslator(turnId).frame(event).ifPresent(sink::frame);
+            new TurnEventViewMapper(turnId).view(event).map(TurnFrame::from).ifPresent(sink::frame);
             if (event.is(EventType.WAITING)) {
                 sink.asked(event.turnId());
                 if (untilAsked && over.complete(null)) {
@@ -109,7 +109,7 @@ public class TurnFrameStream {
         Subscription attached = events.replay(sessionId, afterSeq, numbered -> {
             TurnId turnId = numbered.submittedTurn();
             if (turnId != null) {
-                new TurnFrameTranslator(turnId).frame(numbered.event()).ifPresent(frame ->
+                new TurnEventViewMapper(turnId).view(numbered.event()).map(TurnFrame::from).ifPresent(frame ->
                         consumer.accept(new SessionStreamFrame(numbered.seq(), turnId.value(), 1, frame)));
             }
         });

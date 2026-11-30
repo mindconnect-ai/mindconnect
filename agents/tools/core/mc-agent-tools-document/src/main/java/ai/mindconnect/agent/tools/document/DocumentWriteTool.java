@@ -67,6 +67,12 @@ public final class DocumentWriteTool implements Tool {
         return schema;
     }
 
+    /** Writes a file. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition("document_write", "Writes a Word (.docx) document from sections. Each section is an object with "

@@ -61,6 +61,9 @@ public final class McArchRules {
 
     private static final String PROJECT_PACKAGE = "ai.mindconnect.";
 
+    /** By name, so that the rules need no Spring on their class path. */
+    private static final String SPRING_BEAN = "org.springframework.context.annotation.Bean";
+
     private static final String JSON_MAPPER_FACTORY = "ai.mindconnect.jackson.JsonMapperFactory";
     private static final String OBJECT_MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
     private static final String JSON_MAPPER = "com.fasterxml.jackson.databind.json.JsonMapper";
@@ -148,8 +151,10 @@ public final class McArchRules {
      * D3: a method with seven or more parameters asks its caller to line up
      * values by position; they belong in a parameter object, or in an object
      * the caller already has. Five or six are reported as a warning in the test
-     * output and never fail. A demo is exempt as for {@link #lowFanOut}, and a
-     * synthetic method (a lambda body, a bridge) is the compiler's, not ours.
+     * output and never fail. A demo is exempt as for {@link #lowFanOut}, a
+     * synthetic method (a lambda body, a bridge) is the compiler's, not ours,
+     * and a Spring {@code @Bean} method is exempt because Spring injects its
+     * parameters, no caller lines them up.
      *
      * <p>Not frozen and not an {@code @ArchTest} here: an area's arch-tests
      * module asserts it by name once the area holds no violation, so that no
@@ -368,7 +373,8 @@ public final class McArchRules {
             @Override
             public void check(JavaClass javaClass, ConditionEvents events) {
                 for (JavaMethod method : javaClass.getMethods()) {
-                    if (method.getModifiers().contains(JavaModifier.SYNTHETIC)) {
+                    if (method.getModifiers().contains(JavaModifier.SYNTHETIC)
+                        || method.isAnnotatedWith(SPRING_BEAN)) {
                         continue;
                     }
                     int count = method.getRawParameterTypes().size();

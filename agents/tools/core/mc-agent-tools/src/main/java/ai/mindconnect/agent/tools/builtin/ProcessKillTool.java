@@ -25,6 +25,12 @@ public class ProcessKillTool implements Tool {
         this.sessionId = sessionId;
     }
 
+    /** Ends a running process. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition("process_kill", "Ends a process that bash started with background=true, with everything it spawned — "

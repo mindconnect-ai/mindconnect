@@ -55,6 +55,12 @@ final class RunAgentsTool implements Tool {
         return single.inSessions() ? DEFINITION_IN_SESSIONS : DEFINITION;
     }
 
+    /** Each task runs as {@code run_agent} runs one. */
+    @Override
+    public boolean needsApproval() {
+        return single.needsApproval();
+    }
+
     @Override
     public ToolOutput execute(ToolCall call) {
         if (!(call.arguments().get(TASKS) instanceof List<?> tasks) || tasks.isEmpty()) {

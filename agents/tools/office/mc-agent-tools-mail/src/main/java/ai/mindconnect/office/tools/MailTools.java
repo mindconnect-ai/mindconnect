@@ -193,8 +193,8 @@ final class MailTools {
                                     Comparator.nullsLast(Comparator.reverseOrder())));
                             List<Row> rows = all.stream().skip(offset).limit(limit)
                                     .map(m -> new Row(box.id(), folder, m)).toList();
-                            return listing(rows, offset, all.size(), true, false, List.of(),
-                                    queries.get(0).isEmpty(), coverage, zone);
+                            return answer(new Listing(rows, offset, all.size(), true, false, List.of(),
+                                    queries.get(0).isEmpty(), coverage), zone);
                         } catch (MailStoreException e) {
                             throw new Refused(box.id() + " did not answer: " + e.getMessage());
                         }
@@ -233,24 +233,45 @@ final class MailTools {
                     }
                     // Two words that find the same message would count it twice.
                     if (queries.size() > 1) counted = false;
-                    return listing(rows, offset, matching, counted, boxes.size() > 1, silent,
-                            queries.get(0).isEmpty(), null, zone);
+                    return answer(new Listing(rows, offset, matching, counted, boxes.size() > 1, silent,
+                            queries.get(0).isEmpty(), null), zone);
                 });
     }
+
+    /**
+     * What one {@code mail_list} call found, before it is written down.
+     *
+     * @param rows       the page
+     * @param offset     where the page starts among the matches
+     * @param matching   how many matched in all; meaningful only when counted
+     * @param counted    false when the total is not known
+     * @param allInboxes true when the rows come from every mailbox's inbox
+     * @param silent     the mailboxes that did not answer
+     * @param plain      true when nothing narrowed the listing
+     * @param coverage   how far a search over the window reached, or null
+     */
+    private record Listing(List<Row> rows, int offset, long matching, boolean counted, boolean allInboxes,
+                           List<String> silent, boolean plain, MailIndex.Coverage coverage) { }
 
     /**
      * The answer of {@code mail_list}: the rows, how many matched, and —
      * when the search ran over a window — how far it reached.
      */
-    private String listing(List<Row> rows, int offset, long matching, boolean counted, boolean allInboxes,
-                           List<String> silent, boolean plain, MailIndex.Coverage coverage, ZoneId zone) {
+    private String answer(Listing listing, ZoneId zone) {
+        List<Row> rows = listing.rows();
+        int offset = listing.offset();
+        long matching = listing.matching();
+        boolean counted = listing.counted();
+        boolean plain = listing.plain();
+        MailIndex.Coverage coverage = listing.coverage();
+        List<String> silent = listing.silent();
         StringBuilder out = new StringBuilder();
         if (rows.isEmpty()) {
             out.append(plain ? "No messages." : "No message matches.").append('\n');
         } else {
             out.append("Messages ").append(offset + 1).append('–').append(offset + rows.size());
             if (counted) out.append(" of ").append(matching);
-            out.append(allInboxes ? ", all inboxes" : "").append(", newest first:\n\n");
+            out.append(listing.allInboxes() ? ", all inboxes" : "").append(", newest first:\n\n");
             boolean preview = rows.size() <= BRIEF_ABOVE;
             for (Row row : rows) out.append(line(row, preview, zone));
             // The listing is for the model's eyes only. A tool that

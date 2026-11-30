@@ -95,6 +95,11 @@ public final class ConnectionBoundTool implements Tool {
     }
 
     @Override
+    public boolean needsApproval() {
+        return delegate.needsApproval();
+    }
+
+    @Override
     public ToolOutput execute(ToolCall call) {
         Map<String, Object> rest = new LinkedHashMap<>(call.arguments());
         Map<String, ToolConnection> bound = new LinkedHashMap<>();

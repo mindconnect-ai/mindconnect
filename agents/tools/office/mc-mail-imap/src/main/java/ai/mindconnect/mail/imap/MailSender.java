@@ -34,28 +34,19 @@ public final class MailSender {
     private MailSender() { }
 
     /**
-     * Sends the message and returns the address it went out as.
+     * Sends the message, with its files attached, and returns the address it
+     * went out as.
      *
      * @throws MailConfigurationException when this account cannot send, or an address is malformed
      * @throws MailAccessException        when the server refused it
      */
-    public static String send(MailAccount account, List<String> to, List<String> cc,
-                       String subject, String body, boolean html) {
-        return send(account, to, cc, subject, body, html, List.of());
-    }
-
-    /** A file that goes with a message. */
-    public record Attachment(String name, String contentType, byte[] data) { }
-
-    /**
-     * Sends the message with files attached and returns the address it went
-     * out as.
-     *
-     * @throws MailConfigurationException when this account cannot send, or an address is malformed
-     * @throws MailAccessException        when the server refused it
-     */
-    public static String send(MailAccount account, List<String> to, List<String> cc,
-                       String subject, String body, boolean html, List<Attachment> attachments) {
+    public static String send(MailAccount account, OutgoingMail mail) {
+        List<String> to = mail.to();
+        List<String> cc = mail.cc();
+        String subject = mail.subject();
+        String body = mail.body();
+        boolean html = mail.html();
+        List<OutgoingMail.Attachment> attachments = mail.attachments();
         if (!account.canSend()) {
             throw new MailConfigurationException("That mailbox is read-only: it has no SMTP server, so "
                     + "nothing can be sent from it. Add one to the connection under Connections in your "
@@ -78,7 +69,7 @@ public final class MailSender {
                 message.setRecipients(Message.RecipientType.CC, parse(cc));
             }
             message.setSubject(subject == null ? "" : subject, StandardCharsets.UTF_8.name());
-            if (attachments == null || attachments.isEmpty()) {
+            if (attachments.isEmpty()) {
                 if (html) {
                     message.setContent(body == null ? "" : body, "text/html; charset=UTF-8");
                 } else {
@@ -99,7 +90,7 @@ public final class MailSender {
     }
 
     /** The text first, then one part per file — what every client understands as "attached". */
-    private static MimeMultipart mixed(String body, boolean html, List<Attachment> attachments)
+    private static MimeMultipart mixed(String body, boolean html, List<OutgoingMail.Attachment> attachments)
             throws MessagingException {
         MimeMultipart mixed = new MimeMultipart("mixed");
         MimeBodyPart text = new MimeBodyPart();
@@ -109,7 +100,7 @@ public final class MailSender {
             text.setText(body == null ? "" : body, StandardCharsets.UTF_8.name());
         }
         mixed.addBodyPart(text);
-        for (Attachment attachment : attachments) {
+        for (OutgoingMail.Attachment attachment : attachments) {
             MimeBodyPart file = new MimeBodyPart();
             String type = attachment.contentType() == null || attachment.contentType().isBlank()
                     ? "application/octet-stream" : attachment.contentType();

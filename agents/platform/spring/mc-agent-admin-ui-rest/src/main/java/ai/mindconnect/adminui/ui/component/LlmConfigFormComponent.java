@@ -80,6 +80,17 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /**
+     * The values the base group shows: from the submitted form when a toggle
+     * swaps the group (so typed input survives), from the stored config on
+     * first render. Each may be {@code null}.
+     *
+     * @param type     the config type's name
+     * @param provider the provider's id, {@code null} until one is picked
+     */
+    public record BaseValues(String type, String provider, String model, String baseUrl, String apiKey) {
+    }
+
+    /**
      * What the form fills in after a model was picked from a catalog: the
      * context window the catalog reports for it, the capabilities its metadata
      * vouches for, and the hint that says where the number came from.
@@ -359,9 +370,7 @@ public final class LlmConfigFormComponent implements UiComponent {
 
     /**
      * The provider-config fields (type, provider, model, base URL, API key) —
-     * hidden entirely in alias mode. Values come from the submitted form when
-     * the swap is triggered by a toggle (so typed input survives), from the
-     * stored config on first render.
+     * the caller hides them entirely in alias mode, see {@link #withHiddenIf}.
      *
      * <p>The model is a dropdown wherever the provider can be asked what it
      * offers — LM Studio through its native API, every other provider but
@@ -375,11 +384,14 @@ public final class LlmConfigFormComponent implements UiComponent {
      *               {@link ModelChoices#none()} when there is none to show
      */
     public static ai.mindconnect.ui.model.UiFieldGroup baseGroup(
-            boolean isAlias, String type, String provider, String model, String baseUrl,
-            String apiKey, String formId, ai.mindconnect.llm.management.api.domain.LlmConfigId configId,
+            BaseValues values, String formId, ai.mindconnect.llm.management.api.domain.LlmConfigId configId,
             ModelChoices models) {
+        String type = values.type();
+        String provider = values.provider();
+        String model = values.model();
+        String baseUrl = values.baseUrl();
+        String apiKey = values.apiKey();
         var group = ai.mindconnect.ui.model.UiFieldGroup.of("llm-base-cfg", null);
-        if (isAlias) group.hidden();
         LlmModelProvider picked = parseProvider(provider);
         boolean isLmStudio = picked == StandardLlmModelProvider.LM_STUDIO;
         baseUrl = baseUrlOrDefault(picked, baseUrl);
@@ -624,13 +636,13 @@ public final class LlmConfigFormComponent implements UiComponent {
                         // the delegation target, provider mode everything else.
                         .onChange(UiTrigger.api("POST", swapUrl(id(), configId), id())))
                 .content(aliasGroup(isAlias, isNew ? null : config.delegatesTo(), configId, allConfigs))
-                .content(baseGroup(isAlias,
+                .content(withHiddenIf(isAlias, baseGroup(new BaseValues(
                         isNew ? null : config.type().name(),
                         isNew || config.provider() == null ? null : config.provider().id(),
                         isNew ? null : config.model(),
                         isNew ? null : config.baseUrl(),
-                        isNew ? null : config.apiKey(),
-                        id(), configId, models))
+                        isNew ? null : config.apiKey()),
+                        id(), configId, models)))
                 .content(withHiddenIf(isAlias,
                         typeGroup(isNew ? LlmConfigType.CHAT : config.type(), config, null, allConfigs)))
                 .content(withHiddenIf(isAlias, providerParamsGroup(

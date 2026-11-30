@@ -21,6 +21,12 @@ public class RemoteProcessKillTool implements Tool {
         this.runner = runner;
     }
 
+    /** Ends a running process. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ProcessKillTool(null).definition();

@@ -142,16 +142,13 @@ public final class ToolRegistryPlugin implements Plugin {
     }
 
     /**
-     * Every plugin is installed: the services the providers bind to are there, and every rule a
-     * program or another plugin states has been contributed.
+     * Every plugin is installed: the services the providers bind to are there.
+     *
+     * <p>The registry states no permission rule of its own: an agent naming a tool is what offers it,
+     * and whether a call runs or asks is the permission rules' and the un-ruled setting's business.
      */
     @Override
     public void start() {
-        // A tool is switched on by the agent naming it; the registry already leaves out what is disabled.
-        // Contributed only now, after every stated rule: the first rule that covers a tool decides, and
-        // this one is for the tools nobody stated a rule about.
-        installedIn.contribute(PermissionRuleSource.class,
-                session -> List.of(new PermissionRule(PermissionRule.ANY, PermissionEffect.ALLOW)));
         if (installedIn.setting(WARM_UP_AT_START)) {
             warmUp();
         }

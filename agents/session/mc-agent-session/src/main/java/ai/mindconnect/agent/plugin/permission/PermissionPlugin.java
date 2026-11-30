@@ -6,13 +6,16 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.Locale;
 import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.agent.session.api.domain.AgentMetadata;
 import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.api.port.out.PermissionRuleSource;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.service.AskUserTool;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -36,14 +39,16 @@ import ai.mindconnect.plugin.PluginRegistry;
 public final class PermissionPlugin implements Plugin {
 
     /**
-     * What holds for a tool no rule covers. This is the whole difference between a command line,
-     * where it is {@link PermissionEffect#ALLOW}, and a server, where a tool must be switched on and
-     * it is {@link PermissionEffect#DENY}.
+     * What holds for a tool no rule covers. Nothing set is the safe default: a tool that says it
+     * changes things ({@code Tool.needsApproval()}) asks, every other runs. {@link PermissionEffect#ALLOW}
+     * is the explicit choice to let every un-ruled tool run unasked, the changing ones included;
+     * {@link PermissionEffect#ASK} asks for every one, {@link PermissionEffect#DENY} offers none.
      */
-    public static final Setting<PermissionEffect> UNRULED = Setting.of("agent.tools.unruled",
-            "what holds for a tool no permission rule covers: ALLOW, ASK or DENY",
-            text -> PermissionEffect.valueOf(text.strip().toUpperCase(Locale.ROOT)))
-            .defaultsTo(PermissionEffect.ALLOW);
+    public static final Setting<Optional<PermissionEffect>> UNRULED = Setting.of("agent.tools.unruled",
+            "what holds for a tool no permission rule covers: ALLOW, ASK or DENY; unset, a tool that "
+                    + "changes things asks and every other runs",
+            text -> Optional.of(PermissionEffect.valueOf(text.strip().toUpperCase(Locale.ROOT))))
+            .defaultsTo(Optional.empty());
 
     /**
      * How long a tool approval waits for an answer before the call is rejected as by a user, with a
@@ -81,12 +86,16 @@ public final class PermissionPlugin implements Plugin {
         registry.contribute(SessionToolResolver.class,
                 SessionToolResolver.of(ToolResolver.of(List.of(new AskUserTool()))));
 
+        // What a tool says of itself decides between running and asking, never whether it is offered.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> tools.stream()
-                .filter(tool -> effect(registry, tool.name(), context) != PermissionEffect.DENY)
+                .filter(tool -> effect(registry, tool.name(), context, () -> false) != PermissionEffect.DENY)
                 .toList());
 
+        SessionToolResolver everyTool = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
         registry.before(SessionHook.TOOL_CALL, invocation ->
-                switch (effect(registry, invocation.call().toolName(), invocation.context())) {
+                switch (effect(registry, invocation.call().toolName(), invocation.context(),
+                        () -> everyTool.forSession(invocation.context().agent(), invocation.context().session())
+                                .resolve(invocation.call().toolName()).map(Tool::needsApproval).orElse(false))) {
                     case ALLOW -> BeforeOutcome.proceed(invocation);
                     case DENY -> BeforeOutcome.stop(ToolOutput.failed(
                             "Error: " + invocation.call().toolName() + " is not permitted here"));
@@ -116,16 +125,15 @@ public final class PermissionPlugin implements Plugin {
     }
 
     /**
-     * What holds for a tool: the rules, the same a bare loop is given, and —
-     * for a tool they allow — whether the agent's own binding asks.
+     * What holds for a tool, decided as a bare loop decides it ({@link PermissionRule#effectOf(List,
+     * String, Optional, boolean, BooleanSupplier)}): the session's rules, the setting for un-ruled
+     * tools, the agent's own binding and what the tool says of itself.
      */
-    private PermissionEffect effect(PluginRegistry registry, String toolName, AgentContext context) {
-        PermissionEffect ruled = PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
+    private PermissionEffect effect(PluginRegistry registry, String toolName, AgentContext context,
+                                    BooleanSupplier toolAsks) {
+        boolean bindingAsks = context.agent().binding(toolName).map(ToolBinding::needsApproval).orElse(false);
+        return PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(context.session()).stream())
-                .toList(), toolName, registry.setting(UNRULED));
-        boolean agentAsks = context.agent().binding(toolName)
-                .map(binding -> Boolean.TRUE.equals(binding.metadata().get(AgentMetadata.NEEDS_APPROVAL)))
-                .orElse(false);
-        return ruled == PermissionEffect.ALLOW && agentAsks ? PermissionEffect.ASK : ruled;
+                .toList(), toolName, registry.setting(UNRULED), bindingAsks, toolAsks);
     }
 }

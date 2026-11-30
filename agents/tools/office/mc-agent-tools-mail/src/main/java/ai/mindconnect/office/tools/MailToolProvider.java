@@ -34,11 +34,15 @@ import java.util.Set;
  * provider and these span every kind. Each tool resolves the account among
  * the calling user's own connections, so a call can reach nothing else.
  *
- * <p>Changing has tool names of its own — approval is set per tool name on an
- * agent's binding, so {@code mail_send} can ask first while {@code mail_list}
- * runs freely.
+ * <p>Changing has tool names of its own, so {@code mail_send} asks first while
+ * {@code mail_list} runs freely: the tools that change a mailbox or send from
+ * it say they need approval ({@link #CHANGING}); the list tools keep views
+ * of this installation and run.
  */
 public class MailToolProvider implements MultiToolProvider {
+
+    /** The tools that change a mailbox or send from it. */
+    static final Set<String> CHANGING = Set.of(MailTools.MARK_READ, MailTools.MOVE, MailTools.DELETE, MailTools.SEND);
 
     private MailTools mail;
     /** The list tools — only with a host that keeps views; a bare runtime has the mail tools alone. */
@@ -114,6 +118,6 @@ public class MailToolProvider implements MultiToolProvider {
             return lists.create(toolName, user,
                     caller.map(ToolCallScope::sessionId).map(SessionId::value).orElse(null));
         }
-        return mail.create(toolName, user);
+        return mail.create(toolName, user).map(tool -> CHANGING.contains(toolName) ? Tool.needingApproval(tool) : tool);
     }
 }

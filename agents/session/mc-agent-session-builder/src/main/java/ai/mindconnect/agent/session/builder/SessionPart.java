@@ -5,6 +5,7 @@ import ai.mindconnect.plugin.Setting;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.Map;
+import java.util.Optional;
 import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -36,7 +37,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * What a program said to {@link SessionRuntimeBuilder}, with the defaults for what it left out:
- * sessions in memory, tools allowed unless a rule says otherwise, one fixed namespace, instructions
+ * sessions in memory, a tool that changes things asking unless a rule says otherwise, one fixed namespace, instructions
  * read as written. {@link SessionRuntimeFactory} makes the runtime from it.
  */
 final class SessionPart {
@@ -82,7 +83,7 @@ final class SessionPart {
 
     /** What holds for a tool no rule covers: the permission plugin's setting. */
     void unruledTools(PermissionEffect effect) {
-        settingValues.put(PermissionPlugin.UNRULED, effect);
+        settingValues.put(PermissionPlugin.UNRULED, Optional.of(effect));
     }
 
     /** Closes {@code resolver} with the runtime where it can be closed. */

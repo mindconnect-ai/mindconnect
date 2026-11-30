@@ -10,9 +10,9 @@ import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.cli.agentclient.AgentClient;
 import ai.mindconnect.cli.agentclient.MemoryView;
-import ai.mindconnect.cli.agentclient.StreamEvent;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
@@ -513,7 +513,7 @@ public class CliRunner implements CommandLineRunner {
         java.util.concurrent.atomic.AtomicBoolean streamDone = new java.util.concurrent.atomic.AtomicBoolean(false);
         java.util.concurrent.atomic.AtomicBoolean cancelSent = new java.util.concurrent.atomic.AtomicBoolean(false);
         // The approval the turn waits for, while it waits: the watcher reads its answer from the keyboard.
-        java.util.concurrent.atomic.AtomicReference<StreamEvent.ApprovalRequested> asked =
+        java.util.concurrent.atomic.AtomicReference<TurnEventView.ApprovalRequested> asked =
                 new java.util.concurrent.atomic.AtomicReference<>();
         Thread cancelWatcher = startCancelWatcher(session.id(), client, streamDone, cancelSent, asked);
         try {
@@ -523,7 +523,7 @@ public class CliRunner implements CommandLineRunner {
                 // flag — without this filter those tokens would still render.
                 if (cancelSent.get()) return;
                 switch (event) {
-                    case StreamEvent.Token t -> {
+                    case TurnEventView.TextDelta t -> {
                         if (inStatus[0]) {
                             // clear the status line and start normal text output
                             System.out.print("\r\033[K");
@@ -538,13 +538,20 @@ public class CliRunner implements CommandLineRunner {
                             if (t.text().charAt(i) == '\n') streamedLines[0]++;
                         }
                     }
-                    case StreamEvent.AskingLlm a -> {
+                    case TurnEventView.AskingLlm a -> {
                         endTextLine(textActive, streamedLines);
                         System.out.print("\r\033[K  ⏳ asking llm…");
                         System.out.flush();
                         inStatus[0] = true;
                     }
-                    case StreamEvent.ToolCallStarted s -> {
+                    // The model's reasoning: a status line while it lasts, its text is not printed.
+                    case TurnEventView.Thinking th -> {
+                        endTextLine(textActive, streamedLines);
+                        System.out.print("\r\033[K  ⏳ thinking…");
+                        System.out.flush();
+                        inStatus[0] = true;
+                    }
+                    case TurnEventView.ToolCallStarted s -> {
                         endTextLine(textActive, streamedLines);
                         String label = truncate(formatArgs(s.arguments()), 60);
                         String status = "  ⚙ " + s.toolName() + (label.isEmpty() ? "" : "(" + label + ")") + "…";
@@ -552,39 +559,37 @@ public class CliRunner implements CommandLineRunner {
                         System.out.flush();
                         inStatus[0] = true;
                     }
-                    case StreamEvent.ToolCallResult r -> {
+                    case TurnEventView.ToolCallResult r -> {
                         endTextLine(textActive, streamedLines);
                         toolCallCount[0]++;
-                        System.out.print("\r\033[K  ✓ " + r.toolName() + " (" + r.durationMs() + "ms)");
+                        System.out.print("\r\033[K  ✓ " + r.toolName());
                         System.out.flush();
                         inStatus[0] = true;
                     }
                     // The turn's token counts. Nothing is printed for them:
                     // the REPL has no per-turn footer, and adding one changes
                     // every answer's shape. /memory remains the place to look.
-                    case StreamEvent.TurnUsage u -> { }
-                    case StreamEvent.Done d -> {
+                    case TurnEventView.TurnUsage u -> { }
+                    case TurnEventView.Done d -> {
                         if (inStatus[0]) {
                             System.out.print("\r\033[K");
                             inStatus[0] = false;
                         }
                         endTextLine(textActive, streamedLines);
                     }
-                    case StreamEvent.ToolCallFailed f -> {
+                    case TurnEventView.ToolCallFailed f -> {
                         endTextLine(textActive, streamedLines);
                         toolCallCount[0]++;
-                        System.out.print("\r\033[K  ✗ " + f.toolName()
-                                + " (" + f.durationMs() + "ms): " + f.error());
+                        System.out.print("\r\033[K  ✗ " + f.toolName() + ": " + f.error());
                         System.out.flush();
                         inStatus[0] = true;
                     }
-                    case StreamEvent.SubAgentStarted s -> {
+                    case TurnEventView.SubAgentStarted s -> {
                         endTextLine(textActive, streamedLines);
-                        System.out.println("  \033[90m↳ sub-agent " + s.agentName()
-                                + " (depth " + s.depth() + ")\033[0m");
+                        System.out.println("  \033[90m↳ sub-agent " + s.agentName() + "\033[0m");
                         streamedLines[0]++;
                     }
-                    case StreamEvent.SubAgentEvent se -> {
+                    case TurnEventView.SubAgentEvent se -> {
                         endTextLine(textActive, streamedLines);
                         if (inStatus[0]) {
                             System.out.print("\r\033[K");
@@ -593,12 +598,12 @@ public class CliRunner implements CommandLineRunner {
                         int extraLines = renderSubEvent(se, 1);
                         streamedLines[0] += extraLines;
                     }
-                    case StreamEvent.SubAgentDone sd -> {
+                    case TurnEventView.SubAgentDone sd -> {
                         endTextLine(textActive, streamedLines);
                         System.out.println("  \033[90m↳ done: " + sd.agentName() + "\033[0m");
                         streamedLines[0]++;
                     }
-                    case StreamEvent.ApprovalRequested ar -> {
+                    case TurnEventView.ApprovalRequested ar -> {
                         if (inStatus[0]) { System.out.print("\r\033[K"); inStatus[0] = false; }
                         System.out.println("\n\033[33m⚠ approval required: tool '" + ar.toolName() + "' "
                                 + ar.arguments() + "\033[0m");
@@ -606,8 +611,15 @@ public class CliRunner implements CommandLineRunner {
                         System.out.flush();
                         asked.set(ar);
                     }
+                    // Answered here or elsewhere, or timed out: a key pressed now no longer answers it.
+                    case TurnEventView.ApprovalResolved resolved -> {
+                        asked.updateAndGet(waiting -> waiting != null
+                                && waiting.interruptionId().equals(resolved.interruptionId()) ? null : waiting);
+                        System.out.println("\033[90m  approval: " + resolved.resolution() + "\033[0m");
+                        streamedLines[0]++;
+                    }
                     // A message of the user's that entered the running turn: shown as what the user said.
-                    case StreamEvent.Steered st -> {
+                    case TurnEventView.Steered st -> {
                         if (inStatus[0]) { System.out.print("\r\033[K"); inStatus[0] = false; }
                         endTextLine(textActive, streamedLines);
                         System.out.println("\033[1m> " + st.text() + "\033[0m");
@@ -648,20 +660,20 @@ public class CliRunner implements CommandLineRunner {
     private Thread startCancelWatcher(SessionId sessionId, AgentClient client,
                                        java.util.concurrent.atomic.AtomicBoolean streamDone,
                                        java.util.concurrent.atomic.AtomicBoolean cancelSent,
-                                       java.util.concurrent.atomic.AtomicReference<StreamEvent.ApprovalRequested> asked) {
+                                       java.util.concurrent.atomic.AtomicReference<TurnEventView.ApprovalRequested> asked) {
         Thread t = new Thread(() -> {
             try {
                 while (!streamDone.get() && !Thread.currentThread().isInterrupted()) {
                     if (System.in.available() > 0) {
                         int b = System.in.read();
                         if (b == -1) return;
-                        StreamEvent.ApprovalRequested waiting = asked.get();
+                        TurnEventView.ApprovalRequested waiting = asked.get();
                         char key = Character.toLowerCase((char) b);
                         if (waiting != null && (key == 'y' || key == 'a' || key == 'n')) {
                             // The answer to the approval the turn waits for; the turn goes on in this chat call.
                             asked.set(null);
                             try {
-                                client.answerApproval(sessionId, waiting.callId(), key != 'n', key == 'a');
+                                client.answerApproval(sessionId, waiting.interruptionId(), key != 'n', key == 'a');
                             } catch (Exception ex) {
                                 System.out.println("\n[Error: " + ex.getMessage() + "]");
                             }
@@ -732,54 +744,51 @@ public class CliRunner implements CommandLineRunner {
      * Renders a sub-agent event as one or more permanent lines (never as a
      * transient status line — sub-agent activity has to coexist with the
      * parent's own status updates without flicker). Recursively unwraps
-     * nested {@link StreamEvent.SubAgentEvent}s, increasing the indent each
-     * level. Sub-agent {@code Token} / {@code Done} events are
+     * nested {@link TurnEventView.SubAgentEvent}s, increasing the indent each
+     * level. Sub-agent {@code TextDelta} / {@code Done} events are
      * intentionally suppressed: the sub-agent's draft answer reaches the
      * parent as a {@code tool_call_result}, so the user sees it once.
      *
      * @return number of lines emitted, so the caller can keep
      *         {@code streamedLines} accurate for any later reviewer-rewrite
      */
-    private int renderSubEvent(StreamEvent.SubAgentEvent wrapper, int depth) {
-        StreamEvent inner = wrapper.inner();
+    private int renderSubEvent(TurnEventView.SubAgentEvent wrapper, int depth) {
+        TurnEventView inner = wrapper.inner();
         // Unwrap nested SubAgentEvents — at depth 2+ the inner is itself a
         // SubAgentEvent. Each level adds indent.
-        while (inner instanceof StreamEvent.SubAgentEvent next) {
+        while (inner instanceof TurnEventView.SubAgentEvent next) {
             inner = next.inner();
             depth++;
         }
         String indent = "  ".repeat(depth) + "↳ ";
         switch (inner) {
-            case StreamEvent.AskingLlm a -> {
+            case TurnEventView.AskingLlm a -> {
                 System.out.println("\033[90m" + indent + "⏳ asking llm…\033[0m");
                 return 1;
             }
-            case StreamEvent.ToolCallStarted s -> {
+            case TurnEventView.ToolCallStarted s -> {
                 String label = truncate(formatArgs(s.arguments()), 60);
                 System.out.println("\033[90m" + indent + "⚙ " + s.toolName()
                         + (label.isEmpty() ? "" : "(" + label + ")") + "…\033[0m");
                 return 1;
             }
-            case StreamEvent.ToolCallResult r -> {
-                System.out.println("\033[90m" + indent + "✓ " + r.toolName()
-                        + " (" + r.durationMs() + "ms)\033[0m");
+            case TurnEventView.ToolCallResult r -> {
+                System.out.println("\033[90m" + indent + "✓ " + r.toolName() + "\033[0m");
                 return 1;
             }
-            case StreamEvent.ToolCallFailed f -> {
-                System.out.println("\033[90m" + indent + "✗ " + f.toolName()
-                        + " (" + f.durationMs() + "ms): " + f.error() + "\033[0m");
+            case TurnEventView.ToolCallFailed f -> {
+                System.out.println("\033[90m" + indent + "✗ " + f.toolName() + ": " + f.error() + "\033[0m");
                 return 1;
             }
-            case StreamEvent.SubAgentStarted s -> {
-                System.out.println("\033[90m" + indent + "sub-agent " + s.agentName()
-                        + " (depth " + s.depth() + ")\033[0m");
+            case TurnEventView.SubAgentStarted s -> {
+                System.out.println("\033[90m" + indent + "sub-agent " + s.agentName() + "\033[0m");
                 return 1;
             }
-            case StreamEvent.SubAgentDone sd -> {
+            case TurnEventView.SubAgentDone sd -> {
                 System.out.println("\033[90m" + indent + "done: " + sd.agentName() + "\033[0m");
                 return 1;
             }
-            // Token / Done: intentionally suppressed for sub-agent activity.
+            // Text, thinking and the rest: intentionally suppressed for sub-agent activity.
             default -> { return 0; }
         }
     }

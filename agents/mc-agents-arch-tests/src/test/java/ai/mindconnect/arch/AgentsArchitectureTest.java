@@ -24,6 +24,10 @@ class AgentsArchitectureTest {
     @ArchTest
     static final ArchTests conventions = ArchTests.in(McArchRules.class);
 
+    /** Not part of {@code conventions}: asserted here because this area holds no violation; see the rule. */
+    @ArchTest
+    static final ArchRule narrowMethods = McArchRules.narrowMethods;
+
     /**
      * The agents know no conversations: a session keeps its messages in a
      * repository of its own, and conversations are an area of their own that

@@ -183,13 +183,14 @@ public class LlmConfigUiController {
                                 or(body.str("delegatesTo"), config == null ? null : config.delegatesTo()),
                                 config == null ? null : config.id(), repository.findAll())))
                 .patch(UiPatch.Operation.replace("llm-base-cfg",
-                        LlmConfigFormComponent.baseGroup(isAlias,
-                                type.name(),
-                                provider == null ? null : provider.id(),
-                                model,
-                                baseUrl,
-                                apiKey,
-                                formId, id, choices)))
+                        LlmConfigFormComponent.withHiddenIf(isAlias,
+                                LlmConfigFormComponent.baseGroup(new LlmConfigFormComponent.BaseValues(
+                                        type.name(),
+                                        provider == null ? null : provider.id(),
+                                        model,
+                                        baseUrl,
+                                        apiKey),
+                                        formId, id, choices))))
                 .patch(UiPatch.Operation.replace("llm-type-cfg",
                         LlmConfigFormComponent.withHiddenIf(isAlias,
                                 LlmConfigFormComponent.typeGroup(type, config, prefill,

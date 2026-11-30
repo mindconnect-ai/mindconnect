@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.component.LlmConfigFormComponent.BaseValues;
 import ai.mindconnect.adminui.ui.component.LlmConfigFormComponent.ModelChoices;
 import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModel;
 import ai.mindconnect.llm.model.catalog.ModelListing;
@@ -55,8 +56,8 @@ class LlmConfigFormLmStudioTest {
 
     @Test
     void lmStudioGetsADropdownOfChatModelsAndNoKeyField() {
-        UiFieldGroup group = LlmConfigFormComponent.baseGroup(false, "CHAT", "LM_STUDIO",
-                "openai/gpt-oss-120b", "http://localhost:1234", null, FORM, null, ModelChoices.ofLmStudio(CATALOG));
+        UiFieldGroup group = LlmConfigFormComponent.baseGroup(new BaseValues("CHAT", "LM_STUDIO",
+                "openai/gpt-oss-120b", "http://localhost:1234", null), FORM, null, ModelChoices.ofLmStudio(CATALOG));
 
         UiField model = field(group, "model");
         assertThat(model.getFieldType()).isEqualTo(UiField.FieldType.SELECT);
@@ -74,8 +75,8 @@ class LlmConfigFormLmStudioTest {
 
     @Test
     void anEmbeddingConfigSeesOnlyEmbeddingModels() {
-        UiFieldGroup group = LlmConfigFormComponent.baseGroup(false, "EMBEDDING", "LM_STUDIO",
-                null, null, null, FORM, null, ModelChoices.ofLmStudio(CATALOG));
+        UiFieldGroup group = LlmConfigFormComponent.baseGroup(new BaseValues("EMBEDDING", "LM_STUDIO",
+                null, null, null), FORM, null, ModelChoices.ofLmStudio(CATALOG));
 
         UiField model = field(group, "model");
         assertThat(optionValues(model)).containsExactly("", "text-embedding-nomic-embed-text-v1.5");
@@ -87,8 +88,8 @@ class LlmConfigFormLmStudioTest {
 
     @Test
     void aStoredModelTheServerNoLongerHasStaysSelectable() {
-        UiFieldGroup group = LlmConfigFormComponent.baseGroup(false, "CHAT", "LM_STUDIO",
-                "qwen/qwen3-32b", "http://localhost:1234", null, FORM, null, ModelChoices.ofLmStudio(CATALOG));
+        UiFieldGroup group = LlmConfigFormComponent.baseGroup(new BaseValues("CHAT", "LM_STUDIO",
+                "qwen/qwen3-32b", "http://localhost:1234", null), FORM, null, ModelChoices.ofLmStudio(CATALOG));
 
         UiField model = field(group, "model");
         assertThat(model.getValue()).isEqualTo("qwen/qwen3-32b");
@@ -99,8 +100,8 @@ class LlmConfigFormLmStudioTest {
 
     @Test
     void whenLmStudioIsDownTheModelIsATextFieldWithTheReason() {
-        UiFieldGroup group = LlmConfigFormComponent.baseGroup(false, "CHAT", "LM_STUDIO",
-                "openai/gpt-oss-120b", "http://localhost:1234", null, FORM, null, ModelChoices.ofLmStudio(DOWN));
+        UiFieldGroup group = LlmConfigFormComponent.baseGroup(new BaseValues("CHAT", "LM_STUDIO",
+                "openai/gpt-oss-120b", "http://localhost:1234", null), FORM, null, ModelChoices.ofLmStudio(DOWN));
 
         UiField model = field(group, "model");
         assertThat(model.getFieldType()).isEqualTo(UiField.FieldType.TEXT);
@@ -111,8 +112,8 @@ class LlmConfigFormLmStudioTest {
 
     @Test
     void aProviderWithoutAListingKeepsTheTextFieldAndTheKey() {
-        UiFieldGroup group = LlmConfigFormComponent.baseGroup(false, "CHAT", "OPENAI",
-                "gpt-5", null, "${OPENAI_API_KEY}", FORM, null, ModelChoices.none());
+        UiFieldGroup group = LlmConfigFormComponent.baseGroup(new BaseValues("CHAT", "OPENAI",
+                "gpt-5", null, "${OPENAI_API_KEY}"), FORM, null, ModelChoices.none());
 
         UiField model = field(group, "model");
         assertThat(model.getFieldType()).isEqualTo(UiField.FieldType.TEXT);
@@ -128,8 +129,8 @@ class LlmConfigFormLmStudioTest {
 
     @Test
     void aNewConfigStartsWithNoProviderAndNoPicker() {
-        UiFieldGroup group = LlmConfigFormComponent.baseGroup(false, "CHAT", null,
-                null, null, null, FORM, null, ModelChoices.none());
+        UiFieldGroup group = LlmConfigFormComponent.baseGroup(new BaseValues("CHAT", null,
+                null, null, null), FORM, null, ModelChoices.none());
 
         UiField provider = field(group, "provider");
         assertThat(provider.getValue()).isEqualTo("");
@@ -139,8 +140,8 @@ class LlmConfigFormLmStudioTest {
         assertThat(field(group, "model").getFieldType()).isEqualTo(UiField.FieldType.TEXT);
         assertThat(field(group, "apiKey")).isNotNull();
 
-        UiFieldGroup chosen = LlmConfigFormComponent.baseGroup(false, "CHAT", "OPENAI",
-                null, null, null, FORM, null, ModelChoices.none());
+        UiFieldGroup chosen = LlmConfigFormComponent.baseGroup(new BaseValues("CHAT", "OPENAI",
+                null, null, null), FORM, null, ModelChoices.none());
         assertThat(optionValues(field(chosen, "provider")))
                 .as("once a provider is chosen the blank is gone")
                 .doesNotContain("");
@@ -150,8 +151,8 @@ class LlmConfigFormLmStudioTest {
     void onlyLmStudioLosesTheApiKeyField() {
         // A dropdown is a matter of the catalog, the key field a matter of the
         // provider: every provider but LM Studio keeps its key, dropdown or not.
-        UiFieldGroup group = LlmConfigFormComponent.baseGroup(false, "CHAT", "OLLAMA",
-                "llama3", null, null, FORM, null, ModelChoices.ofLmStudio(CATALOG));
+        UiFieldGroup group = LlmConfigFormComponent.baseGroup(new BaseValues("CHAT", "OLLAMA",
+                "llama3", null, null), FORM, null, ModelChoices.ofLmStudio(CATALOG));
 
         assertThat(field(group, "apiKey")).isNotNull();
         assertThat(field(group, "baseUrl").getValue())

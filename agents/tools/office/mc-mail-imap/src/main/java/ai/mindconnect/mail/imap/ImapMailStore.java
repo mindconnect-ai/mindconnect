@@ -76,7 +76,8 @@ public final class ImapMailStore implements MailStore {
                 // The plain case, and the only one with an exact total: SEARCH
                 // answers with message numbers, so the page and how many
                 // matched in all come back from one round trip.
-                Mailbox.Page found = mailbox.list(limit, skip, unreadOnly, from, subject, since, before);
+                Mailbox.Page found = mailbox.list(MailFilter.of().unseenOnly(unreadOnly)
+                        .from(from).subject(subject).since(since).before(before).build(), limit, skip);
                 return MailPage.of(found.messages(), found.matching());
             }
             // IMAP ANDs its search terms, so one SEARCH for a word in both the
@@ -87,11 +88,13 @@ public final class ImapMailStore implements MailStore {
             // The word in the subject (with the sender filter, if any), then in
             // the sender (with the subject filter); a filter on the field the
             // word already takes is checked afterwards.
-            for (MailMessage message : mailbox.list(skip + limit, 0, unreadOnly, from, search, since, before)
+            for (MailMessage message : mailbox.list(MailFilter.of().unseenOnly(unreadOnly)
+                    .from(from).subject(search).since(since).before(before).build(), skip + limit, 0)
                     .messages()) {
                 if (contains(message.subject(), subject)) merged.put(message.id(), message);
             }
-            for (MailMessage message : mailbox.list(skip + limit, 0, unreadOnly, search, subject, since, before)
+            for (MailMessage message : mailbox.list(MailFilter.of().unseenOnly(unreadOnly)
+                    .from(search).subject(subject).since(since).before(before).build(), skip + limit, 0)
                     .messages()) {
                 if (contains(message.from(), from)) merged.putIfAbsent(message.id(), message);
             }
@@ -315,11 +318,15 @@ public final class ImapMailStore implements MailStore {
     @Override
     public String send(MailDraft draft) {
         try {
-            return MailSender.send(account, draft.to(), draft.cc(), draft.subject(),
-                    draft.isHtml() ? draft.html() : draft.body(), draft.isHtml(),
-                    draft.attachments().stream()
-                            .map(f -> new MailSender.Attachment(f.name(), f.contentType(), f.data()))
-                            .toList());
+            return MailSender.send(account, OutgoingMail.of(draft.to())
+                    .cc(draft.cc())
+                    .subject(draft.subject())
+                    .body(draft.isHtml() ? draft.html() : draft.body())
+                    .html(draft.isHtml())
+                    .attachments(draft.attachments().stream()
+                            .map(f -> new OutgoingMail.Attachment(f.name(), f.contentType(), f.data()))
+                            .toList())
+                    .build());
         } catch (MailAccessException | MailConfigurationException e) {
             throw new MailStoreException(e.getMessage(), e);
         }

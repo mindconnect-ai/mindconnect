@@ -17,8 +17,19 @@ import java.util.Map;
  */
 public record ToolBinding(String name, boolean deferred, Map<String, Object> metadata) {
 
+    /**
+     * The key in {@link #metadata()} that says a call of this tool by this agent has to be approved:
+     * {@code true}. It makes a tool that would run ask; a tool a rule denies stays denied.
+     */
+    public static final String NEEDS_APPROVAL = "needsApproval";
+
     public ToolBinding {
         metadata = Map.copyOf(metadata);
+    }
+
+    /** Whether this agent wants every call of the tool approved, whatever the tool says of itself. */
+    public boolean needsApproval() {
+        return Boolean.TRUE.equals(metadata.get(NEEDS_APPROVAL));
     }
 
     public static ToolBinding of(String name) {

@@ -117,6 +117,12 @@ public class BashTool implements Tool {
         return Map.of("type", "object", "properties", props, "required", new String[]{"command"});
     }
 
+    /** Runs a command: it can change whatever the session's user can. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition("bash", description(), parametersSchema());

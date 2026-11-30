@@ -2,6 +2,7 @@ package ai.mindconnect.demo.mcp;
 
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -33,6 +34,9 @@ public final class RemoteMcpAgentLoopDemo {
                         .build())
                 .instructions("Use the DeepWiki tools, then answer in two sentences.")
                 .mcpServer(McpServer.http("deepwiki", "https://mcp.deepwiki.com/mcp"))
+                // An MCP tool asks before it runs; DeepWiki's only read, and this program allows them.
+                .permissionRule(PermissionRule.allow("deepwiki_read_wiki_structure"),
+                        PermissionRule.allow("deepwiki_read_wiki_contents"), PermissionRule.allow("deepwiki_ask_question"))
                 .build()) {
 
             String task = "Which transports does the repository modelcontextprotocol/java-sdk support?";

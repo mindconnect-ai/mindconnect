@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.adminui.service.MigrationService.EntityType;
-import ai.mindconnect.adminui.service.MigrationService.FieldDiff;
+import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.adminui.service.MigrationService.PendingMigration;
 import ai.mindconnect.adminui.service.MigrationService.Status;
 import ai.mindconnect.ui.model.UiAction;
@@ -26,8 +26,8 @@ class MigrationAfterApplyPatchTest {
             new PendingMigration(EntityType.AGENT, "Ranger", Status.NEW, List.of());
     private static final PendingMigration DEFAULT_LLM =
             new PendingMigration(EntityType.LLM_CONFIG, "default", Status.CHANGED, List.of(
-                    new FieldDiff("model", "old-model", "new-model"),
-                    new FieldDiff("apiKey", "my-real-secret", "bundled-placeholder-key")));
+                    new FieldChange("model", "old-model", "new-model"),
+                    new FieldChange("apiKey", "my-real-secret", "bundled-placeholder-key")));
 
     private static UiPatch afterApply(PendingMigration applied, PendingMigration... stillPending) {
         return new MigrationListComponent(List.of(stillPending)).afterApply(applied, "Applied");
@@ -67,7 +67,7 @@ class MigrationAfterApplyPatchTest {
     @Test
     void aPartlyAppliedRecordKeepsItsItemWithTheRemainingDiff() {
         var rest = new PendingMigration(EntityType.LLM_CONFIG, "default", Status.CHANGED, List.of(
-                new FieldDiff("apiKey", "my-real-secret", "bundled-placeholder-key")));
+                new FieldChange("apiKey", "my-real-secret", "bundled-placeholder-key")));
 
         UiPatch patch = afterApply(DEFAULT_LLM, rest, SCOUT);
 

@@ -9,6 +9,7 @@ import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.tools.usermemory.adapter.memory.InMemoryUserMemoryRepository;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
+import ai.mindconnect.agent.tools.usermemory.NewMemory;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import org.junit.jupiter.api.Test;
 
@@ -26,8 +27,9 @@ class MemoryAdminUiControllerTest {
 
     @Test
     void thePageListsEveryUsersEntriesWithTheUser() throws Exception {
-        memory.write(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing", "c", null);
-        memory.write(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21", "c", null);
+        memory.write(NewMemory.of(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing")
+                .content("c").build());
+        memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21").content("c").build());
 
         String page = json(controller.list(null, null));
 
@@ -37,8 +39,9 @@ class MemoryAdminUiControllerTest {
 
     @Test
     void theFilterKeepsTheUsersWhoseIdContainsTheText() throws Exception {
-        memory.write(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing", "c", null);
-        memory.write(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21", "c", null);
+        memory.write(NewMemory.of(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing")
+                .content("c").build());
+        memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21").content("c").build());
 
         assertThat(json(controller.search(Map.of("q", "ALI")))).contains("Head of purchasing")
                 .doesNotContain("Java 21");
@@ -46,7 +49,8 @@ class MemoryAdminUiControllerTest {
 
     @Test
     void anAdminDeletesAnyUsersEntry() throws Exception {
-        MemoryEntry bobs = memory.write(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21", "c", null).entry();
+        MemoryEntry bobs = memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21")
+                .content("c").build()).entry();
 
         assertThat(json(controller.view(Row.of(bobs).id()))).contains("Java 21");
         assertThat(json(controller.delete(Row.of(bobs).id(), null))).contains("Memory deleted");
@@ -55,8 +59,10 @@ class MemoryAdminUiControllerTest {
 
     @Test
     void theMemoryFilterNarrowsToTheSharedMemoryOrOneAgents() throws Exception {
-        memory.write(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing", "c", null);
-        memory.write(UserId.of("alice"), AgentId.of("sec"), "travel", MemoryType.PROJECT, "Egencia", "c", null);
+        memory.write(NewMemory.of(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing")
+                .content("c").build());
+        memory.write(NewMemory.of(UserId.of("alice"), "travel", MemoryType.PROJECT, "Egencia")
+                .forAgent(AgentId.of("sec")).content("c").build());
 
         assertThat(json(controller.search(Map.of("agent", "shared")))).contains("Head of purchasing")
                 .doesNotContain("Egencia");
@@ -69,9 +75,12 @@ class MemoryAdminUiControllerTest {
     @Test
     void anAgentWithItsOwnMemoryGetsATabWithWhatItKeepsAboutItsUsers() throws Exception {
         Agent secretary = agent("secretary", "agent");
-        memory.write(UserId.of("alice"), secretary.id(), "travel", MemoryType.PROJECT, "Egencia", "c", null);
-        memory.write(UserId.of("bob"), secretary.id(), "hotel", MemoryType.PROJECT, "Marriott", "c", null);
-        memory.write(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing", "c", null);
+        memory.write(NewMemory.of(UserId.of("alice"), "travel", MemoryType.PROJECT, "Egencia")
+                .forAgent(secretary.id()).content("c").build());
+        memory.write(NewMemory.of(UserId.of("bob"), "hotel", MemoryType.PROJECT, "Marriott")
+                .forAgent(secretary.id()).content("c").build());
+        memory.write(NewMemory.of(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing")
+                .content("c").build());
 
         String tab = json(controller.agentTab(secretary.id(), secretary.tools()).orElseThrow());
 
@@ -85,15 +94,16 @@ class MemoryAdminUiControllerTest {
         assertThat(controller.agentTab(chat.id(), chat.tools())).isEmpty();
         assertThat(controller.agentTab(agent("plain", "user").id(), agent("plain", "user").tools())).isEmpty();
 
-        memory.write(UserId.of("alice"), chat.id(), "old", MemoryType.USER, "Left from before", "c", null);
+        memory.write(NewMemory.of(UserId.of("alice"), "old", MemoryType.USER, "Left from before")
+                .forAgent(chat.id()).content("c").build());
         assertThat(json(controller.agentTab(chat.id(), chat.tools()).orElseThrow())).contains("left from before", "Left from before");
     }
 
     @Test
     void aDeleteFromTheAgentsTabRedrawsThatTable() throws Exception {
         Agent secretary = agent("secretary", "agent");
-        MemoryEntry travel = memory.write(UserId.of("alice"), secretary.id(), "travel", MemoryType.PROJECT,
-                "Egencia", "c", null).entry();
+        MemoryEntry travel = memory.write(NewMemory.of(UserId.of("alice"), "travel", MemoryType.PROJECT, "Egencia")
+                .forAgent(secretary.id()).content("c").build()).entry();
 
         String patch = json(controller.delete(Row.of(travel).id(), secretary.id().value()));
 

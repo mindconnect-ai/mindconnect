@@ -269,9 +269,9 @@ public final class Mailbox implements AutoCloseable {
      * — headers only, no bodies: a listing of fifty mails must not pull fifty
      * bodies over the wire, and the model asks for the ones it wants.
      */
-    public Page list(int limit, int offset, boolean unseenOnly, String from, String subject, Instant since, Instant before) {
+    public Page list(MailFilter filter, int limit, int offset) {
         try {
-            Message[] found = search(unseenOnly, from, subject, since, before);
+            Message[] found = search(filter);
             // Arrival order is the server's order; the newest are at the end.
             // A page further back skips the newest first.
             List<Message> wanted = new ArrayList<>();
@@ -646,10 +646,13 @@ public final class Mailbox implements AutoCloseable {
         return validity + "-" + uid;
     }
 
-    private Message[] search(boolean unseenOnly, String from, String subject, Instant since, Instant before)
-            throws MessagingException {
+    private Message[] search(MailFilter filter) throws MessagingException {
+        String from = filter.from();
+        String subject = filter.subject();
+        Instant since = filter.since();
+        Instant before = filter.before();
         List<SearchTerm> terms = new ArrayList<>();
-        if (unseenOnly && !account.isPop3()) {
+        if (filter.unseenOnly() && !account.isPop3()) {
             terms.add(new FlagTerm(new Flags(Flags.Flag.SEEN), false));
         }
         if (from != null && !from.isBlank()) terms.add(new FromStringTerm(from.strip()));
@@ -662,14 +665,17 @@ public final class Mailbox implements AutoCloseable {
         if (account.isPop3()) {
             // POP3 has no SEARCH: the server would refuse, so the filtering
             // happens here, over the headers the folder can fetch.
-            return filterLocally(folder.getMessages(), from, subject, since, before);
+            return filterLocally(folder.getMessages(), filter);
         }
         SearchTerm term = terms.size() == 1 ? terms.get(0) : new AndTerm(terms.toArray(new SearchTerm[0]));
         return folder.search(term);
     }
 
-    private static Message[] filterLocally(Message[] messages, String from, String subject, Instant since,
-                                           Instant before) {
+    private static Message[] filterLocally(Message[] messages, MailFilter filter) {
+        String from = filter.from();
+        String subject = filter.subject();
+        Instant since = filter.since();
+        Instant before = filter.before();
         return Arrays.stream(messages).filter(message -> {
             try {
                 if (from != null && !from.isBlank()

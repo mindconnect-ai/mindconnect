@@ -275,7 +275,8 @@ public final class RepositorySessionManagement implements SessionManagement {
         SessionId sessionId = request.sessionId();
         AgentDefinition current = agentOf(sessionId).orElseThrow(() ->
                 new IllegalStateException("Session " + sessionId.value() + " has no agent"));
-        // As the runtime gives a session another agent: the reference to a stored agent stays.
+        // As the runtime gives a session another agent: the reference to a stored agent stays. ManagementPlugin
+        // does the same for a turn started any other way, as it is submitted.
         sessions.update(sessionId, session -> session.withAgent(current));
         return lifecycle.submit(request);
     }

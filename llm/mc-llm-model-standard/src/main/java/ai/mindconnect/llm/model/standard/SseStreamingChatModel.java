@@ -110,7 +110,7 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
             LlmWireLog.request(prettyWriter, requestNode);
             body = objectMapper.writeValueAsString(requestNode);
         } catch (IOException e) {
-            trace.report(listener, null, 0, 0, null, null, e.getMessage());
+            trace.reportFailure(listener, null, e.getMessage());
             throw new RuntimeException("Failed to build " + provider + " request", e);
         }
 
@@ -163,19 +163,21 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
             if (call[0].isCanceled() || cancellation.isCancelled()) {
                 cancelledClean = true;
             } else {
-                trace.report(listener, LlmCallEventBuilder.summary(assistantText, stream.toolCalls()),
-                        inputTokens, outputTokens, finish.name(), errorStatus,
-                        errorBody != null ? errorBody : e.getMessage());
+                trace.response(LlmCallEventBuilder.summary(assistantText, stream.toolCalls()),
+                        inputTokens, outputTokens, finish.name());
+                trace.reportFailure(listener, errorStatus, errorBody != null ? errorBody : e.getMessage());
                 throw new RuntimeException("Failed to stream from " + provider, e);
             }
         } catch (RuntimeException e) {
-            trace.report(listener, LlmCallEventBuilder.summary(assistantText, stream.toolCalls()),
-                    inputTokens, outputTokens, finish.name(), errorStatus, errorBody);
+            trace.response(LlmCallEventBuilder.summary(assistantText, stream.toolCalls()),
+                    inputTokens, outputTokens, finish.name());
+            trace.reportFailure(listener, errorStatus, errorBody);
             throw e;
         }
 
-        trace.report(listener, LlmCallEventBuilder.summary(assistantText, stream.toolCalls()),
-                inputTokens, outputTokens, finish.name(), null, null);
+        trace.response(LlmCallEventBuilder.summary(assistantText, stream.toolCalls()),
+                inputTokens, outputTokens, finish.name());
+        trace.report(listener);
         if (cancelledClean) {
             log.debug("{} stream cancelled by caller after {}ms", provider, trace.elapsedMillis());
             return;

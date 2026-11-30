@@ -71,8 +71,8 @@ class TranscriptionJobServiceTest {
 
     @Test
     void theRecordingGoesToTheStoreAndItsIdIntoThePayload() throws Exception {
-        TranscriptionJobService.Job job = service.submit(AUDIO, "speech.webm", "audio/webm",
-                null, null, null, null);
+        TranscriptionJobService.Job job = service.submit(TranscriptionJobService.Submission.of(AUDIO, "speech.webm")
+                .contentType("audio/webm").build());
 
         TaskRecord task = queue.get(job.taskId()).orElseThrow();
         assertThat(job.fileId()).as("the caller learns where the recording went")
@@ -86,8 +86,8 @@ class TranscriptionJobServiceTest {
 
     @Test
     void theTranscriptComesBackAsTheTasksResult() throws Exception {
-        String taskId = service.submit(AUDIO, "speech.webm", "audio/webm",
-                null, "en", "Mindconnect", null).taskId();
+        String taskId = service.submit(TranscriptionJobService.Submission.of(AUDIO, "speech.webm")
+                .contentType("audio/webm").language("en").prompt("Mindconnect").build()).taskId();
 
         TaskRecord done = queue.await(taskId, Duration.ofSeconds(5));
 
@@ -101,8 +101,8 @@ class TranscriptionJobServiceTest {
 
     @Test
     void aNamedConfigIsPassedThrough() throws Exception {
-        String taskId = service.submit(AUDIO, "speech.webm", "audio/webm",
-                "whisper-local", null, null, null).taskId();
+        String taskId = service.submit(TranscriptionJobService.Submission.of(AUDIO, "speech.webm")
+                .contentType("audio/webm").configName("whisper-local").build()).taskId();
 
         queue.await(taskId, Duration.ofSeconds(5));
 
@@ -111,8 +111,8 @@ class TranscriptionJobServiceTest {
 
     @Test
     void theRecordingStaysInTheStoreAfterwards() throws Exception {
-        TranscriptionJobService.Job job = service.submit(AUDIO, "speech.webm", "audio/webm",
-                null, null, null, null);
+        TranscriptionJobService.Job job = service.submit(TranscriptionJobService.Submission.of(AUDIO, "speech.webm")
+                .contentType("audio/webm").build());
 
         queue.await(job.taskId(), Duration.ofSeconds(5));
 
@@ -127,8 +127,8 @@ class TranscriptionJobServiceTest {
             throw new IllegalStateException("provider is down");
         };
 
-        TranscriptionJobService.Job job = service.submit(AUDIO, "speech.webm", "audio/webm",
-                null, null, null, null);
+        TranscriptionJobService.Job job = service.submit(TranscriptionJobService.Submission.of(AUDIO, "speech.webm")
+                .contentType("audio/webm").build());
         TaskRecord done = queue.await(job.taskId(), Duration.ofSeconds(10));
 
         assertThat(done.status()).isEqualTo(TaskStatus.FAILED);
@@ -140,8 +140,8 @@ class TranscriptionJobServiceTest {
     void theChannelCarriesTheRunFromQueuedToTheTranscript() throws Exception {
         List<TranscriptionEvent> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
         java.util.concurrent.CountDownLatch finished = new java.util.concurrent.CountDownLatch(1);
-        String taskId = service.submit(AUDIO, "speech.webm", "audio/webm",
-                null, null, null, null).taskId();
+        String taskId = service.submit(TranscriptionJobService.Submission.of(AUDIO, "speech.webm")
+                .contentType("audio/webm").build()).taskId();
         // afterSeq 0: everything the job published, including what happened
         // before this subscriber existed. The latch waits for delivery rather
         // than for a duration — the queue's completion and the channel's
@@ -173,8 +173,8 @@ class TranscriptionJobServiceTest {
             }
             return new LlmTranscriptionResult("eventually", null, null, 0, 0);
         };
-        String taskId = service.submit(AUDIO, "speech.webm", "audio/webm",
-                null, null, null, null).taskId();
+        String taskId = service.submit(TranscriptionJobService.Submission.of(AUDIO, "speech.webm")
+                .contentType("audio/webm").build()).taskId();
 
         // The queue treats a timeout as an error; a caller asking to wait a
         // moment must still be told what the job is doing, not handed a
@@ -194,8 +194,8 @@ class TranscriptionJobServiceTest {
 
     @Test
     void theRequesterIsRememberedForTheOwnerCheckAndOwnsTheRecording() throws Exception {
-        TranscriptionJobService.Job job = service.submit(AUDIO, "speech.webm", "audio/webm",
-                null, null, null, UserId.of("alice"));
+        TranscriptionJobService.Job job = service.submit(TranscriptionJobService.Submission.of(AUDIO, "speech.webm")
+                .contentType("audio/webm").requester(UserId.of("alice")).build());
 
         assertThat(TranscriptionJobService.requesterOf(queue.get(job.taskId()).orElseThrow()))
                 .contains(UserId.of("alice"));
@@ -205,8 +205,8 @@ class TranscriptionJobServiceTest {
 
     @Test
     void aJobOnNobodysBehalfHasNoRequester() throws Exception {
-        String taskId = service.submit(AUDIO, "speech.webm", "audio/webm",
-                null, null, null, null).taskId();
+        String taskId = service.submit(TranscriptionJobService.Submission.of(AUDIO, "speech.webm")
+                .contentType("audio/webm").build()).taskId();
 
         assertThat(TranscriptionJobService.requesterOf(queue.get(taskId).orElseThrow())).isEmpty();
     }

@@ -16,6 +16,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
+import ai.mindconnect.agent.tools.usermemory.NewMemory;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -49,9 +50,11 @@ class UserMemoryUiControllerTest {
     void theTabListsTheUsersOwnEntriesWithTheAgentByName() throws Exception {
         AgentId secretary = AgentId.of(agents.create(ManagedAgent.of(new AgentDefinition("secretary", "d", "p",
                 ModelSettings.NONE, java.util.List.of(), 5, java.util.Map.of()))).id().value());
-        memory.write(ALICE, "role", MemoryType.USER, "Head of purchasing", "Leads purchasing.", null);
-        memory.write(ALICE, secretary, "travel", MemoryType.PROJECT, "Books via Egencia", "c", null);
-        memory.write(BOB, "bobs", MemoryType.USER, "Bob's own", "c", null);
+        memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing")
+                .content("Leads purchasing.").build());
+        memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Books via Egencia")
+                .forAgent(secretary).content("c").build());
+        memory.write(NewMemory.of(BOB, "bobs", MemoryType.USER, "Bob's own").content("c").build());
 
         String tab = json(controller.tab(ALICE).orElseThrow());
 
@@ -61,8 +64,8 @@ class UserMemoryUiControllerTest {
 
     @Test
     void viewOpensTheEntryInADialog() throws Exception {
-        MemoryEntry entry = memory.write(ALICE, "role", MemoryType.USER, "Head of purchasing",
-                "Leads **purchasing**.", null).entry();
+        MemoryEntry entry = memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing")
+                .content("Leads **purchasing**.").build()).entry();
 
         String patch = json(controller.view(user("alice"), Row.of(entry).id()));
 
@@ -72,7 +75,8 @@ class UserMemoryUiControllerTest {
     @Test
     void deleteRemovesTheEntryAndRedrawsTheTable() throws Exception {
         AgentId secretary = AgentId.of("secretary");
-        MemoryEntry entry = memory.write(ALICE, secretary, "travel", MemoryType.PROJECT, "Egencia", "c", null).entry();
+        MemoryEntry entry = memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
+                .forAgent(secretary).content("c").build()).entry();
 
         String patch = json(controller.delete(user("alice"), Row.of(entry).id()));
 
@@ -82,7 +86,8 @@ class UserMemoryUiControllerTest {
 
     @Test
     void aRowOfSomebodyElseIsAnsweredLikeOneThatIsGone() throws Exception {
-        MemoryEntry bobs = memory.write(BOB, "role", MemoryType.USER, "Bob's own", "c", null).entry();
+        MemoryEntry bobs = memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Bob's own")
+                .content("c").build()).entry();
 
         assertThat(json(controller.view(user("alice"), Row.of(bobs).id()))).contains("Not found")
                 .doesNotContain("Bob's own");

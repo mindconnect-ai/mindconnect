@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.adminui.service.MigrationService.EntityType;
-import ai.mindconnect.adminui.service.MigrationService.FieldDiff;
+import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.adminui.service.MigrationService.PendingMigration;
 import ai.mindconnect.adminui.service.MigrationService.Status;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,8 +20,8 @@ class MigrationListActionUrlsTest {
 
     private static PendingMigration changed() {
         return new PendingMigration(EntityType.LLM_CONFIG, "default", Status.CHANGED, List.of(
-                new FieldDiff("model", "old-model", "new-model"),
-                new FieldDiff("apiKey", "my-real-secret", "bundled-placeholder-key")));
+                new FieldChange("model", "old-model", "new-model"),
+                new FieldChange("apiKey", "my-real-secret", "bundled-placeholder-key")));
     }
 
     private static String renderedJson(PendingMigration... pending) throws Exception {

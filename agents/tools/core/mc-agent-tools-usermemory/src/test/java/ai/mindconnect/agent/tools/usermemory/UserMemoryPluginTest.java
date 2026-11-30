@@ -42,14 +42,14 @@ class UserMemoryPluginTest {
 
     @Test
     void an_agent_without_a_memory_tool_reads_no_section() {
-        service.write(ADA, "role", MemoryType.USER, "Head of purchasing", "c", null);
+        service.write(NewMemory.of(ADA, "role", MemoryType.USER, "Head of purchasing").content("c").build());
 
         assertThat(instructions(List.of(ToolBinding.of("bash")))).isEqualTo("You help.");
     }
 
     @Test
     void an_agent_that_writes_reads_the_entries_and_how_to_keep_them() {
-        service.write(ADA, "role", MemoryType.USER, "Head of purchasing", "c", null);
+        service.write(NewMemory.of(ADA, "role", MemoryType.USER, "Head of purchasing").content("c").build());
 
         assertThat(instructions(List.of(ToolBinding.of(MemoryWriteTool.NAME))))
                 .startsWith("You help.\n\n## Memory\n").contains("memory_write").contains("Head of purchasing");
@@ -63,8 +63,9 @@ class UserMemoryPluginTest {
 
     @Test
     void the_operators_scope_on_the_binding_decides_whose_entries_are_listed() {
-        service.write(ADA, "role", MemoryType.USER, "Head of purchasing", "c", null);
-        service.write(ADA, AgentId.of(SECRETARY), "calendar", MemoryType.USER, "Keeps Fridays free", "c", null);
+        service.write(NewMemory.of(ADA, "role", MemoryType.USER, "Head of purchasing").content("c").build());
+        service.write(NewMemory.of(ADA, "calendar", MemoryType.USER, "Keeps Fridays free")
+                .forAgent(AgentId.of(SECRETARY)).content("c").build());
         ToolBinding own = new ToolBinding(MemoryWriteTool.NAME, false,
                 Map.of(UserMemoryPlugin.OVERRIDES, Map.of(MemoryReach.OVERRIDE, "agent")));
 

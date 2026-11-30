@@ -95,6 +95,11 @@ public final class RequiredParamsTool implements Tool {
     }
 
     @Override
+    public boolean needsApproval() {
+        return delegate.needsApproval();
+    }
+
+    @Override
     public ToolOutput execute(ToolCall call) {
         List<String> missing = new ArrayList<>();
         for (String name : required) {

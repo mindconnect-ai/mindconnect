@@ -7,8 +7,9 @@ sidebar_position: 8
 
 An **LLM config** tells an agent which model to call and how to authenticate.
 Each agent references one by name (`llmConfigName`). The same configs ship with
-both the Admin UI and the CLI, under
-`src/main/resources/initial-data/llm-configs/`.
+both the Admin UI and the CLI, under `initial-data/llm-configs/` of
+`agents/platform/mc-agent-seeds`; the Admin UI adds `embeddings`,
+`openai-embeddings` and `speech-to-text` in its own resources.
 
 You select a model per agent by setting its `llmConfigName` to one of these.
 

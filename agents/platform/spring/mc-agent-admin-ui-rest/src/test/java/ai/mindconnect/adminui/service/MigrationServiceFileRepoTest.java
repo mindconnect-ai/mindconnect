@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.adminui.service.MigrationService.FieldDiff;
+import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.adminui.service.MigrationService.PendingMigration;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -81,7 +81,7 @@ class MigrationServiceFileRepoTest {
         repo.save(stored("new-model", "my-real-secret"));
 
         assertThat(pending().diffs()).containsExactly(
-                new FieldDiff("apiKey", "(encrypted)", "••••••••"));
+                new FieldChange("apiKey", "(encrypted)", "••••••••"));
     }
 
     @Test
@@ -101,7 +101,7 @@ class MigrationServiceFileRepoTest {
         wire(dir, Optional.empty());
         repo.save(stored("new-model", "bundled-placeholder-key"));
 
-        assertThat(pending().diffs()).extracting(FieldDiff::field).containsExactly("apiKey");
+        assertThat(pending().diffs()).extracting(FieldChange::field).containsExactly("apiKey");
     }
 
     @Test
@@ -116,7 +116,7 @@ class MigrationServiceFileRepoTest {
         LlmConfig after = repo.findByName(NAME).orElseThrow();
         assertThat(after.model()).isEqualTo("new-model");
         assertThat(after.apiKey()).isEqualTo(encryptedKey);
-        assertThat(pending().diffs()).extracting(FieldDiff::field).containsExactly("apiKey");
+        assertThat(pending().diffs()).extracting(FieldChange::field).containsExactly("apiKey");
         assertThat(repo.findAll()).hasSize(1);
     }
 }

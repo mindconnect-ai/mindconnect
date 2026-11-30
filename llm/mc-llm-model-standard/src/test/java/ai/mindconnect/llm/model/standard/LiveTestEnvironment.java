@@ -14,9 +14,11 @@ import ai.mindconnect.common.util.McEnv;
  * GEMINI_API_KEY=…    GEMINI_MODEL=gemini-3.5-flash
  * </pre>
  *
- * <p>A provider's tests run only with {@code LLM_TEST=true} and that
- * provider's key; the others stay skipped, so a key for one vendor is enough
- * to check one adapter.
+ * <p>A provider's tests run only when asked for on the command line,
+ * {@code -Dlive.tests=true}, with {@code LLM_TEST=true} and that provider's
+ * key; the others stay skipped, so a key for one vendor is enough to check
+ * one adapter, and an {@code mc.env} that opts in does not make every plain
+ * {@code mvn test} call a provider.
  */
 public final class LiveTestEnvironment {
 
@@ -24,7 +26,8 @@ public final class LiveTestEnvironment {
 
     /** Whether the tests of the provider behind {@code apiKeyVariable} run. */
     public static boolean enabled(String apiKeyVariable) {
-        return "true".equalsIgnoreCase(McEnv.get("LLM_TEST", "false")) && !apiKey(apiKeyVariable).isBlank();
+        return Boolean.getBoolean("live.tests")
+                && "true".equalsIgnoreCase(McEnv.get("LLM_TEST", "false")) && !apiKey(apiKeyVariable).isBlank();
     }
 
     public static String apiKey(String apiKeyVariable) {

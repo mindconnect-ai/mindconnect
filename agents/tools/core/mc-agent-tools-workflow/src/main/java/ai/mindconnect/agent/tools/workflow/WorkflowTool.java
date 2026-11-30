@@ -62,6 +62,12 @@ final class WorkflowTool implements Tool {
         this.scope = scope;
     }
 
+    /** A workflow's steps may do anything, so its run is treated as one that changes things. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition(WorkflowToolProvider.TOOL_NAME_PREFIX + workflowId, description, params.toMap());

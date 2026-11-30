@@ -100,6 +100,12 @@ final class RunWorkflowTool implements Tool {
         return schema;
     }
 
+    /** A workflow's steps may do anything, so its run is treated as one that changes things. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition(ProjectWorkflowFiles.TOOL, description(), parametersSchema());

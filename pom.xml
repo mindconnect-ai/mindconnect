@@ -162,6 +162,7 @@
         <module>agents/session/mc-agent-plugins-standard</module>
         <module>agents/session/mc-agent-session-file</module>
         <module>agents/session/mc-agent-session-directory</module>
+        <module>agents/session/mc-agent-session-view</module>
         <module>agents/loop/mc-agent-loop-pebble</module>
         <module>agents/loop/mc-agent-loop-tool-annotation</module>
         <module>agents/loop/mc-agent-loop-builder</module>
@@ -223,6 +224,8 @@
         <module>agents/management/mc-agent-registry-github</module>
         <module>agents/management/mc-agent-registry-file</module>
         <module>agents/management/mc-agent-registry-initialdata</module>
+        <module>agents/management/mc-agent-management-initialdata</module>
+        <module>agents/platform/mc-agent-seeds</module>
         <module>agents/management/mc-agent-registry-workflow</module>
         <module>agents/tools/mcp/mc-mcp-proxy</module>
         <module>agents/tools/mcp/mc-mcp-gateway-api</module>

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -76,7 +77,8 @@ public final class AgentLoopBuilder {
     private ModelGateway modelGateway;
     private AgentDefinition agent;
     private String instructions;
-    private PermissionEffect unruledTools = PermissionEffect.ALLOW;
+    /** What was chosen for the tools no rule covers; empty: a tool that changes things asks, the others run. */
+    private Optional<PermissionEffect> unruledTools = Optional.empty();
     private PromptRenderer promptRenderer = (template, variables) -> template;
 
     /**
@@ -207,10 +209,11 @@ public final class AgentLoopBuilder {
 
     /**
      * What holds for a tool no rule covers: the same as a {@link PermissionRule#ANY} rule after the
-     * program's. Allowed unless said otherwise: the program chose its tools itself.
+     * program's. Unless said otherwise a tool that says it changes things ({@code Tool.needsApproval()})
+     * asks and every other runs; {@link PermissionEffect#ALLOW} lets the changing ones run unasked too.
      */
     public AgentLoopBuilder unruledTools(PermissionEffect effect) {
-        this.unruledTools = effect;
+        this.unruledTools = Optional.of(effect);
         return this;
     }
 
@@ -258,7 +261,7 @@ public final class AgentLoopBuilder {
         Map<String, Supplier<?>> variables = Map.copyOf(promptVariables);
         // The first rule that covers a tool decides, so what holds for the unruled ones comes last.
         List<PermissionRule> rules = new ArrayList<>(permissionRules);
-        rules.add(new PermissionRule(PermissionRule.ANY, unruledTools));
+        unruledTools.ifPresent(effect -> rules.add(new PermissionRule(PermissionRule.ANY, effect)));
         AgentLoopFactory factory = new AgentLoopFactory(model(choice), ToolResolver.combined(every),
                 SkillResolver.combined(everySkill), AgentResolver.combined(List.copyOf(agentResolvers)),
                 rules, template -> renderer.render(template, valuesOf(variables)));

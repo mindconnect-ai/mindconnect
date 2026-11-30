@@ -111,7 +111,7 @@ public class DefaultRegistryService implements RegistryService {
         RegistryIndex index = client.fetchIndex(source);
         List<RegistryEntry> members = new ArrayList<>();
         List<String> unresolved = new ArrayList<>();
-        walk(source, index, entry, Set.of(), new LinkedHashSet<>(), 0, false, new Visitor() {
+        walk(entry, 0, false, new RegistryWalk(source, index, Set.of(), new LinkedHashSet<>(), new Visitor() {
             @Override
             public void entity(RegistryEntry member, boolean required) {
                 members.add(member);
@@ -133,7 +133,7 @@ public class DefaultRegistryService implements RegistryService {
                     throw new RegistryException(item.detail());
                 }
             }
-        });
+        }));
         return new PackageContents(members, unresolved, usedOutside(members));
     }
 
@@ -228,7 +228,7 @@ public class DefaultRegistryService implements RegistryService {
         leftOut.remove(entryId);
 
         List<ImportedItem> items = new ArrayList<>();
-        walk(source, index, entry, leftOut, new LinkedHashSet<>(), 0, false, new Visitor() {
+        walk(entry, 0, false, new RegistryWalk(source, index, leftOut, new LinkedHashSet<>(), new Visitor() {
             @Override
             public void entity(RegistryEntry member, boolean required) {
                 items.add(installOne(source, member, required ? ImportMode.SKIP_EXISTING : effectiveMode));
@@ -243,7 +243,7 @@ public class DefaultRegistryService implements RegistryService {
             public void report(ImportedItem item) {
                 items.add(item);
             }
-        });
+        }));
         ImportReport report = new ImportReport(sourceId.value(), entryId, items);
         log.info("Imported '{}' from {}: {}", entryId, source.coordinates(), report.summary());
         return report;
@@ -273,6 +273,7 @@ public class DefaultRegistryService implements RegistryService {
                 items.add(item);
             }
         };
+        RegistryWalk walk = new RegistryWalk(source, index, Set.of(), visited, visitor);
         for (String entryId : entryIds == null ? List.<String>of() : entryIds) {
             Optional<RegistryEntry> entry = index.find(entryId);
             if (entry.isEmpty()) {
@@ -280,7 +281,7 @@ public class DefaultRegistryService implements RegistryService {
                         "not in this registry's index — the list it was chosen from is out of date"));
                 continue;
             }
-            walk(source, index, entry.get(), Set.of(), visited, 0, false, visitor);
+            walk(entry.get(), 0, false, walk);
         }
         ImportReport report = new ImportReport(sourceId.value(), null, items);
         log.info("Imported {} entries from {}: {}",
@@ -306,7 +307,7 @@ public class DefaultRegistryService implements RegistryService {
         List<RegistryEntry> toRemove = new ArrayList<>();
         List<ImportedItem> keptLines = new ArrayList<>();
         List<ImportedItem> problems = new ArrayList<>();
-        walk(source, index, entry, leftOut, new LinkedHashSet<>(), 0, false, new Visitor() {
+        walk(entry, 0, false, new RegistryWalk(source, index, leftOut, new LinkedHashSet<>(), new Visitor() {
             @Override
             public void entity(RegistryEntry member, boolean required) {
                 toRemove.add(member);
@@ -324,7 +325,7 @@ public class DefaultRegistryService implements RegistryService {
                     problems.add(item);
                 }
             }
-        });
+        }));
 
         List<ImportedItem> items = new ArrayList<>(problems);
         for (RegistryEntry member : toRemove.reversed()) {
@@ -362,66 +363,70 @@ public class DefaultRegistryService implements RegistryService {
     }
 
     /**
-     * One node of the walk: dependencies, then this entry. {@code visited}
-     * holds the entry ids already handled, so a diamond (two agents requiring
-     * the same LLM alias) installs it once and a cycle terminates.
+     * What stays the same while one walk recurses. {@code visited} holds the
+     * entry ids already handled, so a diamond (two agents requiring the same
+     * LLM alias) installs it once and a cycle terminates; walks that share it
+     * install a shared requirement once.
+     */
+    private record RegistryWalk(RegistrySource source, RegistryIndex index, Set<String> excluded,
+                                Set<String> visited, Visitor visitor) {
+    }
+
+    /**
+     * One node of the walk: dependencies, then this entry.
      * {@code asRequirement} is passed down from the first requirement on: what a
      * requirement requires is a requirement too.
      */
-    private void walk(RegistrySource source, RegistryIndex index, RegistryEntry entry,
-                      Set<String> excluded, Set<String> visited, int depth, boolean asRequirement,
-                      Visitor visitor) {
-        if (!visited.add(entry.id())) {
+    private void walk(RegistryEntry entry, int depth, boolean asRequirement, RegistryWalk walk) {
+        if (!walk.visited().add(entry.id())) {
             return;
         }
-        if (excluded.contains(entry.id())) {
-            visitor.excluded(entry);
+        if (walk.excluded().contains(entry.id())) {
+            walk.visitor().excluded(entry);
             return;
         }
         if (depth > MAX_DEPTH) {
-            visitor.report(ImportedItem.failed(entry,
+            walk.visitor().report(ImportedItem.failed(entry,
                     "dependency chain deeper than " + MAX_DEPTH + " — stopped here"));
             return;
         }
         for (String required : entry.requires()) {
-            Optional<RegistryEntry> dependency = index.find(required);
+            Optional<RegistryEntry> dependency = walk.index().find(required);
             if (dependency.isEmpty()) {
-                visitor.report(ImportedItem.unresolved(required,
+                walk.visitor().report(ImportedItem.unresolved(required,
                         "required by '" + entry.id() + "' but not in this registry's index"));
                 continue;
             }
-            walk(source, index, dependency.get(), excluded, visited, depth + 1, true, visitor);
+            walk(dependency.get(), depth + 1, true, walk);
         }
         if (entry.type() == RegistryItemType.PACKAGE) {
-            walkPackage(source, index, entry, excluded, visited, depth, asRequirement, visitor);
+            walkPackage(entry, depth, asRequirement, walk);
             return;
         }
-        visitor.entity(entry, asRequirement);
+        walk.visitor().entity(entry, asRequirement);
     }
 
     /** A package: read its manifest, then walk every member as an entry of its own. */
-    private void walkPackage(RegistrySource source, RegistryIndex index, RegistryEntry entry,
-                             Set<String> excluded, Set<String> visited, int depth, boolean asRequirement,
-                             Visitor visitor) {
+    private void walkPackage(RegistryEntry entry, int depth, boolean asRequirement, RegistryWalk walk) {
         RegistryPackage manifest;
         try {
-            manifest = client.fetchPackage(source, entry.path());
+            manifest = client.fetchPackage(walk.source(), entry.path());
         } catch (RuntimeException e) {
-            visitor.report(ImportedItem.failed(entry, "package manifest unreadable: " + e.getMessage()));
+            walk.visitor().report(ImportedItem.failed(entry, "package manifest unreadable: " + e.getMessage()));
             return;
         }
         List<String> unresolved = new ArrayList<>();
-        List<RegistryEntry> members = manifest.members(index, unresolved);
+        List<RegistryEntry> members = manifest.members(walk.index(), unresolved);
         for (String missing : unresolved) {
-            visitor.report(ImportedItem.unresolved(missing,
+            walk.visitor().report(ImportedItem.unresolved(missing,
                     "listed by package '" + entry.name() + "' but not in this registry's index"));
         }
         if (members.isEmpty() && unresolved.isEmpty()) {
-            visitor.report(ImportedItem.skipped(entry, entry.name(), "the package lists nothing"));
+            walk.visitor().report(ImportedItem.skipped(entry, entry.name(), "the package lists nothing"));
             return;
         }
         for (RegistryEntry member : members) {
-            walk(source, index, member, excluded, visited, depth + 1, asRequirement, visitor);
+            walk(member, depth + 1, asRequirement, walk);
         }
     }
 

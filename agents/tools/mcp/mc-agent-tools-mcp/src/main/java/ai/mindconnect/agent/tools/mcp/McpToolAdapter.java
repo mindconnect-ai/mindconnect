@@ -61,6 +61,12 @@ final class McpToolAdapter implements Tool {
         this.inputSchema = inputSchema;
     }
 
+    /** What a server's tool does is the server's: nothing here tells one that only reads from one that changes things. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition(agentToolName, description, inputSchema);

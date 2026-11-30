@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.loop.domain;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 /**
  * One rule about one tool: whether it is offered and runs, waits for a
@@ -40,5 +42,24 @@ public record PermissionRule(String toolName, PermissionEffect effect) {
     public static PermissionEffect effectOf(List<PermissionRule> rule, String toolName, PermissionEffect unruled) {
         return rule.stream().filter(each -> each.covers(toolName)).map(PermissionRule::effect).findFirst()
                 .orElse(unruled);
+    }
+
+    /**
+     * What holds for a call of a tool — one decision for a bare loop, a session and an installation.
+     * The first stated rule that covers the tool decides. Where none does, {@code unruled} decides if
+     * it was chosen; if not, the tool runs, unless it says it changes things ({@code toolAsks}, asked
+     * only then): then it asks. Last, an agent binding that says to ask ({@code bindingAsks}) makes a
+     * tool that would run ask; it never lets a denied tool through.
+     *
+     * @param unruled what was chosen for every tool no rule covers; empty when nothing was
+     */
+    public static PermissionEffect effectOf(List<PermissionRule> rule, String toolName,
+                                            Optional<PermissionEffect> unruled, boolean bindingAsks,
+                                            BooleanSupplier toolAsks) {
+        PermissionEffect effect = rule.stream().filter(each -> each.covers(toolName)).map(PermissionRule::effect)
+                .findFirst()
+                .or(() -> unruled)
+                .orElseGet(() -> toolAsks.getAsBoolean() ? PermissionEffect.ASK : PermissionEffect.ALLOW);
+        return effect == PermissionEffect.ALLOW && bindingAsks ? PermissionEffect.ASK : effect;
     }
 }

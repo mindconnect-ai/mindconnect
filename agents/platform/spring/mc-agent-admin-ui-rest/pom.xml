@@ -36,6 +36,17 @@
             <artifactId>mc-agent-scope</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The bundled seeds read and diffed like the CLI does, found on the classpath. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-initialdata</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-initial-data-spring</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Agent platform — REST controllers + WebSocket + core server -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

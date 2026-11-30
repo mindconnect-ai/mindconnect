@@ -102,6 +102,12 @@ public final class MethodTool implements Tool {
         return definition;
     }
 
+    /** What the method's {@link ToolMethod#needsApproval()} says. */
+    @Override
+    public boolean needsApproval() {
+        return method.getAnnotation(ToolMethod.class).needsApproval();
+    }
+
     @Override
     public ToolOutput execute(ToolCall call) {
         List<String> wrong = SchemaValidator.validate(schema, call.arguments());

@@ -16,8 +16,12 @@ class LlmPriceTest {
     static final String SONNET = "claude-sonnet-4-6";
 
     static LlmPrice price(String from, String to, String input, String output, String cached) {
-        return LlmPrice.of("claude", SONNET, LocalDate.parse(from), to == null ? null : LocalDate.parse(to), null,
-                new BigDecimal(input), new BigDecimal(output), cached == null ? null : new BigDecimal(cached));
+        return LlmPrice.of("claude", SONNET, LocalDate.parse(from))
+                .validTo(to == null ? null : LocalDate.parse(to))
+                .inputPerMillion(new BigDecimal(input))
+                .outputPerMillion(new BigDecimal(output))
+                .cachedInputPerMillion(cached == null ? null : new BigDecimal(cached))
+                .build();
     }
 
     @Nested
@@ -53,8 +57,11 @@ class LlmPriceTest {
 
         @Test
         void priceAtPicksThePeriodOfTheDayAndOnlyOfThatConfig() {
-            LlmPrice gpt = LlmPrice.of("gpt", "gpt-5.4-mini", LocalDate.parse("2020-01-01"), null, "USD",
-                    BigDecimal.ONE, BigDecimal.TEN, null);
+            LlmPrice gpt = LlmPrice.of("gpt", "gpt-5.4-mini", LocalDate.parse("2020-01-01"))
+                    .currency("USD")
+                    .inputPerMillion(BigDecimal.ONE)
+                    .outputPerMillion(BigDecimal.TEN)
+                    .build();
             List<LlmPrice> all = List.of(h1, open, gpt);
 
             assertThat(new LlmPriceList(all).priceAt("claude", SONNET, Instant.parse("2026-03-01T10:00:00Z"))).contains(h1);
@@ -98,8 +105,11 @@ class LlmPriceTest {
             LlmPrice stored = price("2026-01-01", null, "1", "1", null);
             LlmPrice edited = new LlmPrice(stored.id(), "claude", SONNET, LocalDate.parse("2026-02-01"), null, "USD",
                     BigDecimal.ONE, BigDecimal.ONE, null);
-            LlmPrice otherConfig = LlmPrice.of("gpt", "gpt-5.4-mini", LocalDate.parse("2026-01-01"), null, "USD",
-                    BigDecimal.ONE, BigDecimal.ONE, null);
+            LlmPrice otherConfig = LlmPrice.of("gpt", "gpt-5.4-mini", LocalDate.parse("2026-01-01"))
+                    .currency("USD")
+                    .inputPerMillion(BigDecimal.ONE)
+                    .outputPerMillion(BigDecimal.ONE)
+                    .build();
 
             assertThat(new LlmPriceList(List.of(stored, otherConfig)).overlapping(edited)).isEmpty();
             assertThat(new LlmPriceList(List.of(stored)).overlapping(price("2026-05-01", null, "1", "1", null)))
@@ -151,8 +161,11 @@ class LlmPriceTest {
         @Test
         void currencyDefaultsToUsdAndIsUpperCased() {
             assertThat(price("2026-01-01", null, "1", "1", null).currency()).isEqualTo("USD");
-            assertThat(LlmPrice.of("c", "m", LocalDate.parse("2026-01-01"), null, " eur ", BigDecimal.ONE,
-                    BigDecimal.ONE, null).currency()).isEqualTo("EUR");
+            assertThat(LlmPrice.of("c", "m", LocalDate.parse("2026-01-01"))
+                    .currency(" eur ")
+                    .inputPerMillion(BigDecimal.ONE)
+                    .outputPerMillion(BigDecimal.ONE)
+                    .build().currency()).isEqualTo("EUR");
         }
 
         @Test
@@ -161,30 +174,46 @@ class LlmPriceTest {
                     .hasMessageContaining("must be after");
             assertThatThrownBy(() -> price("2026-07-01", null, "-1", "1", null))
                     .hasMessageContaining("must not be negative");
-            assertThatThrownBy(() -> LlmPrice.of("c", "m", LocalDate.parse("2026-01-01"), null, "dollars",
-                    BigDecimal.ONE, BigDecimal.ONE, null)).hasMessageContaining("three-letter");
-            assertThatThrownBy(() -> LlmPrice.of("c", "m", LocalDate.parse("2026-01-01"), null, null,
-                    null, BigDecimal.ONE, null)).hasMessageContaining("Input price");
-            assertThatThrownBy(() -> LlmPrice.of("c", "m", null, null, null,
-                    BigDecimal.ONE, BigDecimal.ONE, null)).hasMessageContaining("valid from");
+            assertThatThrownBy(() -> LlmPrice.of("c", "m", LocalDate.parse("2026-01-01"))
+                    .currency("dollars")
+                    .inputPerMillion(BigDecimal.ONE)
+                    .outputPerMillion(BigDecimal.ONE)
+                    .build()).hasMessageContaining("three-letter");
+            assertThatThrownBy(() -> LlmPrice.of("c", "m", LocalDate.parse("2026-01-01"))
+                    .outputPerMillion(BigDecimal.ONE)
+                    .build()).hasMessageContaining("Input price");
+            assertThatThrownBy(() -> LlmPrice.of("c", "m", null)
+                    .inputPerMillion(BigDecimal.ONE)
+                    .outputPerMillion(BigDecimal.ONE)
+                    .build()).hasMessageContaining("valid from");
         }
     }
 
     @Nested
     class Model {
 
-        final LlmPrice luna = LlmPrice.of("openai-default", "gpt-5.6-luna", LocalDate.parse("2026-01-01"), null,
-                "USD", new BigDecimal("1.25"), BigDecimal.TEN, null);
-        final LlmPrice bonsai = LlmPrice.of("openai-default", "bonsai-27b", LocalDate.parse("2026-01-01"), null,
-                "USD", new BigDecimal("0.10"), BigDecimal.ONE, null);
+        final LlmPrice luna = LlmPrice.of("openai-default", "gpt-5.6-luna", LocalDate.parse("2026-01-01"))
+                .currency("USD")
+                .inputPerMillion(new BigDecimal("1.25"))
+                .outputPerMillion(BigDecimal.TEN)
+                .build();
+        final LlmPrice bonsai = LlmPrice.of("openai-default", "bonsai-27b", LocalDate.parse("2026-01-01"))
+                .currency("USD")
+                .inputPerMillion(new BigDecimal("0.10"))
+                .outputPerMillion(BigDecimal.ONE)
+                .build();
         final Instant day = Instant.parse("2026-09-23T12:00:00Z");
 
         @Test
         void aPriceNamesItsModelStrippedAndRefusesToBeWithoutOne() {
-            assertThat(LlmPrice.of("c", "  gpt-5.4-mini ", LocalDate.parse("2026-01-01"), null, null,
-                    BigDecimal.ONE, BigDecimal.ONE, null).model()).isEqualTo("gpt-5.4-mini");
-            assertThatThrownBy(() -> LlmPrice.of("c", " ", LocalDate.parse("2026-01-01"), null, null,
-                    BigDecimal.ONE, BigDecimal.ONE, null)).hasMessageContaining("needs the model");
+            assertThat(LlmPrice.of("c", " gpt-5.4-mini ", LocalDate.parse("2026-01-01"))
+                    .inputPerMillion(BigDecimal.ONE)
+                    .outputPerMillion(BigDecimal.ONE)
+                    .build().model()).isEqualTo("gpt-5.4-mini");
+            assertThatThrownBy(() -> LlmPrice.of("c", " ", LocalDate.parse("2026-01-01"))
+                    .inputPerMillion(BigDecimal.ONE)
+                    .outputPerMillion(BigDecimal.ONE)
+                    .build()).hasMessageContaining("needs the model");
         }
 
         @Test
@@ -206,8 +235,11 @@ class LlmPriceTest {
 
         @Test
         void periodsOverlapOnlyWithinOneModel() {
-            LlmPrice lunaLater = LlmPrice.of("openai-default", "GPT-5.6-LUNA", LocalDate.parse("2026-06-01"), null,
-                    "USD", BigDecimal.ONE, BigDecimal.ONE, null);
+            LlmPrice lunaLater = LlmPrice.of("openai-default", "GPT-5.6-LUNA", LocalDate.parse("2026-06-01"))
+                    .currency("USD")
+                    .inputPerMillion(BigDecimal.ONE)
+                    .outputPerMillion(BigDecimal.ONE)
+                    .build();
 
             assertThat(new LlmPriceList(List.of(luna)).overlapping(bonsai)).isEmpty();
             assertThat(new LlmPriceList(List.of(luna, bonsai)).overlapping(lunaLater)).containsExactly(luna);
@@ -228,8 +260,12 @@ class LlmPriceTest {
 
         @Test
         void byModelGroupsThePeriodsCaseInsensitivelyWithoutAModelLast() {
-            LlmPrice lunaUpper = LlmPrice.of("openai-default", "GPT-5.6-LUNA", LocalDate.parse("2025-01-01"),
-                    LocalDate.parse("2026-01-01"), "USD", BigDecimal.ONE, BigDecimal.ONE, null);
+            LlmPrice lunaUpper = LlmPrice.of("openai-default", "GPT-5.6-LUNA", LocalDate.parse("2025-01-01"))
+                    .validTo(LocalDate.parse("2026-01-01"))
+                    .currency("USD")
+                    .inputPerMillion(BigDecimal.ONE)
+                    .outputPerMillion(BigDecimal.ONE)
+                    .build();
             LlmPrice legacy = new LlmPrice(LlmPriceId.random(), "openai-default", null,
                     LocalDate.parse("2024-01-01"), null, "USD", BigDecimal.ONE, BigDecimal.ONE, null);
 

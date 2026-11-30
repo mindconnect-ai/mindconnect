@@ -51,6 +51,12 @@ public class FileEditTool implements Tool {
         this.baseDir = roots.base();
     }
 
+    /** Changes a file. */
+    @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition("file_edit", "Replaces one passage of an existing text file: `old_string` becomes `new_string`. "

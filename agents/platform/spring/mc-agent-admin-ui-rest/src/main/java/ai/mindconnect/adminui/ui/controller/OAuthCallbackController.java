@@ -6,6 +6,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.credentials.domain.Connection;
+import ai.mindconnect.credentials.oauth.OAuthCallback;
 import ai.mindconnect.credentials.oauth.OAuthConnections;
 import ai.mindconnect.credentials.oauth.OAuthException;
 import ai.mindconnect.credentials.oauth.OAuthFlow;
@@ -115,8 +116,12 @@ public class OAuthCallbackController {
             return back("This installation cannot store that connection.");
         }
         try {
-            Connection created = service.complete(userId(user), pending.connectionProvider(),
-                    pending.providerName(), label(pending), code, pending.codeVerifier(), pending.redirectUri());
+            Connection created = service.complete(userId(user),
+                    OAuthCallback.of(pending.connectionProvider(), pending.providerName(), code)
+                            .label(label(pending))
+                            .codeVerifier(pending.codeVerifier())
+                            .redirectUri(pending.redirectUri())
+                            .build());
             // Tried out at once, and named after the account the test reports.
             ToolConnections.Arrival arrival = connections.arrived(created);
             return back("\"" + arrival.connection().label() + "\" is connected."

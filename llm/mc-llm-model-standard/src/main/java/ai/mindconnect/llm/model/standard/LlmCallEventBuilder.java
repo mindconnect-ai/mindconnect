@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Collects what one provider call tells its {@link LlmCallListener}: when it
  * started, the request as sent, every SSE block as it arrived, and at the
- * end the outcome. {@link #report} hands the {@link LlmCallEvent} over inside
+ * end the outcome. {@link #report} and {@link #reportFailure} hand the {@link LlmCallEvent} over inside
  * a try/catch, because a broken trace must never tear down the chat.
  */
 public final class LlmCallEventBuilder {
@@ -27,6 +27,10 @@ public final class LlmCallEventBuilder {
     private final String model;
     private final List<String> responseEvents = new ArrayList<>();
     private String requestJson;
+    private LlmCallEvent.ResponseSummary response;
+    private int promptTokens;
+    private int completionTokens;
+    private String finishReason;
 
     /**
      * @param model the model's name at the provider, what the event carries; the config name
@@ -61,10 +65,25 @@ public final class LlmCallEventBuilder {
         return System.currentTimeMillis() - start;
     }
 
-    /** Hands the event to the listener; a listener that throws is logged and otherwise ignored. */
-    public void report(LlmCallListener listener, LlmCallEvent.ResponseSummary response,
-                       int promptTokens, int completionTokens, String finishReason,
-                       Integer errorStatus, String errorBody) {
+    /** What the model answered: what it said, the tokens on both sides and why it stopped. */
+    public void response(LlmCallEvent.ResponseSummary response, int promptTokens, int completionTokens,
+                         String finishReason) {
+        this.response = response;
+        this.promptTokens = promptTokens;
+        this.completionTokens = completionTokens;
+        this.finishReason = finishReason;
+    }
+
+    /** Hands the event of a call that went through to the listener; see {@link #reportFailure}. */
+    public void report(LlmCallListener listener) {
+        reportFailure(listener, null, null);
+    }
+
+    /**
+     * Hands the event of a failed call to the listener, with what the
+     * provider answered so far; a listener that throws is logged and otherwise ignored.
+     */
+    public void reportFailure(LlmCallListener listener, Integer errorStatus, String errorBody) {
         if (listener == null) return;
         try {
             listener.onCall(new LlmCallEvent(

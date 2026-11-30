@@ -110,6 +110,7 @@ host may define an `EnvVarResolver` bean of its own.
 | `MC_TIME_ZONE` | _(the JVM's zone)_ | The installation's time zone, an IANA id such as `Europe/Zurich`: what a user's agents read "16:16" in until that user has a zone of their own — from their browser, the first time it is seen, or their profile page. Setting the container's `TZ` is no longer needed for that. |
 | `MC_POSTGRES_URL` | `jdbc:postgresql://localhost:5432/mindconnect` | JDBC URL, used with `MC_PERSISTENCE=postgres`. Tables are created on start. |
 | `MC_POSTGRES_USER` / `MC_POSTGRES_PASSWORD` | _(empty)_ | Database credentials. |
+| `MINDCONNECT_AGENT_TOOLS_UNRULED` | _(unset)_ | What holds for a tool no permission rule covers (`mindconnect.agent.tools.unruled`). Unset: a tool that changes something outside the conversation (`bash`, `file_write`, `mail_send`, every MCP tool — [the list](./built-in-tools.md#which-tools-ask-first)) waits for the user's approval, every other runs. `ALLOW` runs every such tool unasked, as before; `ASK` asks for every tool; `DENY` offers none. |
 | `MC_UPLOAD_MAX_FILE_SIZE` / `MC_UPLOAD_MAX_REQUEST_SIZE` | `25MB` / `100MB` | Upload limits — one file, and all files of one upload request (the chat's attach dialog sends every selected file in one request). Bound to `spring.servlet.multipart.max-file-size` / `max-request-size`; an upload above either is answered with HTTP 413. The runtime sends a file inline to the model up to 20MB. |
 
 ## Runtime configuration (Spring properties)

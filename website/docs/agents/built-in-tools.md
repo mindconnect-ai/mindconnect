@@ -19,6 +19,40 @@ Most tools need **no** configuration. The ones that do are called out in the
 **Needs** column; environment variables are documented on the
 [environment variables](./environment-variables.md) page.
 
+## Which tools ask first
+
+A tool that changes something outside the conversation says so
+(`Tool.needsApproval()`), and a call of it waits for a person's approval unless
+a permission rule allows it or the installation chose to let un-ruled tools run
+(`unruledTools(ALLOW)`, `mindconnect.agent.tools.unruled=ALLOW`). Every other
+tool runs unasked. An agent's binding marked `needsApproval` makes any tool ask.
+The whole rule is on [embedding](./embedding.md#which-calls-ask).
+
+| Asks by default | Why |
+|---|---|
+| `bash` (also the virtual environment's) | runs a command: it can change whatever the session's user can |
+| `file_write`, `file_edit`, `document_write` | write a file |
+| `process_kill` (also the virtual environment's) | ends a running process |
+| `code_execute` (container or virtual environment) | runs a program that may write to the session's directories |
+| `mail_send`, `mail_delete`, `mail_move`, `mail_mark_read` | send from or change a mailbox |
+| `calendar_create`, `calendar_update`, `calendar_delete` | change an appointment and may tell its attendees |
+| `vector_upsert`, `vector_ingest_file`, `vector_delete_file` | change what a vector store holds, which everyone who searches it reads |
+| `workflow_<id>`, `run_workflow` | a workflow's steps may do anything |
+| every MCP tool (`<prefix>_<tool>`) | what a server's tool does is the server's; nothing tells one that reads from one that writes |
+
+Runs unasked: the reading tools (`file_read`, `file_list`, `glob`, `grep`,
+`process_list`, the document readers, `web_search`, `web_read`,
+`web_read_browser`, `vector_search`, `mail_folders`, `mail_list`, `mail_read`,
+`calendar_calendars`, `calendar_events`, `calendar_read`,
+`get_current_datetime`), and what keeps the agent's own state in the
+installation — `todo_write`/`todo_read`, `memory_write`/`memory_read`/`memory_delete`,
+`mail_list_add`/`mail_list_remove` (the mail views) — as well as `run_agent`,
+`run_agents`, `skill`, `tool_search`, `fetch_tool_result` and `view_attachment`
+(a sub-agent's own calls are asked about in its session).
+
+A workflow's tool step calls its tool directly, as the workflow's author configured
+it: the approval is a matter of an agent's tool call, not of a workflow step.
+
 ## Core tools (`mc-agent-tools`)
 
 Always available; no API keys required.

@@ -92,6 +92,12 @@ public final class VectorTools {
 
     record UpsertTool(VectorStores stores, ToolCallScope callScope) implements Tool {
 
+        /** Changes what a vector store holds, which everyone who searches it reads. */
+        @Override
+        public boolean needsApproval() {
+            return true;
+        }
+
         private Map<String, Object> parametersSchema() {
             Map<String, Object> chunk = Map.of("type", "object",
                     "properties", Map.of(
@@ -301,6 +307,12 @@ public final class VectorTools {
     }
 
     record DeleteFileTool(VectorStores stores, ToolCallScope callScope) implements Tool {
+
+        /** Takes an entry off a vector store, which everyone who searches it reads. */
+        @Override
+        public boolean needsApproval() {
+            return true;
+        }
 
         @Override
         public ToolDefinition definition() {

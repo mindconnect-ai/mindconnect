@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.adminui.service.MigrationService.EntityType;
-import ai.mindconnect.adminui.service.MigrationService.FieldDiff;
+import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.adminui.service.MigrationService.PendingMigration;
 import ai.mindconnect.adminui.service.MigrationService.Status;
 import ai.mindconnect.chatui.ui.UiComponent;
@@ -177,7 +177,7 @@ public final class MigrationListComponent implements UiComponent {
                         .confirm("Apply only this field for '" + p.name() + "'? Everything else stays as stored.")
                         .dispatch("POST", "/admin/api/migrations/apply-field?id=" + encode(p.id()) + "&field={id}"));
         table.withCssClass("migration-diff");
-        for (FieldDiff d : p.diffs()) {
+        for (FieldChange d : p.diffs()) {
             table.row(Map.of(
                     "id",     encode(d.field()),
                     "field",  d.field(),

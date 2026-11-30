@@ -14,6 +14,9 @@ import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.api.port.out.SessionRepository;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionHook;
+import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -54,5 +57,15 @@ public final class ManagementPlugin implements Plugin {
                 event -> registry.get(SessionLifecycle.class).onEvent(event));
         registry.contribute(SessionAgentResolver.class,
                 session -> new ManagedAgentResolver(registry.get(AgentManagement.class)));
+        // However a turn is started, a session that refers to a stored agent runs on that agent as it stands
+        // now: the session's copy is brought up to date before the turn takes its agent from the session.
+        registry.before(SessionHook.TURN_INPUT, input -> {
+            Session session = input.session();
+            registry.get(SessionManagement.class).agentOf(session.id())
+                    .filter(current -> !current.equals(session.agent()))
+                    .ifPresent(current -> registry.get(SessionRepository.class)
+                            .update(session.id(), stored -> stored.withAgent(current)));
+            return BeforeOutcome.proceed(input);
+        });
     }
 }

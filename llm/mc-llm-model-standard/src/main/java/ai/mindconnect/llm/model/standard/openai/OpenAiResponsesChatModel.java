@@ -454,8 +454,9 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
 
     private void report(LlmCallListener listener, LlmCallEventBuilder trace, StreamState state,
                         Integer errorStatus, String errorBody) {
-        trace.report(listener,
+        trace.response(
                 LlmCallEventBuilder.summary(state.text, ToolCallBuilder.buildAll(state.toolCalls.values(), objectMapper)),
-                state.inputTokens, state.outputTokens, state.finish().name(), errorStatus, errorBody);
+                state.inputTokens, state.outputTokens, state.finish().name());
+        trace.reportFailure(listener, errorStatus, errorBody);
     }
 }

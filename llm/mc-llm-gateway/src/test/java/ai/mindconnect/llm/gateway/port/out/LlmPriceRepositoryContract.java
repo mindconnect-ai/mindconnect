@@ -34,8 +34,13 @@ public abstract class LlmPriceRepositoryContract {
 
     protected static LlmPrice price(String config, String model, String from, String to, String input,
                                     String output, String cached) {
-        return LlmPrice.of(config, model, LocalDate.parse(from), to == null ? null : LocalDate.parse(to), "USD",
-                new BigDecimal(input), new BigDecimal(output), cached == null ? null : new BigDecimal(cached));
+        return LlmPrice.of(config, model, LocalDate.parse(from))
+                .validTo(to == null ? null : LocalDate.parse(to))
+                .currency("USD")
+                .inputPerMillion(new BigDecimal(input))
+                .outputPerMillion(new BigDecimal(output))
+                .cachedInputPerMillion(cached == null ? null : new BigDecimal(cached))
+                .build();
     }
 
     @Test

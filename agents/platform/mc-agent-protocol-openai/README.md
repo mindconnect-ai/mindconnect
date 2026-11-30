@@ -64,7 +64,7 @@ Live example: `OpenAiSubAgentsExampleTest`.
 
 ## Hosted capabilities — the four live examples
 
-`OpenAiHostedToolsExampleTest` (runs when `mc.env`/env provides `OPENAI_API_KEY`):
+`OpenAiHostedToolsExampleTest` (runs with `-Dlive.tests=true` on the command line and `TEST_OPENAI=true` plus `OPENAI_API_KEY` in `mc.env`/env):
 
 1. **web_search** — `withHostedTool("web_search")`; the search shows up as a
    `web_search_call` item, executed inside OpenAI.
@@ -75,4 +75,4 @@ Live example: `OpenAiSubAgentsExampleTest`.
 4. **upload + analyze with code** — a CSV handed to the code_interpreter container
    via `file_ids`; the model computes over the file.
 
-Tests: mapper tests run offline; the live tests gate themselves on a real key.
+Tests: mapper tests run offline; the live tests run only with `-Dlive.tests=true` on the command line, `TEST_OPENAI=true` and a real key.
