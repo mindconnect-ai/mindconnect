@@ -101,6 +101,23 @@ class LocalCliTest {
     }
 
     @Test
+    void always_is_written_to_the_projects_settings_file_and_holds_after_a_restart() {
+        script.add(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+        script.add(TurnMessage.assistant("Written."));
+        converse(LocalAgentResolver.DEFAULT_AGENT, "Take a note\na\n");
+        stop();
+        start();
+        script.add(call("c2", "file_write", Map.of("path", "more.txt", "content", "again")));
+        script.add(TurnMessage.assistant("Written again."));
+
+        converse(LocalAgentResolver.DEFAULT_AGENT, "Another\n");
+
+        assertThat(output().split("Allow file_write", -1)).hasSize(2);
+        assertThat(project.resolve(".mindconnect/settings.json")).content().contains("file_write");
+        assertThat(project.resolve("more.txt")).hasContent("again");
+    }
+
+    @Test
     void an_agent_and_a_skill_from_the_projects_mindconnect_folder_are_used() throws IOException {
         Files.createDirectories(project.resolve(".mindconnect/agents"));
         Files.writeString(project.resolve(".mindconnect/agents/reviewer.md"), """
@@ -128,9 +145,26 @@ class LocalCliTest {
         assertThat(output()).contains("Looks fine.");
     }
 
+    @Test
+    void an_agent_from_the_home_is_selectable_and_a_project_agent_of_the_same_name_wins() throws IOException {
+        Files.createDirectories(home.resolve("agents"));
+        Files.writeString(home.resolve("agents/helper.md"), "You help from home.");
+        Files.writeString(home.resolve("agents/reviewer.md"), "You review from home.");
+        Files.createDirectories(project.resolve(".mindconnect/agents"));
+        Files.writeString(project.resolve(".mindconnect/agents/reviewer.md"), "You review for the project.");
+        script.add(TurnMessage.assistant("Helped."));
+        script.add(TurnMessage.assistant("Reviewed."));
+
+        converse("helper", "Help\n");
+        converse("reviewer", "Review\n");
+
+        assertThat(requests.get(0).instructions()).startsWith("You help from home.");
+        assertThat(requests.get(1).instructions()).startsWith("You review for the project.");
+    }
+
     private void converse(String agent, String typed) {
         Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(
-                new LocalAgentResolver(runtime.agentManagement()).resolve(agent, project)).inDirectory(project));
+                new LocalAgentResolver(runtime.agentManagement(), home).resolve(agent, project)).inDirectory(project));
         new LocalCli(runtime.sessionRuntime(), session, new BufferedReader(new StringReader(typed)),
                 new PrintStream(printed, true, StandardCharsets.UTF_8)).converse();
     }

@@ -47,7 +47,7 @@ The output names each skill loaded and where it came from, each sub-agent called
 opens three sessions for the local user and sets a question going in each without waiting
 (`followUp`). One subscription for the user, `installation.subscribe(SessionSpec.LOCAL_USER, listener)`,
 hears all three; each line is an event prefixed with the first characters of its session's id, so the
-turns are seen to interleave. It ends once the subscription has heard each turn end.
+turns are seen to interleave, and each session's answer is printed as one line when its turn ends. It ends once the subscription has heard each turn end.
 
 ## Run
 

@@ -52,7 +52,8 @@ public final class LocalCliApplication {
                 .build()) {
             Path directory = Path.of("").toAbsolutePath();
             Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(
-                    new LocalAgentResolver(runtime.agentManagement()).resolve(agent, directory)).inDirectory(directory));
+                    new LocalAgentResolver(runtime.agentManagement(), LocalManagementRuntimeBuilder.DEFAULT_HOME)
+                            .resolve(agent, directory)).inDirectory(directory));
             LocalCli cli = new LocalCli(runtime.sessionRuntime(), session,
                     new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)), System.out);
             if (prompt == null) {

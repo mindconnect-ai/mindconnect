@@ -29,7 +29,7 @@ import ai.mindconnect.plugin.Setting;
  * }
  * }</pre>
  *
- * <p>The files around a session — instruction files, skills, a project's agents — are read only
+ * <p>The files around a session — instruction files, skills, settings, a project's and the user's agents — are read only
  * where a method below switches them on: a server does not read the directories its users work in
  * unless it was told to.
  */
@@ -91,11 +91,32 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
+     * Permission rules and model settings from {@code settings.json} files: the project's in
+     * {@code .mindconnect} of each session's working directory, stronger than the user's in
+     * {@code userDirectory}. An approval for always is written to the stronger of the two and holds
+     * after a restart.
+     */
+    public ManagementRuntimeBuilder settingsFiles(Path userDirectory) {
+        part.settingsDirectory = userDirectory;
+        return this;
+    }
+
+    /**
      * The agents a project keeps in {@code .mindconnect/agents} of a session's working directory, as
      * sub-agents every agent of that session may hand a task to.
      */
     public ManagementRuntimeBuilder projectAgents() {
         part.projectAgents = true;
+        return this;
+    }
+
+    /**
+     * The agents the user keeps in {@code directory}, one {@code <name>.md} each in the format of a
+     * project's, as sub-agents every agent may hand a task to; their tools are cut from the caller's.
+     * A project's agent of the same name stands in for one of these.
+     */
+    public ManagementRuntimeBuilder userAgents(Path directory) {
+        part.userAgentDirectory = directory;
         return this;
     }
 

@@ -8,7 +8,9 @@ import ai.mindconnect.agent.management.ManagementPlugin;
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepositoryPlugin;
 import ai.mindconnect.agent.management.directory.DirectoryPromptPlugin;
 import ai.mindconnect.agent.management.directory.ProjectAgentPlugin;
+import ai.mindconnect.agent.management.directory.SettingsFilePlugin;
 import ai.mindconnect.agent.management.directory.SkillSourcePlugin;
+import ai.mindconnect.agent.management.directory.UserAgentPlugin;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
@@ -53,8 +55,17 @@ final class ManagementRuntimeFactory {
             // The stored skills alone, without the files of a user or a project.
             registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(() -> enabled(registry)));
         }
+        if (part.settingsDirectory != null) {
+            sessions.plugin(new SettingsFilePlugin())
+                    .setting(SettingsFilePlugin.USER_SETTINGS, part.settingsDirectory.toString());
+        }
         if (part.projectAgents) {
             sessions.plugin(new ProjectAgentPlugin());
+        }
+        // After the project's: a project's agent of the same name stands in for the user's.
+        if (part.userAgentDirectory != null) {
+            sessions.plugin(new UserAgentPlugin())
+                    .setting(UserAgentPlugin.USER_AGENTS, part.userAgentDirectory.toString());
         }
         sessions.plugin(new ManagementPlugin())
                 .plugin(new FileSessionRepositoryPlugin())

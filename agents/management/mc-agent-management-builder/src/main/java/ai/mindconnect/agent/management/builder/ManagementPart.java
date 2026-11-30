@@ -14,6 +14,10 @@ final class ManagementPart {
     Path instructionDirectory;
     /** {@code null} while the skill files are off. */
     Path skillDirectory;
+    /** {@code null} while the settings files are off. */
+    Path settingsDirectory;
     boolean projectAgents;
+    /** {@code null} while the user's agents are off. */
+    Path userAgentDirectory;
     final List<Plugin> plugins = new ArrayList<>();
 }

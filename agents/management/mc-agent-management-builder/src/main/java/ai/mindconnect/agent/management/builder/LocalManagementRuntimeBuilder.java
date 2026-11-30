@@ -11,10 +11,14 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
 
 /**
  * An installation for one person on one machine, everything under one home directory: the user's
- * {@code AGENTS.md}, their skills in {@code skills/} and the data in {@code data/}. Every session
- * reads the files around it — the {@code AGENTS.md}, {@code .mindconnect/skills} and
- * {@code .mindconnect/agents} of its working directory. The user is {@code SessionSpec.LOCAL_USER},
- * the one a session opened with {@code SessionSpec.of(agent)} belongs to.
+ * {@code AGENTS.md}, their skills in {@code skills/}, their agents in {@code agents/}, their
+ * permission rules and model settings in {@code settings.json} and the data in {@code data/}. Every
+ * session reads the files around it — the {@code AGENTS.md}, {@code .mindconnect/skills},
+ * {@code .mindconnect/agents} and {@code .mindconnect/settings.json} of its working directory; the
+ * project's agent or setting wins over the home's. An approval for always is written to the
+ * project's {@code settings.json}, or the home's for a session without a working directory. The user
+ * is {@code SessionSpec.LOCAL_USER}, the one a session opened with {@code SessionSpec.of(agent)}
+ * belongs to.
  *
  * <pre>{@code
  * try (ManagementRuntime runtime = new LocalManagementRuntimeBuilder().model(config).agent(coder).build()) {
@@ -27,8 +31,11 @@ import ai.mindconnect.llm.management.api.domain.LlmConfig;
  */
 public final class LocalManagementRuntimeBuilder {
 
+    /** The home unless {@link #home} says otherwise. */
+    public static final Path DEFAULT_HOME = Path.of(System.getProperty("user.home"), ".mindconnect");
+
     private final ManagementRuntimeBuilder installation = new ManagementRuntimeBuilder();
-    private Path home = Path.of(System.getProperty("user.home"), ".mindconnect");
+    private Path home = DEFAULT_HOME;
 
     /** As {@link ManagementRuntimeBuilder#model}. */
     public LocalManagementRuntimeBuilder model(LlmConfig... config) {
@@ -76,7 +83,9 @@ public final class LocalManagementRuntimeBuilder {
         return installation.dataDirectory(home.resolve("data"))
                 .instructionFiles(home)
                 .skillFiles(home.resolve("skills"))
+                .settingsFiles(home)
                 .projectAgents()
+                .userAgents(home.resolve("agents"))
                 .build();
     }
 }
