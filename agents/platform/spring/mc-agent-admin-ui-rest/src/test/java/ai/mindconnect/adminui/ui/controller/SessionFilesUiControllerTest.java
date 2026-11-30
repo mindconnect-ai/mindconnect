@@ -75,7 +75,7 @@ class SessionFilesUiControllerTest {
         var id = ai.mindconnect.agent.SessionId.of("s1");
         new DefaultSessionStore(sessions, messages).create(new Session(id,
                 UserId.of("alice"), null, HELPER,
-                Map.of(ManagedSession.WORKING_DIRECTORY, root), Instant.parse("2026-11-01T00:00:00Z")));
+                Map.of(Session.WORKING_DIRECTORY, root), Instant.parse("2026-11-01T00:00:00Z")));
         session = management.find(id).orElseThrow();
 
         PluginRegistry registry = new DefaultPluginRegistry();

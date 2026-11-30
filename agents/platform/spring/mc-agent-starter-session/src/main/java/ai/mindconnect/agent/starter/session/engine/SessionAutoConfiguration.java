@@ -37,7 +37,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.management.ManagementPlugin;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.ManagedSession;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.DirectoryPlugin;
@@ -198,8 +198,8 @@ public class SessionAutoConfiguration {
                     into.provide(UserTimeZone.class, () -> user -> zones.get().zoneOf(user));
                     // A sub-agent works where its caller works; what is kept of the caller's session alone —
                     // its conversation, its title, its attachments — stays the caller's.
-                    into.provide(SubAgentInheritance.class, () -> Set.of(ManagedSession.WORKING_DIRECTORY,
-                            ManagedSession.ADDITIONAL_DIRECTORIES)::contains);
+                    into.provide(SubAgentInheritance.class, () -> Set.of(Session.WORKING_DIRECTORY,
+                            Session.ADDITIONAL_DIRECTORIES)::contains);
                     // The model of what the runtime does on its own account: a title, a summary.
                     Optional.ofNullable(blankToNull(environment.getProperty("mindconnect.agent.stateless.llm-config-name")))
                             .ifPresent(name -> into.provide(BackgroundModel.class,

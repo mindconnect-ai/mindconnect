@@ -508,6 +508,14 @@ class DefaultPluginRegistryTest {
     }
 
     @Test
+    void a_duration_is_read_as_written_in_properties_or_in_iso_form() {
+        set(java.util.Map.of("limit", "10m", "wait", "PT0S"));
+
+        assertThat(registry.setting(Setting.duration("limit", ""))).isEqualTo(java.time.Duration.ofMinutes(10));
+        assertThat(registry.setting(Setting.duration("wait", ""))).isEqualTo(java.time.Duration.ZERO);
+    }
+
+    @Test
     void a_setting_shared_with_another_takes_its_own_value_then_the_shared_one_then_its_default() {
         assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("memory");
 

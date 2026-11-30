@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.plugin.permission;
 
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
+import java.time.Duration;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.Locale;
@@ -44,6 +45,16 @@ public final class PermissionPlugin implements Plugin {
             text -> PermissionEffect.valueOf(text.strip().toUpperCase(Locale.ROOT)))
             .defaultsTo(PermissionEffect.ALLOW);
 
+    /**
+     * How long a tool approval waits for an answer before the call is rejected as by a user, with a
+     * result that says nobody answered. One rule for every approval of a session tree, a sub-agent's
+     * in the background included; {@link Duration#ZERO} rejects at once — how a program without a
+     * user says that nobody will answer.
+     */
+    public static final Setting<Duration> APPROVAL_TIME_LIMIT = Setting.duration("agent.approval.time-limit",
+            "how long a tool approval waits for an answer before the call is rejected, e.g. 10m; 0s rejects at once")
+            .defaultsTo(Duration.ofMinutes(10));
+
     private Supplier<ApprovalMemory> approvals;
 
     @Override
@@ -53,7 +64,7 @@ public final class PermissionPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(UNRULED);
+        return List.of(UNRULED, APPROVAL_TIME_LIMIT);
     }
 
     @Override

@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
-import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
+import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.adminui.ui.AdminLayoutFactory;
 import ai.mindconnect.adminui.ui.component.ToolCatalogComponent;
@@ -122,12 +122,12 @@ public class ToolCatalogUiController {
             }
         });
 
-        // Tools the sub-agent plugin brings (run_agent / run_agents / list_agents) —
+        // Tools the sub-agent plugin brings (run_agent / run_agents / list_agents / send_to_agent / send_to_parent) —
         // these have no ToolFactory, so their schema lives in the plugin, not
         // the registry. They are agent functions, so they join the "Agents"
         // rubric. (putIfAbsent so a registry entry would win, though today
         // there is no overlap.)
-        for (var def : SubAgentToolResolver.catalogued()) {
+        for (var def : SubAgentPlugin.catalogued()) {
             byName.putIfAbsent(def.name(), entryFromDefinition(def));
         }
 

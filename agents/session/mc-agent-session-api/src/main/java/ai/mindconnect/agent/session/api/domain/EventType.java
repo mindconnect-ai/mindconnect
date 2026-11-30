@@ -54,7 +54,7 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
             new EventType<>("approval_requested", details -> new TurnInterruptionEvent.ApprovalRequested(
                     text(details, "requestId"), text(details, "callId"), text(details, "toolName"),
                     map(details, "arguments"),
-                    text(details, "originSessionId")));
+                    text(details, "originSessionId"), text(details, "turnId")));
 
     public static final EventType<TurnInterruptionEvent.InputRequested> INPUT_REQUESTED =
             new EventType<>("input_requested", details -> new TurnInterruptionEvent.InputRequested(
@@ -66,6 +66,12 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     public static final EventType<SessionStreamEvent.Resumed> RESUMED = new EventType<>("resumed",
             details -> new SessionStreamEvent.Resumed());
+
+    public static final EventType<SessionStreamEvent.ApprovalResolved> APPROVAL_RESOLVED =
+            new EventType<>("approval_resolved", details -> new SessionStreamEvent.ApprovalResolved(
+                    text(details, "requestId"), text(details, "callId"), text(details, "originSessionId"),
+                    text(details, "turnId"),
+                    SessionStreamEvent.ApprovalResolved.Resolution.valueOf(text(details, "resolution"))));
 
     public static final EventType<SessionStreamEvent.Done> DONE = new EventType<>("done",
             details -> new SessionStreamEvent.Done(status(details), text(details, "text"),
@@ -79,7 +85,8 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     public static final EventType<SessionStreamEvent.SubAgentStarted> SUB_AGENT_STARTED =
             new EventType<>("sub_agent_started",
-                    details -> new SessionStreamEvent.SubAgentStarted(text(details, "agentName")));
+                    details -> new SessionStreamEvent.SubAgentStarted(text(details, "agentName"),
+                            text(details, "origin")));
 
     public static final EventType<SessionStreamEvent.SubAgentDone> SUB_AGENT_DONE =
             new EventType<>("sub_agent_done", details -> new SessionStreamEvent.SubAgentDone(
@@ -87,8 +94,8 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     /** The runtime's own kinds: the loop's, then what the runtime adds. */
     public static final List<EventType<?>> TYPES = List.of(ASKING_LLM, TEXT_DELTA, THINKING, TOOL_CALL_STARTED,
-            TOOL_CALL_RESULT, TOOL_CALL_FAILED, MESSAGE, TURN_USAGE, APPROVAL_REQUESTED, INPUT_REQUESTED, WAITING,
-            RESUMED, DONE, ERROR, STEERED, SUB_AGENT_STARTED, SUB_AGENT_DONE);
+            TOOL_CALL_RESULT, TOOL_CALL_FAILED, MESSAGE, TURN_USAGE, APPROVAL_REQUESTED, INPUT_REQUESTED,
+            WAITING, RESUMED, APPROVAL_RESOLVED, DONE, ERROR, STEERED, SUB_AGENT_STARTED, SUB_AGENT_DONE);
 
     T read(Map<String, Object> details) {
         return reader.apply(details);

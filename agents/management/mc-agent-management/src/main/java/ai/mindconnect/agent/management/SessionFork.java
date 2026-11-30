@@ -23,7 +23,7 @@ import ai.mindconnect.agent.session.api.port.out.SessionStore;
  * turns in one append: a copy that was cut off is a session with nothing in it, never one with half a
  * conversation. What makes it a managed session — owner, agent, directories, attached files — is in its
  * metadata and goes along; the title is marked; the summary goes along only where the messages it sums
- * up were copied. What waits for the source — steering messages, follow-ups — is kept apart from the
+ * up were copied; the names of the source's sub-agent sessions stay behind. What waits for the source — steering messages, follow-ups — is kept apart from the
  * session and stays with it.
  */
 final class SessionFork {
@@ -45,6 +45,8 @@ final class SessionFork {
     Session copyOf(Session source, SessionId parentId) {
         Map<String, Object> metadata = new LinkedHashMap<>(source.metadata());
         metadata.remove(SessionSummaryStore.SUMMARY);
+        // The source's sub-agent sessions stay the source's: the fork cannot reach them and names its own.
+        metadata.remove(Session.SUB_AGENT_SESSION_NAMES);
         if (source.metadata().get(ManagedSession.TITLE) instanceof String title && !title.isBlank()) {
             metadata.put(ManagedSession.TITLE, title + MARK);
         }

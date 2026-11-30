@@ -122,6 +122,22 @@ class PluginsWithoutTaskQueueTest {
     }
 
     @Test
+    void the_catalog_shows_the_sub_agent_tools_as_an_agent_in_a_session_gets_them() {
+        List<ToolDefinition> offered = offered();
+
+        assertThat(SubAgentPlugin.catalogued()).extracting(ToolDefinition::name).containsExactly(
+                "run_agent", "run_agents", "list_agents", "send_to_agent", "send_to_parent");
+        for (String name : List.of("run_agent", "run_agents", "list_agents", "send_to_agent")) {
+            ToolDefinition catalogued = SubAgentPlugin.catalogued().stream()
+                    .filter(tool -> tool.name().equals(name)).findFirst().orElseThrow();
+            ToolDefinition got = offered.stream().filter(tool -> tool.name().equals(name)).findFirst().orElseThrow();
+            // The agent gets the names of whom it may call besides; a catalog is for no caller.
+            assertThat(got.description()).startsWith(catalogued.description());
+            assertThat(got.parametersSchema()).isEqualTo(catalogued.parametersSchema());
+        }
+    }
+
+    @Test
     void a_denied_tool_is_not_offered() {
         registry.contribute(PermissionRuleSource.class, session -> List.of(
                 new PermissionRule("web_search", PermissionEffect.DENY)));
@@ -226,6 +242,18 @@ class PluginsWithoutTaskQueueTest {
 
         assertThat(tools.forSession(RESEARCHER, SESSION).resolve("run_agent")).isPresent();
         assertThat(offeredTo(RESEARCHER)).contains("run_agent", "send_to_agent");
+    }
+
+    @Test
+    void an_agent_the_session_brings_is_not_offered_itself() {
+        AgentDefinition checker = new AgentDefinition("checker", "Checks this project.", "You check.",
+                ModelSettings.NONE, List.of(), 5, Map.of());
+        registry.contribute(SessionSubAgentSource.class,
+                (caller, session) -> List.of(checker.with(SubAgentToolResolver.ORIGIN, "this project")));
+        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+
+        assertThat(tools.forSession(checker, SESSION).resolve("run_agent")).isEmpty();
+        assertThat(offeredTo(checker)).doesNotContain("run_agent", "send_to_agent");
     }
 
     @Test

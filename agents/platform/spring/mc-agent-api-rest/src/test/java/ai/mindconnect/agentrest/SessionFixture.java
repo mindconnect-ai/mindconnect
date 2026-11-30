@@ -70,7 +70,7 @@ public final class SessionFixture {
 
     /** A session of {@code user}, working in {@code workingDir} when one is given. */
     public ManagedSession open(String user, String workingDir) {
-        return open(user, workingDir == null ? Map.of() : Map.of(ManagedSession.WORKING_DIRECTORY, workingDir));
+        return open(user, workingDir == null ? Map.of() : Map.of(Session.WORKING_DIRECTORY, workingDir));
     }
 
     /** A session of {@code user} on the stored agent of that id. */

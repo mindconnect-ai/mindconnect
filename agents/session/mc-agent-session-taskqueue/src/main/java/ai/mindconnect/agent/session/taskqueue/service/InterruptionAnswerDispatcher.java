@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -29,27 +31,56 @@ final class InterruptionAnswerDispatcher {
         this.events = events;
     }
 
-    /** @throws IllegalArgumentException for an answer to an interruption the turn does not have */
+    /**
+     * An answer to a call that waits no longer — answered first by someone else or by the
+     * approval time limit — is passed over.
+     *
+     * @throws IllegalArgumentException for an answer to a call the turn never had
+     */
     void dispatch(Turn turn, List<InterruptionAnswer> answers) {
         TurnId turnId = turn.id();
-        // All of them looked up first: an answers that fits nothing must not
+        // All of them looked up first: an answer that fits nothing must not
         // leave the ones before it half delivered.
-        List<Interruption> answered = answers.stream()
-                .map(given -> turn.interruptions().stream()
-                        .filter(open -> open.id().equals(given.interruptionId())).findFirst()
-                        .orElseThrow(() -> new IllegalArgumentException(
-                                "Turn " + turnId + " has no open interruption " + given.interruptionId())))
-                .toList();
-        for (int i = 0; i < answers.size(); i++) {
+        List<InterruptionAnswer> inTime = new ArrayList<>();
+        List<Interruption> answered = new ArrayList<>();
+        for (InterruptionAnswer given : answers) {
+            Optional<Interruption> open = turn.interruptions().stream()
+                    .filter(waiting -> waiting.id().equals(given.interruptionId())).findFirst();
+            if (open.isPresent()) {
+                inTime.add(given);
+                answered.add(open.get());
+            } else if (!turns.hasCall(turnId, given.interruptionId())) {
+                throw new IllegalArgumentException(
+                        "Turn " + turnId + " has no open interruption " + given.interruptionId());
+            }
+        }
+        for (int i = 0; i < inTime.size(); i++) {
             // To the task of the turn that asked — a sub-agent's when the
             // call is one of its; the turns above it are woken as it ends.
-            queue.notify(answered.get(i).turnId(), TurnWorker.interruptionAnswer(answers.get(i)));
+            queue.notify(answered.get(i).turnId(), TurnWorker.interruptionAnswer(inTime.get(i)));
         }
-        // Told here: what was answered runs now, and no worker of the turn is awake to say so.
         if (!answered.isEmpty()) {
-            sessions.find(turn.sessionId()).ifPresent(session ->
-                    queue.get(turn.id().value()).ifPresent(task -> events.publish(session,
-                            turns.withTurnsAbove(task), SessionEventTranslator.resumed(session, turn))));
+            toldResumed(turn);
         }
+    }
+
+    /**
+     * The time limit of an approval has passed: the call is rejected as by a user, saying
+     * {@code note}. Sent also while the turn runs, woken by another of its calls — it finds the
+     * rejection when it looks next — and passed over by the turn when the call has its answer by then.
+     */
+    void timeLimitPassed(Turn turn, String callId, String note) {
+        boolean open = turn.interruptions().stream().anyMatch(waiting -> waiting.id().equals(callId));
+        queue.notify(turn.id().value(), TurnWorker.timeLimitPassed(callId, note));
+        if (open) {
+            toldResumed(turn);
+        }
+    }
+
+    /** Told here: what was answered runs now, and no worker of the turn is awake to say so. */
+    private void toldResumed(Turn turn) {
+        sessions.find(turn.sessionId()).ifPresent(session ->
+                queue.get(turn.id().value()).ifPresent(task -> events.publish(session,
+                        turns.withTurnsAbove(task), SessionEventTranslator.resumed(session, turn))));
     }
 }

@@ -46,6 +46,36 @@ public interface SessionStreamEvent extends StreamEvent {
     }
 
     /**
+     * An approval a turn asked for no longer waits: told once, when the answer reaches the turn,
+     * so whoever shows the request can take it away.
+     *
+     * @param requestId       what the request was answered by, as in its
+     *                        {@link ai.mindconnect.agent.loop.domain.TurnInterruptionEvent.ApprovalRequested}
+     * @param originSessionId the session the call was made in
+     * @param turnId          the turn whose call waited
+     */
+    record ApprovalResolved(String requestId, String callId, String originSessionId, String turnId,
+                            Resolution resolution) implements SessionStreamEvent {
+
+        /** How the request was settled. */
+        public enum Resolution {
+            APPROVED,
+            REJECTED,
+            /** Nobody answered within the approval time limit: the call was rejected as by a user. */
+            TIMED_OUT
+        }
+
+        @Override public String kind() {
+            return "approval_resolved";
+        }
+
+        @Override public Map<String, Object> toDetails() {
+            return StreamEvent.detailsOf("requestId", requestId, "callId", callId,
+                    "originSessionId", originSessionId, "turnId", turnId, "resolution", resolution.name());
+        }
+    }
+
+    /**
      * The turn came to its end.
      *
      * @param text             the answer; empty for a turn that ended without one
@@ -94,14 +124,19 @@ public interface SessionStreamEvent extends StreamEvent {
         }
     }
 
-    /** A turn another turn started has begun: an agent that was called. */
-    record SubAgentStarted(String agentName) implements SessionStreamEvent {
+    /**
+     * A turn another turn started has begun: an agent that was called.
+     *
+     * @param origin where the agent came from, as the list of sub-agents says it ({@code this project},
+     *               {@code the user's home}); {@code null} for an agent of the runtime's own
+     */
+    record SubAgentStarted(String agentName, String origin) implements SessionStreamEvent {
         @Override public String kind() {
             return "sub_agent_started";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("agentName", agentName);
+            return StreamEvent.detailsOf("agentName", agentName, "origin", origin);
         }
     }
 

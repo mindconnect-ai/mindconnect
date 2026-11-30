@@ -37,6 +37,9 @@ class SkillFilesTest {
         assertThat(files.forSession(session).all()).extracting(SkillDefinition::name).containsExactly("mine", "report");
         assertThat(files.forSession(session).resolve("report").orElseThrow().instructions())
                 .contains("the project's way");
+        // Each says where it was found, so nobody has to read its directory for it.
+        assertThat(files.forSession(session).all()).extracting(SkillDefinition::origin)
+                .containsExactly("the user's home", "this project");
         // Somebody else, working nowhere: none.
         Session other = new Session(SessionId.of("s2"), UserId.of("bob"), null, null, Map.of(), Instant.EPOCH);
         assertThat(files.forSession(other).all()).isEmpty();

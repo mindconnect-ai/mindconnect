@@ -37,7 +37,9 @@ class StreamEventTest {
                 new Told<>(EventType.TOOL_CALL_RESULT, new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt")),
                 new Told<>(EventType.TOOL_CALL_FAILED, new TurnStreamEvent.ToolCallFailed("c1", "bash", "no such file")),
                 new Told<>(EventType.APPROVAL_REQUESTED, new TurnInterruptionEvent.ApprovalRequested("i1", "c1", "bash",
-                        Map.of("command", "rm"), "s2")),
+                        Map.of("command", "rm"), "s2", "t2")),
+                new Told<>(EventType.APPROVAL_RESOLVED, new SessionStreamEvent.ApprovalResolved("i1", "c1", "s2", "t2",
+                        SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT)),
                 new Told<>(EventType.INPUT_REQUESTED, new TurnInterruptionEvent.InputRequested("i2", "user_input", "c2",
                         "ask_user", Map.of("question", "Which one?"))),
                 new Told<>(EventType.WAITING, new SessionStreamEvent.Waiting()),
@@ -46,7 +48,7 @@ class StreamEventTest {
                 new Told<>(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.INCOMPLETE, "", "MAX_ROUNDS")),
                 new Told<>(EventType.ERROR, new SessionStreamEvent.Error(TurnStatus.FAILED, "The model did not answer")),
                 new Told<>(EventType.STEERED, new SessionStreamEvent.Steered("m7", "Skip vendor C.")),
-                new Told<>(EventType.SUB_AGENT_STARTED,new SessionStreamEvent.SubAgentStarted("researcher")),
+                new Told<>(EventType.SUB_AGENT_STARTED,new SessionStreamEvent.SubAgentStarted("researcher", "this project")),
                 new Told<>(EventType.SUB_AGENT_DONE, new SessionStreamEvent.SubAgentDone("researcher", "Paris.")));
     }
 

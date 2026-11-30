@@ -6,10 +6,11 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.local.LocalSessionRuntimeBuilder;
+import ai.mindconnect.agent.plugin.skill.SkillPlugin;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
@@ -28,8 +29,8 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
  * files. The instructions chain the parts together: the home's {@code AGENTS.md} wants a commit message written by its skill, the project's wants tests written by its skill and every
  * change checked by its {@code verifier} agent.
  *
- * <p>Printed from the events of the session and its sub-agent's ({@code stream(session, true, ...)}):
- * each skill loaded, with where it came from, each sub-agent called, then the answer.
+ * <p>Printed from the events of the session and its sub-agent's ({@code stream(session, true, ...)}),
+ * each line with its agent: tools called, skills loaded and sub-agents started with their origin, then the answer.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-local-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.local.ProjectDirectoryDemo}
@@ -59,7 +60,7 @@ public final class ProjectDirectoryDemo {
         write(project.resolve("AGENTS.md"), """
                 # Price calculator
                 Plain Java, no build tool: sources in src/, tests in test/. Write tests as the java-test
-                skill says. Before you answer, hand the change to the verifier agent and report its verdict.
+                skill says. After changing code, hand the change to the verifier agent and report its verdict.
                 """);
         write(project.resolve(".mindconnect/skills/java-test/SKILL.md"), """
                 ---
@@ -103,22 +104,18 @@ public final class ProjectDirectoryDemo {
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
 
-            Map<String, String> skillByCall = new ConcurrentHashMap<>();
+            Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.id(), coder.name()));
             try (Subscription events = runtime.sessionService().stream(session.id(), true, event -> {
+                event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
+                        agentBySession.get(event.sessionId()), skill.name(), skill.origin()));
                 switch (event.typed()) {
-                    case TurnStreamEvent.ToolCallStarted call when call.toolName().equals("skill") ->
-                            skillByCall.put(call.callId(), String.valueOf(call.arguments().get("name")));
-                    // Workaround: no event says where a skill came from; its result names its directory.
-                    case TurnStreamEvent.ToolCallResult result when skillByCall.containsKey(result.callId()) ->
-                            System.out.printf("[skill loaded] %s from %s%n", skillByCall.get(result.callId()),
-                                    result.result().contains(project.toString()) ? "the project"
-                                            : result.result().contains(home.toString()) ? "the home" : "elsewhere");
-                    // Workaround: the event does not say where the agent came from; its session's agent does.
-                    case SessionStreamEvent.SubAgentStarted started ->
-                            System.out.printf("[sub-agent called] %s from %s%n", started.agentName(),
-                                    runtime.resumeSession(event.sessionId()).agent().metadata()
-                                            .getOrDefault(SubAgentToolResolver.ORIGIN, "the runtime"));
-                    case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName());
+                    case SessionStreamEvent.SubAgentStarted started -> {
+                        agentBySession.put(event.sessionId(), started.agentName());
+                        System.out.printf("[sub-agent started] %s from %s%n", started.agentName(),
+                                started.origin() == null ? "the runtime" : started.origin());
+                    }
+                    case TurnStreamEvent.ToolCallStarted call ->
+                            System.out.printf("  %s calls %s%n", agentBySession.get(event.sessionId()), call.toolName());
                     default -> { }
                 }
             })) {

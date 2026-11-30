@@ -9,7 +9,6 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.session.api.domain.Session;
 
 /**
  * A session as a list of sessions shows it and an operator handles it. The
@@ -17,9 +16,9 @@ import ai.mindconnect.agent.session.api.domain.Session;
  * agent, metadata it does not read; this is the same session with what a
  * person looks at spelled out.
  *
- * <p>Title, type and directories are kept in the session's metadata
- * under the keys named here, so whoever opens a session through the runtime
- * can set them from the start.
+ * <p>Title and type are kept in the session's metadata under the keys named
+ * here, the directories under {@code Session}'s, so whoever opens a session
+ * through the runtime can set them from the start.
  *
  * @param parentId  the session this one stands under; {@code null} at the top
  * @param agent     the agent the session runs on; {@code null} for a
@@ -52,10 +51,6 @@ public record ManagedSession(
     public static final String TITLE = "title";
     /** Metadata key of a session's type. */
     public static final String TYPE = "type";
-    /** Metadata key of the directory a session's tools work in: the session API's key, listed here with the others. */
-    public static final String WORKING_DIRECTORY = Session.WORKING_DIRECTORY;
-    /** Metadata key of the further directories a session's tools may reach: the session API's key, listed here with the others. */
-    public static final String ADDITIONAL_DIRECTORIES = Session.ADDITIONAL_DIRECTORIES;
 
     /**
      * Metadata key of the stored agent a session was opened with: its

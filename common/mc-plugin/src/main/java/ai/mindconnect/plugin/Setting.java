@@ -1,8 +1,10 @@
 package ai.mindconnect.plugin;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
 
 /**
@@ -21,7 +23,7 @@ import java.util.function.Function;
  * {@link #sharedWith shared with} {@code persistence} is its own value where
  * one is set and the installation's otherwise.
  *
- * <p>Values are text, numbers, switches and paths. An object — a data
+ * <p>Values are text, numbers, switches, paths and durations. An object — a data
  * source, a clock — is a service of the registry, not a setting.
  *
  * @param key          the name it is set under, e.g. {@code skills.persistence}
@@ -72,6 +74,31 @@ public record Setting<T>(String key, String description, Function<String, T> par
 
     public static Setting<Path> path(String key, String description) {
         return of(key, description, text -> Path.of(text.strip()));
+    }
+
+    /** {@code PT10M}, or as properties are often written: {@code 10m}, {@code 20s}, {@code 500ms}, {@code 1h}, {@code 1d}. */
+    public static Setting<Duration> duration(String key, String description) {
+        return of(key, description, text -> {
+            String value = text.strip().toLowerCase(Locale.ROOT);
+            try {
+                if (value.startsWith("p")) {
+                    return Duration.parse(value.toUpperCase(Locale.ROOT));
+                }
+                if (value.endsWith("ms")) {
+                    return Duration.ofMillis(Long.parseLong(value.substring(0, value.length() - 2)));
+                }
+                long amount = Long.parseLong(value.substring(0, value.length() - 1));
+                return switch (value.charAt(value.length() - 1)) {
+                    case 's' -> Duration.ofSeconds(amount);
+                    case 'm' -> Duration.ofMinutes(amount);
+                    case 'h' -> Duration.ofHours(amount);
+                    case 'd' -> Duration.ofDays(amount);
+                    default -> throw new IllegalArgumentException("not a duration");
+                };
+            } catch (RuntimeException e) {
+                throw new IllegalArgumentException("not a duration, such as PT10M or 10m");
+            }
+        });
     }
 
     /** The same setting with a value for when nothing is set; it is no longer required. */

@@ -17,6 +17,9 @@ import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
  */
 final class UserAgentFiles implements SessionSubAgentSource {
 
+    /** Where an agent or a skill of the user's own directory is said to come from. */
+    static final String ORIGIN = "the user's home";
+
     private final Path directory;
 
     UserAgentFiles(Path directory) {
@@ -26,7 +29,7 @@ final class UserAgentFiles implements SessionSubAgentSource {
     @Override
     public List<AgentDefinition> subAgents(AgentDefinition caller, Session session) {
         return new DirectoryAgentResolver(directory).all().stream()
-                .map(file -> ProjectAgentFiles.narrowed(file, caller).with(SubAgentToolResolver.ORIGIN, "the user's home"))
+                .map(file -> ProjectAgentFiles.narrowed(file, caller).with(SubAgentToolResolver.ORIGIN, ORIGIN))
                 .toList();
     }
 }

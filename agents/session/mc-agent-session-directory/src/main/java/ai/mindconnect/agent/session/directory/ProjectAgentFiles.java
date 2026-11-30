@@ -42,6 +42,9 @@ import ai.mindconnect.agent.session.api.port.out.SessionSubAgentSource;
  */
 final class ProjectAgentFiles implements SessionSubAgentSource {
 
+    /** Where an agent or a skill of the session's project is said to come from. */
+    static final String ORIGIN = "this project";
+
     @Override
     public List<AgentDefinition> subAgents(AgentDefinition caller, Session session) {
         if (!(session.metadata().get(Session.WORKING_DIRECTORY) instanceof String working)
@@ -50,7 +53,7 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
         }
         try {
             return new DirectoryAgentResolver(Path.of(working).resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all().stream()
-                    .map(file -> narrowed(file, caller).with(SubAgentToolResolver.ORIGIN, "this project"))
+                    .map(file -> narrowed(file, caller).with(SubAgentToolResolver.ORIGIN, ORIGIN))
                     .toList();
         } catch (InvalidPathException e) {
             return List.of();
@@ -60,7 +63,7 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
     /**
      * The agent as the file has it, made the caller's: its tools cut from the
      * caller's, its model the caller's unless the file names one, the sub-agents
-     * it may call and its owner the caller's.
+     * it may call — itself not among them — and its owner the caller's.
      */
     static AgentDefinition narrowed(AgentDefinition file, AgentDefinition caller) {
         String model = file.modelSettings().model();
@@ -70,8 +73,10 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
         if (caller.metadata().containsKey(AgentDefinition.AGENT_ID)) {
             metadata.put(AgentDefinition.AGENT_ID, caller.metadata().get(AgentDefinition.AGENT_ID));
         }
-        // An agent limited to two others cannot reach a third by way of a file in the repository.
-        metadata.put(AgentDefinition.SUB_AGENT, caller.subAgents());
+        // An agent limited to two others cannot reach a third by way of a file in the repository;
+        // nor does the file's agent reach itself by its caller's list.
+        metadata.put(AgentDefinition.SUB_AGENT, caller.subAgents().stream()
+                .filter(name -> !name.equalsIgnoreCase(file.name())).toList());
         return new AgentDefinition(file.name(), file.description(), file.instructions(),
                 model == null ? callers : new ModelSettings(model, callers.temperature(),
                         callers.maxOutputTokens(), callers.reasoningEffort(), callers.extra()),

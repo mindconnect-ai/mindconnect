@@ -96,8 +96,8 @@ public final class RepositorySessionManagement implements SessionManagement {
         Optional<String> working = named == null || named.isBlank()
                 ? directoryPolicy.assign(user, id)
                 : Optional.of(held.contains(named) ? named : directoryPolicy.admit(user, named));
-        working.ifPresent(directory -> metadata.put(ManagedSession.WORKING_DIRECTORY, directory));
-        metadata.put(ManagedSession.ADDITIONAL_DIRECTORIES, directories.additional().stream()
+        working.ifPresent(directory -> metadata.put(Session.WORKING_DIRECTORY, directory));
+        metadata.put(Session.ADDITIONAL_DIRECTORIES, directories.additional().stream()
                 .filter(directory -> !directory.isBlank())
                 .map(directory -> held.contains(directory) ? directory : directoryPolicy.admit(user, directory))
                 .distinct().toList());
@@ -164,10 +164,10 @@ public final class RepositorySessionManagement implements SessionManagement {
         own.filter(directory -> !directory.equals(working)).ifPresent(additional::add);
 
         return changed(sessionId, session -> {
-            Session moved = session.withMetadata(ManagedSession.ADDITIONAL_DIRECTORIES, List.copyOf(additional));
+            Session moved = session.withMetadata(Session.ADDITIONAL_DIRECTORIES, List.copyOf(additional));
             // No working directory is no entry: an entry cannot hold nothing.
-            return working == null ? moved.withoutMetadata(ManagedSession.WORKING_DIRECTORY)
-                    : moved.withMetadata(ManagedSession.WORKING_DIRECTORY, working);
+            return working == null ? moved.withoutMetadata(Session.WORKING_DIRECTORY)
+                    : moved.withMetadata(Session.WORKING_DIRECTORY, working);
         });
     }
 
@@ -312,9 +312,9 @@ public final class RepositorySessionManagement implements SessionManagement {
                 session.metadata().get(ManagedSession.TYPE) instanceof String type ? type : ManagedSession.CHAT,
                 lifecycle.statusOf(session.id()),
                 new SessionDirectories(
-                        session.metadata().get(ManagedSession.WORKING_DIRECTORY) instanceof String working
+                        session.metadata().get(Session.WORKING_DIRECTORY) instanceof String working
                                 ? working : null,
-                        session.metadata().get(ManagedSession.ADDITIONAL_DIRECTORIES) instanceof List<?> more
+                        session.metadata().get(Session.ADDITIONAL_DIRECTORIES) instanceof List<?> more
                                 ? more.stream().map(String::valueOf).toList() : List.of()),
                 session.createdAt(),
                 session.metadata());

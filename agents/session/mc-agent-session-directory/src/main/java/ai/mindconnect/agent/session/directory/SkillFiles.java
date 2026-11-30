@@ -34,9 +34,15 @@ final class SkillFiles implements SessionSkillResolver {
     @Override
     public SkillResolver forSession(Session session) {
         SkillResolver merged = SkillResolver.combinedResolver(List.of(
-                new DirectorySkillResolver(projectDirectory(session)),
-                userSkills.skillResolver(session.userId() == null ? null : session.userId().value())));
+                found(new DirectorySkillResolver(projectDirectory(session)), ProjectAgentFiles.ORIGIN),
+                found(userSkills.skillResolver(session.userId() == null ? null : session.userId().value()),
+                        UserAgentFiles.ORIGIN)));
         return () -> merged.all().stream().sorted(Comparator.comparing(SkillDefinition::name)).toList();
+    }
+
+    /** The skills of {@code skillResolver}, each said to come from {@code origin}. */
+    private static SkillResolver found(SkillResolver skillResolver, String origin) {
+        return () -> skillResolver.all().stream().map(skill -> skill.withOrigin(origin)).toList();
     }
 
     /** {@code <workingDir>/.mindconnect/skills}, or {@code null} for a session that works nowhere in particular. */

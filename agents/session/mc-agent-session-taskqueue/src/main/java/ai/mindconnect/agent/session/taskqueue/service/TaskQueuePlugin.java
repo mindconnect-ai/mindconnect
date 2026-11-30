@@ -5,6 +5,8 @@ import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
+import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
@@ -15,6 +17,7 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.session.api.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.api.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.session.api.port.out.SessionEventPublisher;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.service.DefaultSessionService;
@@ -82,15 +85,21 @@ public final class TaskQueuePlugin implements Plugin {
                     () -> registry.all(ModelSettingsResolver.class), hooks);
             ScopeSupplier scope = registry.get(ScopeSupplier.class);
             TurnTaskMapper turns = new TurnTaskMapper(queue, scope);
+            ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
+                    registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turns,
+                    new InterruptionAnswerDispatcher(sessions, queue, turns, events));
+            queue.register(ApprovalTimeLimit.TYPE, new CallerBoundWorker(approvalTimeLimit, scope));
             // A turn's stops are told once the queue has recorded them.
-            queue.addListener(new TurnStopReporter(sessions, events, turns, scope));
+            queue.addListener(new TurnStopReporter(sessions, events, turns, scope, approvalTimeLimit));
             queue.register(TurnTaskMapper.TYPE, new CallerBoundWorker(
                     new TurnWorker(sessions, tools, registry.get(ModelGateway.class), hooks, events, turns,
                             new InstructionRenderer(registry.get(PromptRenderer.class),
                                     () -> registry.all(PromptVariableProvider.class))),
                     scope));
             DefaultTurnService turnService = new DefaultTurnService(acceptor, sessions, queue,
-                    registry.get(SharedStateStore.class), events, scope);
+                    registry.get(SharedStateStore.class), events, scope,
+                    sessionId -> registry.get(SessionRepository.class).findByParent(sessionId).stream()
+                            .map(Session::id).toList());
             BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);
             queue.register(BackgroundTurnReporter.TYPE, new CallerBoundWorker(backgroundTurnReporter, scope));
             queue.register(ToolCallWorker.TYPE, new CallerBoundWorker(

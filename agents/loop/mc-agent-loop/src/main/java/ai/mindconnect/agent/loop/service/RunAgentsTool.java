@@ -37,10 +37,10 @@ final class RunAgentsTool implements Tool {
     private static final String TASKS_DESCRIPTION =
             "The independent tasks to run in parallel. Each runs as a fresh sub-agent.";
 
-    static final ToolDefinition DEFINITION = new ToolDefinition(NAME, DESCRIPTION, parameters(
+    private static final ToolDefinition DEFINITION = new ToolDefinition(NAME, DESCRIPTION, parameters(
             Map.of(RunAgentTool.AGENT, AGENT_PARAMETER, RunAgentTool.MESSAGE, MESSAGE_PARAMETER)));
 
-    private static final ToolDefinition DEFINITION_IN_SESSIONS = new ToolDefinition(NAME,
+    static final ToolDefinition DEFINITION_IN_SESSIONS = new ToolDefinition(NAME,
             DESCRIPTION + RunAgentTool.CONTINUING, parameters(Map.of(RunAgentTool.AGENT, AGENT_PARAMETER,
                     RunAgentTool.MESSAGE, MESSAGE_PARAMETER, RunAgentTool.SESSION, RunAgentTool.SESSION_PARAMETER)));
 

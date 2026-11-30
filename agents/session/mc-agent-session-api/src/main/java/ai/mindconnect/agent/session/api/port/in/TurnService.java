@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.api.domain.Turn;
@@ -107,11 +108,21 @@ public interface TurnService {
      * the background as after {@link #submit}. Interruptions left unanswered
      * stay open, and the turn comes back with them again.
      *
-     * @param answers answers to interruptions of {@link Turn#interruption()};
-     *                one for an interruption the turn does not have is
-     *                refused
+     * <p>An answer comes late when the call it answers waits no longer — someone answered
+     * first, or the approval time limit rejected it: it is passed over, since the call has its
+     * answer.
+     *
+     * @param answers answers to interruptions of {@link Turn#interruptions()};
+     *                one for a call the turn never had is refused
      */
     void resume(TurnId turnId, List<InterruptionAnswer> answers);
+
+    /**
+     * What waits for an answer in this session and in every session beneath it — a
+     * sub-agent's, also one that runs in the background: the interruptions of their turns that
+     * have not ended, each once. Each names the turn to {@link #resume} with its answer.
+     */
+    List<Interruption> openInterruptions(SessionId sessionId);
 
     /**
      * Follows the turn, and the turns it starts, until the subscription is

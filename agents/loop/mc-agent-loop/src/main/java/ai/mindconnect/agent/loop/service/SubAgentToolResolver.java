@@ -47,9 +47,13 @@ public final class SubAgentToolResolver implements ToolResolver {
         this.tools = List.of(single, new RunAgentsTool(single), new ListAgentsTool(agentResolver));
     }
 
-    /** The tools as a catalog lists them: for no caller, so without the names of agents. */
+    /**
+     * The tools as a catalog lists them: as an agent in a session gets them, for no caller, so
+     * without the names of agents.
+     */
     public static List<ToolDefinition> catalogued() {
-        return List.of(RunAgentTool.CATALOGUED, RunAgentsTool.DEFINITION, ListAgentsTool.DEFINITION);
+        return List.of(RunAgentTool.DEFINITION_IN_SESSIONS, RunAgentsTool.DEFINITION_IN_SESSIONS,
+                ListAgentsTool.DEFINITION);
     }
 
     @Override

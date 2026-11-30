@@ -1,0 +1,327 @@
+package ai.mindconnect.agent.session.taskqueue;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent.ApprovalRequested;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent.ApprovalResolved;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.api.port.out.ChildSessionFactory;
+import ai.mindconnect.agent.session.api.port.out.PermissionRuleSource;
+import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
+import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.local.LocalTaskQueue;
+import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A session's events include the approvals of every session beneath it: a sub-agent's request
+ * reaches the lead's stream with the turn to resume, {@code openInterruptions} lists what waits
+ * in the whole tree, and an approval nobody answers is rejected once its time limit has passed.
+ */
+class SessionTreeApprovalTest {
+
+    /** Each agent answers from a script of its own, so that lead and sub-agent may ask in any order. */
+    private static final class ScriptedGateway implements ModelGateway {
+        private final Map<String, Deque<TurnMessage>> scripts = new ConcurrentHashMap<>();
+        private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();
+
+        void add(String instructions, TurnMessage answer) {
+            scripts.computeIfAbsent(instructions, key -> new ArrayDeque<>()).add(answer);
+        }
+
+        @Override
+        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+            requests.add(request);
+            Deque<TurnMessage> script = scripts.entrySet().stream()
+                    .filter(entry -> request.instructions().startsWith(entry.getKey()))
+                    .map(Map.Entry::getValue).findFirst().orElse(new ArrayDeque<>());
+            return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop()),
+                    new Usage(100, 10));
+        }
+
+        @Override
+        public void cancel(String requestId) {
+        }
+    }
+
+    private static final String LEADS = "You delegate.";
+    private static final String OPERATES = "You operate.";
+    private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
+            ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of());
+    private static final AgentDefinition BOSS = new AgentDefinition("boss", "Delegates.", LEADS, ModelSettings.NONE,
+            ToolBinding.allOf("bash", "pause"), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("operator")));
+    private static final String REPORT_START = "[sub-agent session operator-1]";
+
+    private final ScriptedGateway model = new ScriptedGateway();
+    private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
+    private final PluginRegistry registry = new DefaultPluginRegistry();
+    private final List<StreamEvent> heard = new CopyOnWriteArrayList<>();
+    private final AtomicBoolean paused = new AtomicBoolean();
+    private SessionService sessions;
+    private TurnService turns;
+    private Session lead;
+
+    private void assemble(Duration approvalTimeLimit) {
+        registry.install(new Plugin() {
+            @Override
+            public String name() {
+                return "namespace-fixed";
+            }
+
+            @Override
+            public void install(PluginRegistry into) {
+                into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+                into.provide(ModelGateway.class, () -> model);
+            }
+        });
+        registry.install(new JacksonPlugin());
+        registry.install(new SessionPlugin());
+        registry.install(new PebblePromptPlugin());
+        registry.provide(TaskQueue.class, () -> queue);
+        registry.install(new TaskQueuePlugin());
+        registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(BOSS, OPERATOR)));
+        registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(bash(), pause()))));
+        registry.install(new SubAgentPlugin());
+        registry.install(new PermissionPlugin());
+        registry.contribute(PermissionRuleSource.class, any -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
+        registry.set(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit);
+        registry.start();
+        sessions = registry.get(SessionService.class);
+        turns = registry.get(TurnService.class);
+        lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
+        sessions.stream(lead.id(), true, event -> heard.add(event.typed()));
+    }
+
+    @AfterEach
+    void stop() {
+        queue.close();
+        registry.close();
+    }
+
+    @Test
+    void a_background_sub_agents_request_is_heard_on_the_lead_and_answered_with_its_ids() throws InterruptedException {
+        assemble(Duration.ofMinutes(10));
+        startBackgroundOperator();
+
+        ApprovalRequested request = awaitRequest();
+        Session child = registry.get(ChildSessionFactory.class).subAgentSession("operator-1", lead);
+        assertThat(request.turnId()).isEqualTo(turns.runningTurn(child.id()).orElseThrow().id().value());
+        assertThat(request.originSessionId()).isEqualTo(child.id().value());
+        assertThat(request.callId()).isEqualTo("b1");
+        assertThat(turns.openInterruptions(lead.id())).singleElement().satisfies(open -> {
+            assertThat(open.turnId()).isEqualTo(request.turnId());
+            assertThat(open.id()).isEqualTo("b1");
+        });
+
+        model.add(LEADS, TurnMessage.assistant("The operator ran it."));
+        turns.resume(TurnId.of(request.turnId()), List.of(InterruptionAnswer.approve(request.callId())));
+
+        assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.APPROVED);
+        assertThat(turns.openInterruptions(lead.id())).isEmpty();
+        awaitReportAtLead("Ran it.");
+        assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
+        assertThat(heard).filteredOn(ApprovalResolved.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    void a_waiting_sub_agents_request_is_listed_once_though_its_callers_turn_shows_it_too() throws InterruptedException {
+        assemble(Duration.ofMinutes(10));
+        model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
+        model.add(OPERATES, call("b1", "bash", Map.of()));
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."));
+        ApprovalRequested request = awaitRequest();
+        await(() -> turns.find(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
+
+        assertThat(turns.find(leadTurn).orElseThrow().interruptions()).hasSize(1);
+        List<Interruption> open = turns.openInterruptions(lead.id());
+        assertThat(open).singleElement().extracting(Interruption::turnId).isEqualTo(request.turnId());
+    }
+
+    @Test
+    void an_approval_nobody_answers_is_rejected_when_its_time_limit_passes() throws InterruptedException {
+        assemble(Duration.ofMillis(300));
+        startBackgroundOperator();
+        ApprovalRequested request = awaitRequest();
+        model.add(LEADS, TurnMessage.assistant("The operator could not run it."));
+
+        assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.TIMED_OUT);
+        Turn background = awaitEnd(TurnId.of(request.turnId()));
+        assertThat(background.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(turns.messages(background.id()))
+                .filteredOn(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
+                .singleElement().extracting(TurnMessage::text).asString()
+                .contains("Nobody answered the approval request within 300 milliseconds");
+        awaitReportAtLead("Ran it.");
+        assertThat(turns.openInterruptions(lead.id())).isEmpty();
+
+        // An answer that comes after the time limit finds the call answered: it is passed over.
+        assertThatCode(() -> turns.resume(TurnId.of(request.turnId()),
+                List.of(InterruptionAnswer.approve(request.callId())))).doesNotThrowAnyException();
+        assertThat(heard).filteredOn(ApprovalResolved.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    void a_time_limit_of_zero_rejects_at_once() throws InterruptedException {
+        assemble(Duration.ZERO);
+        model.add(LEADS, call("c1", "bash", Map.of()));
+        model.add(LEADS, TurnMessage.assistant("Nobody let me."));
+
+        Turn ended = awaitEnd(turns.submit(TurnRequest.text(lead.id(), "Run it.")));
+
+        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(turns.messages(ended.id()))
+                .filteredOn(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
+                .singleElement().extracting(TurnMessage::text).asString()
+                .contains("did not approve", "Nobody answers approval requests here");
+        assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.TIMED_OUT);
+    }
+
+    @Test
+    void a_request_is_told_once_though_the_turn_parks_again_when_another_call_ends() throws InterruptedException {
+        assemble(Duration.ofMinutes(10));
+        model.add(LEADS, TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()),
+                new ToolCall("c2", "pause", Map.of()))));
+        model.add(LEADS, TurnMessage.assistant("Both done."));
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run both."));
+        ApprovalRequested request = awaitRequest();
+        await(paused::get);
+        // Woken by the pause's end, the turn parks again on the approval alone.
+        await(() -> queue.children(leadTurn.value()).stream().allMatch(child -> child.status().terminal())
+                && turns.find(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
+        Thread.sleep(200);
+        assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
+
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve(request.callId())));
+        assertThat(awaitEnd(leadTurn).outcome().text()).isEqualTo("Both done.");
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────
+
+    private void startBackgroundOperator() throws InterruptedException {
+        model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
+        model.add(LEADS, TurnMessage.assistant("Started it."));
+        model.add(OPERATES, call("b1", "bash", Map.of()));
+        model.add(OPERATES, TurnMessage.assistant("Ran it."));
+        Turn started = awaitEnd(turns.submit(TurnRequest.text(lead.id(), "Have it run.")));
+        assertThat(started.interruptions()).isEmpty();
+    }
+
+    private ApprovalRequested awaitRequest() throws InterruptedException {
+        await(() -> heard.stream().anyMatch(ApprovalRequested.class::isInstance));
+        return heard.stream().filter(ApprovalRequested.class::isInstance).map(ApprovalRequested.class::cast)
+                .findFirst().orElseThrow();
+    }
+
+    private ApprovalResolved awaitResolved() throws InterruptedException {
+        await(() -> heard.stream().anyMatch(ApprovalResolved.class::isInstance));
+        return heard.stream().filter(ApprovalResolved.class::isInstance).map(ApprovalResolved.class::cast)
+                .findFirst().orElseThrow();
+    }
+
+    /** The background turn's report reaches the lead, as a turn of its own that the model reads. */
+    private void awaitReportAtLead(String answer) throws InterruptedException {
+        await(() -> model.requests.stream().anyMatch(request -> request.instructions().startsWith(LEADS)
+                && request.history().getLast().text().equals(REPORT_START + "\n\n" + answer)));
+    }
+
+    private Turn awaitEnd(TurnId turnId) throws InterruptedException {
+        await(() -> turns.find(turnId).orElseThrow().status().isFinal());
+        return turns.find(turnId).orElseThrow();
+    }
+
+    private static void await(BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (!condition.getAsBoolean()) {
+            assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
+            Thread.sleep(10);
+        }
+    }
+
+    private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {
+        return TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, arguments)));
+    }
+
+    private static Tool bash() {
+        return tool("bash", () -> "ran bash");
+    }
+
+    private Tool pause() {
+        return tool("pause", () -> {
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            paused.set(true);
+            return "paused";
+        });
+    }
+
+    private static Tool tool(String name, java.util.function.Supplier<String> result) {
+        return new Tool() {
+            @Override
+            public ToolDefinition definition() {
+                return new ToolDefinition(name, "A tool.", Map.of("type", "object"));
+            }
+
+            @Override
+            public ToolOutput execute(ToolCall call) {
+                return ToolOutput.ok(result.get());
+            }
+        };
+    }
+}

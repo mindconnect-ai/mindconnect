@@ -43,6 +43,7 @@ may stop to ask.
 | Class | What it shows |
 |-------|---------------|
 | [`ApprovalDemo`](src/main/java/ai/mindconnect/demo/session/ApprovalDemo.java) | `permissionRule(PermissionRule.ask("bash"))`: each bash call waits for `y`/`n`, `runtime.resume` carries the answers |
+| [`BackgroundApprovalDemo`](src/main/java/ai/mindconnect/demo/session/BackgroundApprovalDemo.java) | a background sub-agent's approval heard on the lead's session stream (`ApprovalRequested`) and answered with the ids it carries, `turnService().resume(TurnId.of(request.turnId()), …)`; `setting(PermissionPlugin.APPROVAL_TIME_LIMIT, …)` |
 | [`SkillDemo`](src/main/java/ai/mindconnect/demo/session/SkillDemo.java) | skills written in code, `skill(...)`; the agent loads the one it needs |
 | [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `withSubAgent(...)` and `agent(...)`: a web researcher in a session of its own, with the shipped web tools |
 | [`LeadAgentDemo`](src/main/java/ai/mindconnect/demo/session/LeadAgentDemo.java) | a lead agent plans, hands the parts to sub-agents, hears from one while it works (`send_to_parent`), checks the copywriter's text with a tool only the lead has (`MethodTool`), which holds the house rules, and asks for rework; printed from the events of the lead's session and its sub-agents' |

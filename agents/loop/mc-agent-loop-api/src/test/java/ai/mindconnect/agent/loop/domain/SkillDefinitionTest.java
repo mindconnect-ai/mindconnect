@@ -20,7 +20,7 @@ class SkillDefinitionTest {
                 """, "/skills/weekly-report").orElseThrow();
 
         assertThat(skill).isEqualTo(new SkillDefinition("weekly-report", "Use when writing the weekly report",
-                "Read last week's report first.", List.of("file_read", "grep"), "/skills/weekly-report"));
+                "Read last week's report first.", List.of("file_read", "grep"), "/skills/weekly-report", null));
     }
 
     @Test
@@ -32,7 +32,7 @@ class SkillDefinitionTest {
     @Test
     void loading_names_the_tools_and_the_directory_after_the_instructions() {
         SkillDefinition skill = new SkillDefinition("report", "", "Fill in template.md.", List.of("file_read"),
-                "/skills/report");
+                "/skills/report", null);
 
         assertThat(skill.loadedInstructions()).isEqualTo("Fill in template.md.\n\n"
                 + "This skill works with these tools: file_read.\n\n"

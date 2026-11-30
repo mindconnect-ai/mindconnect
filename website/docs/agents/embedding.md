@@ -344,7 +344,29 @@ The same turn goes on from there — until it completes or asks again — so the
 question may be answered from anywhere, much later. A question a sub-agent
 raises reaches the turn you submitted. The session's stream tells the moment
 a turn starts to wait: an `approval_requested` for each tool call that asks,
-then `waiting`.
+once, then `waiting`.
+
+A session's events include the approvals of every session beneath it — a
+sub-agent's, also one that runs in the background and belongs to no turn you
+submitted. The request carries what the answer needs, so a program answers
+without searching:
+
+```java
+runtime.sessionService().stream(session.id(), true, event -> {
+    if (event.typed() instanceof TurnInterruptionEvent.ApprovalRequested request) {
+        runtime.turnService().resume(TurnId.of(request.turnId()),
+                List.of(InterruptionAnswer.approve(request.callId())));
+    }
+});
+List<Interruption> open = runtime.turnService().openInterruptions(session.id());   // the whole tree, each once
+```
+
+When the answer reaches the turn, `approval_resolved` says how: `APPROVED`,
+`REJECTED` or `TIMED_OUT`. An approval nobody answers is rejected after
+`PermissionPlugin.APPROVAL_TIME_LIMIT` (`agent.approval.time-limit`, 10
+minutes by default; `0s` rejects at once, for a program without a user) —
+the model reads that nobody answered within the limit. An answer that comes
+after that, or after someone else's, is passed over.
 
 ### Following a session
 
@@ -382,15 +404,16 @@ names its `kind()` and writes its values itself (`toDetails()`).
 | `text_delta`, `thinking` | a piece of the answer, a piece of the model's reasoning |
 | `tool_call_started`, `tool_call_result`, `tool_call_failed` | a tool call and how it came out |
 | `approval_requested`, `input_requested` | the turn stops to ask — a tool call that needs an approval, or anything else |
+| `approval_resolved` | an approval has its answer — approved, rejected, or timed out |
 | `waiting` | the turn has asked everything of this stop and stands still |
 | `resumed` | something the turn stood still for has been answered: it goes on |
 | `turn_usage` | what the turn has cost |
 | `done`, `error` | the turn came to its end, or broke off |
-| `sub_agent_started`, `sub_agent_done` | a turn another turn started begins and ends |
+| `sub_agent_started`, `sub_agent_done` | a turn another turn started begins (with the agent's `origin` — `this project`, `the user's home` — where it has one) and ends |
 | `message` | a whole message is in the conversation |
 
 A plugin tells of something of its own with an event of its own kind, through
-`SessionEventPublisher` — `session.title`, `review.started`. It reaches the
+`SessionEventPublisher` — `session.title`, `review.started`, `skill.loaded` (a skill and where it was found, read with `event.as(SkillPlugin.SKILL_LOADED)`). It reaches the
 same stream; a client that does not know the kind passes it by
 (`SessionStreamEvent.Other`).
 

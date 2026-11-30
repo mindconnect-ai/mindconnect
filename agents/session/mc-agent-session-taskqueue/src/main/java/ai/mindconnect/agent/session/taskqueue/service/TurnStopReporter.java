@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
+import java.util.List;
+
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.api.domain.Turn;
@@ -24,12 +27,15 @@ final class TurnStopReporter implements TaskListener {
     private final SessionEventHub events;
     private final TurnTaskMapper turns;
     private final ScopeSupplier scope;
+    private final ApprovalTimeLimit approvalTimeLimit;
 
-    TurnStopReporter(SessionStore sessions, SessionEventHub events, TurnTaskMapper turns, ScopeSupplier scope) {
+    TurnStopReporter(SessionStore sessions, SessionEventHub events, TurnTaskMapper turns, ScopeSupplier scope,
+                     ApprovalTimeLimit approvalTimeLimit) {
         this.sessions = sessions;
         this.events = events;
         this.turns = turns;
         this.scope = scope;
+        this.approvalTimeLimit = approvalTimeLimit;
     }
 
     /** COMPLETED, FAILED or CANCELLED: the turn's end, made from the turn as the queue left it. */
@@ -41,22 +47,22 @@ final class TurnStopReporter implements TaskListener {
     }
 
     /**
-     * Parked: that the turn waits, where it parked on questions of its own. A turn that stands
-     * in its session's line or waits for its tools parks too, and asks nothing.
+     * Parked: that the turn waits, where it parked on questions of its own, and the time limit
+     * of each approval among them. A turn that stands in its session's line or waits for its
+     * tools parks too, and asks nothing.
      */
     @Override
     public void onSuspended(TaskRecord task) {
         if (TurnTaskMapper.TYPE.equals(task.type())) {
             Turn turn = turns.turn(task);
-            if (asksSomething(task, turn)) {
+            List<Interruption> asked = CallDecisionLog.fromState(task.state().get(TurnTaskMapper.DECISIONS))
+                    .interruptions(turn.id(), turn.sessionId());
+            if (!asked.isEmpty()) {
                 tell(task, SessionEvent.of(turn.sessionId(), turn.id(), turn.parent(), new SessionStreamEvent.Waiting()));
             }
+            asked.stream().filter(open -> Interruption.TOOL_APPROVAL.equals(open.kind()))
+                    .forEach(approval -> approvalTimeLimit.watch(task, approval));
         }
-    }
-
-    private static boolean asksSomething(TaskRecord task, Turn turn) {
-        return !CallDecisionLog.fromState(task.state().get(TurnTaskMapper.DECISIONS))
-                .interruptions(turn.id(), turn.sessionId()).isEmpty();
     }
 
     private void tell(TaskRecord task, SessionEvent event) {

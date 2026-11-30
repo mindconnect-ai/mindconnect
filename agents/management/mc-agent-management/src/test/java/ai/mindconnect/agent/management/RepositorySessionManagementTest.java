@@ -84,8 +84,8 @@ class RepositorySessionManagementTest {
         open("plain", "ada", null, "2026-11-01T00:00:00Z", Map.of());
         open("set-up", "ada", null, "2026-11-02T00:00:00Z", Map.of(
                 ManagedSession.TITLE, "Owls", ManagedSession.TYPE, "research",
-                ManagedSession.WORKING_DIRECTORY, "/srv/owls",
-                ManagedSession.ADDITIONAL_DIRECTORIES, List.of("/srv/shared")));
+                Session.WORKING_DIRECTORY, "/srv/owls",
+                Session.ADDITIONAL_DIRECTORIES, List.of("/srv/shared")));
 
         assertThat(management.find(SessionId.of("plain"))).contains(new ManagedSession(SessionId.of("plain"), ADA,
                 null, new SessionAgent.Own(HELPER, null), null, ManagedSession.CHAT, ManagedSession.Status.IDLE, SessionDirectories.NONE,
@@ -94,8 +94,8 @@ class RepositorySessionManagementTest {
                 null, new SessionAgent.Own(HELPER, null), "Owls", "research", ManagedSession.Status.IDLE,
                 new SessionDirectories("/srv/owls", List.of("/srv/shared")), Instant.parse("2026-11-02T00:00:00Z"),
                 Map.of(ManagedSession.TITLE, "Owls", ManagedSession.TYPE, "research",
-                        ManagedSession.WORKING_DIRECTORY, "/srv/owls",
-                        ManagedSession.ADDITIONAL_DIRECTORIES, List.of("/srv/shared"))));
+                        Session.WORKING_DIRECTORY, "/srv/owls",
+                        Session.ADDITIONAL_DIRECTORIES, List.of("/srv/shared"))));
     }
 
     @Test
@@ -115,11 +115,11 @@ class RepositorySessionManagementTest {
         Session found = runtime.find(id).orElseThrow();
         assertThat(found.agent()).isEqualTo(other);
         assertThat(found.metadata()).containsEntry(ManagedSession.TITLE, "Owls")
-                .containsEntry(ManagedSession.WORKING_DIRECTORY, "/srv/owls");
+                .containsEntry(Session.WORKING_DIRECTORY, "/srv/owls");
         // Taking the working directory away leaves no entry behind.
         assertThat(management.changeDirectories(id, SessionDirectories.NONE).directories())
                 .isEqualTo(SessionDirectories.NONE);
-        assertThat(runtime.find(id).orElseThrow().metadata()).doesNotContainKey(ManagedSession.WORKING_DIRECTORY);
+        assertThat(runtime.find(id).orElseThrow().metadata()).doesNotContainKey(Session.WORKING_DIRECTORY);
         assertThatThrownBy(() -> management.rename(SessionId.of("unknown"), "x"))
                 .isInstanceOf(IllegalArgumentException.class);
     }

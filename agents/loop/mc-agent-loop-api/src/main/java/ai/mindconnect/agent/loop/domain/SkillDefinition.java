@@ -26,9 +26,12 @@ import java.util.regex.Pattern;
  * @param directory    the skill's own directory when it was read off disk, so
  *                     the model can open the files beside its {@code SKILL.md};
  *                     {@code null} otherwise
+ * @param origin       where it was found, as a person says it ({@code this project},
+ *                     {@code the user's home}), so whoever watches can tell without reading
+ *                     paths; {@code null} where its source says nothing
  */
 public record SkillDefinition(String name, String description, String instructions, List<String> tool,
-                              String directory) {
+                              String directory, String origin) {
 
     /** What a name may look like: the model types it, so it stays plain. */
     public static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,63}");
@@ -44,7 +47,7 @@ public record SkillDefinition(String name, String description, String instructio
 
     /** A skill written in code, with nothing on disk beside it. */
     public static SkillDefinition of(String name, String description, String instructions) {
-        return new SkillDefinition(name, description, instructions, List.of(), null);
+        return new SkillDefinition(name, description, instructions, List.of(), null, null);
     }
 
     /**
@@ -65,7 +68,12 @@ public record SkillDefinition(String name, String description, String instructio
         if (!NAME.matcher(normalised).matches()) return Optional.empty();
         List<String> tool = parsed.list("tools") != null ? parsed.list("tools") : parsed.list("allowed-tools");
         return Optional.of(new SkillDefinition(normalised, parsed.get("description", ""), instructions,
-                tool == null ? List.of() : tool, directory));
+                tool == null ? List.of() : tool, directory, null));
+    }
+
+    /** The same skill, found at {@code origin}. */
+    public SkillDefinition withOrigin(String origin) {
+        return new SkillDefinition(name, description, instructions, tool, directory, origin);
     }
 
     /** The line the instructions carry for this skill. */

@@ -33,6 +33,7 @@ import ai.mindconnect.agent.plugin.memory.ConversationSummary;
 import ai.mindconnect.agent.plugin.memory.SessionSummaryStore;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
@@ -185,6 +186,17 @@ class SessionForkTest {
 
         summaries.save(source.id(), new ConversationSummary("More.", "a-message-nobody-has"));
         assertThat(summaries.find(management.fork(source.id()).id())).isEmpty();
+    }
+
+    @Test
+    void the_names_of_the_sources_sub_agent_sessions_stay_with_it() {
+        ManagedSession source = chat();
+        store.update(source.id(), session -> session.withMetadata(Session.SUB_AGENT_SESSION_NAMES, List.of("verifier-1")));
+
+        assertThat(management.fork(source.id()).metadata()).doesNotContainKey(Session.SUB_AGENT_SESSION_NAMES);
+        assertThat(management.forkAsChild(source.id()).metadata()).doesNotContainKey(Session.SUB_AGENT_SESSION_NAMES);
+        assertThat(management.find(source.id()).orElseThrow().metadata())
+                .containsEntry(Session.SUB_AGENT_SESSION_NAMES, List.of("verifier-1"));
     }
 
     @Test

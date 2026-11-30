@@ -53,7 +53,12 @@ the same way, as an error. A task of the queue waits for the turn and
 delivers the answer, so the delivery survives a restart where the task queue
 does (`FileTaskQueuePlugin`). `send_to_agent` to the session meanwhile is
 steered into the running turn. An approval the background sub-agent needs is
-asked on its own turn, which waits for it; the lead's turn does not show it.
+asked on its own turn, which waits for it; the lead's turn does not show it,
+but the lead's session does: its stream (with child sessions) tells the
+`approval_requested` with the turn to resume, and
+`turnService().openInterruptions(leadSession)` lists it. Unanswered, it is
+rejected after the approval time limit (`agent.approval.time-limit`, 10
+minutes by default), and the sub-agent goes on with that result.
 `run_agents` always waits. A bare agent loop refuses `background`.
 `BackgroundSubAgentDemo` shows it.
 

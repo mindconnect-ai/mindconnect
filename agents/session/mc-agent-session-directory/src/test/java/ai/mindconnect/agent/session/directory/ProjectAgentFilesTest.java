@@ -89,6 +89,15 @@ class ProjectAgentFilesTest {
     }
 
     @Test
+    void an_agent_does_not_reach_itself_by_its_callers_list() throws IOException {
+        write("explorer.md", "You explore.");
+
+        AgentDefinition explorer = files.subAgents(CALLER, session).get(0);
+
+        assertThat(explorer.subAgents()).isEmpty();
+    }
+
+    @Test
     void a_project_without_agents_and_a_session_without_a_directory_bring_none() throws IOException {
         write("empty.md", "---\nname: nothing\n---\n");
         write("notes.txt", "not an agent");

@@ -158,7 +158,7 @@ public record Skill(
 
     /** The skill as an agent loads it, in a session or in a bare loop. */
     public SkillDefinition definition() {
-        return new SkillDefinition(name, description, instructions, tools, directory);
+        return new SkillDefinition(name, description, instructions, tools, directory, null);
     }
 
     /** The line the system prompt carries for this skill. */

@@ -38,7 +38,10 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
 | skills | the home's `skills/` and the working directory's `.mindconnect/skills`; the project's win |
 | a project's agents | the working directory's `.mindconnect/agents/<name>.md` as sub-agents the coder need not name, their tools cut from the caller's |
 
-The output names each skill loaded and where it came from, each sub-agent called, then the answer.
+The output names, each line with the agent it is of, each tool called, each skill loaded and each
+sub-agent started, with where it came from — read off the events (`SkillPlugin.SKILL_LOADED`,
+`SubAgentStarted.origin()`), not off paths — then the answer. The verifier reads the same
+`AGENTS.md` files and may load skills too; it is never offered itself.
 
 ## Parallel sessions
 

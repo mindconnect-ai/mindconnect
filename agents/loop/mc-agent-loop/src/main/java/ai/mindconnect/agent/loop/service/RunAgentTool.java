@@ -73,8 +73,11 @@ final class RunAgentTool implements Tool {
                     BACKGROUND, BACKGROUND_PARAMETER),
             "required", List.of(AGENT, MESSAGE));
 
-    /** As a catalog shows it: for no caller, so without names. */
-    static final ToolDefinition CATALOGUED = new ToolDefinition(NAME, DESCRIPTION, PARAMETERS);
+    private static final ToolDefinition DEFINITION = new ToolDefinition(NAME, DESCRIPTION, PARAMETERS);
+
+    /** As an agent in a session gets it, before the names of whom it may call are added. */
+    static final ToolDefinition DEFINITION_IN_SESSIONS = new ToolDefinition(NAME,
+            DESCRIPTION + CONTINUING + IN_BACKGROUND, PARAMETERS_IN_SESSIONS);
 
     private final AgentResolver agentResolver;
     private final boolean inSessions;
@@ -88,9 +91,9 @@ final class RunAgentTool implements Tool {
     /** With the names in it: a model reads a tool's description far more reliably than it calls list_agents. */
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition(NAME, DESCRIPTION + (inSessions ? CONTINUING + IN_BACKGROUND : "")
-                + " Available to you: " + String.join(", ", names()) + ".",
-                inSessions ? PARAMETERS_IN_SESSIONS : PARAMETERS);
+        ToolDefinition unnamed = inSessions ? DEFINITION_IN_SESSIONS : DEFINITION;
+        return new ToolDefinition(NAME, unnamed.description() + " Available to you: " + String.join(", ", names())
+                + ".", unnamed.parametersSchema());
     }
 
     @Override

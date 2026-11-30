@@ -7,6 +7,7 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionEvent;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
@@ -37,7 +38,8 @@ public final class SessionEventTranslator {
     /** The turn begins: a turn another turn started is told of as the agent that was called. */
     public void began() {
         if (turn.parent() != null) {
-            publish(new SessionStreamEvent.SubAgentStarted(turn.agent().name()));
+            publish(new SessionStreamEvent.SubAgentStarted(turn.agent().name(),
+                    turn.agent().metadata().get(SubAgentToolResolver.ORIGIN) instanceof String origin ? origin : null));
         }
     }
 
@@ -71,7 +73,8 @@ public final class SessionEventTranslator {
     }
 
     /**
-     * The turn came back with something to ask: one event for each thing it asks. That it waits
+     * The turn came back with something to ask: one event for each thing it asks that it had not
+     * asked when it parked before — a request is told once, however often the turn parks. That it waits
      * is told once the task is parked, by whoever watches the task.
      */
     public void interrupted(List<Interruption> interruptions) {
@@ -80,13 +83,19 @@ public final class SessionEventTranslator {
             if (Interruption.TOOL_APPROVAL.equals(asked.kind()) && forCall) {
                 publish(new TurnInterruptionEvent.ApprovalRequested(asked.id(),
                         asked.call().callId(), asked.call().toolName(), asked.call().arguments(),
-                        asked.sessionId()));
+                        asked.sessionId(), asked.turnId()));
             } else {
                 publish(new TurnInterruptionEvent.InputRequested(asked.id(), asked.kind(),
                         forCall ? asked.call().callId() : null, forCall ? asked.call().toolName() : null,
                         asked.details()));
             }
         }
+    }
+
+    /** An approval the turn asked for has its answer, which the turn acts on now: told once for each. */
+    public void resolved(Interruption approval, SessionStreamEvent.ApprovalResolved.Resolution resolution) {
+        publish(new SessionStreamEvent.ApprovalResolved(approval.id(), approval.call().callId(),
+                approval.sessionId(), approval.turnId(), resolution));
     }
 
     private void publish(StreamEvent event) {

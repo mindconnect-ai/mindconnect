@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.chatui.ui.UiComponent;
-import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
+import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 
@@ -63,7 +63,7 @@ public final class ToolDetailComponent implements UiComponent {
         if (resolved.isPresent()) {
             schema = resolved.get().definition().parametersSchema();
         } else {
-            schema = SubAgentToolResolver.catalogued().stream()
+            schema = SubAgentPlugin.catalogued().stream()
                     .filter(d -> d.name().equals(tool.name()))
                     .map(d -> (Object) d.parametersSchema())
                     .findFirst().orElse(null);

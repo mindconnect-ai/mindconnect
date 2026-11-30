@@ -42,8 +42,8 @@ public final class EarlierRuntimeMigration implements Migration {
     /** Kept with a session whose messages were moved here: when. Another run leaves such a session alone. */
     public static final String MIGRATED_AT = "messagesMigratedAt";
 
-    private static final List<String> KEPT = List.of(ManagedSession.TITLE, ManagedSession.WORKING_DIRECTORY,
-            ManagedSession.ADDITIONAL_DIRECTORIES, ManagedSession.ATTACHMENTS, "approvedTools", "activatedTools");
+    private static final List<String> KEPT = List.of(ManagedSession.TITLE, Session.WORKING_DIRECTORY,
+            Session.ADDITIONAL_DIRECTORIES, ManagedSession.ATTACHMENTS, "approvedTools", "activatedTools");
 
     private final EarlierRuntimeData earlier;
     private final AgentRepository agents;

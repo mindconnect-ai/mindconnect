@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -23,7 +25,6 @@ import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.taskqueue.SharedStateStore;
 import ai.mindconnect.taskqueue.TaskQueue;
-import ai.mindconnect.taskqueue.TaskRecord;
 
 /**
  * {@link TurnService} on the task queue: a turn is a task, each of its tool
@@ -54,6 +55,7 @@ public final class DefaultTurnService implements TurnService {
     private final SessionEventHub eventHub;
     private final SessionInbox inbox;
     private final InterruptionAnswerDispatcher answerDispatcher;
+    private final Function<SessionId, List<SessionId>> childSessions;
 
     /**
      * @param sharedState where the order of a session's turns is kept — the
@@ -61,9 +63,11 @@ public final class DefaultTurnService implements TurnService {
      *                    process that works on the queue
      * @param eventHub      where the turns report; the same hubs the workers
      *                    publish to, which is where subscribers are heard
+     * @param childSessions the sessions opened under a session — a sub-agent's, a fork taken as a child
      */
     DefaultTurnService(TurnAcceptor acceptor, SessionStore sessionStore, TaskQueue queue,
-                       SharedStateStore sharedState, SessionEventHub eventHub, ScopeSupplier scopeSupplier) {
+                       SharedStateStore sharedState, SessionEventHub eventHub, ScopeSupplier scopeSupplier,
+                       Function<SessionId, List<SessionId>> childSessions) {
         this.acceptor = acceptor;
         this.sessionStore = sessionStore;
         this.queue = queue;
@@ -73,6 +77,7 @@ public final class DefaultTurnService implements TurnService {
         this.eventHub = eventHub;
         this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper, order, scopeSupplier);
         this.answerDispatcher = new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, eventHub);
+        this.childSessions = childSessions;
     }
 
     @Override
@@ -157,6 +162,17 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
+    public List<Interruption> openInterruptions(SessionId sessionId) {
+        List<Interruption> open = new ArrayList<>();
+        runningTurn(sessionId).ifPresent(turn -> open.addAll(turn.interruptions()));
+        for (SessionId child : childSessions.apply(sessionId)) {
+            open.addAll(openInterruptions(child));
+        }
+        // A sub-agent's interruption is also its caller's turn's while the caller waits for it: once is enough.
+        return open.stream().distinct().toList();
+    }
+
+    @Override
     public Subscription subscribe(TurnId turnId, SessionEventListener listener) {
         // A turn nobody knows from here says nothing, and nothing is there to wait for.
         return turnTaskMapper.turn(turnId)
@@ -166,7 +182,7 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public void cancel(TurnId turnId) {
-        List<Turn> parked = parkedTurns(turnId);
+        List<Turn> parked = turnTaskMapper.parkedTurns(turnId);
         queue.cancel(turnId.value());       // walks the task tree: tool calls and sub-agents with it
         // That a turn was cancelled is told once the queue has recorded it, whether it ran or
         // was parked (TurnStopReporter). A parked one has no worker left to close its calls.
@@ -190,22 +206,5 @@ public final class DefaultTurnService implements TurnService {
         if (!results.isEmpty()) {
             sessionStore.append(turn.sessionId(), results);
         }
-    }
-
-    /** The turn and the sub-agent turns under it that no worker is running right now. */
-    private List<Turn> parkedTurns(TurnId turnId) {
-        List<Turn> parked = new ArrayList<>();
-        turnTaskMapper.turn(turnId)
-                .filter(turn -> turn.status() != TurnStatus.RUNNING && !turn.status().isFinal())
-                .ifPresent(parked::add);
-        // Tool calls lie between a turn and the turns below it.
-        for (TaskRecord call : queue.children(turnId.value())) {
-            for (TaskRecord child : queue.children(call.id())) {
-                if (TurnTaskMapper.TYPE.equals(child.type())) {
-                    parked.addAll(parkedTurns(TurnId.of(child.id())));
-                }
-            }
-        }
-        return parked;
     }
 }

@@ -14,6 +14,7 @@ import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionStreamEvent.ApprovalResolved.Resolution;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
@@ -51,6 +52,8 @@ final class TurnWorker implements TaskWorker {
     private static final String KIND = "kind";
     /** A notification from the caller: an answer to an interruption. */
     private static final String INTERRUPTION_ANSWER = "interruption-answer";
+    /** In an answer: it is the approval time limit's rejection, not somebody's. */
+    private static final String TIMED_OUT = "timedOut";
 
     private final SessionStore sessions;
     private final SessionToolResolver tools;
@@ -80,6 +83,14 @@ final class TurnWorker implements TaskWorker {
         return TaskNotification.from("caller", payload);
     }
 
+    /** The approval time limit's rejection of a call nobody answered, as a message to the turn that asked. */
+    static TaskNotification timeLimitPassed(String callId, String note) {
+        Map<String, Object> payload = new LinkedHashMap<>(
+                interruptionAnswer(InterruptionAnswer.reject(callId, note)).payload());
+        payload.put(TIMED_OUT, true);
+        return TaskNotification.from(ApprovalTimeLimit.TYPE, payload);
+    }
+
     @Override
     public TaskOutcome execute(TaskContext taskContext) {
         // One turn of a session at a time: this one stands behind the turn
@@ -92,8 +103,12 @@ final class TurnWorker implements TaskWorker {
         TurnId turnId = turn.id();
         Session session = sessions.find(turn.sessionId()).orElseThrow();
         CallDecisionLog decisions = CallDecisionLog.fromState(taskContext.task().state().get(TurnTaskMapper.DECISIONS));
+        SessionEventTranslator sessionEvents =
+                new SessionEventTranslator(events, session, turn, turns.withTurnsAbove(taskContext.task()));
 
-        applyAnswers(taskContext, decisions, turn, session);
+        applyAnswers(taskContext, decisions, turn, session, sessionEvents);
+        // What still waits was asked and told before: a request is told once, however often the turn parks.
+        List<Interruption> askedBefore = decisions.interruptions(turnId, session.id());
 
         AgentContext agentContext = new AgentContext(session, turn.agent(), turnId);
         AgentLoop loop = new DefaultAgentLoop(
@@ -104,8 +119,6 @@ final class TurnWorker implements TaskWorker {
                         turn.agent().modelSettings()),
                 turn.agent().maxRounds());
         taskContext.onCancel(() -> loop.cancel(turnId.value()));
-        SessionEventTranslator sessionEvents =
-                new SessionEventTranslator(events, session, turn, turns.withTurnsAbove(taskContext.task()));
         StoredSteeringInbox steering = new StoredSteeringInbox(sessions, turn);
         TurnContext context = new TurnContext(turnId.value(), turn.sessionId().value(),
                 new StoredTurnJournal(sessions, turn.sessionId(), taskContext::cancelRequested),
@@ -144,7 +157,9 @@ final class TurnWorker implements TaskWorker {
         }
 
         if (outcome.waits()) {
-            List<Interruption> asked = decisions.interruptions(turnId, session.id());
+            List<Interruption> asked = decisions.interruptions(turnId, session.id()).stream()
+                    .filter(open -> askedBefore.stream().noneMatch(before -> before.id().equals(open.id())))
+                    .toList();
             if (!asked.isEmpty()) {
                 sessionEvents.interrupted(asked);
             }
@@ -185,10 +200,12 @@ final class TurnWorker implements TaskWorker {
      * What the caller answered since the turn was parked. An answer to a
      * tool approval runs the call again and hands it the answer — what the
      * answer means is for the hook that asked. An answer to anything else —
-     * a question, a hand-off — is the call's result.
+     * a question, a hand-off — is the call's result. That an approval has its answer is told
+     * here, once: an answer that finds nothing waiting under its id is passed over.
      */
     @SuppressWarnings("unchecked")
-    private void applyAnswers(TaskContext taskContext, CallDecisionLog decisions, Turn turn, Session session) {
+    private void applyAnswers(TaskContext taskContext, CallDecisionLog decisions, Turn turn, Session session,
+                              SessionEventTranslator sessionEvents) {
         for (TaskNotification notification : taskContext.notifications()) {
             if (!INTERRUPTION_ANSWER.equals(notification.payload().get(KIND))) {
                 continue;
@@ -200,6 +217,10 @@ final class TurnWorker implements TaskWorker {
                 continue;       // answered twice, or never asked: nothing waits under this id
             }
             if (Interruption.TOOL_APPROVAL.equals(interruption.kind())) {
+                sessionEvents.resolved(interruption, Boolean.TRUE.equals(notification.payload().get(TIMED_OUT))
+                        ? Resolution.TIMED_OUT
+                        : Boolean.TRUE.equals(answer.get(InterruptionAnswer.APPROVED)) ? Resolution.APPROVED
+                        : Resolution.REJECTED);
                 QueuedToolExecutor.startTool(taskContext, TurnId.of(interruption.turnId()), SessionId.of(interruption.sessionId()),
                         interruption.call(),
                         Optional.of(new InterruptionAnswer(interruptionId, answer)));

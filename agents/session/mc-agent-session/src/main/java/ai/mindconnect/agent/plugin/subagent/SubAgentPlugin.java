@@ -52,6 +52,17 @@ public final class SubAgentPlugin implements Plugin {
             "how many sessions deep a sub-agent may be").defaultsTo(DEFAULT_MAX_DEPTH);
 
 
+    /**
+     * The tools this plugin brings as a catalog lists them: as an agent in a session gets them, for no
+     * caller, so without the names of agents.
+     */
+    public static List<ToolDefinition> catalogued() {
+        List<ToolDefinition> tools = new ArrayList<>(SubAgentToolResolver.catalogued());
+        tools.add(SendToAgentTool.DEFINITION);
+        tools.add(SendToParentTool.DEFINITION);
+        return List.copyOf(tools);
+    }
+
     @Override
     public String name() {
         return "sub-agents";
@@ -103,7 +114,8 @@ public final class SubAgentPlugin implements Plugin {
      * Whom an agent may hand a task to in a session, as the sub-agent tools read
      * them: the agents the session's project brings, then the ones the agent
      * names and that may be called. A project's agent stands in for a named one
-     * of the same name — the project is right about its own reviewer.
+     * of the same name — the project is right about its own reviewer. An agent the
+     * session brings is not offered to itself: a project's verifier would otherwise call itself.
      *
      * @param caller          the agent handing out the task
      * @param session         the session it hands it out in
@@ -115,7 +127,7 @@ public final class SubAgentPlugin implements Plugin {
         return () -> {
             List<AgentDefinition> entries = new ArrayList<>();
             subAgentSources.get().forEach(source -> source.subAgents(caller, session).stream()
-                    .filter(agent -> named(entries, agent.name()).isEmpty())
+                    .filter(agent -> other(caller, agent.name()) && named(entries, agent.name()).isEmpty())
                     .forEach(entries::add));
             AgentResolver available = agents.forSession(session);
             for (String name : caller.subAgents()) {
@@ -134,7 +146,13 @@ public final class SubAgentPlugin implements Plugin {
     private static boolean delegates(AgentDefinition caller, Session session,
                                      Supplier<List<SessionSubAgentSource>> subAgentSources) {
         return !caller.subAgents().isEmpty()
-                || subAgentSources.get().stream().anyMatch(source -> !source.subAgents(caller, session).isEmpty());
+                || subAgentSources.get().stream().anyMatch(source -> source.subAgents(caller, session).stream()
+                        .anyMatch(agent -> other(caller, agent.name())));
+    }
+
+    /** Whether the agent of that name is someone other than the caller. */
+    private static boolean other(AgentDefinition caller, String name) {
+        return !name.equalsIgnoreCase(caller.name());
     }
 
     private static Optional<AgentDefinition> named(List<AgentDefinition> entries, String name) {

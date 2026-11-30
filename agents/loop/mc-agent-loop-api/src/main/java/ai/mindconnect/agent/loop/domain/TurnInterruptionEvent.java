@@ -23,16 +23,18 @@ public interface TurnInterruptionEvent extends TurnStreamEvent {
      * A tool call waits for somebody's approval.
      *
      * @param originSessionId the session the call was made in — a sub-agent's, when one asks
+     * @param turnId          the turn whose call waits, which is resumed with the answer — a sub-agent's,
+     *                        when one asks
      */
     record ApprovalRequested(String requestId, String callId, String toolName, Map<String, Object> arguments,
-                             String originSessionId) implements TurnInterruptionEvent {
+                             String originSessionId, String turnId) implements TurnInterruptionEvent {
         @Override public String kind() {
             return "approval_requested";
         }
 
         @Override public Map<String, Object> toDetails() {
             return StreamEvent.detailsOf("requestId", requestId, "callId", callId, "toolName", toolName,
-                    "arguments", arguments, "originSessionId", originSessionId);
+                    "arguments", arguments, "originSessionId", originSessionId, "turnId", turnId);
         }
     }
 

@@ -213,6 +213,41 @@ final class TurnTaskMapper {
         return interruptions;
     }
 
+    /** The turn and the sub-agent turns under it that no worker is running right now. */
+    List<Turn> parkedTurns(TurnId turnId) {
+        List<Turn> parked = new ArrayList<>();
+        turn(turnId)
+                .filter(turn -> turn.status() != TurnStatus.RUNNING && !turn.status().isFinal())
+                .ifPresent(parked::add);
+        // Tool calls lie between a turn and the turns below it.
+        for (TaskRecord call : queue.children(turnId.value())) {
+            for (TaskRecord child : queue.children(call.id())) {
+                if (TYPE.equals(child.type())) {
+                    parked.addAll(parkedTurns(TurnId.of(child.id())));
+                }
+            }
+        }
+        return parked;
+    }
+
+    /**
+     * Whether the turn, or a sub-agent turn under it, ever made this call — a call that asked
+     * and has its answer by now is one, a call id nobody made is not.
+     */
+    boolean hasCall(TurnId turnId, String callId) {
+        return hasCall(turnId.value(), callId);
+    }
+
+    private boolean hasCall(String taskId, String callId) {
+        for (TaskRecord child : queue.children(taskId)) {
+            if (ToolCallWorker.TYPE.equals(child.type()) && callId.equals(child.payload().get(ToolCallWorker.CALL_ID))
+                    || hasCall(child.id(), callId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private List<Interruption> below(TaskRecord task) {
         List<Interruption> interruptions = new ArrayList<>();
         for (TaskRecord child : queue.children(task.id())) {
