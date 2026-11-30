@@ -36,6 +36,13 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mcp-proxy</artifactId>
         </dependency>
+        <!-- The seeding of the bundled registrations. Declared here: a host that also has
+             mc-agent-tools-mcp reaches mc-mcp-gateway through it first, and that path leaves this out. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-initial-data</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>
