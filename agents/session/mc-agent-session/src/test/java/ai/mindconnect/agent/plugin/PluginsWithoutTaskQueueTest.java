@@ -4,6 +4,8 @@ import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.service.DefaultSessionService;
 import ai.mindconnect.agent.session.service.SessionEventHub;
+import ai.mindconnect.agent.session.service.SessionFork;
+import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.agent.session.api.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -87,6 +89,8 @@ class PluginsWithoutTaskQueueTest {
         registry.install(new SessionPlugin());
         // Sessions are opened as the turn service would open them: sub-agent sessions need it.
         registry.provide(SessionService.class, () -> new DefaultSessionService(registry.get(SessionStore.class),
+                registry.get(SessionRepository.class),
+                new SessionFork(registry.get(SessionStore.class), sessionId -> Optional.empty()),
                 new SessionEventHub(registry.get(SessionStore.class), registry.get(ScopeSupplier.class), List::of)));
         registry.install(new ToolSearchPlugin());
         registry.install(new SubAgentPlugin());

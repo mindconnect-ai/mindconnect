@@ -1,0 +1,56 @@
+package ai.mindconnect.demo.session;
+
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
+
+/**
+ * Trying a second approach from where a session stands: {@code fork} copies the session with everything
+ * said so far, and from then on the two go their own ways. The original and the fork each get a
+ * different follow-up; both remember the first exchange, neither the other's follow-up. At the end the
+ * user's sessions are listed, newest first — the fork among them.
+ *
+ * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
+ * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.ForkDemo}
+ */
+public final class ForkDemo {
+
+    private ForkDemo() {
+    }
+
+    public static void main(String[] args) {
+        AgentDefinition assistant = AgentDefinition.of("assistant", "Remembers what it is told.",
+                "You remember what the user tells you. Answer in one short sentence.");
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .model(LlmConfig.builder()
+                        .provider(StandardLlmModelProvider.OPENAI)
+                        .model("gpt-5.4-mini")
+                        .apiKey(System.getenv("OPENAI_API_KEY"))
+                        .build())
+                .build()) {
+            Session original = runtime.openSession(assistant);
+            System.out.println("[original] " + runtime.ask(original, "Remember the code word: falcon."));
+
+            Session fork = runtime.sessionService().fork(original.id());
+
+            System.out.println("[original] " + runtime.ask(original, "Also remember the number 7."));
+            System.out.println("[fork]     " + runtime.ask(fork, "Also remember the colour blue."));
+
+            String question = "List everything I asked you to remember.";
+            System.out.println("[original] " + runtime.ask(original, question));
+            System.out.println("[fork]     " + runtime.ask(fork, question));
+
+            System.out.println("Sessions, newest first:");
+            for (Session session : runtime.sessionService().list(SessionSpec.LOCAL_USER)) {
+                String name = session.id().equals(fork.id()) ? "fork" : "original";
+                System.out.println("  " + session.id().value() + " (" + name + ", "
+                        + runtime.messages(session).size() + " messages)");
+            }
+        }
+    }
+}

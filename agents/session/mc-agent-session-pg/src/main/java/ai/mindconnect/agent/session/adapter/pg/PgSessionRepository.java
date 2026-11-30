@@ -33,7 +33,7 @@ public final class PgSessionRepository implements SessionRepository {
                 .table("mc_session")
                 .partitionKey("namespace", "TEXT", session -> scope.namespace().value())
                 .id("id", "TEXT", session -> session.id().value())
-                .column("user_id", "TEXT", session -> session.userId().value())
+                .column("user_id", "TEXT", session -> session.userId() == null ? null : session.userId().value())
                 .column("parent_id", "TEXT", session -> session.parentId() == null ? null : session.parentId().value())
                 .column("created_at", "TIMESTAMPTZ", Session::createdAt)
                 .index("namespace", "user_id", "created_at")

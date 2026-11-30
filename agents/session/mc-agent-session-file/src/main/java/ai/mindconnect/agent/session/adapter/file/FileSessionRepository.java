@@ -68,7 +68,7 @@ public final class FileSessionRepository implements SessionRepository {
     @Override
     public List<Session> findByUser(UserId user) {
         return sessions.findAll(SESSIONS, FILE_NAME).stream()
-                .filter(session -> session.userId().equals(user) && session.parentId() == null)
+                .filter(session -> user.equals(session.userId()) && session.parentId() == null)
                 .sorted(Comparator.comparing(Session::createdAt).reversed())
                 .toList();
     }

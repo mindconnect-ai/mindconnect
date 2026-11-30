@@ -54,7 +54,7 @@ public final class InMemorySessionRepository implements SessionRepository {
     @Override
     public List<Session> findByUser(UserId user) {
         return inThisNamespace()
-                .filter(session -> session.userId().equals(user) && session.parentId() == null)
+                .filter(session -> user.equals(session.userId()) && session.parentId() == null)
                 .sorted(Comparator.comparing(Session::createdAt).reversed())
                 .toList();
     }

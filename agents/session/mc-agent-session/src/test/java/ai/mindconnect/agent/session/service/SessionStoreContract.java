@@ -361,4 +361,13 @@ public abstract class SessionStoreContract {
                 steering -> steering.with(aSteering("m1", "t1", "lost"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void a_session_without_a_user_is_in_no_users_list() {
+        SessionStore store = store();
+        store.create(aSession("s1"));
+        store.create(new Session(SessionId.of("s2"), null, null, null, Map.of(), Instant.parse("2026-11-25T10:00:00Z")));
+
+        assertThat(sessions().findByUser(UserId.of("ada"))).extracting(Session::id).containsExactly(SessionId.of("s1"));
+    }
 }

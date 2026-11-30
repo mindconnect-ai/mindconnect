@@ -124,6 +124,36 @@ that asks for more than sessions and turns — what its plugins provide — hand
 the builder a registry of its own, `registry(PluginRegistry)`, and asks that:
 `registry.get(X.class)`.
 
+### Listing and forking sessions
+
+A harness that shows its user's earlier sessions, or tries a second approach
+from where a session stands, needs no management:
+
+```java
+List<Session> mine = runtime.sessionService().list(user);           // newest first
+Session fork = runtime.sessionService().fork(session.id());          // a copy that goes its own way
+Session child = runtime.sessionService().forkAsChild(session.id());  // the same, under the session
+```
+
+- `list(user)` returns the user's sessions that stand under no other, newest
+  first: those opened and their forks, not the sessions of sub-agents nor forks
+  taken as children. `openSession(agent)` opens a session of
+  `SessionSpec.LOCAL_USER`, so a program without users lists with that.
+- `fork` is a new session with everything said so far; from then on what is said
+  in either is not seen in the other. It has the same user, agent and metadata
+  (the working directory, say) and the same parent; the names of the source's
+  sub-agent sessions stay behind. Only whole turns go along: a turn of the source
+  that has not ended — running, or waiting for an approval or an answer — stays
+  with the source, and so does what it asks; steering messages and follow-ups
+  waiting for the source stay too (`ForkDemo`).
+- `forkAsChild` is the same copy with the source as its parent: it is not in
+  `list`, and a stream of the source that includes child sessions hears it.
+
+With management installed, `SessionManagement.fork` and `forkAsChild` make the
+same copy and add what management keeps about a session: the title marked as a
+fork, no status taken over from the source, a summary only where the fork has
+the messages it sums up, and the user told that a session was opened.
+
 ## What the builder takes
 
 | Call | What it sets |

@@ -49,7 +49,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     private final SessionDirectoryPolicy directoryPolicy;
     private final List<SessionCleanup> cleanups;
     private final SessionLifecycle lifecycle;
-    private final SessionFork fork;
+    private final ManagedSessionFork fork;
 
     /** @param lifecycle where a session's status is found and kept, and its users are told what changes */
     public RepositorySessionManagement(SessionRepository sessions, SessionStore store,
@@ -61,7 +61,7 @@ public final class RepositorySessionManagement implements SessionManagement {
         this.store = store;
         this.agents = agents;
         this.directoryPolicy = directoryPolicy;
-        this.fork = new SessionFork(sessions, store, lifecycle);
+        this.fork = new ManagedSessionFork(sessions, store, lifecycle);
     }
 
     @Override

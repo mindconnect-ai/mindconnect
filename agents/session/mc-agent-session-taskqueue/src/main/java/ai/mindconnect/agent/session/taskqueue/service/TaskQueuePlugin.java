@@ -24,6 +24,7 @@ import ai.mindconnect.agent.session.service.DefaultSessionService;
 import ai.mindconnect.agent.session.service.HookRunner;
 import ai.mindconnect.agent.session.service.InstructionRenderer;
 import ai.mindconnect.agent.session.service.SessionEventHub;
+import ai.mindconnect.agent.session.service.SessionFork;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
@@ -67,8 +68,12 @@ public final class TaskQueuePlugin implements Plugin {
                 registry.get(SessionStore.class), registry.get(ScopeSupplier.class),
                 () -> registry.all(SessionEventListener.class)));
         registry.provide(SessionEventPublisher.class, () -> registry.get(SessionEventHub.class));
+        // The turn service is asked at the time of a fork, when it is built: it is not needed to open one.
         registry.provide(SessionService.class, () -> new DefaultSessionService(
-                registry.get(SessionStore.class), registry.get(SessionEventHub.class)));
+                registry.get(SessionStore.class), registry.get(SessionRepository.class),
+                new SessionFork(registry.get(SessionStore.class),
+                        sessionId -> registry.get(TurnService.class).runningTurn(sessionId)),
+                registry.get(SessionEventHub.class)));
         registry.provide(QueuedBackgroundWork.class,
                 () -> new QueuedBackgroundWork(queue.get(),
                         () -> registry.all(BackgroundWorker.class), registry.get(ScopeSupplier.class)));
