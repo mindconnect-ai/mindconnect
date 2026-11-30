@@ -165,6 +165,11 @@
         <module>platform/spring/mc-agent-registry-admin-ui-rest</module>
         <module>platform/spring/mc-agent-admin-ui-rest</module>
         <module>platform/spring/mc-agent-admin-ui-app</module>
+        <!-- Entry bundles: no code, one dependency per use case or add-on. -->
+        <module>session/mc-agent-bundle</module>
+        <module>management/mc-agent-management-bundle</module>
+        <module>management/mc-agent-mcp-bundle</module>
+        <module>platform/spring/mc-agent-starter-bundle</module>
         <module>mc-agents-arch-tests</module>
     </modules>
 

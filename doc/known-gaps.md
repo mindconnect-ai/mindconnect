@@ -133,6 +133,10 @@ and the rule it violates.
   Found 2026-11-29 in feature/refactor-tools-api (optional dependencies) by the agent. Size: small. Rule: –.
 - [ ] **agents/loop/mc-agent-loop-tools, agents/management/mc-agent-management-builder** `BuiltInTools.resolver` builds a `SpiToolRegistry` of every `ToolFactory` on the class path in an environment with the JSON mapper alone; beside the management builder's own modules the todo and memory factories are there, fail to bind without `TodoListService` and `UserMemoryService`, and are logged as five errors with stack traces on every build — the runtime's tool registry binds the same tools with their services. `mc-agent-command-app` silences that logger.
   Found 2026-11-30 in feature/refactor-tools-api (mc command tool) by the agent. Size: small. Rule: no defensive redundancy (one registry per tool).
+- [ ] **pom.xml (release reactor)** `agents/demo/mc-agent-management-demo` is in `agents/pom.xml` but not in the root reactor, which says it lists every module once; the other demos are there.
+  Found 2026-11-30 in feature/refactor-tools-api (BOM and entry bundles) by the agent. Size: small. Rule: one list per concept.
+- [ ] **mc-bom, mc-agents-parent** A program that imports `mc-bom` without the Spring Boot BOM resolves different foreign versions than the repository tests with: the modules' foreign versions come from `mc-agents-parent` (okhttp, Jackson) and from the Spring Boot BOM that `mc-java-parent` imports (Kotlin's standard library under okhttp, among others), and Maven's nearest-wins picks e.g. `kotlin-stdlib` 1.9.10 outside. Either the BOM pins the foreign libraries the modules use, or the published module POMs carry resolved versions (flatten with dependency resolution).
+  Found 2026-11-30 in feature/refactor-tools-api (BOM and entry bundles) by the agent, resolving `mc-agent-bundle` from a project outside the repository. Size: one wave. Rule: –.
 
 ## Closed
 

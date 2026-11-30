@@ -25,14 +25,12 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jackson-plugin</artifactId>
         </dependency>
+        <!-- The session starter with its stores on files, the built-in tools and the tools of MCP servers. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-starter-session</artifactId>
+            <artifactId>mc-agent-starter-bundle</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-starter-file</artifactId>
+            <type>pom</type>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -40,23 +38,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-document</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools-web</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools-mcp</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-starter-mcp</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

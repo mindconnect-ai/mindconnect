@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-agent-starter-bundle</artifactId>
+    <name>mc-agent-starter-bundle</name>
+    <packaging>pom</packaging>
+    <description>
+        One dependency for a Spring Boot application with agents: the session starter with its
+        stores on files (users, credentials, sessions), the built-in tools (files, bash, web) and
+        the tools of MCP servers with the gateway's starter - what every Spring app of this
+        repository carries. Postgres, namespaces, the agent registry, extensions, workflows and the
+        virtual environment stay their own starters. No code: only dependencies; declare it with
+        type pom.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-starter-session</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-starter-file</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The built-in tools, found through the tool SPI. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools-web</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The tools of MCP servers and the gateway that starts and registers them. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools-mcp</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-starter-mcp</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+</project>

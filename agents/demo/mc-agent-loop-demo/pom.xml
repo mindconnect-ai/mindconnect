@@ -18,35 +18,12 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
-        <!-- The loop put together: AgentLoopBuilder, with the loop and its API. -->
+        <!-- An agent embedded in a program: AgentLoopBuilder and SessionRuntimeBuilder with the model, the built-in tools, annotated tools and the stores on files. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-builder</artifactId>
+            <artifactId>mc-agent-bundle</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <!-- Tools written as annotated methods: @ToolMethod, MethodTool, MethodToolResolver. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-tool-annotation</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- What model(LlmConfig...) needs, optional in the builder: the loop's model on the LLM gateway, -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-llm</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- the LLM runtime put together, -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-builder</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- and our models, with an HTTP client and a mapper of their own. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-model-standard</artifactId>
-            <version>${project.version}</version>
+            <type>pom</type>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

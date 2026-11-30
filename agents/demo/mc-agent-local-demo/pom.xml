@@ -21,23 +21,18 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
-        <!-- The local runtime put together: LocalSessionRuntimeBuilder, with the built-in tools and the
-             directory adapters: instruction files, the skills of home and project, agents, settings files. -->
+        <!-- The local runtime put together: LocalSessionRuntimeBuilder, with the directory adapters: instruction files, the skills of home and project, agents, settings files. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-local</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- What model(LlmConfig...) needs, optional in the builders: the LLM runtime and our models. -->
+        <!-- What model(LlmConfig...) needs, and the rest of an embedded agent. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-builder</artifactId>
+            <artifactId>mc-agent-bundle</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-model-standard</artifactId>
-            <version>${project.version}</version>
+            <type>pom</type>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

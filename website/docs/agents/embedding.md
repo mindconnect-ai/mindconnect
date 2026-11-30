@@ -10,7 +10,10 @@ dependency and one builder, `SessionRuntimeBuilder`, that put the engine and the
 default capabilities together in the process, with agents, tools and skills
 handed over in code. What `build()` returns is the runtime API's port
 `SessionRuntime` (`mc-agent-session-api`): the session and turn services, the
-waiting `start`/`resume`/`ask`, and `close()`.
+waiting `start`/`resume`/`ask`, and `close()`. A program takes it, with the model,
+the built-in tools and the stores on files, as `mc-agent-bundle`; one installation
+for several users as `mc-agent-management-bundle` (see
+[Modules](./modules.md#dependencies--one-per-use-case)).
 
 ```java
 Tool weather = Tool.of("get_weather", "The weather in a city.",

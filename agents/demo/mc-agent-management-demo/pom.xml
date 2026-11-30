@@ -20,28 +20,27 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
-        <!-- The installation put together: ManagementRuntimeBuilder, with the users, the namespaces and the
-             tool registry on files, and the management API. -->
+        <!-- The installation put together: ManagementRuntimeBuilder, with the users, the namespaces and the tool registry on files, on top of mc-agent-bundle. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-management-builder</artifactId>
+            <artifactId>mc-agent-management-bundle</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <!-- What model(LlmConfig...) needs, optional in the builders: the LLM runtime and our models. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-builder</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-model-standard</artifactId>
-            <version>${project.version}</version>
+            <type>pom</type>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

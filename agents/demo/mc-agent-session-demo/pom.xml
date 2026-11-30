@@ -19,66 +19,27 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
-        <!-- The session runtime put together: SessionRuntimeBuilder, with the default capabilities. -->
+        <!-- An agent embedded in a program: AgentLoopBuilder and SessionRuntimeBuilder with the model, the built-in tools, annotated tools and the stores on files. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-builder</artifactId>
+            <artifactId>mc-agent-bundle</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <!-- What model(LlmConfig...) needs, optional in the builders: the LLM runtime and our models, -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-builder</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-model-standard</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- and, for the loop of LoopAndSessionDemo, the loop's model on the LLM gateway. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-llm</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- Tools written as annotated methods: @ToolMethod, MethodTool, MethodToolResolver. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-tool-annotation</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- What tools(BuiltInTools) needs: the tools from the tool SPI, and the shipped files, bash and web tools. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-tools</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools-web</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- RestartDemo: sessions kept on files, FileSessionRepositoryPlugin, and the turns, FileTaskQueuePlugin. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-file</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-taskqueue-file</artifactId>
-            <version>${project.version}</version>
+            <type>pom</type>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

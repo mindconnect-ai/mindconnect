@@ -19,61 +19,19 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
-        <!-- The loop put together: AgentLoopBuilder, with the loop and its API. -->
+        <!-- An agent embedded in a program: AgentLoopBuilder and SessionRuntimeBuilder with the model, the built-in tools, annotated tools and the stores on files. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-builder</artifactId>
+            <artifactId>mc-agent-bundle</artifactId>
             <version>${project.version}</version>
+            <type>pom</type>
         </dependency>
-        <!-- What model(LlmConfig...) needs, optional in the builder: the loop's model, the LLM runtime, our models. -->
+        <!-- The MCP add-on: McpServer and McpToolResolver for the loop; for UserMcpDemo the gateway as plugins with its registrations on files, the tool registry and the users' own tools on files. OrderMcpServer uses the MCP SDK it brings. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-loop-llm</artifactId>
+            <artifactId>mc-agent-mcp-bundle</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-builder</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-model-standard</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- What mcpServer(...) needs: McpToolResolver and McpServer, with the gateway that starts them. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools-mcp</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- UserMcpDemo: the session runtime, the tool registry the gateway's tools land in, the users and their
-             own tools on files, and the gateway as plugins with its registrations on files (McpGatewayPlugin,
-             FileMcpStorePlugin). OrderMcpServer uses the MCP SDK that mc-mcp-proxy brings. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-builder</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-plugin-toolregistry</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-user</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-user-file</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-mcp-gateway</artifactId>
-            <version>${project.version}</version>
+            <type>pom</type>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

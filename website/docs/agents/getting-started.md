@@ -8,9 +8,10 @@ sidebar_position: 1
 ## An agent in your own Java program
 
 The agent loop is a library, put together with one builder. With
-`mc-agent-loop-builder` on the classpath, and for the model of a config
-`mc-agent-loop-llm`, `mc-llm-builder` and `mc-llm-model-standard` (optional in
-the builder: it takes them when they are there), a program with one tool is this:
+`mc-agent-bundle` on the classpath — one dependency, declared with
+`<type>pom</type>` beside the `mc-bom` import, that brings `mc-agent-loop-builder`,
+the model of a config, the built-in tools and the sessions (see
+[Modules](./modules.md#dependencies--one-per-use-case)) — a program with one tool is this:
 
 ```java
 Tool currentTime = Tool.of("current_time", "The current local time in a time zone.",

@@ -9,6 +9,59 @@ The agents area is split into small modules along a core/adapter seam: `-core`
 modules carry the domain and ports (light, no storage/HTTP), their siblings
 carry the implementations.
 
+## Dependencies — one per use case
+
+A program does not have to know the modules below. It imports the BOM, which
+manages the version of every module, and adds one entry bundle per use case
+and one per add-on. A bundle has no code, only dependencies, so it is declared
+with `<type>pom</type>`:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-bom</artifactId>
+            <version>${mindconnect.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+
+<dependencies>
+    <!-- An agent in my program: loop, sessions, model, built-in tools, stores on files. -->
+    <dependency>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agent-bundle</artifactId>
+        <type>pom</type>
+    </dependency>
+    <!-- Add-on: the tools of MCP servers, registered once and switched on per user. -->
+    <dependency>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agent-mcp-bundle</artifactId>
+        <type>pom</type>
+    </dependency>
+</dependencies>
+```
+
+| Entry | Use it for | What it brings |
+|-------|------------|----------------|
+| `mc-agent-bundle` | An agent embedded in a plain Java program: a loop, or sessions | `AgentLoopBuilder` and `SessionRuntimeBuilder`; the model of an `LlmConfig` with our providers (`mc-agent-loop-llm`, `mc-llm-builder`, `mc-llm-model-standard`); the built-in file, bash and web tools; tools from annotated methods; sessions and the turns' task queue on files. A loop-only program carries the session modules too: our own jars, no foreign one. |
+| `mc-agent-management-bundle` | One installation for several users and namespaces, without Spring | `mc-agent-bundle` and `ManagementRuntimeBuilder`: users, namespaces, stored agents and skills, each user's own tools and the tool registry, on files. |
+| `mc-agent-starter-bundle` | A Spring Boot application | The session starter with the stores on files (`mc-agent-starter-session`, `mc-agent-starter-file`), the built-in file, bash and web tools, the tools of MCP servers with the gateway's starter. |
+| `mc-agent-mcp-bundle` | Add-on: MCP servers, beside `mc-agent-bundle` or `mc-agent-management-bundle` | `McpServer` for a loop; `McpGatewayPlugin` with its registrations on files (`FileMcpStorePlugin`), the tool registry, and the users' own tools on files that switch a server on per user. |
+
+What stays one module, added by itself where it is wanted: `mc-agent-local`
+(`LocalSessionRuntimeBuilder`, one person on one machine, beside
+`mc-agent-bundle`), the other tools (`mc-agent-tools-document`,
+`mc-agent-tools-code`, `mc-agent-tools-web-browser`, …) and, in a Spring Boot
+application, the starters for Postgres, namespaces, the agent registry,
+extensions, workflows and the virtual environment (`mc-agent-starter-postgres`,
+`mc-agent-starter-namespace`, `mc-agent-starter-registry`,
+`mc-agent-starter-extension`, `mc-agent-starter-workflow`,
+`mc-agent-starter-virtual-env`).
+
 ## `core/` — runtime & gateway
 
 | Module | Purpose |

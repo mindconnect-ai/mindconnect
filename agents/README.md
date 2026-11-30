@@ -42,6 +42,14 @@ the finished report:
 
 ## Modules
 
+A program needs none of the modules below by name: it imports the BOM
+`mc-bom` and adds one entry bundle per use case — `mc-agent-bundle` (an agent
+in a Java program: loop, sessions, model, built-in tools, stores on files),
+`mc-agent-management-bundle` (several users and namespaces, without Spring),
+`mc-agent-starter-bundle` (Spring Boot) — and `mc-agent-mcp-bundle` for MCP
+servers; see `website/docs/agents/modules.md`. The demos under `demo/` are
+built that way.
+
 ### `core/` — libraries (no runnable apps)
 
 | Module | Purpose |
