@@ -187,7 +187,7 @@ class TurnAfterRestartTest {
         try (ManagementRuntime after = installation()) {
             SessionRuntime sessions = after.sessionRuntime();
             model.answer(TurnMessage.assistant("Hello again."));
-            Turn second = sessions.start(sessions.resumeSession(session.id()), "Still there?");
+            Turn second = sessions.start(sessions.session(session.id()), "Still there?");
 
             assertThat(second.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(sessions.turnService().find(first.id())).isEmpty();
@@ -236,7 +236,7 @@ class TurnAfterRestartTest {
 
         try (ManagementRuntime after = installation()) {
             SessionRuntime sessions = after.sessionRuntime();
-            Session resumed = sessions.resumeSession(session.id());
+            Session resumed = sessions.session(session.id());
             model.answer(TurnMessage.assistant("Done."), TurnMessage.assistant("Still here."));
             Turn ended = sessions.attach(sessions.turnService().find(running).orElseThrow(), event -> { });
 
@@ -267,7 +267,7 @@ class TurnAfterRestartTest {
 
         try (ManagementRuntime after = installation(crashed, PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue())) {
             SessionRuntime sessions = after.sessionRuntime();
-            Session resumed = sessions.resumeSession(session.id());
+            Session resumed = sessions.session(session.id());
 
             assertThat(sessions.turnService().find(running)).hasValueSatisfying(turn ->
                     assertThat(turn.status()).isEqualTo(TurnStatus.FAILED));
@@ -288,7 +288,7 @@ class TurnAfterRestartTest {
 
     private ManagementRuntime installation(Path dataDirectory, Duration approvalTimeLimit) {
         return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(dataDirectory)
-                .registryTool(deploy).agent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
+                .registryTool(deploy).subAgent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit).build();
     }
 

@@ -73,19 +73,20 @@ try (LlmGatewayBundle llm = new LlmGatewayBuilder()
 ### Steering, follow-ups and turns under way
 
 A program that lets its user talk while a turn runs, or comes back to a session
-after a restart, has seven more calls:
+after a restart, has eight more calls:
 
 ```java
 Session session = runtime.openSession(assistant);                 // new session
-Session session = runtime.resumeSession(sessionId);               // continue after a restart
+Session session = runtime.session(sessionId);                     // continue after a restart
 Optional<Turn> open = runtime.unfinishedTurn(session);            // a turn still running or waiting
 Turn turn = runtime.attach(open.get(), listener);                 // follow a turn already under way
 runtime.steer(session, "Skip vendor C, they went out of business."); // into the running turn
 runtime.followUp(session, "Then summarise it in three lines.");      // queued for after the turn
 List<TurnMessage> stored = runtime.messages(session);               // what the session stored, oldest first
+runtime.cancel(turn);                                              // stop it; it ends cancelled
 ```
 
-- `resumeSession` returns the stored session and throws an
+- `session(sessionId)` returns the stored session and throws an
   `IllegalArgumentException` naming the id when there is none; it needs a
   durable store (files, Postgres) to outlive the process.
 - A turn outlives the process only on a durable queue: with sessions on files,
@@ -159,13 +160,13 @@ the messages it sums up, and the user told that a session was opened.
 | Call | What it sets |
 |---|---|
 | `model(LlmConfig...)` / `chatGateway(LlmChatGateway)` with `defaultModel(String)` / `modelGateway(ModelGateway)` | the model the turns ask, one of the three ways; needed unless a plugin provides one. Configs in code through our models, a gateway built elsewhere, or the loop's port written by the program. An agent whose model settings name none runs on the default model (the first config, or the one `defaultModel` names), so it is stated once. Two of the three ways together, or `defaultModel` with `modelGateway`, fail at `build()` |
-| `agent(…)`, `tool(…)`, `skill(…)` | agents the session's agents find by name — a sub-agent a caller names, a reviewer — tools and skills, handed over in code. The agent that answers in a session is the one it is opened with (`SessionSpec.of(agent)`), which needs no `agent(…)` |
+| `subAgent(…)`, `tool(…)`, `skill(…)` | agents the session's agents find by name — a sub-agent a caller names, a reviewer — tools and skills, handed over in code. The agent that answers in a session is the one it is opened with (`SessionSpec.of(agent)`), which needs no `subAgent(…)`; `agent(…)` is only on `AgentLoopBuilder`, where it is the agent the loop runs |
 | `toolResolver(…)` | where tools come from besides the ones handed over one by one: the same `ToolResolver` a bare loop takes, or a `SessionToolResolver` for tools that depend on the session; closed with the runtime |
 | `tools(BuiltInTools.in(workspace))` | our tools — bash, files, web — below a working directory; an agent is offered the ones it names. In a session opened with a working directory (`SessionSpec.of(agent).inDirectory(path)`) they work there instead, so `tools(BuiltInTools.all())` is enough when every session names its own; without one they work below the user's home. What they read is a `setting(…)` like any plugin's: `setting(WebSearchToolFactory.API_KEY, key)`; without it `web_search` is not offered. Needs `mc-agent-loop-tools` and the tool modules |
 | `mcpServer(McpServer…)` | the tools of MCP servers; needs `mc-agent-tools-mcp` |
 | `skillResolver(…)`, `agentResolver(…)`, `skillDirectory(Path)`, `agentDirectory(Path)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads |
 | `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves. A refused message throws a `TurnRefusedException` from `start`, `ask` and `followUp`, whose `reason()` is what the guard said; it is an `IllegalArgumentException`, so the REST APIs answer it with 400 as before. An input guard reads the text with `request().text()`; an output guard changes the answer with `answer.withText(…)`, which keeps its id and metadata |
-| `permissionRule(PermissionRule…)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `AgentLoopBuilder`; tools no rule names are allowed by default |
+| `permissionRule(PermissionRule…)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `AgentLoopBuilder`; tools no rule names are allowed by default. `unruledTools(effect)` is the plugin setting `PermissionPlugin.UNRULED` (`agent.tools.unruled`), which a `setting(…)` or a setting source can give as well |
 | `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-loop-pebble`; without one instructions are read as written |
 | `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
@@ -197,7 +198,7 @@ more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, 
 | `LlmGatewayPlugin`, `ModelGatewayPlugin` | the stored LLM configurations as models: a gateway per provider family behind one chat that routes by the configuration's name, embeddings, transcription, credentials encrypted — and the loop's model port over it with a key, a trace of every provider call — and the runtime's model on top |
 | `ToolRegistryPlugin` | the tool registry over the `mc-agent-tools-*` modules on the classpath, less the tools switched off, with the operator's settings laid over them; a tool asks its environment for a service of the runtime, a service of the host, or a setting |
 | `FileStorePlugin` | the file store uploads go into, the vector stores, and the reader that hands a model the bytes of a file |
-| `ManagementPlugin` | `AgentManagement` and `SessionManagement` over the stores, the stored agents as the agents found by name, a session's status (`IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`) and what a user is told about their sessions (`SessionManagement.lifecycle`) |
+| `ManagementPlugin` | `AgentManagement` and `SessionManagement` over the stores, the stored agents as the agents found by name, a session's status (`IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`) and what a user is told about their sessions (`SessionManagement.subscribe`) |
 | `DirectoryPlugin` | each user's home, the directories a session may work in, and what the model is told about them |
 | `SkillSourcePlugin` | [skills](./skills.md) from the project, the user's directory (`SkillFilePlugin` of `mc-agent-session-directory`) and the store, in that order |
 | `JtokkitTokenizerPlugin` | token counts from a tokenizer instead of an estimate |
@@ -249,9 +250,10 @@ made: sessions, stored agents, stored skills, users, namespaces and each user's 
 data directory, `ManagementPlugin` over them, the tool registry with the tools of the class path and
 the built-in tools working in each session's working directory. It builds a
 `ManagementRuntime` (`mc-agent-management-api`): `sessionRuntime()`, `agentManagement()`,
-`sessionManagement()`, `userService()`, `userToolService()`, `namespaceService()`, `runIn(scope, body)`
-and `subscribe(user, listener)`, which hears every event of every session of one user — in every
-namespace, those opened later and the sub-agents' too — each naming its session.
+`sessionManagement()`, `userService()`, `userToolService()`, `namespaceService()` and
+`runIn(scope, body)`. `sessionRuntime().subscribe(user, listener)` hears every event of every
+session of one user — in every namespace, those opened later and the sub-agents' too — each naming
+its session.
 
 The plugins, in the one order the server installs them too — the Spring starter builds its runtime
 with this builder: `MigrationPlugin`, `LlmCallTracePlugin`, `ToolRegistryPlugin`, the directory
@@ -272,6 +274,16 @@ installation's plugins out for a host that installs it itself — the server lea
 `FileTaskQueuePlugin` and keeps its own queue (`mindconnect.task-queue.*`); `userHomes()` is a server's directories — a home per
 user below the data directory, sessions within it, the instruction files, skill files and a
 project's agents read where the settings say — with the registry's tools alone.
+
+Beside these it takes the session builder's `model(…)`, `chatGateway(…)`, `defaultModel(…)`,
+`modelGateway(…)`, `subAgent(…)`, `skill(…)`, `permissionRule(…)`, `unruledTools(…)`,
+`approvalMemory(…)`, `inputGuard(…)`, `outputGuard(…)`, `promptRenderer(…)`, `promptVariable(…)` and
+`setting(…)`, with the same meaning. It leaves out what an installation does another way: the tools are
+the registry's (`registryTool`, below), so there is no `tool(…)`, `toolResolver(…)`, `tools(…)` or
+`mcpServer(…)`; directories of skills and agents are `skillFiles(…)` and `userAgents(…)`, so there is
+no `skillDirectory(…)` or `agentDirectory(…)`; and skills or agents from elsewhere come from a
+`plugin(…)` that contributes a `SessionSkillResolver` or `SessionAgentResolver`, not from
+`skillResolver(…)` or `agentResolver(…)`.
 
 `registryTool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: unlike the session builder's `tool(…)`, which only offers it to the agents that name it, a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. The registry allows every tool an agent names only where no rule says otherwise: `permissionRule(…)` and the settings files hold for a registry tool as for any other.
 
@@ -317,8 +329,7 @@ of the same name wins), `settingsFiles(userDirectory)` (permission rules and mod
 The directory adapters these switches turn on live on the session level, in
 `mc-agent-session-directory`: `DirectoryPromptPlugin`, `SkillFilePlugin`, `ProjectAgentPlugin`,
 `UserAgentPlugin`, `SettingsFilePlugin`. `SkillSourcePlugin` (management) puts the stored skills
-below the files: project over user over stored. `subscribe(user, listener)` is the session
-runtime's `SessionRuntime.subscribe`, which every runtime has.
+below the files: project over user over stored.
 
 ### One person on one machine, without management
 
@@ -326,10 +337,10 @@ runtime's `SessionRuntime.subscribe`, which every runtime has.
 home (`~/.mindconnect` unless `home(path)` says otherwise) — `AGENTS.md`, `skills/`, `agents/`,
 `settings.json`, the sessions on files in `data/` — every file of the working directory read, the
 built-in tools working there, for `SessionSpec.LOCAL_USER`. There are no stored agents: agents come
-from code (`agent(…)`), the project and the home.
+from code (`subAgent(…)`), the project and the home.
 
 ```java
-try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).agent(coder).build()) {
+try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).subAgent(coder).build()) {
     Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
     try (Subscription events = runtime.subscribe(SessionSpec.LOCAL_USER, event ->
             System.out.println(event.sessionId().value() + " " + event.kind()))) {
@@ -343,9 +354,11 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).age
 #### A harness of one's own
 
 A department that ships its own harness adds its parts on top, with the names and meaning of
-`SessionRuntimeBuilder`: `tool(Tool…)`, `skill(SkillDefinition)`, `plugin(Plugin)`,
-`setting(setting, value)`, `inputGuard(…)`, `outputGuard(…)`, `unruledTools(effect)`. How they
-combine with what the builder installs:
+`SessionRuntimeBuilder`: `subAgent(…)`, `tool(Tool…)`, `toolResolver(…)`, `skill(SkillDefinition)`,
+`skillDirectory(Path)`, `agentDirectory(Path)`, `plugin(Plugin)`, `without(Class)`,
+`setting(setting, value)`, `inputGuard(…)`, `outputGuard(…)`, `permissionRule(…)`,
+`unruledTools(effect)`, `promptRenderer(…)`, `promptVariable(…)`. How they combine with what the
+builder installs:
 
 - **A tool** comes beside the built-in tools and wins a name it shares with one of them.
 - **A skill** given in code comes beside the skills of the home and the project and wins a name it
@@ -359,13 +372,15 @@ combine with what the builder installs:
   skills, agents, settings) is refused: those follow `home(path)`.
 - **`unruledTools(effect)`** holds for a tool neither the settings files nor `permissionRule(…)` cover.
 
-There is no `mcpServer(…)`: the MCP client is a foreign library `mc-agent-local` does not bring; a
-program that needs MCP servers puts its runtime together with `SessionRuntimeBuilder`.
+There is no `mcpServer(…)`: the MCP client is a foreign library `mc-agent-local` does not bring. Nor
+is there `tools(…)` (every built-in tool is on), `approvalMemory(…)` ("allow for good" is kept in the
+home's settings file), `skillResolver(…)`, `agentResolver(…)` or `registry(…)`. A program that needs
+one of those puts its runtime together with `SessionRuntimeBuilder`.
 
 ```java
 try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
         .model(config)
-        .agent(companyCoder)
+        .subAgent(companyCoder)
         .tool(Tool.of("look_up_ticket", "Looks a ticket up by its key.", schema, arguments -> tracker.find(arguments)))
         .skill(SkillDefinition.of("customer-reply", "How we answer a customer.", "Two sentences, name the ticket."))
         .permissionRule(PermissionRule.deny("bash"))
@@ -451,7 +466,7 @@ submitted. The request carries what the answer needs, so a program answers
 without searching:
 
 ```java
-runtime.sessionService().stream(session.id(), true, event -> {
+runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
     if (event.typed() instanceof TurnInterruptionEvent.ApprovalRequested request) {
         runtime.turnService().resume(TurnId.of(request.turnId()),
                 List.of(InterruptionAnswer.approve(request.callId())));
@@ -471,10 +486,11 @@ after that, or after someone else's, is passed over.
 
 A session has one stream. It tells all of what happens in it — the answer as
 it is written, the tool calls, a question a turn stops for, how a turn ends —
-and, when asked, of the sessions of its sub-agents too:
+and, with `subscribeIncludingChildSessions`, of the sessions of its sub-agents too;
+`subscribe(sessionId, listener)` hears the one session alone:
 
 ```java
-runtime.sessionService().stream(sessionId, true, event -> {
+runtime.sessionService().subscribeIncludingChildSessions(sessionId, event -> {
     switch (event.typed()) {
         case TurnStreamEvent.TextDelta token -> print(token.text());
         case TurnStreamEvent.ToolCallStarted call -> show(call.toolName(), call.arguments());
@@ -536,7 +552,7 @@ is a session's `status`, read with the session
 management tells:
 
 ```java
-registry.get(SessionManagement.class).lifecycle(userId, event -> {
+registry.get(SessionManagement.class).subscribe(userId, event -> {
     switch (event) {
         case SessionLifecycleEvent.Opened opened -> addRow(opened.sessionId());
         case SessionLifecycleEvent.Renamed renamed -> rename(renamed.sessionId(), renamed.title());

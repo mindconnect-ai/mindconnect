@@ -1,5 +1,6 @@
 package ai.mindconnect.demo.session;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -59,7 +60,7 @@ public final class BackgroundSubAgentDemo {
                 in the same turn. When a message "[sub-agent session ...]" arrives with the research, report it to
                 the user in two sentences.
                 """)
-                .withSubAgent("researcher");
+                .withSubAgents(List.of("researcher"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -67,7 +68,7 @@ public final class BackgroundSubAgentDemo {
                         .model("gpt-5.4-mini")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .agent(researcher)
+                .subAgent(researcher)
                 // Offered only to the agent that names it: the researcher.
                 .tool(MethodTool.of(BackgroundSubAgentDemo::archiveSearch))
                 .build()) {
@@ -76,7 +77,7 @@ public final class BackgroundSubAgentDemo {
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             Map<TurnId, Boolean> leadTurnsEnded = new ConcurrentHashMap<>();
             long start = System.currentTimeMillis();
-            try (Subscription events = runtime.sessionService().stream(session.id(), true, event -> {
+            try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 String at = String.format("%5.1fs", (System.currentTimeMillis() - start) / 1000.0);
                 if (fromLead && event.turnId() != null && !leadTurns.containsKey(event.turnId())) {
@@ -95,7 +96,7 @@ public final class BackgroundSubAgentDemo {
                             System.out.printf("%n%s [researcher calls %s]%n", at, call.toolName());
                     case SessionStreamEvent.Done done when !fromLead ->
                             System.out.printf("%n%s [researcher's turn %s, session %s]%n", at, done.status(),
-                                    runtime.resumeSession(event.sessionId()).metadata()
+                                    runtime.session(event.sessionId()).metadata()
                                             .get(Session.SUB_AGENT_SESSION_NAME));
                     case SessionStreamEvent.Done done when fromLead && event.turnId() != null -> {
                         leadTurnsEnded.put(event.turnId(), true);

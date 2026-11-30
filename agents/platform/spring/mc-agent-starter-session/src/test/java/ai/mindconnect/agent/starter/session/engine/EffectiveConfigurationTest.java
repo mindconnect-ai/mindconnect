@@ -99,7 +99,7 @@ class EffectiveConfigurationTest {
                     assertThat(traces.findBySession(root.id())).hasSize(3);
 
                     context.getBean(AgentManagement.class).create(ManagedAgent.of(HELPER));
-                    AgentDefinition caller = HELPER.withSubAgent("helper");
+                    AgentDefinition caller = HELPER.withSubAgents(List.of("helper"));
                     Session child = sessions.open(new SessionSpec(UserId.of("ada"), root.id(), HELPER, Map.of()));
                     Session grandchild = sessions.open(new SessionSpec(UserId.of("ada"), child.id(), HELPER, Map.of()));
                     ChildSessionFactory children = registry.get(ChildSessionFactory.class);

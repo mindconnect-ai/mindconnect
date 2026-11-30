@@ -83,7 +83,7 @@ class SessionStatusTest {
     private static final String OPERATES = "You operate.";
     private static final AgentDefinition OPERATOR = askingToDeploy(AgentDefinition.of("operator", "Deploys.", OPERATES));
     private static final AgentDefinition LEAD = askingToDeploy(AgentDefinition.of("lead", "Delegates.", LEADS)
-            .withTool("hold").withSubAgent("operator"));
+            .withTool("hold").withSubAgents(List.of("operator")));
 
     @TempDir
     Path data;
@@ -107,7 +107,7 @@ class SessionStatusTest {
 
     private void assemble() {
         runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .registryTool(hold, deploy).agent(LEAD).agent(OPERATOR).build();
+                .registryTool(hold, deploy).subAgent(LEAD).subAgent(OPERATOR).build();
         turns = runtime.sessionRuntime().turnService();
         lead = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD));
     }

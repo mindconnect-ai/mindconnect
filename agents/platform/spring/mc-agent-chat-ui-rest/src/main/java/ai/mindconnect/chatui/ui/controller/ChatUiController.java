@@ -448,7 +448,7 @@ public class ChatUiController {
                 default -> { }
             }
         };
-        var stream = runtimeSessions.stream(chat, true, heard::accept);
+        var stream = runtimeSessions.subscribeIncludingChildSessions(chat, heard::accept);
         Runnable unfollow = stream::close;
         answer.whenComplete((text, failure) -> unfollow.run());
         try {
@@ -721,8 +721,8 @@ public class ChatUiController {
                         .toList(),
                 FALLBACK_MAX_ROUNDS,
                 // Its own id, as every agent has one: the tools read whose agent calls them.
-                Map.of(AgentDefinition.AGENT_ID, java.util.UUID.randomUUID().toString(),
-                        AgentDefinition.SUB_AGENT, List.of()));
+                Map.of(AgentDefinition.AGENT_ID, java.util.UUID.randomUUID().toString()))
+                .withSubAgents(List.of());
     }
 
     /** The default prompt of a chat that has no agent behind it. */
@@ -1240,7 +1240,7 @@ public class ChatUiController {
         // binding's approval flag or mount directory survives the next click.
         var changed = ChatAgent.withTools(effective.definition(), pickTools(effective, chosen));
         if (subAgents != null) {
-            changed = AgentMetadata.withSubAgents(changed, subAgents);
+            changed = changed.withSubAgents(subAgents);
         }
         // Switching a tool on and straight back off writes nothing: a chat that refers to its agent
         // keeps referring to it until something really differs.

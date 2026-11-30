@@ -70,7 +70,7 @@ class PluginsWithoutTaskQueueTest {
     private static final AgentDefinition LEAD = new AgentDefinition("lead", "Leads.", "You lead.",
             ModelSettings.NONE,
             List.of(ToolBinding.of("web_search"), ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")),
-            10, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
+            10, Map.of()).withSubAgents(List.of("researcher"));
     private static final AgentContext CONTEXT = new AgentContext(SESSION, LEAD, TurnId.of("t1"));
 
     private PluginRegistry registry;
@@ -109,7 +109,7 @@ class PluginsWithoutTaskQueueTest {
     @Test
     void an_agent_that_picks_its_skills_sees_and_loads_only_those() {
         AgentDefinition picky = new AgentDefinition("picky", "Picks.", "You pick.", ModelSettings.NONE, List.of(), 5,
-                Map.of(AgentDefinition.SKILL, List.of("other")));
+                Map.of()).withSkills(List.of("other"));
         AgentContext context = new AgentContext(SESSION, picky, CONTEXT.turnId());
         ToolCall load = new ToolCall("c1", "skill", Map.of("name", "citations"));
 
@@ -205,7 +205,7 @@ class PluginsWithoutTaskQueueTest {
         AgentDefinition titles = new AgentDefinition("titles", "Names chats.", "You name.", ModelSettings.NONE,
                 List.of(), 5, Map.of(AgentMetadata.CALLABLE, false));
         AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.NONE, List.of(), 10,
-                Map.of(AgentDefinition.SUB_AGENT, List.of("researcher", "titles")));
+                Map.of()).withSubAgents(List.of("researcher", "titles"));
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(titles)));
         SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
 

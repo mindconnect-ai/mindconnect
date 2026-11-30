@@ -53,7 +53,7 @@ class SessionRuntimeOnFilesTest {
         }
 
         try (SessionRuntime after = runtime()) {
-            Session resumed = after.resumeSession(session.id());
+            Session resumed = after.session(session.id());
             assertThat(resumed.id()).isEqualTo(session.id());
             assertThat(after.ask(resumed, "And now?")).isEqualTo("Hello.");
         }

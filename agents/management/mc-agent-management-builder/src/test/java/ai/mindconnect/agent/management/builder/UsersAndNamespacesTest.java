@@ -135,7 +135,7 @@ class UsersAndNamespacesTest {
 
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(GLOBEX, ANNA), () -> {
-                runtime.sessionRuntime().ask(runtime.sessionRuntime().resumeSession(sameId), "Question in globex");
+                runtime.sessionRuntime().ask(runtime.sessionRuntime().session(sameId), "Question in globex");
             });
 
             assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> said(runtime, sameId)))
@@ -159,7 +159,8 @@ class UsersAndNamespacesTest {
     void a_subscriber_hears_the_sessions_of_its_user_in_every_namespace_and_nobody_elses() throws InterruptedException {
         try (ManagementRuntime runtime = runtime()) {
             List<SessionId> heard = new CopyOnWriteArrayList<>();
-            try (Subscription subscription = runtime.subscribe(ANNA, event -> heard.add(event.sessionId()))) {
+            try (Subscription subscription = runtime.sessionRuntime().subscribe(ANNA,
+                    event -> heard.add(event.sessionId()))) {
                 Session annaInAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> asked(runtime, ANNA));
                 Session annaInGlobex = runtime.runIn(Scope.of(GLOBEX, ANNA), () -> asked(runtime, ANNA));
                 Session bobInAcme = runtime.runIn(Scope.of(ACME, BOB), () -> asked(runtime, BOB));

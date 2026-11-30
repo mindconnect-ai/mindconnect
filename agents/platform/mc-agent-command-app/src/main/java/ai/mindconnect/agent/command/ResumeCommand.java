@@ -83,6 +83,6 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
         });
         TextStream stream = new TextStream(context.out(), !context.json());
         Turn turn = sessions.turnService().find(TurnId.of(followed)).orElseThrow();
-        return TurnResult.of(sessions.resume(turn, stream, byTurn.get(followed))).result(stream.streamed());
+        return TurnResult.of(sessions.resume(turn, byTurn.get(followed), stream)).result(stream.streamed());
     }
 }

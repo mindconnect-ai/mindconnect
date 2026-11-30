@@ -54,7 +54,7 @@ public final class BackgroundApprovalDemo {
                 and "background": true, and tell the user it is under way. When a message
                 "[sub-agent session ...]" arrives, report it to the user in one sentence.
                 """)
-                .withSubAgent("operator");
+                .withSubAgents(List.of("operator"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -62,7 +62,7 @@ public final class BackgroundApprovalDemo {
                         .model("gpt-5.4-mini")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .agent(operator)
+                .subAgent(operator)
                 .tool(MethodTool.of(BackgroundApprovalDemo::restartService))
                 .permissionRule(PermissionRule.ask("restart_service"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, Duration.ofMinutes(10))
@@ -70,7 +70,7 @@ public final class BackgroundApprovalDemo {
 
             Session session = runtime.openSession(lead);
             Map<TurnId, Boolean> leadTurnsEnded = new ConcurrentHashMap<>();
-            try (Subscription events = runtime.sessionService().stream(session.id(), true, event -> {
+            try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 switch (event.typed()) {
                     case ApprovalRequested request -> {

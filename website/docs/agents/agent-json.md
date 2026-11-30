@@ -56,7 +56,7 @@ The format of a file in
 | `status` | enum | `DRAFT`, `ACTIVE` (usable) or `DEPRECATED`. |
 | `memoryConfig` | object | Working-memory strategy (see below). |
 | `skills` | object? | Optional: `{ "mode": "SPECIFIC", "names": ["weekly-report", …] }` — which [skills](./skills.md) the agent may load. `mode` is `ALL` (the default, also when the field is absent: every skill the installation, the user and the project have), `SPECIFIC` (only `names`) or `NONE` (no `skill` tool, nothing about skills in the prompt). |
-| `callableAgents` | array | The agents this one may hand work to, by name. Naming any gives it `run_agent`, `run_agents` and `list_agents`; empty or absent, it calls no other agent. |
+| `callableAgents` | array | The agent's sub-agents: the agents this one may hand work to, by name; stored as `subAgents` of the definition. Naming any gives it `run_agent`, `run_agents` and `list_agents`; empty or absent, it calls no other agent. |
 | `callableByAgents` | boolean? | `false` for agents the runtime calls on its own (title generator, summarizers): no agent is offered them as a sub-agent and `run_agent` refuses them. Absent means `true`. |
 | `responseReviewers` | array | The agents the answer passes through before the user sees it, in order (e.g. `answer-relevance-checker`). Empty for none. The admin UI offers the agents in the `reviewer` group. |
 | `tools` | array | The tools this agent may call (see below). The delegation tools and `tool_search` are never listed here — the runtime adds them (see the table below). |

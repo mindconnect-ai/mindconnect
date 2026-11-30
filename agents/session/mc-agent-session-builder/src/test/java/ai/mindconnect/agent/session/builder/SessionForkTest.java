@@ -92,7 +92,7 @@ class SessionForkTest {
         assertThat(fork.agent()).isEqualTo(ASSISTANT);
         assertThat(fork.metadata()).containsEntry(Session.WORKING_DIRECTORY, "/work/project")
                 .doesNotContainKey(Session.SUB_AGENT_SESSION_NAMES);
-        assertThat(runtime.resumeSession(original.id()).metadata())
+        assertThat(runtime.session(original.id()).metadata())
                 .containsEntry(Session.SUB_AGENT_SESSION_NAMES, List.of("verifier-1"));
     }
 
@@ -182,7 +182,7 @@ class SessionForkTest {
         try (SessionRuntime after = onFiles()) {
             assertThat(after.sessionService().list(ADA)).extracting(Session::id)
                     .containsExactly(fork.id(), original.id());
-            assertThat(asked(after, after.resumeSession(fork.id()), "Drop C.", "A, B."))
+            assertThat(asked(after, after.session(fork.id()), "Drop C.", "A, B."))
                     .containsExactly("List the vendors.", "Drop C.");
         }
     }

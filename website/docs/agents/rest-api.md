@@ -102,7 +102,8 @@ written before 1.0 — fields flat, `systemPrompt`, `llmConfigName`,
 `memoryConfig` — is still read, and stored in the shape above. `POST` and `PUT`
 take the flat fields they always took (`name`, `description`, `systemPrompt`,
 `welcomeMessage`, `llmConfigName`, and on `PUT` also `maxIterations`,
-`responseReviewers`, `callableAgents`, `skills` as `{mode, names}`, `version`).
+`responseReviewers`, `callableAgents` — the sub-agents, stored as `subAgents` —, `skills` as
+`{mode, names}`, `version`).
 
 A session is answered as `{id, userId, parentId, agentId, title, type, status,
 workingDir, additionalDirs, createdAt}`. `status` says what goes on in it and in

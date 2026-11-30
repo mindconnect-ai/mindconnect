@@ -58,7 +58,7 @@ public class TurnFrameStream {
         CompletableFuture<Void> over = new CompletableFuture<>();
         // Followed before the turn goes on, and from now: a turn that is continued has said things
         // before, and those were streamed to whoever asked then.
-        Subscription following = registry.get(SessionService.class).stream(sessionId, true, event -> {
+        Subscription following = registry.get(SessionService.class).subscribeIncludingChildSessions(sessionId, event -> {
             TurnId turnId = turn.join();
             if (over.isDone() || turnId == null) {
                 return;

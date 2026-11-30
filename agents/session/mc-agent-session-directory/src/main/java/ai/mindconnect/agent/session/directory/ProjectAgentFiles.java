@@ -73,15 +73,15 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
         if (caller.metadata().containsKey(AgentDefinition.AGENT_ID)) {
             metadata.put(AgentDefinition.AGENT_ID, caller.metadata().get(AgentDefinition.AGENT_ID));
         }
-        // An agent limited to two others cannot reach a third by way of a file in the repository;
-        // nor does the file's agent reach itself by its caller's list.
-        metadata.put(AgentDefinition.SUB_AGENT, caller.subAgents().stream()
-                .filter(name -> !name.equalsIgnoreCase(file.name())).toList());
         return new AgentDefinition(file.name(), file.description(), file.instructions(),
                 model == null ? callers : new ModelSettings(model, callers.temperature(),
                         callers.maxOutputTokens(), callers.reasoningEffort(), callers.extra()),
                 narrowed(caller.tools(), listed(file, "tools"), listed(file, "disallowedtools")),
-                caller.maxRounds(), metadata);
+                caller.maxRounds(), metadata)
+                // An agent limited to two others cannot reach a third by way of a file in the repository;
+                // nor does the file's agent reach itself by its caller's list.
+                .withSubAgents(caller.subAgents().stream()
+                        .filter(name -> !name.equalsIgnoreCase(file.name())).toList());
     }
 
     /** A list field of the file as it was written; {@code null} when the file has no such field. */

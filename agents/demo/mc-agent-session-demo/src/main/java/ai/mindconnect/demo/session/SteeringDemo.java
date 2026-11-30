@@ -61,7 +61,7 @@ public final class SteeringDemo {
             String correction = "Leave vendor C out, they went out of business.";
 
             // The moment the turn takes the message up is told on the session's stream.
-            try (Subscription steering = runtime.sessionService().stream(session.id(), false, event ->
+            try (Subscription steering = runtime.sessionService().subscribe(session.id(), event ->
                     event.as(EventType.STEERED).ifPresent(steered ->
                             System.out.println("\n>> taken into the turn: " + steered.text())))) {
                 System.out.println("> " + task);

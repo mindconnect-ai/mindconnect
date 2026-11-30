@@ -41,8 +41,8 @@ class DirectoryAgentResolverTest {
         assertThat(verifier.modelSettings().reasoningEffort()).isEqualTo("low");
         assertThat(verifier.tools()).containsExactly(ToolBinding.of("bash"), ToolBinding.of("file_read"));
         assertThat(verifier.maxRounds()).isEqualTo(6);
-        assertThat(verifier.metadata()).containsEntry(AgentDefinition.SUB_AGENT, List.of("fact-checker"))
-                .containsEntry("tools", "bash, file_read");
+        assertThat(verifier.subAgents()).containsExactly("fact-checker");
+        assertThat(verifier.metadata()).containsEntry("tools", "bash, file_read");
     }
 
     @Test

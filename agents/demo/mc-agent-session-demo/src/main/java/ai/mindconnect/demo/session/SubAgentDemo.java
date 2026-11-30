@@ -2,6 +2,7 @@ package ai.mindconnect.demo.session;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -34,7 +35,7 @@ public final class SubAgentDemo {
         AgentDefinition assistant = AgentDefinition.of("assistant", "Delegates what it cannot do itself.",
                 "You have no web access yourself. Hand anything on the web to the web-researcher, "
                         + "then answer in one sentence.")
-                .withSubAgent("web-researcher");
+                .withSubAgents(List.of("web-researcher"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -42,7 +43,7 @@ public final class SubAgentDemo {
                         .model("gpt-5.4-mini")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .agent(researcher)
+                .subAgent(researcher)
                 .tools(BuiltInTools.in(Files.createTempDirectory("sub-agent-demo")))
                 .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
                 .build()) {

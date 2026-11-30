@@ -383,7 +383,7 @@ class RepositorySessionManagementTest {
             throws InterruptedException {
         SessionId top = open("top", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
         List<SessionLifecycleEvent> told = new java.util.concurrent.CopyOnWriteArrayList<>();
-        watched.lifecycle(ADA, told::add);
+        watched.subscribe(ADA, told::add);
         running.put(top, TurnStatus.INTERRUPTED);
         open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, top, "c1"), asked(Interruption.TOOL_APPROVAL, top, "c2")));
         lifecycle.onEvent(SessionEvent.of(top, TurnId.of("t1"), null, new SessionStreamEvent.Waiting()));
@@ -453,8 +453,8 @@ class RepositorySessionManagementTest {
         SessionManagement telling = watched;
         List<SessionLifecycleEvent> ada = new java.util.concurrent.CopyOnWriteArrayList<>();
         List<SessionLifecycleEvent> bob = new java.util.concurrent.CopyOnWriteArrayList<>();
-        telling.lifecycle(ADA, ada::add);
-        telling.lifecycle(UserId.of("bob"), bob::add);
+        telling.subscribe(ADA, ada::add);
+        telling.subscribe(UserId.of("bob"), bob::add);
 
         SessionId id = telling.open(ADA, null, new SessionAgent.Own(HELPER, null), null, SessionDirectories.NONE).id();
         SessionId below = open("below", "ada", id.value(), "2026-11-01T00:00:00Z", Map.of()).id();

@@ -101,7 +101,7 @@ class SessionTreeApprovalTest {
     private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
             ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of());
     private static final AgentDefinition BOSS = new AgentDefinition("boss", "Delegates.", LEADS, ModelSettings.NONE,
-            ToolBinding.allOf("bash", "pause"), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("operator")));
+            ToolBinding.allOf("bash", "pause"), 5, Map.of()).withSubAgents(List.of("operator"));
     private static final String REPORT_START = "[sub-agent session operator-1]";
 
     private final ScriptedGateway model = new ScriptedGateway();
@@ -141,7 +141,7 @@ class SessionTreeApprovalTest {
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
-        sessions.stream(lead.id(), true, event -> heard.add(event.typed()));
+        sessions.subscribeIncludingChildSessions(lead.id(), event -> heard.add(event.typed()));
     }
 
     @AfterEach

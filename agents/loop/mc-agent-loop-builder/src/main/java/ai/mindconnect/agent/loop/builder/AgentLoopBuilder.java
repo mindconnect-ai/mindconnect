@@ -12,6 +12,7 @@ import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
@@ -75,6 +76,7 @@ public final class AgentLoopBuilder {
     private ModelGateway modelGateway;
     private AgentDefinition agent;
     private String instructions;
+    private PermissionEffect unruledTools = PermissionEffect.ALLOW;
     private PromptRenderer promptRenderer = (template, variables) -> template;
 
     /**
@@ -204,6 +206,15 @@ public final class AgentLoopBuilder {
     }
 
     /**
+     * What holds for a tool no rule covers: the same as a {@link PermissionRule#ANY} rule after the
+     * program's. Allowed unless said otherwise: the program chose its tools itself.
+     */
+    public AgentLoopBuilder unruledTools(PermissionEffect effect) {
+        this.unruledTools = effect;
+        return this;
+    }
+
+    /**
      * How instructions written as a template become what the model reads, such as
      * {@code new PebblePromptRenderer()} of {@code mc-agent-loop-pebble}; rendered on every model
      * call with the {@link #promptVariable}s. Without one the instructions are read as written.
@@ -245,9 +256,12 @@ public final class AgentLoopBuilder {
         everySkill.add(SkillResolver.of(skills.toArray(SkillDefinition[]::new)));
         PromptRenderer renderer = promptRenderer;
         Map<String, Supplier<?>> variables = Map.copyOf(promptVariables);
+        // The first rule that covers a tool decides, so what holds for the unruled ones comes last.
+        List<PermissionRule> rules = new ArrayList<>(permissionRules);
+        rules.add(new PermissionRule(PermissionRule.ANY, unruledTools));
         AgentLoopFactory factory = new AgentLoopFactory(model(choice), ToolResolver.combineToolResolvers(every),
                 SkillResolver.combinedResolver(everySkill), AgentResolver.combinedResolver(List.copyOf(agentResolvers)),
-                permissionRules, template -> renderer.render(template, valuesOf(variables)));
+                rules, template -> renderer.render(template, valuesOf(variables)));
         AgentLoop loop = agent != null ? factory.loopFor(agent) : factory.loopFor(instructions);
         return new OwningAgentLoop(loop, new CloseableGroup("the agent loop", owned));
     }

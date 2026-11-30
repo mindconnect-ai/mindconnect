@@ -35,7 +35,7 @@ There are 15 chairs and desks altogether.
 ```
 
 The agent is offered the tools it names. `runtime.ask` returns the answer; `runtime.start(session,
-message, listener)` and `runtime.resume(turn, listener, answers)` return the `Turn` for a turn that
+message, listener)` and `runtime.resume(turn, answers, listener)` return the `Turn` for a turn that
 may stop to ask.
 
 ## The other demos
@@ -45,7 +45,7 @@ may stop to ask.
 | [`ApprovalDemo`](src/main/java/ai/mindconnect/demo/session/ApprovalDemo.java) | `permissionRule(PermissionRule.ask("bash"))`: each bash call waits for `y`/`n`, `runtime.resume` carries the answers |
 | [`BackgroundApprovalDemo`](src/main/java/ai/mindconnect/demo/session/BackgroundApprovalDemo.java) | a background sub-agent's approval heard on the lead's session stream (`ApprovalRequested`) and answered with the ids it carries, `turnService().resume(TurnId.of(request.turnId()), …)`; `setting(PermissionPlugin.APPROVAL_TIME_LIMIT, …)` |
 | [`SkillDemo`](src/main/java/ai/mindconnect/demo/session/SkillDemo.java) | skills written in code, `skill(...)`; the agent loads the one it needs |
-| [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `withSubAgent(...)` and `agent(...)`: a web researcher in a session of its own, with the shipped web tools |
+| [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `withSubAgents(List.of(...))` and `subAgent(...)`: a web researcher in a session of its own, with the shipped web tools |
 | [`LeadAgentDemo`](src/main/java/ai/mindconnect/demo/session/LeadAgentDemo.java) | a lead agent plans, hands the parts to sub-agents, hears from one while it works (`send_to_parent`), checks the copywriter's text with a tool only the lead has (`MethodTool`), which holds the house rules, and asks for rework; printed from the events of the lead's session and its sub-agents' |
 | [`SteeringDemo`](src/main/java/ai/mindconnect/demo/session/SteeringDemo.java) | a listener of `start` steers the running turn with `steer(session, …)` when the first tool result arrives; the session stream tells when the turn takes the message up |
 | [`FollowUpDemo`](src/main/java/ai/mindconnect/demo/session/FollowUpDemo.java) | `followUp` queues a second question as the next turn while the first runs, `attach` follows each |
@@ -54,7 +54,7 @@ may stop to ask.
 | [`GuardDemo`](src/main/java/ai/mindconnect/demo/session/GuardDemo.java) | `inputGuard` refuses a rude message before a turn exists (`TurnRefusedException` with its reason), `outputGuard` adds a disclaimer with `withText` |
 | [`ModelCallHookDemo`](src/main/java/ai/mindconnect/demo/session/ModelCallHookDemo.java) | a hook on `SessionHook.MODEL_CALL`, `plugin(Plugin.before(...))`, changes what the model reads, not what the session stores |
 | [`RedactionDemo`](src/main/java/ai/mindconnect/demo/session/RedactionDemo.java) + [`RedactionPlugin`](src/main/java/ai/mindconnect/demo/session/RedactionPlugin.java) | names (and the session owner's), e-mail addresses and phone numbers as placeholders for every model call of the session — turn, title, summary — the originals for tools, session and user, also in the streamed answer |
-| [`RestartDemo`](src/main/java/ai/mindconnect/demo/session/RestartDemo.java) | `FileSessionRepositoryPlugin` and a data directory: a second runtime resumes the session with `resumeSession` |
+| [`RestartDemo`](src/main/java/ai/mindconnect/demo/session/RestartDemo.java) | `FileSessionRepositoryPlugin` and a data directory: a second runtime resumes the session with `session(sessionId)` |
 | [`SettingsDemo`](src/main/java/ai/mindconnect/demo/session/SettingsDemo.java) | plugin and tool settings in code (`setting(SubAgentPlugin.MAX_DEPTH, 3)`, `setting(WebSearchToolFactory.API_KEY, …)`) and from a `SettingSource`, and the list of every setting the runtime has; no model call |
 | [`LoopAndSessionDemo`](src/main/java/ai/mindconnect/demo/session/LoopAndSessionDemo.java) | one `AgentDefinition` on the bare loop and in a session |
 | [`ToolboxDemo`](src/main/java/ai/mindconnect/demo/session/ToolboxDemo.java) | everything at once: shipped tools, approval, a question to the user, a skill and a sub-agent from directories ([`src/main/resources`](src/main/resources)) |

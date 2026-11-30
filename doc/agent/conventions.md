@@ -129,9 +129,13 @@ parts by hand. The builders are `LlmGatewayBuilder` (`llm/mc-llm-builder`),
    No `X.builder()` on the result, no inner class.
 2. **`build()` returns the port**, the interface of the API the user would hold without
    the builder (`AgentLoop`, `SessionRuntime`), not a facade.
-3. **The same part has the same name in every builder:** `model`, `agent`, `tool`,
-   `toolResolver`, `skill`, `skillResolver`, `agentResolver`, `permissionRule`,
+3. **The same part has the same name in every builder:** `model`, `tool`,
+   `toolResolver`, `skill`, `skillResolver`, `agentResolver`, `permissionRule`, `unruledTools`,
    `promptRenderer`, `mcpServer`. A part there is one of is set, one there are many of is added.
+   A different part gets a different name: `agent` is the agent a loop runs, `subAgent` an agent
+   the sessions' agents find by name. The local and the management builder offer the session
+   builder's methods but the few each class comment leaves out, which `BuilderMethodTest` of
+   `mc-agents-arch-tests` holds them to.
 4. **Convenience lives in the builder, not in the ports:** `model(LlmConfig...)`,
    `skillDirectory(Path)`, `agentDirectory(Path)`, `tools(BuiltInTools)`, `mcpServer(…)`. The
    ports stay narrow.

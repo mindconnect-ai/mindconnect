@@ -45,7 +45,7 @@ public final class ToolboxAgentLoopDemo {
                                 + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
                                 + "the user with ask_user whatever only the user knows.")
                 .withTool("bash", "file_read", "file_write", "ask_user")
-                .withSubAgent("web-researcher");
+                .withSubAgents(List.of("web-researcher"));
 
         try (AgentLoop loop = new AgentLoopBuilder()
                 .model(LlmConfig.builder()

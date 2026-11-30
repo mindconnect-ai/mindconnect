@@ -118,7 +118,7 @@ public final class AgentDetailComponent implements UiComponent {
                 // The name only. UiDetail does not draw a field's icon, and
                 // the header above the tabs already shows the symbol itself.
                 .field(UiField.text("icon", "Icon", AgentSetting.icon(agent)))
-                .field(UiField.text("callableAgents", "Callable Agents", callableAgentsSummary()))
+                .field(UiField.text("subAgents", "Sub-agents", subAgentsSummary()))
                 .field(UiField.text(AgentMetadata.CALLABLE, "Callable by other agents",
                         AgentMetadata.callable(definition) ? "yes" : "no"))
                 .field(UiField.text("skills", "Skills", skillsSummary()))
@@ -147,7 +147,7 @@ public final class AgentDetailComponent implements UiComponent {
     }
 
     /** The agents it may call, or the word for having none — which means no other agent. */
-    private String callableAgentsSummary() {
+    private String subAgentsSummary() {
         var subAgents = definition.subAgents();
         return subAgents.isEmpty() ? "none" : String.join(", ", subAgents);
     }

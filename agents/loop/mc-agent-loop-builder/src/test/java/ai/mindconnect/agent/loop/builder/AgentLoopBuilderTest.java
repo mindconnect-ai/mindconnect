@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -68,6 +69,17 @@ class AgentLoopBuilderTest {
         AgentLoop loop = new AgentLoopBuilder().modelGateway(echo).instructions("Go.")
                 .tool(tool("bash"), tool("clock"))
                 .permissionRule(PermissionRule.deny("bash"))
+                .build();
+
+        assertThat(loop.ask(new InMemoryTurnJournal(), "Hi")).isEqualTo("Go. [clock]");
+    }
+
+    @Test
+    void what_holds_for_unruled_tools_holds_for_every_tool_no_rule_covers() {
+        AgentLoop loop = new AgentLoopBuilder().modelGateway(echo).instructions("Go.")
+                .tool(tool("bash"), tool("clock"))
+                .permissionRule(PermissionRule.allow("clock"))
+                .unruledTools(PermissionEffect.DENY)
                 .build();
 
         assertThat(loop.ask(new InMemoryTurnJournal(), "Hi")).isEqualTo("Go. [clock]");

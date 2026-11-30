@@ -29,8 +29,9 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
  * files. The instructions chain the parts together: the home's {@code AGENTS.md} wants a commit message written by its skill, the project's wants tests written by its skill and every
  * change checked by its {@code verifier} agent.
  *
- * <p>Printed from the events of the session and its sub-agent's ({@code stream(session, true, ...)}),
- * each line with its agent: tools called, skills loaded and sub-agents started with their origin, then the answer.
+ * <p>Printed from the events of the session and its sub-agent's
+ * ({@code subscribeIncludingChildSessions(session, ...)}), each line with its agent: tools called, skills
+ * loaded and sub-agents started with their origin, then the answer.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-local-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.local.ProjectDirectoryDemo}
@@ -105,7 +106,7 @@ public final class ProjectDirectoryDemo {
             Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
 
             Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.id(), coder.name()));
-            try (Subscription events = runtime.sessionService().stream(session.id(), true, event -> {
+            try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
                         agentBySession.get(event.sessionId()), skill.name(), skill.origin()));
                 switch (event.typed()) {

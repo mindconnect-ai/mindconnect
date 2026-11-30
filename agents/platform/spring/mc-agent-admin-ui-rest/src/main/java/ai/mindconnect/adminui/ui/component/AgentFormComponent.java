@@ -187,7 +187,7 @@ public final class AgentFormComponent implements UiComponent {
                 // The agents this one delegates to — and the only thing
                 // that gives it run_agent and list_agents, so the hint says so.
                 // A checkbox per candidate: the sub-agents are a set, their order says nothing.
-                .field(UiField.multiselect("callableAgents", "Callable Agents",
+                .field(UiField.multiselect("subAgents", "Sub-agents",
                         subAgents, subAgentOptions)
                         .asCheckboxes()
                         .asEditable()

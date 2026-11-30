@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -12,12 +13,15 @@ import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.api.domain.InstallationSetting;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.api.port.out.InputGuard;
 import ai.mindconnect.agent.session.api.port.out.OutputGuard;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
 import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
@@ -41,11 +45,15 @@ import ai.mindconnect.plugin.Setting;
  * belongs to.
  *
  * <p>What a program adds in code comes on top: its own tools, skills, plugins, guards and settings.
- * There is no {@code mcpServer}: the MCP client is a foreign library this module does not bring, so a
- * program that wants one puts its runtime together with {@code SessionRuntimeBuilder}.
+ * Some methods of {@code SessionRuntimeBuilder} are not here, each for a reason: there is no
+ * {@code mcpServer}, since the MCP client is a foreign library this module does not bring; no
+ * {@code tools(BuiltInTools)}, since every built-in tool is already on; no {@code approvalMemory},
+ * since "allow for good" is kept in the home's settings file; and no {@code skillResolver},
+ * {@code agentResolver} or {@code registry}. A program that needs one of those puts its runtime
+ * together with {@code SessionRuntimeBuilder}.
  *
  * <pre>{@code
- * try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).agent(coder).build()) {
+ * try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).subAgent(reviewer).build()) {
  *     Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
  * }
  * }</pre>
@@ -99,9 +107,9 @@ public final class LocalSessionRuntimeBuilder {
         return this;
     }
 
-    /** As {@link SessionRuntimeBuilder#agent}: an agent the sessions' agents find by name. */
-    public LocalSessionRuntimeBuilder agent(AgentDefinition agent) {
-        sessions.agent(agent);
+    /** As {@link SessionRuntimeBuilder#subAgent}: an agent the sessions' agents find by name. */
+    public LocalSessionRuntimeBuilder subAgent(AgentDefinition agent) {
+        sessions.subAgent(agent);
         return this;
     }
 
@@ -120,12 +128,36 @@ public final class LocalSessionRuntimeBuilder {
         return this;
     }
 
+    /** As {@link SessionRuntimeBuilder#toolResolver(ToolResolver)}, beside the built-in tools. */
+    public LocalSessionRuntimeBuilder toolResolver(ToolResolver resolver) {
+        sessions.toolResolver(resolver);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#toolResolver(SessionToolResolver...)}, beside the built-in tools. */
+    public LocalSessionRuntimeBuilder toolResolver(SessionToolResolver... resolver) {
+        sessions.toolResolver(resolver);
+        return this;
+    }
+
     /**
      * As {@link SessionRuntimeBuilder#skill}, beside the skills of the home and the project; a skill given
      * here wins a name it shares with one of theirs.
      */
     public LocalSessionRuntimeBuilder skill(SkillDefinition skill) {
         sessions.skill(skill);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#skillDirectory}: skills of another directory, beside the home's. */
+    public LocalSessionRuntimeBuilder skillDirectory(Path directory) {
+        sessions.skillDirectory(directory);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#agentDirectory}: agents of another directory, beside the home's. */
+    public LocalSessionRuntimeBuilder agentDirectory(Path directory) {
+        sessions.agentDirectory(directory);
         return this;
     }
 
@@ -137,6 +169,15 @@ public final class LocalSessionRuntimeBuilder {
      */
     public LocalSessionRuntimeBuilder plugin(Plugin plugin) {
         plugins.add(plugin);
+        return this;
+    }
+
+    /**
+     * As {@link SessionRuntimeBuilder#without}: leaves a default plugin out, also one of the home's,
+     * such as {@code SessionTitleGeneratorPlugin}.
+     */
+    public LocalSessionRuntimeBuilder without(Class<? extends Plugin> plugin) {
+        sessions.without(plugin);
         return this;
     }
 
@@ -163,6 +204,18 @@ public final class LocalSessionRuntimeBuilder {
     /** As {@link SessionRuntimeBuilder#outputGuard}. */
     public LocalSessionRuntimeBuilder outputGuard(OutputGuard guard) {
         sessions.outputGuard(guard);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#promptRenderer}. */
+    public LocalSessionRuntimeBuilder promptRenderer(PromptRenderer renderer) {
+        sessions.promptRenderer(renderer);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#promptVariable}. */
+    public LocalSessionRuntimeBuilder promptVariable(String name, Supplier<?> value) {
+        sessions.promptVariable(name, value);
         return this;
     }
 

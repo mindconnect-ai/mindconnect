@@ -95,7 +95,7 @@ class BackgroundSubAgentTest {
     private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
             ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of());
     private static final AgentDefinition BOSS = new AgentDefinition("boss", "Delegates.", LEADS, ModelSettings.NONE,
-            ToolBinding.allOf("bash"), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("operator")));
+            ToolBinding.allOf("bash"), 5, Map.of()).withSubAgents(List.of("operator"));
     private static final String REPORT = "[sub-agent session operator-1]\n\nRan it.";
 
     private final ScriptedGateway model = new ScriptedGateway();

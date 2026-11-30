@@ -1,15 +1,12 @@
 package ai.mindconnect.agent.session.api.domain;
 
-import java.util.List;
-
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 
 /**
  * What the session level keeps in an agent's metadata beside what the loop keeps there: whether
- * other agents may call it, its sub-agents and skills as whole lists, and which of its tool
- * entries ask before they run. The loop's own entries and their readers are on
- * {@link AgentDefinition}; these are the session's, read the same way wherever an agent is shown
- * or stored.
+ * other agents may call it, and which of its tool entries ask before they run. The loop's own —
+ * sub-agents and skills — are read and set on {@link AgentDefinition}; these are the session's,
+ * read the same way wherever an agent is shown or stored.
  */
 public final class AgentMetadata {
 
@@ -39,20 +36,5 @@ public final class AgentMetadata {
     /** The agent, callable by others or not. Absent means callable, and most agents are: only "no" is written down. */
     public static AgentDefinition withCallable(AgentDefinition agent, boolean callable) {
         return agent.with(CALLABLE, callable ? null : false);
-    }
-
-    /** The agent with exactly these as the agents it may hand a task to, where the loop's own adds to them. */
-    public static AgentDefinition withSubAgents(AgentDefinition agent, List<String> names) {
-        return agent.with(AgentDefinition.SUB_AGENT, List.copyOf(names));
-    }
-
-    /** The agent with every skill in reach, also the ones added later: no entry at all. */
-    public static AgentDefinition withEverySkill(AgentDefinition agent) {
-        return agent.with(AgentDefinition.SKILL, null);
-    }
-
-    /** The agent with exactly these skills in reach, where the loop's own adds to them; an empty list is none. */
-    public static AgentDefinition withSkills(AgentDefinition agent, List<String> names) {
-        return agent.with(AgentDefinition.SKILL, List.copyOf(names));
     }
 }

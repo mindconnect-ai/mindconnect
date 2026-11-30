@@ -77,9 +77,9 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public Turn resume(Turn turn, TurnEventListener listener, List<InterruptionAnswer> answer) {
-        return untilItStops(turn.sessionId(), listener, !answer.isEmpty(), () -> {
-            turnService().resume(turn.id(), answer);
+    public Turn resume(Turn turn, List<InterruptionAnswer> answers, TurnEventListener listener) {
+        return untilItStops(turn.sessionId(), listener, !answers.isEmpty(), () -> {
+            turnService().resume(turn.id(), answers);
             return turn.id();
         });
     }
@@ -105,7 +105,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
         CompletableFuture<Turn> stopped = new CompletableFuture<>();
         AtomicReference<TurnId> started = new AtomicReference<>();
         Object beingStarted = new Object();
-        try (Subscription following = sessionService().stream(sessionId, true, event -> {
+        try (Subscription following = sessionService().subscribeIncludingChildSessions(sessionId, event -> {
             boolean own = event.sessionId().equals(sessionId) && !event.ofSubAgent();
             if (own && event.typed() instanceof TurnStreamEvent reported) {
                 listener.onEvent(reported);

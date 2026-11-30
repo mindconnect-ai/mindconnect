@@ -6,9 +6,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -56,6 +60,36 @@ class AgentFileFormatTest {
         assertThat(written.get("id").isTextual()).isTrue();
         assertThat(written.at("/definition/metadata/id").isTextual()).isTrue();
         assertThat(written.findValues("value")).as("no id wrapped in an object").isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"default-chat", "title-generator"})
+    void sub_agents_and_skills_set_through_the_definition_are_stored_where_they_always_were(String agent)
+            throws Exception {
+        String stored = resource(agent + ".stored.json");
+        ManagedAgent read = files.read(stored);
+        AgentDefinition definition = read.definition();
+        AgentDefinition again = definition.withSubAgents(definition.subAgents());
+        again = definition.skills().map(again::withSkills).orElseGet(again::withEverySkill);
+
+        assertThat(json.readTree(files.write(read.withDefinition(again)))).isEqualTo(json.readTree(stored));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"default-chat", "title-generator"})
+    void the_sub_agents_and_skills_of_a_stored_file_are_read_through_the_definition(String agent) throws Exception {
+        JsonNode stored = json.readTree(resource(agent + ".stored.json")).at("/definition/metadata");
+        AgentDefinition definition = files.read(resource(agent + ".stored.json")).definition();
+
+        assertThat(definition.subAgents()).isEqualTo(names(stored.get("subAgents")));
+        assertThat(definition.skills()).isEqualTo(stored.has("skills")
+                ? Optional.of(names(stored.get("skills"))) : Optional.empty());
+    }
+
+    private static List<String> names(JsonNode list) {
+        List<String> names = new ArrayList<>();
+        list.forEach(name -> names.add(name.asText()));
+        return names;
     }
 
     private static String resource(String name) {

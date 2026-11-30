@@ -73,7 +73,7 @@ class TurnOnFilesAfterRestartTest {
         }
 
         try (SessionRuntime after = runtime(directory)) {
-            Session resumed = after.resumeSession(session.id());
+            Session resumed = after.session(session.id());
             Optional<Turn> open = after.unfinishedTurn(resumed);
 
             assertThat(open).hasValueSatisfying(turn -> {
@@ -104,7 +104,7 @@ class TurnOnFilesAfterRestartTest {
         }
 
         try (SessionRuntime after = runtime(directory)) {
-            Session resumed = after.resumeSession(session.id());
+            Session resumed = after.session(session.id());
 
             // The queue runs a turn once the runtime's turn service is first used — here by this question.
             assertThat(after.unfinishedTurn(resumed)).hasValueSatisfying(turn ->
@@ -138,7 +138,7 @@ class TurnOnFilesAfterRestartTest {
         }
 
         try (SessionRuntime after = runtime(crashed)) {
-            Session resumed = after.resumeSession(session.id());
+            Session resumed = after.session(session.id());
 
             assertThat(after.turnService().find(running)).hasValueSatisfying(turn ->
                     assertThat(turn.status()).isEqualTo(TurnStatus.FAILED));

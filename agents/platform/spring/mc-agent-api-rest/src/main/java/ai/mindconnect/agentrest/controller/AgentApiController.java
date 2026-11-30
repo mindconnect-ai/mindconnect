@@ -164,15 +164,15 @@ public class AgentApiController {
                 settings = ResponseReviewPlugin.withReviewers(settings, req.responseReviewers());
             }
             if (req.callableAgents() != null) {
-                settings = AgentMetadata.withSubAgents(settings, req.callableAgents());
+                settings = settings.withSubAgents(req.callableAgents());
             }
             if (req.skills() != null) {
                 settings = switch (req.skills().mode() == null ? "ALL"
                         : req.skills().mode().toUpperCase(java.util.Locale.ROOT)) {
-                    case "NONE" -> AgentMetadata.withSkills(settings, List.of());
-                    case "SPECIFIC" -> AgentMetadata.withSkills(settings,
+                    case "NONE" -> settings.withSkills(List.of());
+                    case "SPECIFIC" -> settings.withSkills(
                             req.skills().names() == null ? List.of() : req.skills().names());
-                    case "ALL" -> AgentMetadata.withEverySkill(settings);
+                    case "ALL" -> settings.withEverySkill();
                     default -> throw new IllegalArgumentException("There is no skills mode " + req.skills().mode());
                 };
             }
@@ -484,7 +484,7 @@ public class AgentApiController {
         SseEmitter emitter = new SseEmitter(120_000L);
 
         var attachedSent = new java.util.concurrent.CountDownLatch(1);
-        var subscription = management.lifecycle(user, event -> {
+        var subscription = management.subscribe(user, event -> {
             try {
                 attachedSent.await();
                 emitter.send(SseEmitter.event().data(

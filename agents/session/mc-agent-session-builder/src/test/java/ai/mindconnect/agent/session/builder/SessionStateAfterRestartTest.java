@@ -109,7 +109,7 @@ class SessionStateAfterRestartTest {
         int summarisedBefore = summarised.size();
 
         try (SessionRuntime after = runtime()) {
-            Session resumed = after.resumeSession(session.id());
+            Session resumed = after.session(session.id());
             int before = asked.size();
             answers.add(TurnMessage.toolCalls(List.of(new ToolCall("c3", "bash", Map.of()))));
             answers.add(TurnMessage.assistant("Done again."));

@@ -87,7 +87,7 @@ class SessionRuntimeRestartTest {
         }
 
         try (LocalTaskQueue queue = new LocalTaskQueue(tasks); SessionRuntime after = runtime(queue)) {
-            Session resumed = after.resumeSession(session.id());
+            Session resumed = after.session(session.id());
             Optional<Turn> open = after.unfinishedTurn(resumed);
 
             assertThat(resumed.id()).isEqualTo(session.id());

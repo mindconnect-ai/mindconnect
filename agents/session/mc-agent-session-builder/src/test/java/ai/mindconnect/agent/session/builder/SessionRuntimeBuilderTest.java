@@ -70,7 +70,7 @@ class SessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .modelGateway(model)
-                .agent(ASSISTANT)
+                .subAgent(ASSISTANT)
                 .tool(weather())
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
@@ -98,7 +98,7 @@ class SessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .modelGateway(model)
-                .agent(ASSISTANT)
+                .subAgent(ASSISTANT)
                 .toolResolver(resolver)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
@@ -143,7 +143,7 @@ class SessionRuntimeBuilderTest {
 
     @Test
     void a_runtime_without_a_model_is_not_built() {
-        assertThatThrownBy(() -> new SessionRuntimeBuilder().agent(ASSISTANT).build())
+        assertThatThrownBy(() -> new SessionRuntimeBuilder().subAgent(ASSISTANT).build())
                 .isInstanceOf(IllegalStateException.class).hasMessageStartingWith("A runtime needs a model");
     }
 
@@ -166,7 +166,7 @@ class SessionRuntimeBuilderTest {
         AgentDefinition researcher = new AgentDefinition("researcher", "Looks things up.", "You research.",
                 ModelSettings.ofModel("any"), List.of(), 5, Map.of());
         AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.ofModel("any"),
-                List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
+                List.of(), 5, Map.of()).withSubAgents(List.of("researcher"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .modelGateway(model)
@@ -198,8 +198,8 @@ class SessionRuntimeBuilderTest {
 
             Turn waiting = runtime.start(session, "Weather?", event -> { });
             assertThat(waiting.waitsForAnswer()).isTrue();
-            Turn turn = runtime.resume(waiting, event -> { },
-                    List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())));
+            Turn turn = runtime.resume(waiting,
+                    List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())), event -> { });
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turn.outcome().text()).isEqualTo("It is sunny.");
@@ -260,7 +260,7 @@ class SessionRuntimeBuilderTest {
         AgentDefinition researcher = new AgentDefinition("researcher", "Looks things up.", "You research.",
                 ModelSettings.ofModel("any"), ToolBinding.allOf("get_weather"), 5, Map.of());
         AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.ofModel("any"),
-                List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
+                List.of(), 5, Map.of()).withSubAgents(List.of("researcher"));
         List<String> said = new ArrayList<>();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()

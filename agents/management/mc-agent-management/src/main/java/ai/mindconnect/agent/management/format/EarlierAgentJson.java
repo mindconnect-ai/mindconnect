@@ -49,7 +49,6 @@ final class EarlierAgentJson {
         String id = text(agent, "id") == null ? UUID.randomUUID().toString() : text(agent, "id");
         Map<String, Object> metadata = new HashMap<>();
         metadata.put(AgentDefinition.AGENT_ID, id);
-        metadata.put(AgentDefinition.SUB_AGENT, names(agent.get("callableAgents")));
         if (!agent.path(AgentMetadata.CALLABLE).asBoolean(true)) {
             metadata.put(AgentMetadata.CALLABLE, false);
         }
@@ -57,7 +56,6 @@ final class EarlierAgentJson {
         if (!reviewers.isEmpty()) {
             metadata.put(ResponseReviewPlugin.REVIEWERS, reviewers);
         }
-        skills(agent.get("skills"), metadata);
         if (agent.hasNonNull("memoryConfig")) {
             metadata.put(MemoryPlugin.MEMORY, memory(agent.get("memoryConfig")));
         }
@@ -80,6 +78,7 @@ final class EarlierAgentJson {
                 tools,
                 rounds > 0 ? rounds : DEFAULT_MAX_ROUNDS,
                 metadata);
+        definition = withSkills(agent.get("skills"), definition.withSubAgents(names(agent.get("callableAgents"))));
         return new ManagedAgent(AgentId.of(id), definition, text(agent, "group"), text(agent, "icon"),
                 text(agent, "welcomeMessage"),
                 text(agent, "status") == null ? ManagedAgent.Status.ACTIVE
@@ -111,20 +110,20 @@ final class EarlierAgentJson {
      * read: on with names is the ones named, on without is every skill, off
      * is none.
      */
-    private static void skills(JsonNode skills, Map<String, Object> metadata) {
+    private static AgentDefinition withSkills(JsonNode skills, AgentDefinition agent) {
         if (skills == null || skills.isNull()) {
-            return;
+            return agent;
         }
         List<String> names = names(skills.get("names"));
         String mode = skills.hasNonNull("mode") ? skills.get("mode").asText()
                 : !skills.hasNonNull("enabled") ? "ALL"
                 : !skills.get("enabled").asBoolean() ? "NONE"
                 : names.isEmpty() ? "ALL" : "SPECIFIC";
-        switch (mode) {
-            case "NONE" -> metadata.put(AgentDefinition.SKILL, List.of());
-            case "SPECIFIC" -> metadata.put(AgentDefinition.SKILL, names);
-            default -> { }
-        }
+        return switch (mode) {
+            case "NONE" -> agent.withSkills(List.of());
+            case "SPECIFIC" -> agent.withSkills(names);
+            default -> agent;
+        };
     }
 
     /** The five strategies of the earlier runtime as the four of this one. */

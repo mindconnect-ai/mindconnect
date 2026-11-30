@@ -119,7 +119,7 @@ class RegistryToolPermissionTest {
             @TempDir Path home) throws IOException, InterruptedException {
         Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"ask\": [\"deploy\"]}}");
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .settingsFiles(home).registryTool(deploy).agent(OPERATOR)
+                .settingsFiles(home).registryTool(deploy).subAgent(OPERATOR)
                 .permissionRule(PermissionRule.allow("deploy")).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
@@ -133,7 +133,7 @@ class RegistryToolPermissionTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.contribute(ToolFactory.class, ToolFactory.of(deploy));
         try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).modelGateway(model)
-                .plugin(new ToolRegistryPlugin()).agent(OPERATOR)
+                .plugin(new ToolRegistryPlugin()).subAgent(OPERATOR)
                 .permissionRule(PermissionRule.ask("deploy")).build()) {
             Turn turn = deployOnce(runtime);
 
@@ -146,7 +146,7 @@ class RegistryToolPermissionTest {
 
     private ManagementRuntime installation(PermissionRule... rule) {
         return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .registryTool(deploy).agent(OPERATOR).permissionRule(rule).build();
+                .registryTool(deploy).subAgent(OPERATOR).permissionRule(rule).build();
     }
 
     /** One turn in which the model calls deploy; the turn as it stands once it ended or waits. */

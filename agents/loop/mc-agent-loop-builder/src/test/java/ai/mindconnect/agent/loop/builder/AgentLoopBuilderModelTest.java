@@ -64,7 +64,7 @@ class AgentLoopBuilderModelTest {
 
     @Test
     void an_agent_naming_no_model_runs_on_the_default_config_and_its_sub_agent_on_the_second() {
-        AgentDefinition lead = AgentDefinition.of("lead", "Leads.", "You lead.").withSubAgent("researcher");
+        AgentDefinition lead = AgentDefinition.of("lead", "Leads.", "You lead.").withSubAgents(List.of("researcher"));
         AgentDefinition researcher = AgentDefinition.of("researcher", "Looks things up.", "You research.")
                 .withModel("big");
 

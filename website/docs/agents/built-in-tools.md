@@ -42,7 +42,7 @@ Always available; no API keys required.
 
 | Tool | Description | Needs |
 |------|-------------|-------|
-| `run_agent` | Delegates a task to another agent by name — see [sub-agents](./sub-agents.md). Added by the runtime when the agent's `callableAgents` names someone. | — |
+| `run_agent` | Delegates a task to another agent by name — see [sub-agents](./sub-agents.md). Added by the runtime when the agent names sub-agents (`subAgents`). | — |
 | `run_agents` | Fans several sub-agent calls out in parallel. Added with `run_agent`. | — |
 | `tool_search` | Lets the agent find and activate its *deferred* tools on demand. Added by the runtime when a tool is deferred. | — |
 | `skill` | Loads the full instructions of one [skill](./skills.md); the prompt carries only names and descriptions. Injected, not assigned. | The agent's `skills` config |

@@ -2,15 +2,21 @@ package ai.mindconnect.agent.management.builder;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.api.domain.InstallationSetting;
+import ai.mindconnect.agent.session.api.port.out.ApprovalMemory;
+import ai.mindconnect.agent.session.api.port.out.InputGuard;
+import ai.mindconnect.agent.session.api.port.out.OutputGuard;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.gateway.api.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
@@ -56,6 +62,16 @@ import ai.mindconnect.plugin.Setting;
  * <p>The files around a session — instruction files, skills, settings, a project's and the user's agents — are read only
  * where a method below switches them on: a server does not read the directories its users work in
  * unless it was told to.
+ *
+ * <p>Some methods of {@link SessionRuntimeBuilder} are not here, each for a reason. The tools of an
+ * installation are the tool registry's, so that tool settings, permission rules and each user's own
+ * tools apply to them: {@link #registryTool} stands for {@code tool}, and there is no
+ * {@code toolResolver}, {@code tools(BuiltInTools)} — the built-in tools are on unless
+ * {@link #userHomes} — or {@code mcpServer}. Directories of skills and agents are
+ * {@link #skillFiles} and {@link #userAgents} in place of {@code skillDirectory} and
+ * {@code agentDirectory}; skills and agents from elsewhere come from a {@link #plugin} that
+ * contributes a {@code SessionSkillResolver} or a {@code SessionAgentResolver}, not from
+ * {@code skillResolver} or {@code agentResolver}.
  */
 public final class ManagementRuntimeBuilder {
 
@@ -158,9 +174,15 @@ public final class ManagementRuntimeBuilder {
         return this;
     }
 
-    /** As {@link SessionRuntimeBuilder#agent}: an agent the sessions' agents find by name, beside the stored ones. */
-    public ManagementRuntimeBuilder agent(AgentDefinition agent) {
-        sessions.agent(agent);
+    /** As {@link SessionRuntimeBuilder#subAgent}: an agent the sessions' agents find by name, beside stored ones. */
+    public ManagementRuntimeBuilder subAgent(AgentDefinition agent) {
+        sessions.subAgent(agent);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#skill}: a skill of the program, beside the stored ones. */
+    public ManagementRuntimeBuilder skill(SkillDefinition skill) {
+        sessions.skill(skill);
         return this;
     }
 
@@ -180,6 +202,30 @@ public final class ManagementRuntimeBuilder {
     /** As {@link SessionRuntimeBuilder#permissionRule}. */
     public ManagementRuntimeBuilder permissionRule(PermissionRule... rule) {
         sessions.permissionRule(rule);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#unruledTools}. */
+    public ManagementRuntimeBuilder unruledTools(PermissionEffect effect) {
+        sessions.unruledTools(effect);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#approvalMemory}. */
+    public ManagementRuntimeBuilder approvalMemory(ApprovalMemory approvalMemory) {
+        sessions.approvalMemory(approvalMemory);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#inputGuard}. */
+    public ManagementRuntimeBuilder inputGuard(InputGuard guard) {
+        sessions.inputGuard(guard);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#outputGuard}. */
+    public ManagementRuntimeBuilder outputGuard(OutputGuard guard) {
+        sessions.outputGuard(guard);
         return this;
     }
 
@@ -238,6 +284,12 @@ public final class ManagementRuntimeBuilder {
     /** As {@link SessionRuntimeBuilder#promptRenderer}. */
     public ManagementRuntimeBuilder promptRenderer(PromptRenderer renderer) {
         sessions.promptRenderer(renderer);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#promptVariable}. */
+    public ManagementRuntimeBuilder promptVariable(String name, Supplier<?> value) {
+        sessions.promptVariable(name, value);
         return this;
     }
 

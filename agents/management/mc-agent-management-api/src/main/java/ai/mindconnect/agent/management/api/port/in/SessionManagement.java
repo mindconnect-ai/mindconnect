@@ -163,5 +163,5 @@ public interface SessionManagement {
      *
      * <p>From now on: how the sessions stand is read with {@link #list}.
      */
-    Subscription lifecycle(UserId user, SessionLifecycleListener listener);
+    Subscription subscribe(UserId user, SessionLifecycleListener listener);
 }

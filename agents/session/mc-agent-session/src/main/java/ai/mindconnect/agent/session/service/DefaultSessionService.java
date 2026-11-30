@@ -74,8 +74,13 @@ public final class DefaultSessionService implements SessionService {
     }
 
     @Override
-    public Subscription stream(SessionId sessionId, boolean includingChildSession, SessionEventListener listener) {
-        return events.stream(sessionId, includingChildSession, listener);
+    public Subscription subscribe(SessionId sessionId, SessionEventListener listener) {
+        return events.stream(sessionId, false, listener);
+    }
+
+    @Override
+    public Subscription subscribeIncludingChildSessions(SessionId sessionId, SessionEventListener listener) {
+        return events.stream(sessionId, true, listener);
     }
 
     private Session existing(SessionId sessionId) {

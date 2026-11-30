@@ -50,8 +50,8 @@ public interface SessionService {
 
     /**
      * Like {@link #fork}, but opened under this session: it starts with everything said so far and
-     * knows the session it came from as its parent, and is heard with it by a stream that includes
-     * child sessions.
+     * knows the session it came from as its parent, and is heard with it by
+     * {@link #subscribeIncludingChildSessions}.
      *
      * @throws IllegalArgumentException if there is no such session
      */
@@ -69,18 +69,21 @@ public interface SessionService {
      * Hears one session as it happens, until the subscription is closed:
      * every turn in it from its beginning to its end — the answer as it is
      * written, the tool calls, a question a turn stops for — and what a
-     * plugin has to say about the session.
+     * plugin has to say about the session. Not the sessions under it:
+     * {@link #subscribeIncludingChildSessions} hears those too.
      *
      * <p>From now on: what happened before is in the session, not replayed.
      * Whether a turn runs in it at the moment of subscribing,
      * {@link TurnService#runningTurn} says. Whoever follows one turn it
      * submitted, from its first event, subscribes to the turn instead
      * ({@link TurnService#subscribe}).
-     *
-     * @param includingChildSession also every session under this one, however deep —
-     *                      the sessions of its sub-agents and its forks as
-     *                      children. Each event says which session and turn
-     *                      it is from
      */
-    Subscription stream(SessionId sessionId, boolean includingChildSession, SessionEventListener listener);
+    Subscription subscribe(SessionId sessionId, SessionEventListener listener);
+
+    /**
+     * As {@link #subscribe}, and also every session under this one, however
+     * deep — the sessions of its sub-agents and its forks as children. Each
+     * event says which session and turn it is from.
+     */
+    Subscription subscribeIncludingChildSessions(SessionId sessionId, SessionEventListener listener);
 }

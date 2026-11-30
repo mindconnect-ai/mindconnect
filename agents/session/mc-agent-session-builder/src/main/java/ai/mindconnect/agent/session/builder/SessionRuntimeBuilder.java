@@ -30,7 +30,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * Puts a session runtime together in this process. Without a word it is complete but for the
  * model: sessions kept in memory, every default plugin on, tools allowed unless a rule says
- * otherwise. Everything a caller says here either hands something over — an agent, a tool, a
+ * otherwise. Everything a caller says here either hands something over — a sub-agent, a tool, a
  * rule — or swaps a part. The parts a loop has are named as {@code AgentLoopBuilder} names them.
  *
  * <pre>{@code
@@ -100,9 +100,10 @@ public final class SessionRuntimeBuilder {
      * An agent the session's agents can find by name: one an agent may hand a task to as a
      * sub-agent when it names it, and one an agent may name as its reviewer. It is not what
      * answers in a session — that is the agent a session is opened with ({@code SessionSpec}),
-     * which needs no giving here.
+     * which needs no giving here; hence not {@code agent}, which on {@code AgentLoopBuilder} is
+     * the agent the loop runs.
      */
-    public SessionRuntimeBuilder agent(AgentDefinition agent) {
+    public SessionRuntimeBuilder subAgent(AgentDefinition agent) {
         part.agents.add(agent);
         return this;
     }
@@ -245,7 +246,7 @@ public final class SessionRuntimeBuilder {
         return this;
     }
 
-    /** Leaves a default plugin out, e.g. {@code SessionTitlePlugin.class} to save its model call. */
+    /** Leaves a default plugin out, e.g. {@code SessionTitleGeneratorPlugin.class} to save its model call. */
     public SessionRuntimeBuilder without(Class<? extends Plugin> plugin) {
         part.left.add(plugin);
         return this;

@@ -32,8 +32,8 @@ import ai.mindconnect.llm.management.api.domain.StandardLlmModelProvider;
  * lead which angle it chose while it works ({@code send_to_parent}).
  *
  * <p>Everything printed comes from the events of the lead's session and its sub-agents'
- * ({@code stream(session, true, ...)}): the plan, each hand-out, the sub-agent's message, each result,
- * each check, the rework request and the final result.
+ * ({@code subscribeIncludingChildSessions(session, ...)}): the plan, each hand-out, the sub-agent's
+ * message, each result, each check, the rework request and the final result.
  *
  * <p>Each {@code run_agent} call opens a new session for the sub-agent under a name the lead gives
  * ({@code copywriter-1}); the answer comes under a line {@code [sub-agent session <name>]}. A rework request goes with
@@ -88,7 +88,7 @@ public final class LeadAgentDemo {
                 For a message from a sub-agent: answer in one sentence; do not plan or hand out again.
                 """)
                 .withTool("house_rule_violations")
-                .withSubAgent("copywriter", "translator");
+                .withSubAgents(List.of("copywriter", "translator"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -96,8 +96,8 @@ public final class LeadAgentDemo {
                         .model("gpt-5.4-mini")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .agent(copywriter)
-                .agent(translator)
+                .subAgent(copywriter)
+                .subAgent(translator)
                 // Offered only to the agent that names it: the lead.
                 .tool(MethodTool.of(LeadAgentDemo::houseRuleViolations))
                 .build()) {
@@ -105,7 +105,7 @@ public final class LeadAgentDemo {
             Session session = runtime.openSession(lead);
             Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.id(), "lead"));
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
-            try (Subscription events = runtime.sessionService().stream(session.id(), true, event -> {
+            try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 if (fromLead && event.turnId() != null && !leadTurns.containsKey(event.turnId())) {
                     leadTurns.put(event.turnId(), leadTurns.size() + 1);
@@ -114,7 +114,7 @@ public final class LeadAgentDemo {
                 }
                 switch (event.typed()) {
                     case SessionStreamEvent.SubAgentStarted started -> roleBySession.put(event.sessionId(),
-                            "sub-agent " + started.agentName() + " (session " + runtime.resumeSession(event.sessionId())
+                            "sub-agent " + started.agentName() + " (session " + runtime.session(event.sessionId())
                                     .metadata().get(Session.SUB_AGENT_SESSION_NAME) + ")");
                     case TurnStreamEvent.TextDelta delta when fromLead -> System.out.print(delta.text());
                     case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") ->

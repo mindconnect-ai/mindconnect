@@ -11,12 +11,18 @@ The model picks a sub-agent through a tool call:
 run_agent("web-researcher", "Research Qdrant")
 ```
 
-An agent can call the agents its `callableAgents` names, and no
-others: naming them is what gives it `run_agent`, `run_agents` and
+An agent can call the agents its sub-agents name (`subAgents()` of its
+definition, set with `withSubAgents(List.of(…))`), and no others: naming them is what gives it `run_agent`, `run_agents` and
 `list_agents` in the first place, and an agent without one has none of them —
 unless its session brings agents of its own, as a project does (below).
 Agents marked `callableByAgents: false` — the runtime's own helpers, like the
-title generator — are never callable, whatever an agent's `callableAgents` says.
+title generator — are never callable, whatever an agent's sub-agents say.
+
+The sub-agents are one list on `AgentDefinition`: `withSubAgents(names)` sets the
+whole list, replacing the one before, and `subAgents()` reads it. A stored agent
+keeps them in its metadata under `subAgents`; an agent file of the earlier flat
+form ([Agent definition JSON](./agent-json.md)) and the REST API's update call
+name the same list `callableAgents`.
 
 The sub-agent runs in its **own session** — own prompt, tools and model — does
 its work, and returns the result. Sub-agents can call sub-agents recursively,
@@ -96,7 +102,7 @@ tools:
 
 With `ProjectAgentPlugin` installed (`mc-agent-session-directory`), an agent working
 in such a directory is offered `run_agent` — and on the session level
-`send_to_agent` — for them without naming them in `callableAgents`.
+`send_to_agent` — for them without naming them as sub-agents.
 `run_agent` finds them by name,
 `list_agents` shows them first, and a project agent shadows a registered one
 of the same name for that session. A program opens a session in a directory
@@ -117,10 +123,10 @@ look further tools up either.
 
 That is what makes opening someone else's repository safe: the file can only
 narrow what the agent calling it was already allowed to do. It is not subject
-to the caller's `callableAgents`, though — that list curates the
+to the caller's sub-agents, though — that list curates the
 registry, and this agent comes from the same directory whose instructions the
 caller is already following. What it calls in turn is: it inherits the
-caller's `callableAgents` along with its tools, so an agent limited to two others cannot
+caller's sub-agents along with its tools, so an agent limited to two others cannot
 reach a third by way of a file in the repository.
 :::
 

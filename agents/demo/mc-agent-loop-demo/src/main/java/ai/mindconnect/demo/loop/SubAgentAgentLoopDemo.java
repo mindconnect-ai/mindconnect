@@ -2,6 +2,7 @@ package ai.mindconnect.demo.loop;
 
 import java.net.URISyntaxException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.annotation.MethodTool;
@@ -53,7 +54,7 @@ public final class SubAgentAgentLoopDemo {
                         .build())
                 .agent(AgentDefinition.of("assistant", "Hands tasks on.",
                         "Hand what another agent knows better to that agent, then answer in one sentence.")
-                        .withSubAgent("stock-keeper"))
+                        .withSubAgents(List.of("stock-keeper")))
                 .tool(MethodTool.of(new Warehouse()::inStock))
                 .agentDirectory(agentDirectory)
                 .build()) {

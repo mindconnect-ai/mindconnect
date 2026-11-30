@@ -91,7 +91,7 @@ class PluginSessionRuntimeTest {
             Turn ended = runtime.start(session, "Hi", NOBODY);
 
             // Nothing answered, nothing set going: the turn has long stood still when the wait begins.
-            Turn again = runtime.resume(ended, NOBODY, List.of());
+            Turn again = runtime.resume(ended, List.of(), NOBODY);
 
             assertThat(again.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(again.id()).isEqualTo(ended.id());

@@ -25,13 +25,16 @@ import java.util.stream.Stream;
  *                      offered at once or only after a search
  * @param maxRounds     the model rounds one turn may take
  * @param metadata      whatever else belongs to the agent and is not the
- *                      runtime's business: a capability's settings for it —
- *                      the sub-agents it may hand a task to, say — or what a
- *                      user interface shows. The runtime carries it and
- *                      never reads it; whoever puts something here names
- *                      the key after itself, and keeps to values that
+ *                      runtime's business: a capability's settings for it
+ *                      or what a user interface shows. The runtime carries
+ *                      it and never reads it; whoever puts something here
+ *                      names the key after itself, and keeps to values that
  *                      survive being stored — strings, numbers, booleans,
- *                      lists and maps
+ *                      lists and maps. The agent's {@linkplain #subAgents()
+ *                      sub-agents} and {@linkplain #skills() skills} are
+ *                      kept here too, under keys of their own, so a stored
+ *                      agent keeps the shape it has always had; they are
+ *                      read and set with their own methods, never by key
  */
 public record AgentDefinition(
         String name,
@@ -43,20 +46,11 @@ public record AgentDefinition(
         Map<String, Object> metadata
 ) {
 
-    /**
-     * The key in {@link #metadata} under which an agent names the agents it may
-     * hand a task to: a list of agent names. Here, in one place, because a bare
-     * loop and a session both read it, and stored agents carry it.
-     */
-    public static final String SUB_AGENT = "subAgents";
+    /** The key in {@link #metadata} under which stored agents carry their sub-agents: a list of agent names. */
+    private static final String SUB_AGENT = "subAgents";
 
-    /**
-     * The key in {@link #metadata} that picks an agent's skills: a list of skill
-     * names. Without the key the agent may load every skill there is — one added
-     * later is in reach without touching the agent; with an empty list it has
-     * none.
-     */
-    public static final String SKILL = "skills";
+    /** The key in {@link #metadata} under which stored agents carry their skills: a list of skill names. */
+    private static final String SKILL = "skills";
 
     /**
      * The key in {@link #metadata} under which a stored agent carries its id, for
@@ -96,14 +90,25 @@ public record AgentDefinition(
         return new AgentDefinition(name, description, instructions, modelSettings, more, maxRounds, metadata);
     }
 
-    /** This agent with these skills in reach too; the first one picked ends "every skill". */
-    public AgentDefinition withSkill(String... skillName) {
-        return with(SKILL, joined(skills().orElse(List.of()), skillName));
+    /**
+     * This agent able to hand a task to exactly these agents, by name, in place of the ones it
+     * named before; an empty list is nobody.
+     */
+    public AgentDefinition withSubAgents(List<String> agentNames) {
+        return with(SUB_AGENT, List.copyOf(agentNames));
     }
 
-    /** This agent able to hand a task to these agents too. */
-    public AgentDefinition withSubAgent(String... agentName) {
-        return with(SUB_AGENT, joined(subAgents(), agentName));
+    /**
+     * This agent with exactly these skills in reach, by name, in place of the ones it had before;
+     * an empty list is none. {@link #withEverySkill} undoes the choice.
+     */
+    public AgentDefinition withSkills(List<String> skillNames) {
+        return with(SKILL, List.copyOf(skillNames));
+    }
+
+    /** This agent with every skill in reach, also one added later, as an agent that never picked any. */
+    public AgentDefinition withEverySkill() {
+        return with(SKILL, null);
     }
 
     /** The agents this one may hand a task to; none when it names none. */
@@ -111,16 +116,13 @@ public record AgentDefinition(
         return metadata.get(SUB_AGENT) instanceof List<?> names ? names.stream().map(String::valueOf).toList() : List.of();
     }
 
-    /** The skills this agent may load; empty when it may load every skill, an empty list when none. */
+    /**
+     * The skills this agent may load: empty when it may load every skill there is — one added later
+     * is in reach without touching the agent — and an empty list when none.
+     */
     public Optional<List<String>> skills() {
         return metadata.get(SKILL) instanceof List<?> picked
                 ? Optional.of(picked.stream().map(String::valueOf).toList()) : Optional.empty();
-    }
-
-    private static List<String> joined(List<String> before, String... more) {
-        List<String> all = new ArrayList<>(before);
-        Stream.of(more).filter(name -> !all.contains(name)).forEach(all::add);
-        return List.copyOf(all);
     }
 
     /** This agent with other model settings: how a turn keeps the settings it runs with. */

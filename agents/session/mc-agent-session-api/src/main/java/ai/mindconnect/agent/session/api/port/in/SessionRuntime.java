@@ -27,9 +27,13 @@ import ai.mindconnect.agent.session.api.domain.TurnStatus;
  * and wait for the answer, and close what runs the turns when done. {@code SessionRuntimeBuilder}
  * of {@code mc-agent-session-builder} puts one together in the process.
  *
- * <p>{@link #start}, {@link #resume} and {@link #attach} wait for the turn, which is the implementation's
- * business: how it learns that a turn stands still depends on what runs the turns. Everything
- * else here only connects the two services.
+ * <p>Two ways to run a turn, kept apart on purpose. {@link #start}, {@link #ask}, {@link #resume} and
+ * {@link #attach} block: they return the {@link Turn} once it has ended or stops to ask, which is the
+ * implementation's business — how it learns that a turn stands still depends on what runs the turns.
+ * {@link TurnService#submit} and {@link #followUp} return at once, and the turn runs in the
+ * background, followed with {@link TurnService#subscribe} or {@link #attach}. Everything else here
+ * only connects the two services. The parameters stand in one order: the target — session or
+ * turn — then the input, then the listener.
  */
 public interface SessionRuntime extends AutoCloseable {
 
@@ -43,12 +47,13 @@ public interface SessionRuntime extends AutoCloseable {
     }
 
     /**
-     * The session as it is stored, to continue it — after a restart, where the store keeps
-     * sessions durably; the in-memory default only knows what this process opened.
+     * The session with this id as it is stored, to continue it — after a restart, where the store
+     * keeps sessions durably; the in-memory default only knows what this process opened.
+     * {@link SessionService#find} is the way that does not throw.
      *
      * @throws IllegalArgumentException if there is no such session
      */
-    default Session resumeSession(SessionId sessionId) {
+    default Session session(SessionId sessionId) {
         return sessionService().find(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId.value()));
     }
@@ -112,14 +117,22 @@ public interface SessionRuntime extends AutoCloseable {
     Turn start(Session session, String message, TurnEventListener listener);
 
     /** Answers what the turn asked and waits again until it has ended or stops to ask once more. */
-    Turn resume(Turn turn, TurnEventListener listener, List<InterruptionAnswer> answer);
+    Turn resume(Turn turn, List<InterruptionAnswer> answers, TurnEventListener listener);
+
+    /**
+     * Tells the turn to stop, without waiting; it ends cancelled at the next point it can — what a
+     * {@link #start} that blocks on it then returns.
+     */
+    default void cancel(Turn turn) {
+        turnService().cancel(turn.id());
+    }
 
     /**
      * Hears every event of every session of {@code user} until the subscription is closed: of the
      * sessions open now, of those opened later and of their sub-agents' sessions. Each event names the
      * session it happened in. Told from now on, on a thread of its own, in the order things happened;
      * a listener in another process hears nothing. One session alone is
-     * {@link SessionService#stream}.
+     * {@link SessionService#subscribe}.
      */
     Subscription subscribe(UserId user, SessionEventListener listener);
 
@@ -128,9 +141,9 @@ public interface SessionRuntime extends AutoCloseable {
         return start(session, message, event -> { });
     }
 
-    /** As {@link #resume(Turn, TurnEventListener, List)}, nobody watching. */
-    default Turn resume(Turn turn, InterruptionAnswer... answer) {
-        return resume(turn, event -> { }, List.of(answer));
+    /** As {@link #resume(Turn, List, TurnEventListener)}, nobody watching. */
+    default Turn resume(Turn turn, InterruptionAnswer... answers) {
+        return resume(turn, List.of(answers), event -> { });
     }
 
     /**

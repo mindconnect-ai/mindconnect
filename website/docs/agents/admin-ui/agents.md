@@ -38,7 +38,7 @@ The agent form lets you set:
   fix in one go (the workflow builder, deep research).
 - **Skills** — which [skills](../skills.md) the agent may load: all, specific
   ones (a checkbox per skill appears), or none.
-- **Callable Agents** — the agents this one may hand work to, a
+- **Sub-agents** — the agents this one may hand work to, a
   checkbox per candidate. Naming any gives it `run_agent`, `run_agents` and
   `list_agents`.
 - **Callable by other agents** — off for the runtime's own helpers, so no

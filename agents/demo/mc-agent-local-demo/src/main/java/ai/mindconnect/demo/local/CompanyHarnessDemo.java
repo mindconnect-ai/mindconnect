@@ -57,7 +57,7 @@ public final class CompanyHarnessDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .home(Files.createTempDirectory("home"))
-                .agent(companyCoder)
+                .subAgent(companyCoder)
                 // Beside the built-in tools.
                 .tool(Tool.of("look_up_ticket", "Looks a ticket of the company's tracker up by its key.",
                         Schema.object().prop("key", Schema.string().description("The ticket key, such as SUP-42"))

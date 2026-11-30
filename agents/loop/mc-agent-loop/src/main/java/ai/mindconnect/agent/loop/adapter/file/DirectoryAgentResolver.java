@@ -106,14 +106,12 @@ public final class DirectoryAgentResolver implements AgentResolver {
         String reasoningEffort = file.get("reasoningeffort", "").strip();
         List<String> tool = file.list("tools");
         List<String> subAgent = file.list("agents");
-        Map<String, Object> metadata = new HashMap<>(file.fields());
-        if (subAgent != null) {
-            metadata.put(AgentDefinition.SUB_AGENT, subAgent);
-        }
-        return Optional.of(new AgentDefinition(name, file.get("description", ""), instructions,
+        AgentDefinition agent = new AgentDefinition(name, file.get("description", ""), instructions,
                 new ModelSettings(model.isEmpty() ? null : model, null, null,
                         reasoningEffort.isEmpty() ? null : reasoningEffort, Map.of()),
                 tool == null ? List.of() : tool.stream().map(ToolBinding::of).toList(),
-                Integer.parseInt(file.get("maxrounds", String.valueOf(DEFAULT_MAX_ROUNDS)).strip()), metadata));
+                Integer.parseInt(file.get("maxrounds", String.valueOf(DEFAULT_MAX_ROUNDS)).strip()),
+                new HashMap<>(file.fields()));
+        return Optional.of(subAgent == null ? agent : agent.withSubAgents(subAgent));
     }
 }

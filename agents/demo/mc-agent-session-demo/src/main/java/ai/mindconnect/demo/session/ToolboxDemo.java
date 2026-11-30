@@ -43,7 +43,7 @@ public final class ToolboxDemo {
                                 + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
                                 + "the user with ask_user whatever only the user knows.")
                 .withTool("bash", "file_read", "file_write", "ask_user")
-                .withSubAgent("web-researcher");
+                .withSubAgents(List.of("web-researcher"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -66,8 +66,8 @@ public final class ToolboxDemo {
                 System.out.println("> " + question);
                 Turn turn = runtime.start(session, question, ToolboxDemo::print);
                 while (turn.waitsForAnswer()) {
-                    turn = runtime.resume(turn, ToolboxDemo::print,
-                            turn.interruptions().stream().map(ToolboxDemo::answer).toList());
+                    turn = runtime.resume(turn, turn.interruptions().stream().map(ToolboxDemo::answer).toList(),
+                            ToolboxDemo::print);
                 }
                 System.out.printf("%n[%s]%n%n", turn.status());
             }

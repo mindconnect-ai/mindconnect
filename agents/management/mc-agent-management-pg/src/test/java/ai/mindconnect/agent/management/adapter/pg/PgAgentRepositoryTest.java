@@ -88,4 +88,18 @@ class PgAgentRepositoryTest {
         assertThat(a.list()).extracting(agent -> agent.definition().name()).containsExactly("researcher");
         assertThat(in("b").list()).hasSize(1);
     }
+
+    @Test
+    void sub_agents_and_skills_set_through_the_definition_stand_in_the_document_where_stored_agents_have_them() {
+        ManagedAgent created = in("a").create(ManagedAgent.of(AgentDefinition.of("lead", "Leads.", "You lead.")
+                .withSubAgents(List.of("researcher")).withSkills(List.of())));
+
+        assertThat(sql.scalar("SELECT doc->'definition'->'metadata'->>'subAgents' FROM mc_managed_agent WHERE id = ?",
+                String.class, created.id().value())).isEqualTo("[\"researcher\"]");
+        assertThat(sql.scalar("SELECT doc->'definition'->'metadata'->>'skills' FROM mc_managed_agent WHERE id = ?",
+                String.class, created.id().value())).isEqualTo("[]");
+        assertThat(sql.scalar("SELECT count(*) FROM jsonb_object_keys((SELECT doc->'definition' FROM mc_managed_agent"
+                + " WHERE id = ?))", Long.class, created.id().value()))
+                .as("name, description, instructions, model settings, tools, rounds, metadata").isEqualTo(7L);
+    }
 }

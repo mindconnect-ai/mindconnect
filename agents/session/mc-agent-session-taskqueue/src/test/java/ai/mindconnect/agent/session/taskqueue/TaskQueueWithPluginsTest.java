@@ -120,7 +120,7 @@ class TaskQueueWithPluginsTest {
     private static final AgentDefinition LEAD = new AgentDefinition("lead", "Leads.", "You lead.",
             ModelSettings.ofModel("big"),
             List.of(ToolBinding.of("bash"), ToolBinding.of("ask_user"), ToolBinding.deferred("read_pdf")),
-            10, Map.of(AgentDefinition.SUB_AGENT, List.of("researcher")));
+            10, Map.of()).withSubAgents(List.of("researcher"));
 
     private final ScriptedGateway model = new ScriptedGateway();
     /** What a hook around the model and tool calls saw of each: which kind, and whether it went through. */
@@ -221,7 +221,7 @@ class TaskQueueWithPluginsTest {
         Interruption interruption = interrupted.interruptions().get(0);
         assertThat(interruption.kind()).isEqualTo(Interruption.TOOL_APPROVAL);
         List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-        sessions.stream(session.id(), false, heard::add);
+        sessions.subscribe(session.id(), heard::add);
 
         turns.resume(turnId, List.of(InterruptionAnswer.approve(interruption.id())));
         Turn ended = awaitRest(turnId);
@@ -340,7 +340,7 @@ class TaskQueueWithPluginsTest {
     void whoever_follows_a_session_hears_what_its_turns_report() throws InterruptedException {
         List<SessionEvent> heard =
                 new CopyOnWriteArrayList<>();
-        registry.get(SessionService.class).stream(session.id(), false, heard::add);
+        registry.get(SessionService.class).subscribe(session.id(), heard::add);
         model.script.add(call("c1", "bash", Map.of()));
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
@@ -466,7 +466,7 @@ class TaskQueueWithPluginsTest {
                 ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of());
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(operator)));
         AgentDefinition boss = new AgentDefinition("boss", "Delegates.", "You delegate.", ModelSettings.NONE,
-                List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("operator")));
+                List.of(), 5, Map.of()).withSubAgents(List.of("operator"));
         Session lead = sessions.changeAgent(session.id(), boss);
         // The sub-agent's session with a turn that waits for an approval: it has not ended.
         Session child = registry.get(ChildSessionFactory.class)
@@ -532,7 +532,7 @@ class TaskQueueWithPluginsTest {
                 new AgentDefinition("operator", "Runs commands.",
                         "You operate.", ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of()))));
         AgentDefinition boss = new AgentDefinition("boss", "Delegates.", "You delegate.", ModelSettings.NONE,
-                List.of(), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("operator")));
+                List.of(), 5, Map.of()).withSubAgents(List.of("operator"));
         model.script.add(call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
         model.script.add(call("c2", "bash", Map.of()));
         model.script.add(TurnMessage.assistant("Ran."));
@@ -554,7 +554,7 @@ class TaskQueueWithPluginsTest {
     @Test
     void a_session_gets_a_title_in_the_background_and_its_listeners_hear_of_it() throws InterruptedException {
         List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-        sessions.stream(session.id(), false, heard::add);
+        sessions.subscribe(session.id(), heard::add);
         model.script.add(TurnMessage.assistant("Hello."));
         model.script.add(TurnMessage.assistant("A greeting"));
 
@@ -641,7 +641,7 @@ class TaskQueueWithPluginsTest {
         model.script.add(TurnMessage.assistant("`PASS`"));
         model.script.add(TurnMessage.assistant("Buy. This is not investment advice."));
         List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-        sessions.stream(session.id(), false, heard::add);
+        sessions.subscribe(session.id(), heard::add);
 
         Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
 

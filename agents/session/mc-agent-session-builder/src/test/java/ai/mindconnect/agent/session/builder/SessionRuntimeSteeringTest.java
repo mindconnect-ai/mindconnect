@@ -81,7 +81,7 @@ class SessionRuntimeSteeringTest {
     /** The session's events as they come, to look at afterwards. */
     private List<SessionEvent> heard(Session session) {
         List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-        Subscription ignored = runtime.sessionService().stream(session.id(), false, heard::add);
+        Subscription ignored = runtime.sessionService().subscribe(session.id(), heard::add);
         return heard;
     }
 
@@ -91,13 +91,13 @@ class SessionRuntimeSteeringTest {
     void an_opened_session_is_found_again_by_its_id() {
         Session session = runtime.openSession(ASSISTANT);
 
-        assertThat(runtime.resumeSession(session.id())).isEqualTo(session);
+        assertThat(runtime.session(session.id())).isEqualTo(session);
         assertThat(session.agent().name()).isEqualTo("assistant");
     }
 
     @Test
     void resuming_a_session_that_does_not_exist_names_its_id() {
-        assertThatThrownBy(() -> runtime.resumeSession(SessionId.of("no-such-session")))
+        assertThatThrownBy(() -> runtime.session(SessionId.of("no-such-session")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no-such-session");
     }

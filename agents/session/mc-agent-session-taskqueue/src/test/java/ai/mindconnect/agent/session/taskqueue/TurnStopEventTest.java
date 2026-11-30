@@ -127,7 +127,7 @@ class TurnStopEventTest {
         turns = registry.get(TurnService.class);
         SessionService sessions = registry.get(SessionService.class);
         session = sessions.open(SessionSpec.of(UserId.of("ada"), AGENT));
-        sessions.stream(session.id(), false, event -> {
+        sessions.subscribe(session.id(), event -> {
             if (STOP.contains(event.kind())) {
                 statusAtStop.add(turns.find(event.turnId()).orElseThrow().status());
             }

@@ -41,7 +41,7 @@ final class AgentForm {
      */
     ManagedAgent agent(ManagedAgent agent, FormBody body) {
         AgentDefinition stored = agent.definition();
-        AgentDefinition settings = AgentMetadata.withSubAgents(stored, body.strList("callableAgents"));
+        AgentDefinition settings = stored.withSubAgents(body.strList("subAgents"));
         settings = AgentMetadata.withCallable(settings,
                 body.bool(AgentMetadata.CALLABLE, AgentMetadata.callable(stored)));
         settings = ResponseReviewPlugin.withReviewers(settings, body.strList("responseReviewers"));
@@ -53,9 +53,9 @@ final class AgentForm {
             settings = settings.with(ToolResultPlugin.MAX_RESULT_CHARS, null);
         }
         settings = switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
-            case AgentSetting.NONE -> AgentMetadata.withSkills(settings, List.of());
-            case AgentSetting.SPECIFIC -> AgentMetadata.withSkills(settings, body.strList("skills"));
-            default -> AgentMetadata.withEverySkill(settings);
+            case AgentSetting.NONE -> settings.withSkills(List.of());
+            case AgentSetting.SPECIFIC -> settings.withSkills(body.strList("skills"));
+            default -> settings.withEverySkill();
         };
         Optional<Map<String, Object>> memory = memory(body);
         if (memory.isPresent()) {

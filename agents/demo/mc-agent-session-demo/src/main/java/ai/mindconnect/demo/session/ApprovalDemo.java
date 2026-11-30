@@ -63,7 +63,7 @@ public final class ApprovalDemo {
                             ? InterruptionAnswer.approve(waiting.id())
                             : InterruptionAnswer.reject(waiting.id(), "the user said no"));
                 }
-                turn = runtime.resume(turn, ApprovalDemo::print, answers);
+                turn = runtime.resume(turn, answers, ApprovalDemo::print);
             }
             System.out.printf("%n[%s]%n", turn.status());
         }

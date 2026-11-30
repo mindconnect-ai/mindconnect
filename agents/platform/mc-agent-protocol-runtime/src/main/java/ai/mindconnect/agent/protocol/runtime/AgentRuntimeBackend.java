@@ -208,7 +208,7 @@ public final class AgentRuntimeBackend {
             // Followed before the turn goes on, and from now: a turn that is continued has said things
             // before, and those are in the response that was answered then.
             ai.mindconnect.agent.session.api.port.in.Subscription following =
-                    registry.get(SessionService.class).stream(session.id(), true, event -> {
+                    registry.get(SessionService.class).subscribeIncludingChildSessions(session.id(), event -> {
                         TurnId own = turn.join();
                         if (own != null && !settled.isDone()) {
                             heard(assembler, own, event, asked, settled);

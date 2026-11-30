@@ -53,7 +53,7 @@ public final class RestartDemo {
         System.out.println("--- the runtime is closed; a new one reads " + dataDirectory + " ---");
 
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
-            Session session = runtime.resumeSession(sessionId);
+            Session session = runtime.session(sessionId);
             String question = "What is my name and my favourite colour?";
             System.out.println("> " + question + "\n" + runtime.ask(session, question));
 
@@ -72,7 +72,7 @@ public final class RestartDemo {
         System.out.println("--- the runtime is closed while the turn waits; a new one finds it ---");
 
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
-            Session session = runtime.resumeSession(sessionId);
+            Session session = runtime.session(sessionId);
             Turn open = runtime.unfinishedTurn(session).orElseThrow();
             System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
             Turn ended = runtime.resume(open, InterruptionAnswer.approve(open.interruptions().getFirst().id()));

@@ -331,7 +331,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public Subscription lifecycle(UserId user, SessionLifecycleListener listener) {
+    public Subscription subscribe(UserId user, SessionLifecycleListener listener) {
         return lifecycle.subscribe(user, listener);
     }
 }

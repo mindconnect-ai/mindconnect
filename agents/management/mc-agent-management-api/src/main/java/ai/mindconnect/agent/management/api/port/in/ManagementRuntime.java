@@ -2,11 +2,8 @@ package ai.mindconnect.agent.management.api.port.in;
 
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.user.port.in.UserToolService;
@@ -50,17 +47,6 @@ public interface ManagementRuntime extends AutoCloseable {
 
     /** {@link #runIn(Scope, Runnable)} for a body that answers. */
     <T> T runIn(Scope scope, Supplier<T> body);
-
-    /**
-     * Hears every event of every session of {@code user} until the subscription is closed: of the
-     * sessions open now, of those opened later and of their sub-agents' sessions, in every namespace.
-     * Each event names the session it happened in. Told from now on, on a thread of its own, in the
-     * order things happened; a listener in another process hears nothing. The session runtime's
-     * {@link SessionRuntime#subscribe}.
-     */
-    default Subscription subscribe(UserId user, SessionEventListener listener) {
-        return sessionRuntime().subscribe(user, listener);
-    }
 
     /** Stops what runs the turns and lets go of what the runtime holds; turns that are running are not waited for. */
     @Override

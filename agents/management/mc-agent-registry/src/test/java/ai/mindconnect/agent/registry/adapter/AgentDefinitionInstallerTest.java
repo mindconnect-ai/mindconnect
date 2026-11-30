@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -74,13 +75,13 @@ class AgentDefinitionInstallerTest {
 
         installer.install(ENTRY, json, ImportMode.SKIP_EXISTING);
 
-        assertThat(repository.findByName("web-researcher").orElseThrow().definition().metadata())
-                .containsEntry(AgentDefinition.SKILL, List.of("weekly-report"));
+        assertThat(repository.findByName("web-researcher").orElseThrow().definition().skills())
+                .contains(List.of("weekly-report"));
     }
 
     @Test
     void an_overwrite_keeps_the_local_id_and_the_date_it_first_arrived() throws Exception {
-        ManagedAgent existing = agent("web-researcher", "old", "old prompt", "default", Map.of());
+        ManagedAgent existing = agent("web-researcher", "old", "old prompt", "default", agent -> agent);
 
         ImportedItem item = installer.install(ENTRY, JSON, ImportMode.OVERWRITE);
 
@@ -93,7 +94,7 @@ class AgentDefinitionInstallerTest {
 
     @Test
     void keeps_what_is_here_under_the_default_mode() throws Exception {
-        agent("web-researcher", "mine", "my prompt", "default", Map.of());
+        agent("web-researcher", "mine", "my prompt", "default", agent -> agent);
 
         ImportedItem item = installer.install(ENTRY, JSON, ImportMode.SKIP_EXISTING);
 
@@ -104,8 +105,8 @@ class AgentDefinitionInstallerTest {
 
     @Test
     void references_are_the_agents_running_on_a_config_or_calling_an_agent() {
-        agent("web-researcher", "", "p", "default", Map.of());
-        agent("lead", "", "p", "other", Map.of(AgentDefinition.SUB_AGENT, List.of("web-researcher")));
+        agent("web-researcher", "", "p", "default", agent -> agent);
+        agent("lead", "", "p", "other", agent -> agent.withSubAgents(List.of("web-researcher")));
 
         assertThat(installer.referencesTo(RegistryItemType.LLM_CONFIG, "default")).containsExactly("web-researcher");
         assertThat(installer.referencesTo(RegistryItemType.AGENT, "web-researcher")).containsExactly("lead");
@@ -114,8 +115,8 @@ class AgentDefinitionInstallerTest {
 
     @Test
     void references_to_a_skill_are_the_agents_naming_it_not_the_ones_loading_all() {
-        agent("writer", "", "p", "default", Map.of(AgentDefinition.SKILL, List.of("weekly-report")));
-        agent("everything", "", "p", "default", Map.of());
+        agent("writer", "", "p", "default", agent -> agent.withSkills(List.of("weekly-report")));
+        agent("everything", "", "p", "default", agent -> agent);
 
         assertThat(installer.referencesTo(RegistryItemType.SKILL, "weekly-report")).containsExactly("writer");
         assertThat(installer.referencesTo(RegistryItemType.SKILL, "other")).isEmpty();
@@ -123,7 +124,7 @@ class AgentDefinitionInstallerTest {
 
     @Test
     void remove_deletes_the_agent_of_the_entrys_name_and_skips_when_there_is_none() {
-        agent("web-researcher", "mine", "my prompt", "default", Map.of());
+        agent("web-researcher", "mine", "my prompt", "default", agent -> agent);
 
         assertThat(installer.remove(ENTRY).status()).isEqualTo(ImportStatus.REMOVED);
         assertThat(repository.findByName("web-researcher")).isEmpty();
@@ -131,8 +132,8 @@ class AgentDefinitionInstallerTest {
     }
 
     private ManagedAgent agent(String name, String description, String prompt, String model,
-                               Map<String, Object> metadata) {
-        return repository.create(ManagedAgent.of(new AgentDefinition(name, description, prompt,
-                ModelSettings.ofModel(model), List.of(), 10, metadata)));
+                               UnaryOperator<AgentDefinition> setting) {
+        return repository.create(ManagedAgent.of(setting.apply(new AgentDefinition(name, description, prompt,
+                ModelSettings.ofModel(model), List.of(), 10, Map.of()))));
     }
 }
