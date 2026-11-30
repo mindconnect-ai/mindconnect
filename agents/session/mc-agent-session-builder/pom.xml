@@ -43,6 +43,12 @@
             <artifactId>mc-agent-scope</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The channels a user's listeners hear all their sessions on. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-task-queue</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-taskqueue</artifactId>

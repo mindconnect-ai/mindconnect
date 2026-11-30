@@ -91,10 +91,11 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
-     * Permission rules and model settings from {@code settings.json} files: the project's in
-     * {@code .mindconnect} of each session's working directory, stronger than the user's in
-     * {@code userDirectory}. An approval for always is written to the stronger of the two and holds
-     * after a restart.
+     * Permission rules and model settings from {@code settings.json} files: the user's in
+     * {@code userDirectory}, and the project's in {@code .mindconnect} of each session's working
+     * directory, which may only narrow — its {@code ask} and {@code deny} apply, its {@code allow} and
+     * model fields do not. An approval for always is written to the user's file, under the project,
+     * and holds after a restart.
      */
     public ManagementRuntimeBuilder settingsFiles(Path userDirectory) {
         part.settingsDirectory = userDirectory;

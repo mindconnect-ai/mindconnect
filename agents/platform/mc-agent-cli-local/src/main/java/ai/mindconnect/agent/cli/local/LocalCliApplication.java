@@ -8,8 +8,9 @@ import java.util.List;
 
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
-import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.builder.LocalManagementRuntimeBuilder;
+import ai.mindconnect.agent.local.LocalSessionRuntimeBuilder;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
@@ -24,9 +25,10 @@ import ai.mindconnect.jackson.JsonMapperFactory;
  * </pre>
  *
  * Without {@code -p} it converses; with it, it runs the one turn and ends.
- * The model is OpenAI's, from {@code OPENAI_API_KEY} and {@code MC_MODEL}.
+ * The model is OpenAI's, from {@code OPENAI_API_KEY}; which one, the {@code model} of
+ * {@code ~/.mindconnect/settings.json} says, {@value #DEFAULT_MODEL} where it names none.
  * Everything it keeps and reads of the user's lives under {@code ~/.mindconnect}
- * ({@code LocalManagementRuntimeBuilder}); writing a file or running a command asks first.
+ * ({@code LocalSessionRuntimeBuilder}); writing a file or running a command asks first.
  */
 public final class LocalCliApplication {
 
@@ -43,18 +45,18 @@ public final class LocalCliApplication {
             System.err.println("OPENAI_API_KEY is not set.");
             System.exit(2);
         }
-        String model = McEnv.get("MC_MODEL", DEFAULT_MODEL);
+        String model = SettingsFilePlugin.model(LocalSessionRuntimeBuilder.DEFAULT_HOME).orElse(DEFAULT_MODEL);
         JsonMapperFactory json = new JsonMapperFactory(List.of(new IdJsonModule(), new LlmJsonModule()));
-        try (ManagementRuntime runtime = installation()
+        try (SessionRuntime runtime = installation()
                 // The model to use where no agent names one.
                 .chatGateway(new OpenAiChat(apiKey, model, json).chat())
                 .defaultModel(model)
                 .build()) {
             Path directory = Path.of("").toAbsolutePath();
-            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(
-                    new LocalAgentResolver(runtime.agentManagement(), LocalManagementRuntimeBuilder.DEFAULT_HOME)
+            Session session = runtime.sessionService().open(SessionSpec.of(
+                    new LocalAgentResolver(LocalSessionRuntimeBuilder.DEFAULT_HOME)
                             .resolve(agent, directory)).inDirectory(directory));
-            LocalCli cli = new LocalCli(runtime.sessionRuntime(), session,
+            LocalCli cli = new LocalCli(runtime, session,
                     new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)), System.out);
             if (prompt == null) {
                 cli.converse();
@@ -64,9 +66,9 @@ public final class LocalCliApplication {
         }
     }
 
-    /** The harness's installation, but for the model. */
-    static LocalManagementRuntimeBuilder installation() {
-        return new LocalManagementRuntimeBuilder()
+    /** The harness's runtime, but for the model. */
+    static LocalSessionRuntimeBuilder installation() {
+        return new LocalSessionRuntimeBuilder()
                 // What cannot be taken back by reading again asks first.
                 .permissionRule(PermissionRule.ask("file_write"), PermissionRule.ask("file_edit"),
                         PermissionRule.ask("bash"));

@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -17,6 +18,7 @@ import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
@@ -34,15 +36,18 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     private final PluginRegistry registry;
     private final Runnable stopWorkers;
+    private final UserEventHub userEvents;
 
     /**
      * @param registry    the started registry the runtime's plugins were installed in
      * @param stopWorkers stops the workers that run the turns, where they are this runtime's own,
      *                    and closes what the builder made for the runtime
+     * @param userEvents  the listener contributed to the registry that hands each user their sessions' events
      */
-    public PluginSessionRuntime(PluginRegistry registry, Runnable stopWorkers) {
+    PluginSessionRuntime(PluginRegistry registry, Runnable stopWorkers, UserEventHub userEvents) {
         this.registry = registry;
         this.stopWorkers = stopWorkers;
+        this.userEvents = userEvents;
     }
 
     @Override
@@ -53,6 +58,11 @@ public final class PluginSessionRuntime implements SessionRuntime {
     @Override
     public TurnService turnService() {
         return registry.get(TurnService.class);
+    }
+
+    @Override
+    public Subscription subscribe(UserId user, SessionEventListener listener) {
+        return userEvents.subscribe(user, listener);
     }
 
     @Override

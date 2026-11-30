@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-agent-local-demo</artifactId>
+    <name>mc-agent-local-demo</name>
+    <packaging>jar</packaging>
+    <description>A session runtime for one person on one machine, put together by LocalSessionRuntimeBuilder:
+        sessions that work in a directory, where the user's home and the project bring instructions (AGENTS.md),
+        skills and agents from files, and several sessions of one user heard through one subscription.
+        One step up from mc-agent-session-demo.</description>
+
+    <!-- Only what this user really needs. Every dependency added here is part of the design. -->
+    <dependencies>
+        <!-- The local runtime put together: LocalSessionRuntimeBuilder, with the built-in tools and the
+             directory adapters: instruction files, the skills of home and project, agents, settings files. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-local</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- What model(LlmConfig...) needs, optional in the builders: the LLM runtime and our models. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-builder</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-model-standard</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+    </dependencies>
+</project>

@@ -85,6 +85,7 @@
         <module>session/mc-agent-session</module>
         <module>session/mc-agent-plugins-standard</module>
         <module>session/mc-agent-session-file</module>
+        <module>session/mc-agent-session-directory</module>
         <module>loop/mc-agent-loop-pebble</module>
         <module>loop/mc-agent-loop-tool-annotation</module>
         <module>loop/mc-agent-loop-builder</module>
@@ -110,13 +111,14 @@
         <module>demo/mc-agent-loop-tools-demo</module>
         <module>demo/mc-agent-mcp-demo</module>
         <module>demo/mc-agent-session-demo</module>
-        <module>demo/mc-agent-management-demo</module>
+        <module>demo/mc-agent-local-demo</module>
         <module>session/mc-agent-plugin-llm</module>
         <module>session/mc-agent-plugin-jtokkit</module>
         <module>session/mc-agent-session-pg</module>
         <module>management/mc-agent-migration-pg</module>
         <module>session/mc-agent-session-builder</module>
         <module>management/mc-agent-management-builder</module>
+        <module>platform/mc-agent-local</module>
         <module>platform/mc-agent-cli-local</module>
         <module>platform/spring/mc-agent-cli</module>
 

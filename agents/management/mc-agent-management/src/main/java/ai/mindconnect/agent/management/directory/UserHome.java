@@ -6,10 +6,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
+import ai.mindconnect.agent.session.directory.UserPath;
+
 /**
  * A user's directory on the server — the one place their sessions, uploads
  * and, by default, their working directories live. Configured as a path
- * template with {@value WorkingDirPolicy#USER_PLACEHOLDER} in it
+ * template with {@value UserPath#USER_PLACEHOLDER} in it
  * ({@code mindconnect.users.home}, by default {@code <data-dir>/<namespace>/home/{user}});
  * a user's home is created the first time it is asked for.
  *
@@ -36,8 +38,8 @@ public final class UserHome {
     public static UserHome of(String template) {
         if (template == null || template.isBlank()) return none();
         String t = template.trim();
-        if (!t.contains(WorkingDirPolicy.USER_PLACEHOLDER)) {
-            throw new IllegalArgumentException("A users' home needs " + WorkingDirPolicy.USER_PLACEHOLDER
+        if (!t.contains(UserPath.USER_PLACEHOLDER)) {
+            throw new IllegalArgumentException("A users' home needs " + UserPath.USER_PLACEHOLDER
                     + " in it, so every user gets one of their own: " + t);
         }
         return new UserHome(() -> t);
@@ -46,7 +48,7 @@ public final class UserHome {
     /** The conventional home under a namespace's data directory: {@code <dataDir>/home/{user}}. */
     public static UserHome under(Path dataDir) {
         return dataDir == null ? none()
-                : of(dataDir.resolve("home").resolve(WorkingDirPolicy.USER_PLACEHOLDER).toString());
+                : of(dataDir.resolve("home").resolve(UserPath.USER_PLACEHOLDER).toString());
     }
 
     /**
@@ -57,7 +59,7 @@ public final class UserHome {
     public static UserHome underCurrent(java.util.function.Supplier<Path> dataDir) {
         return new UserHome(() -> {
             Path dir = dataDir.get();
-            return dir == null ? null : dir.resolve("home").resolve(WorkingDirPolicy.USER_PLACEHOLDER).toString();
+            return dir == null ? null : dir.resolve("home").resolve(UserPath.USER_PLACEHOLDER).toString();
         });
     }
 
@@ -108,8 +110,8 @@ public final class UserHome {
     private Path homePath(String userId) {
         String template = template();
         if (template == null || userId == null || userId.isBlank()) return null;
-        return WorkingDirPolicy.expand(template.replace(WorkingDirPolicy.USER_PLACEHOLDER,
-                WorkingDirPolicy.pathSafe(userId))).toAbsolutePath().normalize();
+        return UserPath.expand(template.replace(UserPath.USER_PLACEHOLDER,
+                UserPath.pathSafe(userId))).toAbsolutePath().normalize();
     }
 
     private static Path ensure(Path dir) {

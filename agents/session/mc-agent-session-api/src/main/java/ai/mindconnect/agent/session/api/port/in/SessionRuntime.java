@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -112,6 +113,15 @@ public interface SessionRuntime extends AutoCloseable {
 
     /** Answers what the turn asked and waits again until it has ended or stops to ask once more. */
     Turn resume(Turn turn, TurnEventListener listener, List<InterruptionAnswer> answer);
+
+    /**
+     * Hears every event of every session of {@code user} until the subscription is closed: of the
+     * sessions open now, of those opened later and of their sub-agents' sessions. Each event names the
+     * session it happened in. Told from now on, on a thread of its own, in the order things happened;
+     * a listener in another process hears nothing. One session alone is
+     * {@link SessionService#stream}.
+     */
+    Subscription subscribe(UserId user, SessionEventListener listener);
 
     /** As {@link #start(Session, String, TurnEventListener)}, for a program that reads the answer when the turn is over. */
     default Turn start(Session session, String message) {

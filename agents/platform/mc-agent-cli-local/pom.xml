@@ -16,7 +16,7 @@
     <packaging>jar</packaging>
     <description>
         A coding harness on the command line that runs wholly on this
-        machine: the installation of LocalManagementRuntimeBuilder in the
+        machine: the session runtime of LocalSessionRuntimeBuilder in the
         process, with instructions, skills and data under ~/.mindconnect, the
         project's instructions, skills and agents read from the directory it
         was started in, and the built-in tools working there. No server and
@@ -38,7 +38,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-management-builder</artifactId>
+            <artifactId>mc-agent-local</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

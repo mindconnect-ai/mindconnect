@@ -71,7 +71,7 @@ tools:
   - file_read
 ```
 
-With `ProjectAgentPlugin` installed (`mc-agent-management`), an agent working
+With `ProjectAgentPlugin` installed (`mc-agent-session-directory`), an agent working
 in such a directory is offered `run_agent` — and on the session level
 `send_to_agent` — for them without naming them in `callableAgents`.
 `run_agent` finds them by name,

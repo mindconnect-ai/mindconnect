@@ -4,11 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Test;
 
@@ -59,14 +60,33 @@ class SessionForkTest {
             session -> Optional.ofNullable(running.get(session)));
     private final SessionManagement management = new RepositorySessionManagement(sessions, store, agents,
             SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
-    private final List<SessionLifecycleEvent> told = new ArrayList<>();
+    /** Told on the listener's own thread, in the order things happened. */
+    private final List<SessionLifecycleEvent> told = new CopyOnWriteArrayList<>();
 
     private ManagedSession chat() {
         lifecycle.subscribe(ADA, told::add);
         ManagedSession source = management.open(ADA, null, new SessionAgent.Own(HELPER, null), null,
                 new SessionDirectories("/work/project", List.of("/work/docs")));
         management.rename(source.id(), "Vendor review");
+        // Told on another thread: once the rename is heard, nothing of opening and naming comes late.
+        await(event -> event instanceof SessionLifecycleEvent.Renamed renamed && renamed.sessionId().equals(source.id()));
         return source;
+    }
+
+    /** Waits until the user has been told such an event; the listener hears on a thread of its own. */
+    private void await(Predicate<SessionLifecycleEvent> event) {
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (told.stream().noneMatch(event)) {
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("Not told in time; told: " + told);
+            }
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting to be told", e);
+            }
+        }
     }
 
     private void turn(SessionId session, String turn, String asked, String answered) {
@@ -91,6 +111,7 @@ class SessionForkTest {
         assertThat(fork.parentId()).isNull();
         assertThat(fork.directories()).isEqualTo(new SessionDirectories("/work/project", List.of("/work/docs")));
         assertThat(fork.title()).isEqualTo("Vendor review (fork)");
+        await(SessionLifecycleEvent.Opened.class::isInstance);
         assertThat(told).singleElement().isInstanceOf(SessionLifecycleEvent.Opened.class);
     }
 
@@ -132,8 +153,11 @@ class SessionForkTest {
         assertThat(child.parentId()).isEqualTo(source.id());
         assertThat(management.children(source.id())).extracting(ManagedSession::id).containsExactly(child.id());
         assertThat(texts(child.id())).containsExactly("List the vendors.", "A, B, C.");
-        // Under another session, as for open: no list of the user's grows by it.
-        assertThat(told).isEmpty();
+        // Under another session, as for open: no list of the user's grows by it. The user hears in order,
+        // so once a later rename of the source is heard, whatever the fork told would have been heard too.
+        management.rename(source.id(), "Vendor review, forked");
+        await(SessionLifecycleEvent.Renamed.class::isInstance);
+        assertThat(told).singleElement().isEqualTo(new SessionLifecycleEvent.Renamed(source.id(), "Vendor review, forked"));
     }
 
     @Test

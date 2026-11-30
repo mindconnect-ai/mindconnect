@@ -161,6 +161,10 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     one plugin registry: the turn service on the task queue, the default plugins (`DefaultPlugin`)
     and what the program hands over in code; `without(Class)` leaves a default plugin out,
     `plugin(…)` adds one
+  - `session/mc-agent-session-directory` — adapters of session ports to files in the user's home
+    and the session's working directory: `AGENTS.md`, skill files, a project's and the user's
+    agents, `settings.json`. An adapter lives on the level of the port it implements, so these
+    are not management's; management adds only the stored skills below the files
   - `management/` — the product core, plain Java without Spring: stored agents and sessions
     (`mc-agent-management-api` / `mc-agent-management` / `-file` / `-pg`), skills, migration, and
     the installation around them. Each area is cut like the session level: an `-api` module with
@@ -184,8 +188,9 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     `mc-extension-demo` and, in the bytecode only, `mc-agent-registry-initialdata` through
     `common/mc-initial-data`, are listed there). Directly under `platform/` lie the
     Spring-free modules: `mc-agent-protocol`, `mc-agent-protocol-openai`,
-    `mc-agent-protocol-runtime`, and `mc-agent-cli-local` (a coding harness on
-    `LocalManagementRuntimeBuilder`)
+    `mc-agent-protocol-runtime`, `mc-agent-local` (`LocalSessionRuntimeBuilder`, the session
+    runtime for one machine, without management) and `mc-agent-cli-local` (a coding harness on
+    it)
     - `spring/`, one flat folder per module:
       - apps: `mc-agent-api-app` (agent server, streaming via SSE), `mc-agent-admin-ui-app`
         (admin UI, port 9090)

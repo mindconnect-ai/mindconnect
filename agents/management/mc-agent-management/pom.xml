@@ -73,7 +73,13 @@
             <artifactId>mc-agent-plugins-standard</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- The skills a session finds in the user's and the project's directories. -->
+        <!-- What a session finds in the user's and the project's directories: AGENTS.md and the skill files. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-directory</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The stored skills. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-skill</artifactId>

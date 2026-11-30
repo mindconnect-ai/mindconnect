@@ -96,7 +96,7 @@ and the rule it violates.
 - [ ] **agents/loop/mc-agent-loop-llm** `LlmChatModelGateway` (since E4 the one adapter, formerly also `LlmChatProvider`) maps between the loop's `ToolCall` and the LLM gateway's `ToolCall` and name one of the two fully qualified. A mapper of its own per direction, or a gateway type with another name, would read better.
   Found 2026-11-28 in feature/refactor-tools-api (phase 1) by the agent. Size: small. Rule: imports, never inline fully qualified names.
 
-- [ ] **agents/management/mc-agent-management, mc-agent-management-skill** A skill in a user's directory is listed in the admin UI without its `group`: the directory is read as `SkillDefinition`s, which carry no group, and `UserSkillDirectory.skills` files them under the general group. A stored skill keeps its group.
+- [ ] **agents/session/mc-agent-session-directory, mc-agent-admin-ui-rest** A skill in a user's directory is listed in the admin UI without its `group`: the directory is read as `SkillDefinition`s, which carry no group, and `SkillUiController` files them under the general group. A stored skill keeps its group.
   Found 2026-11-28 in feature/refactor-tools-api (phase 2) by the agent. Size: small. Rule: –.
 - [ ] **agents/management/mc-agent-registry** `SkillInstaller` uses `FrontMatter` from `mc-agent-loop-api` (until phase 6 in `mc-agent-capabilities`), which the module gets only through `mc-agent-management-skill`; a direct dependency would say so.
   Found 2026-11-28 in feature/refactor-tools-api (phase 2) by the agent. Size: small. Rule: –.

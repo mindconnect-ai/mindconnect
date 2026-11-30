@@ -1,24 +1,18 @@
 package ai.mindconnect.agent.management.builder;
 
-import java.util.List;
-
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
-import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.management.ManagementPlugin;
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepositoryPlugin;
-import ai.mindconnect.agent.management.directory.DirectoryPromptPlugin;
-import ai.mindconnect.agent.management.directory.ProjectAgentPlugin;
-import ai.mindconnect.agent.management.directory.SettingsFilePlugin;
 import ai.mindconnect.agent.management.directory.SkillSourcePlugin;
-import ai.mindconnect.agent.management.directory.UserAgentPlugin;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
-import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.api.port.out.SessionSkillResolver;
-import ai.mindconnect.agent.session.api.port.out.SessionStore;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
+import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
+import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
+import ai.mindconnect.agent.session.directory.SkillFilePlugin;
+import ai.mindconnect.agent.session.directory.UserAgentPlugin;
 import ai.mindconnect.agent.skill.adapter.file.FileSkillRepositoryPlugin;
-import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -39,9 +33,6 @@ final class ManagementRuntimeFactory {
                     + "call dataDirectory(Path) before build()");
         }
         PluginRegistry registry = new DefaultPluginRegistry();
-        UserEventHub userEvents = new UserEventHub(registry.supplier(SessionStore.class),
-                registry.supplier(ScopeSupplier.class));
-        registry.contribute(SessionEventListener.class, userEvents);
         // In a session, the tools work in the session's working directory.
         sessions.registry(registry).tools(BuiltInTools.all());
         if (part.instructionDirectory != null) {
@@ -50,10 +41,11 @@ final class ManagementRuntimeFactory {
         }
         if (part.skillDirectory != null) {
             sessions.plugin(new SkillSourcePlugin())
-                    .setting(SkillSourcePlugin.USER_SKILLS, part.skillDirectory.toString());
+                    .setting(SkillFilePlugin.USER_SKILLS, part.skillDirectory.toString());
         } else {
             // The stored skills alone, without the files of a user or a project.
-            registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(() -> enabled(registry)));
+            registry.contribute(SessionSkillResolver.class,
+                    SkillSourcePlugin.stored(registry.supplier(SkillRepository.class)));
         }
         if (part.settingsDirectory != null) {
             sessions.plugin(new SettingsFilePlugin())
@@ -72,11 +64,6 @@ final class ManagementRuntimeFactory {
                 .plugin(new FileAgentRepositoryPlugin())
                 .plugin(new FileSkillRepositoryPlugin());
         part.plugins.forEach(sessions::plugin);
-        return new PluginManagementRuntime(sessions.build(), registry, userEvents);
-    }
-
-    private static List<SkillDefinition> enabled(PluginRegistry registry) {
-        return registry.get(SkillRepository.class).findAll().stream()
-                .filter(Skill::enabled).map(Skill::definition).toList();
+        return new PluginManagementRuntime(sessions.build(), registry);
     }
 }

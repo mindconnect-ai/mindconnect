@@ -180,7 +180,7 @@ are plain libraries — a Spring Boot server gets their wiring from the two star
 Spring lives in `platform/spring/` and nowhere else under `agents/`: the Spring Boot
 applications, the REST and UI libraries they embed, security, the Spring CLI and the starters,
 one flat folder per module. The Spring-free delivery modules (the protocol and
-`mc-agent-cli-local`) lie directly under `platform/`. The rule is held on the POMs
+`mc-agent-local`, `mc-agent-cli-local`) lie directly under `platform/`. The rule is held on the POMs
 (`LevelDependencyTest`) and on the bytecode (`AgentsArchitectureTest`); its known exceptions are
 `mc-agent-tools-virtual-env` and `mc-mcp-gateway-local` (their own Spring auto-configuration, a
 known gap), `mc-extension-demo` (an extension compiled against the admin app's Spring) and, in the

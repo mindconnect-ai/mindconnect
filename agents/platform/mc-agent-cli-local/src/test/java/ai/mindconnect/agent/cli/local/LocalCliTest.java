@@ -25,7 +25,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.management.api.port.in.ManagementRuntime;
+import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,7 +43,7 @@ class LocalCliTest {
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();
     private final ByteArrayOutputStream printed = new ByteArrayOutputStream();
-    private ManagementRuntime runtime;
+    private SessionRuntime runtime;
 
     @BeforeEach
     void start() {
@@ -101,7 +101,7 @@ class LocalCliTest {
     }
 
     @Test
-    void always_is_written_to_the_projects_settings_file_and_holds_after_a_restart() {
+    void always_is_written_to_the_homes_settings_file_under_the_project_and_holds_after_a_restart() {
         script.add(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
         script.add(TurnMessage.assistant("Written."));
         converse(LocalAgentResolver.DEFAULT_AGENT, "Take a note\na\n");
@@ -113,7 +113,8 @@ class LocalCliTest {
         converse(LocalAgentResolver.DEFAULT_AGENT, "Another\n");
 
         assertThat(output().split("Allow file_write", -1)).hasSize(2);
-        assertThat(project.resolve(".mindconnect/settings.json")).content().contains("file_write");
+        assertThat(home.resolve("settings.json")).content().contains(project.toString(), "file_write");
+        assertThat(project.resolve(".mindconnect/settings.json")).doesNotExist();
         assertThat(project.resolve("more.txt")).hasContent("again");
     }
 
@@ -163,9 +164,9 @@ class LocalCliTest {
     }
 
     private void converse(String agent, String typed) {
-        Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(
-                new LocalAgentResolver(runtime.agentManagement(), home).resolve(agent, project)).inDirectory(project));
-        new LocalCli(runtime.sessionRuntime(), session, new BufferedReader(new StringReader(typed)),
+        Session session = runtime.sessionService().open(SessionSpec.of(
+                new LocalAgentResolver(home).resolve(agent, project)).inDirectory(project));
+        new LocalCli(runtime, session, new BufferedReader(new StringReader(typed)),
                 new PrintStream(printed, true, StandardCharsets.UTF_8)).converse();
     }
 

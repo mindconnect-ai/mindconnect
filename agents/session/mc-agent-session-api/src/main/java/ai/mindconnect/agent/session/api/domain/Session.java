@@ -65,6 +65,9 @@ public record Session(
      */
     public static final String WORKING_DIRECTORY = "workingDir";
 
+    /** The key in a session's metadata for the further directories its tools may reach: a list of paths. */
+    public static final String ADDITIONAL_DIRECTORIES = "additionalDirs";
+
 
     public Session {
         metadata = Map.copyOf(metadata);

@@ -158,9 +158,10 @@ SessionRuntime runtime = new SessionRuntimeBuilder()   // mc-agent-session-build
 ```
 
 A skill handed to the builder is one every agent may load, unless the agent's
-metadata names its skills (`skills`, a list of names). Skills from a store,
-the user's directory and the project come with `SkillSourcePlugin`
-(`mc-agent-management`), on top of a store plugin — see
+metadata names its skills (`skills`, a list of names). Skills from the
+user's directory and the project come with `SkillFilePlugin`
+(`mc-agent-session-directory`); `SkillSourcePlugin` (`mc-agent-management`)
+adds the stored ones below them, on top of a store plugin — see
 [Embedding](./embedding.md#what-an-installation-adds).
 
 ## Skills, tools and sub-agents

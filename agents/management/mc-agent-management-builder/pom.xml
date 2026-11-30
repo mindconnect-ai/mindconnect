@@ -19,9 +19,9 @@
         sessions, agents and skills kept on files under a data directory, the management API over them
         and the built-in tools working in each session's directory; the files around a session
         (instruction files, skills, a project's agents) are read only where the program switches them
-        on. LocalManagementRuntimeBuilder is the same for a harness on one machine, everything under
-        one home directory. What both build is the management API's ManagementRuntime. Built on
-        SessionRuntimeBuilder; no Spring.
+        on. What it builds is the management API's ManagementRuntime. Built on SessionRuntimeBuilder;
+        no Spring. A harness on one machine without management uses LocalSessionRuntimeBuilder of
+        mc-agent-local.
     </description>
 
     <dependencies>
@@ -48,6 +48,12 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-skill-file</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The directory adapters the switches turn on: instruction files, skill files, agents, settings files. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-directory</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

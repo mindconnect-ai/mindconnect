@@ -169,7 +169,7 @@ more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, 
 | `FileStorePlugin` | the file store uploads go into, the vector stores, and the reader that hands a model the bytes of a file |
 | `ManagementPlugin` | `AgentManagement` and `SessionManagement` over the stores, the stored agents as the agents found by name, a session's status (`IDLE`, `BUSY`, `WAITING`) and what a user is told about their sessions (`SessionManagement.lifecycle`) |
 | `DirectoryPlugin` | each user's home, the directories a session may work in, and what the model is told about them |
-| `SkillSourcePlugin` | [skills](./skills.md) from the store, the user's directory and the project |
+| `SkillSourcePlugin` | [skills](./skills.md) from the project, the user's directory (`SkillFilePlugin` of `mc-agent-session-directory`) and the store, in that order |
 | `JtokkitTokenizerPlugin` | token counts from a tokenizer instead of an estimate |
 | `AttachmentPlugin`, `ToolResultPlugin`, `TodoPlugin`, `UserMemoryPlugin` | files attached to a session, cutting long tool results and reading them again, the todo list, what agents remember about a user |
 
@@ -222,24 +222,77 @@ them and the built-in tools working in each session's working directory. It buil
 one user — those opened later and the sub-agents' too — each naming its session. The files around a
 session are read only where the program says so: `instructionFiles(userDirectory)` (`AGENTS.md`),
 `skillFiles(userDirectory)` (the user's and the project's `.mindconnect/skills`), `projectAgents()`
-(`.mindconnect/agents`).
+(`.mindconnect/agents`), `userAgents(directory)` (the user's agents, same format; a project's agent
+of the same name wins), `settingsFiles(userDirectory)` (permission rules and model settings, below).
 
-`LocalManagementRuntimeBuilder` is the same for one person on one machine: everything under one
-home (`~/.mindconnect` unless `home(path)` says otherwise) — `AGENTS.md`, `skills/`, `data/` — with
-every file of the working directory read, for `SessionSpec.LOCAL_USER`:
+The directory adapters these switches turn on live on the session level, in
+`mc-agent-session-directory`: `DirectoryPromptPlugin`, `SkillFilePlugin`, `ProjectAgentPlugin`,
+`UserAgentPlugin`, `SettingsFilePlugin`. `SkillSourcePlugin` (management) puts the stored skills
+below the files: project over user over stored. `subscribe(user, listener)` is the session
+runtime's `SessionRuntime.subscribe`, which every runtime has.
+
+### One person on one machine, without management
+
+`LocalSessionRuntimeBuilder` (`mc-agent-local`) builds a `SessionRuntime` with everything under one
+home (`~/.mindconnect` unless `home(path)` says otherwise) — `AGENTS.md`, `skills/`, `agents/`,
+`settings.json`, the sessions on files in `data/` — every file of the working directory read, the
+built-in tools working there, for `SessionSpec.LOCAL_USER`. There are no stored agents: agents come
+from code (`agent(…)`), the project and the home.
 
 ```java
-try (ManagementRuntime runtime = new LocalManagementRuntimeBuilder().model(config).agent(coder).build()) {
-    Session session = runtime.sessionRuntime().sessionService()
-            .open(SessionSpec.of(coder).inDirectory(project));
+try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).agent(coder).build()) {
+    Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
     try (Subscription events = runtime.subscribe(SessionSpec.LOCAL_USER, event ->
             System.out.println(event.sessionId().value() + " " + event.kind()))) {
-        runtime.sessionRuntime().ask(session, "Fix the failing test.");
+        runtime.ask(session, "Fix the failing test.");
     }
 }
 ```
 
-`ParallelSessionsDemo` and `ProjectDirectoryDemo` in `agents/demo/mc-agent-management-demo` show both.
+`ParallelSessionsDemo` and `ProjectDirectoryDemo` in `agents/demo/mc-agent-local-demo` show both.
+
+#### Settings files
+
+With `SettingsFilePlugin` — `settingsFiles(userDirectory)` of `ManagementRuntimeBuilder`, always on
+in `LocalSessionRuntimeBuilder` and so in the local CLI (`mc-agent-cli-local`) — two
+`settings.json` files hold for a session: the user's `<home>/settings.json` and the project's
+`<working directory>/.mindconnect/settings.json`. Every field is optional; a missing or empty file
+says nothing, a malformed one or a field of the wrong type is an error naming the file and the
+field. Read on every tool call, so an edit holds from the next one.
+
+```json
+{
+  "model": "research-model",
+  "temperature": 0.2,
+  "maxOutputTokens": 4000,
+  "reasoningEffort": "low",
+  "permissions": {
+    "allow": ["file_read", "grep"],
+    "ask":   ["bash"],
+    "deny":  ["file_edit"]
+  },
+  "projects": {
+    "/home/ada/src/shop": {"permissions": {"allow": ["bash"]}}
+  }
+}
+```
+
+- **The project's file may only narrow.** Its `permissions.ask` and `permissions.deny` apply; its
+  `permissions.allow` and its model fields are ignored: a cloned repository must not be able to
+  allow a tool or choose a model.
+- Across both files `deny` beats `ask` beats `allow`, and all of them beat the rules given in code
+  (`permissionRule(…)`).
+- **"Always" is written to the user's file**, under `projects` and the absolute working directory
+  (`"projects": {"<dir>": {"permissions": {"allow": ["bash"]}}}`), or into the top-level
+  `permissions.allow` for a session without a working directory. It holds for later sessions there
+  and after a restart, and the user can read and take it back.
+- **The model fields** of the user's file are the user's default, below the session's and the
+  agent's. `LocalSessionRuntimeBuilder.build()` refuses a `model` that none of the configs given to
+  `model(LlmConfig...)` is called, naming the file.
+
+The user's agents in `<home>/agents/<name>.md` (the format of a project's `.mindconnect/agents`) are
+offered to every agent as sub-agents, their tools cut from the caller's; the local CLI's
+`--agent NAME` finds them too, after the project's agent of that name.
 
 ## Tools that need an approval
 

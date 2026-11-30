@@ -5,6 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
+import ai.mindconnect.agent.session.directory.UserPath;
+
 /**
  * What a session may take as its working directory. The directory has to
  * exist, and — on a server where the runtime's process can see more than
@@ -28,9 +30,6 @@ import java.nio.file.Path;
  * resolved before the check, not after.
  */
 public final class WorkingDirPolicy {
-
-    /** The placeholder in a root that stands for the user's id. */
-    public static final String USER_PLACEHOLDER = "{user}";
 
     /** What {@link #validate} says to a directory while choosing one is switched off. */
     static final String CHOICE_OFF = "Choosing a working directory is switched off here "
@@ -77,8 +76,8 @@ public final class WorkingDirPolicy {
      */
     public static WorkingDirPolicy within(String root) {
         if (root == null || root.isBlank()) return unrestricted();
-        if (root.contains(USER_PLACEHOLDER)) return new WorkingDirPolicy(null, () -> root.trim(), true);
-        return new WorkingDirPolicy(expand(root).toAbsolutePath().normalize(), null, true);
+        if (root.contains(UserPath.USER_PLACEHOLDER)) return new WorkingDirPolicy(null, () -> root.trim(), true);
+        return new WorkingDirPolicy(UserPath.expand(root).toAbsolutePath().normalize(), null, true);
     }
 
     /**
@@ -97,14 +96,14 @@ public final class WorkingDirPolicy {
     /**
      * The policy for one user: a per-user root with the user's id filled
      * in and the directory created; any other policy as it is. The id
-     * becomes one path segment of its own, see {@link #pathSafe}.
+     * becomes one path segment of its own, see {@link UserPath#pathSafe}.
      */
     public WorkingDirPolicy forUser(String userId) {
         if (template == null) return this;
         if (userId == null || userId.isBlank()) {
             throw new IllegalArgumentException("A per-user working-dir root needs a user");
         }
-        Path userRoot = expand(template.get().replace(USER_PLACEHOLDER, pathSafe(userId))).toAbsolutePath().normalize();
+        Path userRoot = UserPath.expand(template.get().replace(UserPath.USER_PLACEHOLDER, UserPath.pathSafe(userId))).toAbsolutePath().normalize();
         try {
             Files.createDirectories(userRoot);
         } catch (IOException e) {
@@ -161,7 +160,7 @@ public final class WorkingDirPolicy {
         requireChoice();
         Path path;
         try {
-            path = expand(workingDir.trim()).toAbsolutePath().normalize();
+            path = UserPath.expand(workingDir.trim()).toAbsolutePath().normalize();
         } catch (InvalidPathException e) {
             throw new IllegalArgumentException("Not a valid path: " + workingDir);
         }
@@ -184,49 +183,6 @@ public final class WorkingDirPolicy {
         return real.toString();
     }
 
-    /** {@code ~} and {@code $HOME} at the start of a path stand for the user's home. */
-    public static Path expand(String path) {
-        String home = System.getProperty("user.home");
-        if (path.equals("~") || path.equals("$HOME")) return Path.of(home);
-        if (path.startsWith("~/")) return Path.of(home, path.substring(2));
-        if (path.startsWith("$HOME/")) return Path.of(home, path.substring("$HOME/".length()));
-        return Path.of(path);
-    }
-
-    /** An id that is one path segment as it is: letters, digits, dot, dash and underscore, no leading dot. */
-    private static final java.util.regex.Pattern SAFE_ID =
-            java.util.regex.Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9._-]*");
-
-    /**
-     * A user id as one path segment — a different one for every id, since
-     * the segment names the user's home and root. An id that is safe as it
-     * is ({@link #SAFE_ID}) stays as it is, so an existing home keeps its
-     * directory. Any other id has everything but letters, digits, dot, dash
-     * and underscore replaced by an underscore, a leading dot too, and gets
-     * {@code +} and the first ten hex digits of its SHA-256 appended.
-     * Without that suffix {@code alice@example.com} and
-     * {@code alice_example.com} would share a home, and with it each other's
-     * sessions; a {@code +} never occurs in a safe id, so a replaced id
-     * cannot meet a safe one either.
-     */
-    public static String pathSafe(String userId) {
-        if (SAFE_ID.matcher(userId).matches()) return userId;
-        String safe = userId.trim().replaceAll("[^A-Za-z0-9._-]", "_");
-        while (safe.startsWith(".")) safe = "_" + safe.substring(1);
-        if (safe.isEmpty()) safe = "_";
-        return safe + "+" + digest(userId);
-    }
-
-    /** The first ten hex digits of the id's SHA-256. */
-    private static String digest(String userId) {
-        try {
-            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(userId.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return java.util.HexFormat.of().formatHex(hash, 0, 5);
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
-        }
-    }
 
     /** Same as {@link #forUser(String)}, for a typed user id. */
     public WorkingDirPolicy forUser(ai.mindconnect.agent.UserId userId) {

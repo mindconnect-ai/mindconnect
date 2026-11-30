@@ -6,6 +6,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import ai.mindconnect.agent.session.directory.UserPath;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -31,7 +33,7 @@ class WorkingDirPolicyTest {
     void aTemplateReadPerCallFollowsWhateverItDependsOn() throws Exception {
         String[] namespace = {"local"};
         WorkingDirPolicy policy = WorkingDirPolicy.withinCurrent(
-                () -> tmp.resolve(namespace[0]).resolve("home").resolve(WorkingDirPolicy.USER_PLACEHOLDER).toString());
+                () -> tmp.resolve(namespace[0]).resolve("home").resolve(UserPath.USER_PLACEHOLDER).toString());
 
         assertThat(policy.isPerUser()).isTrue();
         assertThat(policy.forUser("alice").root()).isEqualTo(tmp.resolve("local/home/alice").toAbsolutePath().normalize());
@@ -134,49 +136,12 @@ class WorkingDirPolicyTest {
     }
 
     @Test
-    void aUserIdBecomesOnePathSegment() {
-        String digest = "\\+[0-9a-f]{10}";
-        assertThat(WorkingDirPolicy.pathSafe("../etc")).as("no dot-dot, no separator").matches("_\\._etc" + digest);
-        assertThat(WorkingDirPolicy.pathSafe("a/b")).matches("a_b" + digest);
-        assertThat(WorkingDirPolicy.pathSafe(".hidden")).matches("_hidden" + digest);
-        assertThat(WorkingDirPolicy.pathSafe("alice@example.com")).matches("alice_example\\.com" + digest);
-        assertThat(WorkingDirPolicy.pathSafe("..")).matches("_\\." + digest);
-        assertThat(WorkingDirPolicy.pathSafe("alice@example.com")).as("the same id, the same segment")
-                .isEqualTo(WorkingDirPolicy.pathSafe("alice@example.com"));
-    }
-
-    @Test
-    void aSafeIdKeepsItsSegment_soAnExistingHomeStaysWhereItIs() {
-        for (String id : java.util.List.of("alice", "olivia", "mc_user", "alice_example.com", "_bob",
-                "user-1", "a.b")) {
-            assertThat(WorkingDirPolicy.pathSafe(id)).isEqualTo(id);
-        }
-    }
-
-    @Test
-    void twoIdsNeverShareASegment() {
-        assertThat(WorkingDirPolicy.pathSafe("alice@example.com"))
-                .isNotEqualTo(WorkingDirPolicy.pathSafe("alice_example.com"));
-        assertThat(WorkingDirPolicy.pathSafe(".bob")).isNotEqualTo(WorkingDirPolicy.pathSafe("_bob"));
-        assertThat(WorkingDirPolicy.pathSafe("a/b")).isNotEqualTo(WorkingDirPolicy.pathSafe("a:b"));
-    }
-
-    @Test
     void twoUsersWhoseIdsReduceAlikeGetRootsOfTheirOwn() {
         var policy = WorkingDirPolicy.within(tmp.resolve("users/{user}").toString());
 
         assertThat(policy.forUser("alice@example.com").root())
                 .isNotEqualTo(policy.forUser("alice_example.com").root());
         assertThat(policy.forUser("alice_example.com").root()).isEqualTo(tmp.resolve("users/alice_example.com"));
-    }
-
-    @Test
-    void tildeStandsForHome() {
-        String home = System.getProperty("user.home");
-        assertThat(WorkingDirPolicy.expand("~")).isEqualTo(Path.of(home));
-        assertThat(WorkingDirPolicy.expand("~/src")).isEqualTo(Path.of(home, "src"));
-        assertThat(WorkingDirPolicy.expand("$HOME/src")).isEqualTo(Path.of(home, "src"));
-        assertThat(WorkingDirPolicy.expand("/opt/x")).isEqualTo(Path.of("/opt/x"));
     }
 
     @Test

@@ -54,8 +54,8 @@ public record ManagedSession(
     public static final String TYPE = "type";
     /** Metadata key of the directory a session's tools work in: the session API's key, listed here with the others. */
     public static final String WORKING_DIRECTORY = Session.WORKING_DIRECTORY;
-    /** Metadata key of the further directories a session's tools may reach: a list of paths. */
-    public static final String ADDITIONAL_DIRECTORIES = "additionalDirs";
+    /** Metadata key of the further directories a session's tools may reach: the session API's key, listed here with the others. */
+    public static final String ADDITIONAL_DIRECTORIES = Session.ADDITIONAL_DIRECTORIES;
 
     /**
      * Metadata key of the stored agent a session was opened with: its

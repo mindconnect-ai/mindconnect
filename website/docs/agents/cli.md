@@ -132,3 +132,25 @@ it to keep data per user.
 - **CLI** — fast, scriptable, great for development and trying agents locally.
 - **[Admin UI](./admin-ui/index.md)** — visual: configure agents, inspect working
   memory, traces, todos and the workspace.
+
+## The local harness without Spring
+
+`mc-agent-cli-local` is a smaller coding harness on `LocalSessionRuntimeBuilder`
+(`mc-agent-local`): no server, no Spring, no management. It works in the
+directory it is started in, everything of the user's under `~/.mindconnect`.
+
+```bash
+mc-local [--agent NAME] [-p PROMPT]
+```
+
+- The model is OpenAI's, from `OPENAI_API_KEY`; which one, the `model` field of
+  `~/.mindconnect/settings.json` says (`gpt-5-mini` where it names none). The
+  `MC_MODEL` environment variable is gone.
+- `--agent NAME` looks in the project's `.mindconnect/agents/NAME.md`, then in
+  `~/.mindconnect/agents/NAME.md`, then for the built-in `assistant`. There are
+  no stored agents.
+- `file_write`, `file_edit` and `bash` ask first. "Always" is written to
+  `~/.mindconnect/settings.json` under `projects` and the project's directory;
+  a project's own `.mindconnect/settings.json` may only narrow (its `ask` and
+  `deny` apply, its `allow` and model are ignored). See
+  [Settings files](./embedding.md#settings-files).

@@ -6,7 +6,8 @@ import ai.mindconnect.adminui.ui.page.SkillListPage;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.domain.SkillId;
-import ai.mindconnect.agent.management.directory.UserSkillDirectory;
+import ai.mindconnect.agent.skill.domain.SkillSource;
+import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.common.StaleVersionException;
@@ -192,7 +193,8 @@ public class SkillUiController {
     private List<Skill> visible(OidcUser user) {
         List<Skill> skills = new java.util.ArrayList<>(repository().findAll());
         UserId owner = userIdOf(user);
-        skills.addAll(userSkills.skills(owner == null ? null : owner.value()));
+        userSkills.skillResolver(owner == null ? null : owner.value()).all()
+                .forEach(file -> skills.add(Skill.of(file, null, SkillSource.USER)));
         return List.copyOf(skills);
     }
 
