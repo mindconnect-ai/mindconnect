@@ -89,16 +89,71 @@
 
     <build>
         <plugins>
-            <!-- The tests run as a program that leaves the optional mc-agent-loop-tools out: the builder
-                 must not touch BuiltInTools unless tools(...) is called (AgentLoopWithoutLoopToolsTest). -->
+            <!-- The tests run as programs that leave optional modules out: the builder must not touch
+                 a module's classes unless the method that needs it is called. One execution per class path:
+                 default-test   without mc-agent-loop-tools and mc-agent-tools-mcp, which no test needs
+                                (AgentLoopWithoutLoopToolsTest, AgentLoopWithoutMcpTest and all the others);
+                 without-mc-llm-builder     only AgentLoopWithoutLlmBuilderTest, also without mc-llm-builder;
+                 without-optional-modules   only AgentLoopWithoutLoopLlmTest, without every optional module
+                                and the modules of ours only they bring: the builder alone. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <configuration>
-                    <classpathDependencyExcludes>
-                        <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-tools</classpathDependencyExclude>
-                    </classpathDependencyExcludes>
-                </configuration>
+                <executions>
+                    <execution>
+                        <id>default-test</id>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/AgentLoopWithoutLlmBuilderTest.java</exclude>
+                                <exclude>**/AgentLoopWithoutLoopLlmTest.java</exclude>
+                            </excludes>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-tools</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-tools-mcp</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>without-mc-llm-builder</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <test>AgentLoopWithoutLlmBuilderTest</test>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>ai.mindconnect:mc-llm-builder</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-tools</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-tools-mcp</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>without-optional-modules</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <test>AgentLoopWithoutLoopLlmTest</test>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-llm</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-llm-gateway</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-plugin</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-llm-builder</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-tools</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-tool-api</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-tool</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-domain</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-jackson</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-tools-mcp</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-scope</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-scope</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-mcp-gateway-core</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-mcp-gateway-local</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-mcp-proxy</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
