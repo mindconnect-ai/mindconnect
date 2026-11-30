@@ -49,6 +49,13 @@ public final class ToolRegistryPlugin implements Plugin {
     public static final Setting<String> DISABLED = Setting.text("tools.disabled",
             "the tools the installation switches off, by name, comma-separated").defaultsTo("");
 
+    /**
+     * Whether the tools bind their providers when the runtime starts. A host whose services come from a
+     * container that is still starting switches it off and calls {@link #warmUp()} once it is up.
+     */
+    public static final Setting<Boolean> WARM_UP_AT_START = Setting.flag("tools.warm-up-at-start",
+            "whether the tools bind their providers when the runtime starts").defaultsTo(true);
+
     private SpiToolRegistry tools;
     private PluginRegistry installedIn;
 
@@ -61,6 +68,7 @@ public final class ToolRegistryPlugin implements Plugin {
     public List<Setting<?>> settings() {
         List<Setting<?>> settings = new ArrayList<>(ToolSetting.all());
         settings.add(DISABLED);
+        settings.add(WARM_UP_AT_START);
         return settings;
     }
 
@@ -130,7 +138,15 @@ public final class ToolRegistryPlugin implements Plugin {
         });
     }
 
-    /** Binds the tools to their providers; call it once the host and its services are up. */
+    /** Every plugin is installed: the services the providers bind to are there. */
+    @Override
+    public void start() {
+        if (installedIn.setting(WARM_UP_AT_START)) {
+            warmUp();
+        }
+    }
+
+    /** Binds the tools to their providers, once; call it once the host and its services are up. */
     public void warmUp() {
         installedIn.get(ToolRegistry.class);
         tools.warmUp();

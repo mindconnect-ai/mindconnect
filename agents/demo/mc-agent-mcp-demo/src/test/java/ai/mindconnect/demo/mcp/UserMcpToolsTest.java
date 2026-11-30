@@ -51,13 +51,13 @@ class UserMcpToolsTest {
     Path data;
 
     @Test
-    void a_registered_server_s_tools_are_tools_of_the_registry_and_answer() {
+    void a_server_registered_after_the_runtime_is_built_is_a_tool_of_the_registry_and_answers() {
         PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(registry)) {
             register(registry.get(McpRegistryAdmin.class));
 
             assertThat(registry.get(ToolRegistry.class).toolNamesByGroup().get("mcp"))
-                    .containsExactly("orders_order_status", "warehouse_order_status");
+                    .containsExactly("orders_order_status");
             McpCaller caller = new McpCaller(null, "test");
             assertThat(registry.get(McpGateway.class).call(caller, McpServerId.of("orders"), "order_status",
                     Map.of("order", "A-1002")).asString()).contains("packed");
@@ -74,7 +74,7 @@ class UserMcpToolsTest {
 
             UserTool row = userTools.add(ADA, null, "group:mcp/orders", null, null, Map.of(), null);
             assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
-                    .contains("orders_order_status").doesNotContain("warehouse_order_status");
+                    .contains("orders_order_status");
             assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(BOB, ASSISTANT))))
                     .noneMatch(name -> name.endsWith("_order_status"));
 
@@ -95,7 +95,7 @@ class UserMcpToolsTest {
         PluginRegistry second = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(second)) {
             assertThat(second.get(McpRegistryAdmin.class).all()).extracting(server -> server.id().value())
-                    .containsExactly("orders", "warehouse");
+                    .containsExactly("orders");
             assertThat(second.get(UserToolService.class).of(ADA)).extracting(UserTool::toolName)
                     .containsExactly("group:mcp/orders");
             assertThat(offered(second, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
@@ -107,11 +107,11 @@ class UserMcpToolsTest {
         String[] orderServer = {ProcessHandle.current().info().command().orElse("java"),
                 "-cp", System.getProperty("java.class.path"), OrderMcpServer.class.getName()};
         servers.save(McpServer.process("orders", orderServer).registration());
-        servers.save(McpServer.process("warehouse", orderServer).registration());
     }
 
+    /** Built as a plain program builds it: nobody warms the tools up by hand. */
     private SessionRuntime runtimeOver(PluginRegistry registry) {
-        SessionRuntime runtime = new SessionRuntimeBuilder()
+        return new SessionRuntimeBuilder()
                 .modelGateway(new UnusedModel())
                 .registry(registry)
                 .plugin(new ToolRegistryPlugin())
@@ -123,8 +123,6 @@ class UserMcpToolsTest {
                 .setting(McpGatewayPlugin.ALLOW_PROCESS, true)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        registry.plugin(ToolRegistryPlugin.class).warmUp();
-        return runtime;
     }
 
     private static List<String> offered(PluginRegistry registry, Session session) {

@@ -171,6 +171,8 @@ public class SessionAutoConfiguration {
         registry.provide(SettingSource.class, () -> key -> Optional.ofNullable(environment.getProperty("mindconnect." + key)));
         // A server switches a tool on; a command line has it unless a rule says otherwise.
         registry.set(PermissionPlugin.UNRULED, PermissionEffect.DENY);
+        // The tools bind once the context is up — see toolWarmUp — not while the runtime is built inside it.
+        registry.set(ToolRegistryPlugin.WARM_UP_AT_START, false);
         String persistence = registry.setting(InstallationSetting.PERSISTENCE);
         // The users' zones where a plugin keeps users, the JVM's for everybody where none does.
         Supplier<TimeZones> zones = () -> registry.find(TimeZones.class).orElseGet(TimeZones::system);

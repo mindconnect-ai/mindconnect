@@ -41,9 +41,15 @@ public final class ToolBundles {
     }
 
     private final List<Bundle> bundles;
+    /**
+     * Every subgroup's set, offered or not: a key such as {@code group:mcp/orders} names one server's
+     * tools whether or not a picker lists that set beside its group.
+     */
+    private final List<Bundle> subgroupSets;
 
-    private ToolBundles(List<Bundle> bundles) {
+    private ToolBundles(List<Bundle> bundles, List<Bundle> subgroupSets) {
         this.bundles = List.copyOf(bundles);
+        this.subgroupSets = List.copyOf(subgroupSets);
     }
 
     /**
@@ -57,6 +63,7 @@ public final class ToolBundles {
                 byGroup.computeIfAbsent(group == null ? "general" : group, g -> new LinkedHashSet<>()).add(name)));
 
         List<Bundle> sets = new ArrayList<>();
+        List<Bundle> subgroupSets = new ArrayList<>();
         Map<String, List<String>> byProvider = new LinkedHashMap<>();
         Map<String, ConnectionSpec> specs = new LinkedHashMap<>();
         Map<String, Set<String>> groupsOfProvider = new LinkedHashMap<>();
@@ -65,7 +72,8 @@ public final class ToolBundles {
             List<String> all = new ArrayList<>(names);
             sets.add(new Bundle("group:" + group, displayGroup(group) + count(all.size()), all));
             // A subgroup is a source within the group — one MCP server among
-            // several. Offered only where the group actually splits.
+            // several. Listed only where the group actually splits — a lone
+            // server's set would repeat its group — and found by its key always.
             Map<String, List<String>> bySubgroup = new LinkedHashMap<>();
             for (String name : all) {
                 String sub = registry.subgroupOf(name);
@@ -76,9 +84,12 @@ public final class ToolBundles {
                     groupsOfProvider.computeIfAbsent(spec.provider(), p -> new LinkedHashSet<>()).add(group);
                 });
             }
+            List<Bundle> ofGroup = new ArrayList<>();
+            bySubgroup.forEach((sub, subNames) -> ofGroup.add(new Bundle("group:" + group + "/" + sub,
+                    displayGroup(group) + " / " + sub + count(subNames.size()), subNames)));
+            subgroupSets.addAll(ofGroup);
             if (bySubgroup.size() > 1 || (bySubgroup.size() == 1 && bySubgroup.values().iterator().next().size() < all.size())) {
-                bySubgroup.forEach((sub, subNames) -> sets.add(new Bundle("group:" + group + "/" + sub,
-                        displayGroup(group) + " / " + sub + count(subNames.size()), subNames)));
+                sets.addAll(ofGroup);
             }
         });
         // Everything one account brings, when that is more than one group —
@@ -96,12 +107,12 @@ public final class ToolBundles {
 
         List<Bundle> all = new ArrayList<>(sets);
         all.addAll(singles);
-        return new ToolBundles(all);
+        return new ToolBundles(all, subgroupSets);
     }
 
     /** Nothing to pick — a host without a registry. */
     public static ToolBundles none() {
-        return new ToolBundles(List.of());
+        return new ToolBundles(List.of(), List.of());
     }
 
     public List<Bundle> all() {
@@ -121,8 +132,7 @@ public final class ToolBundles {
         Set<String> names = new LinkedHashSet<>();
         if (keys == null) return List.of();
         for (String key : keys) {
-            bundles.stream().filter(b -> b.key().equals(key)).findFirst()
-                    .ifPresent(b -> names.addAll(b.tools()));
+            find(key).ifPresent(b -> names.addAll(b.tools()));
         }
         return List.copyOf(names);
     }
@@ -132,9 +142,10 @@ public final class ToolBundles {
         return key != null && (key.startsWith("group:") || key.startsWith("provider:"));
     }
 
-    /** The bundle behind a key, if offered. */
+    /** The bundle behind a key, if offered — a subgroup's set also where {@link #all()} does not list it. */
     public Optional<Bundle> find(String key) {
-        return bundles.stream().filter(b -> b.key().equals(key)).findFirst();
+        return bundles.stream().filter(b -> b.key().equals(key)).findFirst()
+                .or(() -> subgroupSets.stream().filter(b -> b.key().equals(key)).findFirst());
     }
 
     /** What a key reads as — its label when offered, the key itself when not. */

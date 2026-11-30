@@ -192,8 +192,7 @@ SessionRuntime runtime = new SessionRuntimeBuilder()
         .plugin(new ManagementPlugin())
         .plugin(new TodoPlugin())
         .plugin(new UserMemoryPlugin())
-        .build();
-registry.get(ToolRegistryPlugin.class).warmUp();             // the tools bind their providers
+        .build();                                            // the tools bind their providers as it starts
 registry.get(LlmConfigRepository.class).save(config);
 registry.get(AgentManagement.class).create(ManagedAgent.of(definition));
 ```
@@ -209,7 +208,8 @@ only where the program allows them: `McpGatewayPlugin.ALLOW_PROCESS` and `ALLOW_
 (stored keys `mcp.allow-process`, `mcp.allow-docker`), off by default. With `UserPlugin`
 installed, a user's row `group:mcp/<server>` in `UserToolService` adds that server's tools to the
 user's sessions without the agent naming them, and switching the row off takes them out again.
-A server's own set exists only once the MCP tools split, that is, with two servers or more.
+The row names that server's tools whether one server is registered or several, and a server
+saved after the runtime is built is a tool of it from the next lookup on.
 `UserMcpDemo` in `agents/demo/mc-agent-mcp-demo` shows it, with a small MCP server of its own.
 
 ### One installation in a builder

@@ -96,4 +96,22 @@ class ToolBundlesTest {
                 .containsExactly("calendar_list", "outlook_list", "outlook_read", "gh_issues", "gh_prs");
         assertThat(bundles.expand(null)).isEmpty();
     }
+
+    @Test
+    @DisplayName("a lone server's set is not listed beside its group, and its key still names its tools")
+    void a_lone_subgroup_resolves_by_its_key() {
+        ToolRegistry oneServer = new ToolRegistry() {
+            @Override public Optional<Tool> resolve(AgentTool tool, Optional<ToolCallScope> scope) { return Optional.empty(); }
+            @Override public Set<String> knownToolNames() { return Set.of("orders_status", "orders_cancel"); }
+            @Override public Map<String, Set<String>> toolNamesByGroup() {
+                return Map.of("mcp", new LinkedHashSet<>(List.of("orders_status", "orders_cancel")));
+            }
+            @Override public String subgroupOf(String name) { return "orders"; }
+        };
+        ToolBundles lone = ToolBundles.of(oneServer, name -> true);
+
+        assertThat(lone.all().stream().map(ToolBundles.Bundle::key)).doesNotContain("group:mcp/orders");
+        assertThat(lone.expand(List.of("group:mcp/orders"))).containsExactly("orders_status", "orders_cancel");
+        assertThat(lone.label("group:mcp/orders")).isEqualTo("Mcp / orders  (2 tools)");
+    }
 }

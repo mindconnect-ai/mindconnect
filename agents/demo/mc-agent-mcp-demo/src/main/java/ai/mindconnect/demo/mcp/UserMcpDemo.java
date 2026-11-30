@@ -62,8 +62,6 @@ public final class UserMcpDemo {
             String[] orderServer = {ProcessHandle.current().info().command().orElse("java"),
                     "-cp", System.getProperty("java.class.path"), OrderMcpServer.class.getName()};
             servers.save(McpServer.process("orders", orderServer).registration());
-            // A second server, so the MCP tools split into one set per server: a lone server has no set of its own.
-            servers.save(McpServer.process("warehouse", orderServer).registration());
             System.out.println("1. Registered " + servers.all().stream().map(server -> server.id().value()).toList()
                     + " under " + dataDirectory);
 
@@ -93,7 +91,7 @@ public final class UserMcpDemo {
     }
 
     private static SessionRuntime runtimeOver(Path dataDirectory, PluginRegistry registry) {
-        SessionRuntime runtime = new SessionRuntimeBuilder()
+        return new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
                         .model("gpt-5.4-mini")
@@ -111,9 +109,6 @@ public final class UserMcpDemo {
                 .setting(McpGatewayPlugin.ALLOW_PROCESS, true)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        // Binds the registry's tool providers, the MCP one among them; nothing in a plain program does it otherwise.
-        registry.plugin(ToolRegistryPlugin.class).warmUp();
-        return runtime;
     }
 
     /** What a turn of this session would offer the model, put together without asking it. */

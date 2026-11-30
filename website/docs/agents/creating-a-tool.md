@@ -418,10 +418,12 @@ leaves the provider unavailable, is tried again a few times over about a
 minute — the case worth catching is a container runtime that starts alongside
 the application rather than before it. Two consequences for a provider author:
 `bind` may run concurrently with the first lookups, so publish your state
-safely, and it may run more than once, so make it repeatable. A host that starts in phases can take the warm-up into
-its own hands — the Spring runtime builds the registry deferred and starts it
-when the context is refreshed, so a provider asking the container for a
-service never queues behind the container's own startup.
+safely, and it may run more than once, so make it repeatable. `ToolRegistryPlugin` starts the warm-up
+when the runtime starts. A host that starts in phases can take it into its own
+hands: with `ToolRegistryPlugin.WARM_UP_AT_START` (`tools.warm-up-at-start`) set
+to `false` it calls `warmUp()` itself — the Spring runtime does that when the
+context is refreshed, so a provider asking the container for a service never
+queues behind the container's own startup.
 
 Two things are specific to providers:
 
