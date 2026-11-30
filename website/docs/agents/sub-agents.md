@@ -39,6 +39,24 @@ answer comes with the call that started that turn. Only the caller's own
 sub-agent sessions can be reached; a name given twice is refused. A bare
 agent loop keeps no sessions and has neither the name nor `send_to_agent`.
 
+## A sub-agent in the background
+
+On the session level `run_agent` takes `background: true`: the sub-agent's
+session is opened and its turn started, and the call returns at once with
+`[sub-agent session <name>]` and a short note, so the lead's turn goes on.
+The sub-agent's turn is a turn of its own in its session, not part of the
+lead's: cancelling the lead's turn does not stop it. When it ends, its answer
+is delivered into the lead's session under the same line — steered into the
+lead's turn if one has not ended, otherwise as a new turn of the lead, as a
+`send_to_parent` message is; a turn that failed or was cancelled is reported
+the same way, as an error. A task of the queue waits for the turn and
+delivers the answer, so the delivery survives a restart where the task queue
+does (`FileTaskQueuePlugin`). `send_to_agent` to the session meanwhile is
+steered into the running turn. An approval the background sub-agent needs is
+asked on its own turn, which waits for it; the lead's turn does not show it.
+`run_agents` always waits. A bare agent loop refuses `background`.
+`BackgroundSubAgentDemo` shows it.
+
 ![Sub-agent recursion](/img/agents/sub-agent-recursion.svg)
 
 ## Agents a project brings with it

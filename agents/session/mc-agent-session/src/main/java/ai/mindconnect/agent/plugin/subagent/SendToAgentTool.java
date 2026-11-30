@@ -61,7 +61,7 @@ final class SendToAgentTool implements Tool {
         }
         try {
             Session child = childSessionFactory.get().subAgentSession(name.strip(), session);
-            return ToolOutput.delegate(new AgentTask(child.agent().name(), message, name.strip(), true));
+            return ToolOutput.delegate(new AgentTask(child.agent().name(), message, name.strip(), true, false));
         } catch (IllegalArgumentException e) {
             return ToolOutput.failed("Error: " + e.getMessage());
         }

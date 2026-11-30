@@ -243,16 +243,16 @@ class PluginsWithoutTaskQueueTest {
         ChildSessionFactory children = registry.get(ChildSessionFactory.class);
         Session other = new Session(SessionId.of("s2"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
         registry.get(SessionStore.class).create(other);
-        Session own = children.open(List.of(new AgentTask("researcher", "Look.", null, false)), LEAD, SESSION, "c1")
+        Session own = children.open(List.of(new AgentTask("researcher", "Look.", null, false, false)), LEAD, SESSION, "c1")
                 .get(0);
-        children.open(List.of(new AgentTask("researcher", "Look.", "foreign", false)), LEAD, other, "c2");
+        children.open(List.of(new AgentTask("researcher", "Look.", "foreign", false, false)), LEAD, other, "c2");
         Tool sendToAgent = tools.forSession(LEAD, SESSION).resolve("send_to_agent").orElseThrow();
 
         assertThat(own.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "researcher-1")
                 .containsEntry(Session.OPENED_BY_CALL, "c1");
         assertThat(sendToAgent.execute(new ToolCall("c3", "send_to_agent",
                 Map.of("session", "Researcher-1", "message", "Shorter, please."))))
-                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Shorter, please.", "Researcher-1", true)));
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Shorter, please.", "Researcher-1", true, false)));
         // Another session's sub-agent session is not reached by its name; the error lists the caller's own.
         assertThat(sendToAgent.execute(new ToolCall("c4", "send_to_agent",
                 Map.of("session", "foreign", "message", "Hello."))))
@@ -265,11 +265,11 @@ class PluginsWithoutTaskQueueTest {
         ChildSessionFactory children = registry.get(ChildSessionFactory.class);
         Session other = new Session(SessionId.of("s2"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
         registry.get(SessionStore.class).create(other);
-        AgentTask unnamed = new AgentTask("researcher", "Look.", null, false);
+        AgentTask unnamed = new AgentTask("researcher", "Look.", null, false, false);
 
         List<Session> first = children.open(List.of(unnamed, unnamed), LEAD, SESSION, "c1");
         Session second = children.open(List.of(unnamed), LEAD, SESSION, "c2").get(0);
-        Session given = children.open(List.of(new AgentTask("researcher", "Look.", "scout", false)), LEAD, SESSION,
+        Session given = children.open(List.of(new AgentTask("researcher", "Look.", "scout", false, false)), LEAD, SESSION,
                 "c3").get(0);
         Session elsewhere = children.open(List.of(unnamed), LEAD, other, "c4").get(0);
 
@@ -280,8 +280,8 @@ class PluginsWithoutTaskQueueTest {
         assertThat(elsewhere.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "researcher-1");
         assertThat(children.subAgentSession("scout", SESSION).id()).isEqualTo(given.id());
         // A name taken, or two tasks of one call with the same name: refused, and nothing is opened.
-        AgentTask scoutAgain = new AgentTask("researcher", "Again.", "Scout", false);
-        AgentTask fresh = new AgentTask("researcher", "New.", "fresh", false);
+        AgentTask scoutAgain = new AgentTask("researcher", "Again.", "Scout", false, false);
+        AgentTask fresh = new AgentTask("researcher", "New.", "fresh", false, false);
         assertThatThrownBy(() -> children.open(List.of(fresh, scoutAgain), LEAD, SESSION, "c5"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("you already have a sub-agent session named Scout; continue it with send_to_agent, "

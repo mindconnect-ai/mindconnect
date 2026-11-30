@@ -1,0 +1,75 @@
+package ai.mindconnect.agent.session.taskqueue.service;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.taskqueue.TaskContext;
+import ai.mindconnect.taskqueue.TaskOutcome;
+import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.TaskRecord;
+import ai.mindconnect.taskqueue.TaskSubmission;
+import ai.mindconnect.taskqueue.TaskWorker;
+
+/**
+ * Tells the caller's session how a sub-agent's turn in the background ended: a task of its own
+ * that waits for the turn's task and then says the answer — or that there is none — into the
+ * caller's session, under the line that names the sub-agent's session. Into the caller's turn
+ * that has not ended, as a steering message; with no such turn, as a turn of its own, the way
+ * {@code send_to_parent} delivers a message.
+ *
+ * <p>A task, and not a listener, so that the report is as durable as the queue: it waits
+ * parked, holding no thread, and survives a restart. Both sides in one class because they are
+ * one agreement — what {@link #watch} puts into the task is what {@link #execute} reads.
+ */
+final class BackgroundTurnReporter implements TaskWorker {
+
+    static final String TYPE = "background-turn-report";
+    private static final String TURN_ID = "turnId";
+    private static final String SESSION_NAME = "sessionName";
+    private static final String CALLER_SESSION_ID = "callerSessionId";
+
+    private final TaskQueue queue;
+    private final DefaultTurnService turnService;
+
+    BackgroundTurnReporter(TaskQueue queue, DefaultTurnService turnService) {
+        this.queue = queue;
+        this.turnService = turnService;
+    }
+
+    /**
+     * Waits for the turn and reports its end into the caller's session.
+     *
+     * @param caller in whose namespace and as whom the report is delivered, see {@link CallerBoundWorker}
+     */
+    void watch(TurnId turnId, String sessionName, SessionId callerSessionId, Map<String, Object> caller) {
+        Map<String, Object> payload = new LinkedHashMap<>(caller);
+        payload.put(TURN_ID, turnId.value());
+        payload.put(SESSION_NAME, sessionName);
+        payload.put(CALLER_SESSION_ID, callerSessionId.value());
+        queue.submit(TaskSubmission.of(TYPE, payload));
+    }
+
+    @Override
+    public TaskOutcome execute(TaskContext taskContext) {
+        Map<String, Object> payload = taskContext.task().payload();
+        String turnId = (String) payload.get(TURN_ID);
+        Optional<TaskRecord> turn = queue.get(turnId);
+        if (turn.isPresent() && !turn.get().status().terminal()) {
+            return TaskOutcome.suspendUntil(turnId);
+        }
+        String answer = turn.map(DelegatedCallDispatcher::answerOf)
+                .orElse("Error: the agent's turn is gone, its answer with it");
+        String report = DelegatedCallDispatcher.SESSION_HEADER.formatted(payload.get(SESSION_NAME)) + "\n\n" + answer;
+        SessionId callerSession = SessionId.of((String) payload.get(CALLER_SESSION_ID));
+        Optional<Turn> running = turnService.runningTurn(callerSession);
+        if (running.isEmpty() || !turnService.steer(running.get().id(), report)) {
+            turnService.submit(TurnRequest.text(callerSession, report));
+        }
+        return TaskOutcome.done(report);
+    }
+}

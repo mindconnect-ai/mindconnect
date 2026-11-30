@@ -64,7 +64,7 @@ final class RunAgentsTool implements Tool {
         try {
             List<AgentTask> agentTask = new ArrayList<>();
             for (Object task : tasks) {
-                agentTask.add(single.agentTask(task instanceof Map<?, ?> named ? named : Map.of()));
+                agentTask.add(single.agentTask(task instanceof Map<?, ?> named ? named : Map.of(), false));
             }
             return new ToolOutput.Delegated(agentTask);
         } catch (IllegalArgumentException e) {

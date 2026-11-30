@@ -12,5 +12,9 @@ package ai.mindconnect.agent.loop.domain;
  * @param continuesSession whether the task goes into the existing session {@code sessionName}, so
  *                         the sub-agent still has what it said and read there, instead of starting
  *                         anew
+ * @param background       whether the caller goes on at once instead of waiting for the answer,
+ *                         which then arrives as a message in the caller's session. Only where
+ *                         agents run in sessions; a loop always waits
  */
-public record AgentTask(String agentName, String task, String sessionName, boolean continuesSession) { }
+public record AgentTask(String agentName, String task, String sessionName, boolean continuesSession,
+                        boolean background) { }

@@ -470,7 +470,7 @@ class TaskQueueWithPluginsTest {
         Session lead = sessions.changeAgent(session.id(), boss);
         // The sub-agent's session with a turn that waits for an approval: it has not ended.
         Session child = registry.get(ChildSessionFactory.class)
-                .open(List.of(new AgentTask("operator", "Run it.", null, false)), boss, lead, "c0").get(0);
+                .open(List.of(new AgentTask("operator", "Run it.", null, false, false)), boss, lead, "c0").get(0);
         model.script.add(call("c1", "bash", Map.of()));
         TurnId running = turns.submit(TurnRequest.text(child.id(), "Run it."));
         assertThat(awaitRest(running).status()).isEqualTo(TurnStatus.INTERRUPTED);
@@ -498,7 +498,7 @@ class TaskQueueWithPluginsTest {
         }
         Session deepest = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH);
         Session above = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH - 1);
-        AgentTask task = new AgentTask("researcher", "Find the capital of France.", null, false);
+        AgentTask task = new AgentTask("researcher", "Find the capital of France.", null, false, false);
 
         assertThatThrownBy(() -> childSessionFactory.open(List.of(task), LEAD, deepest, "c1"))
                 .isInstanceOf(IllegalArgumentException.class)

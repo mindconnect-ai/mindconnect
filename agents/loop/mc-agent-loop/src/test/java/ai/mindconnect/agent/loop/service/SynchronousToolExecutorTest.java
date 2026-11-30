@@ -48,8 +48,8 @@ class SynchronousToolExecutorTest {
         @Override
         public ToolOutput execute(ToolCall call) {
             return call.arguments().containsKey("both")
-                    ? ToolOutput.delegate(new AgentTask("reviewer", "review it", null, false), new AgentTask("nobody", "help", null, false))
-                    : ToolOutput.delegate(new AgentTask("reviewer", "review it", null, false));
+                    ? ToolOutput.delegate(new AgentTask("reviewer", "review it", null, false, false), new AgentTask("nobody", "help", null, false, false))
+                    : ToolOutput.delegate(new AgentTask("reviewer", "review it", null, false, false));
         }
     };
 

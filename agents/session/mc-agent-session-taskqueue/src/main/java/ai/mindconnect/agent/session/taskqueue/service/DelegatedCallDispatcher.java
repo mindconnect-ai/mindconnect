@@ -17,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.session.api.domain.AgentContext;
 import ai.mindconnect.agent.session.api.domain.Session;
 import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.session.api.port.out.ChildSessionFactory;
@@ -39,6 +40,11 @@ import ai.mindconnect.taskqueue.TaskStatus;
  * turn. Waiting would hold the lead agent's turn on a turn that may itself
  * wait for the lead.
  *
+ * <p>A task handed on in the background is a turn of its own in its sub-agent
+ * session, lined up there like any other and no child of the call: the call
+ * is over at once, the lead agent goes on, and the {@link BackgroundTurnReporter}
+ * says the answer into the caller's session once the turn has ended.
+ *
  * <p>What the result needs after a restart is in the task's state: the agents,
  * their sessions and which tasks were steered, each in the order of the tasks.
  */
@@ -55,17 +61,22 @@ final class DelegatedCallDispatcher {
      * model to pass to send_to_agent. The answer after it stays word for word what the sub-agent said.
      */
     static final String SESSION_HEADER = "[sub-agent session %s]";
+    /** What a call that started its sub-agent in the background returns under the session line. */
+    static final String STARTED_IN_BACKGROUND = "Started in the background. Its answer arrives as a message when "
+            + "it finishes; use send_to_agent with that name to add instructions meanwhile.";
 
     private final Supplier<Optional<ChildSessionFactory>> childSessionFactory;
     private final TurnAcceptor acceptor;
     private final DefaultTurnService turnService;
+    private final BackgroundTurnReporter backgroundTurnReporter;
 
     /** @param childSessionFactory who opens the sessions; empty where nobody offers sub-agents */
     DelegatedCallDispatcher(Supplier<Optional<ChildSessionFactory>> childSessionFactory, TurnAcceptor acceptor,
-                            DefaultTurnService turnService) {
+                            DefaultTurnService turnService, BackgroundTurnReporter backgroundTurnReporter) {
         this.childSessionFactory = childSessionFactory;
         this.acceptor = acceptor;
         this.turnService = turnService;
+        this.backgroundTurnReporter = backgroundTurnReporter;
     }
 
     /**
@@ -76,6 +87,9 @@ final class DelegatedCallDispatcher {
         List<AgentTask> tasks = handedOn.agentTask();
         try {
             List<Session> children = sessionsOf(tasks, callId, caller);
+            if (tasks.size() == 1 && tasks.getFirst().background()) {
+                return inBackground(taskContext, tasks.getFirst(), children.getFirst(), caller);
+            }
             // Accepted one by one before any is started or steered: a request that is refused starts none.
             TreeMap<Integer, TurnAcceptor.Accepted> accepted = new TreeMap<>();
             TreeMap<Integer, Turn> running = new TreeMap<>();
@@ -111,6 +125,19 @@ final class DelegatedCallDispatcher {
             taskContext.updateState(Map.of(ToolCallWorker.FAILED, true));
             return TaskOutcome.done("Error: " + e.getMessage());
         }
+    }
+
+    /**
+     * Starts the task as a turn of its own in its session, submitted as a user's turn is, and has
+     * its end reported into the caller's session; the call is over at once.
+     */
+    private TaskOutcome inBackground(TaskContext taskContext, AgentTask task, Session child, AgentContext caller) {
+        String sessionName = String.valueOf(child.metadata().get(Session.SUB_AGENT_SESSION_NAME));
+        TurnId started = turnService.submit(new TurnRequest(child.id(),
+                List.of(new ContentPart.Text(task.task())), Map.of()));
+        backgroundTurnReporter.watch(started, sessionName, caller.session().id(),
+                CallerBoundWorker.callerOf(taskContext.task()));
+        return TaskOutcome.done(SESSION_HEADER.formatted(sessionName) + "\n\n" + STARTED_IN_BACKGROUND);
     }
 
     /**
@@ -190,7 +217,8 @@ final class DelegatedCallDispatcher {
                 && TurnStatus.COMPLETED.name().equals(child.state().get(TurnTaskMapper.STATUS));
     }
 
-    private static String answerOf(TaskRecord child) {
+    /** The sub-agent's answer, or an error the model reads for a turn that ended without one. */
+    static String answerOf(TaskRecord child) {
         if (answered(child)) {
             return child.result();
         }

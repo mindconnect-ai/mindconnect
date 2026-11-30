@@ -1,0 +1,272 @@
+package ai.mindconnect.agent.session.taskqueue;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import ai.mindconnect.agent.session.api.domain.TurnStatus;
+import ai.mindconnect.agent.session.api.port.in.SessionService;
+import ai.mindconnect.agent.session.api.port.in.TurnService;
+import ai.mindconnect.agent.session.api.port.out.ChildSessionFactory;
+import ai.mindconnect.agent.session.api.port.out.PermissionRuleSource;
+import ai.mindconnect.agent.session.api.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.api.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
+import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.local.LocalTaskQueue;
+import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * {@code run_agent} with {@code background}: the lead goes on at once, and the sub-agent's
+ * answer arrives in the lead's session when it has one. The sub-agent asks for an approval of
+ * {@code bash} first, which holds it for as long as a test needs it to run.
+ */
+class BackgroundSubAgentTest {
+
+    /** Each agent answers from a script of its own, so that lead and sub-agent may ask in any order. */
+    private static final class ScriptedGateway implements ModelGateway {
+        private final Map<String, Deque<TurnMessage>> scripts = new ConcurrentHashMap<>();
+        private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();
+
+        void add(String instructions, TurnMessage answer) {
+            scripts.computeIfAbsent(instructions, key -> new ArrayDeque<>()).add(answer);
+        }
+
+        @Override
+        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+            requests.add(request);
+            Deque<TurnMessage> script = scripts.entrySet().stream()
+                    .filter(entry -> request.instructions().startsWith(entry.getKey()))
+                    .map(Map.Entry::getValue).findFirst().orElse(new ArrayDeque<>());
+            return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop()),
+                    new Usage(100, 10));
+        }
+
+        @Override
+        public void cancel(String requestId) {
+        }
+    }
+
+    private static final String LEADS = "You delegate.";
+    private static final String OPERATES = "You operate.";
+    private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
+            ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of());
+    private static final AgentDefinition BOSS = new AgentDefinition("boss", "Delegates.", LEADS, ModelSettings.NONE,
+            ToolBinding.allOf("bash"), 5, Map.of(AgentDefinition.SUB_AGENT, List.of("operator")));
+    private static final String REPORT = "[sub-agent session operator-1]\n\nRan it.";
+
+    private final ScriptedGateway model = new ScriptedGateway();
+    private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
+    private final PluginRegistry registry = new DefaultPluginRegistry();
+    private SessionService sessions;
+    private TurnService turns;
+    private Session lead;
+
+    @BeforeEach
+    void assemble_the_runtime() {
+        registry.install(new Plugin() {
+            @Override
+            public String name() {
+                return "namespace-fixed";
+            }
+
+            @Override
+            public void install(PluginRegistry into) {
+                into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+                into.provide(ModelGateway.class, () -> model);
+            }
+        });
+        registry.install(new JacksonPlugin());
+        registry.install(new SessionPlugin());
+        registry.install(new PebblePromptPlugin());
+        registry.provide(TaskQueue.class, () -> queue);
+        registry.install(new TaskQueuePlugin());
+        registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(BOSS, OPERATOR)));
+        registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(bash()))));
+        registry.install(new SubAgentPlugin());
+        registry.install(new PermissionPlugin());
+        registry.contribute(PermissionRuleSource.class, any -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
+        registry.start();
+        sessions = registry.get(SessionService.class);
+        turns = registry.get(TurnService.class);
+        lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
+    }
+
+    @AfterEach
+    void stop() {
+        queue.close();
+        registry.close();
+    }
+
+    @Test
+    void the_call_returns_at_once_and_the_answer_arrives_as_a_new_turn_of_the_lead() throws InterruptedException {
+        model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
+        // The sub-agent's turn has not ended: a message for it is steered into it, and the call does not wait.
+        model.add(LEADS, call("c2", "send_to_agent", Map.of("session", "operator-1", "message", "Use -v.")));
+        model.add(LEADS, TurnMessage.assistant("Started it."));
+        model.add(OPERATES, call("b1", "bash", Map.of()));
+        model.add(OPERATES, TurnMessage.assistant("Ran it."));
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."));
+        Turn ended = awaitRest(leadTurn);
+
+        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(toolResults(leadTurn)).containsExactly(
+                "[sub-agent session operator-1]\n\nStarted in the background. Its answer arrives as a message when "
+                        + "it finishes; use send_to_agent with that name to add instructions meanwhile.",
+                "[sub-agent session operator-1]\n\nThe message was delivered into the running turn of sub-agent "
+                        + "operator; its result comes with the call that started that turn.");
+        // The sub-agent's approval is asked on its own turn, not on the lead's.
+        Turn background = awaitRest(backgroundTurn());
+        assertThat(background.status()).isEqualTo(TurnStatus.INTERRUPTED);
+        assertThat(ended.interruptions()).isEmpty();
+
+        model.add(LEADS, TurnMessage.assistant("The operator ran it."));
+        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
+
+        await(() -> model.requests.stream().anyMatch(request -> request.instructions().startsWith(LEADS)
+                && request.history().getLast().text().equals(REPORT)));
+        assertThat(awaitRest(background.id()).status()).isEqualTo(TurnStatus.COMPLETED);
+        LlmPrompt reported = model.requests.getLast();
+        assertThat(reported.history()).extracting(TurnMessage::text)
+                .containsSubsequence("Have it run.", "Started it.", REPORT);
+    }
+
+    @Test
+    void an_answer_that_comes_while_the_lead_turn_runs_is_steered_into_it() throws InterruptedException {
+        model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
+        // The lead asks for an approval of its own, which holds its turn until the sub-agent is done.
+        model.add(LEADS, call("c2", "bash", Map.of()));
+        model.add(LEADS, TurnMessage.assistant("Both ran."));
+        model.add(OPERATES, call("b1", "bash", Map.of()));
+        model.add(OPERATES, TurnMessage.assistant("Ran it."));
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run, and run it yourself."));
+        Turn waiting = awaitRest(leadTurn);
+        assertThat(waiting.status()).isEqualTo(TurnStatus.INTERRUPTED);
+        Turn background = awaitRest(backgroundTurn());
+        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
+        await(() -> turns.waitingMessages(lead.id()).stream().anyMatch(message -> message.text().equals(REPORT)));
+
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())));
+        Turn ended = awaitRest(leadTurn);
+
+        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(ended.outcome().text()).isEqualTo("Both ran.");
+        assertThat(turns.messages(leadTurn)).extracting(TurnMessage::text).contains(REPORT);
+        assertThat(turns.runningTurn(lead.id())).isEmpty();
+    }
+
+    @Test
+    void a_background_turn_that_ends_without_an_answer_is_reported_as_an_error() throws InterruptedException {
+        model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
+        model.add(LEADS, TurnMessage.assistant("Started it."));
+        model.add(LEADS, TurnMessage.assistant("The operator did not get through."));
+        model.add(OPERATES, call("b1", "bash", Map.of()));
+
+        assertThat(awaitRest(turns.submit(TurnRequest.text(lead.id(), "Have it run."))).status())
+                .isEqualTo(TurnStatus.COMPLETED);
+        Turn background = awaitRest(backgroundTurn());
+        // The lead's turn has ended, and with it nothing of the sub-agent's.
+        assertThat(background.status()).isEqualTo(TurnStatus.INTERRUPTED);
+        turns.cancel(background.id());
+
+        String error = "[sub-agent session operator-1]\n\nError: the agent did not finish its task (CANCELLED)";
+        await(() -> model.requests.stream().anyMatch(request -> request.instructions().startsWith(LEADS)
+                && request.history().getLast().text().equals(error)));
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────
+
+    /** The turn of the lead's sub-agent session operator-1 that has not ended. */
+    private TurnId backgroundTurn() throws InterruptedException {
+        Session child = registry.get(ChildSessionFactory.class).subAgentSession("operator-1", lead);
+        await(() -> turns.runningTurn(child.id()).isPresent());
+        return turns.runningTurn(child.id()).orElseThrow().id();
+    }
+
+    /** Waits until the turn stands still: ended, or interrupted and waiting for an answer. */
+    private Turn awaitRest(TurnId turnId) throws InterruptedException {
+        await(() -> {
+            Turn turn = turns.find(turnId).orElseThrow();
+            return turn.status().isFinal() || turn.status() == TurnStatus.INTERRUPTED;
+        });
+        return turns.find(turnId).orElseThrow();
+    }
+
+    private static void await(BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (!condition.getAsBoolean()) {
+            assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
+            Thread.sleep(10);
+        }
+    }
+
+    private List<String> toolResults(TurnId turnId) {
+        return turns.messages(turnId).stream()
+                .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
+                .map(TurnMessage::text)
+                .toList();
+    }
+
+    private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {
+        return TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, arguments)));
+    }
+
+    private static Tool bash() {
+        return new Tool() {
+            @Override
+            public ToolDefinition definition() {
+                return new ToolDefinition("bash", "Runs a command.", Map.of("type", "object"));
+            }
+
+            @Override
+            public ToolOutput execute(ToolCall call) {
+                return ToolOutput.ok("ran bash");
+            }
+        };
+    }
+}

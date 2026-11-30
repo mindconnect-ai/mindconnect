@@ -28,7 +28,7 @@ class SubAgentToolResolverTest {
         assertThat(tools.toolDefinitions()).extracting(ToolDefinition::name).containsExactly("run_agent", "run_agents", "list_agents");
         assertThat(tools.toolDefinitions().get(0).description()).endsWith("Available to you: researcher.");
         assertThat(execute("run_agent", Map.of("name", "Researcher", "message", "Find it.")))
-                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Find it.", null, false)));
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Find it.", null, false, false)));
     }
 
     @Test
@@ -42,7 +42,7 @@ class SubAgentToolResolverTest {
     void run_agents_hands_out_every_task_or_none() {
         assertThat(execute("run_agents", Map.of("tasks", List.of(
                 Map.of("name", "researcher", "message", "One."), Map.of("name", "researcher", "message", "Two.")))))
-                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "One.", null, false), new AgentTask("researcher", "Two.", null, false)));
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "One.", null, false, false), new AgentTask("researcher", "Two.", null, false, false)));
         assertThat(execute("run_agents", Map.of("tasks", List.of(
                 Map.of("name", "researcher", "message", "One."), Map.of("name", "lead", "message", "Two.")))))
                 .isInstanceOfSatisfying(ToolOutput.Completed.class, completed -> assertThat(completed.failed()).isTrue());
@@ -77,15 +77,43 @@ class SubAgentToolResolverTest {
         assertThat(inSessions.toolDefinitions().get(1).description()).contains("send_to_agent");
         assertThat(execute(inSessions, "run_agent", Map.of("name", "researcher", "message", "Find it.",
                 "session", " researcher-a ")))
-                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Find it.", "researcher-a", false)));
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Find it.", "researcher-a", false, false)));
         // A blank name is no name: one is made up for it.
         assertThat(execute(inSessions, "run_agent", Map.of("name", "researcher", "message", "Find it.", "session", "")))
-                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Find it.", null, false)));
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Find it.", null, false, false)));
         assertThat(execute(inSessions, "run_agents", Map.of("tasks", List.of(
                 Map.of("name", "researcher", "message", "One.", "session", "a"),
                 Map.of("name", "researcher", "message", "Two.")))))
-                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "One.", "a", false),
-                        new AgentTask("researcher", "Two.", null, false)));
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "One.", "a", false, false),
+                        new AgentTask("researcher", "Two.", null, false, false)));
+    }
+
+    @Test
+    void in_a_loop_run_agent_offers_no_background_and_refuses_it() {
+        assertThat(parameter(tools, 0, "background")).isNull();
+        assertThat(tools.toolDefinitions().get(0).description()).doesNotContain("background");
+        assertThat(execute("run_agent", Map.of("name", "researcher", "message", "Find it.", "background", true)))
+                .isEqualTo(ToolOutput.failed("Error: sub-agents keep no sessions here, so none can work in the "
+                        + "\"background\" while you go on; leave it out"));
+        // Not asking for it is the same as leaving it out.
+        assertThat(execute("run_agent", Map.of("name", "researcher", "message", "Find it.", "background", false)))
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Find it.", null, false, false)));
+    }
+
+    @Test
+    void in_sessions_run_agent_may_go_on_in_the_background_and_run_agents_may_not() {
+        assertThat(parameter(inSessions, 0, "background")).isNotNull();
+        assertThat(inSessions.toolDefinitions().get(0).description()).contains("\"background\": true",
+                "Cancelling your turn does not stop");
+        assertThat(execute(inSessions, "run_agent", Map.of("name", "researcher", "message", "Find it.",
+                "background", true)))
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Find it.", null, false, true)));
+        assertThat(execute(inSessions, "run_agent", Map.of("name", "researcher", "message", "Find it.",
+                "background", "true")))
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Find it.", null, false, true)));
+        assertThat(execute(inSessions, "run_agents", Map.of("tasks", List.of(
+                Map.of("name", "researcher", "message", "One.", "background", true)))))
+                .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "One.", null, false, false)));
     }
 
     private ToolOutput execute(String tool, Map<String, Object> arguments) {
@@ -97,7 +125,11 @@ class SubAgentToolResolverTest {
     }
 
     private static Object sessionParameter(SubAgentToolResolver resolver, int tool) {
-        return ((Map<?, ?>) resolver.toolDefinitions().get(tool).parametersSchema().get("properties")).get("session");
+        return parameter(resolver, tool, "session");
+    }
+
+    private static Object parameter(SubAgentToolResolver resolver, int tool, String name) {
+        return ((Map<?, ?>) resolver.toolDefinitions().get(tool).parametersSchema().get("properties")).get(name);
     }
 
     private static Object taskSessionParameter(SubAgentToolResolver resolver) {

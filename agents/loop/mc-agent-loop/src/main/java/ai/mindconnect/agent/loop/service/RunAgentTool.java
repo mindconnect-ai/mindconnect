@@ -27,6 +27,7 @@ final class RunAgentTool implements Tool {
     static final String AGENT = "name";
     static final String MESSAGE = "message";
     static final String SESSION = "session";
+    static final String BACKGROUND = "background";
 
     private static final String DESCRIPTION = "Delegates a task to a specialist agent and returns its answer. "
             + "Each starts with no memory of this chat, so put everything it needs in the message. NOT for "
@@ -41,6 +42,11 @@ final class RunAgentTool implements Tool {
             + "answer and names the sub-agent's session; to continue that sub-agent with what it already knows (a rework request that need not "
             + "repeat the earlier text), use send_to_agent with that name.";
 
+    /** What run_agent's description adds where agents run in sessions: that it need not wait for the answer. */
+    private static final String IN_BACKGROUND = " With \"background\": true the call returns at once and you go "
+            + "on; the answer arrives later as a message under the same line. Cancelling your turn does not stop "
+            + "a sub-agent working in the background.";
+
     private static final Map<String, Object> AGENT_PARAMETER = Map.of("type", "string",
             "description", "The name of the agent to call, e.g. \"web-researcher\" or \"file-finder\"");
 
@@ -52,6 +58,10 @@ final class RunAgentTool implements Tool {
             "description", "Optional: a name for this sub-agent's new session, e.g. \"researcher-1\", unique "
                     + "among your sub-agents' sessions; without it one is made up");
 
+    private static final Map<String, Object> BACKGROUND_PARAMETER = Map.of("type", "boolean",
+            "description", "Optional: true to go on at once instead of waiting; the answer arrives later as a "
+                    + "message. Default false");
+
     private static final Map<String, Object> PARAMETERS = Map.of(
             "type", "object",
             "properties", Map.of(AGENT, AGENT_PARAMETER, MESSAGE, MESSAGE_PARAMETER),
@@ -59,7 +69,8 @@ final class RunAgentTool implements Tool {
 
     private static final Map<String, Object> PARAMETERS_IN_SESSIONS = Map.of(
             "type", "object",
-            "properties", Map.of(AGENT, AGENT_PARAMETER, MESSAGE, MESSAGE_PARAMETER, SESSION, SESSION_PARAMETER),
+            "properties", Map.of(AGENT, AGENT_PARAMETER, MESSAGE, MESSAGE_PARAMETER, SESSION, SESSION_PARAMETER,
+                    BACKGROUND, BACKGROUND_PARAMETER),
             "required", List.of(AGENT, MESSAGE));
 
     /** As a catalog shows it: for no caller, so without names. */
@@ -77,7 +88,7 @@ final class RunAgentTool implements Tool {
     /** With the names in it: a model reads a tool's description far more reliably than it calls list_agents. */
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition(NAME, DESCRIPTION + (inSessions ? CONTINUING : "")
+        return new ToolDefinition(NAME, DESCRIPTION + (inSessions ? CONTINUING + IN_BACKGROUND : "")
                 + " Available to you: " + String.join(", ", names()) + ".",
                 inSessions ? PARAMETERS_IN_SESSIONS : PARAMETERS);
     }
@@ -85,7 +96,7 @@ final class RunAgentTool implements Tool {
     @Override
     public ToolOutput execute(ToolCall call) {
         try {
-            return ToolOutput.delegate(agentTask(call.arguments()));
+            return ToolOutput.delegate(agentTask(call.arguments(), inBackground(call.arguments().get(BACKGROUND))));
         } catch (IllegalArgumentException e) {
             return ToolOutput.failed("Error: " + e.getMessage());
         }
@@ -102,18 +113,35 @@ final class RunAgentTool implements Tool {
      * there is. Whether a session name is still free is for whoever opens the
      * session to say; here only that sessions are kept at all.
      *
+     * @param background whether the caller goes on without waiting for the answer
      * @throws IllegalArgumentException for a task without an agent or a
      *         message, for an agent there is none of, and for a session name
      *         where no sessions are kept
      */
-    AgentTask agentTask(Map<?, ?> task) {
+    AgentTask agentTask(Map<?, ?> task, boolean background) {
         if (!(task.get(AGENT) instanceof String name) || name.isBlank()
                 || !(task.get(MESSAGE) instanceof String message) || message.isBlank()) {
             throw new IllegalArgumentException("a task needs the agent's \"name\" and a \"message\"");
         }
         AgentDefinition agent = agentResolver.resolve(name).orElseThrow(() -> new IllegalArgumentException(
                 "there is no agent named " + name + " you can call. Available to you: " + String.join(", ", names())));
-        return new AgentTask(agent.name(), message, sessionName(task.get(SESSION)), false);
+        return new AgentTask(agent.name(), message, sessionName(task.get(SESSION)), false, background);
+    }
+
+    /**
+     * Whether the model asked not to wait; absent and false are the same. Models write {@code "true"}
+     * for {@code true} now and then.
+     *
+     * @throws IllegalArgumentException for {@code true} where no sessions are kept: a loop always waits
+     */
+    private boolean inBackground(Object background) {
+        boolean asked = Boolean.TRUE.equals(background)
+                || background instanceof String text && text.strip().equalsIgnoreCase("true");
+        if (asked && !inSessions) {
+            throw new IllegalArgumentException("sub-agents keep no sessions here, so none can work in the \""
+                    + BACKGROUND + "\" while you go on; leave it out");
+        }
+        return asked;
     }
 
     /** A blank name counts as none: models fill optional parameters with empty strings. */
