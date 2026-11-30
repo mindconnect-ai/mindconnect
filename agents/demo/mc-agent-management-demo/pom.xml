@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-agent-management-demo</artifactId>
+    <name>mc-agent-management-demo</name>
+    <packaging>jar</packaging>
+    <description>Sessions that work in a directory, inside a plain Java program: the user's home and the project
+        bring instructions (AGENTS.md), skills and agents from files, read by the plugins of mc-agent-management.
+        One step up from mc-agent-session-demo.</description>
+
+    <!-- Only what this user really needs. Every dependency added here is part of the design. -->
+    <dependencies>
+        <!-- The session runtime put together: SessionRuntimeBuilder, with the default capabilities. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-builder</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- What model(LlmConfig...) needs, optional in the builders: the LLM runtime and our models. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-builder</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-model-standard</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- What tools(BuiltInTools) needs: the tools from the tool SPI, and the shipped files and bash tools. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-tools</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The directory plugins: instruction files, the skills of home and project, the project's agents. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- ManagedSession.WORKING_DIRECTORY, the metadata key of a session's working directory. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+    </dependencies>
+</project>
