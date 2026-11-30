@@ -83,7 +83,8 @@ class UserStreamTest {
                 new DefaultSessionStore(stored, messages),
                 new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ScopeSupplier.local()),
                 ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy.unrestricted(), List.of(),
-                new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> Optional.empty(), session -> java.util.List.of()));
+                new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> Optional.empty(), session -> java.util.List.of(),
+                request -> { throw new UnsupportedOperationException("no turns here"); }));
         stream = new UserStream(Optional.of(monitor), sessions, new ObjectMapper());
     }
 
@@ -173,9 +174,8 @@ class UserStreamTest {
         ai.mindconnect.agent.loop.domain.AgentDefinition helper =
                 new ai.mindconnect.agent.loop.domain.AgentDefinition("helper", "Helps.", "You help.",
                         ai.mindconnect.agent.loop.domain.ModelSettings.NONE, List.of(), 5, Map.of());
-        SessionId opened = sessions.open(UserId.of("alice"), null,
-                new ai.mindconnect.agent.management.api.domain.SessionAgent.Own(helper, null), null,
-                ai.mindconnect.agent.management.api.domain.SessionDirectories.NONE).id();
+        SessionId opened = sessions.open(
+                ai.mindconnect.agent.session.api.domain.SessionSpec.of(UserId.of("alice"), helper)).id();
         assertThat(alice.userArrived.await(5, TimeUnit.SECONDS)).isTrue();
 
         String frame = alice.frames.stream().filter(f -> f.contains("event:user")).findFirst().orElseThrow();

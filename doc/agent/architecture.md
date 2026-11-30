@@ -108,7 +108,8 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     - `mc-agent-tools*`: filesystem/bash, code, document, web, web-browser, workflow
     - `mc-agent-tools-virtual-env`: binds those tools to a virtual environment server over its REST API
       (workspace per chat, commands in its container, calls signed per user) when
-      `mindconnect.virtual-env.client.url` is set; the server itself is not part of this repo
+      `mindconnect.virtual-env.client.url` is set (`VirtualEnvPlugin`; a Spring server gets it from
+      `mc-agent-starter-virtual-env`); the server itself is not part of this repo
   - `tools/vector/` — `mc-vector-store-tools`: named stores as member lists of entity refs,
     templates, the `vector_*` tools over the knowledge layer in `vectorstore/`
   - `tools/office/` — a person's own things, one port per kind

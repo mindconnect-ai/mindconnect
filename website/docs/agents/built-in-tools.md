@@ -249,7 +249,7 @@ with prefix `gmail` turns its `search_emails` into `gmail_search_emails`.
   started for a user outside any chat still gets no MCP call.
 - **In a bare agent loop** a server is named in code, without registering it anywhere:
   `McpToolResolver.of(McpServer.process("fs", "npx", "-y", "@modelcontextprotocol/server-filesystem", dir))`
-  (or `McpServer.http(id, url)`), combined with other tools by `ToolResolver.combineToolResolvers(…)`
+  (or `McpServer.http(id, url)`), combined with other tools by `ToolResolver.combined(…)`
   into one resolver that closes them all (`agents/demo/mc-agent-mcp-demo`).
 - **The prefix is fixed** once a server is registered: agents bind the tool names it
   produces. Register a new server to use a different one.

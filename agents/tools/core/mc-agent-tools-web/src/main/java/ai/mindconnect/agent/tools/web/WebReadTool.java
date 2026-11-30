@@ -4,7 +4,6 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.port.out.ChainedDocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -26,7 +25,7 @@ public class WebReadTool implements Tool {
     private final OkHttpClient httpClient;
     private final DocumentTextReader reader;
 
-    /** @param reader turns what a URL answers with into Markdown; see {@link ChainedDocumentTextReader} */
+    /** @param reader turns what a URL answers with into Markdown; see {@link DocumentTextReader#combined} */
     public WebReadTool(OkHttpClient httpClient, DocumentTextReader reader) {
         this.httpClient = httpClient;
         this.reader = reader;

@@ -1,11 +1,10 @@
 package ai.mindconnect.agent.command;
 
+import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import java.nio.file.Path;
-import java.util.List;
 
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
 import ai.mindconnect.agent.management.api.domain.SessionAgent;
-import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.session.api.domain.SessionSpec;
 
 /**
@@ -34,8 +33,10 @@ record SessionOpenCommand(String agent, String directory) implements Command {
     public CommandResult execute(CommandContext context) {
         Path working = context.directory(directory);
         SessionAgent resolved = context.agents().resolve(agent, working);
-        ManagedSession session = context.runtime().sessionManagement().open(SessionSpec.LOCAL_USER, null, resolved,
-                null, new SessionDirectories(working.toString(), List.of()));
+        SessionManagement sessions = context.runtime().sessionManagement();
+        ManagedSession session = resolved instanceof SessionAgent.Ref stored
+                ? sessions.open(SessionSpec.of(SessionSpec.LOCAL_USER).inDirectory(working), stored.id())
+                : sessions.open(SessionSpec.of(((SessionAgent.Own) resolved).definition()).inDirectory(working));
         return CommandResult.done(session.id().value(),
                 SessionSummary.of(session, context.runtime().sessionManagement()));
     }

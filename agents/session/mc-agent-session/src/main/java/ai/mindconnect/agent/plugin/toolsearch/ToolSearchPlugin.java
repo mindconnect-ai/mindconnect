@@ -35,7 +35,7 @@ public final class ToolSearchPlugin implements Plugin {
         // The tools a session found are kept with the session, wherever the sessions are kept.
         registry.provideDefault(ToolActivation.class, () -> new SessionToolActivation(registry.supplier(SessionStore.class)));
         activation = registry.supplier(ToolActivation.class);
-        SessionToolResolver everyTool = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver everyTool = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
         // Asked only when the tool runs: binding every resolver here would bind this one again, without end.
         registry.contribute(SessionToolResolver.class, (agent, session) -> ToolResolver.of(List.of(
                 new ToolSearchTool(agent, session, () -> everyTool.forSession(agent, session), activation.get()))));

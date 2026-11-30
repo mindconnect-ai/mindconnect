@@ -34,6 +34,7 @@ import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
 import ai.mindconnect.agent.session.api.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 
 /**
  * Turns on files: with {@code FileTaskQueuePlugin} beside {@code FileSessionRepositoryPlugin} a
@@ -52,13 +53,17 @@ class TurnOnFilesAfterRestartTest {
     private final ScriptedModel model = new ScriptedModel();
 
     private SessionRuntime runtime(Path dataDirectory) {
+        return runtimeBuilder(dataDirectory).build();
+    }
+
+    private SessionRuntimeBuilder runtimeBuilder(Path dataDirectory) {
         return new SessionRuntimeBuilder().modelGateway(model)
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"))
                 .plugin(new FileSessionRepositoryPlugin())
                 .plugin(new FileTaskQueuePlugin())
                 .setting(InstallationSetting.DATA_DIRECTORY, dataDirectory)
-                .without(SessionTitleGeneratorPlugin.class).build();
+                .without(SessionTitleGeneratorPlugin.class);
     }
 
     @Test
@@ -114,6 +119,49 @@ class TurnOnFilesAfterRestartTest {
             Turn ended = after.attach(after.turnService().find(running).orElseThrow(), event -> { });
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(after.unfinishedTurn(resumed)).isEmpty();
+        }
+    }
+
+    /**
+     * A runtime that runs no workers reads the turns on disk and leaves them as they are: the turn
+     * handed back when the runtime before closed is still queued after it, the model is not asked,
+     * and a turn submitted meanwhile is only queued — both run in the next runtime with workers.
+     */
+    @Test
+    void a_runtime_without_workers_leaves_handed_back_and_submitted_turns_queued() throws Exception {
+        Session session;
+        TurnId handedBack;
+        try (SessionRuntime before = runtime(directory)) {
+            session = before.openSession(ASSISTANT);
+            handedBack = before.turnService().submit(TurnRequest.text(session.id(), "Deploy it."));
+            model.nextPrompt();                    // closed mid model call: handed back as queued
+        }
+
+        TurnId queued;
+        try (SessionRuntime reading = runtimeBuilder(directory).setting(TaskQueuePlugin.RUN_WORKERS, false)
+                .build()) {
+            Session found = reading.session(session.id());
+            // Handed back, it reads as begun (RUNNING) until a worker takes it up again.
+            assertThat(reading.unfinishedTurn(found)).hasValueSatisfying(turn ->
+                    assertThat(turn.id()).isEqualTo(handedBack));
+            queued = reading.turnService().submit(TurnRequest.text(session.id(), "And test it."));
+            assertThat(model.isAskedSoon()).as("nothing runs without workers").isFalse();
+            assertThat(reading.turnService().find(queued)).hasValueSatisfying(turn ->
+                    assertThat(turn.status()).isEqualTo(TurnStatus.QUEUED));
+        }
+
+        try (SessionRuntime after = runtime(directory)) {
+            Session resumed = after.session(session.id());
+            assertThat(after.unfinishedTurn(resumed)).hasValueSatisfying(turn ->
+                    assertThat(turn.id()).isEqualTo(handedBack));
+            assertThat(ScriptedModel.userTexts(model.nextPrompt())).containsExactly("Deploy it.");
+            model.answer(TurnMessage.assistant("Deployed."));
+            assertThat(after.attach(after.turnService().find(handedBack).orElseThrow(), event -> { }).status())
+                    .isEqualTo(TurnStatus.COMPLETED);
+            model.answer(TurnMessage.assistant("Tested."));
+            assertThat(after.attach(after.turnService().find(queued).orElseThrow(), event -> { }).status())
+                    .isEqualTo(TurnStatus.COMPLETED);
             assertThat(after.unfinishedTurn(resumed)).isEmpty();
         }
     }

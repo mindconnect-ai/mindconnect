@@ -28,6 +28,9 @@ import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.management.api.port.out.AgentRepository;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.api.domain.Session;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
@@ -65,8 +68,32 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public ManagedSession open(UserId user, SessionId parent, SessionAgent agent, String type,
-                               SessionDirectories directories) {
+    public ManagedSession open(SessionSpec spec) {
+        if (spec.agent() == null) {
+            throw new IllegalArgumentException("A session needs an agent");
+        }
+        Map<String, Object> metadata = new LinkedHashMap<>(spec.metadata());
+        metadata.put(ManagedSession.AGENT, ManagedSession.OWN);
+        return opened(spec, spec.agent(), metadata);
+    }
+
+    @Override
+    public ManagedSession open(SessionSpec spec, AgentId agent) {
+        if (spec.agent() != null) {
+            throw new IllegalArgumentException("A session on a stored agent names no agent of its own");
+        }
+        AgentDefinition definition = agents.find(agent).map(ManagedAgent::definition).orElseThrow(() ->
+                new IllegalArgumentException("There is no agent " + agent.value()));
+        Map<String, Object> metadata = new LinkedHashMap<>(spec.metadata());
+        metadata.put(ManagedSession.AGENT_ID, agent.value());
+        metadata.put(ManagedSession.AGENT, ManagedSession.REF);
+        return opened(spec, definition, metadata);
+    }
+
+    /** The session the spec describes, on this definition, its directories admitted by the policy. */
+    private ManagedSession opened(SessionSpec spec, AgentDefinition definition, Map<String, Object> metadata) {
+        UserId user = spec.userId();
+        SessionId parent = spec.parentId();
         SessionId id = SessionId.of(UUID.randomUUID().toString());
         // Where the session above it works was admitted when that one was given it.
         Set<String> held = new HashSet<>();
@@ -76,28 +103,17 @@ public final class RepositorySessionManagement implements SessionManagement {
             held.add(above.directories().working());
             directoryPolicy.ownDirectory(above).ifPresent(held::add);
         }
-        Map<String, Object> metadata = new LinkedHashMap<>();
-        metadata.put(ManagedSession.TYPE, type == null ? ManagedSession.CHAT : type);
-        AgentDefinition definition;
-        if (agent instanceof SessionAgent.Ref ref) {
-            definition = agents.find(ref.id()).map(ManagedAgent::definition).orElseThrow(() ->
-                    new IllegalArgumentException("There is no agent " + ref.id().value()));
-            metadata.put(ManagedSession.AGENT_ID, ref.id().value());
-            metadata.put(ManagedSession.AGENT, ManagedSession.REF);
-        } else {
-            SessionAgent.Own own = (SessionAgent.Own) agent;
-            definition = own.definition();
-            metadata.put(ManagedSession.AGENT, ManagedSession.OWN);
-            if (own.origin() != null) {
-                metadata.put(ManagedSession.AGENT_ID, own.origin().value());
-            }
-        }
-        String named = directories.working();
+        metadata.putIfAbsent(ManagedSession.TYPE, ManagedSession.CHAT);
+        String named = spec.metadata().get(Session.WORKING_DIRECTORY) instanceof String working ? working : null;
         Optional<String> working = named == null || named.isBlank()
                 ? directoryPolicy.assign(user, id)
                 : Optional.of(held.contains(named) ? named : directoryPolicy.admit(user, named));
+        metadata.remove(Session.WORKING_DIRECTORY);
         working.ifPresent(directory -> metadata.put(Session.WORKING_DIRECTORY, directory));
-        metadata.put(Session.ADDITIONAL_DIRECTORIES, directories.additional().stream()
+        List<?> additional = spec.metadata().get(Session.ADDITIONAL_DIRECTORIES) instanceof List<?> listed
+                ? listed : List.of();
+        metadata.put(Session.ADDITIONAL_DIRECTORIES, additional.stream()
+                .map(String::valueOf)
                 .filter(directory -> !directory.isBlank())
                 .map(directory -> held.contains(directory) ? directory : directoryPolicy.admit(user, directory))
                 .distinct().toList());
@@ -255,6 +271,16 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
+    public TurnId submitOnCurrentAgent(TurnRequest request) {
+        SessionId sessionId = request.sessionId();
+        AgentDefinition current = agentOf(sessionId).orElseThrow(() ->
+                new IllegalStateException("Session " + sessionId.value() + " has no agent"));
+        // As the runtime gives a session another agent: the reference to a stored agent stays.
+        sessions.update(sessionId, session -> session.withAgent(current));
+        return lifecycle.submit(request);
+    }
+
+    @Override
     public void delete(SessionId sessionId) {
         sessions.findByParent(sessionId).forEach(child -> delete(child.id()));
         sessions.find(sessionId).ifPresent(session -> {
@@ -271,11 +297,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     @Override
     public List<ManagedMessage> messages(SessionId sessionId) {
         existing(sessionId);
-        // A store keeps no duration or token count of a message: nothing has measured them for a session.
-        return store.history(sessionId).stream()
-                .map(stored -> new ManagedMessage(stored.message().id(), (int) stored.sequence(),
-                        stored.storedAt(), stored.message(), null, null))
-                .toList();
+        return store.history(sessionId).stream().map(ManagedMessage::of).toList();
     }
 
     @Override

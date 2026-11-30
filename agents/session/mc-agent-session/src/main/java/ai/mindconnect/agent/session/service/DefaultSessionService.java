@@ -40,6 +40,9 @@ public final class DefaultSessionService implements SessionService {
 
     @Override
     public Session open(SessionSpec spec) {
+        if (spec.agent() == null) {
+            throw new IllegalArgumentException("A session needs an agent");
+        }
         Session session = new Session(newId(), spec.userId(), spec.parentId(),
                 spec.agent(), spec.metadata(), Instant.now());
         sessions.create(session);

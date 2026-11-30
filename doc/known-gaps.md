@@ -16,7 +16,7 @@ and the rule it violates.
   Found 2026-10-14 by the ArchUnit baseline, recounted 2026-10-15. Size: small. Rule: SLF4J.
 - [x] **agents/management/mc-user** `StoredUserToolSource` sat in an `adapter` package inside a `-core` module; since the split it is an adapter of the service module `mc-user`.
   Found 2026-10-14 by the ArchUnit baseline. Size: small. Rule: D1.
-- [ ] **agents (libraries)** Spring wiring classes in library modules: `MindconnectSecurityAutoConfiguration` (mc-agent-security), `VirtualEnvToolsAutoConfiguration` and `OnBehalfJwksController` (mc-agent-tools-virtual-env); conventions put Spring under `agents/platform/spring/`, and `tools/` should name no Spring artifact. The workflow module's auto-configurations moved to `mc-agent-starter-workflow` on 2026-10-15, the MCP gateway's to `mc-agent-starter-mcp` on 2026-11-30.
+- [ ] **agents (libraries)** Spring wiring classes in library modules: `MindconnectSecurityAutoConfiguration` (mc-agent-security); conventions put Spring under `agents/platform/spring/`. The workflow module's auto-configurations moved to `mc-agent-starter-workflow` on 2026-10-15, the MCP gateway's to `mc-agent-starter-mcp` and the virtual environment's to `mc-agent-starter-virtual-env` on 2026-11-30.
   Found 2026-10-14 by the ArchUnit baseline, recounted 2026-10-15 in chore/refactor-ns by the maintainer. Size: one wave. Rule: D1.
 - [ ] **agents/platform/spring/mc-agent-chat-ui-rest** `ChatUiController` has 2494 lines (2026-10-15), 83 methods, 20 fields: routing, page building, four dialogs, session-agent management and helpers in one class.
   Found 2026-10-14 by the baseline (classes over 300 lines). Size: large. Rule: D3, one responsibility.

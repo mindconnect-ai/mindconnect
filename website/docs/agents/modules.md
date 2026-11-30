@@ -54,6 +54,8 @@ Plain Java, no Spring: these modules lie directly under `platform/`.
 | `mc-agent-tools-web` | HTTP fetch, web search, HTML-to-Markdown; a PDF or Word page is read through a `DocumentTextReader` where `mc-agent-tools-document` is present. |
 | `mc-agent-tools-web-browser` | Headless-Chromium fetching (Playwright) for JS-rendered sites — separate module because of the ~150 MB Chromium download. |
 | `mc-agent-tools-workflow` | Persisted workflows as agent tools — one tool per workflow, parameters from its input schema. |
+| `mc-agent-tools-virtual-env` | File tools, `bash` and `code_execute` on a virtual environment server instead of this machine, without Spring: `VirtualEnvPlugin` with its settings (`mindconnect.virtual-env.client.url`, `.issuer`, …). |
+| `mc-agent-starter-virtual-env` | (in `platform/spring/`) The same for a Spring Boot server, under the same property keys, with the endpoint that serves the key of the on-behalf tokens. |
 
 ## `tools/vector/` — the knowledge tools
 

@@ -153,6 +153,7 @@
         <module>tools/mcp/mc-mcp-gateway-api</module>
         <module>tools/mcp/mc-mcp-gateway</module>
         <module>platform/spring/mc-agent-starter-mcp</module>
+        <module>platform/spring/mc-agent-starter-virtual-env</module>
         <module>tools/mcp/mc-mcp-gateway-pg</module>
         <module>tools/mcp/mc-agent-tools-mcp</module>
         <module>platform/spring/mc-mcp-gateway-admin-ui-rest</module>

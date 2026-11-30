@@ -67,7 +67,7 @@ final class AgentLoopFactory {
     private AgentLoop loop(String instructions, ModelSettings settings, int maxRounds, Predicate<String> named,
                            SkillResolver picked, AgentResolver callable) {
         SkillToolResolver skillTool = new SkillToolResolver(picked);
-        ToolResolver offered = ToolResolver.combineToolResolvers(allowed(named), skillTool,
+        ToolResolver offered = ToolResolver.combined(allowed(named), skillTool,
                 new SubAgentToolResolver(callable, false));
         // What a sub-agent leaves open of its model settings it runs with its caller's, as in a session.
         LoopAgentRunner runner = new LoopAgentRunner(callable,

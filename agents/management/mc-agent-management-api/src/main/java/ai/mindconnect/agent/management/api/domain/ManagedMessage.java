@@ -3,6 +3,7 @@ package ai.mindconnect.agent.management.api.domain;
 import java.time.Instant;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.session.api.domain.StoredMessage;
 
 /**
  * A message of a session as it is stored: what a turn wrote, and what the
@@ -24,4 +25,14 @@ public record ManagedMessage(
         TurnMessage message,
         Long durationMillis,
         Integer tokens
-) { }
+) {
+
+    /**
+     * The message as the session store keeps it. A store keeps no duration or token count of a
+     * message: nothing has measured them for a session.
+     */
+    public static ManagedMessage of(StoredMessage stored) {
+        return new ManagedMessage(stored.message().id(), (int) stored.sequence(), stored.storedAt(),
+                stored.message(), null, null);
+    }
+}

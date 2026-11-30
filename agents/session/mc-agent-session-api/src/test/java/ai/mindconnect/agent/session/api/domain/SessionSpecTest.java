@@ -33,4 +33,18 @@ class SessionSpecTest {
         assertThat(spec.metadata()).isEqualTo(Map.of("workingDir", "/work/owls", "title", "Owls"));
         assertThat(spec.metadata()).containsEntry(Session.WORKING_DIRECTORY, "/work/owls");
     }
+
+    @Test
+    void aChildWithFurtherDirectoriesKeepsThemUnderTheStoredKeysAsText() {
+        SessionSpec spec = SessionSpec.of(UserId.of("u1"))
+                .childOf(ai.mindconnect.agent.SessionId.of("parent"))
+                .inDirectory(Path.of("/work/owls"))
+                .withAdditionalDirectories(List.of(Path.of("/work/mice"), Path.of("/work/voles")));
+
+        assertThat(spec.parentId()).isEqualTo(ai.mindconnect.agent.SessionId.of("parent"));
+        assertThat(spec.agent()).isNull();
+        // What a stored session holds: "workingDir" and "additionalDirs" as strings.
+        assertThat(spec.metadata()).isEqualTo(Map.of("workingDir", "/work/owls",
+                "additionalDirs", List.of("/work/mice", "/work/voles")));
+    }
 }

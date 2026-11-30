@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import ai.mindconnect.agent.tool.port.out.ChainedDocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import com.sun.net.httpserver.HttpServer;
 import okhttp3.OkHttpClient;
@@ -59,7 +58,7 @@ class WebReadToolTest {
     private static WebReadTool tool(DocumentTextReader... before) {
         List<DocumentTextReader> chain = new java.util.ArrayList<>(List.of(before));
         chain.add(new HtmlTextReader());
-        return new WebReadTool(new OkHttpClient(), new ChainedDocumentTextReader(chain));
+        return new WebReadTool(new OkHttpClient(), DocumentTextReader.combined(chain));
     }
 
     /** A reader that claims one type and answers with {@code text}. */

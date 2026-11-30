@@ -23,8 +23,8 @@ public interface SessionSkillResolver {
      * supplier because resolvers are contributed and the list is not complete
      * until every plugin is installed.
      */
-    static SessionSkillResolver firstOf(Supplier<List<SessionSkillResolver>> sessionSkillResolver) {
-        return session -> SkillResolver.combinedResolver(sessionSkillResolver.get().stream()
+    static SessionSkillResolver combined(Supplier<List<SessionSkillResolver>> resolvers) {
+        return session -> SkillResolver.combined(resolvers.get().stream()
                 .map(each -> each.forSession(session))
                 .toList());
     }

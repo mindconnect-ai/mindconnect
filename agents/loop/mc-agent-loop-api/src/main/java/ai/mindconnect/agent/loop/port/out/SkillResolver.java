@@ -26,8 +26,8 @@ public interface SkillResolver {
     }
 
     /** A fixed set of skills, kept in memory. */
-    static SkillResolver of(SkillDefinition... skillDefinition) {
-        List<SkillDefinition> fixed = List.of(skillDefinition);
+    static SkillResolver of(SkillDefinition... skillDefinitions) {
+        List<SkillDefinition> fixed = List.of(skillDefinitions);
         return () -> fixed;
     }
 
@@ -36,8 +36,8 @@ public interface SkillResolver {
      * the resolver named first wins: put the more specific source first — a
      * project's own skill over the one an installation keeps.
      */
-    static SkillResolver combinedResolver(List<SkillResolver> skillResolver) {
-        List<SkillResolver> fixed = List.copyOf(skillResolver);
+    static SkillResolver combined(List<SkillResolver> resolvers) {
+        List<SkillResolver> fixed = List.copyOf(resolvers);
         return () -> {
             Map<String, SkillDefinition> byName = new LinkedHashMap<>();
             fixed.forEach(each -> each.all().forEach(skill -> byName.putIfAbsent(skill.name(), skill)));

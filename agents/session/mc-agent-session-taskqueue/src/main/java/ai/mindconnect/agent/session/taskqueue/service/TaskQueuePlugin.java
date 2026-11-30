@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
+import java.util.List;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
 import java.util.function.Supplier;
 
@@ -29,8 +31,10 @@ import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.taskqueue.SharedStateStore;
 import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.TaskWorker;
 
 /**
  * The turn service on the task queue, as a plugin: provides the session and turn services and
@@ -40,6 +44,19 @@ import ai.mindconnect.taskqueue.TaskQueue;
  * the one place of the turn service that looks anything up there.
  */
 public final class TaskQueuePlugin implements Plugin {
+
+    /**
+     * Whether this runtime runs the work on its queue: turns, tool calls, background work, the
+     * time limits of approvals. Off, it puts no worker on the queue, so it claims nothing — not a
+     * turn that waits in the queue, nor one an earlier runtime handed back when it closed — and
+     * nothing runs: what reads sessions, turns and open interruptions works as always, and a turn
+     * submitted waits in the queue for a runtime that runs workers. For a program that only
+     * reads, such as a command that lists sessions, started while the work belongs to another
+     * run of it.
+     */
+    public static final Setting<Boolean> RUN_WORKERS = Setting.flag("agent.task-queue.run-workers",
+            "whether this runtime runs turns and tool calls from its queue; false only reads and queues")
+            .defaultsTo(true);
 
     /**
      * Where turns and tool calls run, asked for when the first service needs it — a queue whose
@@ -57,6 +74,11 @@ public final class TaskQueuePlugin implements Plugin {
     @Override
     public Set<Class<?>> requires() {
         return Set.of(SessionStore.class, ModelGateway.class, ScopeSupplier.class, TaskQueue.class);
+    }
+
+    @Override
+    public List<Setting<?>> settings() {
+        return List.of(RUN_WORKERS);
     }
 
     @Override
@@ -82,9 +104,12 @@ public final class TaskQueuePlugin implements Plugin {
         // building it is what puts the workers on the queue.
         registry.provide(TurnService.class, () -> {
             TaskQueue queue = this.queue.get();
+            // Without workers the queue claims nothing: it only keeps what is submitted.
+            BiConsumer<String, TaskWorker> work = registry.setting(RUN_WORKERS)
+                    ? queue::register : (type, worker) -> { };
             SessionStore sessions = registry.get(SessionStore.class);
             HookRunner hooks = registry::run;
-            SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+            SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
             SessionEventHub events = registry.get(SessionEventHub.class);
             TurnAcceptor acceptor = new TurnAcceptor(sessions,
                     () -> registry.all(ModelSettingsResolver.class), hooks);
@@ -93,10 +118,10 @@ public final class TaskQueuePlugin implements Plugin {
             ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
                     registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turns,
                     new InterruptionAnswerDispatcher(sessions, queue, turns, events));
-            queue.register(ApprovalTimeLimit.TYPE, new CallerBoundWorker(approvalTimeLimit, scope));
+            work.accept(ApprovalTimeLimit.TYPE, new CallerBoundWorker(approvalTimeLimit, scope));
             // A turn's stops are told once the queue has recorded them.
             queue.addListener(new TurnStopReporter(sessions, events, turns, scope, approvalTimeLimit));
-            queue.register(TurnTaskMapper.TYPE, new CallerBoundWorker(
+            work.accept(TurnTaskMapper.TYPE, new CallerBoundWorker(
                     new TurnWorker(sessions, tools, registry.get(ModelGateway.class), hooks, events, turns,
                             new InstructionRenderer(registry.get(PromptRenderer.class),
                                     () -> registry.all(PromptVariableProvider.class))),
@@ -106,12 +131,12 @@ public final class TaskQueuePlugin implements Plugin {
                     sessionId -> registry.get(SessionRepository.class).findByParent(sessionId).stream()
                             .map(Session::id).toList());
             BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);
-            queue.register(BackgroundTurnReporter.TYPE, new CallerBoundWorker(backgroundTurnReporter, scope));
-            queue.register(ToolCallWorker.TYPE, new CallerBoundWorker(
+            work.accept(BackgroundTurnReporter.TYPE, new CallerBoundWorker(backgroundTurnReporter, scope));
+            work.accept(ToolCallWorker.TYPE, new CallerBoundWorker(
                     new ToolCallWorker(sessions, tools, hooks, turns, new DelegatedCallDispatcher(
                             () -> registry.find(ChildSessionFactory.class), acceptor, turnService,
                             backgroundTurnReporter)), scope));
-            queue.register(QueuedBackgroundWork.TYPE, new CallerBoundWorker(
+            work.accept(QueuedBackgroundWork.TYPE, new CallerBoundWorker(
                     registry.get(QueuedBackgroundWork.class), scope));
             return turnService;
         });

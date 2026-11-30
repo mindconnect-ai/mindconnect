@@ -9,13 +9,11 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 
 /**
@@ -35,11 +33,7 @@ public class SessionTurns {
 
     /** Starts a turn in the session, as the agent the session has right now. */
     public TurnId submit(SessionId sessionId, List<ContentPart> input) {
-        // A stored agent the session refers to holds as edited since.
-        AgentDefinition agent = registry.get(SessionManagement.class).agentOf(sessionId).orElseThrow(() ->
-                new IllegalStateException("Session " + sessionId.value() + " has no agent"));
-        registry.get(SessionService.class).changeAgent(sessionId, agent);
-        return registry.get(TurnService.class).submit(new TurnRequest(sessionId, input, Map.of()));
+        return registry.get(SessionManagement.class).submitOnCurrentAgent(new TurnRequest(sessionId, input, Map.of()));
     }
 
     /** Whether there was a turn to cancel. */

@@ -18,6 +18,8 @@ import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.api.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.api.domain.Turn;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
 import ai.mindconnect.agent.session.api.port.out.SessionRepository;
@@ -49,17 +51,26 @@ public final class SessionLifecycle implements SessionEventListener {
     private final SessionRepository sessions;
     private final Function<SessionId, Optional<Turn>> runningTurn;
     private final Function<SessionId, List<Interruption>> openInterruptions;
+    private final Function<TurnRequest, TurnId> submit;
     private final ChannelRegistry channels = new ChannelRegistry().withIdleEviction(IDLE);
 
     /**
      * @param runningTurn       the turn of a session that has not ended, if there is one
      * @param openInterruptions what waits for an answer in a session and every session beneath it
+     * @param submit            starts a turn in a session, as the runtime's turn service does
      */
     public SessionLifecycle(SessionRepository sessions, Function<SessionId, Optional<Turn>> runningTurn,
-                            Function<SessionId, List<Interruption>> openInterruptions) {
+                            Function<SessionId, List<Interruption>> openInterruptions,
+                            Function<TurnRequest, TurnId> submit) {
         this.sessions = sessions;
         this.runningTurn = runningTurn;
         this.openInterruptions = openInterruptions;
+        this.submit = submit;
+    }
+
+    /** Starts the turn; its beginning is heard like any other's. */
+    TurnId submit(TurnRequest request) {
+        return submit.apply(request);
     }
 
     /** The turn of the session that has not ended, if there is one. */

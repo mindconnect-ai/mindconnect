@@ -108,7 +108,6 @@ class LevelDependencyTest {
      * above. The list only shrinks.
      */
     static final Map<String, String> SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING = Map.ofEntries(
-            entry("mc-agent-tools-virtual-env", "carries its own Spring auto-configuration and a controller (known gap)"),
             entry("mc-extension-demo", "an extension for the Spring admin app: it compiles against the host's Spring"));
 
     /**

@@ -286,6 +286,16 @@ the built-in tools working in each session's working directory. It builds a
 session of one user — in every namespace, those opened later and the sub-agents' too — each naming
 its session.
 
+A session on a stored agent is opened through the management, with the same `SessionSpec` the
+session runtime takes, naming the agent by its id:
+`sessionManagement().open(SessionSpec.of(user).inDirectory(project), agent.id())`; one on a
+definition of its own is `sessionManagement().open(SessionSpec.of(user, definition))`. The spec
+also says `childOf(parent)`, `withAdditionalDirectories(…)` and `withMetadata(ManagedSession.TYPE,
+…)`; each directory passes the installation's `SessionDirectoryPolicy`. A turn in such a session is
+started with `sessionManagement().submitOnCurrentAgent(TurnRequest.text(sessionId, text))`, so it
+runs on the stored agent as last edited; `TurnService.submit` keeps the definition the session
+last ran on.
+
 The plugins, in the one order the server installs them too — the Spring starter builds its runtime
 with this builder: `MigrationPlugin`, `LlmCallTracePlugin`, `ToolRegistryPlugin`, the directory
 plugins switched on (below), `ManagementPlugin`, `AttachmentPlugin`, `ToolResultPlugin`,
@@ -331,6 +341,15 @@ with the session. An approval's time limit (`agent.approval.time-limit`, 10 minu
 the queue as well and holds across processes; a long one keeps that task on disk until it is due.
 The data directory is one process's at a time: the task queue's `task-queue/*/.lock` is released
 by `close()`, the namespace folders' `.mc-partition.lock` only when the process ends.
+
+A process that only reads — a command that lists sessions, shows a turn or the questions that
+wait — says `setting(TaskQueuePlugin.RUN_WORKERS, false)` (`agent.task-queue.run-workers`, on by
+default) on the session or management builder. Its queue then has no workers: it takes up no turn
+that waits in the queue or was handed back, so nothing runs and nothing is cut off again at
+`close()`. Reading sessions, turns, messages and open interruptions works as always. What would
+run does not: a turn submitted, an answer to an interruption, background work and the time limit
+of an approval are only queued, and run in the next runtime with workers over the same data
+directory. A turn that crashed while running is still failed when such a queue starts.
 
 One runtime serves many namespaces. Sessions, agents, skills and the operator's tool settings are
 kept per namespace, and the namespace is that of the `Scope` the calling thread works in:

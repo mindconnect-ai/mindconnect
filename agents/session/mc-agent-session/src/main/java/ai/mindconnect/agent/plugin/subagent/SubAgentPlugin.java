@@ -76,7 +76,7 @@ public final class SubAgentPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.provideDefault(SubAgentInheritance.class, () -> key -> true);
-        SessionAgentResolver agents = SessionAgentResolver.firstOf(() -> registry.all(SessionAgentResolver.class));
+        SessionAgentResolver agents = SessionAgentResolver.combined(() -> registry.all(SessionAgentResolver.class));
         Supplier<List<SessionSubAgentSource>> projects = () -> registry.all(SessionSubAgentSource.class);
         Supplier<TurnService> turns = registry.supplier(TurnService.class);
 
@@ -84,7 +84,7 @@ public final class SubAgentPlugin implements Plugin {
 
         registry.contribute(SessionToolResolver.class, (caller, session) -> {
             ToolResolver sendToParent = ToolResolver.of(List.of(new SendToParentTool(turns, session)));
-            return unlisted(!delegates(caller, session, projects) ? sendToParent : ToolResolver.combineToolResolvers(List.of(
+            return unlisted(!delegates(caller, session, projects) ? sendToParent : ToolResolver.combined(List.of(
                     sendToParent, ToolResolver.of(List.of(new SendToAgentTool(children, session))),
                     new SubAgentToolResolver(subAgentsCallableBy(caller, session, agents, projects), true))));
         });

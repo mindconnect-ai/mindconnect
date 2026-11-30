@@ -178,7 +178,7 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void an_agent_that_names_sub_agents_can_hand_them_tasks_and_see_who_there_is() {
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(LEAD, SESSION).resolve("run_agent")).isPresent();
         assertThat(tools.forSession(LEAD, SESSION).resolve("run_agents")).isPresent();
@@ -191,7 +191,7 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void a_task_for_an_agent_the_caller_does_not_name_is_refused_with_who_there_is() {
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
 
         ToolOutput refused = tools.forSession(LEAD, SESSION).resolve("run_agent").orElseThrow().execute(
                 new ToolCall("c1", "run_agent", Map.of("name", "lead", "message", "Lead yourself.")));
@@ -207,7 +207,7 @@ class PluginsWithoutTaskQueueTest {
         AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.NONE, List.of(), 10,
                 Map.of()).withSubAgents(List.of("researcher", "titles"));
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(titles)));
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(lead, SESSION).resolve("list_agents").orElseThrow()
                 .execute(new ToolCall("c1", "list_agents", Map.of())))
@@ -226,7 +226,7 @@ class PluginsWithoutTaskQueueTest {
         registry.contribute(SessionSubAgentSource.class,
                 (caller, session) -> List.of(checker.with(SubAgentToolResolver.ORIGIN, "this project"),
                         researcher.with(SubAgentToolResolver.ORIGIN, "this project")));
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(LEAD, SESSION).resolve("list_agents").orElseThrow()
                 .execute(new ToolCall("c1", "list_agents", Map.of())))
@@ -242,7 +242,7 @@ class PluginsWithoutTaskQueueTest {
                 ModelSettings.NONE, List.of(), 5, Map.of());
         registry.contribute(SessionSubAgentSource.class,
                 (caller, session) -> List.of(checker.with(SubAgentToolResolver.ORIGIN, "this project")));
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(RESEARCHER, SESSION).resolve("run_agent")).isPresent();
         assertThat(offeredTo(RESEARCHER)).contains("run_agent", "send_to_agent");
@@ -254,7 +254,7 @@ class PluginsWithoutTaskQueueTest {
                 ModelSettings.NONE, List.of(), 5, Map.of());
         registry.contribute(SessionSubAgentSource.class,
                 (caller, session) -> List.of(checker.with(SubAgentToolResolver.ORIGIN, "this project")));
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(checker, SESSION).resolve("run_agent")).isEmpty();
         assertThat(offeredTo(checker)).doesNotContain("run_agent", "send_to_agent");
@@ -263,7 +263,7 @@ class PluginsWithoutTaskQueueTest {
     @Test
     void an_agent_that_names_none_in_a_session_that_brings_none_is_offered_no_sub_agent_tools() {
         registry.contribute(SessionSubAgentSource.class, (caller, session) -> List.of());
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(RESEARCHER, SESSION).resolve("run_agent")).isEmpty();
         assertThat(offeredTo(RESEARCHER)).doesNotContain("run_agent", "send_to_agent");
@@ -271,7 +271,7 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void send_to_agent_is_offered_where_run_agent_is_and_reaches_only_the_callers_named_sub_agent_sessions() {
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
         ChildSessionFactory children = registry.get(ChildSessionFactory.class);
         Session other = new Session(SessionId.of("s2"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
         registry.get(SessionStore.class).create(other);
@@ -328,21 +328,21 @@ class PluginsWithoutTaskQueueTest {
 
     /** What the offer hook adds for the lead, whatever the lead itself binds. */
     private List<ToolDefinition> offered() {
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
         return registry.run(SessionHook.TOOL_OFFER, CONTEXT,
                 context -> tools.forSession(context.agent(), context.session()).toolDefinitions());
     }
 
     /** The names of what the offer hook adds for {@code agent}, whatever it binds itself. */
     private List<String> offeredTo(AgentDefinition agent) {
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
         return registry.run(SessionHook.TOOL_OFFER, new AgentContext(SESSION, agent, TurnId.of("t1")),
                 context -> tools.forSession(context.agent(), context.session()).toolDefinitions()).stream()
                 .map(ToolDefinition::name).toList();
     }
 
     private List<String> offeredNames() {
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
         return registry.run(SessionHook.TOOL_OFFER, CONTEXT, context ->
                         tools.forSession(context.agent(), context.session()).toolDefinitions().stream()
                         .filter(tool -> context.agent().uses(tool.name()))
@@ -355,7 +355,7 @@ class PluginsWithoutTaskQueueTest {
     }
 
     private ToolOutput run(ToolInvocation invocation) {
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
         return registry.run(SessionHook.TOOL_CALL, invocation, running ->
                 tools.forSession(running.context().agent(), running.context().session())
                         .resolve(running.call().toolName()).orElseThrow().execute(running.call()));

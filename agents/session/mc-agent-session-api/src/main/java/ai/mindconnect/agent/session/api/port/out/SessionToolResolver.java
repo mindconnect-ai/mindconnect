@@ -32,8 +32,8 @@ public interface SessionToolResolver {
      * Several resolvers as one. Takes a supplier because resolvers are
      * contributed and the list is not complete until every plugin is installed.
      */
-    static SessionToolResolver firstOf(Supplier<List<SessionToolResolver>> sessionToolResolver) {
-        return (agent, session) -> ToolResolver.combineToolResolvers(sessionToolResolver.get().stream()
+    static SessionToolResolver combined(Supplier<List<SessionToolResolver>> resolvers) {
+        return (agent, session) -> ToolResolver.combined(resolvers.get().stream()
                 .map(each -> each.forSession(agent, session))
                 .toList());
     }

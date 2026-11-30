@@ -176,7 +176,7 @@ class ToolResultPluginTest {
     private ToolOutput fetch(Map<String, Object> arguments) {
         ToolInvocation invocation = invocation(AGENT, ToolResultPlugin.FETCH_TOOL, arguments);
         return registry.run(SessionHook.TOOL_CALL, invocation, running ->
-                SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class))
+                SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class))
                         .forSession(AGENT, SESSION).resolve(running.call().toolName()).orElseThrow()
                         .execute(running.call()));
     }

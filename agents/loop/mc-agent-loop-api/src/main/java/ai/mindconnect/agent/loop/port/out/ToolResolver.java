@@ -20,8 +20,8 @@ public interface ToolResolver {
     Optional<Tool> resolve(String name);
 
     /** A fixed set of tools. */
-    static ToolResolver of(Tool... tool) {
-        return of(List.of(tool));
+    static ToolResolver of(Tool... tools) {
+        return of(List.of(tools));
     }
 
     /** A fixed set of tools. */
@@ -42,14 +42,15 @@ public interface ToolResolver {
 
     /**
      * Several resolvers as one: every tool of each, by name the first that
-     * knows it. Closing it closes the parts that can be closed.
+     * knows it. It is {@link AutoCloseable}: closing it closes the parts that
+     * can be closed.
      */
-    static CompositeToolResolver combineToolResolvers(ToolResolver... resolver) {
-        return combineToolResolvers(List.of(resolver));
+    static ToolResolver combined(ToolResolver... resolvers) {
+        return combined(List.of(resolvers));
     }
 
-    /** As {@link #combineToolResolvers(ToolResolver...)}, for resolvers gathered at run time. */
-    static CompositeToolResolver combineToolResolvers(List<ToolResolver> resolver) {
-        return new CompositeToolResolver(resolver);
+    /** As {@link #combined(ToolResolver...)}, for resolvers gathered at run time. */
+    static ToolResolver combined(List<ToolResolver> resolvers) {
+        return new CompositeToolResolver(resolvers);
     }
 }

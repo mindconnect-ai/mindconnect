@@ -1,5 +1,6 @@
 package ai.mindconnect.cli.agentclient;
 
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.session.api.domain.EventType;
 import ai.mindconnect.agent.SessionId;
@@ -10,10 +11,8 @@ import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
 import ai.mindconnect.agent.session.api.domain.TurnRequest;
@@ -29,7 +28,6 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.api.port.in.SessionService;
 import ai.mindconnect.agent.session.api.port.in.TurnService;
 
 /**
@@ -71,8 +69,8 @@ public class AgentClient {
 
     /** @param workingDir the directory the session's tools work in; {@code null} for the runtime's default */
     public ManagedSession startSession(AgentId agentId, UserId userId, String workingDir) {
-        return sessions().open(userId, null, new SessionAgent.Ref(agentId), null,
-                new SessionDirectories(workingDir, List.of()));
+        SessionSpec spec = SessionSpec.of(userId);
+        return sessions().open(workingDir == null ? spec : spec.inDirectory(java.nio.file.Path.of(workingDir)), agentId);
     }
 
     public ManagedSession changeWorkingDir(SessionId sessionId, String workingDir) {
@@ -114,12 +112,7 @@ public class AgentClient {
 
     /** Sends the message and blocks until the turn is over; what happens meanwhile goes to the handler. */
     public String chat(SessionId sessionId, String userMessage, Consumer<StreamEvent> eventHandler) {
-        // A stored agent the session refers to holds as edited since.
-        AgentDefinition agent = sessions().agentOf(sessionId).orElseThrow(() ->
-                new IllegalStateException("Session " + sessionId.value() + " has no agent"));
-        registry.get(SessionService.class).changeAgent(sessionId, agent);
-
-        TurnId turnId = registry.get(TurnService.class).submit(TurnRequest.text(sessionId, userMessage));
+        TurnId turnId = sessions().submitOnCurrentAgent(TurnRequest.text(sessionId, userMessage));
         CompletableFuture<String> answer = new CompletableFuture<>();
         TurnStreamEvents translator = new TurnStreamEvents(turnId);
         // The turn's own stream tells all of it: what it and its sub-agents do, that it asks, how it ends.

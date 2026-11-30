@@ -18,11 +18,11 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
  * the MCP servers — each even when an earlier one failed; the first failure
  * is thrown, the others are added to it as suppressed.
  */
-public final class CompositeToolResolver implements ToolResolver, AutoCloseable {
+final class CompositeToolResolver implements ToolResolver, AutoCloseable {
 
     private final List<ToolResolver> part;
 
-    public CompositeToolResolver(List<ToolResolver> part) {
+    CompositeToolResolver(List<ToolResolver> part) {
         this.part = List.copyOf(part);
     }
 

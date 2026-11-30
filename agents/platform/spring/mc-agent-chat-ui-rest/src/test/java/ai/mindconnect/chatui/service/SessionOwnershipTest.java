@@ -41,7 +41,8 @@ class SessionOwnershipTest {
     private final SessionManagement management = new RepositorySessionManagement(stored, new DefaultSessionStore(stored, messages),
             new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
             List.of(),
-                new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> java.util.Optional.empty(), session -> java.util.List.of()));
+                new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> java.util.Optional.empty(), session -> java.util.List.of(),
+                request -> { throw new UnsupportedOperationException("no turns here"); }));
     private final SessionOwnership ownership = new SessionOwnership(runtimeOver(management));
 
     private final ManagedSession alices = opened("alice");

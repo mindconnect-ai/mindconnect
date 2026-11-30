@@ -1,11 +1,10 @@
 package ai.mindconnect.extension.demo;
 
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.api.port.in.AgentManagement;
-import ai.mindconnect.agent.management.api.domain.SessionAgent;
-import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.session.api.domain.Turn;
 import ai.mindconnect.agent.session.api.domain.TurnId;
@@ -102,10 +101,8 @@ public class DungeonController {
         Optional<Scenario> scenario = scenarios().flatMap(s -> s.store().find(scenarioId));
         if (scenario.isEmpty()) return lobby("No such scenario: " + scenarioId);
         try {
-            String session = registry.get(SessionManagement.class).open(
-                    me(), null,
-                    new SessionAgent.Ref(registry.get(AgentManagement.class).findByName(AGENT).orElseThrow().id()),
-                    null, SessionDirectories.NONE).id().value();
+            String session = registry.get(SessionManagement.class).open(SessionSpec.of(me()),
+                    registry.get(AgentManagement.class).findByName(AGENT).orElseThrow().id()).id().value();
             Adventure adventure = Adventure.start(scenario.get(), session, me().value());
             adventures().orElseThrow().store().save(adventure);
             return turn(adventure, "We play the scenario \"" + scenario.get().title() + "\". Premise: "

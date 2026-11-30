@@ -10,18 +10,22 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.domain.SessionAgent;
 import ai.mindconnect.agent.management.api.domain.SessionAttachment;
 import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.session.api.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.api.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.api.port.out.SessionLifecycleListener;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
 import ai.mindconnect.agent.session.api.port.in.Subscription;
 
 /**
  * What is done with sessions beside running turns in them. A session is
  * opened and worked in through the runtime's {@code SessionService} and
- * {@code TurnService}; it is listed, renamed, moved and deleted here.
+ * {@code TurnService}; it is listed, renamed, moved and deleted here, and
+ * opened here where it runs on a stored agent or has to pass the
+ * installation's directory policy.
  *
  * <p>Works in the namespace of whoever calls, like the runtime. Whether a
  * caller may touch a session is the caller's to check: this API knows
@@ -33,25 +37,32 @@ public interface SessionManagement {
     List<ManagedSession> list(UserId user);
 
     /**
-     * Opens a session for a user.
+     * Opens a session that runs on a definition of its own: the spec's agent.
+     * What the spec says beside — its user, the session it is opened under,
+     * its directories, other metadata such as {@link ManagedSession#TYPE} —
+     * is the session's. Under a parent, the new session may work where the
+     * parent works without the policy being asked again.
      *
-     * @param parent      the session it is opened under, with which it is
-     *                    deleted; {@code null} for one of its own. Where
-     *                    the parent works, the new session may work without
-     *                    the policy being asked again
-     * @param agent       the agent it runs on: a managed agent it refers
-     *                    to, or a definition of its own
-     * @param type        what kind of session it is; {@code null} for
-     *                    {@link ManagedSession#CHAT}
-     * @param directories where its tools work. Each has to pass the
-     *                    installation's {@link SessionDirectoryPolicy};
-     *                    without a working directory the session gets the
-     *                    one the policy assigns
-     * @throws IllegalArgumentException for a managed agent that does not
-     *         exist, or a directory the policy refuses
+     * <p>Its directories ({@link SessionSpec#inDirectory},
+     * {@link SessionSpec#withAdditionalDirectories}) each have to pass the
+     * installation's {@link SessionDirectoryPolicy}; without a working
+     * directory the session gets the one the policy assigns. Without a
+     * {@link ManagedSession#TYPE} it is a {@link ManagedSession#CHAT}.
+     *
+     * @throws IllegalArgumentException for a spec without an agent, or a
+     *         directory the policy refuses
      */
-    ManagedSession open(UserId user, SessionId parent, SessionAgent agent, String type,
-                        SessionDirectories directories);
+    ManagedSession open(SessionSpec spec);
+
+    /**
+     * Opens a session that runs on a stored agent, as that agent stands when a
+     * turn begins; the spec ({@link SessionSpec#of(UserId)}) names no agent of
+     * its own. Otherwise as {@link #open(SessionSpec)}.
+     *
+     * @throws IllegalArgumentException for an agent that does not exist, a
+     *         spec that names an agent too, or a directory the policy refuses
+     */
+    ManagedSession open(SessionSpec spec, AgentId agent);
 
     /**
      * A new session that starts where this one stands: with everything said so far, and from then on
@@ -129,6 +140,18 @@ public interface SessionManagement {
      * gone — else the session's own. Empty for a session without an agent.
      */
     Optional<AgentDefinition> agentOf(SessionId sessionId);
+
+    /**
+     * Starts a turn in the session on the agent it runs on now ({@link #agentOf}): a session that
+     * refers to a stored agent runs on that agent as last edited, not as it was when the session
+     * was opened or last ran. What a caller uses in place of {@code TurnService.submit} for a
+     * managed session; otherwise the same — the turn is queued and runs as the runtime runs turns.
+     *
+     * @return the turn, to follow or wait for through the {@code TurnService}
+     * @throws IllegalArgumentException if there is no such session
+     * @throws IllegalStateException    for a session without an agent
+     */
+    TurnId submitOnCurrentAgent(TurnRequest request);
 
     /**
      * Deletes the session with what was said in it and every session under

@@ -1,6 +1,5 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.agent.tool.port.out.ChainedDocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 
 import java.io.IOException;
@@ -41,7 +40,7 @@ public final class FileTextReader {
         hostReader.ifPresent(chain::add);
         ServiceLoader.load(DocumentTextReader.class).forEach(chain::add);
         chain.add(new PlainTextFileReader());
-        return new FileTextReader(new ChainedDocumentTextReader(chain));
+        return new FileTextReader(DocumentTextReader.combined(chain));
     }
 
     /** The file's text as the reader gives it; empty for a file the reader finds unreadable. */

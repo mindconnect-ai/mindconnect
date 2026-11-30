@@ -18,8 +18,9 @@
     <description>
         Binds the agent's file tools, bash and code_execute to a virtual environment server
         (a separate service with a REST API): a WorkspaceProvider that reads and writes the session's workspace
-        over the server's REST API and runs commands in the session's container. Active when
-        mindconnect.virtual-env.client.url is set; without it the tools stay on this machine.
+        over the server's REST API and runs commands in the session's container. VirtualEnvPlugin provides it
+        when mindconnect.virtual-env.client.url is set; without it the tools stay on this machine. A Spring host
+        gets the same from mc-agent-starter-virtual-env.
     </description>
 
     <dependencies>
@@ -49,20 +50,9 @@
             <artifactId>nimbus-jose-jwt</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-autoconfigure</artifactId>
-            <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-context</artifactId>
-            <optional>true</optional>
-        </dependency>
-        <!-- the JWKS endpoint, registered only in a web application -->
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-webmvc</artifactId>
-            <optional>true</optional>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
+            <version>${project.version}</version>
         </dependency>
 
         <dependency>

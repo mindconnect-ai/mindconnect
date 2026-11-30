@@ -49,7 +49,7 @@ class SkillToolResolverTest {
     @Test
     void of_two_skills_of_the_same_name_the_resolver_named_first_wins() {
         SkillResolver project = SkillResolver.of(SkillDefinition.of("citations", "Project way.", "Cite inline."));
-        SkillResolver merged = SkillResolver.combinedResolver(List.of(project, SkillResolver.of(CITATIONS)));
+        SkillResolver merged = SkillResolver.combined(List.of(project, SkillResolver.of(CITATIONS)));
 
         assertThat(merged.all()).singleElement().extracting(SkillDefinition::instructions).isEqualTo("Cite inline.");
     }

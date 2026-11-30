@@ -173,6 +173,7 @@ agent.approval.time-limit
 agent.instructions.user-dir
 agent.skills.user-dir
 agent.sub-agents.max-depth
+agent.task-queue.run-workers
 agent.tools.unruled
 agent.trace.max-per-session
 code-exec.cpus

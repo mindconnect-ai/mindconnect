@@ -12,11 +12,11 @@ import java.util.Optional;
  * HTML reader, {@code vector_ingest_file} plain text — so a reader serves exactly the types it
  * claims; the Tika reader of {@code mc-agent-tools-document} claims only documents.
  */
-public final class ChainedDocumentTextReader implements DocumentTextReader {
+final class ChainedDocumentTextReader implements DocumentTextReader {
 
     private final List<DocumentTextReader> reader;
 
-    public ChainedDocumentTextReader(List<DocumentTextReader> reader) {
+    ChainedDocumentTextReader(List<DocumentTextReader> reader) {
         this.reader = List.copyOf(reader);
     }
 

@@ -43,7 +43,7 @@ class CompositeToolResolverTest {
 
     @Test
     void a_name_two_parts_know_is_offered_once_from_the_part_a_call_reaches() {
-        CompositeToolResolver composite = ToolResolver.combineToolResolvers(
+        ToolResolver composite = ToolResolver.combined(
                 ToolResolver.of(tool("read", "first"), tool("bash", "shell")),
                 ToolResolver.of(tool("read", "second"), tool("fetch", "web")));
 
@@ -56,7 +56,7 @@ class CompositeToolResolverTest {
     @Test
     void closing_closes_every_part_that_can_be_closed_even_after_one_failed() {
         List<String> closed = new ArrayList<>();
-        CompositeToolResolver composite = ToolResolver.combineToolResolvers(
+        AutoCloseable composite = (AutoCloseable) ToolResolver.combined(
                 new Closing(closed, "plugins", true),
                 ToolResolver.of(tool("read", "first")),
                 new Closing(closed, "mcp", false),

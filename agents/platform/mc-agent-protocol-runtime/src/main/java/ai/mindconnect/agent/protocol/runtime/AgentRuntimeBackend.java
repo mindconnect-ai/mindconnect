@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.protocol.runtime;
 
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.api.port.out.SessionStore;
@@ -21,8 +22,6 @@ import ai.mindconnect.agent.management.api.port.in.AgentManagement;
 import ai.mindconnect.agent.management.api.domain.ManagedAgent;
 import ai.mindconnect.agent.management.api.domain.ManagedMessage;
 import ai.mindconnect.agent.management.api.domain.ManagedSession;
-import ai.mindconnect.agent.management.api.domain.SessionAgent;
-import ai.mindconnect.agent.management.api.domain.SessionDirectories;
 import ai.mindconnect.agent.management.api.port.in.SessionManagement;
 import ai.mindconnect.agent.protocol.Conversation;
 import ai.mindconnect.agent.protocol.Response;
@@ -168,8 +167,7 @@ public final class AgentRuntimeBackend {
             ManagedAgent agent = registry.get(AgentManagement.class).findByName(agentName)
                     .orElseThrow(() -> new RuntimeBackendException("No agent named '" + agentName + "'"));
             return toProtocol(sessionManagement().open(
-                    caller.get(), null,
-                    new SessionAgent.Ref(agent.id()), null, SessionDirectories.NONE));
+                    SessionSpec.of(caller.get()), agent.id()));
         }
 
         @Override
@@ -240,11 +238,7 @@ public final class AgentRuntimeBackend {
 
         /** A new turn of the session, on its agent as it stands now. */
         private TurnId submitted(ManagedSession session, List<ai.mindconnect.agent.loop.domain.ContentPart> input) {
-            // A stored agent the session refers to holds as edited since.
-            AgentDefinition agent = sessionManagement().agentOf(session.id()).orElseThrow(() ->
-                    new RuntimeBackendException("Session " + session.id().value() + " has no agent"));
-            registry.get(SessionService.class).changeAgent(session.id(), agent);
-            return registry.get(TurnService.class).submit(new TurnRequest(session.id(), input, Map.of()));
+            return sessionManagement().submitOnCurrentAgent(new TurnRequest(session.id(), input, Map.of()));
         }
 
         /** The turn that waits for this answer, going on with it. */

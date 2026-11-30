@@ -1,5 +1,6 @@
 package ai.mindconnect.chatui.ui.controller;
 
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.plugin.attachment.Attachment;
 import ai.mindconnect.agent.session.api.domain.TurnStatus;
@@ -694,8 +695,7 @@ public class ChatUiController {
     private ManagedSession openDefaultChat(String userId) {
         return agents.findByName(DEFAULT_CHAT_AGENT)
                 .map(agent -> chatOpener.open(ChatAgent.id(agent), UserId.of(userId), null, null, List.of()))
-                .orElseGet(() -> sessionManagement.open(UserId.of(userId),
-                        null, new SessionAgent.Own(fallbackChatAgent(), null), null, SessionDirectories.NONE));
+                .orElseGet(() -> sessionManagement.open(SessionSpec.of(UserId.of(userId), fallbackChatAgent())));
     }
 
     /**
@@ -1166,8 +1166,12 @@ public class ChatUiController {
         long start = System.currentTimeMillis();
         ManagedSession test = null;
         try {
-            test = sessionManagement.open(chat.userId(), chat.id(), new SessionAgent.Ref(def.id()), null,
-                    chat.directories());
+            SessionSpec spec = SessionSpec.of(chat.userId()).childOf(chat.id()).withAdditionalDirectories(
+                    chat.directories().additional().stream().map(java.nio.file.Path::of).toList());
+            if (chat.directories().working() != null) {
+                spec = spec.inDirectory(java.nio.file.Path.of(chat.directories().working()));
+            }
+            test = sessionManagement.open(spec, def.id());
             // A title of its own spares the title generator a call for a
             // session that is gone again in a minute.
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());

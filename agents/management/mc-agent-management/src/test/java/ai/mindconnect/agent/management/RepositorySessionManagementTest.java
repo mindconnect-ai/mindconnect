@@ -1,5 +1,9 @@
 package ai.mindconnect.agent.management;
 
+import ai.mindconnect.agent.session.api.domain.TurnId;
+import ai.mindconnect.agent.session.api.domain.TurnRequest;
+import java.nio.file.Path;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -62,7 +66,8 @@ class RepositorySessionManagementTest {
     private final SessionManagement management = new RepositorySessionManagement(sessions, runtime, agents,
             SessionDirectoryPolicy.unrestricted(), List.of(cleanedUp::add),
                 new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty(),
-                        session -> List.of()));
+                        session -> List.of(),
+                request -> { throw new UnsupportedOperationException("no turns here"); }));
 
     private Session open(String id, String user, String parent, String createdAt, Map<String, Object> metadata) {
         Session session = new Session(SessionId.of(id), UserId.of(user), parent == null ? null : SessionId.of(parent),
@@ -154,6 +159,34 @@ class RepositorySessionManagementTest {
     }
 
     @Test
+    void a_turn_submitted_on_the_current_agent_runs_on_the_stored_agent_as_last_edited() {
+        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
+                "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
+        List<TurnRequest> submitted = new java.util.ArrayList<>();
+        SessionManagement submitting = new RepositorySessionManagement(sessions, runtime, agents,
+                SessionDirectoryPolicy.unrestricted(), List.of(),
+                new SessionLifecycle(sessions, session -> java.util.Optional.empty(), session -> List.of(),
+                        request -> {
+                            submitted.add(request);
+                            return TurnId.of("t1");
+                        }));
+        SessionId id = submitting.open(SessionSpec.of(ADA), owl.id()).id();
+        AgentDefinition edited = new AgentDefinition("owl", "Owls.", "You know barn owls.", ModelSettings.NONE,
+                List.of(), 5, Map.of());
+        agents.update(owl.id(), agent -> agent.withDefinition(edited));
+
+        TurnRequest request = TurnRequest.text(id, "Hoo?");
+        assertThat(submitting.submitOnCurrentAgent(request)).isEqualTo(TurnId.of("t1"));
+
+        assertThat(submitted).containsExactly(request);
+        // The runtime finds the edited agent, and the session still follows the stored one.
+        assertThat(runtime.find(id).orElseThrow().agent()).isEqualTo(edited);
+        assertThat(submitting.find(id).orElseThrow().agent()).isEqualTo(new SessionAgent.Ref(owl.id()));
+        assertThatThrownBy(() -> submitting.submitOnCurrentAgent(TurnRequest.text(SessionId.of("gone"), "?")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void a_session_is_opened_on_an_agent_and_works_where_it_is_told_or_where_the_policy_puts_it() {
         ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
                 "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
@@ -179,9 +212,10 @@ class RepositorySessionManagementTest {
         SessionManagement placing = new RepositorySessionManagement(sessions, runtime, agents,
             homes, List.of(cleanedUp::add),
                 new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty(),
-                        session -> List.of()));
+                        session -> List.of(),
+                request -> { throw new UnsupportedOperationException("no turns here"); }));
 
-        ManagedSession referring = placing.open(ADA, null, new SessionAgent.Ref(owl.id()), null, SessionDirectories.NONE);
+        ManagedSession referring = placing.open(SessionSpec.of(ADA), owl.id());
         assertThat(referring.agent()).isEqualTo(new SessionAgent.Ref(owl.id()));
         assertThat(referring.type()).isEqualTo(ManagedSession.CHAT);
         assertThat(referring.directories().working()).isEqualTo("/home/ada/" + referring.id().value());
@@ -189,22 +223,24 @@ class RepositorySessionManagementTest {
         assertThat(runtime.find(referring.id()).orElseThrow().agent()).isEqualTo(owl.definition());
         assertThat(placing.list(ADA)).extracting(ManagedSession::id).containsExactly(referring.id());
 
-        ManagedSession ofItsOwn = placing.open(ADA, null, new SessionAgent.Own(HELPER, null), "research",
-                new SessionDirectories("/srv/owls", List.of("/srv/mice")));
+        ManagedSession ofItsOwn = placing.open(SessionSpec.of(ADA, HELPER)
+                .withMetadata(ManagedSession.TYPE, "research").inDirectory(Path.of("/srv/owls"))
+                .withAdditionalDirectories(List.of(Path.of("/srv/mice"))));
         assertThat(ofItsOwn.agent()).isEqualTo(new SessionAgent.Own(HELPER, null));
         assertThat(ofItsOwn.type()).isEqualTo("research");
         assertThat(ofItsOwn.directories()).isEqualTo(new SessionDirectories("/srv/owls", List.of("/srv/mice")));
 
         // Under another session: it may work where that one works, and it is listed under it.
-        ManagedSession under = placing.open(ADA, referring.id(), new SessionAgent.Own(HELPER, null), null,
-                new SessionDirectories(referring.directories().working(), List.of()));
+        ManagedSession under = placing.open(SessionSpec.of(ADA, HELPER).childOf(referring.id())
+                .inDirectory(Path.of(referring.directories().working())));
         assertThat(under.parentId()).isEqualTo(referring.id());
         assertThat(placing.children(referring.id())).extracting(ManagedSession::id).containsExactly(under.id());
 
-        assertThatThrownBy(() -> placing.open(ADA, null, new SessionAgent.Ref(AgentId.of("unknown")), null,
-                SessionDirectories.NONE)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> placing.open(ADA, null, new SessionAgent.Own(HELPER, null), null,
-                new SessionDirectories("/etc", List.of()))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> placing.open(SessionSpec.of(ADA), AgentId.of("unknown"))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> placing.open(SessionSpec.of(ADA, HELPER).inDirectory(Path.of("/etc")))).isInstanceOf(IllegalArgumentException.class);
+        // A session runs on one agent: a stored one or one of its own, never both or neither.
+        assertThatThrownBy(() -> placing.open(SessionSpec.of(ADA, HELPER), owl.id())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> placing.open(SessionSpec.of(ADA))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -251,7 +287,8 @@ class RepositorySessionManagementTest {
         SessionManagement guarded = new RepositorySessionManagement(sessions, runtime, agents,
             underSrv, List.of(cleanedUp::add),
                 new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty(),
-                        session -> List.of()));
+                        session -> List.of(),
+                request -> { throw new UnsupportedOperationException("no turns here"); }));
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
 
         assertThat(guarded.changeDirectories(id, new SessionDirectories("/srv/owls", List.of("/srv/mice")))
@@ -324,7 +361,8 @@ class RepositorySessionManagementTest {
     private final SessionLifecycle lifecycle = new SessionLifecycle(sessions,
             session -> Optional.ofNullable(running.get(session))
                     .map(status -> new Turn(TurnId.of("t1"), null, session, HELPER, status, List.of(), Optional.empty(), Optional.empty())),
-            session -> open.getOrDefault(session, List.of()));
+            session -> open.getOrDefault(session, List.of()),
+                request -> { throw new UnsupportedOperationException("no turns here"); });
     private final SessionManagement watched = new RepositorySessionManagement(sessions, runtime, agents,
             SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
 
@@ -456,7 +494,7 @@ class RepositorySessionManagementTest {
         telling.subscribe(ADA, ada::add);
         telling.subscribe(UserId.of("bob"), bob::add);
 
-        SessionId id = telling.open(ADA, null, new SessionAgent.Own(HELPER, null), null, SessionDirectories.NONE).id();
+        SessionId id = telling.open(SessionSpec.of(ADA, HELPER)).id();
         SessionId below = open("below", "ada", id.value(), "2026-11-01T00:00:00Z", Map.of()).id();
         telling.rename(id, "Owls");
         // What a turn does reaches the list as the status of the session the user sees.

@@ -72,7 +72,7 @@ class SessionRuntimeWithBuiltInToolsTest {
     }
 
     private static String read(PluginRegistry registry, Session session) {
-        ToolOutput output = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class))
+        ToolOutput output = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class))
                 .forSession(READER, session).resolve("file_read").orElseThrow()
                 .execute(new ToolCall("c1", "file_read", Map.of("path", "notes.txt")));
         return ((ToolOutput.Completed) output).text();

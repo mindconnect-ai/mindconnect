@@ -70,7 +70,7 @@ class ProjectAgentPluginTest {
     }
 
     private static List<ToolDefinition> offered(PluginRegistry registry, Session session) {
-        SessionToolResolver tools = SessionToolResolver.firstOf(() -> registry.all(SessionToolResolver.class));
+        SessionToolResolver tools = SessionToolResolver.combined(() -> registry.all(SessionToolResolver.class));
         return registry.run(SessionHook.TOOL_OFFER, new AgentContext(session, CODER, TurnId.of("t1")),
                 context -> tools.forSession(context.agent(), context.session()).toolDefinitions());
     }

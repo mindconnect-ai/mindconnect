@@ -22,8 +22,8 @@ public interface SessionAgentResolver {
      * supplier because resolvers are contributed and the list is not complete
      * until every plugin is installed.
      */
-    static SessionAgentResolver firstOf(Supplier<List<SessionAgentResolver>> sessionAgentResolver) {
-        return session -> AgentResolver.combinedResolver(sessionAgentResolver.get().stream()
+    static SessionAgentResolver combined(Supplier<List<SessionAgentResolver>> resolvers) {
+        return session -> AgentResolver.combined(resolvers.get().stream()
                 .map(each -> each.forSession(session))
                 .toList());
     }

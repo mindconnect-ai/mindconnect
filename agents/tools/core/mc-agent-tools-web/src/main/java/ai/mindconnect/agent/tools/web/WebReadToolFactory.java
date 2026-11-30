@@ -3,7 +3,6 @@ package ai.mindconnect.agent.tools.web;
 import ai.mindconnect.agent.tool.domain.AgentTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ChainedDocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
@@ -41,7 +40,7 @@ public final class WebReadToolFactory implements ToolFactory {
         env.get(DocumentTextReader.class).ifPresent(chain::add);
         ServiceLoader.load(DocumentTextReader.class).forEach(chain::add);
         chain.add(new HtmlTextReader());
-        reader = new ChainedDocumentTextReader(chain);
+        reader = DocumentTextReader.combined(chain);
     }
 
     @Override public Tool create(AgentTool agentTool, Optional<ToolCallScope> caller) {

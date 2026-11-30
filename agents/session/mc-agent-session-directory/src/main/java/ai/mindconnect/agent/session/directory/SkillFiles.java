@@ -33,7 +33,7 @@ final class SkillFiles implements SessionSkillResolver {
 
     @Override
     public SkillResolver forSession(Session session) {
-        SkillResolver merged = SkillResolver.combinedResolver(List.of(
+        SkillResolver merged = SkillResolver.combined(List.of(
                 found(new DirectorySkillResolver(projectDirectory(session)), ProjectAgentFiles.ORIGIN),
                 found(userSkills.skillResolver(session.userId() == null ? null : session.userId().value()),
                         UserAgentFiles.ORIGIN)));

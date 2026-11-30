@@ -259,8 +259,8 @@ public final class AgentLoopBuilder {
         // The first rule that covers a tool decides, so what holds for the unruled ones comes last.
         List<PermissionRule> rules = new ArrayList<>(permissionRules);
         rules.add(new PermissionRule(PermissionRule.ANY, unruledTools));
-        AgentLoopFactory factory = new AgentLoopFactory(model(choice), ToolResolver.combineToolResolvers(every),
-                SkillResolver.combinedResolver(everySkill), AgentResolver.combinedResolver(List.copyOf(agentResolvers)),
+        AgentLoopFactory factory = new AgentLoopFactory(model(choice), ToolResolver.combined(every),
+                SkillResolver.combined(everySkill), AgentResolver.combined(List.copyOf(agentResolvers)),
                 rules, template -> renderer.render(template, valuesOf(variables)));
         AgentLoop loop = agent != null ? factory.loopFor(agent) : factory.loopFor(instructions);
         return new OwningAgentLoop(loop, new CloseableGroup("the agent loop", owned));

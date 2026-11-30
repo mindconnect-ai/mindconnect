@@ -94,7 +94,8 @@ class TaskMonitorTest {
         var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
                 new InMemoryAgentRepository(namespaces), SessionDirectoryPolicy.unrestricted(), List.of(),
-                new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty(), session -> java.util.List.of()));
+                new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty(), session -> java.util.List.of(),
+                request -> { throw new UnsupportedOperationException("no turns here"); }));
         new DefaultSessionStore(sessions, messages).create(new Session(
                 alices,
                 UserId.of("alice"), null,

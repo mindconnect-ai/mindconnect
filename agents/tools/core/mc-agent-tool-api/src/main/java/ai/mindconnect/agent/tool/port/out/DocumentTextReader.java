@@ -2,6 +2,7 @@ package ai.mindconnect.agent.tool.port.out;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -29,4 +30,13 @@ public interface DocumentTextReader {
      * empty when it turns out unreadable after all.
      */
     Optional<String> read(String url, String contentType, InputStream body) throws IOException;
+
+    /**
+     * Several readers as one: content goes to the first that {@linkplain #canRead reads} its type.
+     * A tool puts the reader of its environment and the ones the {@link java.util.ServiceLoader}
+     * finds first and its own fallback last, so a reader serves exactly the types it claims.
+     */
+    static DocumentTextReader combined(List<DocumentTextReader> readers) {
+        return new ChainedDocumentTextReader(readers);
+    }
 }

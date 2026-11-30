@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.management;
 
+import java.nio.file.Path;
+import ai.mindconnect.agent.session.api.domain.SessionSpec;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Clock;
@@ -58,7 +60,8 @@ class SessionForkTest {
     /** The turn under way, per session, as the turn service would tell. */
     private final Map<SessionId, Turn> running = new HashMap<>();
     private final SessionLifecycle lifecycle = new SessionLifecycle(sessions,
-            session -> Optional.ofNullable(running.get(session)), session -> List.of());
+            session -> Optional.ofNullable(running.get(session)), session -> List.of(),
+                request -> { throw new UnsupportedOperationException("no turns here"); });
     private final SessionManagement management = new RepositorySessionManagement(sessions, store, agents,
             SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
     /** Told on the listener's own thread, in the order things happened. */
@@ -66,8 +69,8 @@ class SessionForkTest {
 
     private ManagedSession chat() {
         lifecycle.subscribe(ADA, told::add);
-        ManagedSession source = management.open(ADA, null, new SessionAgent.Own(HELPER, null), null,
-                new SessionDirectories("/work/project", List.of("/work/docs")));
+        ManagedSession source = management.open(SessionSpec.of(ADA, HELPER)
+                .inDirectory(Path.of("/work/project")).withAdditionalDirectories(List.of(Path.of("/work/docs"))));
         management.rename(source.id(), "Vendor review");
         // Told on another thread: once the rename is heard, nothing of opening and naming comes late.
         await(event -> event instanceof SessionLifecycleEvent.Renamed renamed && renamed.sessionId().equals(source.id()));
@@ -165,8 +168,7 @@ class SessionForkTest {
     void a_fork_of_a_session_on_a_stored_agent_stays_on_that_agent() {
         ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, null, null, null,
                 ManagedAgent.Status.ACTIVE, null, null, 0));
-        ManagedSession source = management.open(ADA, null, new SessionAgent.Ref(stored.id()), null,
-                SessionDirectories.NONE);
+        ManagedSession source = management.open(SessionSpec.of(ADA), stored.id());
 
         ManagedSession fork = management.fork(source.id());
 
