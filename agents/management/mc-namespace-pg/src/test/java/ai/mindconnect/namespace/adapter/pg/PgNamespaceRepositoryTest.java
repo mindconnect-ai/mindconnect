@@ -30,7 +30,7 @@ class PgNamespaceRepositoryTest {
 
     private static NamespaceDefinition acme(Email... users) {
         return new NamespaceDefinition(new Namespace("acme"), "ACME", DAVID,
-                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(users));
+                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(users), null, null);
     }
 
     private static Actor who(String name) {
@@ -60,7 +60,7 @@ class PgNamespaceRepositoryTest {
     void findForAnswersTheNMSide() {
         repo.save(acme(ALICE));
         repo.save(new NamespaceDefinition(new Namespace("beta"), null, ALICE,
-                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of()));
+                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(), null, null));
 
         assertThat(repo.findFor(who("alice"))).extracting(NamespaceDefinition::id)
                 .containsExactly(new Namespace("acme"), new Namespace("beta"));

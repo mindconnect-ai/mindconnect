@@ -4,7 +4,6 @@ import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.taskqueue.TaskQueueException;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -45,11 +44,9 @@ final class JsonDirectory implements AutoCloseable {
 
     JsonDirectory(Path directory, JsonMapperFactory json) {
         this.directory = directory;
-        // Unknown properties are ignored: a document a newer version wrote is still read by this one.
         this.mapper = json.builder()
                 .addModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
         this.lockChannel = lock(directory);
     }

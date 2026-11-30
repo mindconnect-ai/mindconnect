@@ -12,7 +12,6 @@ import ai.mindconnect.agent.management.format.AgentJson;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -53,8 +52,7 @@ public class AgentDefinitionInstaller implements RegistryInstaller {
         this.plain = json.create();
         this.files = new AgentJson(json.create()
                 .registerModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES));
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS));
     }
 
     @Override

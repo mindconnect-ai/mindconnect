@@ -5,6 +5,7 @@ import ai.mindconnect.credentials.oauth.OAuthFlow;
 import ai.mindconnect.credentials.oauth.OAuthConnections;
 import ai.mindconnect.user.service.PreferenceService;
 import ai.mindconnect.credentials.adapter.file.FileCredentialsPlugin;
+import ai.mindconnect.credentials.jackson.CredentialsJsonPlugin;
 import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
@@ -83,6 +84,13 @@ public class FilePersistenceAutoConfiguration {
     @Bean
     FileCredentialsPlugin fileCredentialsPlugin() {
         return new FileCredentialsPlugin();
+    }
+
+    /** How stored credentials stand in JSON, for every mapper of the runtime: the stores read connections with it. */
+    @Bean
+    @ConditionalOnMissingBean(CredentialsJsonPlugin.class)
+    CredentialsJsonPlugin credentialsJsonPlugin() {
+        return new CredentialsJsonPlugin();
     }
 
     /** The runtime's users, for the application's own beans. */

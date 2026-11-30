@@ -3,7 +3,6 @@ package ai.mindconnect.agent.tools.virtualenv;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -56,8 +55,7 @@ public class VirtualEnvClient {
         this.tokens = tokens;
         this.requestTimeout = requestTimeout;
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-        this.json = json.create()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        this.json = json.create();
     }
 
     URI baseUrl() {

@@ -2,7 +2,6 @@ package ai.mindconnect.vectorstore.embedding;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -42,8 +41,7 @@ public final class FileEntryStore implements EntryStore {
     /** @param json the runtime's mapper factory: the refs and their ids are written as every other store writes them */
     public FileEntryStore(Path dir, JsonMapperFactory json) {
         this.dir = dir;
-        this.json = json.create()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        this.json = json.create();
     }
 
     /**

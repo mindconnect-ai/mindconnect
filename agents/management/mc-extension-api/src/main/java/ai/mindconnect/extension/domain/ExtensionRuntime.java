@@ -1,7 +1,5 @@
 package ai.mindconnect.extension.domain;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
  * Where an extension's code runs. A {@code jar} sits on the classpath of the
@@ -19,13 +17,9 @@ public enum ExtensionRuntime {
     ExtensionRuntime(String wireName) {
         this.wireName = wireName;
     }
-
-    @JsonValue
     public String wireName() {
         return wireName;
     }
-
-    @JsonCreator
     public static ExtensionRuntime fromWire(String value) {
         for (ExtensionRuntime runtime : values()) {
             if (runtime.wireName.equalsIgnoreCase(value) || runtime.name().equalsIgnoreCase(value)) {

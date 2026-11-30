@@ -119,7 +119,7 @@ public class DefaultNamespaceService implements NamespaceService {
             NamespaceDefinition current = namespaces.findById(defaultNamespace).orElse(null);
             NamespaceDefinition wanted;
             if (current == null) {
-                wanted = NamespaceDefinition.create(defaultNamespace, null, defaultAdmins, Instant.now(clock));
+                wanted = NamespaceDefinition.create(defaultNamespace, null, defaultAdmins, Instant.now(clock), null);
             } else {
                 wanted = current;
                 for (Email admin : defaultAdmins) wanted = wanted.withAdmin(admin);

@@ -8,13 +8,15 @@ import ai.mindconnect.agent.migration.adapter.file.FileMigrationLog;
 import ai.mindconnect.agent.migration.MigrationLog;
 import ai.mindconnect.agent.migration.earlier.EarlierRuntimeData;
 import ai.mindconnect.agent.migration.adapter.file.FileEarlierRuntimeData;
+import ai.mindconnect.agent.migration.adapter.file.FileNamespaceDocuments;
+import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.api.domain.InstallationSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 
-/** The migration log and the earlier runtime's data of an installation on files, under its data directory. */
+/** The migration log, the earlier runtime's data and the stored namespaces of an installation on files, under its data directory. */
 public final class FileMigrationPlugin implements Plugin {
 
     @Override
@@ -34,5 +36,7 @@ public final class FileMigrationPlugin implements Plugin {
         registry.provide(EarlierRuntimeData.class, () -> new FileEarlierRuntimeData(
                 registry.setting(InstallationSetting.DATA_DIRECTORY),
                 registry.get(ObjectMapper.class), registry.get(ScopeSupplier.class)));
+        registry.provide(NamespaceDocuments.class, () -> new FileNamespaceDocuments(
+                registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class)));
     }
 }

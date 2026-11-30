@@ -1,5 +1,6 @@
 package ai.mindconnect.namespace.domain;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -54,7 +55,8 @@ class EmailTest {
 
     @Test
     void inJsonItIsTheStringItself() throws Exception {
-        ObjectMapper mapper = new ObjectMapper();
+        // A mapper of the factory every store gets its mapper from: an address is a value by its shape.
+        ObjectMapper mapper = new JsonMapperFactory(List.of()).create();
         List<Email> addresses = List.of(Email.of("david@example.com"), Email.of("alice@example.com"));
 
         String json = mapper.writeValueAsString(addresses);

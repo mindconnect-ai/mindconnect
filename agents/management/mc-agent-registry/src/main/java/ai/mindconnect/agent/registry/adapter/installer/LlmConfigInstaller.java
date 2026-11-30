@@ -10,7 +10,6 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.api.domain.LlmConfig;
 import ai.mindconnect.llm.management.api.domain.LlmConfigId;
 import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -46,8 +45,7 @@ public class LlmConfigInstaller implements RegistryInstaller {
 
     public LlmConfigInstaller(LlmConfigRepository repository, JsonMapperFactory json) {
         this.repository = repository;
-        this.objectMapper = json.create()
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        this.objectMapper = json.create();
     }
 
     @Override

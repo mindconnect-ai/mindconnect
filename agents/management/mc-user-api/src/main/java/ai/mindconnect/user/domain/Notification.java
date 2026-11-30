@@ -1,7 +1,6 @@
 package ai.mindconnect.user.domain;
 
 import ai.mindconnect.agent.UserId;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -38,7 +37,6 @@ import java.util.Objects;
  *                     deleted: it is how the service knows not to raise the same
  *                     key at them again until the condition has been gone in between
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record Notification(
         NotificationId id,
         UserId userId,

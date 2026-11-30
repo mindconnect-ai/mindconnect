@@ -5,7 +5,6 @@ import ai.mindconnect.agent.registry.domain.RegistrySourceId;
 import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
 import ai.mindconnect.initialdata.ImportInitialDataInstaller;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -45,8 +44,7 @@ public class InitialRegistrySources {
      */
     public static List<String> install(RegistrySourceRepository repository, String locationPattern,
                                        JsonMapperFactory json) {
-        ObjectMapper mapper = json.create()
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        ObjectMapper mapper = json.create();
         return new ImportInitialDataInstaller(
                 id -> repository.findById(RegistrySourceId.of(id)).isPresent(),
                 (id, resource) -> {

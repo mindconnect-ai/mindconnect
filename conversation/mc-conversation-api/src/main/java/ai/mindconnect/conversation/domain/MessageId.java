@@ -1,16 +1,12 @@
 package ai.mindconnect.conversation.domain;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 
 /** Identifies a message within its conversation. In JSON an id is its value. */
-public record MessageId(@JsonValue String value) {
+public record MessageId(String value) {
 
     public MessageId {
         IdFormat.checked(value);
     }
-
-    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public static MessageId of(String value) {
         return new MessageId(value);
     }

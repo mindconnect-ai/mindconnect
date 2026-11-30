@@ -1,7 +1,5 @@
 package ai.mindconnect.namespace.domain;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -13,7 +11,7 @@ import java.util.Optional;
  *
  * <p>Kept lower-case, so that {@code David@Example.com} and
  * {@code david@example.com} are one person, and compared as it is kept. In
- * JSON it is the string itself ({@link JsonValue}), so a list of addresses
+ * JSON it is the string itself, so a list of addresses
  * reads as {@code ["david@example.com"]} and nothing about the storage format
  * gives away that this is a type.
  *
@@ -25,7 +23,7 @@ import java.util.Optional;
  * What decides whether an address can actually sign in is the identity
  * provider, not this.
  */
-public record Email(@JsonValue String value) {
+public record Email(String value) {
 
     public Email {
         value = value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
@@ -41,8 +39,6 @@ public record Email(@JsonValue String value) {
         //     throw new IllegalArgumentException("'" + value + "' is not an e-mail address");
         // }
     }
-
-    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public static Email of(String value) {
         return new Email(value);
     }

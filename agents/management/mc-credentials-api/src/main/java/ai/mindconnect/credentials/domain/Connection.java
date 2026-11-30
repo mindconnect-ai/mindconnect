@@ -2,7 +2,6 @@ package ai.mindconnect.credentials.domain;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -58,7 +57,6 @@ import java.util.regex.Pattern;
  * @param createdAt   when it was attached
  * @param updatedAt   when it was last changed
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record Connection(
         ConnectionId id,
         UserId userId,

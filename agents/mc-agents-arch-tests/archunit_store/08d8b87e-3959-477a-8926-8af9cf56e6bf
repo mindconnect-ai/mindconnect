@@ -136,7 +136,6 @@ ai.mindconnect.mcp.proxy.McpSessionRegistry has 2 constructors
 ai.mindconnect.mcp.proxy.SdkMcpProxy has 2 constructors
 ai.mindconnect.namespace.adapter.pg.PgNamespacePurge has 2 constructors
 ai.mindconnect.namespace.adapter.pg.PgNamespaceRepository has 2 constructors
-ai.mindconnect.namespace.domain.NamespaceDefinition has 3 constructors
 ai.mindconnect.namespace.service.DefaultNamespaceService has 5 constructors
 ai.mindconnect.office.tools.CalendarTools has 2 constructors
 ai.mindconnect.office.tools.MailListTools has 2 constructors

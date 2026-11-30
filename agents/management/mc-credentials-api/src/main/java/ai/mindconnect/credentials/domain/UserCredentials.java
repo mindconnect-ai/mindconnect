@@ -1,8 +1,5 @@
 package ai.mindconnect.credentials.domain;
 
-import com.fasterxml.jackson.annotation.JsonSubTypes;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-
 /**
  * Stored credentials for an {@link ExternalIdentity}. Persisted encrypted at
  * rest by the file repository.
@@ -13,11 +10,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
  * (community servers, on-prem connectors), and {@link FormCreds} the case
  * where there is no token at all and somebody types a password — a mailbox
  * over IMAP, an on-prem service with basic auth.
+ *
+ * <p>Stored with its kind in {@code @type}; {@code CredentialsJsonModule} in
+ * mc-credentials-jackson says so to a mapper.
  */
-@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "@type")
-@JsonSubTypes({
-        @JsonSubTypes.Type(value = OAuth2UserCreds.class, name = "oauth2"),
-        @JsonSubTypes.Type(value = ApiKeyCreds.class,     name = "apikey"),
-        @JsonSubTypes.Type(value = FormCreds.class,       name = "form")
-})
 public sealed interface UserCredentials permits OAuth2UserCreds, ApiKeyCreds, FormCreds {}

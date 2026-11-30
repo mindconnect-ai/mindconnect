@@ -2,12 +2,14 @@ package ai.mindconnect.agent.registry.adapter.github;
 
 import ai.mindconnect.agent.registry.domain.RegistryException;
 import ai.mindconnect.agent.registry.domain.RegistryIndex;
+import ai.mindconnect.agent.registry.domain.RegistryItemType;
 import ai.mindconnect.agent.registry.domain.RegistryPackage;
 import ai.mindconnect.agent.registry.domain.RegistrySource;
 import ai.mindconnect.agent.registry.port.out.RegistryClient;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,6 +22,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -72,8 +76,7 @@ public class GitHubRegistryClient implements RegistryClient {
         this.ttl = ttl == null ? Duration.ZERO : ttl;
         this.timeout = timeout == null ? Duration.ofSeconds(20) : timeout;
         this.env = env == null ? name -> null : env;
-        this.objectMapper = json.create()
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        this.objectMapper = json.create();
         this.http = HttpClient.newBuilder()
                 .connectTimeout(this.timeout)
                 .followRedirects(HttpClient.Redirect.NORMAL)
@@ -82,12 +85,12 @@ public class GitHubRegistryClient implements RegistryClient {
 
     @Override
     public RegistryIndex fetchIndex(RegistrySource source) {
-        return parse(source, source.indexPath(), RegistryIndex.class, "index");
+        return parse(source, source.indexPath(), this::readIndex, "index");
     }
 
     @Override
     public RegistryPackage fetchPackage(RegistrySource source, String path) {
-        return parse(source, path, RegistryPackage.class, "package manifest");
+        return parse(source, path, this::readPackage, "package manifest");
     }
 
     @Override
@@ -109,10 +112,10 @@ public class GitHubRegistryClient implements RegistryClient {
         log.debug("Dropped the cached files of {}", source.coordinates());
     }
 
-    private <T> T parse(RegistrySource source, String path, Class<T> type, String what) {
+    private <T> T parse(RegistrySource source, String path, Reader<T> reader, String what) {
         String body = fetchText(source, path);
         try {
-            T parsed = objectMapper.readValue(body, type);
+            T parsed = reader.read(body);
             if (parsed == null) {
                 throw new RegistryException("The " + what + " of " + source.coordinates() + " is empty");
             }
@@ -123,6 +126,52 @@ public class GitHubRegistryClient implements RegistryClient {
             throw new RegistryException("The " + what + " of " + source.coordinates()
                     + " (" + path + ") could not be read: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * An index as this version can read it. An entry of a type this version does
+     * not know is left out and counted rather than failing the whole index — a
+     * registry that gained a kind of entry in a newer Mindconnect is still a
+     * registry to an older one, minus those entries. An entry without a type
+     * stays an error.
+     *
+     * @return {@code null} for an empty file
+     */
+    RegistryIndex readIndex(String body) throws IOException {
+        JsonNode tree = objectMapper.readTree(body);
+        if (tree == null || tree.isNull() || tree.isMissingNode()) return null;
+        int unknown = withoutUnknownTypes(tree.get("entries"));
+        RegistryIndex index = objectMapper.treeToValue(tree, RegistryIndex.class);
+        return new RegistryIndex(index.schemaVersion(), index.name(), index.description(), index.entries(), unknown);
+    }
+
+    /** A package manifest, its inline items read as tolerantly as the entries of an index. */
+    RegistryPackage readPackage(String body) throws IOException {
+        JsonNode tree = objectMapper.readTree(body);
+        if (tree == null || tree.isNull() || tree.isMissingNode()) return null;
+        withoutUnknownTypes(tree.get("items"));
+        return objectMapper.treeToValue(tree, RegistryPackage.class);
+    }
+
+    /** Takes the entries of a type this version does not know out of {@code entries}; how many they were. */
+    private static int withoutUnknownTypes(JsonNode entries) {
+        if (!(entries instanceof ArrayNode list)) return 0;
+        List<JsonNode> known = new ArrayList<>();
+        for (JsonNode entry : list) {
+            JsonNode type = entry.get("type");
+            boolean unknown = type != null && type.isTextual() && !type.asText().isBlank()
+                    && RegistryItemType.fromWireOrNull(type.asText()) == null;
+            if (!unknown) known.add(entry);
+        }
+        int dropped = list.size() - known.size();
+        list.removeAll();
+        list.addAll(known);
+        return dropped;
+    }
+
+    /** Turns a fetched file into what it holds. */
+    private interface Reader<T> {
+        T read(String body) throws IOException;
     }
 
     /**

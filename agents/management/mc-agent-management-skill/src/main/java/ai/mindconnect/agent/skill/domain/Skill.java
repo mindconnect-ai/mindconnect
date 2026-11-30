@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.skill.domain;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -117,7 +115,6 @@ public record Skill(
     }
 
     /** Whether {@link #name} is one a model can name and a file system can hold. */
-    @JsonIgnore
     public boolean hasValidName() {
         return name != null && NAME.matcher(name).matches();
     }

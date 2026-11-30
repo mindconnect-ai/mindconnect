@@ -1,10 +1,6 @@
 package ai.mindconnect.namespace.domain;
 
 import ai.mindconnect.agent.scope.Namespace;
-import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.time.Instant;
 import java.util.LinkedHashSet;
@@ -53,7 +49,7 @@ import java.util.Set;
 public record NamespaceDefinition(
         Namespace id,
         String displayName,
-        @JsonAlias("owner") Email createdBy,
+        Email createdBy,
         Instant createdAt,
         Set<Email> admins,
         Set<Email> users,
@@ -73,62 +69,12 @@ public record NamespaceDefinition(
     }
 
     /**
-     * What Jackson builds a record from, so that documents written before the
-     * two lists existed keep working: their {@code members} become users, and
-     * {@code createdBy} (or its older name {@code owner}) stays the creator and
-     * therefore an admin. Nothing on disk is rewritten until the namespace
-     * changes for another reason.
+     * A namespace whose admins are given — by configuration, or the one person who
+     * created it. The <em>first</em> of them is its creator, so that deleting it has an
+     * owner; that is why this takes a list and not a set.
+     *
+     * @param brand the brand it belongs to; a brand's own namespace carries its own id here
      */
-    @JsonCreator
-    static NamespaceDefinition fromJson(
-            @JsonProperty("id") Namespace id,
-            @JsonProperty("displayName") String displayName,
-            @JsonProperty("createdBy") @JsonAlias("owner") Email createdBy,
-            @JsonProperty("createdAt") Instant createdAt,
-            @JsonProperty("admins") Set<Email> admins,
-            @JsonProperty("users") Set<Email> users,
-            @JsonProperty("members") Set<Email> legacyMembers,
-            @JsonProperty("environment") Map<String, String> environment,
-            @JsonProperty("brand") Namespace brand) {
-        Set<Email> workers = entries(users);
-        workers.addAll(entries(legacyMembers));
-        return new NamespaceDefinition(id, displayName, createdBy, createdAt, admins, workers, environment, brand);
-    }
-
-    /** A namespace of no brand — the installation's own, and every one written before brands existed. */
-    public NamespaceDefinition(Namespace id, String displayName, Email createdBy, Instant createdAt,
-                               Set<Email> admins, Set<Email> users, Map<String, String> environment) {
-        this(id, displayName, createdBy, createdAt, admins, users, environment, null);
-    }
-
-    /** A namespace without variables of its own. */
-    public NamespaceDefinition(Namespace id, String displayName, Email createdBy, Instant createdAt,
-                               Set<Email> admins, Set<Email> users) {
-        this(id, displayName, createdBy, createdAt, admins, users, null, null);
-    }
-
-    /** A namespace {@code creator} just created, with them as its only admin and nobody else in it. */
-    public static NamespaceDefinition create(Namespace id, String displayName, Email creator, Instant now) {
-        return new NamespaceDefinition(id, displayName, creator, now, Set.of(), Set.of());
-    }
-
-    /** The same, belonging to {@code brand} — created by somebody working under that brand. */
-    public static NamespaceDefinition create(Namespace id, String displayName, Email creator, Instant now,
-                                             Namespace brand) {
-        return new NamespaceDefinition(id, displayName, creator, now, Set.of(), Set.of(), null, brand);
-    }
-
-    /**
-     * A namespace the installation brings with it — a brand's, say — whose admins
-     * come from configuration rather than from whoever happened to arrive first.
-     * The <em>first</em> of them is its creator, so that deleting it has an owner;
-     * that is why this takes a list and not a set.
-     */
-    public static NamespaceDefinition create(Namespace id, String displayName, List<Email> admins, Instant now) {
-        return create(id, displayName, admins, now, null);
-    }
-
-    /** The same, belonging to {@code brand} — a brand's own namespace carries its own id here. */
     public static NamespaceDefinition create(Namespace id, String displayName, List<Email> admins, Instant now,
                                              Namespace brand) {
         List<Email> shapers = admins == null ? List.of() : admins.stream().filter(Objects::nonNull).toList();
@@ -148,7 +94,6 @@ public record NamespaceDefinition(
     }
 
     /** What {@code who} may do here, or empty when this namespace does not list them. */
-    @JsonIgnore
     public Optional<NamespaceRole> role(Actor who) {
         if (who == null) return Optional.empty();
         if (matches(admins, who)) return Optional.of(NamespaceRole.ADMIN);

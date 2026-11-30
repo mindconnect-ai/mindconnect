@@ -9,7 +9,6 @@ import ai.mindconnect.common.Versions;
 import ai.mindconnect.filerepo.Documents;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.nio.file.Path;
@@ -34,8 +33,7 @@ public class FileRegistrySourceRepository implements RegistrySourceRepository {
     private final ScopeSupplier scope;
 
     public FileRegistrySourceRepository(Path storageDir, ScopeSupplier scope, JsonMapperFactory json) {
-        ObjectMapper objectMapper = json.create()
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        ObjectMapper objectMapper = json.create();
         this.storageDir = storageDir;
         this.scope = scope;
         this.sources = Documents.of(RegistrySource.class)

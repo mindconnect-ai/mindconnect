@@ -33,7 +33,7 @@ class FileNamespaceRepositoryTest {
 
     private static NamespaceDefinition acme(Email... users) {
         return new NamespaceDefinition(new Namespace("acme"), "ACME", DAVID,
-                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(users));
+                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(users), null, null);
     }
 
     private static Actor who(String name) {
@@ -72,16 +72,17 @@ class FileNamespaceRepositoryTest {
 
         assertThat(repo.insert(acme())).isTrue();
         assertThat(repo.insert(new NamespaceDefinition(new Namespace("acme"), "Other", Email.of("bob@local"),
-                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of()))).isFalse();
+                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(), null, null))).isFalse();
         assertThat(repo.findById(new Namespace("acme"))).get().extracting(NamespaceDefinition::createdBy).isEqualTo(DAVID);
     }
 
     @Test
-    void aRecordWrittenWhenTheFieldWasStillCalledOwnerAndMembersWasOneListStillReads() throws Exception {
+    void aRecordWrittenWhenTheFieldWasStillCalledOwnerAndMembersWasOneListReadsOnceMigrated() throws Exception {
+        // What NamespaceCreatorAndUsersMigration (mc-agent-migration) makes of owner and members.
         Files.createDirectories(dir.resolve("system/namespaces"));
         Files.writeString(dir.resolve("system/namespaces/old.json"), """
-                {"id":"old","displayName":null,"owner":"david@local","createdAt":"2026-09-15T12:00:00Z",\
-                "members":["david@local","alice@local"]}
+                {"id":"old","displayName":null,"createdBy":"david@local","createdAt":"2026-09-15T12:00:00Z",\
+                "users":["david@local","alice@local"]}
                 """);
 
         assertThat(new FileNamespaceRepository(dir, mapper).findById(new Namespace("old"))).get()
@@ -92,11 +93,11 @@ class FileNamespaceRepositoryTest {
 
     @Test
     void aRecordFrom082ListsUserIds_andTheyKeepTheirNamespaceAfterTheUpgrade() throws Exception {
-        // What 0.8.2 wrote: the creator and the members by user id, not by address.
+        // What 0.8.2 wrote, the creator and the members by user id, not by address; members migrated to users.
         Files.createDirectories(dir.resolve("system/namespaces"));
         Files.writeString(dir.resolve("system/namespaces/old.json"), """
                 {"id":"old","displayName":null,"createdBy":"david","createdAt":"2026-09-15T12:00:00Z",\
-                "members":["david","alice"]}
+                "users":["david","alice"]}
                 """);
         var repo = new FileNamespaceRepository(dir, mapper);
         Actor david = Actor.of(UserId.of("david"), Email.of("david@corp.example"));
@@ -117,7 +118,7 @@ class FileNamespaceRepositoryTest {
         var repo = new FileNamespaceRepository(dir, mapper);
         repo.save(acme(ALICE));
         repo.save(new NamespaceDefinition(new Namespace("beta"), null, ALICE,
-                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of()));
+                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(), null, null));
 
         assertThat(repo.findFor(who("alice"))).extracting(NamespaceDefinition::id)
                 .containsExactly(new Namespace("acme"), new Namespace("beta"));

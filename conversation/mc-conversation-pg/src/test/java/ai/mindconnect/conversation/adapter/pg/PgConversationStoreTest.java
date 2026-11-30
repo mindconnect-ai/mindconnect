@@ -25,6 +25,8 @@ import ai.mindconnect.conversation.domain.MessageId;
 import ai.mindconnect.conversation.domain.Participant;
 import ai.mindconnect.conversation.domain.ParticipantId;
 import ai.mindconnect.conversation.domain.ParticipantType;
+import ai.mindconnect.conversation.jackson.ConversationJsonModule;
+import ai.mindconnect.jdbc.Json;
 import ai.mindconnect.jdbc.Sql;
 
 /** Conversations and their messages against a real Postgres, or skipped. */
@@ -36,7 +38,8 @@ class PgConversationStoreTest {
 
     @BeforeEach
     void emptyTables() {
-        sql = Sql.of(TestDb.requirePostgres());
+        sql = Sql.of(TestDb.requirePostgres(),
+                new Json(Json.defaults().mapper().copy().registerModule(new ConversationJsonModule())));
         sql.execute("DROP TABLE IF EXISTS mc_conversation_thread, mc_conversation_entry, mc_conversation_entry_seq");
     }
 

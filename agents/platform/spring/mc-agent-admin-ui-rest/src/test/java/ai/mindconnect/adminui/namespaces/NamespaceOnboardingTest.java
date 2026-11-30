@@ -150,7 +150,7 @@ class NamespaceOnboardingTest {
     @Test
     void aNamespaceThatIsAlreadyThereIsNeverChangedFromConfiguration() {
         store.save(NamespaceDefinition.create(ERNI, "Someone else's ERNI",
-                List.of(Email.of("chief@erni.example")), NOW));
+                List.of(Email.of("chief@erni.example")), NOW, null));
         UserId david = signIn("david", "david@erni.example");
 
         assertThat(onboarding.onboard(david, HOST))

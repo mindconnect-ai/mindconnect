@@ -34,10 +34,5 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
-        <!-- ConnectionId, Connection and the credential subtypes are annotated: stored connections depend on it. -->
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-annotations</artifactId>
-        </dependency>
     </dependencies>
 </project>

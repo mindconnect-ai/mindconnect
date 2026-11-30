@@ -241,7 +241,9 @@ An agent that reinvents one of these did not look left and right. The name is
 the thing to grep for.
 
 - **Typed ids.** Every entity is addressed by `record XId(String value) implements EntityId`,
-  never by a bare `UUID` or `String`; in JSON an id is its plain value. The record lives in
+  never by a bare `UUID` or `String`; in JSON an id is its plain value — by its shape, one
+  `String` and a static `of(String)`, which `ConventionJsonModule` of every `JsonMapperFactory`
+  mapper reads and writes, so the record carries no Jackson. The record lives in
   the module that owns the entity; `mc-agent-domain` admits a type only when two modules
   that do not depend on each other need it. Template: `ConversationId`.
 - **Core/adapter seam per module pair.** `mc-<x>-core` holds `domain`, `port` and the

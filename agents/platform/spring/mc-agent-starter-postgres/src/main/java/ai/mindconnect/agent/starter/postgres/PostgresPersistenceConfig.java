@@ -7,6 +7,7 @@ import ai.mindconnect.user.service.PreferenceService;
 import ai.mindconnect.credentials.port.out.OAuthProviderRepository;
 import ai.mindconnect.credentials.port.out.ConnectionRepository;
 import ai.mindconnect.credentials.adapter.pg.PgCredentialsPlugin;
+import ai.mindconnect.credentials.jackson.CredentialsJsonPlugin;
 import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
@@ -117,6 +118,13 @@ public class PostgresPersistenceConfig {
     @Bean
     PgCredentialsPlugin pgCredentialsPlugin() {
         return new PgCredentialsPlugin();
+    }
+
+    /** How stored credentials stand in JSON, for every mapper of the runtime: the stores read connections with it. */
+    @Bean
+    @ConditionalOnMissingBean(CredentialsJsonPlugin.class)
+    CredentialsJsonPlugin credentialsJsonPlugin() {
+        return new CredentialsJsonPlugin();
     }
 
     // ── MCP gateway ─────────────────────────────────────────────────────────

@@ -121,6 +121,7 @@
         <module>agents/platform/spring/mc-agent-starter-extension</module>
         <module>agents/platform/spring/mc-agent-starter-workflow</module>
         <module>agents/management/mc-credentials-api</module>
+        <module>agents/management/mc-credentials-jackson</module>
         <module>agents/management/mc-credentials</module>
         <module>agents/management/mc-credentials-file</module>
         <module>llm/mc-llm-model-api</module>
@@ -136,6 +137,7 @@
         <module>llm/mc-llm-demo</module>
         <module>llm/mc-llm-gateway-app</module>
         <module>conversation/mc-conversation-api</module>
+        <module>conversation/mc-conversation-jackson</module>
         <module>conversation/mc-conversation</module>
         <module>conversation/mc-conversation-file</module>
         <module>agents/platform/mc-agent-protocol</module>

@@ -1,7 +1,5 @@
 package ai.mindconnect.extension.domain;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-
 import java.util.List;
 import java.util.Objects;
 
@@ -21,7 +19,6 @@ import java.util.Objects;
  * here; the rest of {@code contributes} is kept as declared data for the
  * screen and the steps that follow.
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record ExtensionManifest(
         ExtensionId id,
         String name,
@@ -53,7 +50,6 @@ public record ExtensionManifest(
     }
 
     /** Who publishes the extension. */
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Vendor(String id, String name, String homepage) {
         public static final Vendor NONE = new Vendor(null, null, null);
 
@@ -65,7 +61,6 @@ public record ExtensionManifest(
     }
 
     /** What the extension needs from the host and from other extensions. */
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Requires(String mindconnect, String protocol, List<Dependency> extensions) {
         public static final Requires NONE = new Requires(null, null, List.of());
 
@@ -74,7 +69,6 @@ public record ExtensionManifest(
         }
 
         /** Another extension this one builds on; optional when it works without it. */
-        @JsonIgnoreProperties(ignoreUnknown = true)
         public record Dependency(ExtensionId id, Boolean optional) {
             public Dependency {
                 Objects.requireNonNull(id, "id");
@@ -88,7 +82,6 @@ public record ExtensionManifest(
     }
 
     /** Everything the extension brings, by extension point. */
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Contributes(
             Tools tools,
             /** {@code RuntimeFeature} implementations, by class name. */
@@ -123,7 +116,6 @@ public record ExtensionManifest(
      * carry as patterns ({@code acme_*}) — the names are what a namespace
      * that switched the extension off stops seeing.
      */
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Tools(List<String> providers, List<String> names) {
         public static final Tools NONE = new Tools(List.of(), List.of());
 
@@ -138,7 +130,6 @@ public record ExtensionManifest(
     }
 
     /** Agents, skills and workflows the extension installs, by name. */
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Content(List<String> agents, List<String> skills, List<String> workflows) {
         public static final Content NONE = new Content(List.of(), List.of(), List.of());
 
@@ -154,7 +145,6 @@ public record ExtensionManifest(
     }
 
     /** What the extension puts into the admin UI. */
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Ui(List<MenuEntry> menu, List<Route> routes, List<String> assets) {
         public static final Ui NONE = new Ui(List.of(), List.of(), List.of());
 
@@ -189,7 +179,6 @@ public record ExtensionManifest(
          * way, an entry whose id a switched-off extension declares is left out
          * of the menu.
          */
-        @JsonIgnoreProperties(ignoreUnknown = true)
         public record MenuEntry(String id, String label, String href, String icon, String group, String groupLabel,
                                 String groupIcon, List<String> roles) {
             public MenuEntry {
@@ -219,7 +208,6 @@ public record ExtensionManifest(
          * prefix pattern: {@code /admin/acme/**} covers {@code /admin/acme}
          * and everything under it.
          */
-        @JsonIgnoreProperties(ignoreUnknown = true)
         public record Route(String path, List<String> roles) {
             public Route {
                 Objects.requireNonNull(path, "path");
@@ -285,7 +273,6 @@ public record ExtensionManifest(
     }
 
     /** The extension's own storage: a schema of its own, never the core's tables. */
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Persistence(String schema, String migrations) {
         public static final Persistence NONE = new Persistence(null, null);
 

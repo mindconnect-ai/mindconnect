@@ -7,7 +7,6 @@ import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
 import ai.mindconnect.common.Versions;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
@@ -98,8 +97,7 @@ public final class PgRegistrySourceRepository implements RegistrySourceRepositor
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot list the registry files in " + directory, e);
         }
-        ObjectReader reader = mapper.readerFor(RegistrySource.class)
-                .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        ObjectReader reader = mapper.readerFor(RegistrySource.class);
         int imported = 0;
         for (Path file : files) {
             try {

@@ -1,7 +1,6 @@
 package ai.mindconnect.user.domain;
 
 import ai.mindconnect.agent.UserId;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -30,7 +29,6 @@ import java.util.TreeMap;
  * @param values    key to value, sorted by key
  * @param updatedAt when they were last written
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record Preferences(UserId userId, String scope, Map<String, String> values, Instant updatedAt) {
 
     /** A scope: lower case, digits, dot, dash and underscore; starts with a letter or digit. */
@@ -54,9 +52,8 @@ public record Preferences(UserId userId, String scope, Map<String, String> value
         return values.get(key);
     }
 
-    /** Not a property: a stored document says what it holds, not whether it holds anything. */
-    @com.fasterxml.jackson.annotation.JsonIgnore
-    public boolean isEmpty() {
+    /** True while nothing is remembered; not a property, a stored document says what it holds. */
+    public boolean remembersNothing() {
         return values.isEmpty();
     }
 }

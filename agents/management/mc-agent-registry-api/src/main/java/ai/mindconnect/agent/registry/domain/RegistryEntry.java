@@ -1,10 +1,5 @@
 package ai.mindconnect.agent.registry.domain;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import java.util.List;
 import java.util.Locale;
 
@@ -33,7 +28,6 @@ import java.util.Locale;
  *                    first — the LLM alias an agent points at, the sub-agents
  *                    it calls. Imported in order, before this entry
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record RegistryEntry(
         String id,
         RegistryItemType type,
@@ -75,7 +69,6 @@ public record RegistryEntry(
     }
 
     /** "Agent · v1.2.0 · by someone" — the subtitle a list draws under the name. */
-    @JsonIgnore
     public String subtitle() {
         StringBuilder text = new StringBuilder(type.label());
         if (version != null && !version.isBlank()) text.append(" · ").append(version);
@@ -85,32 +78,5 @@ public record RegistryEntry(
 
     private static boolean contains(String value, String lowerCaseNeedle) {
         return value != null && value.toLowerCase(Locale.ROOT).contains(lowerCaseNeedle);
-    }
-
-    /**
-     * Jackson: {@code requires} also accepts a single string, which is what
-     * people write. An entry whose {@code type} this version does not know
-     * reads as {@code null} rather than failing the whole index — a registry
-     * that gained a kind of entry in a newer Mindconnect is still a registry
-     * to an older one, minus those entries; {@link RegistryIndex} counts them.
-     */
-    @JsonCreator
-    static RegistryEntry fromJson(
-            @JsonProperty("id")          String id,
-            @JsonProperty("type")        String typeText,
-            @JsonProperty("name")        String name,
-            @JsonProperty("description") String description,
-            @JsonProperty("version")     String version,
-            @JsonProperty("path")        String path,
-            @JsonProperty("tags")        List<String> tags,
-            @JsonProperty("author")      String author,
-            @JsonProperty("homepage")    String homepage,
-            @JsonProperty("requires")    List<String> requires) {
-        RegistryItemType type = RegistryItemType.fromWireOrNull(typeText);
-        if (type == null && typeText != null && !typeText.isBlank()) {
-            return null;
-        }
-        return new RegistryEntry(id, type, name, description, version, path, tags, author,
-                homepage, requires);
     }
 }

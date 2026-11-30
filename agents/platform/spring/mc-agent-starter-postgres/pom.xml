@@ -32,6 +32,10 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-credentials-pg</artifactId>
         </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-jackson</artifactId>
+        </dependency>
         <!-- EncryptingConnectionRepository and EncryptingOAuthProviderRepository wrap the tables -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

@@ -1,9 +1,5 @@
 package ai.mindconnect.agent.registry.domain;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,7 +27,6 @@ import java.util.List;
  *                    install order
  * @param items       entries declared inline, installed after the includes
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record RegistryPackage(
         String name,
         String description,
@@ -66,15 +61,5 @@ public record RegistryPackage(
         }
         members.addAll(items);
         return members;
-    }
-
-    @JsonCreator
-    static RegistryPackage fromJson(
-            @JsonProperty("name")        String name,
-            @JsonProperty("description") String description,
-            @JsonProperty("version")     String version,
-            @JsonProperty("includes")    List<String> includes,
-            @JsonProperty("items")       List<RegistryEntry> items) {
-        return new RegistryPackage(name, description, version, includes, items);
     }
 }

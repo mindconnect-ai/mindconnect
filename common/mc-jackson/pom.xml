@@ -16,8 +16,11 @@
     <packaging>jar</packaging>
     <description>
         Where every Jackson ObjectMapper comes from: JsonMapperFactory, a mapper
-        with Jackson's defaults and the modules it is given. Jackson databind,
-        nothing else; a host built from plugins takes mc-jackson-plugin with it.
+        with Jackson's defaults, the modules it is given, unknown properties
+        ignored and ConventionJsonModule built in (a record of one String with a
+        static of(String) is its plain value, an enum with wireName()/fromWire(String)
+        its wire name). Jackson databind, nothing else; a host built from plugins
+        takes mc-jackson-plugin with it.
     </description>
 
     <dependencies>

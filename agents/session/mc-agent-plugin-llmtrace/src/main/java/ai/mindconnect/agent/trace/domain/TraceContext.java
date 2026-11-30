@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.trace.domain;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-
 import ai.mindconnect.agent.SessionId;
 
 /**
@@ -23,7 +21,6 @@ import ai.mindconnect.agent.SessionId;
  * @param depth         0 for top-level, 1+ for sub-agents
  * @param agentName     display name of the agent issuing the call, for UI
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record TraceContext(
         SessionId sessionId,
         String turnId,

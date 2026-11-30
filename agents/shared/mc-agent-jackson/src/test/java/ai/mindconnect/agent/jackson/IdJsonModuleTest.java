@@ -66,6 +66,13 @@ class IdJsonModuleTest {
                 .isEqualTo(Map.of(SessionId.of("s1"), AgentId.of("a1")));
     }
 
+    /** The factory's convention module would read an AgentId from a string only: this module's registration wins. */
+    @Test
+    void an_agent_id_is_still_read_from_its_old_wrapped_form() throws Exception {
+        assertThat(json.readValue("{\"value\":\"web-researcher\"}", AgentId.class))
+                .isEqualTo(AgentId.of("web-researcher"));
+    }
+
     @Test
     void a_refused_value_fails_as_a_mapping_error() {
         assertThatThrownBy(() -> json.readValue("\"Not An Id\"", SessionId.class))

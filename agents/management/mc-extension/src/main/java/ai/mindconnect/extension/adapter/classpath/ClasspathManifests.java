@@ -4,7 +4,6 @@ import ai.mindconnect.extension.domain.Extension;
 import ai.mindconnect.extension.domain.ExtensionManifest;
 import ai.mindconnect.extension.domain.ExtensionRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,9 +38,7 @@ public final class ClasspathManifests {
 
     /** The manifests on the given class loader's classpath, read with a mapper that ignores what it does not know. */
     public static ExtensionRegistry load(ClassLoader classLoader, JsonMapperFactory json) {
-        return load(classLoader, json.builder()
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .build());
+        return load(classLoader, json.create());
     }
 
     public static ExtensionRegistry load(ClassLoader classLoader, ObjectMapper mapper) {

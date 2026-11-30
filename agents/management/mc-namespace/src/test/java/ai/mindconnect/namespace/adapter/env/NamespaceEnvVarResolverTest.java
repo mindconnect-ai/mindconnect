@@ -55,7 +55,7 @@ class NamespaceEnvVarResolverTest {
 
     private static NamespaceDefinition acme(Map<String, String> environment) {
         return new NamespaceDefinition(ACME, "ACME", Email.of("david@local"), Instant.parse("2026-09-15T12:00:00Z"),
-                Set.of(), Set.of(Email.of("alice@local")), environment);
+                Set.of(), Set.of(Email.of("alice@local")), environment, null);
     }
 
     @Test

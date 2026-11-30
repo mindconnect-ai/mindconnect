@@ -1,11 +1,6 @@
 package ai.mindconnect.agent.registry.domain;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -28,7 +23,6 @@ import java.util.Optional;
  *                      Mindconnect, left out of {@link #entries}, so a
  *                      screen can say they are there
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record RegistryIndex(
         int schemaVersion,
         String name,
@@ -67,23 +61,5 @@ public record RegistryIndex(
                 .filter(entry -> type == null || entry.type() == type)
                 .filter(entry -> entry.matches(query))
                 .toList();
-    }
-
-    /**
-     * Jackson. An entry of a type this version does not know arrives as
-     * {@code null} (see {@link RegistryEntry}); it is left out and counted.
-     */
-    @JsonCreator
-    static RegistryIndex fromJson(
-            @JsonProperty("schemaVersion") int schemaVersion,
-            @JsonProperty("name")          String name,
-            @JsonProperty("description")   String description,
-            @JsonProperty("entries")       List<RegistryEntry> entries) {
-        if (entries == null) {
-            return new RegistryIndex(schemaVersion, name, description, List.of());
-        }
-        List<RegistryEntry> readable = entries.stream().filter(Objects::nonNull).toList();
-        return new RegistryIndex(schemaVersion, name, description, readable,
-                entries.size() - readable.size());
     }
 }

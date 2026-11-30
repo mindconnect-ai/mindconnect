@@ -15,6 +15,8 @@ import ai.mindconnect.agent.migration.MigrationRunner;
 import ai.mindconnect.agent.migration.earlier.EarlierRuntimeData;
 import ai.mindconnect.agent.migration.earlier.EarlierRuntimeMigration;
 import ai.mindconnect.agent.migration.earlier.SessionConversationsMigration;
+import ai.mindconnect.agent.migration.namespace.NamespaceCreatorAndUsersMigration;
+import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
 import ai.mindconnect.agent.session.api.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.api.port.out.SessionRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -24,7 +26,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * The migrations of an installation and the runner that applies them: the
  * ones of this module, and whatever other plugins contribute as
- * {@link Migration}. Where the log and the earlier runtime's data are kept,
+ * {@link Migration}. Where the log, the earlier runtime's data and the stored namespaces are kept,
  * the place's plugin provides ({@link FileMigrationPlugin}, and its Postgres
  * counterpart); without one, the log lasts as long as the process and there
  * is no earlier data. The host says when the runner runs, and in which
@@ -48,6 +50,8 @@ public final class MigrationPlugin implements Plugin {
                     new AgentJson(json), json, Clock.systemUTC()));
             migrations.add(new SessionConversationsMigration(earlier, registry.get(SessionRepository.class),
                     registry.get(SessionMessageRepository.class), json, Clock.systemUTC()));
+            migrations.add(new NamespaceCreatorAndUsersMigration(
+                    registry.find(NamespaceDocuments.class).orElseGet(NamespaceDocuments::none)));
             return new MigrationRunner(migrations, registry.find(MigrationLog.class)
                     .orElseGet(() -> new InMemoryMigrationLog(registry.get(ScopeSupplier.class))), Clock.systemUTC());
         });

@@ -39,7 +39,7 @@ class PreferenceServiceTest {
     void a_scope_that_remembers_nothing_is_empty_not_missing() {
         Preferences none = service.get(ALICE, "office.email");
 
-        assertThat(none.isEmpty()).isTrue();
+        assertThat(none.remembersNothing()).isTrue();
         assertThat(service.get(ALICE, "office.email", "folder")).isEmpty();
     }
 
@@ -81,7 +81,7 @@ class PreferenceServiceTest {
         assertThat(service.all(ALICE)).extracting(Preferences::scope)
                 .containsExactlyInAnyOrder("office.email", "office.calendar");
         service.clear(ALICE, "office.email");
-        assertThat(service.get(ALICE, "office.email").isEmpty()).isTrue();
+        assertThat(service.get(ALICE, "office.email").remembersNothing()).isTrue();
         assertThat(service.get(UserId.of("bob"), "office.email", "folder")).contains("Sent");
     }
 

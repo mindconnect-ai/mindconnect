@@ -68,6 +68,7 @@
         <module>platform/spring/mc-agent-starter-extension</module>
         <module>platform/spring/mc-agent-starter-workflow</module>
         <module>management/mc-credentials-api</module>
+        <module>management/mc-credentials-jackson</module>
         <module>management/mc-credentials</module>
         <module>management/mc-credentials-file</module>
         <module>tools/core/mc-agent-tool-api</module>

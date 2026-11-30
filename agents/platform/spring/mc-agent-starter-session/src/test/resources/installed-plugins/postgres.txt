@@ -64,6 +64,7 @@ ai.mindconnect.agent.management.directory.WorkingDirPolicy <- directories
 ai.mindconnect.agent.migration.MigrationLog <- migrations-postgres
 ai.mindconnect.agent.migration.MigrationRunner <- migrations
 ai.mindconnect.agent.migration.earlier.EarlierRuntimeData <- migrations-postgres
+ai.mindconnect.agent.migration.namespace.NamespaceDocuments <- migrations-postgres
 ai.mindconnect.agent.plugin.memory.MemoryCompaction <- memory
 ai.mindconnect.agent.plugin.memory.MemoryInspection <- memory
 ai.mindconnect.agent.plugin.toolregistry.HostServiceSource <- application

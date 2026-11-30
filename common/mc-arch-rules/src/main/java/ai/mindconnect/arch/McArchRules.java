@@ -245,6 +245,22 @@ public final class McArchRules {
             .as("Contracts: the agents' contracts know no Jackson"));
 
     /**
+     * Contracts: the domain and the ports of every area know no Jackson, nor do
+     * the records of the file store's API. How a record stands in JSON is said
+     * by its shape (the convention module every JsonMapperFactory mapper has)
+     * or by a Jackson module in an adapter module of its own, so a library user
+     * of the records brings no foreign jar along. Not frozen: there is nothing
+     * to tolerate, and a new violation fails at once.
+     */
+    @ArchTest
+    static final ArchRule domainsKnowNoJackson =
+        noClasses().that().resideInAnyPackage("..domain..", "..port..")
+            .or().resideInAPackage("ai.mindconnect.filestore")
+            .and().resideOutsideOfPackage("..adapter..")
+            .should().dependOnClassesThat().resideInAPackage("com.fasterxml..")
+            .as("Contracts: domain and port packages know no Jackson");
+
+    /**
      * Conventions: no ObjectMapper is static. A static mapper is built before
      * any runtime exists and so knows none of the modules its plugins
      * contribute; a component gets its JsonMapperFactory through its constructor.

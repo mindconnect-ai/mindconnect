@@ -2,7 +2,6 @@ package ai.mindconnect.user.domain;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -51,7 +50,6 @@ import java.util.Objects;
  * @param createdAt      when they added it
  * @param updatedAt      when they last changed it
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record UserTool(
         UserToolId id,
         UserId userId,

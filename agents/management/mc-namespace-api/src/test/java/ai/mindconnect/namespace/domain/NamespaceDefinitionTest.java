@@ -29,7 +29,7 @@ class NamespaceDefinitionTest {
     }
 
     private static NamespaceDefinition acme() {
-        return NamespaceDefinition.create(ACME, "ACME", DAVID, NOW);
+        return NamespaceDefinition.create(ACME, "ACME", List.of(DAVID), NOW, null);
     }
 
     @Test
@@ -47,7 +47,7 @@ class NamespaceDefinitionTest {
 
     @Test
     void theCreatorIsAlwaysAnAdminAndStaysOne() {
-        NamespaceDefinition ns = new NamespaceDefinition(ACME, "ACME", DAVID, NOW, Set.of(), Set.of(DAVID));
+        NamespaceDefinition ns = new NamespaceDefinition(ACME, "ACME", DAVID, NOW, Set.of(), Set.of(DAVID), null, null);
 
         assertThat(ns.admins()).as("the creator is not a mere user, whatever the lists say").containsExactly(DAVID);
         assertThat(ns.users()).isEmpty();
@@ -99,11 +99,11 @@ class NamespaceDefinitionTest {
     @Test
     void anAdminFromConfigurationIsTheCreatorWhenItIsTheFirstOne() {
         NamespaceDefinition erni = NamespaceDefinition.create(new Namespace("erni"), "ERNI AI",
-                List.of(DAVID, ALICE), NOW);
+                List.of(DAVID, ALICE), NOW, null);
 
         assertThat(erni.createdBy()).isEqualTo(DAVID);
         assertThat(erni.admins()).containsExactlyInAnyOrder(DAVID, ALICE);
-        assertThat(NamespaceDefinition.create(ACME, null, List.<Email>of(), NOW).createdBy())
+        assertThat(NamespaceDefinition.create(ACME, null, List.<Email>of(), NOW, null).createdBy())
                 .as("a namespace can exist without one — the installation's default does").isNull();
     }
 

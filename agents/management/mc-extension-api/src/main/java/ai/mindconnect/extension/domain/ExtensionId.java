@@ -1,8 +1,6 @@
 package ai.mindconnect.extension.domain;
 
 import ai.mindconnect.agent.EntityId;
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 
 import java.util.regex.Pattern;
 
@@ -13,11 +11,9 @@ import java.util.regex.Pattern;
  * so a vendor prefix is the convention. In JSON it is its plain value, like
  * every other id.
  */
-public record ExtensionId(@JsonValue String value) implements EntityId {
+public record ExtensionId(String value) implements EntityId {
 
     private static final Pattern FORM = Pattern.compile("[a-z0-9][a-z0-9-]{1,63}");
-
-    @JsonCreator
     public ExtensionId {
         if (value == null || !FORM.matcher(value).matches()) {
             throw new IllegalArgumentException("Extension id must match " + FORM + ": " + value);

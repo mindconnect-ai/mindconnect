@@ -1,9 +1,5 @@
 package ai.mindconnect.agent.registry.domain;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,7 +28,8 @@ import java.util.regex.Pattern;
  *                    not be able to leak one
  * @param baseUrl     raw-content host, {@code null} for github.com. Set it for a
  *                    GitHub Enterprise instance
- * @param enabled     a disabled source stays configured but is not read
+ * @param enabled     a disabled source stays configured but is not read; {@code null} — a
+ *                    source written before sources could be switched off — is enabled
  * @param version     the stored version this source was read with — optimistic
  *                    locking, see {@code ai.mindconnect.common.Versions}
  */
@@ -45,7 +42,7 @@ public record RegistrySource(
         String indexPath,
         String tokenEnvVar,
         String baseUrl,
-        boolean enabled,
+        Boolean enabled,
         Long version
 ) {
 
@@ -70,6 +67,7 @@ public record RegistrySource(
         baseUrl = blankTo(baseUrl, GITHUB_RAW_BASE_URL);
         tokenEnvVar = blankToNull(tokenEnvVar);
         name = blankTo(name, owner + "/" + repo);
+        enabled = enabled == null || enabled;
     }
 
     /**
@@ -109,7 +107,6 @@ public record RegistrySource(
     }
 
     /** {@code owner/repo@ref} — how a source names itself in a log or a report. */
-    @JsonIgnore
     public String coordinates() {
         return owner + "/" + repo + "@" + ref;
     }
@@ -119,7 +116,6 @@ public record RegistrySource(
      * where this came from — {@code null} for a source read from another host,
      * whose web address does not follow from its raw-content one.
      */
-    @JsonIgnore
     public String repositoryUrl() {
         return GITHUB_RAW_BASE_URL.equals(baseUrl)
                 ? "https://github.com/" + owner + "/" + repo
@@ -134,23 +130,6 @@ public record RegistrySource(
     public RegistrySource withEnabled(boolean enabled) {
         return new RegistrySource(id, name, owner, repo, ref, indexPath, tokenEnvVar, baseUrl,
                 enabled, version);
-    }
-
-    /** Jackson: trailing fields default, so sources written by older versions still load. */
-    @JsonCreator
-    static RegistrySource fromJson(
-            @JsonProperty("id")          String id,
-            @JsonProperty("name")        String name,
-            @JsonProperty("owner")       String owner,
-            @JsonProperty("repo")        String repo,
-            @JsonProperty("ref")         String ref,
-            @JsonProperty("indexPath")   String indexPath,
-            @JsonProperty("tokenEnvVar") String tokenEnvVar,
-            @JsonProperty("baseUrl")     String baseUrl,
-            @JsonProperty("enabled")     Boolean enabled,
-            @JsonProperty("version")     Long version) {
-        return new RegistrySource(RegistrySourceId.of(id), name, owner, repo, ref, indexPath,
-                tokenEnvVar, baseUrl, enabled == null || enabled, version);
     }
 
     private static String required(String value, String field) {

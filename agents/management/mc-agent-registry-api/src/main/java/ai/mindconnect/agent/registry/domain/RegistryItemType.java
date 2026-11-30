@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.registry.domain;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 
 import java.util.Locale;
 
@@ -33,8 +31,6 @@ public enum RegistryItemType {
         this.wireName = wireName;
         this.label = label;
     }
-
-    @JsonValue
     public String wireName() {
         return wireName;
     }
@@ -51,7 +47,6 @@ public enum RegistryItemType {
      *
      * @throws IllegalArgumentException when the text names no known type
      */
-    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public static RegistryItemType fromWire(String text) {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Registry entry has no type");
