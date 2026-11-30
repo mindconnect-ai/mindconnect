@@ -135,22 +135,23 @@ public final class ToolRegistryPlugin implements Plugin {
                     .forEach(offered::add);
             return offered;
         });
-        // A tool is switched on by the agent naming it; the registry already leaves out what is disabled.
         // A tool the session's user wants to be asked about asks, whatever the agent's entry says.
-        registry.contribute(PermissionRuleSource.class, session -> {
-            List<PermissionRule> rules = new ArrayList<>();
-            if (session.agent() != null) {
-                resolver.asking(session.agent(), session)
-                        .forEach(tool -> rules.add(new PermissionRule(tool, PermissionEffect.ASK)));
-            }
-            rules.add(new PermissionRule(PermissionRule.ANY, PermissionEffect.ALLOW));
-            return rules;
-        });
+        registry.contribute(PermissionRuleSource.class, session -> session.agent() == null ? List.of()
+                : resolver.asking(session.agent(), session).stream()
+                        .map(tool -> new PermissionRule(tool, PermissionEffect.ASK)).toList());
     }
 
-    /** Every plugin is installed: the services the providers bind to are there. */
+    /**
+     * Every plugin is installed: the services the providers bind to are there, and every rule a
+     * program or another plugin states has been contributed.
+     */
     @Override
     public void start() {
+        // A tool is switched on by the agent naming it; the registry already leaves out what is disabled.
+        // Contributed only now, after every stated rule: the first rule that covers a tool decides, and
+        // this one is for the tools nobody stated a rule about.
+        installedIn.contribute(PermissionRuleSource.class,
+                session -> List.of(new PermissionRule(PermissionRule.ANY, PermissionEffect.ALLOW)));
         if (installedIn.setting(WARM_UP_AT_START)) {
             warmUp();
         }

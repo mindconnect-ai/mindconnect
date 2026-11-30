@@ -147,7 +147,7 @@ ai.mindconnect.agent.plugin.memory.MessageAsSent [ai.mindconnect.agent.plugin.at
 ai.mindconnect.agent.session.api.port.in.SessionEventListener [ai.mindconnect.agent.session.builder.UserEventHub, ai.mindconnect.agent.management.ManagementPlugin]
 ai.mindconnect.agent.session.api.port.out.BackgroundWorker [ai.mindconnect.agent.plugin.title.SessionTitleGeneratorWorker]
 ai.mindconnect.agent.session.api.port.out.GuardResolver [ai.mindconnect.agent.session.api.port.out.GuardResolver$anonymous, ai.mindconnect.agent.plugin.review.ResponseReviewPlugin$anonymous]
-ai.mindconnect.agent.session.api.port.out.PermissionRuleSource [ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.session.builder.SessionRuntimeFactory]
+ai.mindconnect.agent.session.api.port.out.PermissionRuleSource [ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.session.builder.SessionRuntimeFactory, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin]
 ai.mindconnect.agent.session.api.port.out.PromptVariableProvider [ai.mindconnect.agent.plugin.datetime.DateTimePlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin]
 ai.mindconnect.agent.session.api.port.out.SessionAgentResolver [ai.mindconnect.agent.session.api.port.out.SessionAgentResolver, ai.mindconnect.agent.management.ManagementPlugin]
 ai.mindconnect.agent.session.api.port.out.SessionCleanup [ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin, ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration]

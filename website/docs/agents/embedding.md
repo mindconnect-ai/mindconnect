@@ -241,7 +241,7 @@ plugins out for a host that installs it itself; `userHomes()` is a server's dire
 user below the data directory, sessions within it, the instruction files, skill files and a
 project's agents read where the settings say — with the registry's tools alone.
 
-`registryTool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: unlike the session builder's `tool(…)`, which only offers it to the agents that name it, a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`.
+`registryTool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: unlike the session builder's `tool(…)`, which only offers it to the agents that name it, a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. The registry allows every tool an agent names only where no rule says otherwise: `permissionRule(…)` and the settings files hold for a registry tool as for any other.
 
 One runtime serves many namespaces. Sessions, agents, skills and the operator's tool settings are
 kept per namespace, and the namespace is that of the `Scope` the calling thread works in:
