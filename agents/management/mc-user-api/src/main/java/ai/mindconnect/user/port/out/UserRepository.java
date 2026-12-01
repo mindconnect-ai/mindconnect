@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The users of this installation. An adapter is bound to one namespace when it
- * is built; nothing here names it.
+ * The users of this installation. Installation-wide; nothing here names a
+ * namespace.
  */
 public interface UserRepository {
 

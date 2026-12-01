@@ -15,8 +15,7 @@ import java.util.*;
  * <p>Type name matching is case-insensitive.
  *
  * <p>If no builder is found for a given type name the registry returns
- * {@code Optional.empty()}, leaving the caller to apply a fallback strategy
- * (e.g. reflection-based generic builder).
+ * {@code Optional.empty()}; the parser then falls back to an assign step.
  */
 public class DslStepBuilderRegistry {
 
@@ -69,7 +68,7 @@ public class DslStepBuilderRegistry {
 
     /**
      * Tries to load a builder by class name; silently ignores if the class is
-     * not on the classpath (optional module scenario).
+     * not on the classpath.
      */
     private void loadOptionalBuilder(String className) {
         try {
@@ -77,9 +76,9 @@ public class DslStepBuilderRegistry {
             DslStepBuilder builder = (DslStepBuilder) cls.getDeclaredConstructor().newInstance();
             register(builder);
         } catch (ClassNotFoundException ignored) {
-            // optional dependency not on classpath
+            // not on the classpath
         } catch (Exception e) {
-            // log at warn level if a logger were available — silently skip for now
+            // a builder that cannot be made is skipped
         }
     }
 

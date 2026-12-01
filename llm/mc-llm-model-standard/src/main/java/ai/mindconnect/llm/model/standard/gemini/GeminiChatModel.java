@@ -175,6 +175,9 @@ public class GeminiChatModel extends SseStreamingChatModel {
         }
 
         ArrayNode contents = root.putArray("contents");
+        // functionResponse.name must be the declared function name; our ids are
+        // per turn ("gemini-call-0" again in the next one), so the latest call wins.
+        Map<String, String> toolNameById = new HashMap<>();
         for (LlmMessage msg : nonSystemMessages) {
             ObjectNode turn = contents.addObject();
 
@@ -184,7 +187,7 @@ public class GeminiChatModel extends SseStreamingChatModel {
                 ArrayNode parts = turn.putArray("parts");
                 ObjectNode part = parts.addObject();
                 ObjectNode funcResp = part.putObject("functionResponse");
-                funcResp.put("name", msg.toolCallId()); // Gemini uses name, not id
+                funcResp.put("name", toolNameById.getOrDefault(msg.toolCallId(), msg.toolCallId()));
                 funcResp.putObject("response").put("content", msg.content() != null ? msg.content() : "");
             } else if (msg.role() == MessageRole.ASSISTANT
                     && msg.toolCalls() != null && !msg.toolCalls().isEmpty()) {
@@ -192,6 +195,7 @@ public class GeminiChatModel extends SseStreamingChatModel {
                 turn.put("role", "model");
                 ArrayNode parts = turn.putArray("parts");
                 for (ToolCall tc : msg.toolCalls()) {
+                    toolNameById.put(tc.id(), tc.name());
                     ObjectNode part = parts.addObject();
                     // Echo back the thoughtSignature Gemini gave us; required by
                     // Gemini 2.5+ for replayed functionCall parts to be accepted.

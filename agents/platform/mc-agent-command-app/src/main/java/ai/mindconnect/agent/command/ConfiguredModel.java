@@ -34,13 +34,13 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * The model configs of the home: every {@code llm-configs/*.json} in the stored form of an
- * {@link LlmConfig} — the format of the Spring CLI's seed files — or, where there is none, OpenAI's
+ * {@link LlmConfig} — the format of the seed files — or, where there is none, OpenAI's
  * {@value #DEFAULT_MODEL} with the key from {@code OPENAI_API_KEY}. The config an agent that names
  * none runs on is the {@code model} of the home's {@code settings.json}, else the first config by
  * file name. A {@code ${VAR}} in a config is resolved by the gateway when it calls the model; that the
  * key of the default config is there is checked before a turn starts, so a script learns it at once.
- * Beside them the runtime reads the configs stored in the data directory — the ones the Spring CLI
- * keeps there — and a stored config takes the place of one of the home's of the same name.
+ * Beside them the runtime reads the configs stored in the data directory, and a stored config takes
+ * the place of one of the home's of the same name.
  */
 final class ConfiguredModel implements ModelSource {
 

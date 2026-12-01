@@ -3,7 +3,7 @@ package ai.mindconnect.llm.management.domain;
 
 /**
  * Per-config concurrency limit for LLM requests, consumed by
- * {@link ai.mindconnect.llm.gateway.service.ThrottlingLlmChatModel}. Attached to an
+ * {@code ThrottlingLlmChatModel}. Attached to an
  * {@link LlmConfig} so different models/providers can be throttled
  * independently.
  *

@@ -17,10 +17,9 @@ import java.util.Optional;
 
 /**
  * Persists the todo list of each session as:
- *   {base}/sessions/{sessionId}/todos.json
+ *   {base}/{namespace}/sessions/{sessionId}/todos.json
  *
- * <p>Aligned with how other session-scoped state (working memory) is laid
- * out today: one file per session, atomic full-replace on save.
+ * <p>One file per session, atomic full-replace on save.
  */
 public class FileTodoListRepository implements TodoListRepository {
 
@@ -42,7 +41,6 @@ public class FileTodoListRepository implements TodoListRepository {
         Path file = fileFor(sessionId);
         if (!Files.exists(file)) return Optional.empty();
         try {
-            // A list written before the namespace was recorded takes it from the session asked for.
             return Optional.of(mapper.readerFor(TodoList.class)
                     .readValue(file.toFile()));
         } catch (IOException e) {

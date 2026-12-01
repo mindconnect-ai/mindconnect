@@ -52,8 +52,9 @@ import ai.mindconnect.plugin.Setting;
  * Some methods of {@code SessionRuntimeBuilder} are not here, each for a reason: there is no
  * {@code mcpServer}, since the MCP client is a foreign library this module does not bring; no
  * {@code builtInTools(BuiltInTools)}, since every built-in tool is already on; no {@code approvalMemory},
- * since "allow for good" is kept in the home's settings file; and no {@code skillResolver},
- * {@code agentResolver} or {@code registry}. A program that needs one of those puts its runtime
+ * since "allow for good" is kept in the home's settings file; no {@code dataDirectory} or
+ * {@code store}, since the home decides; and no {@code skillResolver}, {@code agentResolver} or
+ * {@code registry}. A program that needs one of those puts its runtime
  * together with {@code SessionRuntimeBuilder}. A program without stored agents, users and
  * namespaces takes this builder; one that wants the same files and the management API over them
  * takes {@code ManagementRuntimeBuilder.home(...)}, as the {@code mc} command does.

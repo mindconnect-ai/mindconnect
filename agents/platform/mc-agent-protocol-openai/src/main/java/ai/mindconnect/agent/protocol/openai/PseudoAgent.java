@@ -12,7 +12,7 @@ import java.util.Map;
  * registered under a name so the protocol's "agents are referenced by name"
  * contract keeps working.
  *
- * <p>Two kinds of tools, deliberately separate:
+ * <p>Three kinds of tools, deliberately separate:
  * <ul>
  *   <li>{@code tools} — function tools. Without our runtime there is nobody
  *       server-side to execute them: every one is effectively a client tool.

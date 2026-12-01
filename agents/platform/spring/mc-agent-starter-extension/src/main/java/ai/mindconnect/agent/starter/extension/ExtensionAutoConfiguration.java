@@ -42,7 +42,7 @@ import java.util.Set;
  * service while it resolves tools; the beans here hand them out.
  *
  * <p>{@code mindconnect.extensions.strict} decides what a problem means:
- * {@code false} (the default, while not every module has a manifest) logs it
+ * {@code false} (the default) logs it
  * and starts, {@code true} refuses to start — for an installation that wants
  * nothing on its classpath it has not been told about.
  */

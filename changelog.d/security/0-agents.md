@@ -4,3 +4,5 @@
 - **cli:** The CLI no longer prints a stored API key when a bundled LLM config differs from the stored one.
 - **agents:** A CalDAV account, OAuth credentials and providers, a vector index definition, a freshly issued API token and an LLM config read from Spring properties no longer print their password, token, client secret or API key when they appear in a log line or an exception message.
 - **llm:** `LlmConfig.toString()` no longer prints the API key; a log line or an exception message that names a config shows `apiKey=(set)`.
+- **agents:** Registry sources on files are per namespace; one namespace no longer sees or edits another's.
+- **workflow:** A `json:` expression writes a variable as JSON, so its value cannot add or change keys.

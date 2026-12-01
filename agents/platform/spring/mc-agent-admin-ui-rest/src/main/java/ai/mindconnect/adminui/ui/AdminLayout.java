@@ -195,10 +195,6 @@ public final class AdminLayout {
             header.brandLogo(brand.logo());
         }
 
-        // Logout leaves the SPA (Spring Security + Keycloak RP-initiated
-        // logout), so it's a plain link, not a semantic-ui action. Shown only
-        // when auth is enabled — with auth off there's a fixed dev user and
-        // nothing to log out of.
         // The task badge is the one live thing in the header: what the server
         // is DOING right now, beside who is using it. A click opens the task
         // manager. What the server IS — its version — lives at the foot of
@@ -241,6 +237,10 @@ public final class AdminLayout {
             switcher.item(UiMenuItem.link("namespace-manage", "Namespaces & members", "/admin/namespaces").icon("users"));
             header.extra(switcher);
         }
+        // Logout leaves the SPA (Spring Security + Keycloak RP-initiated
+        // logout), so it's a plain link, not a semantic-ui action. Shown only
+        // when auth is enabled — with auth off there's a fixed dev user and
+        // nothing to log out of.
         if (authEnabled) {
             header.extra(UiLink.of("logout", "/admin/logout", "Logout"));
         }

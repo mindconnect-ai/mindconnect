@@ -39,8 +39,7 @@ import java.util.Objects;
  * comparison with the provider finds it already done.
  *
  * <p>Nothing here runs in the background: the index is only ever as fresh
- * as the last time somebody looked. That is deliberate for now — Concept
- * 42, step 3 is where the delta and the push come in.
+ * as the last time somebody looked.
  */
 public final class MailIndex {
 

@@ -13,8 +13,7 @@ import java.util.regex.Pattern;
 
 /**
  * Binds the namespace of {@code /api/ns/{namespace}/…} for the request, so the
- * stores answer from that namespace. The ports take no namespace yet; once
- * they do, the controllers pass the path variable on and this filter goes.
+ * stores answer from that namespace.
  */
 @Component
 class NamespaceFilter extends OncePerRequestFilter {

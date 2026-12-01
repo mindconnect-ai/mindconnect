@@ -18,26 +18,9 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * The agent-session chat page. Composes three components into a
- * tabbed section:
- * <ul>
- *   <li>{@link MessageListComponent} — the scrollable conversation
- *       (Chat tab), where almost all incremental updates land.</li>
- *   <li>{@link ChatFormComponent} — the input form below the
- *       conversation (also Chat tab).</li>
- *   <li>{@link SessionInfoComponent} — the Info tab with read-only
- *       session metadata.</li>
- * </ul>
- *
- * <p>Each page instance binds one session's domain model (session,
- * agent, history, memory) and exposes:
- * <ul>
- *   <li>{@link #render()} — the full page, returned on GET /sessions/{id}.</li>
- *   <li>One {@code UiPatch} method per lifecycle event of a chat turn —
- *       these are the only surface the {@code SessionUiController} needs
- *       to talk to during streaming, so the controller stays focused
- *       on orchestration.</li>
- * </ul>
+ * The chat conversation — the {@link MessageListComponent} and the
+ * {@link ChatFormComponent} composer — and one {@code UiPatch} method per
+ * event of a streaming turn.
  *
  * <p>The page is a short-lived value object: build it from the latest
  * model at the start of each request, derive whatever patch / page is
@@ -46,7 +29,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  */
 public final class ChatPage {
 
-    /** Was ChatPage inherited from AdminPage before this module split. */
     private static UiPatch patch(UiPatch.Operation... ops) {
         var p = UiPatch.of();
         for (var op : ops) p.patch(op);
@@ -59,7 +41,7 @@ public final class ChatPage {
 
     private final MessageListComponent messageListComponent;
     private final ChatFormComponent    chatForm;
-    /** Writes the history's tool cards and the composer's patches; Jackson's defaults, not the shared mapper. */
+    /** Writes the history's tool cards and the composer's patches. */
     private final ObjectMapper json;
 
     public ChatPage(ManagedSession session, ManagedAgent agent,
@@ -102,16 +84,16 @@ public final class ChatPage {
                 .withWorkingDir(session.directories().working().map(String::valueOf).orElse(null));
     }
 
-    /**
-     * The tools the registry can hand out here, so the "+" menu's Tools badge
-     * counts what the Tools picker counts — a binding without a row is not in it.
-     */
     /** Whether the chat runs on settings of its own and no longer follows its agent — the header says so. */
     public ChatPage withOwnSettings(boolean ownSettings) {
         messageListComponent.withOwnSettings(ownSettings);
         return this;
     }
 
+    /**
+     * The tools the registry can hand out here, so the "+" menu's Tools badge
+     * counts what the Tools picker counts — a binding without a row is not in it.
+     */
     public ChatPage withOfferedTools(java.util.Collection<String> offeredTools) {
         this.chatForm.withAgentCounts(agent, offeredTools);
         return this;
@@ -193,10 +175,6 @@ public final class ChatPage {
         return this;
     }
 
-    /** The session's attached-files panel (built by SessionFileService). */
-
-
-
     /** The files hanging on the conversation, counted on the composer's "+" and in its menu. */
     public ChatPage withAttachments(java.util.List<ai.mindconnect.agent.management.domain.SessionAttachment> attachments) {
         this.chatForm.withAttachments(attachments);
@@ -211,7 +189,7 @@ public final class ChatPage {
 
     /**
      * The open sub-agent approval cards of this (root) session — built by
-     * the controller from the ToolApprovalRepository, rendered by the message
+     * the controller from the turn's open interruptions, rendered by the message
      * list after the history. Returns {@code this} for fluent chaining.
      */
     public ChatPage withBubbledApprovals(List<ai.mindconnect.ui.model.UiList.Item> cards) {
@@ -221,9 +199,7 @@ public final class ChatPage {
 
     /**
      * The attach drop-zone — lives in the dialog the chat form's "+" button
-     * opens (see SessionUiController#attachDialog), not on the page itself.
-     * Files land in the session's vector store via the ingestion workflow,
-     * and vector_search activates for the session.
+     * opens (see ChatUiController#attachDialog), not on the page itself.
      */
     public static ai.mindconnect.ui.model.UiUpload attachZone(SessionId sessionId) {
         return attachZone(sessionId, false);
@@ -250,20 +226,16 @@ public final class ChatPage {
         return imagesOnly ? zone.accept("image/*") : zone;
     }
 
-    /**
-     * Just the conversation — messages, attachments, composer. No Info tab: a
-     * chat is a conversation, not a diagnostics view, and what used to be in
-     * that tab (session id, status, LLM config) belongs to whoever debugs the
-     * runtime. The admin UI keeps its own dialogs for it.
-     *
-     * <p>Separate from {@link #render()} so a host can put the conversation
-     * inside its own shell instead of taking the whole page.
-     */
     /** The chat this page shows. */
     public SessionId sessionId() {
         return sessionId;
     }
 
+    /**
+     * Just the conversation — messages, attachments, composer — separate from
+     * {@link #render()} so a host can put it inside its own shell instead of
+     * taking the whole page.
+     */
     public UiSection renderContent() {
         // No attachment strip above the input: the files live behind the "+",
         // which carries their count. A panel that is empty most of the time

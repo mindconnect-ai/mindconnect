@@ -6,9 +6,7 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
  * Late-bound handle to the {@link ToolRegistry}, breaking the construction
  * cycle for tools that need the registry itself: {@link SpiToolRegistry}
  * builds its factories from the {@code ToolEnvironment}, so the registry
- * cannot be a direct environment service. The host wiring registers this ref
- * in the environment first, constructs the registry, then {@link #set}s it —
- * by the time any tool executes, the ref resolves.
+ * cannot be a direct environment service.
  */
 public final class ToolRegistryRef {
 

@@ -23,13 +23,12 @@ import java.util.regex.Pattern;
  *
  * <p>A user may hold several connections of one provider — "privat" and
  * "arbeit" — which is the whole reason this is not keyed
- * {@code (user, provider)} the way {@link ExternalIdentity} is.
+ * {@code (user, provider)}.
  *
  * <h2>key vs. label</h2>
  * {@link #key()} is what a tool call and a pinned parameter name; it is
  * derived from the label once and then fixed. {@link #label()} is what a
- * person reads and may rename at will. Keeping them apart is the lesson of
- * stable tool identity: a rename must not break a stored reference.
+ * person reads and may rename at will: a rename must not break a stored reference.
  *
  * <h2>settings vs. credentials</h2>
  * The provider's {@code Schema} decides, not the tool and not the form: a
@@ -40,10 +39,7 @@ import java.util.regex.Pattern;
  *
  * @param id          the connection's own id
  * @param userId      whose account it is. Installation-wide: a connection
- *                    follows the person, not the namespace they happen to work in.
- *                    A namespace-owned connection (a team mailbox) would add a
- *                    field here; a document store takes that additively, an
- *                    absent owner meaning this one
+ *                    follows the person, not the namespace they happen to work in
  * @param provider    what it connects to — {@code "email"}, {@code "microsoft"}.
  *                    Matches {@code ConnectionSpec.provider}, not the tool group
  * @param key         stable, lowercase: {@code "arbeit"}

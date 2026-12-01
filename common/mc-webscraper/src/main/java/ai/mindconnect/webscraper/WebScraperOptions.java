@@ -63,7 +63,7 @@ public class WebScraperOptions extends BaseWebScraperOptions {
                 new ArrayList<>(this.excludeLinksWithPattern),
                 this.convertToMarkdown,
                 this.removeHtml,
-                this.removeHtml,
+                this.removeNewLine,
                 this.extractYoutubeLinks,
                 this.showOriginalHtml,
                 this.saveToDirectory,

@@ -5,7 +5,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 /**
  * The seam between the workflow engine and the agent runtime: sends one
  * message to a named agent and blocks until the final answer is available.
- * Implemented by the host application (see the module's auto-configuration);
+ * Implemented by the host application (mc-agent-starter-workflow);
  * steps reach it through {@link AgentInvokers} because step instances are
  * created by the ServiceLoader-driven workflow context factory, outside any
  * Spring context.

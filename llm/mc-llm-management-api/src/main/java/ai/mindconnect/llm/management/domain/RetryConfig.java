@@ -3,7 +3,7 @@ package ai.mindconnect.llm.management.domain;
 
 /**
  * Per-config retry policy for transient provider errors (HTTP 429 rate-limit /
- * 529 overloaded), followed by {@link ai.mindconnect.llm.gateway.service.RetryingLlmChatModel}.
+ * 529 overloaded), followed by {@code RetryingLlmChatModel}.
  * Attached to an {@link LlmConfig} so different models and providers can be
  * tuned independently; a config without one is not retried at all.
  *

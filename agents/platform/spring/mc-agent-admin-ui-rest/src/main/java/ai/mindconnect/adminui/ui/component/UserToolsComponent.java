@@ -56,8 +56,11 @@ public final class UserToolsComponent {
         return stack;
     }
 
-    /** One of the user's bindings, with what is needed to describe it. */
-    /** @param label what the Name cell says — the tool's name, or a set's label */
+    /**
+     * One of the user's bindings, with what is needed to describe it.
+     *
+     * @param label what the Name cell says — the tool's name, or a set's label
+     */
     public record Row(UserTool tool, Optional<ConnectionSpec> spec, Optional<Connection> account, String label,
                       String tools) {
         public Row(UserTool tool, Optional<ConnectionSpec> spec, Optional<Connection> account) {
@@ -116,8 +119,6 @@ public final class UserToolsComponent {
         return String.join(" · ", notes);
     }
 
-    // ── step one: which tool ────────────────────────────────────────────────
-
     /** The first dialog: pick a tool. Two steps, because the second depends on the answer. */
     public static UiForm pickForm(ToolBundles bundles, String error) {
         List<UiField.Option> options = new ArrayList<>();
@@ -166,8 +167,6 @@ public final class UserToolsComponent {
         }
         return form;
     }
-
-    // ── step two: how ───────────────────────────────────────────────────────
 
     /**
      * The second dialog: what to call it, which account it runs on, whether it

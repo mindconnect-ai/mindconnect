@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * The terminal client. The agent runtime comes from
- * {@code mc-agent-starter-runtime}, on files, without an encryption key —
+ * {@code mc-agent-starter-session}, on files, without an encryption key —
  * a personal tool on a personal machine keeps its credentials plain.
  */
 @SpringBootApplication

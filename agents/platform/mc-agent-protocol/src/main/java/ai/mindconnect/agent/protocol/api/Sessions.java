@@ -5,8 +5,7 @@ import ai.mindconnect.agent.protocol.Session;
 import java.util.Optional;
 
 /**
- * Opens and resolves sessions — the third and last surface of the protocol,
- * completing the triangle:
+ * Opens and resolves sessions, beside the protocol's other surfaces:
  *
  * <pre>
  * Sessions        open(agent)  → binds a (new or existing) conversation to an agent

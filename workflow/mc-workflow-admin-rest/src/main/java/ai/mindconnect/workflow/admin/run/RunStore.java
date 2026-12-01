@@ -14,9 +14,7 @@ import java.util.UUID;
  * <p><b>In memory, bounded, and lost on restart</b> — on purpose. It holds only
  * the {@link WorkflowRunService.RunReport} value objects, never a live
  * {@code StepInstance} (those would pin the workflow context and its script
- * engines). Durable run history is a separate job; this is the smallest thing
- * that makes the run view interactive, and it is the shape a persistent run
- * store would take.
+ * engines).
  */
 public class RunStore {
 

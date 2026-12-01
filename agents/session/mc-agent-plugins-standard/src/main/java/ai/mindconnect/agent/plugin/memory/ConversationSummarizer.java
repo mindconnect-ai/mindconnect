@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.plugin.memory;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -55,7 +56,7 @@ final class ConversationSummarizer {
                 .orElse("")
                 + messages.stream()
                         .filter(message -> !message.text().isBlank())
-                        .map(message -> message.type().name().toLowerCase() + ": " + message.text())
+                        .map(message -> message.type().name().toLowerCase(Locale.ROOT) + ": " + message.text())
                         .collect(Collectors.joining("\n\n"));
         LlmPrompt prompt = new LlmPrompt(background.get().map(BackgroundModel::settings).orElse(settings),
                 INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation)))));

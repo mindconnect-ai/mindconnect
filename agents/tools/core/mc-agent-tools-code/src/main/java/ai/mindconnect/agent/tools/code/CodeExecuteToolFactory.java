@@ -35,6 +35,8 @@ import java.util.Optional;
  *       (default 512m / 1)</li>
  *   <li>{@code codeExecTimeoutSeconds} — per-execution wall clock (default 60)</li>
  *   <li>{@code codeExecIdleSeconds} — session container idle reaping (default 600)</li>
+ *   <li>{@code codeExecMountDir} — host directory mounted when the binding names
+ *       no {@code mountDir} of its own</li>
  *   <li>{@code dataBaseDir} — scratch dirs live under {@code <dataBaseDir>/code-exec}</li>
  * </ul>
  */

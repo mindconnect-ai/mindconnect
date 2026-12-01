@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Issued API tokens, by id and by the hash of their secret. An adapter is
- * bound to one namespace when it is built; nothing here names it.
+ * Issued API tokens, by id and by the hash of their secret. Installation-wide;
+ * nothing here names a namespace.
  */
 public interface ApiTokenRepository {
 

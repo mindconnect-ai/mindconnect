@@ -26,10 +26,7 @@ import java.util.Map;
  *
  * <p><b>Derived openness:</b> a {@link FunctionCall} or {@link AgentCall}
  * without a matching {@link FunctionCallOutput} (same {@code callId}) is
- * <em>open</em>. On resume, an open call is executed again — unless a
- * {@link FunctionCallDispatched} marker shows the execution had already
- * started, in which case a non-idempotent tool must fail with
- * "interrupted before completion" instead of running twice.
+ * <em>open</em>.
  */
 public sealed interface ConversationItem {
 

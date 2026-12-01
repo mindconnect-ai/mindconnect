@@ -145,7 +145,7 @@ public final class NamespacesPage {
     }
 
     /**
-     * The variables of {@code ns}, for its creator: what {@code ${VAR}} placeholders in the
+     * The variables of {@code ns}, for its admins: what {@code ${VAR}} placeholders in the
      * namespace's LLM configs resolve to for everyone working here, unless a user set their
      * own. Names only — a value is a secret and is never shown again.
      */

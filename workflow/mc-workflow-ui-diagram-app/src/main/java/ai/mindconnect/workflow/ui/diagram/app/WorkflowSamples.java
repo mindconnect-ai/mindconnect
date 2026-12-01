@@ -18,12 +18,6 @@ import java.util.function.Supplier;
  * Hard-coded demo workflows for the test harness. Each sample exercises a
  * different structural feature so we can eyeball the renderer's output for
  * all the shape categories the builder emits.
- *
- * <p>Samples are returned by a {@link Supplier} rather than a static instance
- * so each request gets a fresh tree — the builder mutates step names in
- * place, and we don't want a /diagram refresh to start failing with
- * "DuplicateStepName" because the previous request already renamed the
- * default-named steps.
  */
 public final class WorkflowSamples {
 

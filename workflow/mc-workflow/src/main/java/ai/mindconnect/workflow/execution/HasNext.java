@@ -2,7 +2,7 @@ package ai.mindconnect.workflow.execution;
 
 /**
  * Implemented by step instances that can redirect execution to a named step
- * after they finish (e.g. {@code IfStep}, {@code HaltStep}).
+ * after they finish.
  */
 public interface HasNext {
 

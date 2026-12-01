@@ -22,7 +22,7 @@ public class StringWildcardMatcher {
 
         // Iterate over the text
         while (tIdx < tLen) {
-            // If characters match or pattern has '?' (universal match for one char)
+            // If characters match or pattern has '*'
             if (pIdx < pLen && (pattern.charAt(pIdx) == text.charAt(tIdx)
                     || pattern.charAt(pIdx) == '*')) {
                 // Move both pointers forward

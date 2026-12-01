@@ -155,7 +155,7 @@ public final class InMemoryTaskStore implements TaskStore {
     public synchronized Optional<TaskRecord> requestCancel(String id) {
         TaskRecord record = tasks.get(id);
         if (record == null || record.status().terminal()) return Optional.empty();
-        // nothing is running for QUEUED and WAITING tasks — cancel outright
+        // nothing is running for QUEUED and SUSPENDED tasks — cancel outright
         TaskRecord updated = record.status() == TaskStatus.RUNNING
                 ? record.withCancelRequested()
                 : record.cancelled();
@@ -226,7 +226,7 @@ public final class InMemoryTaskStore implements TaskStore {
         return wake(terminal.id());
     }
 
-    /** Internal since {@code finish}: waking is part of turning terminal. */
+    /** Waking is part of turning terminal. */
     private List<TaskRecord> wake(String terminalTaskId) {
         List<TaskRecord> requeued = new ArrayList<>();
         for (Map.Entry<String, TaskRecord> entry : tasks.entrySet()) {

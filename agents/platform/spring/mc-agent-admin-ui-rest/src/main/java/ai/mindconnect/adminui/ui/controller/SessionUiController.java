@@ -97,12 +97,6 @@ public class SessionUiController {
                 .patch(UiPatch.Operation.append("sui-dialogs", dlg)));
     }
 
-    /**
-     * Working-memory debug page. Without {@code seq}: full master-detail page
-     * with the system prompt pre-selected. With {@code seq}: a UiPatch that
-     * replaces only the detail pane (clicked from the master list).
-     */
-
     /** What the session's agent would be sent now, or null when that cannot be told. */
     private WorkingMemory safeMemorySnapshot(SessionId sessionId) {
         try {
@@ -113,6 +107,11 @@ public class SessionUiController {
         }
     }
 
+    /**
+     * Working-memory debug page. Without {@code seq}: full master-detail page
+     * with the system prompt pre-selected. With {@code seq}: a UiPatch that
+     * replaces only the detail pane (clicked from the master list).
+     */
     @GetMapping("/sessions/{sessionId}/memory")
     public ResponseEntity<?> getMemory(@PathVariable("sessionId") String sessionIdValue,
                                         @RequestParam(value = "seq", required = false) Integer seq,

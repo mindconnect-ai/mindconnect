@@ -6,8 +6,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @Controller
 public class SpaController {
 
-    // Matches all /admin/* paths that do NOT contain /api/ — REST controllers
-    // registered under /admin/api/** take precedence and are never reached here.
     /** The root lands in the chat — the admin sections are one click away. */
     @RequestMapping("/")
     public String root() {

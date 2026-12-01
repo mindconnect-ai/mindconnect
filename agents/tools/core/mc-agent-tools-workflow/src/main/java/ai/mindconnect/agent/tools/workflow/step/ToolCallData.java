@@ -11,7 +11,7 @@ import ai.mindconnect.workflow.domain.BaseStepData;
  * <p>Arguments are given as a JSON object; the raw text is expression-resolved
  * first, so {@code ${var}} references inside it pick up workflow variables.
  *
- * <p>Type discriminator: {@code toolcall}.
+ * <p>Shown as type {@code toolcall}.
  */
 public class ToolCallData extends BaseStepData {
 
@@ -33,10 +33,8 @@ public class ToolCallData extends BaseStepData {
     /**
      * Whether a tool result carrying the {@code Error:} convention fails the
      * step (and with it the workflow). Default {@code true} — a failed tool
-     * must never masquerade as a successful step (a workflow that "succeeds"
-     * while its tool errored is exactly how ingestion once reported success
-     * with zero chunks). Set {@code false} for steps that want to inspect
-     * the error text themselves.
+     * must never masquerade as a successful step. Set {@code false} for steps
+     * that want to inspect the error text themselves.
      */
     private Boolean failOnError;
 
@@ -73,7 +71,7 @@ public class ToolCallData extends BaseStepData {
         this.failOnError = failOnError;
     }
 
-    /** {@code null} (legacy step data) means the safe default: fail. */
+    /** {@code null} means fail. */
     public boolean effectiveFailOnError() {
         return !Boolean.FALSE.equals(failOnError);
     }

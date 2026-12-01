@@ -25,9 +25,8 @@ import ai.mindconnect.agent.loop.port.out.TurnJournal;
  *                  nobody watches
  * @param steering  what the user says while the turn runs; {@code List::of}
  *                  when the turn cannot be steered
- * @param advisors  turn-level policy around each round (reviewer chain,
- *                  tool-result compression) — in list order, first advisor
- *                  outermost
+ * @param advisors  turn-level policy around each round, in list order,
+ *                  first advisor outermost
  */
 public record TurnContext(
         String turnId,

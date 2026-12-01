@@ -1,8 +1,7 @@
 package ai.mindconnect.credentials.domain;
 
 /**
- * Stored credentials for an {@link ExternalIdentity}. Persisted encrypted at
- * rest by the file repository.
+ * The secret half of a {@link Connection}; kept encrypted at rest.
  *
  * <p>Sealed: extending this is a deliberate design change, not a configuration
  * change. {@link OAuth2UserCreds} covers the OAuth2 case (vendor MCP servers

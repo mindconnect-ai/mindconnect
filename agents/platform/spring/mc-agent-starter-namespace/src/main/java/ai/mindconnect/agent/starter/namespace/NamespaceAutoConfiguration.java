@@ -68,7 +68,7 @@ public class NamespaceAutoConfiguration {
      * bound scope fails instead of quietly working in the default namespace,
      * because on a server that silence is a leak between namespaces. Start-up
      * routines therefore bind {@code mindconnect.namespace} explicitly: the
-     * runtime build and the tool warm-up do it in the runtime starter, the seed
+     * runtime build and the tool warm-up do it in the session starter, the seed
      * loaders in the application. A single-namespace host installs this starter
      * not at all and gets a fixed scope instead.
      */
@@ -77,7 +77,7 @@ public class NamespaceAutoConfiguration {
     ThreadBoundScopeSupplier scopeSupplier() {
         // Strict: a thread that works unbound is a bug, not a request for the default namespace.
         // Requests bind through the namespace filter, tasks through the runtime's advisor, start-up
-        // routines explicitly in mindconnect.namespace (see the runtime starter and the seed loaders).
+        // routines explicitly in mindconnect.namespace (see the session starter and the seed loaders).
         return ThreadBoundScopeSupplier.strict();
     }
 

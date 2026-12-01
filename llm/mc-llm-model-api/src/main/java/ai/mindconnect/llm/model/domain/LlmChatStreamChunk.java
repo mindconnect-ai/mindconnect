@@ -18,10 +18,10 @@ public sealed interface LlmChatStreamChunk
 
     /**
      * A fragment of a reasoning ("thinking") block. {@code index} groups
-     * fragments of the same block. {@code type} ("thinking" |
+     * fragments of the same block. {@code type} (e.g. "thinking",
      * "redacted_thinking") arrives with the first fragment; {@code textFragment}
      * accumulates readable reasoning; {@code signature} and {@code data} arrive
-     * once (Anthropic only) — see {@link ThinkingBlock}.
+     * once — see {@link ThinkingBlock}.
      */
     record ThinkingDelta(int index, String type, String textFragment,
                          String signature, String data)

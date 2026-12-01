@@ -19,8 +19,7 @@ import java.util.function.Supplier;
  *   <li>a library embedding the runtime works in one scope for its whole
  *       life — {@link #fixed(Scope)};</li>
  *   <li>a server chooses the scope per request or per queued task and binds
- *       it to the executing thread ({@code ThreadBoundScopeSupplier} in
- *       {@code mc-namespace-api}).</li>
+ *       it to the executing thread ({@link ThreadBoundScopeSupplier}).</li>
  * </ul>
  *
  * <p>Work that leaves its thread — a queued task, its completion — is

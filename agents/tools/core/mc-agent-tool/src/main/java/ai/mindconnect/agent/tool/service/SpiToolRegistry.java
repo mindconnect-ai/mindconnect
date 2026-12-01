@@ -474,7 +474,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     @Override
     public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
         if ("run_agent".equals(binding.name())) {
-            return Optional.empty(); // handled inline by AgentChatService.dispatchSubAgent
+            return Optional.empty();
         }
 
         // The alias override may point this agent tool at a different registry

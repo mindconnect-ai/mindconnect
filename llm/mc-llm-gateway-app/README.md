@@ -42,7 +42,3 @@ curl -s localhost:8095/api/ns/demo/configs -H 'Content-Type: application/json' -
 curl -s localhost:8095/api/ns/demo/chat -H 'Content-Type: application/json' -d '{
   "configName": "chat", "messages": [{"role": "USER", "content": "Say hello"}]}'
 ```
-
-For now the app depends on `agents/`: the gateway service and the providers move to
-`llm/` in steps 2 and 3 of the gateway's move. That is also why the module is listed
-in the root POM and not in `llm/pom.xml`, whose ArchUnit rules allow no other area.

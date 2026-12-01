@@ -3,10 +3,6 @@ package ai.mindconnect.calendar.domain;
 /**
  * One calendar account the user has attached, named the way the screen
  * addresses it: {@code provider.key}, for example {@code microsoft.work}.
- *
- * <p>The same shape as the mail client's {@code ConnectedMailbox}, and
- * deliberately not shared with it: the two happen to agree today, and a common
- * supertype would tie the calendar's future to the mailbox's.
  */
 public record ConnectedCalendar(String provider, String key, String label, boolean usable) {
 

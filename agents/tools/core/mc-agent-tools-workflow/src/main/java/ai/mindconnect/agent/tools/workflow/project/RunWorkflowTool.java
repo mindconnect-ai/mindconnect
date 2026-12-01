@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -75,7 +76,7 @@ final class RunWorkflowTool implements Tool {
         StringBuilder sb = new StringBuilder();
         params.getProperties().forEach((name, prop) -> {
             if (!sb.isEmpty()) sb.append(", ");
-            sb.append(name).append(" (").append(prop.getType().name().toLowerCase());
+            sb.append(name).append(" (").append(prop.getType().name().toLowerCase(Locale.ROOT));
             if (params.getRequired() != null && params.getRequired().contains(name)) sb.append(", required");
             if (prop.getDefaultValue() != null) sb.append(", default ").append(prop.getDefaultValue());
             sb.append(')');

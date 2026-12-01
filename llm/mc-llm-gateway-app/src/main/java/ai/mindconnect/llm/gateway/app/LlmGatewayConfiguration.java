@@ -67,7 +67,7 @@ class LlmGatewayConfiguration {
         return new LlmConfigService(llmConfigRepository, llmPriceService);
     }
 
-    /** Our standard chat models, as the harness's LLM plugin takes them. */
+    /** Our standard chat models. */
     @Bean
     LlmChatGateway llmChat(LlmConfigRepository llmConfigRepository, ObjectMapper json) {
         OkHttpClient http = new OkHttpClient.Builder()

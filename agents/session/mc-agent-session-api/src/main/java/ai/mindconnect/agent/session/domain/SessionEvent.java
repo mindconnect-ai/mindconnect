@@ -20,7 +20,7 @@ import ai.mindconnect.agent.loop.domain.StreamEvent;
  * loop reports of a turn ({@code TurnStreamEvent}) and what the runtime adds
  * ({@link SessionStreamEvent}).
  *
- * @param kind         what happened, e.g. {@code token}; a plugin names its
+ * @param kind         what happened, e.g. {@code text_delta}; a plugin names its
  *                     own with a dot, e.g. {@code review.started}
  * @param sessionId    the session it happened in — a sub-agent's own for
  *                     what a sub-agent does
@@ -47,8 +47,7 @@ public record SessionEvent(String kind, SessionId sessionId, Optional<TurnId> tu
 
     /**
      * Whether the event is of this kind. An event kept as {@code error} with the status
-     * {@code CANCELLED} — a cancelled turn, as it was told before {@link EventType#CANCELLED} — is of
-     * that kind, not {@link EventType#ERROR}.
+     * {@code CANCELLED} counts as {@link EventType#CANCELLED}, not {@link EventType#FAILED}.
      */
     public boolean is(EventType<?> type) {
         boolean cancelledAsError = EventType.FAILED.kind().equals(kind)

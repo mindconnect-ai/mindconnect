@@ -8,7 +8,7 @@ import java.awt.*;
 
 /**
  * Fallback editor for step types that don't have a dedicated panel.
- * Shows name and assignResultToVar; the JSON preview is read-only.
+ * Shows name and assignResultToVar.
  */
 public class GenericStepEditorPanel extends StepEditorPanel<StepData> {
 

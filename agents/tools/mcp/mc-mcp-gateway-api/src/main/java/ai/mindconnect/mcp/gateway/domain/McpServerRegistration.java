@@ -9,14 +9,12 @@ import java.util.regex.Pattern;
  *
  * <p>No namespace here: like every domain object, a registration belongs to
  * the namespace of the store that holds it. There is no owner either:
- * registering is an operator's job, and who gets to <em>see</em> which tools
- * becomes a filter over this set later, not a second set.
+ * registering is an operator's job.
  *
  * <p>Credentials are part of the target — a value in {@code env} or
  * {@code headers}, stored as entered, or a mounted directory. A
- * {@code ${NAME}} placeholder is reserved for variables of the calling user and
- * refused until users have them; the environment of this process is never a
- * source.
+ * {@code ${NAME}} placeholder is refused; the environment of this process is
+ * never a source.
  *
  * @param id              stable identifier
  * @param displayName     name for humans; falls back to the id when blank

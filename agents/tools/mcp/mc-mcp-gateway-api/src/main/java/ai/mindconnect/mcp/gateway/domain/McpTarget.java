@@ -11,7 +11,7 @@ import java.util.Map;
  * How one MCP server is reached. Sealed, because transport and start-up are
  * not independent in practice: a container or a process speaks stdio, a
  * remote endpoint speaks HTTP. Making the combination a single type means
- * an invalid one cannot be built (concept 21 §3).
+ * an invalid one cannot be built.
  *
  */
 public sealed interface McpTarget {
@@ -55,11 +55,10 @@ public sealed interface McpTarget {
 
     /**
      * A plain local process talking JSON-RPC over stdio. No isolation
-     * whatsoever — see concept 21 §9.1 for who may register one.
+     * whatsoever.
      *
      * <p>No working directory: the proxy's spawn has none, and a field that
-     * is silently ignored is worse than a missing one. It arrives when
-     * {@code McpStdioSpawn} grows one.
+     * is silently ignored is worse than a missing one.
      *
      * @param command  executable plus arguments
      * @param env      environment for the process
@@ -88,8 +87,7 @@ public sealed interface McpTarget {
      *
      * <p>{@code headers} carry whatever the endpoint wants for
      * authentication. They are values, not references to a credential
-     * store — that store does not exist yet (concept 21 §8), so a token
-     * pasted here is stored as it was typed. Which is why {@code http} is
+     * store, so a token pasted here is stored as it was typed. Which is why {@code http} is
      * refused for a non-local host: an unencrypted hop would put it on the
      * wire in clear.
      *

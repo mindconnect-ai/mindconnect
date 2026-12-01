@@ -10,7 +10,7 @@ import ai.mindconnect.workflow.domain.BaseStepData;
  * fresh session opened for this call. The message may reference workflow
  * variables ({@code ${var}}), resolved before sending.
  *
- * <p>Type discriminator: {@code agentcall}.
+ * <p>Shown as type {@code agentcall}.
  */
 public class AgentCallData extends BaseStepData {
 

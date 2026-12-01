@@ -58,6 +58,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -1345,7 +1346,7 @@ public class WorkflowAdminUiController {
                         .withCssClass("wf-run-meta"));
         if (!"FINISHED".equals(e.state())) {
             row.child(UiText.of(rid + ":state", e.state())
-                    .withCssClass("wf-run-state wf-run-state--" + e.state().toLowerCase()));
+                    .withCssClass("wf-run-state wf-run-state--" + e.state().toLowerCase(Locale.ROOT)));
         }
         // A failed step assigned nothing, so no arrow on an error row.
         if (e.error() == null && e.assignedVar() != null && !e.assignedVar().isBlank()) {
@@ -1380,7 +1381,7 @@ public class WorkflowAdminUiController {
                 .direction(UiStack.Direction.HORIZONTAL).gap(8)
                 .child(UiText.of(id + ":type", e.type()).withCssClass("wf-step-type"))
                 .child(UiText.of(id + ":state", e.state())
-                        .withCssClass("wf-run-state wf-run-state--" + e.state().toLowerCase()))
+                        .withCssClass("wf-run-state wf-run-state--" + e.state().toLowerCase(Locale.ROOT)))
                 .child(UiText.of(id + ":timing", timing(e)).withCssClass("wf-run-meta")));
 
         // Input: the variables the step brought in on its own scope — a loop's
@@ -1600,13 +1601,6 @@ public class WorkflowAdminUiController {
                 .child(UiText.of(id + ":v", value).withCssClass(valueClass));
     }
 
-    /**
-     * The variables a step brought in on its own scope, as a compact
-     * {@code name=value} line — {@code item=6, i=1} for a loop iteration, the
-     * params for the workflow root. {@code env} is skipped (it is the whole
-     * process environment) and long values are clipped. Null when there is
-     * nothing worth a line.
-     */
     /** Only the given variable names (the declared params), one per line; null when none present. */
     private static String ownVarsFiltered(WorkflowRunService.ScopeSnapshot scope,
                                           java.util.Set<String> names) {
@@ -1638,6 +1632,13 @@ public class WorkflowAdminUiController {
         return sb.length() == 0 ? null : sb.toString();
     }
 
+    /**
+     * The variables a step brought in on its own scope, as a compact
+     * {@code name=value} line — {@code item=6, i=1} for a loop iteration, the
+     * params for the workflow root. {@code env} is skipped (it is the whole
+     * process environment) and long values are clipped. Null when there is
+     * nothing worth a line.
+     */
     private static String ownVars(WorkflowRunService.ScopeSnapshot scope) {
         if (scope == null || scope.variables().isEmpty()) {
             return null;
@@ -1754,7 +1755,6 @@ public class WorkflowAdminUiController {
         return null;
     }
 
-    /** Persist, then repaint the step list in place and close any open dialog. */
     // -----------------------------------------------------------------------
     // Parameters — the workflow's typed input schema (WorkflowData.params).
     // This is also the tool signature an agent's LLM sees when the workflow
@@ -1903,7 +1903,7 @@ public class WorkflowAdminUiController {
         }
         if ("array".equals(type)) {
             String itemType = prop != null && prop.getItems() != null
-                    ? prop.getItems().getType().name().toLowerCase() : "string";
+                    ? prop.getItems().getType().name().toLowerCase(Locale.ROOT) : "string";
             form.field(UiField.select("itemType", "Item type", itemType, itemTypeOptions())
                     .asEditable()
                     .hint("The type of each array element"));
@@ -2014,7 +2014,7 @@ public class WorkflowAdminUiController {
         if (prop.getType() == Schema.Type.STRING && prop.getFormat() == Schema.Format.PATH) {
             return "path";
         }
-        return prop.getType().name().toLowerCase();
+        return prop.getType().name().toLowerCase(Locale.ROOT);
     }
 
     private static String paramTypeLabel(Schema prop) {
@@ -2076,6 +2076,7 @@ public class WorkflowAdminUiController {
         return toast == null ? patch : patch.toast(toast);
     }
 
+    /** Persist, then repaint the step list in place and close any open dialog. */
     private UiPatch saveAndRefresh(String wf, WorkflowData data, UiToast toast) {
         service.save(wf, data);
         UiPatch patch = closeDialogAndRefresh(wf, data);

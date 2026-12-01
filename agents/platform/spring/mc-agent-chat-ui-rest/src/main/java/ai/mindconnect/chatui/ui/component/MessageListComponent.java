@@ -19,9 +19,8 @@ import static ai.mindconnect.chatui.ui.SessionUiCommons.DT_FMT;
 /**
  * The main conversation list of a chat page. Renders the message
  * history (interleaved with historic task cards rebuilt from
- * persisted TOOL_CALL/TOOL_RESULT messages) and exposes both the
- * navigation action buttons (Back / Memory / Traces / Todos)
- * and the token-usage suffix in its title.
+ * persisted TOOL_CALL/TOOL_RESULT messages) and exposes the
+ * token-usage suffix in its title.
  *
  * <p>The component is the heart of the chat page in patch terms:
  * almost every streaming event translates into a patch against either
@@ -57,8 +56,7 @@ public final class MessageListComponent implements UiComponent {
          * @param running          true when the parent has no persisted TOOL_RESULT for
          *                         this call yet — i.e. the sub-agent(s) are still in
          *                         flight (page loaded mid-turn). Drives the running
-         *                         marker; the child session's own status is unreliable
-         *                         (sessions are never transitioned out of ACTIVE on disk).
+         *                         marker.
          * @param inputJson        the {@code run_agent(s)} call's pretty-printed input
          *                         arguments (the task message etc.), or null. Shown in
          *                         the card so a sub-agent reads like a normal tool call.
@@ -85,7 +83,7 @@ public final class MessageListComponent implements UiComponent {
     private String sessionTitle;
     /** Whether this chat runs on settings of its own, taken from its agent and changed since. */
     private boolean ownSettings;
-    /** Bubbled sub-agent approval cards (from the ToolApprovalRepository), rendered after the history. */
+    /** Bubbled sub-agent approval cards (from the turn's open interruptions), rendered after the history. */
     private List<UiList.Item> bubbledApprovalCards = List.of();
     /** The host's overflow menu (parent session, back to agent, memory/trace
      *  dialogs), shown as a "…" button in the header. Built by ChatPage from
@@ -146,7 +144,7 @@ public final class MessageListComponent implements UiComponent {
 
     /**
      * Cards for the OPEN sub-agent approval questions of this (root) session
-     * — the controller builds them from the {@code ToolApprovalRepository}, the
+     * — the controller builds them from the turn's open interruptions, the
      * single truth for bubbled requests (nothing about them lives in this
      * conversation's history). Returns {@code this} for fluent chaining.
      */
@@ -192,7 +190,7 @@ public final class MessageListComponent implements UiComponent {
         // as this agent's and not just as "a chat".
         list.icon(agent == null ? "chat" : ChatAgent.icon(agent));
         list.withCssClass("chat-container");
-        // The history is a drawer now, opened from here. chat-ui.js owns the
+        // The history is a drawer, opened from here. chat-ui.js owns the
         // click: the drawer is client state, and the server has no opinion
         // about whether a sidebar happens to be open.
         // No cssClass: an icon action does not carry one through to the
@@ -271,9 +269,8 @@ public final class MessageListComponent implements UiComponent {
         for (TaskCardComponent t : toolCallHistory().buildHistoricTaskCards(sorted, prevAgentSeq, Integer.MAX_VALUE)) {
             list.item(((UiList) t.render()).getItems().get(0));
         }
-        // Open approval questions live ONLY in the ToolApprovalRepository now
-        // (the gate parks the tool task and registers the card there) — the
-        // controller hands them in, rendered after the history.
+        // Open approval questions live ONLY in the turn's open interruptions —
+        // the controller hands them in, rendered after the history.
         bubbledApprovalCards.forEach(list::item);
         return list;
     }

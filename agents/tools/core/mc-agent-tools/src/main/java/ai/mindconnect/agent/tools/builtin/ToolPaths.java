@@ -13,8 +13,7 @@ import java.util.Map;
  * <p>Two concerns live here:
  * <ol>
  *   <li><b>Path normalisation</b> — expand {@code ~} / {@code $HOME}, and
- *       relativise absolute paths that point inside {@code baseDir} so the
- *       sandbox check in the caller still passes.</li>
+ *       relativise absolute paths that point inside {@code baseDir}.</li>
  *   <li><b>Argument resolution</b> — read the canonical key first, but fall
  *       back to common misspellings ({@code filename}, {@code file_path},
  *       {@code file}) before declaring the argument missing. The fallback is
@@ -78,9 +77,6 @@ public final class ToolPaths {
             }
         }
 
-        // If it's an absolute path inside baseDir, relativise so the caller's
-        // baseDir.resolve(...) stays in-bounds (resolve drops the left operand
-        // when the right is absolute, which would bypass the sandbox check).
         Path asPath = Path.of(s);
         if (asPath.isAbsolute()) {
             Path normalised = asPath.normalize();

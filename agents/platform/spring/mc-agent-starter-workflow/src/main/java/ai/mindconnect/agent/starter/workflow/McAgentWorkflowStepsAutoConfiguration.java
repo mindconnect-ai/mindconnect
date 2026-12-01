@@ -22,13 +22,16 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Publishes the {@link AgentInvoker} that lets agent-call workflow steps run a
- * full chat turn in-process. Steps are instantiated by the ServiceLoader-driven
- * workflow context factory (no Spring access), so the invoker is handed over
- * through the static {@link AgentInvokers} holder.
+ * full chat turn in-process, the {@link ToolInvoker} tool-call steps use, and
+ * the plugin that offers a project's workflows ({@link ProjectWorkflowPlugin}).
+ * Steps are instantiated by the ServiceLoader-driven workflow context factory
+ * (no Spring access), so the invokers are handed over through the static
+ * {@link AgentInvokers} and {@link ToolInvokers} holders.
  */
 @AutoConfiguration
 @ConditionalOnBean(ToolRegistry.class)
@@ -50,6 +53,12 @@ public class McAgentWorkflowStepsAutoConfiguration {
         AgentInvokers.set(invoker);
         log.info("Agent-call workflow step wired to the in-process agent runtime");
         return invoker;
+    }
+
+    /** {@code run_workflow} for a session whose project keeps workflows, with the caller's tools and agents. */
+    @Bean
+    static Plugin projectWorkflowPlugin() {
+        return new ProjectWorkflowPlugin();
     }
 
     @Bean

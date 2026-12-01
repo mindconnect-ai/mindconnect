@@ -60,9 +60,8 @@ public class WorkflowMutator {
     /**
      * Inserts {@code newStep} immediately after the step identified by
      * {@code afterStepRef}, in the same list. The new step's name should be
-     * unique within the workflow — callers typically set a placeholder
-     * (e.g. {@code "step_new"}) and let the next builder run auto-generate
-     * a safe name.
+     * unique within the workflow — callers name it with
+     * {@link StepNames#uniqueName}.
      *
      * @throws IllegalArgumentException if {@code afterStepRef} is not found
      */

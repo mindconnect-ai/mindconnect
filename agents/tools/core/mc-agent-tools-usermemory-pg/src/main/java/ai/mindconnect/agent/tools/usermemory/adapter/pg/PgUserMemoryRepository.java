@@ -18,7 +18,7 @@ import java.util.Optional;
  * per entry, keyed by {@code (namespace, id)}. The id is {@code <user>/<name>}
  * for the user's own memory and {@code <user>/@<agent>/<name>} for what one
  * agent keeps about them — a name is kebab-case, so the {@code @} cannot
- * collide, and the rows written before agents had a memory keep their ids.
+ * collide.
  * {@code user_id} and {@code agent_id} are columns of their own for the
  * listings. Works in the namespace the scope names per call; the namespace purge finds the table by
  * its {@code namespace} column.

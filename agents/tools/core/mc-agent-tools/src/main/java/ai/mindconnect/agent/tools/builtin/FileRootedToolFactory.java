@@ -12,9 +12,8 @@ import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import java.util.Optional;
 
 /**
- * Shared base for factories that produce a tool rooted at a base directory
- * (filesystem and document-reading tools). Captures only the default base dir
- * from the environment.
+ * Shared base for factories of tools working under the session's roots,
+ * locally or in a bound workspace.
  */
 abstract class FileRootedToolFactory implements ToolFactory {
     protected String defaultBaseDir;

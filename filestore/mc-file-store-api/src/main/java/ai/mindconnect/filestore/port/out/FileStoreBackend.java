@@ -8,15 +8,13 @@ import java.util.Optional;
 import java.util.ServiceLoader;
 
 /**
- * SPI for file-store backends, discovered via {@link ServiceLoader} — the same
- * pattern as the vector-store backends. {@code s3} or {@code db} backends live
- * in sibling modules and register this way. The filesystem store is not one:
+ * SPI for file-store backends, discovered via {@link ServiceLoader}. The filesystem store is not one:
  * the runtime builds it with its own mapper factory, which a backend found by
  * the {@link ServiceLoader} has no way to be given.
  */
 public interface FileStoreBackend {
 
-    /** Machine name ({@code "s3"}, {@code "db"}). */
+    /** Machine name, e.g. {@code "postgres"}. */
     String type();
 
     /**

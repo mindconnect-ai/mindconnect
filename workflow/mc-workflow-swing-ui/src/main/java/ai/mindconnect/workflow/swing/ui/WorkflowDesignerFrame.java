@@ -26,28 +26,15 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.prefs.Preferences;
 
 /**
- * Main application window for the Workflow Designer.
- *
- * <p>Layout (left → right):
- * <pre>
- *  ┌─────────────────────────────────────────────────────┐
- *  │  Toolbar: New | Open | Save | ─── | Add | Remove    │
- *  │            Move Up | Move Down | ─── | Run          │
- *  ├────────────────────┬────────────────────────────────┤
- *  │                    │                                │
- *  │   Step sequence    │     Step detail editor         │
- *  │   (block list)     │                                │
- *  │                    │                                │
- *  ├────────────────────┴────────────────────────────────┤
- *  │              Execution output                        │
- *  └─────────────────────────────────────────────────────┘
- * </pre>
+ * Main application window for the Workflow Designer: step list, step editor,
+ * and bottom tabs for run output and the PUML source and diagram.
  */
 public class WorkflowDesignerFrame extends JFrame {
 
@@ -306,7 +293,6 @@ public class WorkflowDesignerFrame extends JFrame {
         p.setBorder(BorderFactory.createTitledBorder("Steps"));
         p.add(scroll, BorderLayout.CENTER);
 
-        // Drag-to-reorder hint
         JLabel hint = new JLabel(" Double-click or press Enter to edit");
         hint.setFont(hint.getFont().deriveFont(Font.ITALIC, 11f));
         hint.setForeground(Color.GRAY);
@@ -535,7 +521,7 @@ public class WorkflowDesignerFrame extends JFrame {
     private void refreshPumlTab() {
         try {
             // NOTE: do NOT call applyHeaderFields() or commitCurrentEditor() here.
-            // Both mutate the model → markDirty() → fireChange() → re-entrant call → StackOverflow.
+            // Both mutate the model → markDirty().
             // Callers that need to flush pending edits must do so before invoking this method.
             String puml = pumlSerializer.serialize(model.getWorkflow());
             pumlPane.setText(puml);
@@ -654,7 +640,7 @@ public class WorkflowDesignerFrame extends JFrame {
     }
 
     private static boolean isPuml(File f) {
-        return f != null && f.getName().toLowerCase().endsWith(".puml");
+        return f != null && f.getName().toLowerCase(Locale.ROOT).endsWith(".puml");
     }
 
     private static File ensureJsonExtension(File f) {

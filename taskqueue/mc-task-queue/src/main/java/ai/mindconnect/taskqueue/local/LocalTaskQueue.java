@@ -39,7 +39,7 @@ import java.util.concurrent.TimeoutException;
  * every task runs on its own virtual thread. Unbounded by default — resource
  * limits belong on the resources (e.g. an LLM-call semaphore), NOT on the
  * workers: a bounded worker pool deadlocks as soon as a parent task awaits a
- * child (concept 11). The optional {@code maxConcurrent} exists for tests and
+ * child. The optional {@code maxConcurrent} exists for tests and
  * for workloads that provably never await.
  *
  * <p>On construction the store is swept: RUNNING tasks from a previous,
@@ -102,12 +102,6 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         return this;
     }
 
-    /** Observation hook — after-the-fact, exception-safe, must not block long. */
-    /**
-     * What happens after a failed attempt. The default backs off exponentially
-     * for as many attempts as the task itself allows — which is one unless the
-     * submission said otherwise, so the out-of-the-box behaviour is unchanged.
-     */
     /**
      * How long finished task TREES stay readable before the maintenance loop
      * forgets them ({@link TaskStore#purgeTerminal}). Off by default: the
@@ -121,11 +115,17 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         return this;
     }
 
+    /**
+     * What happens after a failed attempt. The default backs off exponentially
+     * for as many attempts as the task itself allows — which is one unless the
+     * submission said otherwise.
+     */
     public LocalTaskQueue withRetryPolicy(RetryPolicy retryPolicy) {
         this.retryPolicy = retryPolicy;
         return this;
     }
 
+    /** Observation hook — after-the-fact, exception-safe, must not block long. */
     public LocalTaskQueue addListener(TaskListener listener) {
         listeners.add(listener);
         return this;
@@ -172,7 +172,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     /**
      * Cancels the task AND, recursively, its non-terminal children — the
      * task-manager kill: a parked parent dies together with the sub-tasks it
-     * spawned. Cooperative for RUNNING tasks, immediate for QUEUED/WAITING.
+     * spawned. Cooperative for RUNNING tasks, immediate for QUEUED/SUSPENDED.
      */
     @Override
     public boolean cancel(String taskId) {
@@ -508,8 +508,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
      * The queue's side of the one door: the store makes the termination
      * durable and audible in one step ({@code finish}), then the process-local
      * promises are kept — awaiters completed, listeners told, woken tasks
-     * announced. Copied three times before it was one method; the copies had
-     * already started to drift.
+     * announced.
      */
     private void turnTerminal(TaskRecord terminal) {
         List<TaskRecord> woken = store.finish(terminal);

@@ -15,7 +15,7 @@ import java.util.*;
  * a separate export step.
  *
  * <p>An optional <em>extras</em> map holds objects that should be visible in
- * scripts (e.g. a {@code JSON} helper) but must not pollute the workflow scope.
+ * scripts but must not pollute the workflow scope.
  */
 public class VariableScopeBinding implements Bindings {
 

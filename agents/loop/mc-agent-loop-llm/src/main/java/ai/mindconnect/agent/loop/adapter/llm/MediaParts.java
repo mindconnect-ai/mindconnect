@@ -35,8 +35,10 @@ final class MediaParts {
     private final String turnId;
     private final boolean viewerOffered;
 
-    /** @param model the configuration of the model asked; {@code null} where nothing is known of it */
-    /** @param turnId the request id of the call, which in a session is the turn's id */
+    /**
+     * @param model  the configuration of the model asked; {@code null} where nothing is known of it
+     * @param turnId the request id of the call, which in a session is the turn's id
+     */
     MediaParts(MediaReader media, LlmConfig model, String turnId, List<ToolDefinition> tools) {
         this.media = media;
         this.model = model;

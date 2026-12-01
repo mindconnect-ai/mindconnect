@@ -145,7 +145,7 @@ public class VectorStoreApiController {
                 .orElse(ResponseEntity.internalServerError().build());
     }
 
-    /** Removes the store registration. (Data files stay on the backend.) */
+    /** Removes the store registration. */
     @Operation(summary = "Delete a store registration",
             description = "Removes the store and its list; the chunks of stored files stay in the "
                     + "embedding index for the other stores that list them.")

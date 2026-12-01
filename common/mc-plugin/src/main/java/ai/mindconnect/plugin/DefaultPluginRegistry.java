@@ -53,7 +53,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     private final Map<Class<?>, Object> services = new ConcurrentHashMap<>();
     private final Map<Class<?>, List<Entry<Object>>> contributions = new ConcurrentHashMap<>();
     private final Map<String, Hooks> hooks = new ConcurrentHashMap<>();
-    /** The declared settings by key, each with the plugin that declared it first; {@code null} for one only read. */
+    /** The settings declared or read, by key, in the order they came up. */
     private final Map<String, Setting<?>> settings = Collections.synchronizedMap(new LinkedHashMap<>());
     private final Map<String, String> declaredBy = new ConcurrentHashMap<>();
 

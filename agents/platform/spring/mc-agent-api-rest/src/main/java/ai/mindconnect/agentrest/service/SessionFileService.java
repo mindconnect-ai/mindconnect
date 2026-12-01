@@ -45,8 +45,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * ingestion workflow in the session's scope, and activate
  * {@code vector_search}, {@code file_read} and {@code file_list} for the
  * session — persisted on the session, so the agent keeps the tools across
- * restarts. Without a users' home the copy goes under the tools base dir, as
- * it always did.
+ * restarts. Without a users' home the copy goes under the tools base dir.
  *
  * <p>Vector stores and the workflow engine are optional in a host
  * application; attach reports a failed {@link AttachResult} (and the other
@@ -91,11 +90,11 @@ public class SessionFileService {
         this.userHome = userHome.getIfAvailable(ai.mindconnect.agent.management.directory.UserHome::none);
     }
 
-    /** The copy of an attached file on disk: in the session's uploads directory when there is one. */
     private SessionManagement sessions() {
         return pluginRegistry.get(SessionManagement.class);
     }
 
+    /** The copy of an attached file on disk: in the session's uploads directory when there is one. */
     private java.util.Optional<Path> uploadsDir(ManagedSession session) {
         return userHome.uploadsDirOf(session.userId().value(), session.id().value());
     }

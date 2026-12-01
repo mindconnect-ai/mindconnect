@@ -57,13 +57,6 @@ public record Response(
 ) {
 
     /**
-     * Convenience (mirrors OpenAI's {@code response.output_text}): the text
-     * of the LAST assistant message in the output — the final answer for the
-     * common chat case. Empty string when the response produced no assistant
-     * text (yet), e.g. while {@code IN_PROGRESS} or when it ended on an
-     * {@code ApprovalRequest}.
-     */
-    /**
      * Function calls without a matching {@code FunctionCallOutput} — the
      * "open" calls in the derived-openness sense. For a response that ended
      * {@code INCOMPLETE(WAITING_FOR_TOOL_OUTPUT)} these are the calls the
@@ -83,6 +76,13 @@ public record Response(
                 .toList();
     }
 
+    /**
+     * Convenience (mirrors OpenAI's {@code response.output_text}): the text
+     * of the LAST assistant message in the output — the final answer for the
+     * common chat case. Empty string when the response produced no assistant
+     * text (yet), e.g. while {@code IN_PROGRESS} or when it ended on an
+     * {@code ApprovalRequest}.
+     */
     public String outputText() {
         return output.stream()
                 .map(ConversationItemRecord::item)

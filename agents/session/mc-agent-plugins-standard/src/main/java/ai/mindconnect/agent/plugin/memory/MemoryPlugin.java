@@ -27,6 +27,7 @@ import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
+import ai.mindconnect.agent.session.service.InstructionRenderer;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -209,11 +210,10 @@ public final class MemoryPlugin implements Plugin {
         ModelGateway model = registry.get(ModelGateway.class);
         // As the turn service makes them for a model call: the template with what the providers know, then what
         // the plugins add. No turn is underway, so the context names none.
-        Map<String, Object> variables = new HashMap<>();
-        registry.all(PromptVariableProvider.class).forEach(provider ->
-                variables.putAll(provider.variables(agent, session)));
+        InstructionRenderer renderer = new InstructionRenderer(registry.get(PromptRenderer.class),
+                () -> registry.all(PromptVariableProvider.class));
         String instructions = registry.run(SessionHook.INSTRUCTIONS, new AgentContext(session, agent, null),
-                context -> registry.get(PromptRenderer.class).render(agent.instructions(), variables));
+                renderer::render);
 
         // As the other plugins hand them to the model, before memory fits them.
         List<MessageAsSent> views = registry.all(MessageAsSent.class);

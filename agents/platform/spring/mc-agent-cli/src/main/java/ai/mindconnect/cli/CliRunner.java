@@ -588,8 +588,7 @@ public class CliRunner implements CommandLineRunner {
         boolean[] inStatus = {false};       // true while a status line is being shown
         boolean[] textActive = {false};     // true while we are currently printing tokens on a line
         int[] toolCallCount = {0};
-        // Tracks how many lines of plain agent text we have already emitted, so we
-        // can erase them again if a reviewer revises the answer afterwards.
+        // Tracks how many lines of plain agent text we have already emitted.
         int[] streamedLines = {0};
         StringBuilder[] streamed = {new StringBuilder()};
         // Polled cancel watcher: while the stream runs, watch stdin for 'q\n'.
@@ -788,12 +787,6 @@ public class CliRunner implements CommandLineRunner {
         }
     }
 
-    /**
-     * Closes the current line of streamed agent text by emitting a newline, so a
-     * subsequent status line ({@code ⏳ asking llm}, {@code ⏳ reviewing}, etc.)
-     * is rendered on its own line and does not overwrite the just-streamed text.
-     * No-op when no text was being printed.
-     */
     /** The turn is over, however it ended: the status line goes and the text line is closed. */
     private void endOfTurn(boolean[] inStatus, boolean[] textActive, int[] streamedLines) {
         if (inStatus[0]) {
@@ -803,6 +796,12 @@ public class CliRunner implements CommandLineRunner {
         endTextLine(textActive, streamedLines);
     }
 
+    /**
+     * Closes the current line of streamed agent text by emitting a newline, so a
+     * subsequent status line (e.g. {@code ⏳ asking llm}) is rendered on its own
+     * line and does not overwrite the just-streamed text. No-op when no text was
+     * being printed.
+     */
     private void endTextLine(boolean[] textActive, int[] streamedLines) {
         if (textActive[0]) {
             System.out.println();
@@ -820,8 +819,7 @@ public class CliRunner implements CommandLineRunner {
      * intentionally suppressed: the sub-agent's draft answer reaches the
      * parent as a {@code tool_call_result}, so the user sees it once.
      *
-     * @return number of lines emitted, so the caller can keep
-     *         {@code streamedLines} accurate for any later reviewer-rewrite
+     * @return number of lines emitted
      */
     private int renderSubEvent(TurnEventView.SubAgentEvent wrapper, int depth) {
         TurnEventView inner = wrapper.inner();
@@ -1164,9 +1162,8 @@ public class CliRunner implements CommandLineRunner {
     }
 
     /**
-     * Builds a single-line preview for {@link #printMessageList}. CHAT shows raw
-     * content; TOOL_CALL summarises the tool name(s); TOOL_RESULT shows the result
-     * field if parseable, or falls back to the raw content.
+     * Builds a single-line preview for {@link #printMessageList}: tool calls by
+     * name, anything else its text.
      */
     private String previewFor(ManagedMessage m) {
         TurnMessage message = m.message();

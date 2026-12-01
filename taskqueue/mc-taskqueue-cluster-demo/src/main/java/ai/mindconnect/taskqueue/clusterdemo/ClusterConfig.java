@@ -86,8 +86,8 @@ public class ClusterConfig {
 
     /**
      * The durable channels, retention included: every node keeps the shared
-     * event log bounded to the newest {@code channel-keep-events} — several
-     * sweepers on one store just agree.
+     * event log bounded by count and age — several sweepers on one store just
+     * agree.
      */
     @Bean(destroyMethod = "close")
     public PersistentChannels<TaskEvent> persistentChannels(

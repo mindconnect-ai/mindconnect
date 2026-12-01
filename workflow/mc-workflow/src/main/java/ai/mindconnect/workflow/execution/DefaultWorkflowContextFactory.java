@@ -8,6 +8,8 @@ import ai.mindconnect.workflow.util.StringVariableReplacer;
 import javax.script.ScriptEngineFactory;
 import javax.script.ScriptEngineManager;
 
+import java.util.Locale;
+
 /**
  * A {@link WorkflowContextFactory} with all members pre-initialised to
  * sensible defaults.
@@ -27,7 +29,6 @@ import javax.script.ScriptEngineManager;
  * <pre>{@code
  * WorkflowContextFactory factory = new DefaultWorkflowContextFactory();
  * new JavaScriptWorkflowConfigurer().configure(factory);
- * new SpElWorkflowConfigurer().configure(factory);
  * WorkflowExecutorService service = new WorkflowExecutorService(factory);
  * }</pre>
  */
@@ -46,7 +47,7 @@ public class DefaultWorkflowContextFactory extends WorkflowContextFactory {
         // ScriptExecutor.getRegisteredLanguages() and therefore in the UI dropdown.
         ScriptEngineManager mgr = new ScriptEngineManager();
         for (ScriptEngineFactory factory : mgr.getEngineFactories()) {
-            String primary = factory.getLanguageName().toLowerCase();
+            String primary = factory.getLanguageName().toLowerCase(Locale.ROOT);
             getScriptExecutor().register(primary, factory);
         }
         CompositeExpressionResolver resolver = new CompositeExpressionResolver(getStringVariableReplacer());

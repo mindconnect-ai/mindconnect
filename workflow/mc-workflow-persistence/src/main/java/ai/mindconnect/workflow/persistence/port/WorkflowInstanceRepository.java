@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Stores suspended workflow instances, so a halted run can be picked up later —
- * after an approval, after a delay, after a restart.
+ * Stores workflow runs: halted ones, so a run can be picked up later — after
+ * an approval, after a delay, after a restart — and finished ones as history.
  *
  * <p>What is stored is a {@link WorkflowInstanceSnapshot}, not a live
  * {@code WorkflowInstance}. A running instance is bound to a
@@ -19,7 +19,7 @@ import java.util.Optional;
 public interface WorkflowInstanceRepository {
 
     /**
-     * Persists a suspended instance. An {@code instanceId} is assigned when the
+     * Persists an instance. An {@code instanceId} is assigned when the
      * snapshot does not carry one yet.
      *
      * @return the id the snapshot is stored under
@@ -35,6 +35,6 @@ public interface WorkflowInstanceRepository {
     /** Every suspended instance, most recently suspended first. */
     List<WorkflowInstanceSnapshot> findAll();
 
-    /** Drops a suspension — once it has been resumed, or abandoned. */
+    /** Drops a stored instance. */
     boolean delete(String instanceId);
 }

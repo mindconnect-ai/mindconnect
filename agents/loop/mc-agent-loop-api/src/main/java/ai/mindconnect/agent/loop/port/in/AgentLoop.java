@@ -46,7 +46,7 @@ public interface AgentLoop extends AutoCloseable {
 
     /**
      * Continues a turn that returned waiting, with the answers to what it
-     * listed in {@link TurnOutcome#interruption()} — an approval, a reply to a
+     * listed in {@link TurnOutcome#interruptions()} — an approval, a reply to a
      * question; none when it waited only for tools to finish. Nothing is
      * appended first: the user's message, everything the turn did, its rounds
      * and their cost are in the journal, which is why resuming twice is

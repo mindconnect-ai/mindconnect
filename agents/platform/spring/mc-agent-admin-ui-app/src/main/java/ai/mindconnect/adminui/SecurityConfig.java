@@ -296,29 +296,6 @@ public class SecurityConfig {
         return factory;
     }
 
-    /**
-     * Picks the right unauthorised-response behaviour by the request's
-     * {@code Accept} header: HTML → redirect to the explicit
-     * {@code /login} landing page (which has a button that starts the
-     * OAuth flow on user click); everything else (typically JSON
-     * {@code fetch} / XHR) → bare 401 so the SPA can decide how to
-     * bounce the user.
-     *
-     * <p>The {@code /login} indirection breaks the automatic
-     * redirect-loop the previous direct-to-Keycloak entry point was
-     * prone to: a failed OAuth callback would 302 back to a protected
-     * URL, which would 302 to Keycloak, which would 302 back, … The
-     * landing page forces the loop to terminate at the first hop and
-     * requires a deliberate user click to retry.
-     *
-     * <p>One request skips it: the one coming back from the sign-out of
-     * somebody who was turned away for having no namespace here and chose
-     * to come back as somebody else ({@code NoAccessController}). They
-     * have already made that decision on a page that said so, and another
-     * page asking them to click "sign in" is one click of nothing. The
-     * cookie that says so is cleared as it is read, so this stays a single
-     * hop and the loop the landing page breaks stays broken.
-     */
     /** An HTML request carrying the note that its user just signed out to come back as somebody else. */
     private RequestMatcher reloginMatcher() {
         RequestMatcher html = htmlAcceptMatcher();
@@ -356,6 +333,29 @@ public class SecurityConfig {
         return null;
     }
 
+    /**
+     * Picks the right unauthorised-response behaviour by the request's
+     * {@code Accept} header: HTML → redirect to the explicit
+     * {@code /login} landing page (which has a button that starts the
+     * OAuth flow on user click); everything else (typically JSON
+     * {@code fetch} / XHR) → bare 401 so the SPA can decide how to
+     * bounce the user.
+     *
+     * <p>The {@code /login} indirection breaks the automatic
+     * redirect-loop the previous direct-to-Keycloak entry point was
+     * prone to: a failed OAuth callback would 302 back to a protected
+     * URL, which would 302 to Keycloak, which would 302 back, … The
+     * landing page forces the loop to terminate at the first hop and
+     * requires a deliberate user click to retry.
+     *
+     * <p>One request skips it: the one coming back from the sign-out of
+     * somebody who was turned away for having no namespace here and chose
+     * to come back as somebody else ({@code NoAccessController}). They
+     * have already made that decision on a page that said so, and another
+     * page asking them to click "sign in" is one click of nothing. The
+     * cookie that says so is cleared as it is read, so this stays a single
+     * hop and the loop the landing page breaks stays broken.
+     */
     private DelegatingAuthenticationEntryPoint htmlOrApiEntryPoint() {
         var entryPoints = new LinkedHashMap<RequestMatcher, org.springframework.security.web.AuthenticationEntryPoint>();
         entryPoints.put(reloginMatcher(), reloginEntryPoint());

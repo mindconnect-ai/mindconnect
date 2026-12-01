@@ -14,7 +14,7 @@ import java.util.Set;
 /**
  * The IMAP mailbox card, and nothing else.
  *
- * <p>The {@code email_…} tools are gone; the Office tools ({@code mail_…})
+ * <p>The Office tools ({@code mail_…})
  * read and change every mailbox, IMAP included, through the same code the
  * mail screen uses. What stays here is what only this module can say: the
  * form a mailbox is connected with ({@link MailAccount}) and how the Test
@@ -23,7 +23,7 @@ import java.util.Set;
  */
 public class MailboxConnectionProvider implements MultiToolProvider {
 
-    /** The group the card is filed under, as it always was. */
+    /** The group the card is filed under. */
     static final String GROUP = "email";
 
     @Override public String group() { return GROUP; }

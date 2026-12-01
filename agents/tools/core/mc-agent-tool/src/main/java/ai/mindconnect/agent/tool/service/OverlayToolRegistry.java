@@ -29,7 +29,7 @@ import java.util.TreeSet;
  * the first; this one answers the second.
  *
  * <h2>Who wins</h2>
- * Per field (concept 22 §5):
+ * Per field:
  * <ul>
  *   <li><b>description</b> — an agent's own description wins over the
  *       operator's, because whoever builds the agent knows how the tool is
@@ -152,14 +152,6 @@ public final class OverlayToolRegistry implements ToolRegistry {
     /**
      * The registry beneath the decisions: what the classpath and the
      * registrations offer, before anything was switched off or reworded.
-     *
-     * <p>Two callers need it. The warm-up starter, because binding providers
-     * belongs to the registry underneath and the bean it is handed may be
-     * this decorator. And the admin UI, which shows an override next to the
-     * text it replaces and has to keep a row for a tool that is no longer in
-     * the effective catalog because somebody switched it off. The runtime
-     * itself never asks: it wants the effective answer, and that is this
-     * object.
      */
     public ToolRegistry source() {
         return delegate;

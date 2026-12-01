@@ -11,9 +11,7 @@ import ai.mindconnect.llm.model.domain.ToolDefinition;
 
 /**
  * An agent's model settings as a request to the LLM gateway: which config,
- * how warm, how long, how hard to think. The one place both the loop's model
- * adapter and the session's gateway read them, so an agent's model means the
- * same in either.
+ * how warm, how long, how hard to think.
  */
 public final class LlmChatGatewayRequestMapper {
 

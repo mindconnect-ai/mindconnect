@@ -200,7 +200,7 @@ public class PumlWorkflowSerializer {
     }
 
     /**
-     * Generic serializer for step types unknown to the core (e.g. CodeData, HttpCallData).
+     * Generic serializer for step types without a method of their own (e.g. CodeData, HttpCallData).
      * Uses reflection to read fields via known getter names, emitting inline properties
      * for single-line values and a {@code note right} block for multiline values.
      */
@@ -245,7 +245,7 @@ public class PumlWorkflowSerializer {
     }
 
     /**
-     * Collects the serializable properties of a step using reflection on known optional types.
+     * Collects the serializable properties of a step using reflection on known types.
      * Properties with single-line values go into {@code inline}; multiline values go into
      * {@code multiline}.
      */

@@ -5,3 +5,11 @@
 - **llm:** An embedding or speech-to-text config without a base URL reaches its provider's default endpoint, as chat configs did.
 - **llm:** A config renamed or deleted through `POST`/`DELETE /api/llm-configs` takes its prices along, as the admin screen did.
 - **llm:** Token counts are what the provider bills: Anthropic's input includes cache reads and writes, Gemini's output includes thinking.
+- **agents:** A namespace member who is no admin gets the admin UI's live stream, not 403.
+- **llm:** Gemini tool results name the function; a Claude stream ending in an `error` event fails instead of passing as complete.
+- **agents:** The OpenAI protocol keeps `incomplete_details.reason` instead of always reporting a context overflow.
+- **agents:** `GET /api/files/{id}/content` answers 404 for a bad id and serves an odd content type as octet-stream, not 500; the name is RFC 5987-encoded.
+- **agents:** The working memory view renders the instructions as a turn does.
+- **agents:** The profile no longer shows a closed default namespace as everyone's after an invite.
+- **workflow:** A variable no longer keeps every earlier value.
+- **agents:** Ids and keys no longer depend on the server's locale.

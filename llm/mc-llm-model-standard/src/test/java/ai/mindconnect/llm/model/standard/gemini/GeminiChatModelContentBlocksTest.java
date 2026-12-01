@@ -4,6 +4,7 @@ import ai.mindconnect.llm.model.standard.TestJson;
 import ai.mindconnect.llm.model.domain.LlmContent;
 import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
+import ai.mindconnect.llm.model.domain.ToolCall;
 import ai.mindconnect.llm.model.standard.TestModelSettings;
 import com.fasterxml.jackson.databind.JsonNode;
 import okhttp3.OkHttpClient;
@@ -52,5 +53,20 @@ class GeminiChatModelContentBlocksTest {
         assertThat(parts.get(1).path("inline_data").path("data").asText()).isEqualTo("QUJD");
         assertThat(parts.get(2).path("inline_data").path("mime_type").asText()).isEqualTo("application/pdf");
         assertThat(parts.get(2).path("inline_data").path("data").asText()).isEqualTo("UERG");
+    }
+
+    @Test
+    void a_tool_result_names_the_function_it_answers_not_the_call_id() throws Exception {
+        LlmChatModelRequest req = config.request(List.of(
+                LlmMessage.user("weather?"),
+                LlmMessage.assistantWithToolCalls(List.of(
+                        new ToolCall("gemini-call-0", "get_weather", Map.of("city", "Bern")))),
+                LlmMessage.tool("gemini-call-0", "sunny")));
+
+        JsonNode response = chatModel.buildRequestNode(req)
+                .path("contents").path(2).path("parts").path(0).path("functionResponse");
+
+        assertThat(response.path("name").asText()).isEqualTo("get_weather");
+        assertThat(response.path("response").path("content").asText()).isEqualTo("sunny");
     }
 }

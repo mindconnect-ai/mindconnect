@@ -18,7 +18,8 @@ import java.util.List;
 
 /**
  * Sends a one-shot user message to a configured LLM and returns the
- * response. Used by the LLM-config detail page's "Test" button so an
+ * response. Used by the LLM-config detail page's "Test" button and
+ * {@code POST /api/llm-configs/{id}/test} so an
  * admin can verify that an API key + model are wired correctly without
  * having to spin up a real agent session.
  *

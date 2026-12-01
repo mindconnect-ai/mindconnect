@@ -9,16 +9,8 @@ import java.util.*;
  *
  * <p>The first resolver that {@link #containsExpression reports} it can handle
  * the expression is asked to evaluate it.  This allows combining independent
- * resolvers — for example SpEL and JSR-223 script engines — without coupling
+ * resolvers — for example JSON and JSR-223 script engines — without coupling
  * them to each other.
- *
- * <p>Usage:
- * <pre>
- *   ExpressionResolver resolver = new CompositeExpressionResolver(
- *       new SpElResolver(),
- *       new ScriptExpressionResolver()
- *   );
- * </pre>
  */
 public class CompositeExpressionResolver implements ExpressionResolver {
 

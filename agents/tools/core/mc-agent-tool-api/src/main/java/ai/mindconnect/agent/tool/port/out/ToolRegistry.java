@@ -79,7 +79,7 @@ public interface ToolRegistry {
      * Every account the tool sources behind this registry want a user to
      * connect ({@code connectionSpec()}), one per provider: two sources that
      * name {@code "microsoft"} mean the same connection, and the first
-     * declaration wins. What the Verbindungen page renders, and what the
+     * declaration wins. What the Connections page renders, and what the
      * sign-in check reads. Default: empty.
      */
     default List<ConnectionSpec> connectionSpecs() { return List.of(); }
@@ -110,8 +110,6 @@ public interface ToolRegistry {
 
     /**
      * The registry this one decorates, or itself when it decorates nothing.
-     * What belongs to the registry at the bottom — the warm-up of
-     * {@code SpiToolRegistry} — is reached by following this down.
      */
     default ToolRegistry source() { return this; }
 }

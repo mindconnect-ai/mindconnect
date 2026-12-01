@@ -37,7 +37,7 @@ public record SessionDirs(Path workingDir, List<Path> additionalDirs) {
         additionalDirs = List.copyOf(kept);
     }
 
-    /** From the scope's strings; blank or missing ones are skipped. */
+    /** From strings; blank or missing ones are skipped. */
     public static SessionDirs of(String workingDir, Collection<String> additionalDirs) {
         List<Path> extras = new ArrayList<>();
         if (additionalDirs != null) {

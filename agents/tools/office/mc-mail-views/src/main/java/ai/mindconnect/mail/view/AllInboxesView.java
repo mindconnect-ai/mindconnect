@@ -24,8 +24,7 @@ import java.util.Objects;
  * The inbox of every connected mailbox, as one list, newest first.
  *
  * <p>The newest message can be in any account, so a page here is the first
- * {@code offset + limit} of every inbox, merged and cut — which is why this
- * view is the one that most wants the index of concept 40. A mailbox that
+ * {@code offset + limit} of every inbox, merged and cut. A mailbox that
  * does not answer is left out of the page rather than failing it; the
  * others are still worth showing.
  */
@@ -100,9 +99,8 @@ public final class AllInboxesView implements MailListView {
 
     /**
      * A row of this view lies in the inbox of the account its id names. The
-     * account is the part of the row id before the first colon — the one
-     * place this is read back, and safe because this view wrote it there
-     * and no account id has a colon in it.
+     * account is the part of the row id before the first colon — safe
+     * because this view wrote it there and no account id has a colon in it.
      */
     @Override
     public Location location(String rowId) {

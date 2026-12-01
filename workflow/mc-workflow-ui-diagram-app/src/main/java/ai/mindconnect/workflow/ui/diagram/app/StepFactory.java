@@ -11,6 +11,7 @@ import ai.mindconnect.workflow.domain.JumpToData;
 import ai.mindconnect.workflow.domain.StepData;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Whitelist of step types the editor can insert, plus the factory method
@@ -41,17 +42,15 @@ public final class StepFactory {
     public record TypeOption(String stepType, String label) {}
 
     /**
-     * Creates a fresh {@link StepData} of the requested type with a placeholder
-     * name. The placeholder will be overwritten by
+     * Creates a fresh {@link StepData} of the requested type with a blank
+     * name, which
      * {@link ai.mindconnect.workflow.ui.diagram.WorkflowDiagramBuilder}'s
-     * auto-naming on the next render, so the name doesn't have to be unique
-     * here — it just needs to be present (the builder treats blank names as
-     * auto-generation triggers).
+     * auto-naming fills in on the next render.
      *
      * @throws IllegalArgumentException for unknown step types
      */
     public static StepData create(String stepType) {
-        StepData step = switch (stepType.toLowerCase()) {
+        StepData step = switch (stepType.toLowerCase(Locale.ROOT)) {
             case "code" -> {
                 var c = new CodeData();
                 c.setLanguage("javascript");

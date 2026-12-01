@@ -28,8 +28,7 @@ import java.util.Map;
  * {@code userId = "admin-test"}). Session-scoped tools
  * (todo_write, …) therefore write into an isolated
  * scratch session that's never reused — no risk of polluting a real
- * conversation. The session directory is left on disk for inspection;
- * the admin can clean it up later if it accumulates. What a tool holds for
+ * conversation. What a tool holds for
  * the session in memory — an MCP server's pooled connection and the
  * container behind it — is released as soon as the test is over.
  */

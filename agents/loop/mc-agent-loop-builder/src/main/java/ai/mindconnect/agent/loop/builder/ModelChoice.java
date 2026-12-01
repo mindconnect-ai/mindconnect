@@ -16,7 +16,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
  * settings itself. Public because the session builder of {@code mc-agent-session-builder} decides
  * the same way; a program uses the builders, not this.
  *
- * @param config       the configs given to {@code model(LlmConfig...)}; empty when none were
+ * @param configs      the configs given to {@code model(LlmConfig...)}; empty when none were
  * @param chatGateway  the gateway given to {@code chatGateway(...)}, or {@code null}
  * @param defaultModel the config an agent runs on when its model settings name none, or {@code null}
  * @param modelGateway the gateway given to {@code modelGateway(...)}, or {@code null}

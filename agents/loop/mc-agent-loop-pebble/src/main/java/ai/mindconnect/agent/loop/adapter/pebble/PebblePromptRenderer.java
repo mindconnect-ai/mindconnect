@@ -12,7 +12,6 @@ import io.pebbletemplates.pebble.loader.StringLoader;
 
 /**
  * Instructions as Pebble templates: {@code {{ user }}}, conditions, loops.
- * The renderer the engine uses unless another is provided.
  *
  * <p>A name nobody provided renders as nothing, so instructions without any
  * template syntax come out as written. A template that cannot be rendered

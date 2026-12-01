@@ -23,8 +23,8 @@ import java.util.stream.Collectors;
  *
  * <p>What happens to prices when their config changes: a rename carries them
  * over to the new name ({@link #configRenamed}), a delete removes them
- * ({@link #configDeleted}). A config removed some other way — the REST API,
- * a file deleted by hand — leaves its prices behind; they harm nothing,
+ * ({@link #configDeleted}). A config removed past the service — a file
+ * deleted by hand — leaves its prices behind; they harm nothing,
  * because nothing asks for that name any more, and they reappear on a new
  * config of the same name, where the admin sees them in its pricing section.
  */

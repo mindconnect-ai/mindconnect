@@ -6,8 +6,7 @@ import lombok.EqualsAndHashCode;
 /**
  * Configuration for a code-execution step.
  *
- * <p>Supports JavaScript (Nashorn/GraalJS via JDK {@code ScriptEngine}),
- * Groovy, and any other language registered under a JSR-223 engine name.
+ * <p>Supports any language registered under a JSR-223 engine name.
  *
  * <p>The script receives all current workflow variables as top-level bindings
  * and may return a value directly.  The returned value becomes the step result
@@ -16,7 +15,7 @@ import lombok.EqualsAndHashCode;
  * <p>Example JSON (when used with mc-workflow-jackson):
  * <pre>{@code
  * {
- *   "@class": "ai.mindconnect.workflow.api.domain.CodeData",
+ *   "@class": "ai.mindconnect.workflow.domain.CodeData",
  *   "name": "calc",
  *   "language": "javascript",
  *   "code": "x + y",
@@ -24,13 +23,9 @@ import lombok.EqualsAndHashCode;
  * }
  * }</pre>
  *
- * <p>Language names follow JSR-223 engine names:
- * <ul>
- *   <li>{@code mini} — Miniscript which is already provided as dependency which is very lightweight </li>
- *   <li>{@code javascript} / {@code js} — Nashorn (JDK ≤ 14) or GraalJS</li>
- *   <li>{@code groovy} — requires groovy-jsr223 on the classpath</li>
- *   <li>{@code python} / {@code jython} — requires Jython on the classpath</li>
- * </ul>
+ * <p>Language names follow JSR-223 engine names: {@code mini} is built in, the
+ * others come from the mc-workflow-code-* modules (JavaScript, Groovy,
+ * BeanShell, Jython).
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

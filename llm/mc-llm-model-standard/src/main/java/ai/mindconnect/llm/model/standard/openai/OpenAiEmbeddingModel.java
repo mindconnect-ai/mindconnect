@@ -22,7 +22,7 @@ import java.util.List;
  * Embeddings over the OpenAI-compatible {@code /v1/embeddings} endpoint —
  * the one LM Studio, Ollama (OpenAI mode), OpenAI itself and most gateways
  * speak. Reuses the endpoint's {@code baseUrl}/{@code apiKey} exactly like the
- * chat model, including {@code enc:} credential resolution.
+ * chat model.
  */
 public final class OpenAiEmbeddingModel implements LlmEmbeddingModel {
 

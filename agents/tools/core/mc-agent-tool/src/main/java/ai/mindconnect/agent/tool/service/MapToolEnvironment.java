@@ -10,10 +10,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Mutable, builder-style {@link ToolEnvironment} backed by two maps: one for
- * typed services and one for named string values. Built once at runtime
- * start-up and handed to each {@link ai.mindconnect.agent.tool.port.out.ToolFactory}
- * via {@link ai.mindconnect.agent.tool.port.out.ToolFactory#bind(ToolEnvironment)}.
+ * A {@link ToolEnvironment} over two fixed maps: one for typed services and
+ * one for named string values.
  */
 public final class MapToolEnvironment implements ToolEnvironment {
 

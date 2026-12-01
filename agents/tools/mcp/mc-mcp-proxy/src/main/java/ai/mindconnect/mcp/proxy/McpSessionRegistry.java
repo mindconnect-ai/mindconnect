@@ -21,11 +21,8 @@ import java.util.concurrent.TimeUnit;
  * <p>What this is and isn't:
  * <ul>
  *   <li><b>Per-session</b>, not global — two sessions hitting the same server
- *       still get two containers. Cross-session pooling is a v1+ concern
- *       (see {@code mc-mcp-gateway} in the concept).</li>
- *   <li><b>Idle-evicted</b> on a fixed schedule. There is no LRU cap because
- *       v0 deploys are single-user / few-sessions; if that changes we add
- *       size-based eviction here.</li>
+ *       still get two containers.</li>
+ *   <li><b>Idle-evicted</b> on a fixed schedule; there is no size cap.</li>
  *   <li>The registry is the <em>owner</em> of every cached connection. Callers
  *       must <b>not</b> call {@link McpConnection#close()} on a returned
  *       handle — use {@link #closeSession} or {@link #shutdown}.</li>
@@ -74,10 +71,8 @@ public final class McpSessionRegistry implements AutoCloseable {
 
     /**
      * Return a healthy {@link McpConnection} for {@code (sessionId, providerKey)},
-     * spawning one via {@code proxy.connect(spawn)} if necessary. The spawn
-     * descriptor is only consulted on miss (or when the cached connection is
-     * stale) — callers can pass it eagerly without paying the build cost on
-     * the hot path. The endpoint is deliberately not part of the key: it can
+     * opening one via {@code proxy.connect(endpoint)} on a miss or when the
+     * cached one is unhealthy. The endpoint is deliberately not part of the key: it can
      * carry resolved tokens, and a cache key is exactly the wrong place for
      * those. {@link #closeServer} is how a changed endpoint takes effect.
      *

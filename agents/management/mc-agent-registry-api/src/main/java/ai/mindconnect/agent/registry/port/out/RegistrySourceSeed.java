@@ -2,8 +2,7 @@ package ai.mindconnect.agent.registry.port.out;
 
 /**
  * Adds what a namespace starts with to its registry sources — the bundled registries, the configured
- * default, what an earlier store kept — the first time the namespace is used. Only ever adds: a source
- * an operator deleted was meant to go.
+ * default, what an earlier store kept — the first time the namespace is used. Only ever adds.
  */
 @FunctionalInterface
 public interface RegistrySourceSeed {

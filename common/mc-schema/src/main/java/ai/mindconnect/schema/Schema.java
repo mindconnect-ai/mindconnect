@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -158,7 +159,7 @@ public class Schema {
             map.put("default", defaultValue);
         }
         if (format != null) {
-            map.put("format", format.name().toLowerCase());
+            map.put("format", format.name().toLowerCase(Locale.ROOT));
         }
         if (type == Type.ARRAY && items != null) {
             map.put("items", items.toMap());
@@ -222,7 +223,7 @@ public class Schema {
         Object format = map.get("format");
         if (format != null) {
             try {
-                schema.format = Format.valueOf(String.valueOf(format).toUpperCase());
+                schema.format = Format.valueOf(String.valueOf(format).toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException ignored) {
                 // Format tags this model doesn't know (e.g. JSON Schema's
                 // "email") are tolerated but not represented.

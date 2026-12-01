@@ -23,9 +23,8 @@ import java.util.function.Function;
  * with {@code setting} and missing, and read as {@code Optional} with
  * {@code findSetting} where unset means something.
  *
- * <p>A setting can stand in for a shared one: {@code skills.persistence}
- * {@link #sharedWith shared with} {@code persistence} is its own value where
- * one is set and the installation's otherwise.
+ * <p>A setting can stand in for a shared one ({@link #sharedWith}): it is its
+ * own value where one is set and the shared one's otherwise.
  *
  * <p>A setting that was renamed keeps its earlier key working for a release: the key
  * it was {@link #formerly formerly} set under is read where its own is not, before the
@@ -35,7 +34,7 @@ import java.util.function.Function;
  * <p>Values are text, numbers, switches, paths and durations. An object — a data
  * source, a clock — is a service of the registry, not a setting.
  *
- * @param key          the name it is set under, e.g. {@code skills.persistence}
+ * @param key          the name it is set under, e.g. {@code agent.trace.max-per-session}
  * @param description  what it decides, for whoever sets it
  * @param parser       turns the text that was set into the value; throws
  *                     {@link IllegalArgumentException} for text it cannot read

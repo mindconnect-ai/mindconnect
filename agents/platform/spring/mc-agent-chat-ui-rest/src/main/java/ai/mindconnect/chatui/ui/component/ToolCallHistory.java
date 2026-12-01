@@ -136,8 +136,8 @@ public final class ToolCallHistory {
         // sub-agents still running when the page was (re)loaded mid-turn.
         // Their assistant TOOL_CALL message is persisted before dispatch, so
         // the callId is known here even though the result isn't. Surface the
-        // (running) nested tree via the provider, which finds the ACTIVE
-        // child sessions. Inserted in TOOL_CALL order so they read correctly.
+        // (running) nested tree via the provider. Inserted in TOOL_CALL order
+        // so they read correctly.
         for (ManagedMessage m : sorted) {
             if (m.sequence() <= fromSeq || m.sequence() >= toSeq) continue;
             if (m.message().type() != TurnMessage.Type.TOOL_CALL) continue;

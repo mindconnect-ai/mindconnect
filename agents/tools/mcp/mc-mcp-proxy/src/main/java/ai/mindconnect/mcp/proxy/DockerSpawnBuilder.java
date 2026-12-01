@@ -11,8 +11,7 @@ import java.util.Map;
  * mode and pipes JSON-RPC over stdio.
  *
  * <p>Covers the minimal case an stdio MCP image needs: volumes, env vars,
- * optional command override. Compose-style or network configuration comes
- * later.
+ * optional command override.
  *
  * <p>The binary defaults to {@code docker} and can be any docker-compatible
  * CLI — podman and nerdctl take the same {@code run -i --rm -v -e} flags.
@@ -22,7 +21,7 @@ import java.util.Map;
  * <p>Example:
  * <pre>{@code
  *   McpStdioSpawn spawn = DockerSpawnBuilder.of("ghcr.io/gongrzhe/gmail-mcp:latest")
- *       .mount(Path.of(System.getProperty("user.home"), ".gmail-mcp"), "/root/.gmail-mcp")
+ *       .mount(System.getProperty("user.home") + "/.gmail-mcp", "/root/.gmail-mcp")
  *       .build();
  * }</pre>
  */
@@ -118,7 +117,7 @@ public final class DockerSpawnBuilder {
         return new McpStdioSpawn(
                 binary,
                 args,
-                Map.of(),           // siehe Kommentar oben
+                Map.of(),           // the env goes in as -e flags, see above
                 startupTimeout,
                 callTimeout
         );

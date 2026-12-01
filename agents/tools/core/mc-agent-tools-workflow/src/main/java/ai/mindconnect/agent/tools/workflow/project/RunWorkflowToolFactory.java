@@ -20,9 +20,9 @@ import java.util.Set;
  * tool bindings ({@link ProjectWorkflowFiles#CALLER_TOOLS}) and its callable
  * agents. Without them the workflows reach no tool and no agent — what a file
  * from a repository gets is decided by the agent that runs it, never by the
- * file. Nothing in the runtime binds the tool by itself or fills those in at
- * present: an agent gets it by naming it among its tools, and then its
- * workflows run only the steps that compute.
+ * file. In a session that works in a project with workflows, the workflow
+ * starter's {@code ProjectWorkflowPlugin} fills them in from the agent's
+ * bindings and the permission rules.
  */
 public final class RunWorkflowToolFactory implements ToolFactory {
 

@@ -41,15 +41,13 @@ public class VariableScope {
             this.created = System.currentTimeMillis();
         }
 
+        /**
+         * Keeps no history: nothing reads one, and a loop that assigns a variable on every pass
+         * would keep every earlier value alive, in memory and in a suspended instance's JSON.
+         */
         public void setValue(Object value) {
-            VariableHistory history = new VariableHistory();
-            history.setPreviousValue(this.value);
-            history.setValue(value);
-            long now = System.currentTimeMillis();
-            history.setCreated(now);
             this.value = value;
-            this.updated = now;
-            this.historyList.add(history);
+            this.updated = System.currentTimeMillis();
         }
 
         public String toShortString() {

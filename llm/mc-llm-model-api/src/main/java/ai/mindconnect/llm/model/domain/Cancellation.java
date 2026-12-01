@@ -6,15 +6,10 @@ import java.util.List;
 /**
  * Cooperative-plus-hard cancellation handle for an in-flight operation.
  * <p>
- * Originally the caller passed one to {@code LlmChatModel.chatStreaming}: the
- * chat model registered an {@code abortHook} that closes the underlying HTTP call
+ * A chat model registers an {@code abortHook} that closes the underlying HTTP call
  * so {@link #cancel()} both flips the flag <em>and</em> tears down the network
  * connection. That's what makes the LLM cancel fast — the provider stops
  * generating tokens (and stops billing) as soon as the socket closes.
- * <p>
- * The same handle is now reused by the agent tool loop: each in-flight tool
- * call registers a hook that interrupts its worker thread, so cancel propagates
- * to bash subprocesses, OkHttp HTTP calls, and the tree-walking file tools.
  * <p>
  * Multiple hooks may register simultaneously; all are invoked on {@link #cancel()}.
  * A registration may be revoked via {@link Registration#unregister()} once its
@@ -58,7 +53,7 @@ public final class Cancellation {
 
     public boolean isCancelled() { return cancelled; }
 
-    /** Returns a no-op cancellation; useful for callers that don't need cancel. */
+    /** Returns a fresh cancellation; useful for callers that don't need cancel. */
     public static Cancellation none() { return new Cancellation(); }
 
     /** Returned by {@link #registerAbort(Runnable)} so callers can revoke their hook. */

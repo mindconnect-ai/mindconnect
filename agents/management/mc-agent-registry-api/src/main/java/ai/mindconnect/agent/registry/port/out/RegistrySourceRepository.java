@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The registries this installation knows. An adapter is bound to one
- * namespace when it is built; a source's id is unique within it.
+ * The registries this installation knows; a source's id is unique within
+ * its namespace.
  */
 public interface RegistrySourceRepository {
 

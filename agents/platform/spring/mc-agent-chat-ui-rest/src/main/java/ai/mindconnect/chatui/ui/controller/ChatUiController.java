@@ -131,13 +131,7 @@ public class ChatUiController {
     }
 
     /**
-     * The attach dialog the chat form's "+" opens: the drop-zone in a modal,
-     * patched over the untouched chat page. Uploads patch the page's
-     * chat-attachments panel behind the dialog, so the chips are current
-     * the moment it closes.
-     */
-    /**
-     * The chat: the most recent conversation, or a fresh one when the user
+     * The chat: the most recent conversation, or the empty state when the user
      * has none. Never a form — a chat starts on the default model with the
      * default tools and is reconfigured from inside, not before.
      */
@@ -423,7 +417,6 @@ public class ChatUiController {
                 .toast(ai.mindconnect.ui.model.UiToast.success("Removed " + path).title("Additional directories")));
     }
 
-    /** The session's id as the runtime and the management know it. */
     /**
      * Starts a turn in the chat and follows its session, with the sessions of
      * the sub-agents under it, until the turn is over.
@@ -491,8 +484,7 @@ public class ChatUiController {
      * the three can never disagree with each other.
      *
      * <p>It keeps the state the composer is in: a tool switched on mid-turn
-     * must not swap the Stop button for a Send button, which is what a
-     * hard-coded idle form used to do.
+     * must not swap the Stop button for a Send button.
      */
     private UiPatch.Operation composerRefresh(ManagedSession session) {
         var agent = effective(session);
@@ -586,7 +578,7 @@ public class ChatUiController {
                 .filter(session -> SessionOwnership.owns(session, user));
     }
 
-    /** Closes the settings dialog without touching anything. */
+    /** Closes the open chat dialog without touching anything. */
     @PostMapping("/close-dialog")
     public ResponseEntity<UiPatch> closeDialog() {
         return ResponseEntity.ok(UiPatch.of().patch(UiPatch.Operation.remove("chat-dialog")));
@@ -594,7 +586,6 @@ public class ChatUiController {
 
     // ── Building the shell ──────────────────────────────────────────────────
 
-    /** The chat app shell: history left, agent and title on top, conversation. */
     /** The browser session's note of the chat it last had on screen. */
     static final String LAST_SHOWN_CHAT = "mc.chat.lastShown";
 
@@ -666,20 +657,6 @@ public class ChatUiController {
     }
 
     /**
-     * Opens a chat that nobody started from an agent page.
-     *
-     * <p>It runs on the seeded {@code default-chat} agent where the installation
-     * has one, so its prompt, its model, its tools and the sub-agents it
-     * may delegate to are configuration like every other agent's — changed in the
-     * admin UI rather than compiled in here. That is the point: the defaults
-     * of the chat everyone lands in should not be the one thing you cannot
-     * edit.
-     *
-     * <p>An installation seeded before that agent existed has no such definition,
-     * and falls back to the inline agent this controller has always built. So
-     * upgrading changes nothing until the agent is installed.
-     */
-    /**
      * A dialog value the runtime refuses — a working directory that does
      * not exist, an agent id nobody has — comes back as an error toast over
      * the dialog that is still open, not as the client's bare "HTTP 400".
@@ -691,6 +668,16 @@ public class ChatUiController {
                         .title("Not applied")));
     }
 
+    /**
+     * Opens a chat that nobody started from an agent page.
+     *
+     * <p>It runs on the seeded {@code default-chat} agent where the installation
+     * has one, so its prompt, its model, its tools and the sub-agents it
+     * may delegate to are configuration like every other agent's — changed in the
+     * admin UI rather than compiled in here. That is the point: the defaults
+     * of the chat everyone lands in should not be the one thing you cannot
+     * edit. Where none is installed it runs on the built-in fallback agent.
+     */
     private ManagedSession openDefaultChat(String userId) {
         return agentManagement.findByName(ManagedAgent.DEFAULT_CHAT_AGENT)
                 .map(agent -> chatOpener.open(ChatAgent.id(agent), UserId.of(userId), null, null, List.of()))
@@ -734,19 +721,6 @@ public class ChatUiController {
             several steps.
             """;
 
-    /**
-     * The agents a person may pick for a chat: the ones filed under
-     * {@code assistants}. The others are not for chatting with — a sub-agent
-     * expects a self-contained brief from an orchestrator and has no memory of
-     * a conversation, and a utility like the title generator answers in the one
-     * shape the runtime calls it for. Offering all sixteen made the picker a
-     * list of things that mostly disappoint when you pick them.
-     *
-     * <p>The chat's current agent stays in the list even when it is not an
-     * assistant, so opening the dialog on such a chat and pressing Apply does
-     * not silently reassign it.
-     */
-
     /** The submitted value when it says something other than the agent's own. */
     private static String differing(String submitted, String agentsOwn) {
         if (submitted == null || submitted.isBlank()) {
@@ -762,8 +736,7 @@ public class ChatUiController {
      * <p>Rebuilding them from bare names would quietly drop what the binding
      * carries beyond the name — {@code needsApproval} on bash and
      * {@code code_execute}, the {@code mountDir} that gives the sandbox its
-     * host directory, a deferred flag. Turning the model dropdown would have
-     * been enough to lose all of it.
+     * host directory, a deferred flag.
      */
     private List<ToolBinding> pickTools(ManagedAgent def, java.util.Map<String, Boolean> chosen) {
         var byName = def.definition().tools().stream().collect(java.util.stream.Collectors.toMap(
@@ -771,9 +744,7 @@ public class ChatUiController {
         var known = allToolNames();
         var picked = new java.util.LinkedHashMap<String, ToolBinding>();
         // Whatever the dialog could not show stays: the chat did not drop it,
-        // it was never asked about. Without this, opening the settings and
-        // pressing Apply would silently strip an agent's Gmail tools on a
-        // machine where Gmail is not configured.
+        // it was never asked about.
         for (var t : def.definition().tools()) {
             if (!known.contains(t.name())) {
                 picked.put(t.name(), t);
@@ -830,6 +801,17 @@ public class ChatUiController {
         return icons;
     }
 
+    /**
+     * The agents a person may pick for a chat: the ones filed under
+     * {@code assistants}. The others are not for chatting with — a sub-agent
+     * expects a self-contained brief from an orchestrator and has no memory of
+     * a conversation, and a utility like the title generator answers in the one
+     * shape the runtime calls it for.
+     *
+     * <p>The chat's current agent stays in the list even when it is not an
+     * assistant, so opening the dialog on such a chat and pressing Apply does
+     * not silently reassign it.
+     */
     private List<ManagedAgent> selectableAgents(AgentId currentAgentId) {
         return agentManagement.list().stream()
                 .filter(a -> a.status() != ManagedAgent.Status.DEPRECATED)
@@ -921,6 +903,12 @@ public class ChatUiController {
     /** {@code kind=files} — the attach dialog as it always was, anything goes. */
     public static final String ATTACH_FILES = "files";
 
+    /**
+     * The attach dialog the chat form's "+" opens: the drop-zone in a modal,
+     * patched over the untouched chat page. Uploads patch the page's
+     * chat-attachments panel behind the dialog, so the chips are current
+     * the moment it closes.
+     */
     @GetMapping("/sessions/{sessionId}/attach-dialog")
     public ResponseEntity<UiPatch> attachDialog(@PathVariable("sessionId") String sessionIdValue,
                                                 @RequestParam(defaultValue = ATTACH_FILES) String kind,
@@ -1295,9 +1283,7 @@ public class ChatUiController {
 
     /**
      * Loads the current history + memory snapshot for the session and
-     * wraps them in a {@link ChatPage} bound to the given agent. All
-     * chat-page rendering and patch generation goes through this single
-     * factory so the controller never reaches for the model directly.
+     * wraps them in a {@link ChatPage} bound to the given agent.
      */
     private ChatPage buildChatPage(ManagedSession session,
                                    ManagedAgent agent) {
@@ -1427,9 +1413,7 @@ public class ChatUiController {
      * out naturally when a sub-session spawned no further sub-agents.
      *
      * <p>{@code running} is supplied by the caller and reflects whether the
-     * parent has a persisted TOOL_RESULT for this call yet — NOT the child
-     * session's own status, which is unreliable (sessions are never moved
-     * out of {@code ACTIVE} on disk). When done, "failed" is inferred from
+     * parent has a persisted TOOL_RESULT for this call yet. When done, "failed" is inferred from
      * the sub-agent having produced no final assistant text.
      */
     private List<TaskCardComponent> buildSubAgentCards(SessionId parentSessionId, String toolCallId,
@@ -1610,7 +1594,7 @@ public class ChatUiController {
 
     /**
      * The answer to ANY approval card. The callId is the whole identity —
-     * tool task, tool name and origin live in the ToolApprovalRepository. No new
+     * tool name and origin live in the turn's open interruptions. No new
      * stream: the turn never ended (it is suspended on the parked tool task)
      * and its original stream carries the continuation; this delivers the
      * decision and removes the card. A STALE card (no store entry any more)
@@ -1977,12 +1961,8 @@ public class ChatUiController {
                 } else {
                     log.error("SSE chat error", cause);
                 }
-                // The SSE response is already committed (headers + initial events
-                // flushed), so we can't surface this as an HTTP 500 — Spring's
-                // exception resolver would crash on a content-type mismatch
-                // ("No converter ... text/event-stream"). Instead emit a custom
-                // 'error' event with a human-readable message and complete the
-                // emitter normally; the browser sees a clean stream end.
+                // A failed turn reaches every client as an error frame and a done
+                // frame on the session stream.
                 String message = cause.getMessage() != null ? cause.getMessage() : cause.toString();
                 try {
                     // A thought, tool or sub-agent the failure cut short must not keep
@@ -2421,12 +2401,6 @@ public class ChatUiController {
         return candidate;
     }
 
-    /**
-     * Legacy single-emitter helper, kept only for the early-return paths
-     * (validation failures) that close the emitter before a StreamBus is
-     * created. Inside the regular streaming path the per-channel bus is
-     * the publish target — see {@link #publishPatch}.
-     */
     private void sendPatch(SseEmitter emitter, UiPatch patch) {
         try {
             String json = objectMapper.writeValueAsString(patch);
@@ -2436,12 +2410,6 @@ public class ChatUiController {
         }
     }
 
-    /**
-     * Publishes a {@code patch} event onto the channel's multiplex bus.
-     * Every attached subscriber (the original POST emitter + any
-     * reconnect-GET emitters from {@code /streams/{id}/sse}) sees it; the
-     * ring buffer keeps the last N for late joiners.
-     */
     /** The patch as the stream would carry it, without publishing it; {@code null} if it does not serialise. */
     private String json(UiPatch patch) {
         try {
@@ -2452,6 +2420,11 @@ public class ChatUiController {
         }
     }
 
+    /**
+     * Publishes a {@code patch} event onto the session's bus, and returns its
+     * JSON for the catch-up. Every attached subscriber sees it; the ring
+     * buffer keeps the last N for late joiners.
+     */
     private String publishPatch(ai.mindconnect.chatui.service.StreamBus bus, UiPatch patch) {
         try {
             String json = objectMapper.writeValueAsString(patch);

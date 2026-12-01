@@ -168,9 +168,6 @@ public final class AgentFormComponent implements UiComponent {
                                 + "(share of the context window, 0.8), \"maxMessages\" (window only), "
                                 + "\"summaryPlacement\": system_prompt or user_message. "
                                 + "Leave blank to keep the current setting"))
-                // Skills: the switch, then which of them. Empty is "all of
-                // them" — a skill added later is then in reach without
-                // touching every agent.
                 // Which skills the agent may load. The picker under the mode
                 // is shown for SPECIFIC only — the mode change swaps it in place.
                 .field(UiField.select(SKILLS_MODE, "Skills", skillsMode, List.of(
@@ -221,18 +218,13 @@ public final class AgentFormComponent implements UiComponent {
     }
 
     /**
-     * The skills to choose from: the installation's, plus whatever the agent
-     * already names — a name that came from a file or another host stays
-     * selectable, so opening the form cannot silently drop it.
-     */
-    /**
      * The options of a picker over other agents: what the agent already
      * names, first and in its stored order (the orderable field shows the
      * ticked rows in that order), then every other agent that is
      * {@code eligible}, by name. An entry already named stays offered
      * whatever its eligibility now — one moved out of the reviewer group,
      * say — so saving the form untouched never drops it; one whose agent no
-     * longer exists is dropped, as it would have been before. Deprecated
+     * longer exists is dropped. Deprecated
      * agents are not offered, as in the chat's picker, and neither is the
      * agent itself.
      */

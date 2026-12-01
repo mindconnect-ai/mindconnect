@@ -6,14 +6,9 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Persisted record of one LLM provider call as observed from the
- * agent-runtime, combining the gateway-level {@link LlmCallEvent} (verbatim
- * wire bodies, tokens, finish reason) with the runtime-level
- * {@link TraceContext} (which conversation / session / turn it belongs to).
- *
- * <p>One per provider roundtrip. A single chat turn produces one trace per
- * tool-loop iteration. Sub-agent calls produce traces under their own
- * conversation id with {@code parentTurnId} pointing back at the parent.
+ * One provider call of a turn: the gateway's {@link LlmCallEvent} (verbatim
+ * wire bodies, tokens, finish reason) with the {@link TraceContext} of the
+ * session and turn it belongs to.
  */
 public record LlmCallTrace(
         /** Stable id for this trace; carries the tenant, taken from the session it was recorded in. */
@@ -25,9 +20,9 @@ public record LlmCallTrace(
         String modelName,
         int promptTokens,
         int completionTokens,
-        /** The part of {@code promptTokens} read from the provider's cache; zero in a trace stored before it was kept. */
+        /** The part of {@code promptTokens} read from the provider's cache. */
         int cachedPromptTokens,
-        /** The part of {@code completionTokens} spent thinking; zero in a trace stored before it was kept. */
+        /** The part of {@code completionTokens} spent thinking. */
         int reasoningTokens,
         String finishReason,
         /** Verbatim provider wire request body (pretty-printed JSON). */

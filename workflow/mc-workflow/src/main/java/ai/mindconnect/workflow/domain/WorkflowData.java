@@ -23,16 +23,13 @@ public class WorkflowData extends BaseStepContainerData {
      * property is a parameter, with its type, and {@code required} names the
      * mandatory ones. One type covers a plain name list, a typed field and a
      * nested structure, and it renders straight to a form.
-     *
-     * <p>Older files stored this as a bare list of names; that still reads (see
-     * the Jackson module in {@code mc-workflow-jackson}), as string properties.
      */
     private Schema params = Schema.object();
 
     /**
      * @deprecated Defaults live on each parameter's {@link Schema#getDefaultValue()}
      *             now. Kept so pre-existing files carrying a {@code paramDefaults}
-     *             map still deserialise; not written for new workflows.
+     *             map still deserialise.
      */
     @Deprecated
     private Map<String, String> paramDefaults = new LinkedHashMap<>();

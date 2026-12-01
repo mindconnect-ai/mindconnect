@@ -18,13 +18,14 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /**
- * Shared streaming logic for all OpenAI-compatible endpoints.
+ * The base of all OpenAI-compatible endpoints.
  * Subclasses override {@link #endpointUrl} and {@link #authHeader} to handle
  * provider-specific URL shapes and authentication schemes.
  */
@@ -249,7 +250,7 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
             root.put("temperature", request.temperature());
         }
         int maxTokens = request.maxOutputTokens();
-        // o-series models require max_completion_tokens; all others use max_tokens
+        // reasoning models require max_completion_tokens; all others use max_tokens
         root.put(reasoning ? "max_completion_tokens" : "max_tokens", maxTokens);
 
         // How hard a reasoning model thinks — the config's default, overridden
@@ -282,7 +283,7 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
         ArrayNode messages = root.putArray("messages");
         for (LlmMessage msg : request.messages()) {
             ObjectNode msgNode = messages.addObject();
-            msgNode.put("role", msg.role().name().toLowerCase());
+            msgNode.put("role", msg.role().name().toLowerCase(Locale.ROOT));
 
             if (msg.role() == MessageRole.TOOL) {
                 msgNode.put("tool_call_id", msg.toolCallId());

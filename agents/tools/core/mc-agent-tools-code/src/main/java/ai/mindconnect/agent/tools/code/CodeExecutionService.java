@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -24,7 +25,8 @@ import java.util.concurrent.TimeUnit;
  * {@code container.id} does: files under {@code /workspace} and installed
  * packages survive between calls; a fresh interpreter process runs each time.
  *
- * <p>Isolation per container: no network, memory/cpu limits, and bind mounts of
+ * <p>Isolation per container: network {@code none} unless the binding opts into
+ * {@code bridge}, memory/cpu limits, and bind mounts of
  * the chat's own directories only ({@link SessionDirs}) — its working directory
  * as {@code /workspace} and every directory under its host path, so what the
  * code writes lands where the file tools and the user find it. A session
@@ -193,7 +195,7 @@ public final class CodeExecutionService implements AutoCloseable {
         if (result.ok() || result.timedOut()) {
             return false;
         }
-        String stderr = result.stderr().toLowerCase();
+        String stderr = result.stderr().toLowerCase(Locale.ROOT);
         return stderr.contains("no such container") || stderr.contains("is not running")
                 || stderr.contains("container state improper");
     }

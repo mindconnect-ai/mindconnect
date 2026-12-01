@@ -215,10 +215,7 @@ The size and coupling rules, and how they count:
   an object the caller already has. 5 or 6 are listed as a warning in the test
   output and never fail. A demo is exempt, and so is a Spring `@Bean` method,
   whose parameters Spring injects instead of a caller. The rule has no store: it is
-  asserted by name (`McArchRules.narrowMethods`) in the arch-tests modules of
-  the areas that hold no violation (common, conversation, filestore,
-  workflow); agents, llm and taskqueue still have violations and do not
-  assert it yet.
+  asserted by name (`McArchRules.narrowMethods`) in every area's arch-tests module.
 
 - **At most 30 methods.** Declared methods of a class, interface or enum,
   private ones included, lambdas not. A record is exempt: its accessors come

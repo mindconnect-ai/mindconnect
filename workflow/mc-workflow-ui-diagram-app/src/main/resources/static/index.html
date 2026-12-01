@@ -349,8 +349,7 @@
             addField("Param mapping (JSON)", ta);
         }
         function renderIfFields(s) {
-            // The builder currently only exposes the first condition's text
-            // in the diagram label; mirror that in the side panel for now.
+            // Edits the first condition only.
             const c0 = (s.conditions ?? [])[0];
             addField("Condition", makeInput("conditionExpression", c0?.condition, "spel: x > 0"));
         }

@@ -14,8 +14,7 @@ import java.util.Optional;
  * from its {@link NamespaceDefinition} on every lookup, so an edit takes
  * effect on the next call; wrap in {@link #memoized()} for one unit of work.
  * Which namespace that is comes from the {@link ScopeSupplier}; a namespace
- * without a record, or without variables (the default namespace never has
- * any), lets the next source of the chain answer. The repository hands the
+ * without a record, or without variables, lets the next source of the chain answer. The repository hands the
  * values out decrypted (see {@link EncryptingNamespaceRepository}).
  */
 public class NamespaceEnvVarResolver implements EnvVarResolver {

@@ -94,11 +94,6 @@ public final class LlmConfigDetailComponent implements UiComponent {
         return v == null || v.toString().isBlank() ? "—" : v.toString();
     }
 
-    /**
-     * The effective capabilities by label — the declared ones, or the
-     * provider's default marked as such; "none" for a config that declared
-     * the empty set, "—" when nothing applies (an alias).
-     */
     /** The config type in words, for the detail view. */
     private static String typeLabel(LlmConfig config) {
         return switch (config.type()) {
@@ -108,6 +103,11 @@ public final class LlmConfigDetailComponent implements UiComponent {
         };
     }
 
+    /**
+     * The effective capabilities by label — the declared ones, or the
+     * provider's default marked as such; "none" for a config that declared
+     * the empty set, "—" when nothing applies (an alias).
+     */
     private static String capabilitiesSummary(LlmConfig config) {
         var effective = config.effectiveCapabilities();
         if (effective.isEmpty()) return config.declaresCapabilities() ? "none (declared)" : "—";

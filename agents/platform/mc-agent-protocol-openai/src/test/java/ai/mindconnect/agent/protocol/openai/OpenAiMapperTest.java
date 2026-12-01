@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -100,5 +101,23 @@ class OpenAiMapperTest {
     void inputMessageSerializes() {
         var json = OpenAiMapper.inputItemJson(ConversationItem.Message.user("hello"));
         assertThat(json).containsEntry("type", "message").containsEntry("role", "user");
+    }
+
+    @Test
+    void an_incomplete_response_keeps_the_reason_openai_gave() throws Exception {
+        for (var expected : Map.of(
+                "max_output_tokens", IncompleteReason.MAX_OUTPUT_TOKENS,
+                "content_filter", IncompleteReason.CONTENT_FILTER).entrySet()) {
+            var node = JSON.readTree("""
+                    {"id":"resp_9","status":"incomplete",
+                     "incomplete_details":{"reason":"%s"},"output":[],"usage":{}}
+                    """.formatted(expected.getKey()));
+
+            assertThat(MAPPER.response(node, null, null, Set.of()).incompleteReason())
+                    .as(expected.getKey()).isEqualTo(expected.getValue());
+            assertThat(MAPPER.event(JSON.readTree("{\"type\":\"response.incomplete\",\"response\":" + node + "}"), "resp_9"))
+                    .get().isInstanceOfSatisfying(ResponseEvent.Incomplete.class,
+                            e -> assertThat(e.reason()).as(expected.getKey()).isEqualTo(expected.getValue()));
+        }
     }
 }

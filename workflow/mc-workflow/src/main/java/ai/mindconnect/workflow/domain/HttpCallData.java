@@ -17,7 +17,7 @@ import java.util.List;
  * <p>Example JSON (when used with mc-workflow-jackson):
  * <pre>{@code
  * {
- *   "@class": "ai.mindconnect.workflow.api.domain.HttpCallData",
+ *   "@class": "ai.mindconnect.workflow.domain.HttpCallData",
  *   "name": "fetchUser",
  *   "url": "https://api.example.com/users/${userId}",
  *   "method": "GET",

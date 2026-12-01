@@ -141,12 +141,7 @@ public final class ToolRegistryPlugin implements Plugin {
                         .map(tool -> new PermissionRule(tool, PermissionEffect.ASK)).toList());
     }
 
-    /**
-     * Every plugin is installed: the services the providers bind to are there.
-     *
-     * <p>The registry states no permission rule of its own: an agent naming a tool is what offers it,
-     * and whether a call runs or asks is the permission rules' and the un-ruled setting's business.
-     */
+    /** Every plugin is installed: the services the providers bind to are there. */
     @Override
     public void start() {
         if (installedIn.setting(WARM_UP_AT_START)) {

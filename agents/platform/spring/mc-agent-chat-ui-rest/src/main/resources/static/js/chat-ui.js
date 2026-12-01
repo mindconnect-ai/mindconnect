@@ -215,14 +215,6 @@
         });
     }
 
-    /*
-     * The rows are decorated after every render, coalesced into one animation
-     * frame. Watching only the menu is not enough: the SPA replaces the whole
-     * page inside its mount, menu and all, so the observer has to sit above
-     * it. The frame gate is what keeps this cheap — a streaming turn patches
-     * the message list many times a second, and this runs at most once per
-     * frame, over one querySelectorAll scoped to the menu.
-     */
     /* ── The composer's placeholder ───────────────────────────────────────
      * UiField carries a placeholder and the server sets one, but the
      * framework's field template only writes the attribute for the input
@@ -248,14 +240,20 @@
         });
     }
 
+    /*
+     * The rows are decorated after every render, coalesced into one pass.
+     * Watching only the menu is not enough: the SPA replaces the whole
+     * page inside its mount, menu and all, so the observer has to sit above
+     * it. The flag is what keeps this cheap — a streaming turn patches
+     * the message list many times a second, and this runs at most once per
+     * pass, over one querySelectorAll scoped to the menu.
+     */
     let scheduled = false;
     function schedule() {
         if (scheduled) return;
         scheduled = true;
         // A timeout, not requestAnimationFrame: rAF does not run in a hidden
-        // tab, so a chat opened in a background tab came up with undecorated
-        // rows and stayed that way until it was looked at. The flag still
-        // collapses a burst of mutations into one pass.
+        // tab. The flag still collapses a burst of mutations into one pass.
         setTimeout(function () {
             scheduled = false;
             applyPlaceholder();
@@ -266,9 +264,8 @@
 
     // Deliberately the document: the SPA re-renders the page inside its mount
     // and the mount element itself is not guaranteed to survive, so an
-    // observer anchored below the root goes deaf after the first navigation —
-    // which is exactly what happened when this watched #main. The frame gate
-    // above is what makes the wide scope affordable.
+    // observer anchored below the root goes deaf after the first navigation.
+    // The flag above is what makes the wide scope affordable.
     new MutationObserver(schedule).observe(document.documentElement, {
         childList: true,
         subtree: true,

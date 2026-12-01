@@ -31,9 +31,8 @@ public final class LlmConfigResolver implements SecretResolver {
      * Returns a copy with all {@code ${VAR_NAME}} / {@code ${VAR_NAME:default}}
      * placeholders expanded across every string field ({@code name},
      * {@code model}, {@code baseUrl}, {@code apiKey}), from the process
-     * environment alone — the library and desktop case. Call this at the point
-     * of use (e.g. in a chat model), not at save time, so the raw placeholder is
-     * preserved in storage.
+     * environment alone — the library and desktop case. Not at save time, so
+     * the raw placeholder is preserved in storage.
      */
     public static LlmConfig resolved(LlmConfig config) {
         return resolved(config, EnvVarResolver.system());
@@ -96,9 +95,7 @@ public final class LlmConfigResolver implements SecretResolver {
     }
 
     /**
-     * Resolves against {@code env}, then decrypts the API key. Chat models call
-     * this once at the top of {@code chatStreaming}, with the
-     * {@link EnvVarResolver} they were built with.
+     * Resolves against {@code env}, then decrypts the API key.
      */
     public static LlmConfig resolved(LlmConfig config, EnvVarResolver env, EncryptionHelper encryption) {
         LlmConfig r = resolved(config, env);

@@ -34,13 +34,8 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
- * Builds a per-request {@link AdminLayout} from the current security context.
- *
- * <p>Controllers call {@link #current()} and wrap their page:
- * {@code layoutFactory.current().withLayout(page)}. This keeps the header
- * (brand, nav, user widget, namespace switcher, optional logout) consistent
- * across every page without threading the {@code OidcUser} through page
- * constructors.
+ * Builds a per-request {@link AdminLayout} from the current security context,
+ * so no page constructor carries the {@code OidcUser}.
  */
 @Component
 public class AdminLayoutFactory {
@@ -241,8 +236,7 @@ public class AdminLayoutFactory {
     /**
      * Whether the signed-in user is an admin of the namespace this request works
      * in. Without a namespace service — a host that embeds the UI without
-     * namespaces — everybody shapes what they see, which is how it was before
-     * roles existed.
+     * namespaces — everybody shapes what they see.
      */
     private boolean shapesCurrentNamespace() {
         NamespaceService service = namespaceService.getIfAvailable();

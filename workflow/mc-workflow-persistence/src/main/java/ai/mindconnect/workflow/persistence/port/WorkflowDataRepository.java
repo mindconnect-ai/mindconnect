@@ -11,8 +11,8 @@ import java.util.Optional;
  *
  * <p>This is the abstraction, not a store: it says nothing about where the
  * workflows live. A {@code FileWorkflowDataRepository} keeps them as JSON files,
- * an {@code InMemoryWorkflowDataRepository} keeps them in a map, and a JPA-backed
- * one can be dropped in later — each an implementation of this one port, so the
+ * an {@code InMemoryWorkflowDataRepository} keeps them in a map, a
+ * {@code PgWorkflowDataRepository} in Postgres — each an implementation of this one port, so the
  * apps depend on the interface and never on a particular backend.
  *
  * <p>Sits beside {@link WorkflowInstanceRepository}: definitions and suspended

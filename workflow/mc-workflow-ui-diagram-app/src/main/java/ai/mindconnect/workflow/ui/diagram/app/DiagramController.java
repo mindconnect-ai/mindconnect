@@ -30,12 +30,12 @@ import java.util.Map;
  * {@link UiDiagram} so the client doesn't have to reason about partial
  * updates — it just replaces its current canvas.
  *
- * <p>Two exceptions:
+ * <p>Exceptions:
  * <ul>
  *   <li>{@code move-node} returns {@code 204 No Content} because the
  *       structure didn't change, only one position. The client already
  *       knows where it dropped the node; no point shipping a full diagram
- *       back across the wire.</li>
+ *       back across the wire. {@code edge-waypoints} does the same.</li>
  *   <li>{@code save} returns the saved file path as text for the user to
  *       see in the UI; no diagram change either.</li>
  * </ul>
@@ -282,8 +282,7 @@ public class DiagramController {
     /**
      * Walks the diagram tree to find the absolute top-left of the parent of
      * {@code stepRef}. Returns {@code [0, 0]} if the node is top-level (no
-     * parent) or not found — both cases mean "relative = absolute" for the
-     * override, which is the correct degenerate behaviour.
+     * parent), {@code null} if it is not found.
      */
     private double[] findParentAbsolute(java.util.List<UiDiagramNode> siblings,
                                         String stepRef, double parentAbsX, double parentAbsY) {

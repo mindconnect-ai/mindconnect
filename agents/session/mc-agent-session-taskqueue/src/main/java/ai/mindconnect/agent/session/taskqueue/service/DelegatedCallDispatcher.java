@@ -38,7 +38,7 @@ import ai.mindconnect.taskqueue.TaskStatus;
  * into that turn, the same rule as {@code SessionRuntime.steer}: the call
  * does not wait for it, its result comes with the call that started that
  * turn. Waiting would hold the turn agent's turn on a turn that may itself
- * wait for the lead.
+ * wait for the turn agent.
  *
  * <p>A task handed on in the background is a turn of its own in its sub-agent
  * session, lined up there like any other and no child of the call: the call

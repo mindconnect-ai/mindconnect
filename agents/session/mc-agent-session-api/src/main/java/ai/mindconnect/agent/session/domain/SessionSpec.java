@@ -18,9 +18,7 @@ import java.util.Optional;
  *
  * @param parentId the session it is opened under; empty for one of its own
  * @param agent    the agent that answers in the session: a session without one
- *                 could not run a turn, so there is no spec without one. A
- *                 session on a stored agent starts from the spec the session
- *                 management makes for it ({@code SessionManagement.specOn})
+ *                 could not run a turn, so there is no spec without one
  */
 public record SessionSpec(
         UserId userId,

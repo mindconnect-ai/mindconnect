@@ -30,7 +30,7 @@ import java.util.Set;
  * Pure Java implementation using {@link PathMatcher} with {@code "glob:"} syntax —
  * no external process required. Honours the same sandboxing as
  * {@link FileReadTool} / {@link FileListTool}: paths are resolved against
- * {@code baseDir} and traversal outside it is rejected.
+ * the session's roots and traversal outside them is rejected.
  * <p>
  * To stay fast and avoid drowning the model in build artefacts, a small static
  * exclude list ({@code target/}, {@code node_modules/}, {@code .git/}, …) is
@@ -207,10 +207,9 @@ public class GlobTool implements Tool {
                 @Override
                 public Step directory(WorkspaceEntry directory) {
                     Path dir = directory.path();
-                    // Cooperative cancel: the ToolLoopRunner interrupts our
-                    // worker thread when the user hits Stop. The walk does not
-                    // notice interrupts on its own, so we check the flag at
-                    // every directory boundary.
+                    // Cooperative cancel: a cancelled turn interrupts this
+                    // thread. The walk does not notice interrupts on its own,
+                    // so we check the flag at every directory boundary.
                     if (Thread.currentThread().isInterrupted()) {
                         interrupted[0] = true;
                         return Step.TERMINATE;
@@ -261,8 +260,8 @@ public class GlobTool implements Tool {
             return "Error walking directory: " + e.getMessage();
         }
         if (interrupted[0]) {
-            // Re-assert interrupt so the ToolLoopRunner / future.cancel(true)
-            // path sees a properly-flagged thread for the unwind.
+            // Re-assert interrupt so the caller sees a properly-flagged thread
+            // for the unwind.
             Thread.currentThread().interrupt();
             log.info("glob: cancelled — scanned {} entries, {} matches before interrupt",
                     entries[0], matches.size());

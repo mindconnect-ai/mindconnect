@@ -118,7 +118,6 @@ public record TaskRecord(
                 submittedAt, startedAt, endedAt);
     }
 
-    /** Suspended on the given tasks — no thread, no slot; {@code state} rides along. */
     /** Ledger-only update — status and everything else stay untouched. */
     public TaskRecord withWaitingFor(Set<String> waitingFor) {
         return new TaskRecord(id, type, status, payload, priority, parentTaskId,
@@ -126,6 +125,7 @@ public record TaskRecord(
                 submittedAt, startedAt, endedAt);
     }
 
+    /** Suspended on the given tasks — no thread, no slot; {@code state} rides along. */
     public TaskRecord suspended(Set<String> waitingFor) {
         return new TaskRecord(id, type, TaskStatus.SUSPENDED, payload, priority, parentTaskId,
                 attempt, nodeId, cancelRequested, Set.copyOf(waitingFor), notifications, resumed, state, result, failure, runAfter, maxAttempts,
@@ -178,8 +178,6 @@ public record TaskRecord(
      *
      * @param waitingFor everything this task asked to wait for
      * @param open       the subset of those that is not terminal yet
-     */
-    /**
      * @param notificationWait this suspend deliberately waits for mail alone
      *        ({@code suspendUntilNotified()}). NOT derivable from an empty
      *        waiting set: {@code suspendUntilChildren()} with zero children

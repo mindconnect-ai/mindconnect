@@ -139,7 +139,7 @@ public class WorkflowRegistryInstaller implements RegistryInstaller {
 
     /**
      * The entry's name as a workflow id: lower case, and everything that is
-     * not a letter, a digit, {@code -} or {@code _} becomes a hyphen. The
+     * not a letter, a digit, {@code .}, {@code -} or {@code _} becomes a hyphen. The
      * store sanitises ids on the way to disk regardless; doing it here too
      * means {@link #exists} asks about the same id the import will write.
      */

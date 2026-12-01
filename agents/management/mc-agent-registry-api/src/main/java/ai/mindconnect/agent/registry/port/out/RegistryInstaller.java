@@ -9,9 +9,8 @@ import ai.mindconnect.agent.registry.domain.RegistryItemType;
  * Turns one fetched file into one stored entity. The seam that keeps the
  * registry from knowing what an agent or a workflow is.
  *
- * <p>One installer per {@link RegistryItemType}, contributed by the module
- * that owns the entity: the LLM-config installer sits with the gateway
- * adapters, the workflow installer with the workflow tools, and an
+ * <p>One installer per {@link RegistryItemType}, contributed by a module
+ * that knows the entity; an
  * installation that has no workflow engine simply has no workflow installer —
  * its registry then lists workflows it cannot import, and says so, rather
  * than dragging the engine in as a dependency.
@@ -58,8 +57,7 @@ public interface RegistryInstaller {
      * method's to know; the person chose what to remove on the package's
      * Contents tab.
      *
-     * <p>The default removes nothing and says so, for an installer written
-     * before removal existed.
+     * <p>The default removes nothing and says so.
      *
      * @return {@link ImportedItem#removed removed}, or
      *         {@link ImportedItem#skipped skipped} when nothing of that name is here
@@ -77,8 +75,8 @@ public interface RegistryInstaller {
      * workflows calling an agent. Asked before a package is removed, so that
      * what something else still needs is not ticked for deletion.
      *
-     * <p>The default knows of no references, for an installer written before
-     * removal existed; an entity it cannot see into is then not protected.
+     * <p>The default knows of no references; an entity it cannot see into is
+     * then not protected.
      *
      * @param type the kind of the entity referred to
      * @param name its name

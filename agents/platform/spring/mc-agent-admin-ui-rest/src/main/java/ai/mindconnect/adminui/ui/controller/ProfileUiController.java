@@ -222,7 +222,8 @@ public class ProfileUiController {
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(INVITE_DIALOG_ID))
                 .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACES_ID, ProfilePage.namespaces(namespaceService.actor(me),
-                        namespaceService.forUser(me), namespaceService.defaultNamespace(), scope.namespace())))
+                        namespaceService.forUser(me), namespaceService.defaultNamespace(), namespaceService.defaultIsOpen(),
+                        scope.namespace())))
                 .toast(UiToast.success(invitee + (role == NamespaceRole.ADMIN ? " may now shape '" : " may now work in '")
                         + id + "'.").title("Invited"));
     }
@@ -271,7 +272,7 @@ public class ProfileUiController {
         List<NamespaceDefinition> remaining = namespaceService.forUser(me);
         return ResponseEntity.ok(UiPatch.of()
                 .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACES_ID, ProfilePage.namespaces(namespaceService.actor(me),
-                        remaining, namespaceService.defaultNamespace(), scope.namespace())))
+                        remaining, namespaceService.defaultNamespace(), namespaceService.defaultIsOpen(), scope.namespace())))
                 // A deleted namespace takes its variables with it — the tab must not keep showing them.
                 .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACE_ENVIRONMENT_ID,
                         ProfilePage.namespaceVariables(namespaceService.actor(me), remaining, namespaceService.defaultNamespace())))
@@ -424,7 +425,6 @@ public class ProfileUiController {
         }
     }
 
-    /** A dialog as a remove+append patch on the body-level dialog host, so a re-render replaces it in place. */
     /** What the tools declare, as this user stands to each — empty on a host that has no tools. */
     private List<ProfilePage.ToolVariableRow> toolVariableRows(UserId id) {
         if (toolVariables == null) return List.of();
@@ -450,6 +450,7 @@ public class ProfileUiController {
         return toolVariables.declared().stream().filter(v -> v.name().equals(name)).findFirst();
     }
 
+    /** A dialog as a remove+append patch on the body-level dialog host, so a re-render replaces it in place. */
     private static UiPatch dialog(String id, String title, UiNode body) {
         UiDialog dialog = UiDialog.of(title, null, body);
         dialog.setId(id);

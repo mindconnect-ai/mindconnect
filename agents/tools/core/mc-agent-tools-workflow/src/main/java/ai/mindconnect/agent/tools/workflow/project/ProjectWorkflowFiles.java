@@ -18,9 +18,7 @@ import java.util.stream.Stream;
 /**
  * Where a project keeps its workflows — {@code .mindconnect/workflows/} in the
  * session's working directory, beside {@code agents/} and {@code skills/} —
- * and which files there are workflows. Only the files: reading them is the
- * workflow module's business, and this class is what the runtime needs to
- * decide whether an agent gets {@link #TOOL} at all.
+ * and which files there are workflows.
  *
  * <p>Two layouts, like skills:
  *
@@ -42,7 +40,7 @@ public final class ProjectWorkflowFiles {
     /** The file a workflow directory is known by. */
     public static final String WORKFLOW_FILE = "workflow.yaml";
 
-    /** The tool an agent runs a project workflow with, when the agent names it among its tools. */
+    /** The tool an agent runs a project workflow with. */
     public static final String TOOL = "run_workflow";
 
     /**
@@ -59,17 +57,15 @@ public final class ProjectWorkflowFiles {
 
     /**
      * One of the caller's tools as the {@link #CALLER_TOOLS} list carries it:
-     * a plain map, since overrides are data — its name, the binding's
-     * overrides (pins, an alias, container settings), whether it asks for an
-     * approval and its result cap. {@link #fromCallerTool} makes it a binding
+     * a plain map, since overrides are data — its name and everything its
+     * binding says (pins, an alias, container settings, whether it asks for an
+     * approval, its result cap). {@link #fromCallerTool} makes it a binding
      * again.
      */
     public static Map<String, Object> callerTool(ToolBinding tool) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("name", tool.name());
-        map.put("overrides", tool.overrides());
-        map.put("needsApproval", tool.needsApproval());
-        tool.maxResultChars().ifPresent(limit -> map.put("maxResultChars", limit));
+        map.put("metadata", tool.metadata());
         return map;
     }
 
@@ -79,13 +75,9 @@ public final class ProjectWorkflowFiles {
         if (!(raw instanceof Map<?, ?> map) || !(map.get("name") instanceof String name) || name.isBlank()) {
             return null;
         }
-        Map<String, Object> overrides = map.get("overrides") instanceof Map<?, ?> o
-                ? (Map<String, Object>) o : Map.of();
-        Integer maxResultChars = map.get("maxResultChars") instanceof Number n ? n.intValue() : null;
-        return ToolBinding.of(name)
-                .withOverrides(overrides)
-                .withNeedsApproval(Boolean.TRUE.equals(map.get("needsApproval")))
-                .withMetadata(ToolBinding.MAX_RESULT_CHARS, maxResultChars);
+        Map<String, Object> metadata = map.get("metadata") instanceof Map<?, ?> m
+                ? (Map<String, Object>) m : Map.of();
+        return new ToolBinding(name, false, metadata);
     }
 
     /** A workflow file and the name it goes by. */

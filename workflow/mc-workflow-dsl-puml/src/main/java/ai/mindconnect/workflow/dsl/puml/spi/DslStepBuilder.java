@@ -26,7 +26,6 @@ import java.util.Map;
  *
  * <p>Built-in step types handled without a registered builder:
  * <ul>
- *   <li>{@code assign} — {@code AssignVariablesData}</li>
  *   <li>{@code halt} — {@code HaltData}</li>
  *   <li>{@code jump} — {@code JumpToData}</li>
  *   <li>{@code call} — {@code CallWorkflowData}</li>
@@ -37,7 +36,7 @@ public interface DslStepBuilder {
 
     /**
      * The step-type keyword as it appears in the DSL (case-insensitive).
-     * For example: {@code "http"}, {@code "code"}, {@code "groovy"}.
+     * For example: {@code "http"}, {@code "code"}.
      */
     String typeName();
 

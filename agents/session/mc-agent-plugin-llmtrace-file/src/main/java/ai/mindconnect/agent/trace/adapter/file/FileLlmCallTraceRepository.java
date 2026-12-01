@@ -242,7 +242,6 @@ public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
         return out;
     }
 
-    /** A trace written before the namespace was recorded takes the one asked for. */
     private LlmCallTrace readQuietly(Path file) {
         try {
             return mapper.readerFor(LlmCallTrace.class)

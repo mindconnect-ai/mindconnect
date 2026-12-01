@@ -45,9 +45,9 @@ import ai.mindconnect.plugin.PluginRegistry;
  * download, edit or delete what is in them — what the agent wrote with {@code bash} or
  * {@code code_execute}, which reaches the user no other way.
  *
- * <p>Only the session's owner gets anything; any other session is not found.
- * These are real files from real directories, a project checkout among them,
- * and the other session dialogs' "any signed-in user" is too wide for that.
+ * <p>Only the session's owner gets anything, not even an admin of its namespace
+ * as in the other session dialogs; any other session is not found. These are
+ * real files from real directories, a project checkout among them.
  */
 @RestController
 @RequestMapping("/admin/api/sessions/{sessionId}/files")
@@ -235,8 +235,8 @@ public class SessionFilesUiController {
                     WorkspaceProvider provider = workspaces.getIfAvailable();
                     if (provider == null) return SessionFileBrowser.of(session, userHome);
                     // With an environment server the session's files are its workspace there: bash and
-                    // code_execute write into it, and the uploads are copied into it (files() does that
-                    // now). It is the only directory shown, under the path the tools and the container use.
+                    // code_execute write into it, and the uploads are copied into it. It is the only
+                    // directory shown, under the path the tools and the container use.
                     var files = provider.files(scope(session), ToolBinding.of("file_read"),
                             FileRoots.of(session.directories().working().orElse(Path.of("."))));
                     return new SessionFileBrowser(List.of(), Map.of(files.roots().base().toString(), files));

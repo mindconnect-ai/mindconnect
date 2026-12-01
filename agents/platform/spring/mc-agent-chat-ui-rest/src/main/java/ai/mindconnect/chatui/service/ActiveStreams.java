@@ -48,11 +48,8 @@ public class ActiveStreams {
      * @param cancel     callback invoked by {@link #cancel(String)}; the
      *                   endpoint that registered the stream supplies this
      *                   when it wires up cancellation (e.g.
-     *                   {@code chatService::cancelChat}).
-     * @param bus        per-channel multiplex bus + ring buffer. Producers
-     *                   publish via {@code bus.publish(name, data)};
-     *                   reconnecting subscribers attach via
-     *                   {@code bus.attach(emitter, lastSeq)}.
+     *                   {@code () -> sessionTurns.cancel(sessionId)}).
+     * @param bus        the session's bus
      */
     public record Handle(String channelId, String label, String returnHref,
                          Instant startedAt, Runnable cancel, StreamBus bus) { }

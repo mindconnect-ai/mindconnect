@@ -88,7 +88,7 @@ public final class SessionEventHub implements SessionEventPublisher {
         this.contributed = contributed;
     }
 
-    /** Hears one session as it happens, and with {@code childSessions} every session under it, from now on. */
+    /** Hears one session as it happens, and with {@code includingChildSession} every session under it, from now on. */
     Subscription stream(SessionId sessionId, boolean includingChildSession, SessionEventListener listener) {
         Channel<Carried> channel = streamChannel(rootOf(sessionId));
         return channel.subscribe(channel.lastSeq(),
@@ -173,7 +173,7 @@ public final class SessionEventHub implements SessionEventPublisher {
 
     /**
      * The end of a turn as its event, made from the turn as it stands: {@code done} for a turn
-     * that came to an outcome, {@code error} for one that broke off.
+     * that came to an outcome, {@code error} for one that failed, {@code cancelled} for one that was cancelled.
      */
     public static SessionEvent endOf(Turn turn) {
         if (turn.outcome().isEmpty()) {

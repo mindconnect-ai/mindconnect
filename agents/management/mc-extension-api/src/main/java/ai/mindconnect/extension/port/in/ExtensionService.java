@@ -18,7 +18,7 @@ import java.util.Set;
  * What the host asks about extensions in the namespace at hand: which are
  * there, which are on, and what a switched-off one takes with it.
  *
- * <p>Three levels decide, in this order of precedence:
+ * <p>Five levels decide, in this order of precedence:
  * <ol>
  *   <li><b>the operator</b> — an extension named in
  *       {@code mindconnect.extensions.disabled} is off everywhere, and nobody
@@ -95,7 +95,7 @@ public interface ExtensionService {
         }
     }
 
-    /** The same, from statuses already listed. */
+    /** {@link #hiddenToolPatterns()}, from statuses already listed. */
     static Set<String> hiddenToolPatterns(List<Status> statuses) {
         Set<String> patterns = new LinkedHashSet<>();
         for (Status status : statuses) {
@@ -113,7 +113,7 @@ public interface ExtensionService {
         return false;
     }
 
-    /** The same, from statuses already listed. */
+    /** {@link #hiddenMenuEntries()}, from statuses already listed. */
     static Set<String> hiddenMenuEntries(List<Status> statuses) {
         Set<String> ids = new LinkedHashSet<>();
         for (Status status : statuses) {

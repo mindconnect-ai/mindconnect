@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -28,8 +29,6 @@ import java.util.Map;
 public class HttpCallStep extends BaseStepInstance<HttpCallData> {
 
     // HttpClient is thread-safe and expensive to create — reuse when possible.
-    // Each step creates its own for now; callers can replace via a subclass or
-    // a custom factory if they need connection pooling / custom TLS.
     private HttpClient httpClient;
 
     // -----------------------------------------------------------------------
@@ -55,7 +54,7 @@ public class HttpCallStep extends BaseStepInstance<HttpCallData> {
         httpClient = buildClient(cfg);
 
         String url    = resolveString(cfg.getUrl());
-        String method = cfg.getMethod() != null ? cfg.getMethod().toUpperCase() : "GET";
+        String method = cfg.getMethod() != null ? cfg.getMethod().toUpperCase(Locale.ROOT) : "GET";
         String body   = resolveString(cfg.getBody());
 
         logDebug("HTTP %s %s", method, url);

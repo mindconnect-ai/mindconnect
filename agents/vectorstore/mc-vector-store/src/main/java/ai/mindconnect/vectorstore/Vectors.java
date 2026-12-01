@@ -1,6 +1,6 @@
 package ai.mindconnect.vectorstore;
 
-/** The vector math the heap backends share: normalise once on the way in, then a dot product is the cosine. */
+/** The vector math of the in-memory index: normalise once on the way in, then a dot product is the cosine. */
 public final class Vectors {
 
     private Vectors() {

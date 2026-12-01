@@ -144,10 +144,7 @@ public final class AgentListComponent implements UiComponent {
     }
 
     /**
-     * Row header: the agent name plus a small LLM-config badge to its right.
-     * The badge is a {@link UiText} styled via the {@code agent-llm-badge} CSS
-     * class; the whole header is a horizontal {@link UiStack} so name and badge
-     * sit on one line. When no config is set, just the plain name node.
+     * Row header: icon, name and, when set, the LLM config as a badge, on one line.
      */
     private static UiStack headerNode(ManagedAgent a) {
         var name = UiText.of("agent-name-" + a.id().value(), a.definition().name())

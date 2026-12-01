@@ -12,7 +12,7 @@ ai.mindconnect.agent.protocol
 │  Response            one execution: lifecycle + output items (+ parent/spawnedBy for sub-agents)
 │  ResponseStatus      QUEUED → IN_PROGRESS → COMPLETED | INCOMPLETE | FAILED | CANCELLED
 │  IncompleteReason    WAITING_FOR_APPROVAL | WAITING_FOR_TOOL_OUTPUT | MAX_ROUNDS
-│                      | MAX_OUTPUT_TOKENS | CONTEXT_OVERFLOW
+│                      | MAX_OUTPUT_TOKENS | CONTEXT_OVERFLOW | CONTENT_FILTER
 │  Conversation        durable append-only item log (the state behind responses)
 │  Session             the binding: conversation ↔ named agent (definition stays admin-domain)
 │  StoredFile          an uploaded file, as Files returns it

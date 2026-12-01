@@ -152,12 +152,9 @@ public final class DockerMcpCatalog implements McpCatalog {
                 continue;
             }
             // Prefilled with its own placeholder, not left empty: the
-            // requirement is visible either way, but this way the path of
-            // least resistance puts the secret in the environment instead of
-            // into the registration file. An operator who would rather paste
-            // the value overwrites it; one who does nothing gets a precise
-            // "variable not set" at Test connection rather than a puzzling
-            // 401 from the server.
+            // operator replaces it with the value (the form says so); one
+            // who does nothing gets a precise refusal at Test connection, before
+            // anything starts, rather than a puzzling 401 from the server.
             env.put(envName, "${" + envName + "}");
             required.add(new McpCatalogEntry.RequiredValue(envName,
                     secret.path("description").asText(null), true));

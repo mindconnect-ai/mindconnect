@@ -81,9 +81,8 @@ public final class RelevantExcerpts {
     /**
      * Returns the passages of {@code markdown} most relevant to {@code query},
      * in document order, separated by an elision marker where passages are not
-     * adjacent. Returns the document unchanged when it already fits the budget
-     * or when the query carries no usable terms — in both cases there is nothing
-     * to gain and something to lose by cutting.
+     * adjacent. Returns the document unchanged when it already fits the budget;
+     * without usable terms or ranked passages it is cut at the budget.
      */
     public static String select(String markdown, String query, int budgetChars) {
         if (markdown == null || markdown.isEmpty()) return markdown;

@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.model.standard.openai;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,7 +22,7 @@ public final class OpenAiModelPolicy {
     /** The o-series and every GPT generation from 5 on reason; a gpt-6 must not be sent a temperature either. */
     public static boolean isReasoningModel(String modelId) {
         if (modelId == null) return false;
-        String lower = modelId.toLowerCase();
+        String lower = modelId.toLowerCase(Locale.ROOT);
         if (lower.startsWith("o1") || lower.startsWith("o3") || lower.startsWith("o4") || lower.startsWith("o5")
                 || lower.startsWith("gpt-5")) {
             return true;
@@ -38,7 +39,7 @@ public final class OpenAiModelPolicy {
      */
     public static boolean refusesToolsWithReasoningOnChat(String modelId) {
         if (modelId == null) return false;
-        Matcher m = GPT_VERSION.matcher(modelId.toLowerCase());
+        Matcher m = GPT_VERSION.matcher(modelId.toLowerCase(Locale.ROOT));
         if (!m.matches()) return false;
         int major = Integer.parseInt(m.group(1));
         int minor = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));

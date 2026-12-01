@@ -4,16 +4,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Shared static helpers used by every session-related UI assembler
- * (chat, working memory, traces) <i>and</i> by the cross-package
- * UI components in {@code ai.mindconnect.adminui.ui.component}.
+ * Time format and text helpers the chat and the admin session views share.
  * Kept tiny on purpose — anything that grows here either belongs in
  * a dedicated assembler or in a domain helper.
- *
- * <p>Made public (with public members) so the components package can
- * share the same time formatter without each component carrying its own
- * copy. The JSON mapper is not shared here: it is built from the runtime's
- * mapper factory and handed to each component by the controller that builds it.
  */
 public final class SessionUiCommons {
 

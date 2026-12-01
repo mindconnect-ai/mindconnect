@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Persistence port for a durable channel — the "ChannelRepo": an append-only,
+ * Persistence port for a durable channel: an append-only,
  * sequenced event log per channel id. {@code append} assigns the DOMAIN seq;
  * live delivery mirrors it, so clients cursor on one seq space.
  *

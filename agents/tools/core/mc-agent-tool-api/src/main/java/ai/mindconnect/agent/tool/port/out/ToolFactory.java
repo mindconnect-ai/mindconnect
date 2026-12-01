@@ -85,8 +85,9 @@ public interface ToolFactory {
      * — operator-level settings the LLM never sees (e.g. {@code baseDir} for
      * file-rooted tools, {@code network} for code execution). Admin UIs render
      * this so overrides are discoverable instead of doc-only knowledge. The
-     * reserved {@code params} override (parameter pinning) is a framework
-     * feature and not listed here. Default: no overrides.
+     * keys the framework reads itself ({@link ToolBinding#forTool},
+     * {@link ToolBinding#withFixedParameter}, {@link ToolBinding#withRequiredParameter})
+     * are not listed here. Default: no overrides.
      */
     default java.util.Map<String, Object> overridesSchema() { return java.util.Map.of(); }
 

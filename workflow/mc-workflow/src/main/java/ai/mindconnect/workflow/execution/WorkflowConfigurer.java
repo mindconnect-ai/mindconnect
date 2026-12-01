@@ -7,7 +7,7 @@ package ai.mindconnect.workflow.execution;
  * {@code mc-workflow-spi-lookup} is on the classpath.  Each module that wants
  * to auto-register its step types or expression resolvers ships a file:
  * <pre>
- *   META-INF/services/ai.mindconnect.workflow.api.execution.WorkflowConfigurer
+ *   META-INF/services/ai.mindconnect.workflow.execution.WorkflowConfigurer
  * </pre>
  * containing the fully-qualified class name of its configurer.
  *
@@ -17,20 +17,10 @@ package ai.mindconnect.workflow.execution;
  *   factory.getStepInstanceFactory().register(MyData.class, MyStep::new);
  * </pre>
  *
- * <p>Expression-resolver modules install their resolver via
- * {@code WorkflowContextFactory#setExpressionResolver} or, when multiple
- * resolvers may be present, by appending to a
+ * <p>Expression-resolver modules append their resolver to the factory's
  * {@link CompositeExpressionResolver}:
  * <pre>
- *   ExpressionResolver existing = factory.getExpressionResolver();
- *   if (existing instanceof CompositeExpressionResolver c) {
- *       c.add(new MyResolver());
- *   } else {
- *       CompositeExpressionResolver composite = new CompositeExpressionResolver();
- *       if (existing != null) composite.add(existing);
- *       composite.add(new MyResolver());
- *       factory.setExpressionResolver(composite);
- *   }
+ *   factory.getExpressionResolver().add(new MyResolver());
  * </pre>
  *
  * <p>Configurers must have a public no-arg constructor — {@link java.util.ServiceLoader}

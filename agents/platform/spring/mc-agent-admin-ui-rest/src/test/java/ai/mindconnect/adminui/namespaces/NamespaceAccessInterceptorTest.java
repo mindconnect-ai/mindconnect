@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.namespaces;
 
+import ai.mindconnect.adminui.service.UserStream;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
@@ -109,7 +110,7 @@ class NamespaceAccessInterceptorTest {
         for (String path : List.of("/", "/index.html", "/chat", "/chat/abc",
                 "/admin/api/chat/sessions", "/admin/api/sessions", "/admin/api/messages/42",
                 "/admin/profile", "/admin/api/profile/environment", "/admin/namespaces",
-                "/admin/api/namespaces/switch/acme", "/admin/api/about", "/admin/api/user-stream",
+                "/admin/api/namespaces/switch/acme", "/admin/api/about",
                 "/admin/logout", "/no-access", "/css/app.css", "/js/app.js", "/sui/sui.css",
                 "/branding/erni.css", "/favicon.ico")) {
             assertThat(allowed(path)).as(path).isTrue();
@@ -214,5 +215,15 @@ class NamespaceAccessInterceptorTest {
         assertThat(withExtensions.preHandle(new MockHttpServletRequest("GET", "/admin/other-ext/page"),
                 refused, new Object())).isFalse();
         assertThat(refused.getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void a_plain_member_reaches_the_live_stream_every_admin_page_opens() throws Exception {
+        signedIn(ALICE);
+
+        assertThat(call(UserStream.STREAM_URL).getStatus()).isEqualTo(200);
+        assertThat(NamespaceAccessInterceptor.isOpen("/admin/api/streams"))
+                .as("the list of all live streams stays an admin's")
+                .isFalse();
     }
 }

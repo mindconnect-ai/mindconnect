@@ -38,7 +38,7 @@ public final class MemoryMasterListComponent implements UiComponent {
     @Override
     public UiList render() {
         var list = UiList.of(id(), "Window (" + memory.totalTokens() + " tok)");
-        // CSS class makes the list a fixed-height scroll container (see index.html).
+        // CSS class makes the list a fixed-height scroll container (see app.css).
         list.withCssClass("memory-master");
 
         // System prompt first — pseudo-seq SYS_PROMPT_SEQ. Clicking the

@@ -31,9 +31,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 /**
- * File persistence for the agent runtime: everything under
+ * File persistence for the agent runtime, the default
+ * ({@code mindconnect.persistence=file}, or nothing at all): everything under
  * {@code mindconnect.data.base-dir} (default {@code data}), one directory
- * per namespace. The runtime's stores are built by the runtime starter from
+ * per namespace. The runtime's stores are built by the session starter from
  * {@code mindconnect.persistence}; this starter adds what is
  * installation-wide — the users and their API tokens, as a plugin of the
  * runtime, and the credentials users attached.
@@ -44,7 +45,6 @@ import org.springframework.context.annotation.Bean;
  * embedded server — gets a runtime fixed to {@code mindconnect.namespace},
  * which is what a single-namespace application wants and what its own start-up
  * threads can work with.
- * The default: {@code mindconnect.persistence=file}, or nothing at all.
  */
 @AutoConfiguration
 @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "file", matchIfMissing = true)

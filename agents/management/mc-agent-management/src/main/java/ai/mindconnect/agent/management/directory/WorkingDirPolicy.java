@@ -11,8 +11,8 @@ import ai.mindconnect.agent.session.directory.UserPath;
  * What a session may take as its working directory. The directory has to
  * exist, and — on a server where the runtime's process can see more than
  * the user should — it has to lie under a root the operator chose:
- * {@code mindconnect.tools.working-dir-root}, by default the tools' base
- * directory. The CLI, one user on their own machine, runs unrestricted.
+ * {@code mindconnect.tools.working-dir-root}, by default each user's home.
+ * The CLI, one user on their own machine, runs unrestricted.
  *
  * <p>A root may carry the placeholder {@code {user}}: then every user has a
  * root of their own ({@code /srv/mindconnect/users/{user}}), created on

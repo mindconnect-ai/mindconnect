@@ -70,9 +70,7 @@ class BuildContext {
     private int autoStepSeq = 0;
     /**
      * Extra tail nodes that should be wired into the next leaf step's head.
-     * Used by If-without-merge: each branch-container becomes a separate
-     * predecessor, plus optionally the decision itself for the implicit
-     * "else" path. The list is consumed (cleared) by the next leaf append.
+     * The list is consumed (cleared) by the next leaf append.
      */
     private final java.util.List<PendingEdge> extraIncomingEdges = new java.util.ArrayList<>();
 
@@ -305,10 +303,7 @@ class BuildContext {
 
     /**
      * Queues an extra incoming edge to attach to the <em>next</em> step
-     * appended on this trunk. Used by If: each branch tail and (optionally,
-     * if there's no else) the decision itself gets queued, so that when the
-     * next leaf step arrives all branches merge into it without a synthetic
-     * merge diamond in between.
+     * appended on this trunk.
      *
      * <p>{@link #takePendingIncoming} drains and returns the queue; the
      * builder calls it from each {@code append…} helper before wiring its
@@ -320,7 +315,7 @@ class BuildContext {
 
     /**
      * Returns and clears the list of pending incoming edges queued by
-     * earlier construct emitters (typically If). Each entry will be drawn
+     * earlier. Each entry will be drawn
      * by the next leaf-step append in addition to its normal {@code prev}
      * edge.
      */
@@ -356,10 +351,7 @@ class BuildContext {
 
     /**
      * Variant of {@link #runInContainer} that horizontally offsets the
-     * container from the active frame's trunk x. Used when laying out
-     * sibling containers side-by-side (decision branches): the caller emits
-     * branch 1 at offset 0, then branch 2 at offset {@code BRANCH_OFFSET},
-     * with the cursor reset between calls so both start at the same y.
+     * container from the active frame's trunk x, for side-by-side If branches.
      */
     UiDiagramNode runInContainerAt(Consumer<UiDiagramNode> shapeDecorator,
                                    String label,

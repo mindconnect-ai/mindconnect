@@ -7,10 +7,6 @@ import java.util.Map;
 /**
  * Self-contained description of a stdio-based MCP server spawn.
  *
- * <p>Caller-built — the proxy interprets the fields directly, no
- * indirection through McpServerDef etc. (that comes later in
- * {@code mc-tool-registry}).
- *
  * @param command   executable to run (e.g. "docker")
  * @param args      arguments (e.g. ["run", "-i", "--rm", "-v", "...", "image"])
  * @param env       env vars for the spawn — already resolved, the caller

@@ -5,5 +5,5 @@ spring:
 
 mindconnect:
   file-manager:
-    base-directory: ${FILE_MANAGER_BASE_DIR:/Users/dbe/Insync/deep_tc/gdrive/Business/Coderepo/mindconnect/mc-java/rest/mc-file-manager-rest/src/main/resources/data}
+    base-directory: ${FILE_MANAGER_BASE_DIR:data}
 

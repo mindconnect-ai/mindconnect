@@ -21,18 +21,9 @@ public class WorkflowContextFactory {
     /**
      * Shared script engine registry used by code steps and inline script expressions.
      * Language modules register their {@link javax.script.ScriptEngineFactory} here.
-     * Stored as {@link Object} to avoid a compile-time dependency on
-     * {@code mc-workflow-code} from {@code mc-workflow-api}.
-     * Cast to {@code ScriptExecutor} in modules that depend on {@code mc-workflow-code}.
      */
     private ScriptExecutor scriptExecutor;
 
-    /**
-     * Optional writer that receives output from {@code print()} / {@code println()}
-     * calls inside code steps.  When {@code null} (the default), output goes to
-     * {@code System.out}.  Set this in the UI layer to capture script output in
-     * the execution panel.
-     */
     private Writer scriptOutputWriter;
 
     public WorkflowContext instantiate(String id) {

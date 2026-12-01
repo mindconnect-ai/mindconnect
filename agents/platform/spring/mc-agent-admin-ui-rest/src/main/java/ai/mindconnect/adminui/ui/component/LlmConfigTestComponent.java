@@ -26,9 +26,7 @@ import ai.mindconnect.ui.model.UiText;
  *
  * <p>The form posts back to {@code POST /admin/api/llm-configs/{id}/test};
  * the controller re-renders the same dialog with the supplied
- * {@link LlmConfigTestService.Result}. The dialog overlay survives across
- * the round-trip because the controller re-opens it via
- * {@code page.dialog(...)} with the same close-href.
+ * {@link LlmConfigTestService.Result}.
  */
 public final class LlmConfigTestComponent implements UiComponent {
 

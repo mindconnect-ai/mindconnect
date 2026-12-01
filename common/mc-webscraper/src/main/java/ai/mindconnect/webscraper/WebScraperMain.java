@@ -13,7 +13,6 @@ import java.util.Map;
 public class WebScraperMain {
 
     public static void main(String[] args) throws Exception {
-        //String startUrl = "https://help.communityfibre.co.uk/troubleshooting";
         String startUrl = "https://www.placetel.de/funktionen";
         WebScraperOptions options = new WebScraperOptions();
         options.setUrl(startUrl);
@@ -30,14 +29,5 @@ public class WebScraperMain {
 
         JsoupWebScraper scraper = new JsoupWebScraper(new JsonMapperFactory(List.of()));
         var results = scraper.scrape(List.of(options));
-
-//        ObjectMapper mapper = JsonMapperFactory.create().enable(SerializationFeature.INDENT_OUTPUT);
-//        Map<String, Object> map = new HashMap<>();
-//        //File file = new File("community-fiber-help.json");
-//        File file = new File("placetel.json");
-//        if (file.exists()) {
-//            file.delete();
-//        }
-//        mapper.writeValue(file, results);
     }
 }

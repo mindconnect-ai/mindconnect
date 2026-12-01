@@ -5,10 +5,8 @@ import java.util.List;
 /**
  * Result of an MCP {@code tools/call}.
  *
- * <p>Text only for now. Image and resource content is dropped one layer
- * below, in the proxy — see concept 21 §4.1 (E5): making it visible here
- * is a separate step, and it needs a size policy before it can cross a
- * remote gateway.
+ * <p>Text only: image and resource content is dropped one layer below, in
+ * the proxy.
  *
  * @param isError    the server answered with an error result
  * @param textParts  text content items, in the order the server sent them

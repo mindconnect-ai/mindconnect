@@ -3,6 +3,7 @@ package ai.mindconnect.agent.tools.code;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -69,7 +70,7 @@ public final class CodeLanguages {
                 throw new IllegalArgumentException(
                         "Invalid code-exec language entry (expected name=image[|command]): " + trimmed);
             }
-            String name = trimmed.substring(0, eq).trim().toLowerCase();
+            String name = trimmed.substring(0, eq).trim().toLowerCase(Locale.ROOT);
             String rest = trimmed.substring(eq + 1).trim();
             int pipe = rest.indexOf('|');
             String image = pipe < 0 ? rest : rest.substring(0, pipe).trim();

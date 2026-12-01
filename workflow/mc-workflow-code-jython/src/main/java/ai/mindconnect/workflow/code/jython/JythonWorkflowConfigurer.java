@@ -23,9 +23,6 @@ import org.python.jsr223.PyScriptEngineFactory;
  * <pre>{@code
  * assignVariables.add(new VariableAssignment("result", "python: x * 2"));
  * }</pre>
- *
- * <p>Note: uses the thread context classloader to ensure Jython's
- * {@code META-INF/services} entry is visible in all deployment environments.
  */
 public final class JythonWorkflowConfigurer implements WorkflowConfigurer {
 
@@ -35,8 +32,6 @@ public final class JythonWorkflowConfigurer implements WorkflowConfigurer {
     @Override
     public void configure(WorkflowContextFactory factory) {
         ScriptExecutor executor = getOrCreate(factory);
-        // Use thread-context classloader so Jython's service entry is visible
-        // in shaded-jar and OSGi deployments
         PyScriptEngineFactory pyFactory = new PyScriptEngineFactory();
         executor.register("python", pyFactory);
         executor.register("jython", pyFactory);

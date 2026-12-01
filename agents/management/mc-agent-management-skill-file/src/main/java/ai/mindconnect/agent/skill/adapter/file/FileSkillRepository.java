@@ -23,7 +23,7 @@ import java.util.Optional;
  * <p>One document per skill, like every other thing an operator creates
  * here. The {@code SKILL.md} files a project or a user keeps are a
  * different matter: those are read where they lie and never written
- * ({@code DirectorySkillResolver} of mc-agent-capabilities).
+ * ({@code DirectorySkillResolver} of mc-agent-loop).
  *
  * <p>{@link #save} checks the version a skill carries against the stored one
  * and stores it one higher, both under the file's write lock — two edits of
@@ -52,7 +52,7 @@ public class FileSkillRepository implements SkillRepository {
 
     @Override
     public Optional<Skill> findById(SkillId id) {
-        // The directory is flat: a file of another tenant with the same value is not this skill.
+        // A file whose content carries another id is not this skill.
         return skills.find(id).filter(skill -> skill.id().equals(id));
     }
 

@@ -241,7 +241,7 @@ public final class SessionRuntimeBuilder {
         return this;
     }
 
-    /** Where "allow for good" is kept, in place of the memory of this process. */
+    /** Where "allow for good" is kept. */
     public SessionRuntimeBuilder approvalMemory(ApprovalMemory approvalMemory) {
         part.approvalMemory = approvalMemory;
         return this;

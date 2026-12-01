@@ -24,7 +24,7 @@ import java.util.List;
  *
  * <p>Separate from {@link Mailbox} because it is a separate server, separate
  * credentials and — for most users — not configured at all. An account without
- * {@code MC_SMTP_HOST} reads and does not write, and the tool says so instead
+ * an SMTP server reads and does not write, and the tool says so instead
  * of failing somewhere inside a connect.
  */
 public final class MailSender {

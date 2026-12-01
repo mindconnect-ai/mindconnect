@@ -33,10 +33,6 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * brake. The round knows nothing of it — which limits the round to its
  * actual topic: what to do in this one revolution.
  *
- * <p>The loop is not an apparatus. Whoever wants more — compaction,
- * summaries, reviewers — writes it into this loop or around it, instead of
- * slipping it under the round as an advisor.
- *
  * <p>One instance serves every turn. What it remembers of a turn lasts as
  * long as one call: which requests are underway here, and which of those
  * were told to stop.
@@ -160,9 +156,7 @@ public final class DefaultAgentLoop implements AgentLoop {
 
             AgentRoundAdvisor.RoundContext context = new AgentRoundAdvisor.RoundContext(
                     turnId, sessionId, List.copyOf(history));
-            // Advisors wrap the round like an onion: the reviewer chain sees
-            // (and may rewrite) an ANSWERED outcome BEFORE anything is
-            // persisted — the conversation only ever holds the reviewed text.
+            // Advisors wrap the round, the first one outermost.
             AgentRoundAdvisor.Execution execution =
                     () -> round.execute(turnId, sessionId, history, turn.events());
             for (int i = advisors.size() - 1; i >= 0; i--) {
@@ -211,8 +205,7 @@ public final class DefaultAgentLoop implements AgentLoop {
                         // must not stay open: a tool call without a result is a
                         // history no provider accepts, and the forced answer
                         // that follows would fail on it. Close each with an
-                        // error that says why — the model reads it, and the
-                        // fold sees a finished call, never one to run later.
+                        // error that says why — the model reads it.
                         record(turn, history, refusedResults(history, maxRounds));
                         return TurnOutcome.incomplete(
                                 TurnOutcome.IncompleteReason.MAX_ROUNDS, total, modelRounds);

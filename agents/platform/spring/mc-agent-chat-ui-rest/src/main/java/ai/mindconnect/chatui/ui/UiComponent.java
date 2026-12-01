@@ -7,13 +7,8 @@ import ai.mindconnect.ui.model.UiNode;
  * render itself as a {@link UiNode}.
  *
  * <p>Components are <b>app-specific</b> (they bind a domain model to a
- * UI tree) and intentionally <b>stateless</b>: the model goes in via
- * the constructor, every method returns a fresh node or patch
- * operation. The same component instance can therefore be used to
- * render a full page (via {@link #render()}) <i>and</i> to produce
- * patch operations (via component-level helpers like
- * {@code MessageListComponent.appendUserMessage(...)}) without ever
- * mutating its own state.
+ * UI tree): built per request from the model, configured by their
+ * {@code with*()} setters before {@link #render()}.
  *
  * <p>The {@link #id()} contract is important: patches target elements
  * by id, so every component must surface the same id it uses when

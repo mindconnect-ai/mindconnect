@@ -9,6 +9,7 @@ import ai.mindconnect.agent.tool.port.out.CommandRunner;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -69,7 +70,7 @@ public class RemoteCodeExecuteTool implements Tool {
     }
 
     public String execute(Map<String, Object> arguments) {
-        String languageName = String.valueOf(arguments.get("language")).toLowerCase();
+        String languageName = String.valueOf(arguments.get("language")).toLowerCase(Locale.ROOT);
         String interpreter = INTERPRETERS.get(languageName);
         if (interpreter == null) {
             return "Error: unknown language '" + languageName + "'. Available: " + String.join(", ", languages());

@@ -10,12 +10,12 @@ import java.util.Objects;
  * for a mailbox on an arbitrary IMAP server — and one stored result either
  * way, so nothing downstream has to care which was used.
  *
- * <p>A provider may offer both: "Verbinden mit Google" beside "Anderes
- * Postfach (IMAP)" on the same card.
+ * <p>A provider may offer both on the same card: an OAuth sign-in beside a
+ * form for another IMAP mailbox.
  */
 public sealed interface Acquisition {
 
-    /** A short word for the button: "Verbinden", "Zugangsdaten eingeben". */
+    /** A short word for the button: "Connect", "Add manually". */
     String label();
 
     /**

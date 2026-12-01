@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 /**
  * The declared {@link MetadataField}s of one index, and what follows from
  * them: values normalised on the way in, filters checked before a search,
- * and — for the heap indexes — the comparison itself.
+ * and — for {@link MemoryEmbeddingIndex} — the comparison itself.
  */
 public final class MetadataFields {
 
@@ -110,7 +110,7 @@ public final class MetadataFields {
         return resolved;
     }
 
-    /** Whether chunk metadata passes every resolved filter — the heap indexes' comparison. */
+    /** Whether chunk metadata passes every resolved filter — {@link MemoryEmbeddingIndex}'s comparison. */
     public static boolean matches(List<ResolvedFilter> filters, Map<String, String> metadata) {
         for (ResolvedFilter resolved : filters) {
             MetadataFilter filter = resolved.filter();

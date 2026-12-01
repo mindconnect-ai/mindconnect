@@ -69,7 +69,14 @@ class MemoryPluginTest {
         // A fresh store too: what a session kept, the summary among it, goes with the store.
         stored = null;
         registry.provide(TokenCounter.class, () -> String::length);
-        registry.provide(PromptRenderer.class, () -> (template, variables) -> template);
+        // Fills {name} with what it is handed, so a test sees which variables a template was rendered with.
+        registry.provide(PromptRenderer.class, () -> (template, variables) -> {
+            String rendered = template;
+            for (Map.Entry<String, Object> variable : variables.entrySet()) {
+                rendered = rendered.replace("{" + variable.getKey() + "}", String.valueOf(variable.getValue()));
+            }
+            return rendered;
+        });
         registry.provide(ModelGateway.class, () -> new ModelGateway() {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
@@ -171,6 +178,18 @@ class MemoryPluginTest {
         assertThat(summaryRequests).isEmpty();
         assertThat(remembered).isEmpty();
         assertThat(memory.summary()).isEmpty();
+    }
+
+    @Test
+    void the_working_memory_renders_the_instructions_with_the_facts_a_turn_renders_them_with() {
+        stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
+                new AgentDefinition("helper", "Helps.", "I am {agent_name} for {user_id} in {session_id}.",
+                        ModelSettings.NONE, List.of(), 5, Map.of()),
+                Map.of(), Instant.EPOCH);
+
+        WorkingMemory memory = registry.get(MemoryInspection.class).inspect(SessionId.of("s1"));
+
+        assertThat(memory.instructions()).isEqualTo("I am helper for ada in s1.");
     }
 
     @Test

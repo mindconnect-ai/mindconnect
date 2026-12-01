@@ -107,15 +107,15 @@ final class AgentLoopFactory {
         };
     }
 
-    /**
-     * Which tools a loop takes and the rules its calls are asked by: the program's, behind what the
-     * agent's own bindings say.
-     */
     /** Whether a rule takes the tool away; whether the tool asks makes no difference to that. */
     private boolean denied(String toolName) {
         return PermissionRule.effectOf(permissionRules, toolName, unruled, () -> false) == PermissionEffect.DENY;
     }
 
+    /**
+     * Which tools a loop takes and the rules its calls are asked by: the program's, behind what the
+     * agent's own bindings say.
+     */
     private record ToolChoice(Predicate<String> named, List<PermissionRule> rules) { }
 
     private static String withListing(String instructions, String skillListing) {

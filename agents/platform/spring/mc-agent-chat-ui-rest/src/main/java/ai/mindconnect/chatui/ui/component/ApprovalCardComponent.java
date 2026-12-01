@@ -17,7 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *
  * <p>One shape for every open question — a root tool call or a sub-agent's —
  * because the answer is a plain dispatch identified by the call id alone and
- * the {@code ToolApprovalRepository} knows the rest.
+ * the turn's open interruptions know the rest.
  *
  * <p>Static by nature: a card is built from a request, not from a session's
  * state, and both the historic render and the live stream need the same one.
@@ -48,16 +48,8 @@ public final class ApprovalCardComponent {
     }
 
     /**
-     * The approval card — ONE shape for every open question (root tool or
-     * sub-agent alike): the answer is a plain dispatch identified by callId
-     * alone, the ToolApprovalRepository knows the rest. The turn never ended, so
-     * there is no stream to start — the ORIGINAL stream carries the
-     * continuation once the parked tool task is woken.
-     */
-    /**
      * One answer to an approval card. The three buttons differ in exactly two
-     * values — whether it is a yes, and how far it reaches — which the old
-     * concatenated query string buried among the punctuation. Passing them as
+     * values — whether it is a yes, and how far it reaches. Passing them as
      * arguments also hands the encoding of callId to the URI builder.
      */
     private static UiTrigger answer(SessionId sessionId, String callId, boolean approved, String scope) {

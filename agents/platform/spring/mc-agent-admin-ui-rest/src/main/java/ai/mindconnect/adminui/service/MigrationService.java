@@ -31,8 +31,8 @@ import java.util.Optional;
  * ({@code initial-data/**} in every jar on the classpath) against what is
  * currently stored.
  *
- * <p>Where {@code ai.mindconnect.adminui.InitialDataLoader} silently imports new
- * records at startup and skips differing ones, this service surfaces every
+ * <p>Where {@code ai.mindconnect.adminui.InitialDataLoader} imports new
+ * records at startup, this service surfaces every
  * pending change (new <em>and</em> changed) so an admin can review the diff in
  * the Migrations tab and apply or ignore each one individually — as a whole, or
  * one field at a time (see {@link #applyField}).

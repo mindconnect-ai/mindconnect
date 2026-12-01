@@ -16,7 +16,7 @@ import java.util.ServiceLoader;
  * {@link ServiceLoader}.
  *
  * <p>Each module that ships a
- * {@code META-INF/services/ai.mindconnect.workflow.api.execution.WorkflowConfigurer}
+ * {@code META-INF/services/ai.mindconnect.workflow.execution.WorkflowConfigurer}
  * file is discovered and applied automatically.  No explicit wiring code is
  * needed — adding a module to the classpath is sufficient. The JSON support
  * ({@link JsonWorkflowConfigurer}) is applied after them with the caller's
@@ -26,15 +26,6 @@ import java.util.ServiceLoader;
  * <pre>{@code
  * // All step types and resolvers present on the classpath are registered:
  * WorkflowContextFactory factory = SpiWorkflowContextFactory.create(json);
- * WorkflowExecutorService service = new WorkflowExecutorService(factory);
- * }</pre>
- *
- * <p>To add custom configuration on top of SPI discovery, call
- * {@link #create(JsonMapperFactory)} and then modify the returned factory before building the
- * executor service:
- * <pre>{@code
- * WorkflowContextFactory factory = SpiWorkflowContextFactory.create(json);
- * factory.setBaseDir("/data/workflows");
  * WorkflowExecutorService service = new WorkflowExecutorService(factory);
  * }</pre>
  */

@@ -35,9 +35,9 @@ import java.util.Objects;
  * @param description    what the model is told about it; null inherits
  * @param params         the parameters this binding fixes, by parameter name —
  *                       in practice {@code {"account": "arbeit"}}, naming one of
- *                       the user's connections. Flat: the wrapping into an
- *                       agent binding's {@code overrides.params} happens where
- *                       the binding is built, not here.
+ *                       the user's connections. Flat: they become the
+ *                       binding's fixed parameters where the binding is
+ *                       built, not here.
  *                       A pinned parameter is written over whatever the model
  *                       passed and is taken out of the schema it sees
  * @param enabled        false hides the tool from this user's chats; null and
@@ -77,7 +77,6 @@ public record UserTool(
         params = params == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(params));
     }
 
-    /** A tool the user adds to every agent they chat with, under its own name. */
     /**
      * One tool of a set row, as the user set it: whether it is in, and whether
      * it asks first. Absent means in, and asking only if the row asks.
@@ -89,6 +88,7 @@ public record UserTool(
         public static Member on() { return new Member(true, null); }
     }
 
+    /** A tool the user adds to every agent they chat with, under its own name. */
     public static UserTool added(UserId userId, String toolName, Instant now) {
         return new UserTool(UserToolId.random(), userId, null, toolName, null, null,
                 Map.of(), true, null, Map.of(), now, now);

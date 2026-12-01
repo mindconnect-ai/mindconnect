@@ -46,12 +46,8 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
     private static final MediaType OCTET_STREAM = MediaType.get("application/octet-stream");
 
     /**
-     * How long one transcription may take. The shared client deliberately has
-     * no read timeout — it also carries the chat's SSE streams, which must
-     * stay open — but a job that runs on the task queue needs an end: an
-     * endpoint that accepts the connection and then goes quiet would
-     * otherwise hold a worker and leave the task running for ever. Generous,
-     * because transcription is slow: a long recording takes minutes.
+     * How long one transcription may take at most. Generous, because
+     * transcription is slow: a long recording takes minutes.
      */
     private static final Duration CALL_TIMEOUT = Duration.ofMinutes(15);
 

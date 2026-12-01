@@ -13,6 +13,7 @@ import ai.mindconnect.ui.model.UiTrigger;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -179,7 +180,7 @@ public final class ChatToolsPickerComponent {
                                              java.util.function.Function<T, String> label,
                                              java.util.function.Function<T, UiTrigger> click) {
         for (T choice : choices) {
-            String id = idPrefix + "-" + choice.name().toLowerCase();
+            String id = idPrefix + "-" + choice.name().toLowerCase(Locale.ROOT);
             item.action(choice == current
                     ? UiAction.primary(id, label.apply(choice))
                     : UiAction.secondary(id, label.apply(choice)).onClick(click.apply(choice)));
@@ -194,7 +195,7 @@ public final class ChatToolsPickerComponent {
 
     /** A node id has to survive being a DOM id — a tool name or a group need not. */
     static String slug(String value) {
-        return value == null ? "" : value.toLowerCase().replaceAll("\\W+", "-");
+        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("\\W+", "-");
     }
 
     /**

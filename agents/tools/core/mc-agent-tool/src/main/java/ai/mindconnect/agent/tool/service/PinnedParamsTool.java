@@ -11,28 +11,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Enforces agent-pinned tool parameters. An {@link ToolBinding} override under
- * the {@code params} key is a map of parameter name → value that the agent's
- * configuration dictates: those values are written over whatever the LLM
- * passed <em>before</em> the tool executes, and the pinned parameters are
- * stripped from the schema the LLM sees — it cannot set what it is never
- * offered.
- *
- * <p>Applied centrally by {@link SpiToolRegistry#resolve}, so pinning works
- * uniformly for every tool source (built-in factories and multi-tool
- * providers alike) without the individual tool knowing about it.
- *
- * <p>Example agent-tool override:
- * <pre>{@code
- *   "overrides": { "params": { "language": "python" } }
- * }</pre>
- * makes {@code code_execute} a Python-only tool for that agent: the LLM is
- * not offered a {@code language} parameter, and any value it passed anyway
- * would be replaced.
+ * Fixes {@link ToolBinding#fixedParameters()}: written over the model's
+ * arguments before the tool executes and removed from the schema the model
+ * sees — it cannot set what it is never offered.
  */
 public final class PinnedParamsTool implements Tool {
 
-    /** Key inside {@link ToolBinding#overrides()} holding the pinned map: {@link ToolBinding#FIXED_PARAMETERS}. */
+    /** {@link ToolBinding#FIXED_PARAMETERS}. */
     public static final String OVERRIDE_KEY = ToolBinding.FIXED_PARAMETERS;
 
     private final Tool delegate;
@@ -43,7 +28,7 @@ public final class PinnedParamsTool implements Tool {
         this.pinned = pinned;
     }
 
-    /** Wraps {@code delegate} when the agent tool pins parameters; identity otherwise. */
+    /** Wraps {@code delegate} when the binding fixes parameters; identity otherwise. */
     public static Tool wrap(ToolBinding binding, Tool delegate) {
         if (binding == null || delegate == null) {
             return delegate;

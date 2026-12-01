@@ -11,15 +11,8 @@ import java.util.function.Function;
 /**
  * Resolves {@code ${varName}} and {@code ${varName.path}} placeholders in strings.
  *
- * <p>Instantiate via the no-arg constructor (which registers {@link MapPathAccessor}
- * by default) or build a custom instance and add further {@link PathAccessor}
- * implementations to support Beans, Records, JSON strings, etc.:
- *
- * <pre>
- *   StringVariableReplacer replacer = new StringVariableReplacer();
- *   replacer.addPathAccessor(new BeanPathAccessor());
- *   ctxFactory.setStringVariableReplacer(replacer);
- * </pre>
+ * <p>The no-arg constructor registers the map, bean and record accessors;
+ * {@code addPathAccessor} appends further {@link PathAccessor} implementations.
  *
  * <p>Path traversal algorithm for {@code ${root.a.b}}:
  * <ol>
@@ -27,7 +20,7 @@ import java.util.function.Function;
  *   <li>Find the first {@link PathAccessor} where {@link PathAccessor#supports} returns true.
  *   <li>Ask that accessor to read {@code "a.b"} from the root value.
  *   <li>Fall back to a flat lookup of the full key {@code "root.a.b"} when no accessor matches
- *       (backwards compatibility for flat variable names that contain dots).
+ *       (for flat variable names that contain dots).
  * </ol>
  */
 public class StringVariableReplacer {

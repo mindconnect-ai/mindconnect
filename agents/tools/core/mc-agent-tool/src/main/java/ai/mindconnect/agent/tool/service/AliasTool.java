@@ -7,26 +7,15 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 /**
- * Lets an agent expose a registry tool under its own name. The override
- * {@code {"tool": "vector_search"}} means: resolve THAT factory, but present
- * it to the LLM as this {@link ToolBinding}'s {@code name}. An agent can
- * therefore carry the same underlying tool twice without collision — e.g.
- * {@code search_project_docs} pinned to a knowledge store next to the plain
- * session-scoped {@code vector_search} — and the alias name itself documents
- * intent to the model.
+ * Shows a registry tool under the binding's own name ({@link ToolBinding#forTool}),
+ * so an agent can carry the same underlying tool twice without collision.
  *
- * <p>The <em>name</em> is all this changes. The agent's description is
- * applied by {@link DescribedTool}, for aliased and plain tools alike:
- * carrying it here meant it only ever reached the model when a tool happened
- * to be aliased, which made the description field on every other agent tool
- * look effective while doing nothing.
- *
- * <p>Applied by {@link SpiToolRegistry} before parameter pinning, so pins
+ * <p>Applied before parameter pinning, so pins
  * reference the underlying tool's real parameter names.
  */
 public final class AliasTool implements Tool {
 
-    /** Override key naming the registry tool to resolve instead of the agent-tool name: {@link ToolBinding#TOOL}. */
+    /** The metadata key naming the registry tool to resolve instead of the binding's name: {@link ToolBinding#TOOL}. */
     public static final String OVERRIDE_KEY = ToolBinding.TOOL;
 
     private final Tool delegate;
@@ -37,12 +26,12 @@ public final class AliasTool implements Tool {
         this.name = name;
     }
 
-    /** The registry name to resolve for this agent tool: alias target, else the tool's own name. */
+    /** The registry name to resolve for this binding: alias target, else the binding's own name. */
     public static String registryName(ToolBinding binding) {
         return binding.tool().orElse(binding.name());
     }
 
-    /** Wraps {@code delegate} under the agent tool's name when aliased; identity otherwise. */
+    /** Wraps {@code delegate} under the binding's name when aliased; identity otherwise. */
     public static Tool wrap(ToolBinding binding, Tool delegate) {
         if (binding == null || delegate == null
                 || registryName(binding).equals(binding.name())) {

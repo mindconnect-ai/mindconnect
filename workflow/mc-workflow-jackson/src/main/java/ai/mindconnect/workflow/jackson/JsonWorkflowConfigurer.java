@@ -24,11 +24,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *   json: true                        → Boolean
  * </pre>
  *
- * <p>The configurer appends the {@link JsonExpressionResolver} to an existing
- * {@link CompositeExpressionResolver} when one is already installed, or wraps
- * the existing resolver in a new {@code CompositeExpressionResolver} if not.
- * If no resolver is set at all, it installs the {@code JsonExpressionResolver}
- * directly.
+ * <p>The configurer appends the {@link JsonExpressionResolver} to the
+ * factory's {@link CompositeExpressionResolver}.
  *
  * <p>It is not found by the {@link java.util.ServiceLoader}: it needs the
  * installation's {@link JsonMapperFactory}, which a configurer the loader

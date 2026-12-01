@@ -37,7 +37,7 @@ import java.util.Optional;
  *
  * <p>Outcomes map to LLM-readable text: the workflow result on success, a descriptive error
  * on failure, and for a halt (human-in-the-loop suspension) a message naming the inputs the
- * halt is waiting for — resuming from an agent is not supported yet.
+ * halt is waiting for — resuming from an agent is not supported.
  */
 final class WorkflowTool implements Tool {
 

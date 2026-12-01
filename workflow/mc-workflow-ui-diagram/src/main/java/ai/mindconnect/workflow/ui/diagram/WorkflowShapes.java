@@ -117,7 +117,7 @@ public final class WorkflowShapes {
     }
 
     // -----------------------------------------------------------------------
-    // Containers — used by BuildContext.runInContainer
+    // Containers
     // -----------------------------------------------------------------------
 
     /** Branch of an If — wraps the steps of one then/else block. The

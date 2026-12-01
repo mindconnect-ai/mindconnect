@@ -7,9 +7,9 @@ import java.util.Optional;
 /**
  * The queue port: submit data-only tasks, observe them by id, cancel them
  * cooperatively. Implementations: {@code LocalTaskQueue} (virtual threads,
- * pluggable {@link TaskStore}); a cluster implementation shares the SAME
- * interface and store schema (DB claim via SKIP LOCKED + lease) — callers
- * never notice the difference.
+ * pluggable {@link TaskStore}); a cluster runs the same queue on a shared
+ * store (DB claim via SKIP LOCKED + lease) — callers never notice the
+ * difference.
  *
  * <p>Sub-agent pattern (concept 11): a worker that needs work done by another
  * task SUBMITS it (with {@code priority = depth}, so children overtake roots)

@@ -17,7 +17,7 @@ import ai.mindconnect.mcp.gateway.domain.McpTool;
  * <p>The port exists so that "the MCP machinery" can live in this JVM or on
  * a server of its own without the caller noticing. Everything it hands out
  * is data — no connections, no handles, no live objects. That is what
- * keeps an HTTP implementation possible (concept 21 §5.2).
+ * keeps an HTTP implementation possible.
  *
  * <p>Like every store, a gateway serves the one namespace its process is
  * bound to; nothing here names it.
@@ -40,9 +40,6 @@ public interface McpGateway {
     /**
      * Every enabled registration. Cheap and side-effect free — no server is
      * contacted.
-     *
-     * <p>A per-user visibility filter would narrow this further and is not
-     * here yet.
      */
     List<McpServerInfo> servers();
 

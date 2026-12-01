@@ -49,7 +49,7 @@ import java.util.stream.Stream;
  * too few hits — or none — for a selection that is a small share of the table.
  * An exact scan is cheap up to some tens of thousands of chunks per search.
  *
- * <p>A declared {@link MetadataField} is kept in {@value #FIELDS} and gets a
+ * <p>A declared {@link MetadataField} is kept in {@code <table>_field} and gets a
  * partial expression index on {@code (namespace, meta->>'key')} for its entity
  * type — a number cast to {@code numeric}, a timestamp as its fixed UTC text,
  * which sorts the way the instants do.
@@ -90,7 +90,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
     /** This index's table, and beside it {@code <table>_field} for the declared fields. */
     private final String table;
     private final String fieldsTable;
-    /** The declared fields as last read from {@value #FIELDS}; other processes may declare more. */
+    /** The declared fields as last read from {@code <table>_field}; other processes may declare more. */
     private volatile MetadataFields fields = new MetadataFields();
 
     private volatile boolean schemaReady;

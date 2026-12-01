@@ -89,8 +89,8 @@ public final class VectorStoreDetailPage extends AdminPage {
             page.child(UiText.of("vs-ingest-result", message).withCssClass("task-card-body"));
         }
 
-        // Drag & drop straight into the store: the file is saved under the
-        // tools base dir and pushed through the instance's ingestion workflow.
+        // Drag & drop straight into the store: the file is stored and pushed
+        // through the instance's ingestion workflow.
         if (instance.ingestionWorkflow() != null && !instance.ingestionWorkflow().isBlank()) {
             page.child(UiUpload
                     .of("vs-upload", "Upload & Ingest")

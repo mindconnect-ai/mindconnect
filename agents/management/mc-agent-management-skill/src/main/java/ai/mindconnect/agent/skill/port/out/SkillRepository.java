@@ -9,7 +9,7 @@ import java.util.Optional;
 /**
  * Outbound port for the skills this installation stores — the ones created
  * in the admin UI, as opposed to those a project or a user keeps in files
- * ({@code DirectorySkillResolver} of mc-agent-capabilities).
+ * ({@code DirectorySkillResolver} of mc-agent-loop).
  *
  * <p>{@link #save} carries the same version check every other store here
  * does: a skill saves only against the version it was read with.

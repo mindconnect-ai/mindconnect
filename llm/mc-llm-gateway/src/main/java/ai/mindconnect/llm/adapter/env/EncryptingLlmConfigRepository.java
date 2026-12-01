@@ -59,14 +59,14 @@ public class EncryptingLlmConfigRepository implements LlmConfigRepository {
     private String encryptKey(String apiKey) {
         if (apiKey == null) return null;
         if (apiKey.startsWith(EncryptionHelper.ENC)) {
-            return encryption.reencryptEarlierScheme(apiKey); // already encrypted — don't double-encrypt
+            return encryption.reencryptEarlierScheme(apiKey);
         }
         if (apiKey.startsWith(EncryptionHelper.PLAIN)) {
             return apiKey;
         }
         if (EnvVarResolver.containsPlaceholder(apiKey)) {
-            // ${VAR} reference — store verbatim. It is resolved at use time
-            // (LlmConfig.resolved()) and the resolved value may itself carry an
+            // ${VAR} reference — store verbatim. It is resolved per call by the
+            // SecretResolver and the resolved value may itself carry an
             // enc:/plain: tag. Encrypting it here would destroy the placeholder.
             return apiKey;
         }

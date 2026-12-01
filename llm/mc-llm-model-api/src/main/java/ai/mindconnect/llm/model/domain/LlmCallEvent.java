@@ -41,7 +41,7 @@ public record LlmCallEvent(
         /**
          * Verbatim SSE event blocks the provider streamed back, in arrival
          * order. One element per blank-line-separated event block as defined
-         * by the SSE spec. Empty for failed calls (see {@link #errorBody}).
+         * by the SSE spec.
          */
         List<String> responseEvents,
         /** What the model said, reassembled from the deltas; {@code null} when nothing arrived before the call failed. */

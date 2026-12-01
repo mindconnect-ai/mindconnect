@@ -18,21 +18,13 @@ import java.util.OptionalInt;
  * @param deferred whether the tool is held back until the agent searches for
  *                 it. An agent with many tools would otherwise carry every
  *                 definition in every model call; what it can find stays
- *                 exactly what its definition names
+ *                 exactly what its definition names. A session holds it back
+ *                 (its tool search, {@code ToolSearchPlugin}); a bare loop has
+ *                 no search and offers it like any other tool
  * @param metadata what this agent sets for the tool and the runtime does not
  *                 read: parameters fixed in advance, a description of its
  *                 own, whether a call has to be approved. Whoever resolves
  *                 the tool or rules on it reads its own keys
- *
- * <p>Where it takes effect: whether a call asks first ({@link #withNeedsApproval}) and whether the tool is
- * held back ({@link #deferred}) hold wherever the agent runs. The tool's own name for another
- * ({@link #forTool}), parameters fixed or required ({@link #withFixedParameter},
- * {@link #withRequiredParameter}) and a description of its own ({@link #withDescription}) are applied where
- * the tool is made for the agent from the tool registry: in an installation ({@code ManagementRuntimeBuilder},
- * the Spring starters) and in a session runtime with the tool registry plugin. A loop
- * ({@code AgentLoopBuilder}) and a session runtime that is handed its tools as they are
- * ({@code SessionRuntimeBuilder.tool}) offer each tool under its own name, as it is. A result limit
- * ({@link #withMaxResultChars}) holds where the tool result plugin is installed, as in every installation.
  */
 public record ToolBinding(String name, boolean deferred, Map<String, Object> metadata) {
 

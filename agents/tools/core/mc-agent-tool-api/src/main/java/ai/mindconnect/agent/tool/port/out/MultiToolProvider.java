@@ -73,8 +73,7 @@ public interface MultiToolProvider {
      * registered server, and its tools want to be read per server rather than
      * as one heap of forty. Returns the source's name — a server id, a
      * store, whatever the provider groups by — or {@code null} for tools
-     * that have no such source, which is the default and what every existing
-     * provider does.
+     * that have no such source (the default).
      *
      * <p>Presentation only. Tool names stay unique across the whole
      * registry, so nothing resolves differently because of a subgroup.

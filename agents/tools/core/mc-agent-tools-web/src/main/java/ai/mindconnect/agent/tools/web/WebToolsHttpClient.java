@@ -5,7 +5,7 @@ import okhttp3.OkHttpClient;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Lazy holder for the {@link OkHttpClient} the web tools share.
+ * Holder for the {@link OkHttpClient} the web tools share.
  *
  * <p>The client is built inside this module rather than pulled from the
  * host application's Spring context: the LLM-gateway's primary

@@ -13,7 +13,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
  * <h3>Design</h3>
  * All Jackson annotations ({@code @JsonTypeInfo}, {@code @JsonIgnore}, etc.)
  * are applied via <em>mixins</em> rather than on the domain classes themselves.
- * This keeps {@code mc-workflow-api} completely free of Jackson.
+ * This keeps {@code mc-workflow} completely free of Jackson.
  *
  * <h3>Polymorphism strategy</h3>
  * {@code StepData} uses {@code @JsonTypeInfo(use = Id.CLASS)} so that the full

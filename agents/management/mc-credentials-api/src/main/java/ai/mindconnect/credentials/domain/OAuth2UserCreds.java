@@ -8,11 +8,6 @@ import java.util.Objects;
 /**
  * OAuth2 access + refresh token pair plus issuance metadata.
  *
- * <p>{@code metadata} is a free-form bag for vendor-specific post-auth
- * enrichment, e.g. Atlassian's {@code cloudid} or the tenant id resolved
- * after the initial token exchange. The {@code OAuthProviderHandler#enrich}
- * hook is the canonical place to populate it.
- *
  * <p>{@code refreshToken} may be {@code null} when the provider does not
  * support refresh (e.g. some classic GitHub OAuth flows).
  */

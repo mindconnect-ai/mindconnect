@@ -27,7 +27,7 @@ public final class LlmModel implements ModelGateway, AutoCloseable {
     private final LlmChatModelGateway gateway;
 
     /**
-     * @param gatewayBundle the gateway bundle that knows every one of {@code config}; the model owns it and closes it
+     * @param gatewayBundle the gateway bundle that knows every one of {@code configs}; the model owns it and closes it
      * @param defaultConfig the name of the config an agent runs on when its model settings name none
      */
     public LlmModel(LlmGatewayBundle gatewayBundle, List<LlmConfig> configs, String defaultConfig) {

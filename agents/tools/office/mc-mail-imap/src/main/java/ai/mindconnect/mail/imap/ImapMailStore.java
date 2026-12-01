@@ -21,17 +21,13 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * A mailbox over IMAP or POP3, with SMTP for sending — the
- * {@code mc-agent-tools-email} machinery behind {@link MailStore}.
+ * A mailbox over IMAP or POP3, with SMTP for sending.
  *
  * <p><b>One connection per call, not one per store.</b> The tool module made
  * that choice for a reason that holds here too: a pooled IMAP connection has
  * to stay honest across a password change and a server that drops it while
  * idle, and a connect is a round-trip, not a session. A screen that shows a
  * folder makes one; the cost is visible and bounded.
- *
- * <p>The exception here is {@link #list}, which opens the folder once and
- * searches it twice — see there.
  */
 public final class ImapMailStore implements MailStore {
 
@@ -348,10 +344,6 @@ public final class ImapMailStore implements MailStore {
                 .thenComparing(MailFolder::name, String.CASE_INSENSITIVE_ORDER);
     }
 
-    /**
-     * How much of a body the reading pane gets. Generous — a person reads the
-     * whole mail, unlike a model, which is why the tool module's default is a
-     * tenth of this.
-     */
+    /** How much of a body the reading pane gets. */
     static final int MAX_BODY_CHARS = 200_000;
 }

@@ -5,8 +5,7 @@ import ai.mindconnect.agent.registry.domain.RegistryPackage;
 import ai.mindconnect.agent.registry.domain.RegistrySource;
 
 /**
- * Reads a registry repository. Two calls, because a registry is two things:
- * an index, and the files it points at.
+ * Reads a registry repository: its index, its files and its package manifests.
  *
  * <p>The port says nothing about GitHub. The default adapter fetches raw
  * files over HTTPS, a test hands back strings from a map, and an installation
@@ -37,7 +36,7 @@ public interface RegistryClient {
      * The package manifest at {@code path}.
      *
      * <p>Parsing lives here rather than in the import service for the same
-     * reason the index does: the core module knows the shape of a manifest,
+     * reason the index does: the -api module knows the shape of a manifest,
      * not the library that reads JSON.
      *
      * @throws ai.mindconnect.agent.registry.domain.RegistryException when the

@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One open connection to one mailbox, for the length of one tool call.
+ * One open connection to one mailbox, for the length of one request.
  *
  * <p>Opened and closed per call, not pooled. A pool would have to be keyed by
  * user and kept honest across a password change, a token expiry and a server
@@ -809,7 +809,7 @@ public final class Mailbox implements AutoCloseable {
     @Override
     public void close() {
         try {
-            if (folder.isOpen()) folder.close(false);   // false: never expunge, we delete nothing
+            if (folder.isOpen()) folder.close(false);   // false: expunge only through expungeOnly
         } catch (MessagingException e) {
             log.debug("Could not close folder {}: {}", folder.getFullName(), e.getMessage());
         }

@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -145,7 +146,7 @@ public final class TaskMonitorComponent {
                 .icon(icon(view.task()))
                 .open(true);
         node.labelNode(row(view, userId, now));
-        node.withCssClass("task-monitor-node task-monitor-node--" + view.status().name().toLowerCase());
+        node.withCssClass("task-monitor-node task-monitor-node--" + view.status().name().toLowerCase(Locale.ROOT));
         return node;
     }
 
@@ -177,7 +178,7 @@ public final class TaskMonitorComponent {
                 : task.status().name().toLowerCase();
         if (task.attempt() > 1 && !task.status().terminal()) label += " · attempt " + task.attempt();
         return text("task-status-" + view.id(), label,
-                "task-monitor-status task-monitor-status--" + task.status().name().toLowerCase());
+                "task-monitor-status task-monitor-status--" + task.status().name().toLowerCase(Locale.ROOT));
     }
 
     /** What finished last — a failure's reason is the thing one opens this for. */
@@ -191,7 +192,7 @@ public final class TaskMonitorComponent {
         for (TaskView view : snapshot.recent()) {
             UiTreeNode node = UiTreeNode.of("task-" + view.id(), view.label()).icon(icon(view.task()));
             node.labelNode(row(view, null, snapshot.at()));
-            node.withCssClass("task-monitor-node task-monitor-node--" + view.status().name().toLowerCase());
+            node.withCssClass("task-monitor-node task-monitor-node--" + view.status().name().toLowerCase(Locale.ROOT));
             if (view.task().failure() != null && view.task().failure().message() != null) {
                 node.content(text("task-failure-" + view.id(), view.task().failure().message(), "task-monitor-failure"));
                 node.open(false);
@@ -235,7 +236,7 @@ public final class TaskMonitorComponent {
         return task.status() == TaskStatus.QUEUED && task.startedAt() == null ? "waiting " + text : text;
     }
 
-    /** Ids of every live task, root first — handy for tests and logs. */
+    /** Ids of every live task. */
     static List<String> order(Snapshot snapshot) {
         List<String> ids = new ArrayList<>();
         for (TaskView v : snapshot.active()) ids.add(v.id());

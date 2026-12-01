@@ -12,7 +12,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
  * {@link Invocation} on the way in and the {@link Result} on the way out,
  * and may mutate either. Calling
  * {@link Chain#proceed(Invocation) chain.proceed(inv)} runs the next
- * advisor down — or, at the tail, the actual {@link Tool#execute(Map)}.
+ * advisor down — or, at the tail, the tool itself.
  *
  * <p>Typical uses:
  * <ul>
@@ -65,9 +65,6 @@ public interface ToolAdvisor {
      *
      * @param toolName  the tool's registered name (e.g. {@code "bash"})
      * @param arguments JSON-shaped argument map the LLM produced
-     * @param userId    end-user identifier (may be {@code "anonymous"})
-     * @param sessionId the chat session this call belongs to
-     * @param agentDefinitionId which agent issued the call
      * @param toolCallId LLM-supplied id for round-tripping tool results
      */
     record Invocation(

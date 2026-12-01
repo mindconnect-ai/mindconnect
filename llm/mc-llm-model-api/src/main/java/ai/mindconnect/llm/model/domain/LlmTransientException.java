@@ -7,7 +7,7 @@ package ai.mindconnect.llm.model.domain;
  * stream content is produced, so the call can be safely retried.
  *
  * <p>The generic retry decorator
- * ({@link ai.mindconnect.llm.gateway.service.RetryingLlmChatModel}) catches this and
+ * ({@code RetryingLlmChatModel}) catches this and
  * applies backoff; non-transient failures should remain plain
  * {@link RuntimeException}s so they propagate immediately.
  *

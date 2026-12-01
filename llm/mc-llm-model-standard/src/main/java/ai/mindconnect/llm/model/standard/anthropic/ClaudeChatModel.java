@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.model.standard.anthropic;
 
+import ai.mindconnect.llm.model.standard.LlmHttpError;
 import ai.mindconnect.llm.model.standard.SseBlockReader;
 import ai.mindconnect.llm.model.standard.SseStreamingChatModel;
 import ai.mindconnect.llm.model.standard.StreamDelta;
@@ -17,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Consumer;
@@ -88,6 +90,7 @@ public class ClaudeChatModel extends SseStreamingChatModel {
                                            Map<Integer, ToolCallBuilder> builders,
                                            Consumer<LlmChatStreamChunk> handler,
                                            List<String> blockTypes) {
+        if ("error".equals(eventType)) throw streamError(data);
         try {
             JsonNode root = objectMapper.readTree(data);
             switch (eventType) {
@@ -139,12 +142,33 @@ public class ClaudeChatModel extends SseStreamingChatModel {
                 case "message_start" -> {
                     return usage(root.path("message").path("usage"), null);
                 }
-                default -> { /* ping, error, etc. — ignore */ }
+                default -> { /* ping and event types added later — ignore */ }
             }
         } catch (Exception e) {
             log.warn("Failed to parse Claude event: {} — payload: {}", e.getMessage(), data);
         }
         return StreamDelta.NONE;
+    }
+
+    /**
+     * An {@code error} event in the middle of a stream: the answer so far is not whole. An
+     * overload or a rate limit is thrown as what its HTTP status (529, 429) would have been, so
+     * the turn fails with the same kind; anything else as a plain failure.
+     */
+    private RuntimeException streamError(String data) {
+        JsonNode error;
+        try {
+            error = objectMapper.readTree(data).path("error");
+        } catch (IOException e) {
+            return new RuntimeException("Anthropic stream reported an error: " + LlmHttpError.compact(data), e);
+        }
+        String type = error.path("type").asText("");
+        String message = "Anthropic stream reported " + type + ": " + error.path("message").asText("");
+        return switch (type) {
+            case "overloaded_error" -> new LlmTransientException(529, 0, message);
+            case "rate_limit_error" -> new LlmTransientException(429, 0, message);
+            default -> new RuntimeException(message);
+        };
     }
 
     /**
@@ -260,7 +284,7 @@ public class ClaudeChatModel extends SseStreamingChatModel {
                 // A user message with images / documents — content blocks,
                 // media inline as base64.
                 ObjectNode msgNode = messages.addObject();
-                msgNode.put("role", msg.role().name().toLowerCase());
+                msgNode.put("role", msg.role().name().toLowerCase(Locale.ROOT));
                 ArrayNode content = msgNode.putArray("content");
                 for (LlmContent part : msg.parts()) {
                     ObjectNode block = content.addObject();
@@ -279,7 +303,7 @@ public class ClaudeChatModel extends SseStreamingChatModel {
                 }
             } else {
                 ObjectNode msgNode = messages.addObject();
-                msgNode.put("role", msg.role().name().toLowerCase());
+                msgNode.put("role", msg.role().name().toLowerCase(Locale.ROOT));
                 msgNode.put("content", msg.content() != null ? msg.content() : "");
             }
         }

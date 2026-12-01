@@ -27,10 +27,6 @@ import java.util.Optional;
  *
  * <p>Invalidation is explicit: saving a registration or "Re-read tools" drops
  * the entry. No TTL, no image-tag check.
- *
- * <p>Grown out of {@code McpSchemaCache} in the gmail module, which said it
- * should be lifted "when a second MCP provider arrives" — this is that
- * moment.
  */
 final class McpDiscoveryCache {
 

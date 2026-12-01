@@ -92,7 +92,6 @@ public class NamespaceOnboardingFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    /** The signed-in user, or null when this request carries none. */
     /**
      * The user this request runs as — a browser session, a bearer JWT or an API
      * token alike, which is the same answer the scope binding works from.

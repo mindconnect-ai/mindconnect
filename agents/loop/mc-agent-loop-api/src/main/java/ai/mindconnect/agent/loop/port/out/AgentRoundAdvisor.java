@@ -13,11 +13,11 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
  *
  * <ul>
  *   <li>{@link #aroundRound} wraps the round's execution and may rewrite its
- *       outcome — the reviewer chain rewrites the final answer here, BEFORE
+ *       outcome — an answer hook may rewrite the final answer here, BEFORE
  *       anything is persisted, so the conversation only ever holds the
- *       reviewed text. Exceptions are real: they fail the turn.</li>
+ *       rewritten text. Exceptions are real: they fail the turn.</li>
  *   <li>{@link #afterRoundPersisted} sees what the round's messages became
- *       once they are durable — where tool-result compression hooks in.
+ *       once they are durable.
  *       Exceptions are logged and swallowed: nothing after persistence may
  *       cost the turn.</li>
  * </ul>

@@ -4,8 +4,7 @@ import ai.mindconnect.agent.EntityId;
 
 /**
  * Which registry — the same shape as every other id: a value and nothing
- * else. The namespace sits with the store that holds the source; one process
- * serves one.
+ * else. The namespace sits with the store that holds the source.
  */
 public record RegistrySourceId(String value) implements EntityId {
 

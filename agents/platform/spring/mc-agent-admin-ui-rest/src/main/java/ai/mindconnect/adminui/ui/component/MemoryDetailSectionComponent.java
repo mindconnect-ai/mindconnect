@@ -18,9 +18,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *   <li><b>Raw</b> — the underlying record JSON via the json-viewer.</li>
  *   <li><b>LLM View</b> — what the model actually sees: compressed
  *       stub if compression has run on the message, otherwise the
- *       original content. TOOL_CALL / TOOL_RESULT bodies (themselves
- *       JSON) route through the json-viewer too; everything else
- *       renders in a fenced markdown code block.</li>
+ *       original content. A tool call's calls (JSON) route through the
+ *       json-viewer too; everything else renders in a fenced markdown
+ *       code block.</li>
  * </ul>
  *
  * <p>The {@code seq} parameter selects the entry. {@link

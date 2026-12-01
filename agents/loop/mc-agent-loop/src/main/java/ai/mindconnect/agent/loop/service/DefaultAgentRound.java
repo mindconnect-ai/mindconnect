@@ -33,10 +33,8 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * 2. None open?        → ask the model
  * </pre>
  *
- * <p>This is the one place where a model call's instructions and tool offer
- * arise: the instructions as given, followed by what the {@link ToolResolver}
- * adds, and the tools it offers, put together anew for every call. A
- * capability is a resolver, so it reaches both by being handed over once.
+ * <p>The instructions and the tools the {@link ToolResolver} offers are put
+ * together anew for every call.
  *
  * <p>Cancellation needs nothing here: it is checked between rounds, and into
  * the one long model call the {@link ModelGateway} implementation carries it.
@@ -52,8 +50,8 @@ public final class DefaultAgentRound implements AgentRound {
     /**
      * @param instructions asked for every model call, so they may be rendered
      *                     from a template with what holds at that moment
-     * @param toolResolver what the model is offered, and what it adds to the
-     *                     instructions; running the calls is the executor's
+     * @param toolResolver what the model is offered; running the calls is the
+     *                     executor's
      * @param modelSettings the agent's model settings, handed to the model with
      *                      every call
      */

@@ -18,9 +18,9 @@ import java.util.stream.Collectors;
  *
  * <p>A tool is run with the caller's own binding — its pins, its alias, its
  * container settings — so a step cannot reach more than the caller could by
- * calling the tool itself. A tool that needs an approval in that binding is
- * refused: a step has nobody to ask, and running it anyway would take the
- * approval away.
+ * calling the tool itself. A tool that would ask for an approval when the
+ * caller calls it is refused: a step has nobody to ask, and running it anyway
+ * would take the approval away.
  *
  * @param tools  the caller's tool bindings, by name
  * @param agents the agents the caller may call, by name
@@ -60,7 +60,8 @@ public record CallerLimits(Map<String, ToolBinding> tools, Set<String> agents) {
         }
         if (binding.needsApproval()) {
             throw new IllegalStateException("step '" + step + "': tool '" + tool
-                    + "' asks for an approval in the calling agent's binding, which a workflow step cannot give");
+                    + "' asks for an approval when the calling agent uses it (its binding or the permission rules), "
+                    + "which a workflow step cannot give");
         }
         return binding;
     }

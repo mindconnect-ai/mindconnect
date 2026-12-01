@@ -71,8 +71,6 @@ public class AgentApiController {
 
     private static final int DEFAULT_MAX_ROUNDS = 10;
 
-    /** How long a finished turn's stream waits for its Done frame before it closes anyway. */
-
     private final WorkingDirPolicy workingDirPolicy;
     private final ai.mindconnect.agentrest.service.SessionTurns sessionTurns;
     private final ai.mindconnect.agentrest.service.TurnFrameStream frameStream;
@@ -114,13 +112,13 @@ public class AgentApiController {
                 com.fasterxml.jackson.databind.SerializationFeature.INDENT_OUTPUT);
     }
 
-    /** A request that names an unknown file or part kind is the caller's mistake: 400, not 500. */
     /** What the user sent was refused by a guard before a turn existed: the client's request, so a bad one. */
     @ExceptionHandler(TurnRefusedException.class)
     public ResponseEntity<Map<String, String>> refused(TurnRefusedException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
     }
 
+    /** A request that names an unknown file or part kind is the caller's mistake: 400, not 500. */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
@@ -691,11 +689,6 @@ public class AgentApiController {
         return continued ? ResponseEntity.ok(emitter) : ResponseEntity.notFound().build();
     }
 
-    /**
-     * The session's id, once it is known to be the caller's — a 404 for the
-     * request otherwise, whether the session is someone else's or missing.
-     */
-
     /** What the session's turn waits for, as the approval cards a client draws. */
     private List<ToolApproval> openApprovals(SessionId sessionId) {
         return sessionTurns.open(sessionId).stream()
@@ -713,6 +706,10 @@ public class AgentApiController {
         }
     }
 
+    /**
+     * The session's id, once it is known to be the caller's — a 404 for the
+     * request otherwise, whether the session is someone else's or missing.
+     */
     private SessionId owned(String sessionId, UserId caller) {
         SessionId id = SessionId.of(sessionId);
         sessionAccess.requireOwned(id, caller);

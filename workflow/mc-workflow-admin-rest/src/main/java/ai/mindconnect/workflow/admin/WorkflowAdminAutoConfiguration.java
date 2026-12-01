@@ -23,7 +23,7 @@ import java.nio.file.Path;
  * <p>Registers a default {@link FileWorkflowDataRepository} (under
  * {@code <mindconnect.data.base-dir>/<mindconnect.namespace>/workflows}, default
  * {@code data/local/workflows}) and
- * the {@link WorkflowAdminUiController}. Host apps that want different storage
+ * the workflow admin UI and REST controllers. Host apps that want different storage
  * register their own {@link WorkflowDataRepository} bean and the
  * {@code @ConditionalOnMissingBean} gate steps aside.
  */

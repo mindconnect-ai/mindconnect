@@ -17,6 +17,7 @@ import org.jsoup.nodes.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -160,7 +161,7 @@ public class WebReadBrowserTool implements Tool {
             long durMs = System.currentTimeMillis() - t0;
             // Anti-bot pages are technically a 200 OK with HTML that says
             // "verify you are human". We sniff for the well-known signatures
-            // and signal a BLOCKED result so the researcher knows to try
+            // and signal a BLOCKED result so the caller knows to try
             // another URL instead of treating the captcha banner as content.
             String blockReason = detectBotBlock(title, bodyMarkdown);
             if (blockReason != null) {
@@ -219,7 +220,7 @@ public class WebReadBrowserTool implements Tool {
      */
     private static boolean isTrackerHost(String url) {
         if (url == null) return false;
-        String u = url.toLowerCase();
+        String u = url.toLowerCase(Locale.ROOT);
         return u.contains("google-analytics.com")
             || u.contains("googletagmanager.com")
             || u.contains("googletagservices.com")
@@ -266,10 +267,9 @@ public class WebReadBrowserTool implements Tool {
      * real content.
      */
     private static String detectBotBlock(String title, String body) {
-        String t = title == null ? "" : title.toLowerCase();
-        String b = body == null ? "" : body.toLowerCase();
-        // Very short pages that look like a captcha banner: < 800 chars is
-        // the typical anti-bot interstitial. Real content pages are way
+        String t = title == null ? "" : title.toLowerCase(Locale.ROOT);
+        String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        // Anti-bot interstitials are short and real content pages are way
         // longer, so we only fire the keyword check on small payloads.
         if (b.length() > 1500) return null;
         if (t.contains("bot or not")) return "site asked 'Bot or Not?' (Akamai)";

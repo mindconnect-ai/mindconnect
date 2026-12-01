@@ -117,7 +117,7 @@ public class WorkflowExecutorService {
     /**
      * Injects built-in variables that are always available in every workflow:
      * <ul>
-     *   <li>{@code env} — an unmodifiable view of the environment (see
+     *   <li>{@code env} — the environment (see
      *       {@link #withEnvironment}; the process environment by default), so that
      *       expressions like {@code ${env.HOSTNAME}} or {@code env.MY_SECRET} work
      *       out of the box without the caller having to pass them as params.</li>

@@ -27,7 +27,6 @@ public final class MailText {
 
     private MailText() { }
 
-    /** What one message yields: its text, and what came with it. */
     /**
      * What a message carries: its plain text, its HTML when it has any, and
      * the names of its attachments.

@@ -81,17 +81,7 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
         this.additionalParams = additionalParams;
     }
 
-    /**
-     * Where this provider's API lives, <em>without</em> the {@code /v1/…} path
-     * the adapters append — what a config's {@code baseUrl} should hold when
-     * nobody wants to override it. The admin form fills it in when the provider
-     * is picked, and the adapters fall back to it for a config that carries
-     * none.
-     *
-     * <p>{@code null} for {@link #AZURE_OPENAI} alone: its endpoint is the
-     * customer's own resource and cannot be guessed.
-     */
-    /** The enum name: what a stored config has always held as its provider. */
+    /** The enum name, what a stored config holds as its provider. */
     @Override
     public String id() {
         return name();

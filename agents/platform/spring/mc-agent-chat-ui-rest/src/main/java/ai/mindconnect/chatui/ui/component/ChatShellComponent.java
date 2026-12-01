@@ -155,8 +155,6 @@ public final class ChatShellComponent implements UiComponent {
     private UiMenu menu() {
         var menu = UiMenu.of(MENU_ID, history.title());
         menu.side(UiMenu.Side.LEFT);
-        // Collapsible and open by default: the history is the point of the
-        // sidebar, but a wide conversation should be able to reclaim it.
         // A drawer, closed. The history is something you go and get, not
         // something that stands beside the conversation taking a third of the
         // width — and with it out of the flow the chat is laid out exactly

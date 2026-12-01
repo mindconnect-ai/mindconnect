@@ -111,8 +111,6 @@ final class AgentForm {
         if (name == null || name.equals("custom")) name = "";
         Map<String, Object> overrides;
         try {
-            // Accept both the new "overrides" field and the legacy "toolConfig" field
-            // so a partially-deployed admin UI doesn't lose data on save.
             String json = body.str("overrides");
             if (json == null || json.isBlank()) json = body.str("toolConfig");
             overrides = (json != null && !json.isBlank())

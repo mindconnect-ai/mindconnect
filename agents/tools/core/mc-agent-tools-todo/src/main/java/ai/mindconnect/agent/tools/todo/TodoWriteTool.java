@@ -8,6 +8,7 @@ import ai.mindconnect.agent.SessionId;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -129,7 +130,7 @@ public class TodoWriteTool implements Tool {
 
     private static TodoStatus parseStatus(String s) {
         if (s == null) throw new IllegalArgumentException("'status' is required");
-        return switch (s.toLowerCase()) {
+        return switch (s.toLowerCase(Locale.ROOT)) {
             case "pending"     -> TodoStatus.PENDING;
             case "in_progress" -> TodoStatus.IN_PROGRESS;
             case "completed"   -> TodoStatus.COMPLETED;

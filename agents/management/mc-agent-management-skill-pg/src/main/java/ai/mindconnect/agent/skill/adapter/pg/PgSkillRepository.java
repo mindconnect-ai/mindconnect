@@ -63,8 +63,8 @@ public final class PgSkillRepository implements SkillRepository {
                 scope.namespace().value(), name.strip());
     }
 
-    @Override
     /** Checks the version against the row read {@code FOR UPDATE} and stores it one higher, in one transaction. */
+    @Override
     public Skill save(Skill skill) {
         Skill valid = skill.validated();
         return skills.compute(scope.namespace().value(), valid.id().value(), current ->

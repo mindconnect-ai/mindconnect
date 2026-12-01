@@ -5,9 +5,6 @@
         - sessionId       : current AgentSession UUID
         - conversationId  : current Conversation UUID
         - agentName       : the (top-level) agent's display name
-        - subAgent        : name of an active stateless sub-agent (reviewers, web-researcher, …)
-        - task            : task name passed to RunTaskUseCase
-        - tool            : tool currently being executed by the agent loop
 
         Pattern uses Logback's MDC default-value syntax %X{key:-fallback}.
         Empty fallbacks render as empty strings, so unset MDC slots disappear.
@@ -56,7 +53,7 @@
         </encoder>
     </appender>
 
-    <!-- Mindconnect: DEBUG to file -->
+    <!-- Mindconnect: INFO to file and console -->
     <logger name="ai.mindconnect" level="INFO" additivity="false">
         <appender-ref ref="FILE"/>
         <appender-ref ref="CONSOLE"/>

@@ -35,8 +35,8 @@ import java.util.Map;
  * The signed-in user's own page at {@code /admin/profile}, reached from the
  * avatar in the header: who they are signed in as, and the personal API
  * tokens they issued — the way a program calls the REST API as them — and
- * the namespaces they may work in. A namespace they created has an invite
- * action on its row, opening the dialog that invites another user by name.
+ * the namespaces they may work in. When the user administers one of them,
+ * the rows offer an invite action.
  *
  * <p>A token's secret never appears here. It is shown once, in the dialog
  * that follows its creation ({@link #secretView}); the list knows only the
@@ -159,17 +159,17 @@ public class ProfilePage extends AdminPage {
         this.userToolStore = toolSetup.userToolStore();
     }
 
-    /**
-     * With the time zone form in the Account tab.
-     *
-     * @param effective the zone the user's agents work in now: theirs, else the installation's
-     */
     /** The "Memory" tab's content — what agents remember about the user; {@code null} leaves the tab out. */
     public ProfilePage memoryTab(UiNode memory) {
         this.memoryTab = memory;
         return this;
     }
 
+    /**
+     * With the time zone form in the Account tab.
+     *
+     * @param effective the zone the user's agents work in now: theirs, else the installation's
+     */
     public ProfilePage timeZone(ZoneId effective) {
         this.timeZone = effective;
         return this;
@@ -345,7 +345,6 @@ public class ProfilePage extends AdminPage {
                 "Remove this variable? A config that refers to it falls back to the namespace's or the server's value.");
     }
 
-    /** The body of the "Add variable" dialog; {@code error} keeps it open with the reason. */
     /**
      * One declared variable as this user stands to it: what the tools call it,
      * and whether anybody has a value for it.
@@ -445,6 +444,7 @@ public class ProfilePage extends AdminPage {
                 .hint(variable.secret() ? hint + " Stored encrypted and never shown again." : hint);
     }
 
+    /** The body of the "Add variable" dialog; {@code error} keeps it open with the reason. */
     public static UiForm environmentForm(String error) {
         return NamespacesPage.environmentForm(ENVIRONMENT_FORM_ID, error, API + "/environment",
                 API + "/environment/dialog/close");

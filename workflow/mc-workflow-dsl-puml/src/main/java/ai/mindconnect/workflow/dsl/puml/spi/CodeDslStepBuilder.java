@@ -2,6 +2,7 @@ package ai.mindconnect.workflow.dsl.puml.spi;
 
 import ai.mindconnect.workflow.domain.CodeData;
 
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -51,7 +52,7 @@ public class CodeDslStepBuilder implements DslStepBuilder {
         CodeData data = new CodeData();
         data.setName(name);
         for (Map.Entry<String, String> entry : props.entrySet()) {
-            switch (entry.getKey().toLowerCase()) {
+            switch (entry.getKey().toLowerCase(Locale.ROOT)) {
                 case "language" -> data.setLanguage(entry.getValue());
                 case "code" -> data.setCode(entry.getValue());
                 case "wrapinfunction" -> data.setWrapInFunction(Boolean.parseBoolean(entry.getValue()));

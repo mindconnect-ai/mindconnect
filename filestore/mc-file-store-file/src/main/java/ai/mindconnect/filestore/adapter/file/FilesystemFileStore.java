@@ -40,7 +40,7 @@ public final class FilesystemFileStore implements FileStore {
 
     /**
      * @param baseDir the data directory; the files live in {@code <baseDir>/<namespace>/files}, the namespace the scope names per call
-     * @param json    the installation's factory: {@code meta.json} names its creator by a typed id, which only its modules write as the plain value
+     * @param json    the installation's factory
      */
     public FilesystemFileStore(Path baseDir, TenantScope scope, JsonMapperFactory json) {
         this.baseDir = baseDir;
@@ -55,7 +55,7 @@ public final class FilesystemFileStore implements FileStore {
         return baseDir.resolve(scope.tenant().namespace()).resolve("files");
     }
 
-    /** The creator lands in {@code meta.json}; metadata written before creators existed loads without one. */
+    /** The creator lands in {@code meta.json}. */
     @Override
     public StoredFile save(String name, String contentType, InputStream content, String creator) throws IOException {
         FileId id = FileId.random();

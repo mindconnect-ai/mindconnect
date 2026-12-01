@@ -194,6 +194,21 @@ class ProfileUiControllerTest {
     }
 
     @Test
+    void after_an_invite_a_closed_default_namespace_is_not_shown_as_everyones() throws Exception {
+        NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
+                Clock.fixed(NOW, ZoneOffset.UTC), java.util.List.of(),
+                id -> java.util.Optional.of(ai.mindconnect.namespace.domain.Email.of(id.value() + "@local")), "local",
+                java.util.List.of(ai.mindconnect.namespace.domain.Email.of("alice@local")));
+        closed.create("acme", null, UserId.of("alice"));
+        ProfileUiController inClosed = new ProfileUiController(tokens, users, closed, new NamespaceMembers(closed, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
+                ScopeSupplier.fixed(Namespace.DEFAULT), true).clock(Clock.fixed(NOW, ZoneOffset.UTC));
+
+        String invited = json(inClosed.invite(user("alice"), "acme", Map.of("email", "bob@local")));
+
+        assertThat(invited).contains("Invited").doesNotContain("every signed-in user");
+    }
+
+    @Test
     void anAdminCanInviteAnotherAdmin() throws Exception {
         namespaces.create("acme", null, UserId.of("alice"));
 

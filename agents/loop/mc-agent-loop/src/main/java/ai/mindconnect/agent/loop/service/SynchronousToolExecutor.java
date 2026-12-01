@@ -24,7 +24,8 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
  * Runs the tools a {@link ToolResolver} names, on the loop's thread, whatever
  * kind of tool they are. The loop asks for a result in the round after it
  * dispatched the call, so a tool that has returned is kept until then; nothing
- * runs in the background, so there is nothing to cancel.
+ * runs in the background, so cancelling only drops the calls that wait for an
+ * answer.
  *
  * <p>A call that waits for a person is held as an {@link Interruption}: one a
  * {@link PermissionRule} says to ask about waits before it runs ({@link Interruption#TOOL_APPROVAL}),
@@ -49,8 +50,8 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     private final Set<String> alwaysApproved = ConcurrentHashMap.newKeySet();
 
     /**
-     * @param permissionRule which calls wait for a person to allow them, the strongest that covers a tool
-     *                       holding ({@link PermissionRule#effectOf})
+     * @param permissionRules which calls wait for a person to allow them, the strongest that covers a tool
+     *                        holding ({@link PermissionRule#effectOf})
      * @param unruled        what holds for a tool no rule covers; empty: it runs, unless it says it changes
      *                       things ({@link Tool#needsApproval()}): then it asks
      */

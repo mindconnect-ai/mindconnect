@@ -5,24 +5,8 @@ import org.slf4j.MDC;
 import java.util.UUID;
 
 /**
- * Helper for setting SLF4J/MDC fields scoped to a single agent invocation.
- * <p>
- * Use as a try-with-resources block — the MDC slots are reset to whatever was
- * there before the call ended (so nested invocations stack correctly):
- * <pre>{@code
- * try (var ctx = LoggingContext.session(sessionId, conversationId, agentName)) {
- *     // every log line in this block has sessionId/agentName in its MDC
- *     ...
- *     try (var sub = LoggingContext.subagent("answer-relevance-checker")) {
- *         // sub-agent block — agentName stays, subAgent is set
- *         ...
- *     }
- *     // sub-agent slot cleared again here
- * }
- * }</pre>
- *
- * <p>The Logback pattern in {@code logback-spring.xml} can read these via
- * {@code %X{sessionId}}, {@code %X{agentName}}, {@code %X{subAgent}} etc.
+ * MDC slots for one agent invocation, restored to their previous values on
+ * close so nested invocations stack.
  */
 public final class LoggingContext implements AutoCloseable {
 

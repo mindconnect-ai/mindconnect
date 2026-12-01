@@ -9,9 +9,7 @@ import java.util.stream.*;
 /**
  * MiniScript — a zero-dependency JSR-223 {@link AbstractScriptEngine}.
  *
- * <p>Obtain an instance via {@link MiniScriptEngineFactory#getScriptEngine()} or
- * through the standard {@link ScriptEngineManager} discovery (when the
- * {@code META-INF/services} entry is present on the classpath).
+ * <p>Obtain an instance via {@link MiniScriptEngineFactory#getScriptEngine()}.
  *
  * Syntax overview:
  * ─────────────────────────────────────────────────────
@@ -387,7 +385,7 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             expect(TT.LPAREN); Node e = parseExpression(); expect(TT.RPAREN); return e;
         }
 
-        // Explicit block parser — only called from if/else, never from parsePrimary.
+        // Explicit block parser — called after if/else/for, never from parsePrimary.
         // Keeps { unambiguous: LBRACE in expression context = map literal.
         private Node parseBlock() throws ScriptException {
             expect(TT.LBRACE);

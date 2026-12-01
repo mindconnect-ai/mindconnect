@@ -30,13 +30,13 @@ import java.util.*;
  * varB = "${existingVar}"
  * result = varA;
  *
- * ' --- Code step (requires mc-workflow-code on classpath) ---
+ * ' --- Code step ---
  * :code calcSquare
  * language = javascript
  * code = base * base
  * result = squared;
  *
- * ' --- HTTP step (requires mc-workflow-http on classpath) ---
+ * ' --- HTTP step ---
  * :http fetchUser
  * url = https://api.example.com/users/${id}
  * method = GET
@@ -144,7 +144,7 @@ public class PumlWorkflowParser {
 
         // Expect @startuml
         String firstLine = cursor.nextNonEmpty();
-        if (firstLine == null || !firstLine.toLowerCase().startsWith(STARTUML)) {
+        if (firstLine == null || !firstLine.toLowerCase(Locale.ROOT).startsWith(STARTUML)) {
             throw new PumlParseException("Expected @startuml, got: " + firstLine);
         }
         String workflowName = firstLine.substring(STARTUML.length()).trim();
@@ -192,7 +192,7 @@ public class PumlWorkflowParser {
         while (cursor.hasMore()) {
             String line = cursor.peek();
             if (line == null) break;
-            String lower = line.toLowerCase().trim();
+            String lower = line.toLowerCase(Locale.ROOT).trim();
 
             // Stop conditions when inside a block
             if (insideBlock) {
@@ -216,7 +216,7 @@ public class PumlWorkflowParser {
                 if (content.endsWith(";")) content = content.substring(0, content.length() - 1).trim();
                 // If the very next thing is a fork, treat as forEach config
                 String nextLine = cursor.peek();
-                if (nextLine != null && nextLine.trim().toLowerCase().startsWith("fork")) {
+                if (nextLine != null && nextLine.trim().toLowerCase(Locale.ROOT).startsWith("fork")) {
                     cursor.consume();
                     StepData forEachStep = parseFork(nextLine, cursor, parseForEachInput(content));
                     applyForEachResultVar(cursor, forEachStep);
@@ -242,13 +242,13 @@ public class PumlWorkflowParser {
                 continue;
             }
 
-            // --- Note block: multi-line metadata (kept for backward compat / forEach config) ---
+            // --- Note block: multi-line metadata (forEach config) ---
             if (lower.startsWith("note ") || lower.equals("note")) {
                 cursor.consume();
                 Map<String, String> noteMeta = parseNoteBlock(line, cursor);
                 // If the very next thing is a fork, attach as pending note
                 String nextLine = cursor.peek();
-                if (nextLine != null && nextLine.trim().toLowerCase().startsWith("fork")) {
+                if (nextLine != null && nextLine.trim().toLowerCase(Locale.ROOT).startsWith("fork")) {
                     cursor.consume();
                     StepData forEachStep = parseFork(nextLine, cursor, noteMeta);
                     applyForEachResultVar(cursor, forEachStep);
@@ -280,7 +280,7 @@ public class PumlWorkflowParser {
                 continue;
             }
 
-            // --- Legacy #-directives (kept for backward compat with old files) ---
+            // --- #-directives ---
             if (lower.startsWith("#params:")) {
                 cursor.consume();
                 String params = line.substring(line.indexOf(':') + 1).trim();
@@ -310,7 +310,7 @@ public class PumlWorkflowParser {
                 continue;
             }
 
-            // --- Legacy sub/end sub (kept for backward compat) ---
+            // --- sub block ---
             if (lower.startsWith("sub ")) {
                 cursor.consume();
                 String subName = line.trim().substring(4).trim();
@@ -469,7 +469,7 @@ public class PumlWorkflowParser {
      */
     private void applyTrailingNote(Cursor cursor, StepData step) {
         if (!cursor.hasMore()) return;
-        String peek = cursor.peek().trim().toLowerCase();
+        String peek = cursor.peek().trim().toLowerCase(Locale.ROOT);
         if (!peek.startsWith("note ") && !peek.equals("note")) return;
 
         cursor.consume();
@@ -538,8 +538,6 @@ public class PumlWorkflowParser {
         String typeName = step.getType();
         String stepName = step.getName();
         // Build a merged props map: existing step state is already set, just overlay note props
-        // We re-use the build*() methods but need to be careful not to reset already-set fields.
-        // Simplest: directly manipulate known types.
         for (Map.Entry<String, String> e : props.entrySet()) {
             String key = e.getKey().toLowerCase(Locale.ROOT);
             String value = e.getValue();
@@ -581,7 +579,7 @@ public class PumlWorkflowParser {
         Map<String, String> meta = new LinkedHashMap<>();
         String[] tokens = content.split("\\s+");
         for (int i = 0; i < tokens.length; i++) {
-            switch (tokens[i].toLowerCase()) {
+            switch (tokens[i].toLowerCase(Locale.ROOT)) {
                 case "as" -> { if (i + 1 < tokens.length) meta.put("runvar", tokens[++i]); }
                 case "index" -> { if (i + 1 < tokens.length) meta.put("indexvar", tokens[++i]); }
                 case "parallel" -> meta.put("parallel", "true");
@@ -716,7 +714,7 @@ public class PumlWorkflowParser {
         HaltData h = new HaltData();
         h.setName(name);
         for (Map.Entry<String, String> e : props.entrySet()) {
-            switch (e.getKey().toLowerCase()) {
+            switch (e.getKey().toLowerCase(Locale.ROOT)) {
                 case "condition" -> h.setCondition(e.getValue());
                 case "next" -> h.setNext(e.getValue());
                 case "returnresult" -> h.setReturnResult(Boolean.parseBoolean(e.getValue()));
@@ -739,7 +737,7 @@ public class PumlWorkflowParser {
         CallWorkflowData c = new CallWorkflowData();
         c.setName(name);
         for (Map.Entry<String, String> e : props.entrySet()) {
-            switch (e.getKey().toLowerCase()) {
+            switch (e.getKey().toLowerCase(Locale.ROOT)) {
                 case "workflow" -> c.setWorkflow(e.getValue());
                 case "assign-result", "result" -> c.setAssignResultToVar(e.getValue());
                 default -> c.addAssignParam(e.getKey(), e.getValue());
@@ -796,7 +794,7 @@ public class PumlWorkflowParser {
         ifData.setConditions(cond);
 
         // Optional else block
-        if (terminator != null && terminator.toLowerCase().startsWith("else")) {
+        if (terminator != null && terminator.toLowerCase(Locale.ROOT).startsWith("else")) {
             BlockData elseBlock = new BlockData();
             elseBlock.setName(ifData.getName() + "_else");
             parseBody(cursor, elseBlock, true, null); // stops at "endif"
@@ -841,7 +839,7 @@ public class PumlWorkflowParser {
         // Apply inline fork-line tokens (override note metadata)
         String[] tokens = forkLine.trim().split("\\s+");
         for (int i = 0; i < tokens.length; i++) {
-            switch (tokens[i].toLowerCase()) {
+            switch (tokens[i].toLowerCase(Locale.ROOT)) {
                 case "over" -> { if (i + 1 < tokens.length) forEach.setLoopOver(tokens[++i]); }
                 case "as" -> { if (i + 1 < tokens.length) forEach.setRunVar(tokens[++i]); }
                 case "index" -> { if (i + 1 < tokens.length) forEach.setIndexVar(tokens[++i]); }
@@ -864,7 +862,7 @@ public class PumlWorkflowParser {
         while (cursor.hasMore()) {
             String line = cursor.peek();
             if (line == null) break;
-            String lower = line.trim().toLowerCase();
+            String lower = line.trim().toLowerCase(Locale.ROOT);
 
             if (lower.startsWith("end fork")) {
                 cursor.consume();
@@ -887,14 +885,14 @@ public class PumlWorkflowParser {
     private void applyForEachResultVar(Cursor cursor, StepData forEachStep) {
         if (!(forEachStep instanceof ForEachData forEach)) return;
         if (!cursor.hasMore()) return;
-        String peek = cursor.peek().trim().toLowerCase();
+        String peek = cursor.peek().trim().toLowerCase(Locale.ROOT);
 
         // Skip over a "stop" that may appear between end fork and :output
         if (peek.equals("stop")) {
             // Consume stop, then check again
             cursor.consume();
             if (!cursor.hasMore()) return;
-            peek = cursor.peek().trim().toLowerCase();
+            peek = cursor.peek().trim().toLowerCase(Locale.ROOT);
         }
 
         // Primary: :output results;  or  :output <- results;
@@ -920,7 +918,7 @@ public class PumlWorkflowParser {
             return;
         }
 
-        // Legacy: #foreachResultVar: results
+        // #foreachResultVar: results
         if (peek.startsWith("#foreachresultvar:")) {
             String line = cursor.consume().trim();
             String varName = line.substring(line.indexOf(':') + 1).trim();

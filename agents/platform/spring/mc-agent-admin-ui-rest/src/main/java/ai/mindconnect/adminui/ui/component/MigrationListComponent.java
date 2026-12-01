@@ -57,7 +57,7 @@ public final class MigrationListComponent implements UiComponent {
 
         list.action(applyAll(pending.size()));
 
-        // One collapsible section per entity type (open by default), in the
+        // One collapsible section per entity type (closed), in the
         // order the service emits them.
         Map<EntityType, List<PendingMigration>> byType = new LinkedHashMap<>();
         for (PendingMigration p : pending) {
@@ -187,7 +187,7 @@ public final class MigrationListComponent implements UiComponent {
         return table;
     }
 
-    /** Path-segment encode the migration id (name may contain spaces or ':'). */
+    /** Query-parameter encode the migration id (name may contain spaces or ':'). */
     private static String encode(String id) {
         return java.net.URLEncoder.encode(id, java.nio.charset.StandardCharsets.UTF_8);
     }

@@ -18,6 +18,7 @@ import ai.mindconnect.workflow.admin.ui.ParamFormFields;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -61,8 +62,9 @@ public final class ConnectionsComponent {
         return stack;
     }
 
-    /** What one provider's card is made of. */
     /**
+     * What one provider's card is made of.
+     *
      * @param testable whether the provider's source offers a test — decides
      *                 whether the rows carry a Test button
      */
@@ -95,7 +97,7 @@ public final class ConnectionsComponent {
     }
 
     private static UiLink connectLink(ConnectionSpec spec, Acquisition acquisition) {
-        String id = providerId(spec.provider()) + "-add-" + acquisition.getClass().getSimpleName().toLowerCase();
+        String id = providerId(spec.provider()) + "-add-" + acquisition.getClass().getSimpleName().toLowerCase(Locale.ROOT);
         return UiLink.external(id, "/admin/oauth/authorize/" + spec.provider(), acquisition.label()).icon("link");
     }
 
@@ -148,7 +150,7 @@ public final class ConnectionsComponent {
     }
 
     private static UiAction addAction(ConnectionSpec spec, Acquisition acquisition) {
-        String id = providerId(spec.provider()) + "-add-" + acquisition.getClass().getSimpleName().toLowerCase();
+        String id = providerId(spec.provider()) + "-add-" + acquisition.getClass().getSimpleName().toLowerCase(Locale.ROOT);
         return UiAction.primary(id, acquisition.label()).icon("add")
                 .dispatch("GET", API + "/" + spec.provider() + "/new");
     }

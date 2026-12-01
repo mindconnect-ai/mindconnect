@@ -89,10 +89,6 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
             "/favicon.ico", "/css/", "/js/", "/sui/", "/sui-ext/", "/img/", "/branding/",
             "/webjars/", "/.well-known/");
 
-    /**
-     * A program's call, not a browser's: it works in the namespace it names, else in
-     * the default one — never in the one the same user last chose in the Admin UI.
-     */
     /** Whether this is one of the requests that must answer even to somebody in no namespace. */
     static boolean worksWithoutANamespace(HttpServletRequest request) {
         String path = request.getRequestURI();
@@ -106,6 +102,10 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
         return false;
     }
 
+    /**
+     * A program's call, not a browser's: it works in the namespace it names, else in
+     * the default one — never in the one the same user last chose in the Admin UI.
+     */
     static boolean isApi(HttpServletRequest request) {
         String path = request.getRequestURI();
         String context = request.getContextPath();

@@ -3,6 +3,7 @@ package ai.mindconnect.workflow.dsl.puml.spi;
 import ai.mindconnect.workflow.domain.VariableAssignment;
 import ai.mindconnect.workflow.domain.HttpCallData;
 
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -48,13 +49,13 @@ public class HttpDslStepBuilder implements DslStepBuilder {
         for (Map.Entry<String, String> entry : props.entrySet()) {
             String key = entry.getKey();
             String value = entry.getValue();
-            if (key.toLowerCase().startsWith(HEADER_PREFIX)) {
+            if (key.toLowerCase(Locale.ROOT).startsWith(HEADER_PREFIX)) {
                 String headerName = key.substring(HEADER_PREFIX.length());
                 data.getHeaders().add(new VariableAssignment(headerName, value));
             } else {
-                switch (key.toLowerCase()) {
+                switch (key.toLowerCase(Locale.ROOT)) {
                     case "url" -> data.setUrl(value);
-                    case "method" -> data.setMethod(value.toUpperCase());
+                    case "method" -> data.setMethod(value.toUpperCase(Locale.ROOT));
                     case "body" -> data.setBody(value);
                     case "contenttype" -> data.setContentType(value);
                     case "failonerror" -> data.setFailOnError(Boolean.parseBoolean(value));

@@ -20,13 +20,13 @@ import java.util.List;
  * directly in the state it should render in (no internal mutation):
  * <ul>
  *   <li><b>running</b> — header shows {@code ⧖ name — running…}, body
- *       shows the input arguments, card is open by default so the user
- *       can see what's executing.</li>
+ *       shows the input arguments.</li>
  *   <li><b>done</b> — header shows {@code ✓ name (duration ms)}, body
- *       shows input + output, card is collapsed.</li>
+ *       shows input + output.</li>
  *   <li><b>failed</b> — header shows {@code ✗ name (duration ms)},
- *       body shows input + the error message, card is collapsed.</li>
+ *       body shows input + the error message.</li>
  * </ul>
+ * Every card renders client-collapsed.
  *
  * <p><b>Sub-agent cards build a real tree.</b> Instead of indenting
  * nested tool calls with whitespace, a sub-agent card's body is a

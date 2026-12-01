@@ -12,13 +12,10 @@ import ai.mindconnect.ui.model.UiSection;
 
 /**
  * Todo-list inspector page. Wraps a {@link TodoListComponent} and adds
- * a header summary (X / Y done, Z open) plus header actions:
- * <ul>
- *   <li>Back to the conversation.</li>
- *   <li>Clear the todo list (only when there are entries to clear).
- *       The model re-publishes a plan on the next turn that references
- *       {@code {{ todo_list_md }}}.</li>
- * </ul>
+ * a header summary (X / Y done, Z open) plus a header action that clears
+ * the todo list (only when there are entries to clear). The model
+ * re-publishes a plan on the next turn that references
+ * {@code {{ todo_list_md }}}.
  *
  * <p>Static page: no incremental patches. After Clear the controller
  * re-renders the whole page.
@@ -44,8 +41,6 @@ public final class TodosPage extends AdminPage {
         String sessionId = session.value();
 
         UiList listUi = todoList.render();
-
-        // Back to the conversation.
 
         // Clear list — only when there's something to clear. The model
         // re-publishes a fresh plan on the next non-trivial turn.

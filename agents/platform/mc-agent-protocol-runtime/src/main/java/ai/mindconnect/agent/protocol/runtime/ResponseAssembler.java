@@ -40,7 +40,7 @@ import java.util.function.Consumer;
  * with its call through the runtime's call id. A call that hands its work
  * to another agent shows as that agent's {@code AgentCall} and its answer,
  * not as a function call. Sub-agent turns are not addressable responses on
- * this backend (yet) — {@code AgentCall.childResponseId} carries the
+ * this backend — {@code AgentCall.childResponseId} carries the
  * sub-session id instead, and what happens inside them is folded away.
  */
 public final class ResponseAssembler {

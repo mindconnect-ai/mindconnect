@@ -39,8 +39,8 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
  * <p>Every rule is frozen: the violations of today are recorded in the area's
  * {@code archunit_store/} and tolerated, a new one fails the build, and the
  * store may only shrink. The rule text is the key into the store, so it
- * changes only together with the store. {@link #narrowMethods} is the one
- * exception: it has no store and is asserted where it already holds.
+ * changes only together with the store. {@link #narrowMethods} and
+ * {@link #domainsKnowNoJackson} are not frozen.
  */
 public final class McArchRules {
 
@@ -112,10 +112,8 @@ public final class McArchRules {
             .as("D2: an adapter does not import another module's adapter"));
 
     /**
-     * D2: a module keeps things in memory, on files and in Postgres from one
-     * jar, and mc-jdbc is an optional dependency of it. A class outside the
-     * database packages that touched JDBC would fail at run time in an
-     * installation that has no database, where no compiler says so.
+     * D2: JDBC stays in the pg, jdbc and pgvector packages, so a module's
+     * other packages run without a database.
      */
     @ArchTest
     static final ArchRule jdbcOnlyInDatabasePackages = FreezingArchRule.freeze(
@@ -123,7 +121,7 @@ public final class McArchRules {
             .should().dependOnClassesThat().resideInAnyPackage("ai.mindconnect.jdbc..", "java.sql..")
             .as("D2: only a pg, jdbc or pgvector package uses JDBC"));
 
-    /** D1: Spring wiring lives in springstarter/, an -app module or a REST/UI library, not in a library. */
+    /** D1: Spring wiring lives in a starter, an -app module, a REST/UI library or a demo, not in a library. */
     @ArchTest
     static final ArchRule springWiringOnlyAtTheEdge = FreezingArchRule.freeze(
         classes().that(carrySpringWiring())

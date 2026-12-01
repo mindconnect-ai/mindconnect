@@ -139,8 +139,7 @@ public class StepFormBuilder {
             return;
         }
         if (step instanceof AssignVariablesData) {
-            // Variable assignments are a list of pairs; edit them as raw JSON for now.
-            // (A dedicated repeating editor is a follow-up.)
+            // Variable assignments are a list of pairs; edit them as raw JSON.
             form.field(UiField.textarea("variableAssignmentsJson",
                     "Variable assignments (JSON)", null).asEditable()
                     .hint("[ { \"varName\": \"x\", \"expressionOrVarName\": \"1\" } ]"));

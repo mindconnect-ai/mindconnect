@@ -53,8 +53,8 @@ public final class McpRegistrationJson {
 
     /** The JSON form of a registration, in the shape {@link #read} expects. */
     public static ObjectNode write(McpServerRegistration registration, JsonNodeFactory jsonNodeFactory) {
-        // Kein namespace im Dokument: er steckt im Verzeichnis. Zwei Quellen
-        // für dieselbe Wahrheit würden irgendwann auseinanderlaufen.
+        // No namespace in the document: the store carries it, and
+        // two sources of one truth would drift apart.
         ObjectNode root = jsonNodeFactory.objectNode();
         root.put("id", registration.id().value());
         root.put("displayName", registration.displayName());

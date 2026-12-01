@@ -232,9 +232,17 @@ final class OpenAiMapper {
         return sb.toString();
     }
 
+    /**
+     * OpenAI's {@code incomplete_details.reason}. A reason without a value of its own here
+     * ({@code max_messages}, {@code steered}, one added later) keeps the old answer, since an
+     * incomplete response must name one.
+     */
     private static IncompleteReason incompleteReason(JsonNode n) {
-        // OpenAI only reports output-side truncation reasons here
-        return IncompleteReason.CONTEXT_OVERFLOW;
+        return switch (n.path("incomplete_details").path("reason").asText("")) {
+            case "max_output_tokens" -> IncompleteReason.MAX_OUTPUT_TOKENS;
+            case "content_filter" -> IncompleteReason.CONTENT_FILTER;
+            default -> IncompleteReason.CONTEXT_OVERFLOW;
+        };
     }
 
     private static Usage usage(JsonNode n) {

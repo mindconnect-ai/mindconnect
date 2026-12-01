@@ -19,16 +19,14 @@ import java.util.Map;
  *                            {@code ModelResolver}. An OpenAI client has no
  *                            other field to choose with.
  * @param input               a bare string, or the array form of items.
- * @param instructions        per-request system prompt; overrides the
- *                            agent's own for this response.
+ * @param instructions        per-request system prompt; accepted and ignored.
  * @param stream              {@code true} switches the response to SSE.
  * @param previousResponseId  continues the conversation that response
  *                            belongs to.
  * @param conversation        a conversation id — a Mindconnect session.
  * @param background          run detached; the client subscribes separately.
- * @param tools               client-side tool definitions. Accepted into the
- *                            model but refused at execution: this runtime
- *                            runs tools inside the turn.
+ * @param tools               client-side tool definitions; accepted and
+ *                            ignored: this runtime runs tools inside the turn.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record CreateResponseRequest(

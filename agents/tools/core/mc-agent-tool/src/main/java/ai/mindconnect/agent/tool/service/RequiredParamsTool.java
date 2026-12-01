@@ -14,10 +14,8 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 /**
- * Makes optional tool parameters mandatory for one agent. An {@link ToolBinding}
- * override under the {@code requiredParams} key lists parameter names that this
- * agent must supply: they are added to the schema's {@code required} array, and
- * a call that omits one is refused before the tool runs.
+ * Makes {@link ToolBinding#requiredParameters()} required in the schema and
+ * refuses a call that omits one before the tool runs.
  *
  * <p>The counterpart to {@link PinnedParamsTool}: pinning takes a decision away
  * from the model, requiring insists the model make it. Both are agent-level, so
@@ -28,20 +26,10 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
  * a small one perhaps half the time — and each omission costs the very context
  * the parameter was meant to save. The schema is the one instruction every model
  * reads the same way.
- *
- * <p>Applied centrally by {@link SpiToolRegistry#resolve}, so it works for every
- * tool source without the individual tool knowing about it.
- *
- * <p>Example agent-tool override:
- * <pre>{@code
- *   "overrides": { "requiredParams": ["query"] }
- * }</pre>
- * makes {@code web_read} unusable for that agent without saying what it is
- * looking for.
  */
 public final class RequiredParamsTool implements Tool {
 
-    /** Key inside {@link ToolBinding#overrides()} holding the list of names: {@link ToolBinding#REQUIRED_PARAMETERS}. */
+    /** {@link ToolBinding#REQUIRED_PARAMETERS}. */
     public static final String OVERRIDE_KEY = ToolBinding.REQUIRED_PARAMETERS;
 
     private final Tool delegate;
@@ -52,7 +40,7 @@ public final class RequiredParamsTool implements Tool {
         this.required = required;
     }
 
-    /** Wraps {@code delegate} when the agent tool requires parameters; identity otherwise. */
+    /** Wraps {@code delegate} when the binding requires parameters; identity otherwise. */
     public static Tool wrap(ToolBinding binding, Tool delegate) {
         if (binding == null || delegate == null) {
             return delegate;

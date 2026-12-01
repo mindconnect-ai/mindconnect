@@ -15,13 +15,9 @@ import java.util.Optional;
  * reads as {@code ["david@example.com"]} and nothing about the storage format
  * gives away that this is a type.
  *
- * <p><strong>The type does not check the shape yet</strong> — see the TODO
- * below. Only blank is refused, so whatever an identity provider or an older
- * document carries is readable. Where a real address is asked for, the check
- * is made at that boundary with {@link #isAddress}, which is the shallow one
- * this type would apply: one {@code @} with something either side, no spaces.
- * What decides whether an address can actually sign in is the identity
- * provider, not this.
+ * <p>Only blank is refused, so whatever an identity provider or a stored
+ * document carries stays readable. What decides whether an address can
+ * actually sign in is the identity provider, not this.
  */
 public record Email(String value) {
 
@@ -30,14 +26,6 @@ public record Email(String value) {
         if (value.isEmpty()) {
             throw new IllegalArgumentException("An e-mail address must not be blank");
         }
-        // TODO validate the shape here once every place that writes an address
-        //  goes through a form that checks it: an installation's stored documents
-        //  and an identity provider's claims both reach this constructor, and a
-        //  record that cannot be read is worse than a value that is not an
-        //  address. Until then the check lives at the boundaries (isAddress).
-        // if (!looksLikeAddress(value)) {
-        //     throw new IllegalArgumentException("'" + value + "' is not an e-mail address");
-        // }
     }
     public static Email of(String value) {
         return new Email(value);

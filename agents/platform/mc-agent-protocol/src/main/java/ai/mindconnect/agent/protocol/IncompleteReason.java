@@ -19,5 +19,7 @@ public enum IncompleteReason {
      */
     MAX_OUTPUT_TOKENS,
     /** The context window could not fit the required input. */
-    CONTEXT_OVERFLOW
+    CONTEXT_OVERFLOW,
+    /** The provider's content filter stopped the answer. */
+    CONTENT_FILTER
 }

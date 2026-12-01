@@ -5,8 +5,8 @@ package ai.mindconnect.mail.imap;
  *
  * <p>Its message is written for the person, not for the log: every tool here
  * returns it to the model as the tool result, so it is the sentence the user
- * ends up reading in the chat. It therefore names the variable and where to
- * put it, and never the password.
+ * ends up reading in the chat. It therefore names the field and where to
+ * fix it, and never the password.
  */
 public class MailConfigurationException extends RuntimeException {
 

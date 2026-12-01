@@ -29,7 +29,7 @@ import java.util.Set;
  * <p>For the LM Studio provider the model field is a dropdown of what the
  * LM Studio instance at the base URL has installed, read from its REST API;
  * picking a model fills the context window and the capabilities from what
- * LM Studio reports. Every other provider keeps the free-text model field.
+ * LM Studio reports.
  */
 public final class LlmConfigFormComponent implements UiComponent {
 

@@ -15,8 +15,8 @@ import ai.mindconnect.taskqueue.TaskListener;
 import ai.mindconnect.taskqueue.TaskRecord;
 
 /**
- * Tells a turn's stops once the queue has recorded them: its end — {@code done}, or
- * {@code error} for a turn that broke off, was cancelled or failed before it could say a word —
+ * Tells a turn's stops once the queue has recorded them: its end — {@code done},
+ * {@code error} for a turn that failed, {@code cancelled} for one that was cancelled —
  * and that it waits for an answer. Told after the fact, so whoever hears a stop and asks for
  * the turn finds it stopped; and told for every way a turn task stops, so no stop goes unsaid.
  *

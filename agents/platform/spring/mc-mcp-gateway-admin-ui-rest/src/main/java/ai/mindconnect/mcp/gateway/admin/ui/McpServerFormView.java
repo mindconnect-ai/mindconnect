@@ -163,6 +163,12 @@ final class McpServerFormView {
                 text.append(" — ").append(value.description());
             }
         }
+        if (!origin.requiredEnv().isEmpty()) {
+            // The take-over fills each with its ${NAME} placeholder, and a registration's
+            // placeholders are refused until users have variables of their own.
+            text.append("\nReplace each ${NAME} in the target with the value itself: variables are not "
+                    + "resolved yet, so a server that still uses one is refused at Test connection.");
+        }
         text.append("\nNothing has been contacted yet. Saving this runs the image on this machine.");
         return UiStack.of(FORM_ID + "-origin")
                 .<UiStack>withCssClass("llm-test-result")

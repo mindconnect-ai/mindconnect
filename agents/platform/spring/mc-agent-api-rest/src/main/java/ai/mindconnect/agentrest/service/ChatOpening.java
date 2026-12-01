@@ -14,8 +14,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Opens a chat on a stored agent and tells the user's other pages about it:
- * a chat started in one window shows in the list of the next.
+ * Opens a session on a stored agent for a user, in the directories asked for.
  */
 @Service
 public class ChatOpening {

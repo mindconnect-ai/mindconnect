@@ -18,8 +18,7 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 
 /**
  * The runtime's session store, put together from the sessions and their
- * messages, each in a repository of its own. It knows no conversation and no
- * message repository: a session's messages are kept as the turns wrote them.
+ * messages, each in a repository of its own.
  * What every repository would otherwise repeat is done here once: a message
  * gets its id before it is appended, and a history is put in the order of its
  * sequence after it is read.

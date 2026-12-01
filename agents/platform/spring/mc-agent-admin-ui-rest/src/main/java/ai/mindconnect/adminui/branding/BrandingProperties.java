@@ -70,7 +70,7 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "mindconnect.branding")
 public class BrandingProperties extends BrandingVariant {
 
-    /** The heading when nothing is configured — what the header showed before this was a setting. */
+    /** The heading when nothing is configured. */
     public static final String DEFAULT_TITLE = "Mindconnect Agent Runtime";
     /** The shipped logo, in this module's {@code static/img}. */
     public static final String DEFAULT_LOGO = "/img/logo.svg";
@@ -152,13 +152,6 @@ public class BrandingProperties extends BrandingVariant {
     }
 
     /**
-     * The namespace of the matching brand: what its block names, else the entry's
-     * own name — a brand called {@code acme} works in the namespace {@code acme}
-     * unless it says otherwise. Null when the brand brings no namespace, and the
-     * top level brings none either: a namespace is a brand's, not an
-     * installation-wide fallback.
-     */
-    /**
      * The namespace of one {@code switch} entry, by its own name in the map —
      * what {@link #resolve} would answer for a host this entry claims. Empty
      * when the entry brings no namespace.
@@ -172,6 +165,12 @@ public class BrandingProperties extends BrandingVariant {
         return java.util.Optional.ofNullable(namespaceId(null, variant));
     }
 
+    /**
+     * The namespace of a brand: what its block names, else the entry's
+     * own name — a brand called {@code acme} works in the namespace {@code acme}
+     * unless it says otherwise. Null when the brand brings no namespace: a
+     * namespace is a brand's, not an installation-wide fallback.
+     */
     private static String namespaceId(String key, BrandingVariant variant) {
         BrandingNamespace block = variant == null ? null : variant.getNamespace();
         if (block == null) return null;

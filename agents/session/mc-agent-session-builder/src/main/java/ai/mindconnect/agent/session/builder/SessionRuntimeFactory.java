@@ -78,7 +78,6 @@ final class SessionRuntimeFactory {
                 registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(resolver)));
         part.agentResolvers.forEach(resolver ->
                 registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(resolver)));
-        // The one service nothing here brings by default: say how to bring it.
         if (!part.promptVariables.isEmpty()) {
             Map<String, Supplier<?>> variables = new LinkedHashMap<>(part.promptVariables);
             registry.contribute(PromptVariableProvider.class, (agent, session) -> {
@@ -88,6 +87,7 @@ final class SessionRuntimeFactory {
                 return values;
             });
         }
+        // The one service nothing here brings by default: say how to bring it.
         if (model.isEmpty() && !registry.provides(ModelGateway.class)) {
             throw new IllegalStateException("A runtime needs a model: call model(LlmConfig...), "
                     + "chatGateway(LlmChatGateway) or modelGateway(ModelGateway), or add a plugin that provides "

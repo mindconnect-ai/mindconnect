@@ -9,6 +9,7 @@ import ai.mindconnect.agent.tools.code.CodeLanguages.CodeLanguage;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -155,7 +156,7 @@ public final class CodeExecuteTool implements Tool {
     }
 
     public String execute(Map<String, Object> arguments) {
-        String languageName = String.valueOf(arguments.get("language")).toLowerCase();
+        String languageName = String.valueOf(arguments.get("language")).toLowerCase(Locale.ROOT);
         CodeLanguage language = languages.get(languageName);
         if (language == null) {
             return "Error: unknown language '" + languageName + "'. Available: "

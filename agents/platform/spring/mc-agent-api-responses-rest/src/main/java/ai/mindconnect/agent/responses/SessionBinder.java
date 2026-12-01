@@ -64,10 +64,9 @@ public final class SessionBinder {
      * The client named an llm-config rather than an agent: the default agent
      * answers, on that model.
      *
-     * <p>Written as a session-level override rather than by editing the
+     * <p>The session gets a definition of its own rather than editing the
      * agent — the agent is shared, and a request must not change what it is
-     * for everyone else. The override rides on the same {@link SessionAgentRef}
-     * the chat UI writes, so the agent keeps its tools, its prompt and the
+     * for everyone else. The agent keeps its tools, its prompt and the
      * agents it may call, and only the model moves.
      */
     private void applyModelOverride(Session session, ModelResolver.Resolution resolution) {

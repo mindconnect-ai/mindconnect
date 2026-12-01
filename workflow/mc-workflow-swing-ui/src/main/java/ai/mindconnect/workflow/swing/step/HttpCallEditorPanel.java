@@ -8,6 +8,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Editor for {@link HttpCallData}.
@@ -102,7 +103,7 @@ public class HttpCallEditorPanel extends StepEditorPanel<HttpCallData> {
         nameField.setText(nvl(step.getName()));
         assignResultField.setText(nvl(step.getAssignResultToVar()));
         urlField.setText(nvl(step.getUrl()));
-        methodBox.setSelectedItem(step.getMethod() != null ? step.getMethod().toUpperCase() : "GET");
+        methodBox.setSelectedItem(step.getMethod() != null ? step.getMethod().toUpperCase(Locale.ROOT) : "GET");
         contentTypeField.setText(nvl(step.getContentType()));
         timeoutField.setText(String.valueOf(step.getTimeoutMs()));
         failOnErrorBox.setSelected(step.isFailOnError());

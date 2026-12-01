@@ -98,7 +98,7 @@ public interface TurnService {
      *
      * <p>A sub-agent's turn counts in the sub-agent's session, where it runs;
      * in the caller's session it is found through the turn that called it
-     * ({@link Turn#parent}).
+     * ({@link Turn#parentId}).
      */
     Optional<Turn> unfinishedTurn(SessionId sessionId);
 
@@ -217,7 +217,7 @@ public interface TurnService {
      * runtime still keeps of the turn, so subscribing right after
      * {@link #submit} loses nothing; one that comes long after may hear only
      * the rest. That the turn is over it is told in any case, and last, as
-     * the turn's own {@code done} or {@code error}. What the turn said is in
+     * the turn's own {@code done}, {@code error} or {@code cancelled}. What the turn said is in
      * the session whenever it is asked for.
      *
      * <p>The listener is told on a thread of its own, in the order things

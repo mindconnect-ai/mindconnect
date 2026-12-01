@@ -66,7 +66,7 @@ import ai.mindconnect.plugin.Setting;
  *
  * <p>Some methods of {@link SessionRuntimeBuilder} are not here, each for a reason. The tools of an
  * installation are the tool registry's, so that tool settings, permission rules and each user's own
- * tools apply to them: {@link #tool} stands for {@code tool}, and there is no
+ * tools apply to them: there is no
  * {@code toolResolver}, {@code builtInTools(BuiltInTools)} — the built-in tools are on unless
  * {@link #userHomes} — or {@code mcpServer}. Directories of skills and agents are
  * {@link #skillFiles} and {@link #userAgents} in place of {@code skillDirectory} and

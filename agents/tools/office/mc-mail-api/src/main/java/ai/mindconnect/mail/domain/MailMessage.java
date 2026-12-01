@@ -55,13 +55,13 @@ public record MailMessage(
                 attachments, preview, true);
     }
 
-    /** The same message, lying somewhere else — after a move. */
     /** The same message, read or unread — what a flag change leaves behind in a window. */
     public MailMessage withSeen(boolean seen) {
         return new MailMessage(id, location, subject, from, to, receivedAt, seen, hasAttachments,
                 attachments, body, truncated);
     }
 
+    /** The same message, lying somewhere else — after a move. */
     public MailMessage at(Location where) {
         return new MailMessage(id, where, subject, from, to, receivedAt, seen, hasAttachments,
                 attachments, body, truncated);
@@ -83,11 +83,7 @@ public record MailMessage(
             java.util.Objects.requireNonNull(id, "id");
         }
 
-        /**
-         * The one spelling of "this message" for a row: account and id. Only
-         * ever produced here, and read back by nobody — a screen that has a
-         * row id asks the list that drew it where the message is.
-         */
+        /** The one spelling of "this message" for a row: account and id. */
         public String rowId() {
             return location.account() + ":" + id;
         }

@@ -92,7 +92,7 @@ public final class ToolCatalogComponent implements UiComponent {
             return list;
         }
 
-        // One collapsible section per rubric (open by default), in the
+        // One collapsible section per rubric (closed), in the
         // (already sorted) order the entries arrive.
         Map<String, List<Entry>> byGroup = new LinkedHashMap<>();
         for (Entry e : entries) {

@@ -3,8 +3,8 @@ package ai.mindconnect.agent.tools.todo;
 import ai.mindconnect.agent.tool.port.out.ToolAdvisor;
 
 /**
- * Appends a soft progress hint to every successful tool result when the
- * session still has open todos. The agent's next planning step sees
+ * The soft progress hint ({@link #hint}) for a successful tool result while
+ * the session still has open todos. The agent's next planning step sees
  * something like:
  *
  * <pre>

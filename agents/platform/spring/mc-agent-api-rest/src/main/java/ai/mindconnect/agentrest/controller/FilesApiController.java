@@ -8,6 +8,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import ai.mindconnect.filestore.domain.StoredFile;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
@@ -88,11 +92,16 @@ public class FilesApiController {
         if (file == null) {
             return ResponseEntity.notFound().build();
         }
+        MediaType type = MediaType.APPLICATION_OCTET_STREAM;
+        try {
+            if (file.contentType() != null) type = MediaType.parseMediaType(file.contentType());
+        } catch (InvalidMediaTypeException ignored) {
+            // an odd content type from the upload — served as bytes
+        }
         return ResponseEntity.ok()
-                .header("Content-Disposition", "attachment; filename=\"" + file.name() + "\"")
-                .contentType(file.contentType() != null
-                        ? MediaType.parseMediaType(file.contentType())
-                        : MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(file.name(), StandardCharsets.UTF_8).build().toString())
+                .contentType(type)
                 .body(new InputStreamResource(fileStore.content(file.id())));
     }
 
@@ -109,7 +118,14 @@ public class FilesApiController {
         return ResponseEntity.noContent().build();
     }
 
+    /** The file the caller may read; empty for someone else's, a missing one, or a value no file id can have. */
     private Optional<StoredFile> readable(String id, UserId caller) {
-        return fileStore.find(FileId.of(id)).filter(file -> file.readableBy(caller.value()));
+        FileId fileId;
+        try {
+            fileId = FileId.of(id);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+        return fileStore.find(fileId).filter(file -> file.readableBy(caller.value()));
     }
 }

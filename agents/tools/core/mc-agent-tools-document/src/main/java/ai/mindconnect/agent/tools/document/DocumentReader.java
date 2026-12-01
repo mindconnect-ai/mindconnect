@@ -35,9 +35,9 @@ import java.util.regex.Pattern;
  * Loads a document into a {@link DocumentModel} for the document tools.
  * Supports PDF (via PDFBox), .docx (via Apache POI), and plain text fallback.
  * <p>
- * Parses are cached by {@code (absolutePath, mtime, size)} key — re-parsing a
- * 1000-page PDF for every tool call would be unbearable. Cache is bounded and
- * dropped automatically when the file changes on disk.
+ * Parses are cached by workspace, path, mtime and size — re-parsing a
+ * 1000-page PDF for every tool call would be unbearable. A changed file gets a
+ * new entry; past the bound the least recently used entry is dropped.
  */
 public class DocumentReader {
 

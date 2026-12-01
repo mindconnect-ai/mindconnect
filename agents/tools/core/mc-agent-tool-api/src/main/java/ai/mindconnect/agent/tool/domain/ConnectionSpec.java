@@ -13,7 +13,7 @@ import ai.mindconnect.agent.tool.port.out.ToolFactory;
  * it looks like; <em>whose</em> mailbox is answered per call, from the
  * connections of whoever the call runs for.
  *
- * <p>A declaration is all the generic machinery needs: the Verbindungen page
+ * <p>A declaration is all the generic machinery needs: the Connections page
  * renders the card and the form from it, the sign-in check turns it into
  * "nothing connected yet", and the binding decorator turns
  * {@link #params()} into schema properties.

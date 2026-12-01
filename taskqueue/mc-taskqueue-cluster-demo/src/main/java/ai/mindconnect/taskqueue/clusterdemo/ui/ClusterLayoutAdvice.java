@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 /**
- * The cluster app's chrome: same rules as the single-process demo's advice
- * (which is excluded from this app), plus the Dashboard link. Wraps every
+ * The cluster app's chrome: same rules as the single-process demo's advice,
+ * plus the Dashboard link. Wraps every
  * full {@link UiPage} from the demo UI and the cluster UI alike.
  */
 @ControllerAdvice(basePackages = "ai.mindconnect.taskqueue.clusterdemo")

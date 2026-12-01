@@ -53,7 +53,7 @@ public final class MemoryPage extends AdminPage {
                 memory, MemoryMasterListComponent.SYS_PROMPT_SEQ, json).render();
 
         // CSS class on the wrapper targets a two-column grid layout in
-        // index.html so master + detail sit side by side.
+        // app.css so master + detail sit side by side.
         var inner = UiSection.of("memory-page-" + sessionId, null)
                 .section("master", null, masterUi)
                 .section("detail", null, detail)

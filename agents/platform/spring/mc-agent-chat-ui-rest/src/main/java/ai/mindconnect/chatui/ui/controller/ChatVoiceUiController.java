@@ -103,9 +103,6 @@ public class ChatVoiceUiController {
                     "The model heard nothing in the recording.").title("Nothing recognised")));
         }
         log.info("Dictated {} characters into session {}", spoken.length(), sessionId);
-        // While a turn streams the composer is a status row: no textarea, so
-        // the patch below would land nowhere and the words would be gone.
-        // The toast keeps them readable until the turn ends.
         if (isStreaming(sessionId)) {
             return ResponseEntity.ok(toast(UiToast.info(spoken)
                     .title("Heard while the agent was answering")
@@ -122,11 +119,7 @@ public class ChatVoiceUiController {
         return ownership.owned(sessionId, user).isPresent();
     }
 
-    /**
-     * Is a turn of this session streaming right now? The same question the
-     * chat page asks to decide between the composer and the status row, asked
-     * of the same registry.
-     */
+    /** Is a turn of this session streaming right now? */
     private boolean isStreaming(SessionId sessionId) {
         return activeStreams.findHandle(ai.mindconnect.chatui.service.SessionOwnership.channelOf(sessionId)).isPresent();
     }

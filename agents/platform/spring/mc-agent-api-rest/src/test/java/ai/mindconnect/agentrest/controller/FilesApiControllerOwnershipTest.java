@@ -122,6 +122,31 @@ class FilesApiControllerOwnershipTest {
         mvc.perform(delete("/api/files/{id}", "file-0123456789abcdef0123")).andExpect(status().isNotFound());
     }
 
+    @Test
+    void a_file_with_an_odd_name_and_content_type_downloads_with_an_encoded_name() throws Exception {
+        StoredFile odd = store.save("a\"b\r\nSet-Cookie: x=1 \u00e4.txt", "not a type", in("h"), "alice");
+
+        callers.actAs("alice");
+        var response = mvc.perform(get("/api/files/{id}/content", odd.id().value()))
+                .andExpect(status().isOk())
+                .andExpect(content().string("h"))
+                .andReturn().getResponse();
+
+        assertThat(response.getHeader("Content-Disposition")).startsWith("attachment;")
+                .contains("filename*=UTF-8''" + odd.name().replace(" ", "%20"))
+                .doesNotContain("\r", "\n");
+        assertThat(response.getHeader("Set-Cookie")).isNull();
+        assertThat(response.getContentType()).isEqualTo("application/octet-stream");
+    }
+
+    @Test
+    void a_value_no_file_id_can_have_is_not_found() throws Exception {
+        callers.actAs("alice");
+
+        mvc.perform(get("/api/files/{id}/content", "NOT_AN_ID")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/files/{id}", "NOT_AN_ID")).andExpect(status().isNotFound());
+    }
+
     private static byte[] bytes(String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }

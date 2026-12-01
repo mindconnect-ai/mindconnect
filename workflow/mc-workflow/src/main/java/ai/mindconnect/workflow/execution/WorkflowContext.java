@@ -24,7 +24,6 @@ public class WorkflowContext {
 
     private String id;
 
-    /** Base directory used by file steps. */
     private String baseDir;
 
     private CompositeExpressionResolver expressionResolver;
@@ -32,10 +31,6 @@ public class WorkflowContext {
     private Object scriptExecutor;
     private StepInstanceFactory stepInstanceFactory;
 
-    /**
-     * Optional writer for script {@code print()}/{@code println()} output.
-     * {@code null} means fall back to {@code System.out}.
-     */
     private Writer scriptOutputWriter;
     private JsonMapper jsonMapper;
     private WorkflowDefinitionRegistry workflowDefinitionRegistry;

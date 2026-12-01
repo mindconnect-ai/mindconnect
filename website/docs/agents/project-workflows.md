@@ -21,15 +21,11 @@ inputs, and the model calls `run_workflow(workflow, input)`. The file is read on
 every call, so an edit is what the next run does. A file that does not load is
 listed with the reason.
 
-:::caution In 0.9.0
-The runtime does not offer `run_workflow` by itself when a project has
-workflows, and it does not hand the tool the calling agent's tools and agents.
-An agent gets the tool only by naming it among its tools, in an installation
-whose tool registry has `mc-agent-tools-workflow` on the class path (the
-admin UI and API apps, `mc-agent-starter-workflow`); its workflows then reach
-none of the caller's tools or agents, so `tool`, `agent` and `code` steps are
-refused and only `set`, `if`, `foreach` and `block` run.
-:::
+In a session that works in the project, `run_workflow` is offered without the
+agent naming it, as long as the project has a workflow — in an installation
+with `mc-agent-starter-workflow` (the admin UI and API apps). A permission rule
+that denies `run_workflow` takes it away; a call asks first, like every tool
+that changes things, unless a rule allows it.
 
 ## The format
 
@@ -88,11 +84,12 @@ unknown key is an error, so a typo does not go unnoticed.
 A workflow from a repository was written by whoever wrote the repository, so
 it is held to the agent that runs it:
 
-- **Tools and agents** — only the caller's own, each run with the caller's
-  binding (its pinned parameters, alias and container settings), and none that
-  binding makes ask for an approval: a step has nobody to ask. Which tools
-  and agents those are, the binding of `run_workflow` says; in 0.9.0 nothing
-  fills it in (see above), so a workflow reaches none.
+- **Tools and agents** — only the caller's own tools and the agents it may
+  call, each tool run with the caller's binding (its pinned parameters, alias
+  and container settings), and none that would ask for an approval when the
+  caller calls it — by its binding, by a permission rule, or because it changes
+  things and no rule allows it: a step has nobody to ask, and is refused with
+  that reason.
 - **Code** runs through the caller's `code_execute` — the local podman/docker
   container or the virtual environment — never inside the server. The
   workflow's variables arrive as the program's top-level variables; the ones

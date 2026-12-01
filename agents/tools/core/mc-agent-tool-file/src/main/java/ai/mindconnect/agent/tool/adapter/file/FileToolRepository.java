@@ -91,8 +91,7 @@ public final class FileToolRepository implements ToolRepository {
 
     /**
      * The file's modification time. Two saves within the same millisecond
-     * report the same version — see the TODO on store versions; acceptable
-     * while nothing saves in bulk.
+     * report the same version; acceptable while nothing saves in bulk.
      */
     @Override
     public long version() {

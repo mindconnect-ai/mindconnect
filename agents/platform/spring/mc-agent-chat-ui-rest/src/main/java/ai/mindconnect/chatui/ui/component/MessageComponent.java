@@ -142,9 +142,7 @@ public final class MessageComponent {
                 .content(UiMarkdown.of("msg-" + m.id(), withAttachmentChip(m)).withCssClass(css));
 
         // Regenerate (USER messages only): delete this message + everything
-        // after it, then re-run the turn (streaming) with the same text. Uses
-        // the STREAM behaviour so the live tokens/task-cards flow exactly like
-        // a normal send.
+        // after it, then re-run the turn (streaming) with the same text.
         if (isUser) {
             item.action(UiAction.icon("regen-" + m.id(), "Regenerate").icon("refresh-cw")
                     .confirm("Delete the response(s) after this message and generate a new one?")

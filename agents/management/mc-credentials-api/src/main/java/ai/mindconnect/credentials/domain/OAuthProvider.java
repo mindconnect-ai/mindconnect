@@ -6,25 +6,14 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * CRUD-managed OAuth provider configuration. Mirrored after
- * {@code LlmConfig} — stored as JSON files under
- * {@code {base}/system/oauth-providers/{uuid}.json}, edited via the admin UI,
- * with the {@code clientSecret} encrypted at rest.
- *
- * <p>Two keys matter:
- * <ul>
- *   <li>{@link #name()} — lookup key. {@code McpServerDef.auth.providerName}
- *       references this. Stable across edits.</li>
- *   <li>{@link #kind()} — chooses the {@code OAuthProviderHandler} that knows
- *       this vendor's quirks (Atlassian cloudid, Google refresh behaviour,
- *       GitHub headers, etc.). Values come from
- *       {@code OAuthProviderHandlerRegistry#availableKinds()}.</li>
- * </ul>
+ * An OAuth app registration, edited via the admin UI, with the
+ * {@code clientSecret} encrypted at rest. {@link #name()} is the lookup key,
+ * stable across edits.
  *
  * <p>{@link #extraAuthzParams()} is appended verbatim to the authorization
  * URL (e.g. Atlassian's {@code audience}, Google's {@code access_type}).
- * {@link #additionalParams()} is a free-form bag for handler-specific
- * configuration that doesn't warrant a top-level field — same idea as
+ * {@link #additionalParams()} is a free-form bag for configuration that
+ * doesn't warrant a top-level field — same idea as
  * {@code LlmConfig.additionalParams}.
  */
 public record OAuthProvider(

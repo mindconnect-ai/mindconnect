@@ -128,13 +128,9 @@
                                         <!-- GraalJS requires reflective access to java.lang internals -->
                                         <Add-Opens>java.base/java.lang=ALL-UNNAMED java.base/java.lang.reflect=ALL-UNNAMED java.base/java.io=ALL-UNNAMED java.base/java.util=ALL-UNNAMED</Add-Opens>
                                         <!--
-                                          macOS Retina / HiDPI: these JVM system properties must be visible
-                                          to the launcher.  WorkflowDesignerApp.main() also sets them
-                                          programmatically (belt-and-suspenders), but embedding them here
-                                          makes `java -jar` invocations pick them up automatically on
-                                          JVM implementations that honour JavaFX/AWT manifest entries.
-                                          Note: standard `java -jar` does NOT read these; the programmatic
-                                          approach in main() is the authoritative fix.
+                                          macOS Retina / HiDPI: embedding these here makes `java -jar`
+                                          invocations pick them up on JVM implementations that honour
+                                          JavaFX/AWT manifest entries. Standard `java -jar` does NOT read these.
                                         -->
                                         <Apple-AWT-Application-Appearance>system</Apple-AWT-Application-Appearance>
                                     </manifestEntries>

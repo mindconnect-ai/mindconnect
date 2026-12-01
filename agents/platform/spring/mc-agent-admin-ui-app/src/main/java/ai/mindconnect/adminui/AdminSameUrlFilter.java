@@ -23,10 +23,8 @@ import java.util.List;
  *       event bus then fetches the same URL as JSON.</li>
  *   <li>GET without HTML on a <em>legacy</em> section whose controller still
  *       lives under {@code /admin/api/**} → forward there server-side.</li>
- *   <li>Same-URL sections ({@code /workflow-admin}, {@code /admin/vector-stores},
- *       {@code /registry})
- *       serve JSON on the page URL directly — new sections should follow that
- *       pattern; the legacy list below shrinks as controllers migrate.</li>
+ *   <li>Same-URL sections serve JSON on the page URL directly — new sections
+ *       should follow that pattern.</li>
  * </ul>
  */
 @Component

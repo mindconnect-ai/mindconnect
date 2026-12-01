@@ -20,19 +20,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Generic API over the {@link ActiveStreams} registry. Three endpoints,
- * channel-id-keyed, JSON-only — no SSE-specific semantics. Any feature
- * that registers a stream in the registry shows up here automatically.
+ * Generic API over the {@link ActiveStreams} registry, channel-id-keyed. Any
+ * feature that registers a stream in the registry shows up here automatically.
  *
  * <ul>
- *   <li>{@code GET  /admin/api/streams}              — list all currently live streams.</li>
- *   <li>{@code GET  /chat/api/streams/{channelId}}  — single-stream lookup, 404 if not running.</li>
- *   <li>{@code DELETE /chat/api/streams/{channelId}} — cooperatively cancel the named stream.</li>
+ *   <li>{@code GET  /chat/api/streams}                  — list all currently live streams.</li>
+ *   <li>{@code GET  /chat/api/streams/{channelId}}      — single-stream lookup, 404 if not running.</li>
+ *   <li>{@code DELETE /chat/api/streams/{channelId}}    — cooperatively cancel the named stream.</li>
+ *   <li>{@code GET  /chat/api/streams/{channelId}/sse}  — attach to the session's stream (SSE).</li>
  * </ul>
- *
- * <p>The chat-page renderer uses the single-stream lookup to decide
- * between rendering the Send and Stop button. UIs that show a global
- * "what's running?" indicator would use the list endpoint.
  *
  * <p>A channel is a chat session's, and so is everything on it — the
  * reply as it streams, the right to stop it. The endpoints therefore answer
@@ -104,8 +100,6 @@ public class StreamController {
      *   <li>A second tab observing the same session wants to see the
      *       turn live.</li>
      * </ul>
-     *
-     * <p>404 when the stream is no longer registered (already finished).
      */
     @GetMapping(value = "/{channelId}/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> resume(

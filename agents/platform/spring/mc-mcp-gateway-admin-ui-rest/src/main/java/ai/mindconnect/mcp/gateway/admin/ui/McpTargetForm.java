@@ -21,9 +21,6 @@ import java.util.Map;
  * JSON field is honest about what is being edited, and it is the same text
  * that ends up in the registration file, so what an operator sees here is
  * what an operator finds on disk.
- *
- * <p>Editing structure as text is a first step, not the end state: the
- * per-type form with its own fields is what a UI should eventually offer.
  */
 final class McpTargetForm {
 

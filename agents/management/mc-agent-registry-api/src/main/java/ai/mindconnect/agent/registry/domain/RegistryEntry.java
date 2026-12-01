@@ -59,7 +59,7 @@ public record RegistryEntry(
         requires = requires == null ? List.of() : List.copyOf(requires);
     }
 
-    /** Does this entry's name, description or any tag contain {@code query}? Blank matches everything. */
+    /** Does this entry's id, name, description, author or any tag contain {@code query}? Blank matches everything. */
     public boolean matches(String query) {
         if (query == null || query.isBlank()) return true;
         String needle = query.strip().toLowerCase(Locale.ROOT);

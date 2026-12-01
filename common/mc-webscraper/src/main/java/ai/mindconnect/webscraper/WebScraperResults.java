@@ -15,7 +15,7 @@ public class WebScraperResults {
         pages.add(page);
     }
     public void addFailed(ScrapedPage page) {
-        pages.add(page);
+        failedPages.add(page);
     }
 
     public void add(WebScraperResults result) {

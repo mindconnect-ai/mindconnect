@@ -57,7 +57,7 @@ public class StepInstanceFactory {
     }
 
     // -----------------------------------------------------------------------
-    // Built-in registrations — imported lazily to keep this class readable
+    // Built-in registrations
     // -----------------------------------------------------------------------
 
     private void registerBuiltIns() {

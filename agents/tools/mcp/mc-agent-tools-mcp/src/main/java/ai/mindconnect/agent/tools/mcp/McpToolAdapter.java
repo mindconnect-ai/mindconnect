@@ -18,9 +18,6 @@ import java.util.Map;
  * description and schema all come from the server's own {@code tools/list} —
  * there is no hand-written wrapper per sub-tool, and none should be added.
  *
- * <p>Grown out of the gmail module's adapter; the connection handling that
- * used to sit here now lives behind {@link McpGateway}.
- *
  * <p>Built without demanding a caller: the tool catalog resolves a tool
  * with no user and no session just to read its description and schema, and
  * a metadata question must not require the means to make a call. The

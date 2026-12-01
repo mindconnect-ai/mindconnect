@@ -4,17 +4,16 @@ import java.nio.file.Path;
 import java.util.List;
 
 import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
-import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 
 /**
- * The registry sources on files under the data directory, bound once to the namespace start-up works
- * in — until registry sources work per namespace like the other stores.
+ * The registry sources on files under the data directory, in the folder of the namespace each call
+ * works in, as the store in Postgres keeps them: a namespace's admin sees and edits its own, and a
+ * source names a token variable of the process, so one namespace must not edit another's.
  */
 public final class FileRegistrySourcePlugin implements Plugin {
 
@@ -38,12 +37,7 @@ public final class FileRegistrySourcePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(RegistrySourceRepository.class, () -> {
-            ScopeSupplier current = registry.get(ScopeSupplier.class);
-            Namespace startup = StartupScope.call(current, new Namespace(registry.setting(STARTUP_NAMESPACE)),
-                    current::namespace);
-            return new FileRegistrySourceRepository(registry.setting(DATA_DIRECTORY), ScopeSupplier.fixed(startup),
-                    registry.get(JsonMapperFactory.class));
-        });
+        registry.provide(RegistrySourceRepository.class, () -> new FileRegistrySourceRepository(
+                registry.setting(DATA_DIRECTORY), registry.get(ScopeSupplier.class), registry.get(JsonMapperFactory.class)));
     }
 }

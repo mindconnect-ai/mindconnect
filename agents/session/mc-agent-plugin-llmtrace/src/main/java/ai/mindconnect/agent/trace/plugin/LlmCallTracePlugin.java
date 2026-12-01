@@ -14,9 +14,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Keeps every model call of a turn in the trace repository a store plugin
- * provides, in memory where none does; a session's traces go with it. Traces are something management keeps; the runtime only offers
- * the listener its model calls report to, so it is installed here and not by
- * the runtime's LLM plugin.
+ * provides, in memory where none does; a session's traces go with it.
  */
 public final class LlmCallTracePlugin implements Plugin {
 

@@ -35,7 +35,7 @@ import java.util.function.Consumer;
 
 /**
  * Backend adapter: the whole protocol surface ({@link Sessions},
- * {@link AgentResponses}, {@link Conversations}) implemented against the
+ * {@link AgentResponses}, {@link Conversations}, {@link Files}) implemented against the
  * real OpenAI Responses + Conversations API. No Mindconnect runtime involved
  * — agents are {@link PseudoAgent}s registered locally.
  *
@@ -47,10 +47,10 @@ import java.util.function.Consumer;
  * Response r = backend.create(ResponseRequest.text(s.id(), "What happened today?"));
  * </pre>
  *
- * <p>The three surfaces are exposed by composition ({@link #sessions()},
- * {@link #responses()}, {@link #conversations()}) — they cannot live on one
- * class because all three interfaces declare {@code get(UUID)} with different
- * return types. Convenience delegates for the common calls are provided.
+ * <p>The four surfaces are exposed by composition ({@link #sessions()},
+ * {@link #responses()}, {@link #conversations()}, {@link #files()}) — each
+ * declares a {@code get} of its own. Convenience delegates for the common
+ * calls are provided.
  *
  * <p>Limitations (v1): {@code subscribe} needs a {@code background} response
  * (OpenAI only re-streams those); sub-agent fields stay empty; approval items

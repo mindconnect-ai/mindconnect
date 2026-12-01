@@ -37,11 +37,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The one place vector-store operations live: template and store CRUD, text
- * search, chunk upsert, and document ingestion. Both surfaces delegate here —
- * the admin UI's vector-store pages and the external REST API — so behaviour
- * (spool location, ingestion-workflow-vs-direct rule, chunking) can never
- * drift between them.
+ * Vector-store operations: template and store CRUD, text search, chunk
+ * upsert, and document ingestion, for the admin UI's vector-store pages and
+ * the external REST API.
  *
  * <p>Vector stores and the workflow engine are optional in a host
  * application; methods throw {@link NotConfiguredException} when the

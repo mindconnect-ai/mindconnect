@@ -17,9 +17,9 @@ not here.
   its content parts (text, image, file) and metadata. Who wrote it says what it
   is. A message an agent wrote carries `agent.sessionId` and `agent.turnId` in
   its metadata; the conversation never interprets them.
-- **`ConversationChannel`** — the SPI of a channel: `post` hands a message
-  written here to the conversation's channel, `receive` stores one that came in
-  through it without handing it back.
+- **`ConversationChannel`** — the SPI of a channel: `deliver` hands a message
+  written here to the conversation's channel; one that came in through it is
+  not handed back.
 
 ## Modules
 

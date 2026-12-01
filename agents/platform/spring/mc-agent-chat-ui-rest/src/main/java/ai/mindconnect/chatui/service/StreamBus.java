@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Per-session multiplexing fan-out used by {@link ActiveStreams}. One instance
+ * Per-session multiplexing fan-out. One instance
  * lives per chat session (see {@link SessionStreams}); producers call
  * {@link #publish} and every attached {@link SseEmitter} sees a copy.
  *
@@ -41,8 +41,7 @@ public final class StreamBus {
 
     /**
      * Replay depth, in events. A turn's token-by-token patches plus its task
-     * cards stay well under this; the channel default is larger than the 200
-     * this class used to keep, which only makes reconnects more forgiving.
+     * cards stay well under this.
      */
     public static final int BUFFER_SIZE = ChannelRegistry.DEFAULT_BUFFER;
 
@@ -105,8 +104,7 @@ public final class StreamBus {
      * <p>The cursor is read <em>before</em> the prelude goes out, so anything
      * published while it is being written is still delivered by the
      * subscription: no gap, and no duplicate either, since the subscription
-     * starts from exactly that point. The old implementation needed a lock
-     * held across both steps to get the same guarantee.
+     * starts from exactly that point.
      */
     public void attach(SseEmitter emitter, long lastSeq, List<Event> prelude) {
         long cursor = Math.max(Math.max(lastSeq, replayFloor), 0);

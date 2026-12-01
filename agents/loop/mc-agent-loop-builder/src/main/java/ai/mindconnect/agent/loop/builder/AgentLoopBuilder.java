@@ -53,8 +53,7 @@ import ai.mindconnect.plugin.Setting;
  * method that needs a missing one fails at once, naming the artifact to add. What {@link #build}
  * returns closes what was made for it and the tool resolvers it was handed.
  *
- * <p>It offers the methods of {@code SessionRuntimeBuilder} but the ones only sessions have:
- * session tool resolvers, guards, the approval memory, plugins and the plugin registry.
+ * <p>It offers the methods of {@code SessionRuntimeBuilder} but the ones only sessions have.
  */
 public final class AgentLoopBuilder {
 
@@ -264,18 +263,25 @@ public final class AgentLoopBuilder {
             throw new IllegalStateException("A loop needs an agent or instructions: call turnAgent(...) or "
                     + "instructions(...) before build()");
         }
-        builtInTools.forEach(made -> toolResolver(made.apply(setting ->
-                settingValues.getOrDefault(setting.key(), setting.defaultValue()))));
+        // What this loop is made of is gathered here, not in the builder's fields: a second build()
+        // makes its own built-in tools and model, and neither loop closes what the other holds.
+        List<AutoCloseable> closing = new ArrayList<>(owned);
         // The tools given one by one first, as in a session: a resolver over a registry is asked only for
         // the names nobody gave by hand, and does not report those as missing.
         List<ToolResolver> every = new ArrayList<>();
         every.add(ToolResolver.of(List.copyOf(tools)));
         every.addAll(toolResolvers);
+        builtInTools.forEach(made -> {
+            ToolResolver resolver = made.apply(setting ->
+                    settingValues.getOrDefault(setting.key(), setting.defaultValue()));
+            every.add(resolver);
+            if (resolver instanceof AutoCloseable closeable) closing.add(closeable);
+        });
         List<SkillResolver> everySkill = new ArrayList<>(skillResolvers);
         everySkill.add(SkillResolver.of(skills.toArray(SkillDefinition[]::new)));
         PromptRenderer renderer = promptRenderer;
         Map<String, Supplier<?>> variables = Map.copyOf(promptVariables);
-        AgentLoopFactory factory = new AgentLoopFactory(model(choice), ToolResolver.combined(every),
+        AgentLoopFactory factory = new AgentLoopFactory(model(choice, closing), ToolResolver.combined(every),
                 SkillResolver.combined(everySkill), AgentResolver.combined(List.copyOf(agentResolvers)),
                 permissionRules, unruledTools, template -> renderer.render(template, valuesOf(variables)));
         if (agent != null) {
@@ -285,15 +291,15 @@ public final class AgentLoopBuilder {
             new UnnamedToolWarning(() -> tools.stream().map(tool -> tool.definition().name()).toList()).check(named);
         }
         AgentLoop loop = agent != null ? factory.loopFor(agent) : factory.loopFor(instructions);
-        return new OwningAgentLoop(loop, new CloseableGroup("the agent loop", owned));
+        return new OwningAgentLoop(loop, new CloseableGroup("the agent loop", closing));
     }
 
     /** The model the choice names; one made here from configs is closed with the loop. */
-    private ModelGateway model(ModelChoice choice) {
+    private ModelGateway model(ModelChoice choice, List<AutoCloseable> closing) {
         if (modelGateway != null) return modelGateway;
         if (chatGateway != null) return LoopAdapterFactory.chatGateway(chatGateway, choice.defaultConfig());
         ModelGateway llm = LoopAdapterFactory.llmModel(configs, choice.defaultConfig());
-        owned.add((AutoCloseable) llm);
+        closing.add((AutoCloseable) llm);
         return llm;
     }
 

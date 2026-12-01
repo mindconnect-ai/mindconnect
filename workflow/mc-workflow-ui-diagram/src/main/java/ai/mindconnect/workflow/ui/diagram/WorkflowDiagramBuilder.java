@@ -26,13 +26,9 @@ import java.util.function.Consumer;
  * the SVG renderer in {@code mc-semantic-ui-ext-diagram}.
  *
  * <h2>Layout</h2>
- * Etappe 1a uses a deliberately naïve vertical layout: every step stacks
- * below the previous one along a fixed trunk column, and branching steps
- * (If, ForEach) lay their interiors out to the left/right of that trunk.
- * The result is topologically correct but visually crowded for any
- * non-trivial workflow. Etappe 1b replaces this with eclipse-elk's layered
- * algorithm; the rest of the pipeline (wire model, builder dispatch, client
- * renderer) stays the same.
+ * A plain vertical layout: every step stacks below the previous one along a
+ * fixed trunk column, and branching steps (If, ForEach) lay their interiors
+ * out to the left/right of that trunk.
  *
  * <h2>Name canonicalisation</h2>
  * The builder mutates the {@link WorkflowData} it processes: every step's
@@ -43,7 +39,7 @@ import java.util.function.Consumer;
  * mutated should pass a deep copy.
  *
  * <h2>Synthetic nodes</h2>
- * Start, end, decision-merge, fork, and join markers are emitted with
+ * Start, end, merge and branch markers are emitted with
  * {@code synthetic = true}. The editor must treat them as non-deletable —
  * they vanish automatically when the underlying structural step changes.
  */
@@ -78,24 +74,6 @@ public class WorkflowDiagramBuilder {
         return build(wf, layoutOverrides, Map.of());
     }
 
-    /**
-     * Builds the diagram and then overlays user-supplied positions. Any
-     * non-synthetic node whose {@code stepRef} appears in {@code layoutOverrides}
-     * gets its position replaced; nodes without an override keep the naïve
-     * stack-layout coordinates the builder assigned by default.
-     *
-     * <p>The override map keys are step names (the same handles the editor
-     * uses for mutations), so the editor can pass back exactly what it stored
-     * when the user dragged a node — without translating between domain refs
-     * and diagram node IDs.
-     *
-     * <p>Edges have no positions to override; the renderer always draws them
-     * from node centre to node centre. Synthetic nodes (start, end, merge,
-     * fork, join) are also not user-positionable in Phase 3a — those are
-     * scaffolding and follow the structural steps they belong to.
-     *
-     * @param layoutOverrides {@code stepRef → position}; may be empty but not null
-     */
     /**
      * Full builder entry-point.
      *
@@ -143,9 +121,6 @@ public class WorkflowDiagramBuilder {
         // End: same lifecycle as start but no "insert after the end" gesture.
         endNode.setCanDelete(false);
         endNode.setCanInsertAfter(false);
-        // If the workflow's last step was an If, its branch-tails are queued
-        // as pending incoming edges. wireIncomingEdges consumes them so they
-        // feed the end marker directly — no synthetic merge in between.
         wireIncomingEdges(tail, endNode, ctx);
 
         // Wire JumpTo arrows. The target step might appear anywhere in the
@@ -330,11 +305,8 @@ public class WorkflowDiagramBuilder {
     }
 
     /**
-     * Wires the incoming edges of {@code node}. If the build context has any
-     * pending incoming edges queued (an If just finished and parked its
-     * branch-tails for the next step to pick up), those replace the normal
-     * "single edge from prev" pattern. Otherwise, a regular flow edge from
-     * {@code prev} is drawn.
+     * Wires the incoming edges of {@code node}: the build context's pending
+     * incoming edges if it has any, otherwise a flow edge from {@code prev}.
      */
     private void wireIncomingEdges(UiDiagramNode prev, UiDiagramNode node, BuildContext ctx) {
         if (ctx.hasPendingIncoming()) {

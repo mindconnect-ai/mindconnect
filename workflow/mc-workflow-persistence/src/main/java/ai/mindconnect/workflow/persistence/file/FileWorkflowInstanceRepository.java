@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
- * Suspended instances as one JSON file each, under {@code <baseDir>/instances/}.
+ * Instances as one JSON file each, under {@code <baseDir>/<partition>/workflows/instances/}.
  *
  * <p>Writes go through a temporary file and an atomic rename: a suspended
  * instance is the only record that a run ever happened, and a half-written file

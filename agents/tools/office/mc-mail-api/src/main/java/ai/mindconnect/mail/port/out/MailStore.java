@@ -23,12 +23,6 @@ import java.util.List;
  * interface, and the list is deliberately short: this is a client, and the
  * two things it must never do are delete and send without being told to.
  *
- * <p>{@link MailMessage} is the tool modules' record, reused rather than
- * copied. It is already provider-neutral — id, folder, subject, from, to,
- * received, seen, attachments, body — because three tool modules had to agree
- * on it first. §5.2 of the concept moves it, with this port, into a shared
- * {@code mc-mail-api}.
- *
  * <p>A store is opened for one account and closed after the request that
  * opened it. Implementations hold a connection (IMAP) or nothing at all
  * (Graph, Gmail); neither is safe to keep across requests, and an IMAP
@@ -131,11 +125,6 @@ public interface MailStore extends AutoCloseable {
     void setSeen(String folderId, String messageId, boolean seen);
 
     /**
-     * Whether this account can send at all. An IMAP mailbox without an SMTP
-     * server is a real and common case, and the composer says so rather than
-     * failing at the last step.
-     */
-    /**
      * True when messages can be moved and deleted here.
      *
      * <p>False for POP3, which has one folder and no notion of moving
@@ -182,6 +171,11 @@ public interface MailStore extends AutoCloseable {
      */
     java.util.List<Outcome> move(String folderId, java.util.List<String> messageIds, String targetFolderId);
 
+    /**
+     * Whether this account can send at all. An IMAP mailbox without an SMTP
+     * server is a real and common case, and the composer says so rather than
+     * failing at the last step.
+     */
     boolean canSend();
 
     /**

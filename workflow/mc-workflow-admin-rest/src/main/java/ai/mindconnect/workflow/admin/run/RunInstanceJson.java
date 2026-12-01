@@ -14,7 +14,7 @@ import java.util.Map;
  * instance is a mix of three things: its definition ({@code config}), the
  * runtime collaborators it borrowed ({@code workflowContext} — script engines,
  * expression resolvers, event listeners, an output {@code Writer}), and the
- * state it actually produced. Only the last two of those mean anything to a
+ * state it actually produced. Only the first and the last of those mean anything to a
  * reader, and the middle one cannot be written to JSON at all. So this builds
  * an explicit snapshot of the fields worth showing rather than handing the
  * object graph to Jackson and hoping.
