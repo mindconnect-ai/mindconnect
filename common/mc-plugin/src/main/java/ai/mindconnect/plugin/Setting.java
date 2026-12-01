@@ -81,7 +81,7 @@ public record Setting<T>(String key, String description, Function<String, T> par
 
     /** {@code true} or {@code false}, in any case; anything else is refused rather than read as off. */
     public static Setting<Boolean> flag(String key, String description) {
-        return of(key, description, text -> switch (text.strip().toLowerCase(java.util.Locale.ROOT)) {
+        return of(key, description, text -> switch (text.strip().toLowerCase(Locale.ROOT)) {
             case "true" -> Boolean.TRUE;
             case "false" -> Boolean.FALSE;
             default -> throw new IllegalArgumentException("neither true nor false");

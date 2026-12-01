@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.hamcrest.Matchers;
 
 @SpringBootTest(properties = {"mindconnect.llm.persistence=memory",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"})
@@ -79,7 +80,7 @@ class LlmGatewayApplicationTest {
     @Test
     void the_default_namespace_starts_with_the_openai_configs() throws Exception {
         mvc.perform(get("/api/ns/default/configs"))
-                .andExpect(jsonPath("$[*].name").value(org.hamcrest.Matchers.containsInAnyOrder(
+                .andExpect(jsonPath("$[*].name").value(Matchers.containsInAnyOrder(
                         "openai-chat", "openai-embedding", "openai-transcription")))
                 .andExpect(jsonPath("$[?(@.name=='openai-embedding')].type").value("EMBEDDING"))
                 .andExpect(jsonPath("$[?(@.name=='openai-transcription')].type").value("SPEECH_TO_TEXT"));

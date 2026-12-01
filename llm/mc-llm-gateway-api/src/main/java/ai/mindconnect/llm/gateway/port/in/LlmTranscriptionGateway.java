@@ -38,9 +38,6 @@ public interface LlmTranscriptionGateway {
     default LlmTranscriptionResult transcribe(String configName, LlmTranscriptionGatewayRequest request,
                                            Consumer<String> onDelta) {
         LlmTranscriptionResult result = transcribe(configName, request);
-        if (onDelta != null && result.text() != null && !result.text().isEmpty()) {
-            onDelta.accept(result.text());
-        }
-        return result;
+        return result.deliveredTo(onDelta);
     }
 }

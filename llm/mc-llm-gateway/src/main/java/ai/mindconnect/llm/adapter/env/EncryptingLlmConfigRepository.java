@@ -68,10 +68,6 @@ public class EncryptingLlmConfigRepository implements LlmConfigRepository {
             // Stored verbatim and resolved per call by the SecretResolver; encrypting it would destroy it.
             return apiKey;
         }
-        try {
-            return EncryptionHelper.ENC + encryption.encrypt(apiKey);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to encrypt API key", e);
-        }
+        return encryption.encryptTagged(apiKey);
     }
 }

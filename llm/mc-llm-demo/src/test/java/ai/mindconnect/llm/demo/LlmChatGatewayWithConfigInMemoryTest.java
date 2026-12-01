@@ -3,7 +3,6 @@ package ai.mindconnect.llm.demo;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.demo.adapter.openaisdk.OpenAiSdkChatModel;
-import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;

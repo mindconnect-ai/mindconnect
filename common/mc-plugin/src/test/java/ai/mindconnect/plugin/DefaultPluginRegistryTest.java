@@ -11,6 +11,9 @@ import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Map;
 
 /** Plugins, what they share, and the order hooks run in. */
 class DefaultPluginRegistryTest {
@@ -489,7 +492,7 @@ class DefaultPluginRegistryTest {
         };
     }
 
-    private void set(java.util.Map<String, String> settings) {
+    private void set(Map<String, String> settings) {
         registry.provide(SettingSource.class, () -> SettingSource.of(settings));
     }
 
@@ -500,44 +503,44 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_setting_is_read_as_what_it_is() {
-        set(java.util.Map.of("timeout", " 30 ", "strict", "TRUE", "data", "/var/data"));
+        set(Map.of("timeout", " 30 ", "strict", "TRUE", "data", "/var/data"));
 
         assertThat(registry.setting(Setting.number("timeout", ""))).isEqualTo(30);
         assertThat(registry.setting(Setting.flag("strict", ""))).isTrue();
-        assertThat(registry.setting(Setting.path("data", ""))).isEqualTo(java.nio.file.Path.of("/var/data"));
+        assertThat(registry.setting(Setting.path("data", ""))).isEqualTo(Path.of("/var/data"));
     }
 
     @Test
     void a_duration_is_read_as_written_in_properties_or_in_iso_form() {
-        set(java.util.Map.of("limit", "10m", "wait", "PT0S"));
+        set(Map.of("limit", "10m", "wait", "PT0S"));
 
-        assertThat(registry.setting(Setting.duration("limit", ""))).isEqualTo(java.time.Duration.ofMinutes(10));
-        assertThat(registry.setting(Setting.duration("wait", ""))).isEqualTo(java.time.Duration.ZERO);
+        assertThat(registry.setting(Setting.duration("limit", ""))).isEqualTo(Duration.ofMinutes(10));
+        assertThat(registry.setting(Setting.duration("wait", ""))).isEqualTo(Duration.ZERO);
     }
 
     @Test
     void a_duration_without_a_unit_is_milliseconds_as_spring_reads_it() {
-        set(java.util.Map.of("retention", "0", "limit", "-1", "keep", "-1h"));
+        set(Map.of("retention", "0", "limit", "-1", "keep", "-1h"));
 
-        assertThat(registry.setting(Setting.duration("retention", ""))).isEqualTo(java.time.Duration.ZERO);
-        assertThat(registry.setting(Setting.duration("limit", ""))).isEqualTo(java.time.Duration.ofMillis(-1));
-        assertThat(registry.setting(Setting.duration("keep", ""))).isEqualTo(java.time.Duration.ofHours(-1));
+        assertThat(registry.setting(Setting.duration("retention", ""))).isEqualTo(Duration.ZERO);
+        assertThat(registry.setting(Setting.duration("limit", ""))).isEqualTo(Duration.ofMillis(-1));
+        assertThat(registry.setting(Setting.duration("keep", ""))).isEqualTo(Duration.ofHours(-1));
     }
 
     @Test
     void a_setting_shared_with_another_takes_its_own_value_then_the_shared_one_then_its_default() {
         assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("memory");
 
-        set(java.util.Map.of("persistence", "postgres"));
+        set(Map.of("persistence", "postgres"));
         assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("postgres");
 
-        set(java.util.Map.of("persistence", "postgres", "skills.persistence", "file"));
+        set(Map.of("persistence", "postgres", "skills.persistence", "file"));
         assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("file");
     }
 
     @Test
     void starting_fails_and_names_every_setting_that_is_required_and_not_set_or_cannot_be_read() {
-        set(java.util.Map.of("timeout", "soon"));
+        set(Map.of("timeout", "soon"));
         registry.install(declaring("mail", Setting.text("mail.host", "the server mail is sent through")));
         registry.install(declaring("steps", Setting.number("timeout", "seconds a step may take").defaultsTo(60),
                 PERSISTENCE));
@@ -549,7 +552,7 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_setting_only_one_case_needs_is_not_asked_for_at_the_start_and_is_an_error_where_it_is_read() {
-        Setting<java.nio.file.Path> dataDir = Setting.path("data.dir", "where files are kept").whenNeeded();
+        Setting<Path> dataDir = Setting.path("data.dir", "where files are kept").whenNeeded();
         registry.install(declaring("files", dataDir));
 
         registry.start();
@@ -560,7 +563,7 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_switch_set_to_neither_true_nor_false_is_refused_rather_than_read_as_off() {
-        set(java.util.Map.of("strict", "yes"));
+        set(Map.of("strict", "yes"));
 
         assertThatThrownBy(() -> registry.setting(Setting.flag("strict", "")))
                 .hasMessageContaining("Setting strict is 'yes': neither true nor false");
@@ -568,7 +571,7 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_key_no_plugin_declared_does_not_keep_the_host_from_starting() {
-        set(java.util.Map.of("persistance", "postgres"));
+        set(Map.of("persistance", "postgres"));
         registry.install(declaring("store", PERSISTENCE));
 
         registry.start();
@@ -636,7 +639,7 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_value_set_in_code_comes_before_what_a_source_holds() {
-        set(java.util.Map.of("persistence", "file"));
+        set(Map.of("persistence", "file"));
         registry.install(declaring("store", PERSISTENCE));
 
         registry.set(PERSISTENCE, "postgres");

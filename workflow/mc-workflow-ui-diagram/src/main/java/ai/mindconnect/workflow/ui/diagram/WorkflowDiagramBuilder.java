@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.HashMap;
 
 /**
  * Converts a {@link WorkflowData} tree into a {@link UiDiagram} suitable for
@@ -76,7 +77,7 @@ public class WorkflowDiagramBuilder {
 
         // Seeded from the existing names, else build → insert → build mints a
         // duplicate step_1 because the counter resets each build.
-        var existingNames = new java.util.ArrayList<String>();
+        var existingNames = new ArrayList<String>();
         collectStepNames(wf.getSteps(), existingNames);
         ctx.seedAutoSeqFrom(existingNames);
 
@@ -130,7 +131,7 @@ public class WorkflowDiagramBuilder {
     /** Edge identity is the (sourceStepRef -> targetStepRef) pair, stable across builds. */
     private void applyEdgeWaypoints(UiDiagram diagram,
                                     Map<String, List<Position>> edgeWaypoints) {
-        var stepRefById = new java.util.HashMap<String, String>();
+        var stepRefById = new HashMap<String, String>();
         collectStepRefById(diagram.getNodes(), stepRefById);
         for (var edge : diagram.getEdges()) {
             String srcRef = stepRefById.get(edge.getSource());
@@ -157,7 +158,7 @@ public class WorkflowDiagramBuilder {
      * panel surfaces them.
      */
     private void wireJumpToEdges(UiDiagram diagram, BuildContext ctx) {
-        var nodeByStepRef = new java.util.HashMap<String, UiDiagramNode>();
+        var nodeByStepRef = new HashMap<String, UiDiagramNode>();
         collectStepRefNodes(diagram.getNodes(), nodeByStepRef);
         for (var entry : nodeByStepRef.entrySet()) {
             var srcNode = entry.getValue();
@@ -336,7 +337,7 @@ public class WorkflowDiagramBuilder {
     private void applyElseRoute(UiDiagramEdge edge,
                                 UiDiagramNode decision,
                                 UiDiagramNode merge,
-                                java.util.List<UiDiagramNode> branchContainers) {
+                                List<UiDiagramNode> branchContainers) {
         if (decision.getPosition() == null || merge.getPosition() == null) return;
         final double GUTTER = 30;
         double decX = decision.getPosition().getX();
@@ -355,7 +356,7 @@ public class WorkflowDiagramBuilder {
         double routeX = rightEdge + GUTTER;
         double decisionMidY = decY + decH / 2.0;
         double mergeMidY = mergeY + mergeH / 2.0;
-        edge.setWaypoints(java.util.List.of(
+        edge.setWaypoints(List.of(
             Position.of(routeX, decisionMidY),
             Position.of(routeX, mergeMidY)
         ));

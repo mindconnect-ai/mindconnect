@@ -9,6 +9,14 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.util.Map;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.function.Executable;
 
 /** Reading a provider's model list: the three answer shapes and what they mean. */
 class ProviderModelCatalogTest {
@@ -16,7 +24,7 @@ class ProviderModelCatalogTest {
     private final ProviderModelCatalog catalog = new ProviderModelCatalog(new OkHttpClient(), TestJson.MAPPER);
     private final ObjectMapper json = TestJson.MAPPER;
 
-    private com.fasterxml.jackson.databind.JsonNode parse(String body) throws Exception {
+    private JsonNode parse(String body) throws Exception {
         return json.readTree(body);
     }
 
@@ -103,8 +111,8 @@ class ProviderModelCatalogTest {
         assertThatThrows(() -> catalog.parseGemini(parse("{\"data\":[]}")));
     }
 
-    private static void assertThatThrows(org.junit.jupiter.api.function.Executable call) {
-        org.junit.jupiter.api.Assertions.assertThrows(Exception.class, call);
+    private static void assertThatThrows(Executable call) {
+        Assertions.assertThrows(Exception.class, call);
     }
 
     @Test
@@ -121,7 +129,7 @@ class ProviderModelCatalogTest {
 
     @Test
     void aProviderThatNeedsAKeyIsNotAskedWithoutOne() {
-        var answer = catalog.fetch(ai.mindconnect.llm.management.domain.LlmConfig.builder()
+        var answer = catalog.fetch(LlmConfig.builder()
                 .name("m")
                 .provider(StandardLlmModelProvider.MISTRAL)
                 .model("x")
@@ -135,8 +143,8 @@ class ProviderModelCatalogTest {
 
     @Test
     void aFailedGeminiListingDoesNotShowTheKeyThatTravelsInItsUrl() throws Exception {
-        var server = com.sun.net.httpserver.HttpServer.create(
-                new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        var server = HttpServer.create(
+                new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             byte[] body = "{\"error\":{\"code\":400,\"message\":\"API key not valid\"}}".getBytes();
             exchange.sendResponseHeaders(400, body.length);
@@ -146,10 +154,10 @@ class ProviderModelCatalogTest {
         server.start();
         try {
             String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
-            var config = new ai.mindconnect.llm.management.domain.LlmConfig(
-                    ai.mindconnect.llm.management.domain.LlmConfigId.random(), "g", StandardLlmModelProvider.GOOGLE_GEMINI,
-                    "gemini-2.5-flash", baseUrl, "AIzaSECRET", 0.7, 8192, java.util.Map.of(), null,
-                    false, null, null, null, null, null, java.util.List.of(), null);
+            var config = new LlmConfig(
+                    LlmConfigId.random(), "g", StandardLlmModelProvider.GOOGLE_GEMINI,
+                    "gemini-2.5-flash", baseUrl, "AIzaSECRET", 0.7, 8192, Map.of(), null,
+                    false, null, null, null, null, null, List.of(), null);
 
             var answer = catalog.fetch(config);
 
@@ -162,7 +170,7 @@ class ProviderModelCatalogTest {
 
     @Test
     void aBaseUrlWithoutSchemeIsReportedInsteadOfThrown() {
-        var answer = catalog.fetch(ai.mindconnect.llm.management.domain.LlmConfig.builder()
+        var answer = catalog.fetch(LlmConfig.builder()
                 .name("o")
                 .provider(StandardLlmModelProvider.OLLAMA)
                 .model("llama3")
@@ -175,7 +183,7 @@ class ProviderModelCatalogTest {
 
     @Test
     void aKeyAnHttpHeaderCannotCarryIsReportedWithoutQuotingIt() {
-        var answer = catalog.fetch(ai.mindconnect.llm.management.domain.LlmConfig.builder()
+        var answer = catalog.fetch(LlmConfig.builder()
                 .name("c")
                 .provider(StandardLlmModelProvider.ANTHROPIC)
                 .model("claude-opus-5")

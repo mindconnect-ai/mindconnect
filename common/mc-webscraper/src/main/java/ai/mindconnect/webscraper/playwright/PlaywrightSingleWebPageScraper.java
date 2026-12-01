@@ -14,9 +14,6 @@ import java.time.LocalDateTime;
 import java.util.LinkedList;
 import java.util.List;
 
-/**
- * Responsible for parsing a single URL
- */
 @RequiredArgsConstructor
 @Slf4j
 @Data

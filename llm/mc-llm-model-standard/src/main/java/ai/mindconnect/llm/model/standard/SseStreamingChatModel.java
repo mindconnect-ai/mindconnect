@@ -6,12 +6,14 @@ import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.model.domain.ToolCall;
+import ai.mindconnect.llm.model.domain.ToolDefinition;
 import ai.mindconnect.llm.model.port.out.LlmCallListener;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import okhttp3.Call;
+import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -39,6 +41,8 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
 
     private static final Logger log = LoggerFactory.getLogger(SseStreamingChatModel.class);
 
+    protected static final MediaType JSON = MediaType.get("application/json");
+
     protected final OkHttpClient httpClient;
     protected final ObjectMapper objectMapper;
     protected final ObjectWriter prettyWriter;
@@ -57,6 +61,17 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
      * tool-call builders and parse state. One per call, since a chat model
      * serves many calls at once.
      */
+    /**
+     * The name, description and parameter schema every provider sends for a tool, put on
+     * {@code node}; the schema goes under {@code schemaField}, the rest of the shape is the provider's.
+     */
+    public static ObjectNode describeTool(ObjectNode node, ToolDefinition tool, String schemaField, ObjectMapper mapper) {
+        node.put("name", tool.name());
+        node.put("description", tool.description());
+        node.set(schemaField, mapper.valueToTree(tool.parametersSchema()));
+        return node;
+    }
+
     protected abstract static class Stream {
 
         /** What one SSE block contributed; the chunks go to the handler on the way. */

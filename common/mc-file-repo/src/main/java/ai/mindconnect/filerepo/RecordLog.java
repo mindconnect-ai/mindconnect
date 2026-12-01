@@ -1,12 +1,8 @@
 package ai.mindconnect.filerepo;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectReader;
-import com.fasterxml.jackson.databind.ObjectWriter;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -66,9 +62,7 @@ public class RecordLog<P, R> {
     private final ToLongFunction<R> key;
     private final Function<R, String> id;
     private final int keyWidth;
-    private final ObjectReader reader;
-    private final ObjectWriter writer;
-    private final Duration lockTimeout;
+    private final JsonFiles<R> files;
 
     private RecordLog(Builder<P, R> b, Supplier<FileRepo> repo, ObjectMapper mapper) {
         this.repo = repo;
@@ -76,10 +70,7 @@ public class RecordLog<P, R> {
         this.key = b.key;
         this.id = b.id;
         this.keyWidth = b.keyWidth;
-        this.reader = mapper.readerFor(b.type);
-        ObjectWriter w = mapper.writerFor(b.type);
-        this.writer = b.prettyPrint ? w.withDefaultPrettyPrinter() : w;
-        this.lockTimeout = b.lockTimeout;
+        this.files = new JsonFiles<>(mapper, b.type, b.prettyPrint, b.lockTimeout, "record");
     }
 
     public static <R> Builder<Object, R> of(Class<R> type) {
@@ -112,7 +103,7 @@ public class RecordLog<P, R> {
     public Optional<R> find(P parent, String recordId) {
         Path d = dirOf(parent);
         LogState.Entry entry = state(d).byId(recordId);
-        return entry == null ? Optional.empty() : read(d.resolve(entry.fileName()));
+        return entry == null ? Optional.empty() : files.read(d.resolve(entry.fileName()));
     }
 
     public int count(P parent) {
@@ -127,7 +118,7 @@ public class RecordLog<P, R> {
      */
     public R append(P parent, LongFunction<R> create) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState state = loaded(d);
             long next = state.highWater() + 1;
             R record = Objects.requireNonNull(create.apply(next), "append: the record was null");
@@ -148,7 +139,7 @@ public class RecordLog<P, R> {
     public R put(P parent, R record) {
         Objects.requireNonNull(record, "record");
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             store(d, loaded(d), record);
             return record;
         });
@@ -163,13 +154,13 @@ public class RecordLog<P, R> {
      */
     public Optional<R> update(P parent, String recordId, UnaryOperator<R> change) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState.Entry entry = loaded(d).byId(recordId);
             if (entry == null) {
                 return Optional.<R>empty();
             }
             Path file = d.resolve(entry.fileName());
-            Optional<R> current = read(file);
+            Optional<R> current = files.read(file);
             if (current.isEmpty()) {
                 return Optional.<R>empty();
             }
@@ -178,7 +169,7 @@ public class RecordLog<P, R> {
                 if (key.applyAsLong(changed) != entry.key() || !entry.id().equals(id.apply(changed))) {
                     throw new IllegalStateException("update must not change the key or id of " + file);
                 }
-                FileWrites.write(file, out -> writer.writeValue(out, changed));
+                files.write(file, changed);
             }
             return Optional.of(changed);
         });
@@ -187,7 +178,7 @@ public class RecordLog<P, R> {
     /** Deletes the records whose key lies in [{@code fromKey}, {@code toKey}]; returns how many. */
     public int deleteKeyRange(P parent, long fromKey, long toKey) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState state = loaded(d);
             return remove(d, state, state.entries().stream()
                     .filter(e -> e.key() >= fromKey && e.key() <= toKey)
@@ -198,7 +189,7 @@ public class RecordLog<P, R> {
     /** Deletes all but the {@code keep} records with the highest keys; returns how many went. */
     public int retainLast(P parent, int keep) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState state = loaded(d);
             List<LogState.Entry> entries = state.entries();
             return remove(d, state, entries.subList(0, Math.max(0, entries.size() - Math.max(0, keep))));
@@ -208,7 +199,7 @@ public class RecordLog<P, R> {
     /** Deletes every record of {@code parent}; returns how many. */
     public int deleteAll(P parent) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState state = loaded(d);
             return remove(d, state, state.entries());
         });
@@ -221,7 +212,7 @@ public class RecordLog<P, R> {
      */
     public int deleteDirectory(P parent) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState state = loaded(d);
             int deleted = remove(d, state, state.entries());
             Files.deleteIfExists(d.resolve(LogState.SEQUENCE_FILE));
@@ -254,7 +245,7 @@ public class RecordLog<P, R> {
                 throw new FileRepoException("Cannot list " + d, e);
             }
         }
-        return locked(d, () -> loaded(d));
+        return files.locked(d, () -> loaded(d));
     }
 
     /** The index, loading and publishing it if needed. The caller holds the directory's lock. */
@@ -271,7 +262,7 @@ public class RecordLog<P, R> {
         long k = key.applyAsLong(record);
         String recordId = id.apply(record);
         String name = fileName(k, recordId);
-        FileWrites.write(d.resolve(name), out -> writer.writeValue(out, record));
+        files.write(d.resolve(name), record);
         LogState.Entry previous = state.byId(recordId);
         if (previous != null && !previous.fileName().equals(name)) {
             Files.deleteIfExists(d.resolve(previous.fileName()));
@@ -312,33 +303,9 @@ public class RecordLog<P, R> {
     private List<R> read(Path d, List<LogState.Entry> entries) {
         List<R> records = new ArrayList<>(entries.size());
         for (LogState.Entry e : entries) {
-            read(d.resolve(e.fileName())).ifPresent(records::add);
+            files.read(d.resolve(e.fileName())).ifPresent(records::add);
         }
         return records;
-    }
-
-    /** A record deleted meanwhile is empty; an unreadable one throws. */
-    private Optional<R> read(Path file) {
-        R value;
-        try (InputStream in = Files.newInputStream(file)) {
-            value = reader.readValue(in);
-        } catch (NoSuchFileException e) {
-            return Optional.empty();
-        } catch (IOException e) {
-            throw new FileRepoException("Cannot read record " + file, e);
-        }
-        if (value == null) {
-            throw new FileRepoException("Record " + file + " contains null");
-        }
-        return Optional.of(value);
-    }
-
-    private <T> T locked(Path d, PathLocks.Action<T> action) {
-        try {
-            return PathLocks.withLock(d, lockTimeout, action);
-        } catch (IOException e) {
-            throw new FileRepoException("Cannot write records in " + d, e);
-        }
     }
 
     public static class Builder<P, R> {

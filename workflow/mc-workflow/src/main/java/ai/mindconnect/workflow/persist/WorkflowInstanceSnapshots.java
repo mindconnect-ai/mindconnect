@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.LinkedHashMap;
 
 /**
  * Turns a halted {@link WorkflowInstance} into a {@link WorkflowInstanceSnapshot}
@@ -99,7 +100,7 @@ public final class WorkflowInstanceSnapshots {
 
     /** The variables declared directly in this scope — {@code env} excluded. */
     private static Map<String, Object> captureVariables(VariableScope scope, boolean isRoot) {
-        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        Map<String, Object> out = new LinkedHashMap<>();
         if (scope == null || scope.getVariablesMap() == null) return out;
         scope.getVariablesMap().forEach((name, variable) -> {
             if (isRoot && BUILTIN_ENV.equals(name)) return;

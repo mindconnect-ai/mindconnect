@@ -10,6 +10,7 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import ai.mindconnect.common.Versions;
 
 /**
  * {@link LlmConfigRepository} on Postgres. Each config is one row of
@@ -48,7 +49,7 @@ public final class PgLlmConfigRepository implements LlmConfigRepository {
     @Override
     public void save(LlmConfig config) {
         configs.compute(scope.namespace(), config.id().value(), current ->
-                config.withVersion(ai.mindconnect.common.Versions.next(
+                config.withVersion(Versions.next(
                         current.map(LlmConfig::version).orElse(null), config.version(),
                         "LlmConfig", config.id().value())));
     }

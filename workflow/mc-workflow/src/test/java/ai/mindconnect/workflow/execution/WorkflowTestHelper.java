@@ -6,6 +6,7 @@ import ai.mindconnect.workflow.domain.VariableAssignment;
 import ai.mindconnect.workflow.domain.WorkflowData;
 
 import java.util.Map;
+import java.util.LinkedHashMap;
 
 /**
  * Shared test utilities.
@@ -69,7 +70,7 @@ public class WorkflowTestHelper {
     // -----------------------------------------------------------------------
 
     public static class SimpleInMemoryRegistry implements WorkflowDefinitionRegistry {
-        private final java.util.Map<String, WorkflowData> map = new java.util.LinkedHashMap<>();
+        private final Map<String, WorkflowData> map = new LinkedHashMap<>();
 
         @Override
         public WorkflowData getWorkflowDefinition(String id) {

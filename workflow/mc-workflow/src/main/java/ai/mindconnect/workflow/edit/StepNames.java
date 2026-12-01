@@ -8,6 +8,7 @@ import ai.mindconnect.workflow.domain.WorkflowData;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.ArrayList;
 
 /**
  * Keeps step names unique, since {@code jumpTo}, {@code resultFrom} and
@@ -87,7 +88,7 @@ public final class StepNames {
     /** Flattened across an if's branches: only used to walk names, so the branch does not matter. */
     private static List<StepData> childrenOf(StepData step) {
         if (step instanceof IfData ifData) {
-            List<StepData> nested = new java.util.ArrayList<>();
+            List<StepData> nested = new ArrayList<>();
             if (ifData.getConditions() != null) {
                 for (IfData.Condition condition : ifData.getConditions()) {
                     if (condition.getThenBlock() != null) {

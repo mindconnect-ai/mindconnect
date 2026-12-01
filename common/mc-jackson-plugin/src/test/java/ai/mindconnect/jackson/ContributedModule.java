@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+import java.io.IOException;
 
 /** A module of the installation, as a plugin contributes one. */
 public class ContributedModule extends SimpleModule {
@@ -15,7 +16,7 @@ public class ContributedModule extends SimpleModule {
         super("contributed-module-for-tests");
         addSerializer(Word.class, new StdSerializer<>(Word.class) {
             @Override
-            public void serialize(Word value, JsonGenerator out, SerializerProvider provider) throws java.io.IOException {
+            public void serialize(Word value, JsonGenerator out, SerializerProvider provider) throws IOException {
                 out.writeString(value.word());
             }
         });

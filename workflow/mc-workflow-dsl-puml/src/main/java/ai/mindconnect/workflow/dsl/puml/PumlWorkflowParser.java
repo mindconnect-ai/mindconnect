@@ -374,8 +374,6 @@ public class PumlWorkflowParser {
     }
 
     private void applyNotePropsToStep(StepData step, Map<String, String> props) {
-        String typeName = step.getType();
-        String stepName = step.getName();
         for (Map.Entry<String, String> e : props.entrySet()) {
             String key = e.getKey().toLowerCase(Locale.ROOT);
             String value = e.getValue();

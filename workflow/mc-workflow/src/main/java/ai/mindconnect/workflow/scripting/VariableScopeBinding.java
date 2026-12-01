@@ -12,15 +12,9 @@ import java.util.*;
 public class VariableScopeBinding implements Bindings {
 
     private final VariableScope variableScope;
-    private final Map<String, Object> extras = new LinkedHashMap<>();
 
     public VariableScopeBinding(VariableScope variableScope) {
         this.variableScope = variableScope;
-    }
-
-    /** Visible to scripts under {@code name} but not stored in the workflow scope. */
-    public void putExtra(String name, Object value) {
-        extras.put(name, value);
     }
 
     @Override
@@ -38,60 +32,50 @@ public class VariableScopeBinding implements Bindings {
 
     @Override
     public Object get(Object key) {
-        if (extras.containsKey(key)) {
-            return extras.get(key);
-        }
         return variableScope.getVariableValue((String) key);
     }
 
     @Override
     public boolean containsKey(Object key) {
-        return extras.containsKey(key) || variableScope.getVariableValueMap().containsKey(key);
+        return variableScope.getVariableValueMap().containsKey(key);
     }
 
     @Override
     public boolean containsValue(Object value) {
-        return extras.containsValue(value) || variableScope.getVariableValueMap().containsValue(value);
+        return variableScope.getVariableValueMap().containsValue(value);
     }
 
     @Override
     public Set<String> keySet() {
-        Set<String> keys = new LinkedHashSet<>(variableScope.getVariableValueMap().keySet());
-        keys.addAll(extras.keySet());
-        return Collections.unmodifiableSet(keys);
+        return Collections.unmodifiableSet(new LinkedHashSet<>(variableScope.getVariableValueMap().keySet()));
     }
 
     @Override
     public Collection<Object> values() {
-        List<Object> vals = new ArrayList<>(variableScope.getVariableValueMap().values());
-        vals.addAll(extras.values());
-        return Collections.unmodifiableList(vals);
+        return Collections.unmodifiableList(new ArrayList<>(variableScope.getVariableValueMap().values()));
     }
 
     @Override
     public Set<Map.Entry<String, Object>> entrySet() {
-        Map<String, Object> combined = new LinkedHashMap<>(variableScope.getVariableValueMap());
-        combined.putAll(extras);
-        return Collections.unmodifiableSet(combined.entrySet());
+        return Collections.unmodifiableSet(new LinkedHashMap<>(variableScope.getVariableValueMap()).entrySet());
     }
 
     @Override
     public Object remove(Object key) {
-        return extras.remove(key);
+        return null;
     }
 
     @Override
     public void clear() {
-        extras.clear();
     }
 
     @Override
     public int size() {
-        return variableScope.getVariableValueMap().size() + extras.size();
+        return variableScope.getVariableValueMap().size();
     }
 
     @Override
     public boolean isEmpty() {
-        return variableScope.getVariableValueMap().isEmpty() && extras.isEmpty();
+        return variableScope.getVariableValueMap().isEmpty();
     }
 }

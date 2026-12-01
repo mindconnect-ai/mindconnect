@@ -60,20 +60,6 @@ public class EncryptionHelper {
         return value;
     }
 
-    public String getUnencryptedPassword(String password) {
-        try {
-            if (password.startsWith("plain:")) {
-                return password.substring(PLAIN.length());
-            } else if (password.startsWith(ENC)) {
-                String encryptedPassword = password.substring(ENC.length());
-                return decrypt(encryptedPassword);
-            }
-            throw new IllegalArgumentException("Password format is not recognized");
-        } catch (Exception e) {
-            throw new RuntimeException("Error decrypting password", e);
-        }
-    }
-
     /** {@link #encrypt} with the {@code enc:} tag {@link #resolve} expects. */
     public String encryptTagged(String plain) {
         try {

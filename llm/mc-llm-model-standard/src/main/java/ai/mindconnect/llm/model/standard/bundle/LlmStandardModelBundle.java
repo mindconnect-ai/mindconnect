@@ -62,12 +62,17 @@ public final class LlmStandardModelBundle implements LlmModelBundle {
      * for a while, and okhttp's default of ten seconds would cut it off.
      */
     public static LlmStandardModelBundle create() {
+        return create(new JsonMapperFactory(List.of()).create());
+    }
+
+    /** {@link #create()} with the program's own mapper, so a runtime keeps one. */
+    public static LlmStandardModelBundle create(ObjectMapper json) {
         OkHttpClient http = new OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(120, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
                 .build();
-        return new LlmStandardModelBundle(http, new JsonMapperFactory(List.of()).create());
+        return new LlmStandardModelBundle(http, json);
     }
 
     /**

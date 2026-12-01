@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.time.Instant;
 
 /**
  * Registry for durable main channels, sharing one {@link ChannelStore}. The
@@ -58,7 +59,7 @@ public final class PersistentChannels<E> implements AutoCloseable {
                     for (String id : channels.keySet()) {
                         int purged = 0;
                         if (byAge) {
-                            purged += store.purgeOlderThan(id, java.time.Instant.now().minus(maxAge));
+                            purged += store.purgeOlderThan(id, Instant.now().minus(maxAge));
                         }
                         if (byCount) {
                             long last = store.lastSeq(id);

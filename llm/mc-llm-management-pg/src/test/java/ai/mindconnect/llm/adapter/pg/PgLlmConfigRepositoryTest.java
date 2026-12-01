@@ -19,6 +19,8 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import ai.mindconnect.llm.management.domain.LlmCapability;
+import java.util.Set;
 
 /**
  * Against a real Postgres; skipped when none answers on 5433
@@ -67,8 +69,8 @@ class PgLlmConfigRepositoryTest {
                 "claude-sonnet-5", "https://api.anthropic.com", "sk-secret", 0.3, 8192,
                 Map.of("top_p", 0.9, "stop", List.of("END")), 200_000, false, null, null, null,
                 LlmConfigType.CHAT,
-                java.util.Set.of(ai.mindconnect.llm.management.domain.LlmCapability.TOOL_CALLING,
-                        ai.mindconnect.llm.management.domain.LlmCapability.VISION), List.of(), null);
+                Set.of(LlmCapability.TOOL_CALLING,
+                        LlmCapability.VISION), List.of(), null);
         repo.save(config);
 
         assertThat(repo.findById(config.id())).contains(config.withVersion(1L));

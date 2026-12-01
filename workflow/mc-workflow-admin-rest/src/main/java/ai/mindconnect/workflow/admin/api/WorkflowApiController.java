@@ -22,6 +22,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import ai.mindconnect.workflow.admin.run.RunThreadContext;
+import ai.mindconnect.workflow.execution.StepInstance;
+import ai.mindconnect.workflow.execution.WorkflowEventListener;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.MediaType;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * External REST API for workflows, a thin shell over {@link WorkflowAdminService}.
@@ -45,20 +51,20 @@ public class WorkflowApiController {
     private final WorkflowAdminService service;
 
     /** What a run carries onto its worker thread: the host's, or nothing. */
-    private final ai.mindconnect.workflow.admin.run.RunThreadContext runContext;
+    private final RunThreadContext runContext;
 
     public WorkflowApiController(WorkflowAdminService service, JsonMapperFactory json) {
-        this(service, ai.mindconnect.workflow.admin.run.RunThreadContext.NONE, json);
+        this(service, RunThreadContext.NONE, json);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public WorkflowApiController(WorkflowAdminService service,
-                                 org.springframework.beans.factory.ObjectProvider<ai.mindconnect.workflow.admin.run.RunThreadContext> runContext,
+                                 ObjectProvider<RunThreadContext> runContext,
                                  JsonMapperFactory json) {
-        this(service, runContext.getIfAvailable(() -> ai.mindconnect.workflow.admin.run.RunThreadContext.NONE), json);
+        this(service, runContext.getIfAvailable(() -> RunThreadContext.NONE), json);
     }
 
-    WorkflowApiController(WorkflowAdminService service, ai.mindconnect.workflow.admin.run.RunThreadContext runContext,
+    WorkflowApiController(WorkflowAdminService service, RunThreadContext runContext,
                           JsonMapperFactory json) {
         this.service = service;
         this.runContext = runContext;
@@ -126,46 +132,46 @@ public class WorkflowApiController {
                     + "'step' event per executed step (name, type, state), then a final "
                     + "'result' event with the RunResult.")
     @PostMapping(value = "/api/workflows/{id}/run/stream",
-            produces = org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE)
-    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter streaming(
+            produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streaming(
             @PathVariable String id,
             @RequestBody(required = false) Map<String, Object> params,
             @RequestParam(defaultValue = "false") boolean persist) {
         WorkflowData wf = service.find(id).orElse(null);
-        var emitter = new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(600_000L);
+        var emitter = new SseEmitter(600_000L);
         if (wf == null) {
             emitter.completeWithError(new IllegalArgumentException("Unknown workflow: " + id));
             return emitter;
         }
 
-        var progress = new ai.mindconnect.workflow.execution.WorkflowEventListener() {
-            private void send(String state, ai.mindconnect.workflow.execution.StepInstance<?> step, String error) {
+        var progress = new WorkflowEventListener() {
+            private void send(String state, StepInstance<?> step, String error) {
                 try {
                     var payload = workflowMapper.createObjectNode()
                             .put("step", step.getConfig().getName())
                             .put("type", step.getConfig().getType())
                             .put("state", state);
                     if (error != null) payload.put("error", error);
-                    emitter.send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter
+                    emitter.send(SseEmitter
                             .event().name("step").data(payload.toString(),
-                                    org.springframework.http.MediaType.APPLICATION_JSON));
+                                    MediaType.APPLICATION_JSON));
                 } catch (Exception ignored) {
                     // Client gone; the run itself continues.
                 }
             }
-            @Override public void beforeStepExecute(ai.mindconnect.workflow.execution.StepInstance<?> s) { send("RUNNING", s, null); }
-            @Override public void afterStepExecute(ai.mindconnect.workflow.execution.StepInstance<?> s)  { send("FINISHED", s, null); }
-            @Override public void onStepExecuteError(ai.mindconnect.workflow.execution.StepInstance<?> s, Exception e) { send("ERROR", s, e.getMessage()); }
+            @Override public void beforeStepExecute(StepInstance<?> s) { send("RUNNING", s, null); }
+            @Override public void afterStepExecute(StepInstance<?> s)  { send("FINISHED", s, null); }
+            @Override public void onStepExecuteError(StepInstance<?> s, Exception e) { send("ERROR", s, e.getMessage()); }
         };
 
         // The run is synchronous, so a worker runs it while the emitter streams.
         Thread.ofVirtual().name("wf-run-stream-" + id).start(runContext.carry(() -> {
             try {
                 WorkflowRunService.RunReport report = service.run(wf, params, progress, persist);
-                emitter.send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter
+                emitter.send(SseEmitter
                         .event().name("result").data(
                                 workflowMapper.writeValueAsString(toResult(report)),
-                                org.springframework.http.MediaType.APPLICATION_JSON));
+                                MediaType.APPLICATION_JSON));
                 emitter.complete();
             } catch (Exception e) {
                 emitter.completeWithError(e);

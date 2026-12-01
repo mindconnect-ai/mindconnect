@@ -21,6 +21,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.time.Instant;
 
 /** What only a store on files has to show: its tasks and shared state outlive the process. */
 class FileStoreRestartTest {
@@ -107,7 +108,7 @@ class FileStoreRestartTest {
         try (FileTaskStore store = new FileTaskStore(directory, JSON)) {
             store.insertIfAbsent(TaskRecord.queued("task-1", TaskSubmission.of("job", Map.of())));
             store.finish(store.claimNext(Set.of("job")).orElseThrow().completed("done"));
-            assertThat(store.purgeTerminal(java.time.Instant.now().plusSeconds(1))).isEqualTo(1);
+            assertThat(store.purgeTerminal(Instant.now().plusSeconds(1))).isEqualTo(1);
         }
         assertThat(directory.resolve(JsonDirectory.fileName("task-1"))).doesNotExist();
         try (FileTaskStore store = new FileTaskStore(directory, JSON)) {

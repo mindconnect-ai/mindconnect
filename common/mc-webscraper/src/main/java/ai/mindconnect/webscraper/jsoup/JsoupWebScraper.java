@@ -2,9 +2,7 @@ package ai.mindconnect.webscraper.jsoup;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.webscraper.*;
-import com.microsoft.playwright.Page;
 import lombok.extern.slf4j.Slf4j;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,29 +55,27 @@ public class JsoupWebScraper extends AbstractWebScraper {
         }
         ScrapedPage currentScrapedPage = null;
         try {
-            if (context.shouldVisit(options.getUrl())) {
-                currentScrapedPage = new ScrapedPage();
-                currentScrapedPage.setUrl(options.getUrl());
+            currentScrapedPage = new ScrapedPage();
+            currentScrapedPage.setUrl(options.getUrl());
 
-                JsoupSingleWebPageScraper singleWebPageScraper = new JsoupSingleWebPageScraper(
-                        options.clone(options.getUrl()),
+            JsoupSingleWebPageScraper singleWebPageScraper = new JsoupSingleWebPageScraper(
+                    options.clone(options.getUrl()),
+                    context,
+                    currentScrapedPage
+            );
+            singleWebPageScraper.executeScrape();
+            context.visited(currentScrapedPage.getUrl());
+            result.addSuccess(currentScrapedPage);
+            fireEventScrapedPage(currentScrapedPage);
+            // recursively visit links
+            if (options.isIncludeChildren()) {
+                WebScraperResults subResults = visitLinks(
                         context,
+                        options,
+                        linkLevel,
                         currentScrapedPage
                 );
-                singleWebPageScraper.executeScrape();
-                context.visited(currentScrapedPage.getUrl());
-                result.addSuccess(currentScrapedPage);
-                fireEventScrapedPage(currentScrapedPage);
-                // recursively visit links
-                if (options.isIncludeChildren()) {
-                    WebScraperResults subResults = visitLinks(
-                            context,
-                            options,
-                            linkLevel,
-                            currentScrapedPage
-                    );
-                    result.add(subResults);
-                }
+                result.add(subResults);
             }
         } catch (RuntimeException e) {
             log.error("Could not scrape: " + options.getUrl(), e);
@@ -118,19 +114,8 @@ public class JsoupWebScraper extends AbstractWebScraper {
                     );
                     result.add(subResult);
                 }
-                ;
             }
         }
         return result;
-    }
-
-    private String getPageContent(Page page, String selector) {
-        String html = page.content();
-        try {
-            return page.innerHTML(selector);
-        } catch (RuntimeException re) {
-            log.error("could not resolve selector:" + selector, re);
-            return html;
-        }
     }
 }

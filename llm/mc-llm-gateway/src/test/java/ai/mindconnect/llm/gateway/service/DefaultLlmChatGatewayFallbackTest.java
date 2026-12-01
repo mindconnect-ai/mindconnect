@@ -23,10 +23,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.time.Instant;
 
 /**
  * The rate-limit fallback chain: a config that names fallback models is
@@ -109,7 +109,7 @@ class DefaultLlmChatGatewayFallbackTest {
         List<String> seen = new ArrayList<>();
         config("primary", rateLimited(), "backup");
         config("backup", (endpoint, request, handler, cancellation, listener) -> {
-            listener.onCall(new LlmCallEvent(java.time.Instant.now(), 0, null, request.model(), 1, 1, 0, 0, "STOP",
+            listener.onCall(new LlmCallEvent(Instant.now(), 0, null, request.model(), 1, 1, 0, 0, "STOP",
                     "{}", List.of(), null, null, null));
             handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
         });

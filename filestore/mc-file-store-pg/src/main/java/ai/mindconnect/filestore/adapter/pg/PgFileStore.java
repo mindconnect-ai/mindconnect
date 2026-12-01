@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.time.temporal.ChronoUnit;
 
 /**
  * {@link FileStore} on Postgres: one row of {@code mc_file} per upload, keyed
@@ -74,7 +75,7 @@ public final class PgFileStore implements FileStore {
         byte[] bytes = content.readAllBytes();
         // Microseconds: what TIMESTAMPTZ keeps. A JDK clock with nanoseconds (Linux) would otherwise
         // hand back a record that no longer equals the one read from the table.
-        Instant createdAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Instant createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         StoredFile file = new StoredFile(id, safeName, contentType, bytes.length, createdAt, creator);
         sql.update("INSERT INTO mc_file (namespace, id, name, content_type, size, created_at, content, creator) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

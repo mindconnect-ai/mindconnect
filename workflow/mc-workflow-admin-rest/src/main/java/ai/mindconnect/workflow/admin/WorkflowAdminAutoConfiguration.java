@@ -15,6 +15,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
 import java.nio.file.Path;
+import ai.mindconnect.workflow.admin.api.WorkflowApiController;
+import ai.mindconnect.workflow.admin.service.WorkflowAdminService;
 
 /**
  * Auto-configures the embeddable workflow admin on a Spring Boot host. The default
@@ -24,15 +26,15 @@ import java.nio.file.Path;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication
 @Import({WorkflowAdminUiController.class,
-        ai.mindconnect.workflow.admin.api.WorkflowApiController.class})
+        WorkflowApiController.class})
 public class WorkflowAdminAutoConfiguration {
 
     /** The shared operations layer both the UI and the REST API delegate to. */
     @Bean
     @ConditionalOnMissingBean
-    public ai.mindconnect.workflow.admin.service.WorkflowAdminService workflowAdminService(
+    public WorkflowAdminService workflowAdminService(
             WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository, JsonMapperFactory json) {
-        return new ai.mindconnect.workflow.admin.service.WorkflowAdminService(store, workflowInstanceRepository, json);
+        return new WorkflowAdminService(store, workflowInstanceRepository, json);
     }
 
     @Bean

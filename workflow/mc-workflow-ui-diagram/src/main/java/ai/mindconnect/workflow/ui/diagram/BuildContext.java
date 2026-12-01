@@ -12,6 +12,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Mutable state threaded through the recursive build: id counters, the
@@ -49,12 +53,12 @@ class BuildContext {
     private final Set<String> seenStepNames = new HashSet<>();
     private final Deque<Frame> frames = new ArrayDeque<>();
     /** nodeId -> parentNodeId; null = top-level. */
-    private final java.util.Map<String, String> parentOf = new java.util.HashMap<>();
+    private final Map<String, String> parentOf = new HashMap<>();
     private int nodeIdSeq = 0;
     private int edgeIdSeq = 0;
     private int autoStepSeq = 0;
     /** Extra tails for the next leaf step's head; consumed by that append. */
-    private final java.util.List<PendingEdge> extraIncomingEdges = new java.util.ArrayList<>();
+    private final List<PendingEdge> extraIncomingEdges = new ArrayList<>();
 
     /** One pending incoming edge: from a tail, optionally labelled. */
     record PendingEdge(UiDiagramNode from, String label) {}
@@ -110,7 +114,7 @@ class BuildContext {
      * Raises the step_N watermark without claiming the names, so
      * {@link #reserveStepName} still detects user duplicates.
      */
-    void seedAutoSeqFrom(java.util.Collection<String> existingNames) {
+    void seedAutoSeqFrom(Collection<String> existingNames) {
         for (String n : existingNames) {
             if (n != null && !n.isBlank()) {
                 bumpAutoSeqToMatch(n);
@@ -139,8 +143,8 @@ class BuildContext {
     double[] activeFrameAbsoluteOrigin() {
         double ax = 0, ay = 0;
         // Each container's position is relative to its parent, so the whole stack is summed.
-        var stack = new java.util.ArrayList<>(frames);
-        java.util.Collections.reverse(stack);  // bottom (root) first
+        var stack = new ArrayList<>(frames);
+        Collections.reverse(stack);  // bottom (root) first
         for (Frame f : stack) {
             if (f.container == null) continue;
             var p = f.container.getPosition();
@@ -205,7 +209,7 @@ class BuildContext {
 
     /** The container that owns an edge between {@code a} and {@code b}; {@code null} is the diagram itself. */
     private String lcaOf(String a, String b) {
-        var ancestorsOfA = new java.util.HashSet<String>();
+        var ancestorsOfA = new HashSet<String>();
         String cur = a;
         while (cur != null) { ancestorsOfA.add(cur); cur = parentOf.get(cur); }
         ancestorsOfA.add(null);    // top-level sentinel
@@ -224,9 +228,9 @@ class BuildContext {
         extraIncomingEdges.add(new PendingEdge(from, label));
     }
 
-    java.util.List<PendingEdge> takePendingIncoming() {
-        if (extraIncomingEdges.isEmpty()) return java.util.List.of();
-        var snapshot = new java.util.ArrayList<>(extraIncomingEdges);
+    List<PendingEdge> takePendingIncoming() {
+        if (extraIncomingEdges.isEmpty()) return List.of();
+        var snapshot = new ArrayList<>(extraIncomingEdges);
         extraIncomingEdges.clear();
         return snapshot;
     }

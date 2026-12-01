@@ -29,20 +29,8 @@ public class BeanPathAccessor implements PathAccessor {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Object read(Object root, String path) {
-        PathSegment[] segments = PathSegment.parseAll(path);
-        Object current = root;
-        for (PathSegment seg : segments) {
-            if (current == null) return null;
-            if (current instanceof Map<?, ?> map) {
-                current = ((Map<String, Object>) map).get(seg.name);
-            } else {
-                current = readProperty(current, seg.name);
-            }
-            current = seg.applyIndex(current);
-        }
-        return current;
+        return PathSegment.walk(root, path, this::readProperty);
     }
 
     private Object readProperty(Object target, String name) {

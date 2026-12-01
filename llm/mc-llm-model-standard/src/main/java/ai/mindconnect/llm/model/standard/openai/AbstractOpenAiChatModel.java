@@ -32,7 +32,6 @@ import java.util.function.Consumer;
 abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
 
     private static final Logger log = LoggerFactory.getLogger(AbstractOpenAiChatModel.class);
-    private static final MediaType JSON = MediaType.get("application/json");
 
     /** Which server this model speaks to: OpenAI itself and a few others take more than the common protocol. */
     private final LlmModelProviderId provider;
@@ -271,7 +270,7 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
 
             if (msg.role() == MessageRole.TOOL) {
                 msgNode.put("tool_call_id", msg.toolCallId());
-                msgNode.put("content", msg.content() != null ? msg.content() : "");
+                msgNode.put("content", msg.contentOrEmpty());
             } else if (msg.role() == MessageRole.ASSISTANT && msg.toolCalls() != null && !msg.toolCalls().isEmpty()) {
                 msgNode.putNull("content");
                 ArrayNode tcArray = msgNode.putArray("tool_calls");
@@ -286,7 +285,7 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
             } else if (msg.hasMedia()) {
                 renderContentBlocks(msgNode.putArray("content"), msg, FILE_BLOCK_PROVIDERS.contains(provider));
             } else {
-                msgNode.put("content", msg.content() != null ? msg.content() : "");
+                msgNode.put("content", msg.contentOrEmpty());
             }
         }
 
@@ -295,10 +294,7 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
             for (ToolDefinition tool : request.tools()) {
                 ObjectNode toolNode = toolsNode.addObject();
                 toolNode.put("type", "function");
-                ObjectNode fn = toolNode.putObject("function");
-                fn.put("name", tool.name());
-                fn.put("description", tool.description());
-                fn.set("parameters", objectMapper.valueToTree(tool.parametersSchema()));
+                describeTool(toolNode.putObject("function"), tool, "parameters", objectMapper);
             }
         }
 

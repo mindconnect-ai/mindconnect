@@ -2,6 +2,7 @@ package ai.mindconnect.taskqueue;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -105,6 +106,11 @@ public record TaskRecord(
                 submittedAt, startedAt, Instant.now());
     }
 
+    /** A cancel request: a running task is flagged and stops itself; anything else is cancelled outright. */
+    public TaskRecord cancelRequestedNow() {
+        return status == TaskStatus.RUNNING ? withCancelRequested() : cancelled();
+    }
+
     public TaskRecord withCancelRequested() {
         return new TaskRecord(id, type, status, payload, priority, parentTaskId,
                 attempt, nodeId, true, waitingFor, notifications, resumed, state, result, failure, runAfter, maxAttempts,
@@ -139,6 +145,12 @@ public record TaskRecord(
         return new TaskRecord(id, type, status, payload, priority, parentTaskId,
                 attempt, nodeId, cancelRequested, waitingFor, List.copyOf(inbox), resumed, state, result, failure, runAfter, maxAttempts,
                 submittedAt, startedAt, endedAt);
+    }
+
+    /** A message arrived: it lands in the mailbox and always wakes a suspended task. */
+    public TaskRecord notified(TaskNotification notification) {
+        TaskRecord updated = withNotification(notification);
+        return status == TaskStatus.SUSPENDED ? updated.requeued() : updated;
     }
 
     /** Mailbox emptied because its messages were handed to a running worker. */
@@ -176,15 +188,10 @@ public record TaskRecord(
      * through, and a wait on nothing at all never becomes a task no event can
      * reach.
      *
-     * @param waitingFor everything this task asked to wait for
-     * @param open       the subset of those that is not terminal yet
-     * @param notificationWait this suspend deliberately waits for mail alone
-     *        ({@code suspendUntilNotified()}). NOT derivable from an empty
-     *        waiting set: {@code suspendUntilChildren()} with zero children
-     *        also arrives empty — and that one must requeue, as documented,
-     *        instead of parking on a notification nobody will send.
+     * @param open             the awaited tasks that are not terminal yet
+     * @param notificationWait see {@link TaskOutcome.Suspend#notificationOnly()}
      */
-    public TaskRecord parkedOn(Set<String> waitingFor, Set<String> open, boolean notificationWait) {
+    public TaskRecord parkedOn(Set<String> open, boolean notificationWait) {
         boolean mailWaiting = !notifications.isEmpty();          // a message always wakes
         boolean canBeWoken = !open.isEmpty() || notificationWait;
         // Either way the record carries the honest remainder of the join —
@@ -195,12 +202,14 @@ public record TaskRecord(
     }
 
     /**
-     * One awaited task turned terminal: drop it from the waiting set, and
-     * requeue when it was the last one this task was waiting for.
+     * One awaited task turned terminal: drop it from the waiting set. A
+     * suspended task requeues when it was the last one; a task that is not
+     * parked (woken by a message, or running) only keeps its ledger honest.
      */
     public TaskRecord notWaitingFor(String terminalTaskId) {
-        Set<String> remaining = new java.util.HashSet<>(waitingFor);
+        Set<String> remaining = new HashSet<>(waitingFor);
         remaining.remove(terminalTaskId);
+        if (status != TaskStatus.SUSPENDED) return withWaitingFor(remaining);
         TaskRecord updated = suspended(remaining);
         return remaining.isEmpty() ? updated.requeued() : updated;
     }

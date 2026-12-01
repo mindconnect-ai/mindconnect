@@ -17,19 +17,7 @@ public class MapPathAccessor implements PathAccessor {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Object read(Object root, String path) {
-        PathSegment[] segments = PathSegment.parseAll(path);
-        Object current = root;
-        for (PathSegment seg : segments) {
-            if (current == null) return null;
-            if (current instanceof Map<?, ?> map) {
-                current = ((Map<String, Object>) map).get(seg.name);
-            } else {
-                return null;
-            }
-            current = seg.applyIndex(current);
-        }
-        return current;
+        return PathSegment.walk(root, path, (value, name) -> null);
     }
 }

@@ -20,6 +20,16 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.llm.model.domain.LlmTransientException;
+import ai.mindconnect.llm.model.port.out.LlmCallListener;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.Deque;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The Responses API on the wire: the history as {@code input} items with the
@@ -228,8 +238,8 @@ class OpenAiResponsesChatModelTest {
 
             TestModelSettings config = server.config("gpt-4.1");
             assertThatThrownBy(() -> chatModel.chatStreaming(config.endpoint(), textRequest(config), chunks::add,
-                    ai.mindconnect.llm.model.domain.Cancellation.none(), ai.mindconnect.llm.model.port.out.LlmCallListener.NOOP))
-                    .isInstanceOf(ai.mindconnect.llm.model.domain.LlmTransientException.class)
+                    Cancellation.none(), LlmCallListener.NOOP))
+                    .isInstanceOf(LlmTransientException.class)
                     .hasMessageContaining("ended before the response completed");
             assertThat(chunks).noneMatch(c -> c instanceof LlmChatStreamChunk.Done);
         }
@@ -254,9 +264,9 @@ class OpenAiResponsesChatModelTest {
             TestModelSettings config = server.config("gpt-5.6");
 
             chatModel.chatStreaming(config.endpoint(), textRequest(config), chunks::add,
-                    ai.mindconnect.llm.model.domain.Cancellation.none(), ai.mindconnect.llm.model.port.out.LlmCallListener.NOOP);
+                    Cancellation.none(), LlmCallListener.NOOP);
             chatModel.chatStreaming(config.endpoint(), textRequest(config), c -> {},
-                    ai.mindconnect.llm.model.domain.Cancellation.none(), ai.mindconnect.llm.model.port.out.LlmCallListener.NOOP);
+                    Cancellation.none(), LlmCallListener.NOOP);
 
             assertThat(chunks).contains(new LlmChatStreamChunk.TextDelta("ok"));
             assertThat(server.bodies()).hasSize(3);
@@ -274,7 +284,7 @@ class OpenAiResponsesChatModelTest {
             TestModelSettings config = server.config("gpt-5.6", Map.of("reasoning_summary", "detailed"));
 
             assertThatThrownBy(() -> chatModel.chatStreaming(config.endpoint(), textRequest(config), c -> {},
-                    ai.mindconnect.llm.model.domain.Cancellation.none(), ai.mindconnect.llm.model.port.out.LlmCallListener.NOOP))
+                    Cancellation.none(), LlmCallListener.NOOP))
                     .hasMessageContaining("400");
             assertThat(server.bodies()).hasSize(1);
         }
@@ -286,17 +296,17 @@ class OpenAiResponsesChatModelTest {
 
     /** A local /v1/responses that answers from a queue and keeps every request body. */
     private final class FakeResponses implements AutoCloseable {
-        private final com.sun.net.httpserver.HttpServer server;
-        private final java.util.Deque<Object[]> answers = new java.util.concurrent.ConcurrentLinkedDeque<>();
-        private final List<String> bodies = new java.util.concurrent.CopyOnWriteArrayList<>();
+        private final HttpServer server;
+        private final Deque<Object[]> answers = new ConcurrentLinkedDeque<>();
+        private final List<String> bodies = new CopyOnWriteArrayList<>();
 
-        FakeResponses() throws java.io.IOException {
-            server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        FakeResponses() throws IOException {
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/v1/responses", exchange -> {
-                bodies.add(new String(exchange.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 Object[] next = answers.poll();
                 int status = next == null ? 500 : (int) next[0];
-                byte[] payload = (next == null ? "" : (String) next[1]).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                byte[] payload = (next == null ? "" : (String) next[1]).getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(status, payload.length);
                 exchange.getResponseBody().write(payload);
                 exchange.close();
