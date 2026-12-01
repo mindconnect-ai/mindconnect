@@ -34,7 +34,7 @@ class OpenAiEmbeddingModelTest {
 
     @BeforeEach
     void startServer() throws Exception {
-        server = HttpServer.create(new InetSocketAddress(0), 0);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/embeddings", exchange -> {
             lastRequest.set(MAPPER.readTree(exchange.getRequestBody()));
             byte[] bytes = responseBody.getBytes(StandardCharsets.UTF_8);
@@ -52,7 +52,7 @@ class OpenAiEmbeddingModelTest {
     }
 
     private LlmModelEndpoint endpoint() {
-        return new LlmModelEndpoint("http://localhost:" + server.getAddress().getPort(), "lm-studio");
+        return new LlmModelEndpoint("http://127.0.0.1:" + server.getAddress().getPort(), "lm-studio");
     }
 
     private OpenAiEmbeddingModel embeddingModel() {
