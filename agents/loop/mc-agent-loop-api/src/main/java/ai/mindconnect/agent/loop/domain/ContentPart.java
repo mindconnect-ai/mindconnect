@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -49,14 +50,11 @@ public sealed interface ContentPart {
          * @throws UncheckedIOException     when the file cannot be read
          */
         public static Image of(Path file) {
-            String mediaType = switch (extension(file)) {
-                case "png" -> "image/png";
-                case "jpg", "jpeg" -> "image/jpeg";
-                case "gif" -> "image/gif";
-                case "webp" -> "image/webp";
-                default -> throw new IllegalArgumentException(
+            String mediaType = mediaTypeOf(file);
+            if (!List.of("image/png", "image/jpeg", "image/gif", "image/webp").contains(mediaType)) {
+                throw new IllegalArgumentException(
                         "Not an image a model reads: " + file.getFileName() + " (png, jpg, gif or webp)");
-            };
+            }
             return new Image(inline(read(file), mediaType), Detail.AUTO, file.getFileName().toString());
         }
 
@@ -84,16 +82,11 @@ public sealed interface ContentPart {
          * @throws UncheckedIOException     when the file cannot be read
          */
         public static Audio of(Path file) {
-            String mediaType = switch (extension(file)) {
-                case "mp3" -> "audio/mpeg";
-                case "wav" -> "audio/wav";
-                case "m4a" -> "audio/mp4";
-                case "ogg" -> "audio/ogg";
-                case "webm" -> "audio/webm";
-                case "flac" -> "audio/flac";
-                default -> throw new IllegalArgumentException(
+            String mediaType = mediaTypeOf(file);
+            if (!mediaType.startsWith("audio/")) {
+                throw new IllegalArgumentException(
                         "Not audio a model reads: " + file.getFileName() + " (mp3, wav, m4a, ogg, webm or flac)");
-            };
+            }
             return of(read(file), mediaType);
         }
     }
@@ -122,18 +115,44 @@ public sealed interface ContentPart {
          * @throws UncheckedIOException     when the file cannot be read
          */
         public static Document of(Path file) {
-            String mediaType = switch (extension(file)) {
-                case "pdf" -> "application/pdf";
-                case "txt" -> "text/plain";
-                case "md" -> "text/markdown";
-                case "csv" -> "text/csv";
-                case "html", "htm" -> "text/html";
-                case "json" -> "application/json";
-                default -> throw new IllegalArgumentException(
+            String mediaType = mediaTypeOf(file);
+            if (!List.of("application/pdf", "text/plain", "text/markdown", "text/csv", "text/html", "application/json")
+                    .contains(mediaType)) {
+                throw new IllegalArgumentException(
                         "Not a document a model reads: " + file.getFileName() + " (pdf, txt, md, csv, html or json)");
-            };
+            }
             return of(read(file), mediaType, file.getFileName().toString());
         }
+    }
+
+    /** The media type a file's extension stands for; {@code application/octet-stream} for one not known here. */
+    static String mediaTypeOf(Path file) {
+        return switch (extension(file)) {
+            case "png" -> "image/png";
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "gif" -> "image/gif";
+            case "webp" -> "image/webp";
+            case "bmp" -> "image/bmp";
+            case "ico" -> "image/x-icon";
+            case "svg" -> "image/svg+xml";
+            case "mp3" -> "audio/mpeg";
+            case "wav" -> "audio/wav";
+            case "m4a" -> "audio/mp4";
+            case "ogg" -> "audio/ogg";
+            case "webm" -> "audio/webm";
+            case "flac" -> "audio/flac";
+            case "pdf" -> "application/pdf";
+            case "json" -> "application/json";
+            case "txt" -> "text/plain";
+            case "md" -> "text/markdown";
+            case "csv" -> "text/csv";
+            case "tsv" -> "text/tab-separated-values";
+            case "html", "htm" -> "text/html";
+            case "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            case "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            case "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+            default -> "application/octet-stream";
+        };
     }
 
     private static MediaSource.Inline inline(byte[] data, String mediaType) {
