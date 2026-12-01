@@ -125,7 +125,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 | `mc-agent-session-view` | A session's events as the views a client shows (`TurnEventView`), drawn on by the REST API and the CLI. | — |
 | `mc-agent-plugins-standard` | What a runtime can leave out, a plugin each: [memory](./memory.md), attachments, tool results, reviewers, session titles, date and time. | — |
 | `mc-agent-plugin-llm` | The model port over the LLM gateway in the registry (`ModelGatewayPlugin`). | Jackson |
-| `mc-agent-plugin-toolregistry` | A session's tools from a tool registry, per user and working directory (`SessionToolRegistryResolver`). | — |
+| `mc-agent-plugin-toolregistry` | A session's tools from an installation's tool registry, with the operator's settings and the user's own tools laid over an agent's (`ToolRegistryPlugin`). | — |
 | `mc-agent-plugin-filestore` | The files of an installation (`FileStorePlugin`): uploads, their vector stores, the reader that hands a model a file. | — |
 | `mc-agent-plugin-jtokkit` | Real token counts instead of an estimate (`JtokkitTokenizerPlugin`). | jtokkit |
 | `mc-agent-plugin-llmtrace` | Traces of model calls, the listener that records them, the store in memory. | — |

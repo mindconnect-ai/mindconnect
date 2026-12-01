@@ -15,8 +15,7 @@
     <name>mc-agent-plugin-toolregistry</name>
     <packaging>jar</packaging>
     <description>
-        A session's tools from a tool registry: SessionToolRegistryResolver offers an agent the
-        registry's tools its bindings name, below one working directory; ToolRegistryPlugin brings
+        A session's tools from a tool registry: ToolRegistryPlugin brings
         an installation's tool registry into the runtime, with the operator's settings and the
         user's own tools laid over an agent's (ManagedToolResolver). Which tools the registry
         knows is the caller's classpath.
@@ -37,11 +36,6 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <!-- load(...) gives the plugins the mapper factory they ask the environment for. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jackson</artifactId>
         </dependency>
 
         <dependency>

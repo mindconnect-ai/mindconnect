@@ -125,9 +125,9 @@ public final class SessionRuntimeBuilder {
     }
 
     /**
-     * Where tools come from per session, such as a tool registry through
-     * {@code SessionToolRegistryResolver}. The runtime asks each for the tools an agent may
-     * use, and closes each that can be closed when it is closed.
+     * Where tools come from per session, such as the MCP servers of {@link #mcpServer}.
+     * The runtime asks each for the tools an agent may use, and closes each that can be
+     * closed when it is closed.
      */
     public SessionRuntimeBuilder toolResolver(SessionToolResolver... resolver) {
         for (SessionToolResolver given : resolver) {
