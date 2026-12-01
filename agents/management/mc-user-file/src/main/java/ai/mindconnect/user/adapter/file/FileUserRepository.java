@@ -27,26 +27,26 @@ import java.util.Optional;
  */
 public class FileUserRepository implements UserRepository {
 
-    private final FileDocuments<User> users;
+    private final SystemDocuments<User> users;
 
     public FileUserRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.users = new FileDocuments<>(storageDir.resolve("system").resolve("users"), User.class, json);
+        this.users = new SystemDocuments<>(storageDir, "users", User.class, json);
     }
 
     @Override
     public Optional<User> findById(UserId id) {
-        return users.read(fileKey(id)).filter(user -> user.id().equals(id));
+        return users.find(fileKey(id)).filter(user -> user.id().equals(id));
     }
 
     @Override
     public List<User> findAll() {
-        return users.readAll();
+        return users.findAll();
     }
 
     @Override
     public void save(User user) {
-        users.write(fileKey(user.id()), user);
+        users.put(fileKey(user.id()), user);
     }
 
     /** The file name (without {@code .json}) a user id is stored under. */

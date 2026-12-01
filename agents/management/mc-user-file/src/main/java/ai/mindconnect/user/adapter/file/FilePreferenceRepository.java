@@ -16,48 +16,40 @@ import java.util.Optional;
  * — installation-wide, beside the users. The user's directory is named the way
  * {@link FileUserRepository} names the user's file; the scope is safe as a file
  * name because {@link Preferences#SCOPE} allows nothing else.
- *
- * <p>Writes go through one lock, as in {@link FileNotificationRepository}.
  */
 public class FilePreferenceRepository implements PreferenceRepository {
 
-    private final Path root;
-    private final Object lock = new Object();
-    private final JsonMapperFactory json;
+    private final SystemDocuments<Preferences> preferences;
 
     public FilePreferenceRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.root = storageDir.resolve("system").resolve("preferences");
-        this.json = json;
+        this.preferences = new SystemDocuments<>(storageDir, "preferences", Preferences.class, json);
     }
 
     @Override
     public Optional<Preferences> find(UserId userId, String scope) {
-        return documents(userId).read(checked(scope))
+        return preferences.find(key(userId, checked(scope)))
                 .filter(p -> p.userId().equals(userId) && p.scope().equals(scope));
     }
 
     @Override
     public List<Preferences> findByUser(UserId userId) {
-        return documents(userId).readAll().stream().filter(p -> p.userId().equals(userId)).toList();
+        return preferences.findAll(FileUserRepository.fileKey(userId)).stream()
+                .filter(p -> p.userId().equals(userId)).toList();
     }
 
     @Override
     public void save(Preferences preferences) {
-        synchronized (lock) {
-            documents(preferences.userId()).write(checked(preferences.scope()), preferences);
-        }
+        this.preferences.put(key(preferences.userId(), checked(preferences.scope())), preferences);
     }
 
     @Override
     public void delete(UserId userId, String scope) {
-        synchronized (lock) {
-            documents(userId).delete(checked(scope));
-        }
+        preferences.delete(key(userId, checked(scope)));
     }
 
-    private FileDocuments<Preferences> documents(UserId userId) {
-        return new FileDocuments<>(root.resolve(FileUserRepository.fileKey(userId)), Preferences.class, json);
+    private static String key(UserId userId, String scope) {
+        return FileUserRepository.fileKey(userId) + "/" + scope;
     }
 
     /** A scope becomes a file name: nothing but what {@link Preferences#SCOPE} allows gets that far. */

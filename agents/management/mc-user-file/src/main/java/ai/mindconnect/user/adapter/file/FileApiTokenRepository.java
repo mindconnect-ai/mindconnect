@@ -18,52 +18,45 @@ import java.util.Optional;
  * by hash reads the directory — an installation has a handful of tokens per
  * user, not millions.
  *
- * <p>Writes go through one lock, so that recording a use and revoking the
- * same token cannot interleave into a revoked token written back.
+ * <p>Recording a use reads and writes the token under its file's write lock,
+ * so a revocation in between is not overwritten by the older token.
  */
 public class FileApiTokenRepository implements ApiTokenRepository {
 
-    private final FileDocuments<ApiToken> tokens;
-    private final Object lock = new Object();
+    private final SystemDocuments<ApiToken> tokens;
 
     public FileApiTokenRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.tokens = new FileDocuments<>(storageDir.resolve("system").resolve("api-tokens"), ApiToken.class, json);
+        this.tokens = new SystemDocuments<>(storageDir, "api-tokens", ApiToken.class, json);
     }
 
     @Override
     public void save(ApiToken token) {
-        synchronized (lock) {
-            tokens.write(token.id().value(), token);
-        }
+        tokens.put(token.id().value(), token);
     }
 
     @Override
     public Optional<ApiToken> findById(ApiTokenId id) {
-        return tokens.read(id.value()).filter(token -> token.id().equals(id));
+        return tokens.find(id.value()).filter(token -> token.id().equals(id));
     }
 
     @Override
     public Optional<ApiToken> findByHash(String tokenHash) {
-        return tokens.readAll().stream().filter(token -> token.tokenHash().equals(tokenHash)).findFirst();
+        return tokens.findAll().stream().filter(token -> token.tokenHash().equals(tokenHash)).findFirst();
     }
 
     @Override
     public List<ApiToken> findByUser(UserId userId) {
-        return tokens.readAll().stream().filter(token -> token.userId().equals(userId)).toList();
+        return tokens.findAll().stream().filter(token -> token.userId().equals(userId)).toList();
     }
 
     @Override
     public void deleteById(ApiTokenId id) {
-        synchronized (lock) {
-            tokens.delete(id.value());
-        }
+        tokens.delete(id.value());
     }
 
     @Override
     public void recordUse(ApiTokenId id, Instant at) {
-        synchronized (lock) {
-            findById(id).ifPresent(token -> tokens.write(id.value(), token.usedAt(at)));
-        }
+        tokens.update(id.value(), token -> token.id().equals(id) ? token.usedAt(at) : token);
     }
 }
