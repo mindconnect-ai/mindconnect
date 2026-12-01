@@ -32,6 +32,7 @@ import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
@@ -44,7 +45,8 @@ import ai.mindconnect.agent.session.port.in.TurnService;
  * The task queue in memory forgets a finished turn's records after the retention, and the session
  * goes on as before: its messages stay, the readers of turns and status answer from what is left,
  * and a new turn, a follow-up and a wait for idle work. A turn withdrawn while it stood in line and
- * forgotten since does not hide the turn before it that still waits for an approval.
+ * forgotten since does not hide the turn before it that still waits for an approval. A turn forgotten
+ * before its end was heard is still handed to whoever waits for it.
  */
 @Timeout(60)
 class PurgedTurnRecordsTest {
@@ -142,6 +144,39 @@ class PurgedTurnRecordsTest {
         assertThat(runtime.messages(session.id())).extracting(TurnMessage::text)
                 .containsSubsequence("Run it.", "Ran it.", "Now this.", "Did this.")
                 .doesNotContain("And then this.");
+    }
+
+    @Test
+    void a_turn_forgotten_before_its_end_is_heard_is_still_handed_back_by_start() throws Exception {
+        Session session = runtime.openSession(AGENT);
+        model.add(TurnMessage.assistant("Hello."));
+
+        Turn turn = runtime.start(session.id(), "Hi.", this::holdUntilForgotten);
+
+        assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(turn.text()).isEqualTo("Hello.");
+    }
+
+    @Test
+    void a_turn_forgotten_before_its_end_is_heard_still_completes_a_subscribed_submit() throws Exception {
+        Session session = runtime.openSession(AGENT);
+        model.add(TurnMessage.assistant("Hello."));
+
+        Turn turn = runtime.submit(session.id(), "Hi.", this::holdUntilForgotten).get(10, TimeUnit.SECONDS);
+
+        assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(turn.text()).isEqualTo("Hello.");
+    }
+
+    /** A listener that holds the stream at a turn's end until the queue has forgotten the turn. */
+    private void holdUntilForgotten(SessionEvent event) {
+        if (event.endsTurn()) {
+            try {
+                forgotten(event.turnId().orElseThrow());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     /** Waits until the queue has forgotten the turn's records. */
