@@ -30,7 +30,7 @@ that changes things, unless a rule allows it.
 ## The format
 
 A step says what it does with its first key; everything the JSON store spells
-out (`@class`, `type`, empty fields) is left away.
+out (`type`, empty fields) is left away.
 
 ```yaml title=".mindconnect/workflows/word-report.yaml"
 description: Summarises every section of a Word document

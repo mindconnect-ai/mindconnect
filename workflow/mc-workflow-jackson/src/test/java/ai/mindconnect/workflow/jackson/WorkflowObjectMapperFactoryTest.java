@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Verifies that the ObjectMapper produced by {@link WorkflowObjectMapperFactory}
- * can round-trip the full StepData hierarchy via the @class mixin.
+ * can round-trip the full StepData hierarchy by type id.
  */
 public class WorkflowObjectMapperFactoryTest {
 
@@ -29,10 +29,9 @@ public class WorkflowObjectMapperFactoryTest {
 
         String json = mapper.writeValueAsString(wd);
 
-        // Verify @class discriminator is present
-        Assertions.assertThat(json).contains("\"@class\"");
-        Assertions.assertThat(json).contains("ai.mindconnect.workflow.domain.WorkflowData");
-        Assertions.assertThat(json).contains("ai.mindconnect.workflow.domain.AssignVariablesData");
+        Assertions.assertThat(mapper.readTree(json).fieldNames().next()).isEqualTo("type");
+        Assertions.assertThat(json).contains("\"type\" : \"workflow\"")
+                .contains("\"type\" : \"assignvariables\"").doesNotContain("@class");
 
         // Deserialize and verify structure
         WorkflowData restored = mapper.readValue(json, WorkflowData.class);
@@ -96,24 +95,5 @@ public class WorkflowObjectMapperFactoryTest {
         Assertions.assertThat(restored.getSteps().get(3)).isInstanceOf(HaltData.class);
         Assertions.assertThat(restored.getSteps().get(4)).isInstanceOf(JumpToData.class);
         Assertions.assertThat(restored.getSteps().get(5)).isInstanceOf(CallWorkflowData.class);
-    }
-
-    @Test
-    public void customStepTypeRoundTrip() throws Exception {
-        // Demonstrates that custom steps work without any registration —
-        // just place the class on the classpath and it deserializes automatically.
-        WorkflowData wd = new WorkflowData();
-        wd.setName("wf_custom");
-
-        // AssignVariablesData acts as a stand-in here; the point is the @class mechanism
-        AssignVariablesData custom = new AssignVariablesData();
-        custom.setName("custom_step");
-        wd.addSteps(custom);
-
-        String json = mapper.writeValueAsString(wd);
-        Assertions.assertThat(json).contains("AssignVariablesData");
-
-        WorkflowData restored = mapper.readValue(json, WorkflowData.class);
-        Assertions.assertThat(restored.getSteps().get(0)).isInstanceOf(AssignVariablesData.class);
     }
 }

@@ -1,5 +1,5 @@
 {
-  "@class": "ai.mindconnect.workflow.domain.WorkflowData",
+  "type": "workflow",
   "name": "wordreport-gen",
   "params": {
     "type": "object",
@@ -28,67 +28,60 @@
   },
   "steps": [
     {
-      "@class": "ai.mindconnect.agent.tools.workflow.step.ToolCallData",
+      "type": "toolcall",
       "name": "get-outline",
       "assignResultToVar": "sectionsJson",
       "tool": "document_sections",
-      "arguments": "{\"path\": \"${templateFile}\"}",
-      "type": "toolcall"
+      "arguments": "{\"path\": \"${templateFile}\"}"
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.CodeData",
+      "type": "code",
       "name": "build-pick-form",
       "language": "javascript",
       "code": "var parsed = JSON.parse(String(sectionsJson));\nallSections = JSON.stringify(parsed.sections || []);\npickForm = JSON.stringify({ type: 'form', id: 'pick-form', title: 'Select the sections to generate', fields: (parsed.sections || []).map(function (s, i) { var hint = String(s.content || '').substring(0, 160); return { type: 'field', id: 'keep-' + i, label: (s.title || ('Section ' + (i + 1))), fieldType: 'BOOLEAN', value: true, editable: true, hint: hint }; }) });",
       "wrapInFunction": false,
       "injectVariables": true,
-      "exportVariables": true,
-      "type": "code"
+      "exportVariables": true
     },
     {
-      "@class": "ai.mindconnect.workflow.step.form.FormStepData",
+      "type": "formstep",
       "name": "pick-sections",
-      "formFrom": "pickForm",
-      "type": "formstep"
+      "formFrom": "pickForm"
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.CodeData",
+      "type": "code",
       "name": "select-sections",
       "language": "javascript",
       "code": "var all = JSON.parse(String(allSections));\nvar sel = [];\nfor (var i = 0; i < all.length; i++) { if (String(this['keep-' + i]) === 'true') { sel.push({ idx: sel.length, title: all[i].title || ('Section ' + (i + 1)), level: all[i].level || 1, content: String(all[i].content || '') }); } }\nselectedJson = JSON.stringify(sel);\nts = String(new Date().getTime());\nstore = 'wordreport-' + ts;\ntemplateFileName = String(workDir) + '/template_' + ts + '.json';",
       "wrapInFunction": false,
       "injectVariables": true,
-      "exportVariables": true,
-      "type": "code"
+      "exportVariables": true
     },
     {
-      "@class": "ai.mindconnect.agent.tools.workflow.step.ToolCallData",
+      "type": "toolcall",
       "name": "save-template",
       "assignResultToVar": "templateSaved",
       "tool": "file_write",
-      "arguments": "{\"path\": \"${templateFileName}\", \"content\": ${selectedJson}}",
-      "type": "toolcall"
+      "arguments": "{\"path\": \"${templateFileName}\", \"content\": ${selectedJson}}"
     },
     {
-      "@class": "ai.mindconnect.agent.tools.workflow.step.ToolCallData",
+      "type": "toolcall",
       "name": "list-files",
       "assignResultToVar": "globResult",
       "tool": "glob",
-      "arguments": "{\"path\": \"${docsDir}\", \"pattern\": \"**\"}",
-      "type": "toolcall"
+      "arguments": "{\"path\": \"${docsDir}\", \"pattern\": \"**\"}"
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.CodeData",
+      "type": "code",
       "name": "parse-files",
       "language": "javascript",
       "code": "files = String(globResult).split('\\n').map(function (l) { return l.trim(); }).filter(function (l) { return l.length > 0 && l.indexOf(' ') !== 0 && !/^(No |Error|\\.\\.\\.)/.test(l) && /\\.[A-Za-z0-9]+$/.test(l); });",
       "wrapInFunction": false,
       "injectVariables": true,
-      "exportVariables": true,
-      "type": "code"
+      "exportVariables": true
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.ForEachData",
+      "type": "foreach",
       "name": "ingest-files",
       "loopOver": "files",
       "runVar": "file",
@@ -98,40 +91,36 @@
       "joinDelimiter": "\n",
       "resultFrom": "ingested",
       "assignResultToVar": "ingestLog",
-      "type": "foreach",
       "steps": [
         {
-          "@class": "ai.mindconnect.agent.tools.workflow.step.ToolCallData",
+          "type": "toolcall",
           "name": "ingest-one",
           "assignResultToVar": "ingested",
           "tool": "vector_ingest_file",
-          "arguments": "{\"path\": \"${file}\", \"store\": \"${store}\"}",
-          "type": "toolcall"
+          "arguments": "{\"path\": \"${file}\", \"store\": \"${store}\"}"
         }
       ]
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.CodeData",
+      "type": "code",
       "name": "init-loop",
       "language": "javascript",
       "code": "pendingJson = selectedJson;\ncontentsJson = JSON.stringify({});",
       "wrapInFunction": false,
       "injectVariables": true,
-      "exportVariables": true,
-      "type": "code"
+      "exportVariables": true
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.CodeData",
+      "type": "code",
       "name": "generate",
       "language": "javascript",
       "code": "pending = JSON.parse(String(pendingJson));",
       "wrapInFunction": false,
       "injectVariables": true,
-      "exportVariables": true,
-      "type": "code"
+      "exportVariables": true
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.ForEachData",
+      "type": "foreach",
       "name": "write-sections",
       "loopOver": "pending",
       "runVar": "sec",
@@ -140,10 +129,9 @@
       "joinResults": true,
       "resultFrom": "draft",
       "assignResultToVar": "draftsJoined",
-      "type": "foreach",
       "steps": [
         {
-          "@class": "ai.mindconnect.agent.tools.workflow.step.AgentCallData",
+          "type": "agentcall",
           "name": "write-one-section",
           "assignResultToVar": "draft",
           "agentSpec": {
@@ -164,81 +152,72 @@
               }
             ]
           },
-          "message": "Write the report section \"${sec.title}\". The template describes this section as follows — treat it as the specification of what belongs here:\n\n${sec.content}\n\nSearch the project documents for the relevant facts and write the section body.",
-          "type": "agentcall"
+          "message": "Write the report section \"${sec.title}\". The template describes this section as follows — treat it as the specification of what belongs here:\n\n${sec.content}\n\nSearch the project documents for the relevant facts and write the section body."
         }
       ],
       "joinDelimiter": "\n<<<SECTION-BREAK>>>\n"
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.CodeData",
+      "type": "code",
       "name": "merge-drafts",
       "language": "javascript",
       "code": "var contents = JSON.parse(String(contentsJson));\nvar pend = JSON.parse(String(pendingJson));\nvar parts = String(draftsJoined).split('\\n<<<SECTION-BREAK>>>\\n');\nfor (var i = 0; i < pend.length; i++) { contents[String(pend[i].idx)] = String(parts[i] || ''); }\ncontentsJson = JSON.stringify(contents);",
       "wrapInFunction": false,
       "injectVariables": true,
-      "exportVariables": true,
-      "type": "code"
+      "exportVariables": true
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.CodeData",
+      "type": "code",
       "name": "build-review-form",
       "language": "javascript",
       "code": "var sel = JSON.parse(String(selectedJson));\nvar contents = JSON.parse(String(contentsJson));\nreviewForm = JSON.stringify({ type: 'form', id: 'review-form', title: 'Review the generated sections — edit freely; tick Regenerate to redo one', fields: sel.reduce(function (acc, s) { acc.push({ type: 'field', id: 'content-' + s.idx, label: s.title, fieldType: 'TEXTAREA', value: String(contents[String(s.idx)] || ''), editable: true }); acc.push({ type: 'field', id: 'regen-' + s.idx, label: 'Regenerate \"' + s.title + '\"', fieldType: 'BOOLEAN', value: false, editable: true }); return acc; }, []) });",
       "wrapInFunction": false,
       "injectVariables": true,
-      "exportVariables": true,
-      "type": "code"
+      "exportVariables": true
     },
     {
-      "@class": "ai.mindconnect.workflow.step.form.FormStepData",
+      "type": "formstep",
       "name": "review",
-      "formFrom": "reviewForm",
-      "type": "formstep"
+      "formFrom": "reviewForm"
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.CodeData",
+      "type": "code",
       "name": "apply-review",
       "language": "javascript",
       "code": "var sel = JSON.parse(String(selectedJson));\nvar contents = JSON.parse(String(contentsJson));\nvar regen = [];\nfor (var i = 0; i < sel.length; i++) { var idx = sel[i].idx; var edited = this['content-' + idx]; if (edited !== undefined && edited !== null) { contents[String(idx)] = String(edited); } if (String(this['regen-' + idx]) === 'true') { regen.push(sel[i]); } }\ncontentsJson = JSON.stringify(contents);\npendingJson = JSON.stringify(regen);\nregenCount = regen.length;",
       "wrapInFunction": false,
       "injectVariables": true,
-      "exportVariables": true,
-      "type": "code"
+      "exportVariables": true
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.CodeData",
+      "type": "code",
       "name": "decide-next",
       "language": "javascript",
       "code": "nextStep = (Number(regenCount) > 0) ? 'generate' : 'build-doc-args';",
       "wrapInFunction": false,
       "injectVariables": true,
-      "exportVariables": true,
-      "type": "code"
+      "exportVariables": true
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.JumpToData",
+      "type": "jumpto",
       "name": "loop-or-continue",
-      "jumpTo": "${nextStep}",
-      "type": "jumpto"
+      "jumpTo": "${nextStep}"
     },
     {
-      "@class": "ai.mindconnect.workflow.domain.CodeData",
+      "type": "code",
       "name": "build-doc-args",
       "language": "javascript",
       "code": "var sel = JSON.parse(String(selectedJson));\nvar contents = JSON.parse(String(contentsJson));\nwriteArgs = { path: String(workDir) + '/wordreport_' + ts + '.docx', template: String(templateFile), sections: sel.map(function (s) { return { title: s.title, level: s.level, content: String(contents[String(s.idx)] || '') }; }) };",
       "wrapInFunction": false,
       "injectVariables": true,
-      "exportVariables": true,
-      "type": "code"
+      "exportVariables": true
     },
     {
-      "@class": "ai.mindconnect.agent.tools.workflow.step.ToolCallData",
+      "type": "toolcall",
       "name": "write-document",
       "assignResultToVar": "result",
       "tool": "document_write",
-      "arguments": "${writeArgs}",
-      "type": "toolcall"
+      "arguments": "${writeArgs}"
     }
   ]
 }

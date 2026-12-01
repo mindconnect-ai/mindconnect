@@ -58,8 +58,8 @@ class FormStepTest {
 
         UiForm form = (UiForm) step.getForm();
         Assertions.assertThat(form.getId()).isEqualTo("approval-form");
-        Assertions.assertThat(json).contains("\"@class\"")   // the step type
-                .contains("approval-form");                  // the form survived
+        Assertions.assertThat(json).contains("\"type\" : \"formstep\"")   // the registered step type
+                .contains("approval-form");                            // the form survived
     }
 
     private static FormStepData formStep() {

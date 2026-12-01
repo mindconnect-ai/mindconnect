@@ -5,8 +5,9 @@ import java.util.Set;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The stored sessions and managed agents of the namespace the current call works in, read and
- * written as they lie, without their records: a migration rewrites keys the records no longer read.
+ * The stored sessions, managed agents and workflow definitions of the namespace the current call
+ * works in, read and written as they lie, without their records: a migration rewrites keys the
+ * records no longer read.
  */
 public interface StoredDocuments {
 
@@ -15,7 +16,9 @@ public interface StoredDocuments {
         /** A session: its metadata and the agent it runs on. */
         SESSION,
         /** A managed agent: its definition and what an operator keeps beside it. */
-        MANAGED_AGENT
+        MANAGED_AGENT,
+        /** A workflow definition: the workflow and its steps. */
+        WORKFLOW
     }
 
     /** A change to one document, made in place. */

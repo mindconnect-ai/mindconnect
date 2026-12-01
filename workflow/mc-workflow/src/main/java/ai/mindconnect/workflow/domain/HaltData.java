@@ -13,6 +13,14 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class HaltData extends BaseStepData {
 
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "halt";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
+
     /** Optional boolean expression — only halts when this evaluates to true. */
     private String condition;
 

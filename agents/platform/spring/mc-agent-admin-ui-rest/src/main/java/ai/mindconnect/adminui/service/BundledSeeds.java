@@ -72,7 +72,7 @@ public final class BundledSeeds {
 
     private final String location;
     private final SeedReader reader;
-    /** Workflows carry {@code @class} type info: read with the workflow stores' mapper. */
+    /** Workflows name their step types: read with the workflow stores' mapper. */
     private final ObjectMapper workflowMapper;
 
     /**

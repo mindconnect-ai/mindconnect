@@ -14,7 +14,7 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 
-/** The migration log, the earlier runtime's data, the stored namespaces, sessions and agents of an installation on files, under its data directory. */
+/** The migration log, the earlier runtime's data, the stored namespaces, sessions, agents and workflows of an installation on files, under its data directory. */
 public final class FileMigrationPlugin implements Plugin {
 
     @Override

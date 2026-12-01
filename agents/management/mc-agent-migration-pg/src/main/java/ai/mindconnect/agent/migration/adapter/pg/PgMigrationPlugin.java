@@ -9,7 +9,7 @@ import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
-/** The migration log, the earlier runtime's data, the stored namespaces, sessions and agents of an installation in Postgres, on the runtime's {@link Sql}. */
+/** The migration log, the earlier runtime's data, the stored namespaces, sessions, agents and workflows of an installation in Postgres, on the runtime's {@link Sql}. */
 public final class PgMigrationPlugin implements Plugin {
 
     @Override

@@ -10,6 +10,14 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class ForEachData extends BaseStepContainerData {
 
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "foreach";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
+
     /** Name of the variable (or expression) that holds the iterable. */
     private String loopOver;
 

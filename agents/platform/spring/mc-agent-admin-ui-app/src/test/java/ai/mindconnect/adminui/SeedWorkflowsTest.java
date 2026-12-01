@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Every bundled workflow seed must deserialize through the same serializer the
  * runtime uses — a hand-edited seed that silently fails to load would
  * otherwise only surface at startup. The word-to-markdown seed additionally
- * proves the agent/tool step classes referenced by {@code @class} resolve.
+ * proves the agent and tool step types named by {@code type} resolve.
  */
 class SeedWorkflowsTest {
 
@@ -38,6 +38,12 @@ class SeedWorkflowsTest {
             files.filter(p -> p.toString().endsWith(".json")).forEach(p -> {
                 WorkflowData wf = SERIALIZER.read(p);
                 assertThat(wf.getName()).as(p.toString()).isNotBlank();
+                assertThat(SERIALIZER.write(wf)).as(p.toString()).doesNotContain("@class");
+                try {
+                    assertThat(Files.readString(p)).as(p + " names its steps by type id").doesNotContain("@class");
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
             });
         }
     }

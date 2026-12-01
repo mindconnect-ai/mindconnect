@@ -18,9 +18,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The stored sessions and managed agents on files, in the namespace's folder under the data
- * directory: {@code sessions/{id}/runtime-session.json} and {@code managed-agents/{id}.json},
- * written compact as their stores write them.
+ * The stored sessions, managed agents and workflows on files, in the namespace's folder under the
+ * data directory: {@code sessions/{id}/runtime-session.json}, {@code managed-agents/{id}.json} and
+ * {@code workflows/{id}.json}, written as their stores write them: compact, a workflow indented.
  */
 public final class FileStoredDocuments implements StoredDocuments {
 
@@ -45,7 +45,9 @@ public final class FileStoredDocuments implements StoredDocuments {
                 }
                 JsonNode document = json.readTree(text);
                 if (document instanceof ObjectNode object && change.apply(object)) {
-                    AtomicFiles.writeString(file, json.writeValueAsString(object));
+                    AtomicFiles.writeString(file, kind == Kind.WORKFLOW
+                            ? json.writerWithDefaultPrettyPrinter().writeValueAsString(object)
+                            : json.writeValueAsString(object));
                     written++;
                 }
             } catch (IOException e) {
@@ -67,6 +69,8 @@ public final class FileStoredDocuments implements StoredDocuments {
                 yield found;
             }
             case MANAGED_AGENT -> list(namespace.resolve("managed-agents")).stream()
+                    .filter(FileStoredDocuments::isDocument).toList();
+            case WORKFLOW -> list(namespace.resolve("workflows")).stream()
                     .filter(FileStoredDocuments::isDocument).toList();
         };
     }

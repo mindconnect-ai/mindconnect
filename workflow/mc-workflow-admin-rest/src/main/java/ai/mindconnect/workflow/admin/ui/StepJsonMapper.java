@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * Renders one step as JSON and reads an edited step back, with the workflow
  * store's mapper, so the raw editor shows the subtree exactly as it sits in the
- * workflow file, {@code @class} included.
+ * workflow file, {@code type} included.
  */
 public final class StepJsonMapper {
 
@@ -27,7 +27,7 @@ public final class StepJsonMapper {
     }
 
     /**
-     * The step's properties as an ordered map, children and {@code @class} included,
+     * The step's properties as an ordered map, children and {@code type} included,
      * so the details dialog needs no per-type view.
      */
     public Map<String, Object> toMap(StepData step) {

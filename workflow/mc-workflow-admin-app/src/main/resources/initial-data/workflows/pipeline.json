@@ -1,39 +1,36 @@
 {
-  "@class" : "ai.mindconnect.workflow.domain.WorkflowData",
+  "type" : "workflow",
   "name" : "pipeline",
   "assignResultToVar" : null,
   "resultFrom" : "out",
   "steps" : [ {
-    "@class" : "ai.mindconnect.workflow.domain.AssignVariablesData",
+    "type" : "assignvariables",
     "name" : "init",
     "assignResultToVar" : "out",
     "variableAssignments" : [ {
       "varName" : "out",
       "expressionOrVarName" : "start"
-    } ],
-    "type" : "assignvariables"
+    } ]
   }, {
-    "@class" : "ai.mindconnect.workflow.domain.ForEachData",
+    "type" : "foreach",
     "name" : "loop",
     "assignResultToVar" : "out",
     "resultFrom" : "out",
     "steps" : [ {
-      "@class" : "ai.mindconnect.workflow.domain.AssignVariablesData",
+      "type" : "assignvariables",
       "name" : "process",
       "assignResultToVar" : null,
       "variableAssignments" : [ {
         "varName" : "out",
         "expressionOrVarName" : "seen:${item}"
-      } ],
-      "type" : "assignvariables"
+      } ]
     } ],
     "loopOver" : "items",
     "runVar" : "item",
     "indexVar" : null,
     "parallel" : false,
     "joinResults" : true,
-    "joinDelimiter" : ", ",
-    "type" : "foreach"
+    "joinDelimiter" : ", "
   } ],
   "uid" : null,
   "params" : {
@@ -47,6 +44,5 @@
     }
   },
   "subWorkflows" : [ ],
-  "workflowType" : null,
-  "type" : "workflow"
+  "workflowType" : null
 }

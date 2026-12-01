@@ -5,9 +5,11 @@ sidebar_position: 4
 
 # Step reference
 
-Every step is a `StepData` subclass. In JSON the `@class` field is the type
-discriminator (the fully-qualified class name); in Java you instantiate the
-class directly. All steps share two base fields:
+Every step is a `StepData` subclass. In JSON the `type` field, written first,
+names the step type by its id (`assignvariables`, `block`, `if`, `foreach`,
+`code`, `httpcall`, `callworkflow`, `jumpto`, `halt`; the workflow itself is
+`workflow`); in Java you instantiate the class directly. All steps share two
+base fields:
 
 | Field | Meaning |
 |-------|---------|
@@ -34,7 +36,7 @@ Sets one or more variables from literals or expressions.
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.AssignVariablesData",
+  "type": "assignvariables",
   "name": "greet",
   "assignResultToVar": "greeting",
   "variableAssignments": [
@@ -58,10 +60,10 @@ Groups a list of steps; its result is the result of its last step.
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.BlockData",
+  "type": "block",
   "name": "outer",
   "steps": [
-    { "@class": "ai.mindconnect.workflow.domain.AssignVariablesData", "name": "a",
+    { "type": "assignvariables", "name": "a",
       "variableAssignments": [ { "varName": "x", "expressionOrVarName": "1" } ] }
   ]
 }
@@ -86,12 +88,12 @@ evaluates true wins (if/else-if) — and there is an optional `elseBlock`.
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.IfData",
+  "type": "if",
   "name": "branch",
   "conditions": [ { "condition": "mini: score >= 90",
-                    "thenBlock": { "@class": "ai.mindconnect.workflow.domain.BlockData",
+                    "thenBlock": { "type": "block",
                                    "name": "pass", "steps": [] } } ],
-  "elseBlock": { "@class": "ai.mindconnect.workflow.domain.BlockData",
+  "elseBlock": { "type": "block",
                  "name": "fail", "steps": [] }
 }
 ```
@@ -128,7 +130,7 @@ Iterates a collection. Set `parallel` to run iterations concurrently, and
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.ForEachData",
+  "type": "foreach",
   "name": "loop",
   "loopOver": "items",
   "runVar": "item",
@@ -164,7 +166,7 @@ Runs a script in a pluggable language (requires the matching
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.CodeData",
+  "type": "code",
   "name": "square",
   "language": "javascript",
   "code": "result = base * base;",
@@ -197,7 +199,7 @@ Makes an HTTP request and exposes the response.
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.HttpCallData",
+  "type": "httpcall",
   "name": "fetch",
   "url": "${apiBase}/hello",
   "method": "GET",
@@ -225,7 +227,7 @@ current scope.
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.CallWorkflowData",
+  "type": "callworkflow",
   "name": "delegate",
   "workflow": "child-workflow",
   "assignParams": { "name": "userName" },
@@ -249,7 +251,7 @@ Jumps execution to another step by name — the building block for loops and
 gotos.
 
 ```json
-{ "@class": "ai.mindconnect.workflow.domain.JumpToData",
+{ "type": "jumpto",
   "name": "again", "jumpTo": "start" }
 ```
 
@@ -275,7 +277,7 @@ A halted instance can later be resumed (see persistence).
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.HaltData",
+  "type": "halt",
   "name": "wait-for-approval",
   "condition": "mini: needsApproval",
   "next": "after-approval"

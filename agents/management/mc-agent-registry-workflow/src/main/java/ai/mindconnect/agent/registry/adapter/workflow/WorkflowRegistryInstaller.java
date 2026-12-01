@@ -7,6 +7,7 @@ import ai.mindconnect.agent.registry.domain.RegistryEntry;
 import ai.mindconnect.agent.registry.domain.RegistryItemType;
 import ai.mindconnect.agent.registry.port.out.RegistryInstaller;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.workflow.domain.CallWorkflowData;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -36,6 +37,9 @@ import java.util.Optional;
 public class WorkflowRegistryInstaller implements RegistryInstaller {
 
     private static final Logger log = LoggerFactory.getLogger(WorkflowRegistryInstaller.class);
+
+    /** The agent-call step's type id; its class is in the workflow tools, which this module does not need. */
+    private static final String AGENT_CALL = "agentcall";
     /** Reads a serialised workflow as a plain tree, to search it for references. */
     private final ObjectMapper treeReader;
 
@@ -89,11 +93,11 @@ public class WorkflowRegistryInstaller implements RegistryInstaller {
 
     private static boolean refersTo(JsonNode node, RegistryItemType type, String name) {
         if (node.isObject()) {
-            String stepClass = node.path("@class").asText("");
+            String stepType = node.path("type").asText("");
             boolean hit = switch (type) {
-                case AGENT -> stepClass.endsWith(".AgentCallData") && name.equals(node.path("agent").asText(null));
+                case AGENT -> stepType.equals(AGENT_CALL) && name.equals(node.path("agent").asText(null));
                 case LLM_CONFIG -> name.equals(node.path("llmConfigName").asText(null));
-                case WORKFLOW -> stepClass.endsWith(".CallWorkflowData")
+                case WORKFLOW -> stepType.equals(CallWorkflowData.TYPE)
                         && name.equals(node.path("workflow").asText(null));
                 case SKILL, PACKAGE -> false;
             };

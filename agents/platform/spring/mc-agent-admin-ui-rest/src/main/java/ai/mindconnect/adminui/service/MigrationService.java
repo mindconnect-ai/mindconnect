@@ -102,7 +102,7 @@ public class MigrationService {
     private final EncryptionHelper encryption;
     private final BundledSeeds seeds;
     private final AgentFieldMapper agentFieldMapper;
-    /** Workflows carry {@code @class} type info — diffed and merged with the workflow stores' mapper. */
+    /** Workflows name their step types — diffed and merged with the workflow stores' mapper. */
     private final ObjectMapper workflowMapper;
 
     /**

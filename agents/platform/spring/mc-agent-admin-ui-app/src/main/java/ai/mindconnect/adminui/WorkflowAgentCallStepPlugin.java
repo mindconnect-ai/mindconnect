@@ -25,15 +25,15 @@ public final class WorkflowAgentCallStepPlugin implements AdminStepPlugin {
     @Override
     public List<UiField.Option> typeOptions() {
         return List.of(
-                UiField.Option.of("agentcall", "Agent call"),
-                UiField.Option.of("toolcall", "Tool call"));
+                UiField.Option.of(AgentCallData.TYPE, "Agent call"),
+                UiField.Option.of(ToolCallData.TYPE, "Tool call"));
     }
 
     @Override
     public StepData create(String type) {
         return switch (type) {
-            case "agentcall" -> new AgentCallData();
-            case "toolcall" -> new ToolCallData();
+            case AgentCallData.TYPE -> new AgentCallData();
+            case ToolCallData.TYPE -> new ToolCallData();
             default -> null;
         };
     }

@@ -187,17 +187,17 @@ With `mc-workflow-jackson` a workflow is a plain JSON document. Add the module:
 </dependency>
 ```
 
-Write the workflow — the `@class` fields are the type discriminators that tell
-Jackson which step type each node is (`hello.json`):
+Write the workflow — each step's `type` is its type id and tells Jackson which
+step type the node is (`hello.json`):
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.WorkflowData",
+  "type": "workflow",
   "name": "hello",
   "resultFrom": "greeting",
   "params": [ "name" ],
   "steps": [ {
-    "@class": "ai.mindconnect.workflow.domain.AssignVariablesData",
+    "type": "assignvariables",
     "name": "greet",
     "assignResultToVar": "greeting",
     "variableAssignments": [ {

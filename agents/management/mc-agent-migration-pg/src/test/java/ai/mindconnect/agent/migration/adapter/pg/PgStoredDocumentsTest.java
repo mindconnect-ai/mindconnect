@@ -3,13 +3,17 @@ package ai.mindconnect.agent.migration.adapter.pg;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
+import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.Sql;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** The key migration on {@code mc_session} and {@code mc_managed_agent}, rows as the versions before wrote them. */
+/**
+ * The key migration on {@code mc_session} and {@code mc_managed_agent}, and the step type migration on
+ * {@code mc_workflow}, rows as the versions before wrote them.
+ */
 class PgStoredDocumentsTest {
 
     private Sql sql;
@@ -19,6 +23,7 @@ class PgStoredDocumentsTest {
         sql = Sql.of(TestDb.require());
         sql.execute("DROP TABLE IF EXISTS mc_session");
         sql.execute("DROP TABLE IF EXISTS mc_managed_agent");
+        sql.execute("DROP TABLE IF EXISTS mc_workflow");
     }
 
     private StoredKeysMigration migration(String namespace) {
@@ -72,5 +77,32 @@ class PgStoredDocumentsTest {
     @Test
     void a_database_without_the_tables_has_nothing_to_migrate() {
         assertThat(migration("local").migrate()).contains("in 0 session(s) and 0 managed");
+    }
+
+    @Test
+    void workflows_of_the_namespace_name_their_steps_by_type_id() {
+        sql.execute("CREATE TABLE mc_workflow (partition_key TEXT NOT NULL, id TEXT NOT NULL, name TEXT, "
+                + "updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), doc JSONB NOT NULL, PRIMARY KEY (partition_key, id))");
+        String old = """
+                {"@class": "ai.mindconnect.workflow.domain.WorkflowData", "name": "w", "type": "workflow",
+                 "steps": [{"@class": "ai.mindconnect.agent.tools.workflow.step.ToolCallData", "name": "t",
+                            "tool": "web_read", "type": "toolcall"}]}""";
+        sql.update("INSERT INTO mc_workflow (partition_key, id, doc) VALUES ('local', 'w', ?::jsonb)", old);
+        sql.update("INSERT INTO mc_workflow (partition_key, id, doc) VALUES ('other', 'w', ?::jsonb)", old);
+        WorkflowStepTypesMigration local = new WorkflowStepTypesMigration(
+                new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local"))));
+
+        assertThat(local.migrate()).isEqualTo("Named the steps by type id in 1 workflow(s)");
+
+        assertThat(holdsWorkflow("local", """
+                {"type": "workflow", "name": "w", "steps": [{"type": "toolcall", "name": "t", "tool": "web_read"}]}"""))
+                .isTrue();
+        assertThat(holdsWorkflow("other", old)).as("another namespace waits for its own run").isTrue();
+        assertThat(local.migrate()).as("a second run").contains("in 0 workflow(s)");
+    }
+
+    private boolean holdsWorkflow(String partition, String document) {
+        return sql.scalar("SELECT doc = ?::jsonb FROM mc_workflow WHERE partition_key = ? AND id = 'w'", Boolean.class,
+                document, partition);
     }
 }
