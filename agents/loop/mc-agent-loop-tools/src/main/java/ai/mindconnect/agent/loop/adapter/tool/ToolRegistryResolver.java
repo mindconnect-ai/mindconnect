@@ -29,9 +29,6 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
  */
 public final class ToolRegistryResolver implements ToolResolver, AutoCloseable {
 
-    /** The environment key the file tools take their base directory from. */
-    static final String BASE_DIRECTORY = "defaultBaseDir";
-
     private final ToolRegistry toolRegistry;
     private final Predicate<String> offered;
 
