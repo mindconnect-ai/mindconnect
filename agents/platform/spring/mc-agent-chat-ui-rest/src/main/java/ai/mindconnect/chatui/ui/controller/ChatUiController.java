@@ -234,7 +234,7 @@ public class ChatUiController {
     }
 
     /**
-     * Either an agent takes over, or the model and the prompt below it do.
+     * An agent takes over, with the model and the prompt below it where they differ from its own.
      * Tools are never written from here: a chat changing its model must not
      * lose what it switched on, and only a different agent drops them, since
      * its own tools are the point of switching.
@@ -250,22 +250,17 @@ public class ChatUiController {
         var body = new FormBody(raw);
         String agentId = body.str("agentId");
 
-        var effective = effective(session);
         var def = agentId == null || agentId.isBlank() ? null
                 : agentManagement.find(AgentId.of(agentId))
                         .orElseThrow(() -> new IllegalArgumentException("No such agent: " + agentId));
-        // Another agent takes the chat over as it is, which is what the picker promises. The agent the
-        // chat already refers to stays referred to while the form says what the agent says; a model or
-        // a prompt that differs makes the chat's definition its own, as does a chat without an agent.
-        boolean another = def != null && !ChatAgent.id(def).equals(boundAgentId(session));
-        boolean untouched = def != null && differing(body.str("systemPrompt"), def.definition().instructions()) == null
-                && differing(body.str("llmConfigName"), ChatAgent.model(def)) == null;
-        if (another || untouched) {
-            sessionManagement.useAgent(sessionId, def.id());
-        } else {
-            own(session, effective, ChatAgent.withPromptAndModel(effective.definition(),
-                    orKeep(body.str("systemPrompt"), effective.definition().instructions()),
-                    orKeep(body.str("llmConfigName"), ChatAgent.model(effective))));
+        var applied = ai.mindconnect.chatui.ui.component.ChatSettingsComponent.applied(def, boundAgentId(session),
+                effective(session), new ai.mindconnect.chatui.ui.component.ChatSettingsComponent.Values(
+                        body.str("llmConfigName"), body.str("systemPrompt")));
+        if (applied.referTo() != null) {
+            sessionManagement.useAgent(sessionId, applied.referTo());
+        }
+        if (applied.own() != null) {
+            own(session, applied.own(), applied.own().definition());
         }
         var saved = sessionManagement.find(sessionId).orElseThrow();
         String userId = userId(user);
@@ -657,14 +652,6 @@ public class ChatUiController {
             Use `todo_write` to publish a plan before starting anything with
             several steps.
             """;
-
-    /** {@code null} when the submitted value says nothing other than the agent's own. */
-    private static String differing(String submitted, String agentsOwn) {
-        if (submitted == null || submitted.isBlank()) {
-            return null;
-        }
-        return submitted.strip().equals(String.valueOf(agentsOwn).strip()) ? null : submitted;
-    }
 
     /**
      * Reuses the agent's own binding for every name it already has: bare names
