@@ -89,6 +89,11 @@ public abstract class ForwardingToolRegistry implements ToolRegistry {
         return delegate.connectionTesterOf(provider);
     }
 
+    @Override
+    public Optional<String> unavailableBecause(String toolName) {
+        return delegate.unavailableBecause(toolName);
+    }
+
     /** A hidden tool holds nothing, the rest is held beneath, which has to hear about the session. */
     @Override
     public void releaseSession(SessionId sessionId) {

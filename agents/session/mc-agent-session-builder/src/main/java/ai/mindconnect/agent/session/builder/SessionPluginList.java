@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.builder;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import java.nio.file.Path;
+import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
@@ -79,7 +80,7 @@ final class SessionPluginList {
             // The first point where both the agent and every tool source are known; after the plugins that
             // add tools of their own to the offer, since after-hooks run in reverse order.
             ToolBindingCheck bindingCheck = new ToolBindingCheck(() -> into.all(SessionToolResolver.class),
-                    () -> into.find(ToolRegistry.class));
+                    () -> into.find(ToolRegistry.class), LoggerFactory.getLogger(ToolBindingCheck.class));
             into.after(SessionHook.TOOL_OFFER, bindingCheck::check);
             into.after(SessionHook.TOOL_OFFER, (context, offered) ->
                     BoundSessionToolResolver.described(context.agent(), offered));
