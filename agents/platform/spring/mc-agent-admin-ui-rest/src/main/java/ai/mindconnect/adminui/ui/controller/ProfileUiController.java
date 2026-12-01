@@ -1,11 +1,12 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.adminui.service.NamespaceMembers;
 import ai.mindconnect.adminui.setup.ToolConnections;
 import ai.mindconnect.adminui.setup.ToolVariables;
 import ai.mindconnect.adminui.setup.UserTools;
-import ai.mindconnect.adminui.ui.component.ConnectionsComponent;
 import ai.mindconnect.adminui.ui.component.UserToolsComponent;
+import ai.mindconnect.adminui.ui.component.ConnectionsComponent;
 import ai.mindconnect.adminui.ui.page.ProfilePage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -15,7 +16,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
@@ -127,11 +127,10 @@ public class ProfileUiController {
     }
 
     @GetMapping
-    public UiPage profile(@AuthenticationPrincipal OidcUser user) {
-        UserId id = userId(user);
+    public UiPage profile(@CurrentUser UserId id, @AuthenticationPrincipal OidcUser principal) {
         return new ProfilePage(
                 new ProfilePage.Account(id, namespaceService.actor(id), userService.find(id).orElse(null),
-                        user == null ? null : user.getFullName(), user == null ? null : user.getEmail(),
+                        principal == null ? null : principal.getFullName(), principal == null ? null : principal.getEmail(),
                         tokens.list(id), authEnabled),
                 new ProfilePage.NamespaceChoice(namespaceService.forUser(id), namespaceService.defaultNamespace(),
                         namespaceService.defaultIsOpen(), scope.namespace()),
@@ -147,8 +146,7 @@ public class ProfileUiController {
 
     /** Takes effect on the agents' next tool call and prompt. */
     @PostMapping("/time-zone")
-    public UiPatch saveTimeZone(@AuthenticationPrincipal OidcUser user, @RequestBody Map<String, Object> raw) {
-        UserId id = userId(user);
+    public UiPatch saveTimeZone(@CurrentUser UserId id, @RequestBody Map<String, Object> raw) {
         String wanted = new FormBody(raw).str("timeZone");
         User updated;
         try {
@@ -173,8 +171,7 @@ public class ProfileUiController {
      * open default one — is answered with the reason instead of a dialog.
      */
     @GetMapping("/namespaces/{id}/invite")
-    public UiPatch inviteDialog(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public UiPatch inviteDialog(@CurrentUser UserId me, @PathVariable("id") String id) {
         Namespace namespace = new Namespace(id);
         if (namespace.equals(namespaceService.defaultNamespace()) && namespaceService.defaultIsOpen()) {
             return UiPatch.of().toast(UiToast.info("The default namespace is open to every signed-in user.")
@@ -189,9 +186,8 @@ public class ProfileUiController {
 
     /** A malformed address, or one already listed, keeps the dialog open and says why. */
     @PostMapping("/namespaces/{id}/members")
-    public UiPatch invite(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public UiPatch invite(@CurrentUser UserId me, @PathVariable("id") String id,
                           @RequestBody Map<String, Object> raw) {
-        UserId me = userId(user);
         Namespace namespace = new Namespace(id);
         FormBody body = new FormBody(raw);
         ai.mindconnect.namespace.domain.Email invitee;
@@ -217,8 +213,7 @@ public class ProfileUiController {
 
     /** Leaving the current namespace lands the caller in the default one, so the whole shell is rendered again. */
     @PostMapping("/namespaces/{id}/leave")
-    public ResponseEntity<Object> leave(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public ResponseEntity<Object> leave(@CurrentUser UserId me, @PathVariable("id") String id) {
         Namespace namespace = new Namespace(id);
         try {
             members.leave(namespace, me);
@@ -230,8 +225,7 @@ public class ProfileUiController {
 
     /** Only its creator may delete a namespace. */
     @DeleteMapping("/namespaces/{id}")
-    public ResponseEntity<Object> delete(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public ResponseEntity<Object> delete(@CurrentUser UserId me, @PathVariable("id") String id) {
         Namespace namespace = new Namespace(id);
         try {
             members.delete(namespace, me);
@@ -278,8 +272,7 @@ public class ProfileUiController {
 
     /** Replaces the value of a variable with that name; a refused name keeps the dialog open with the reason. */
     @PostMapping("/environment")
-    public UiPatch addVariable(@AuthenticationPrincipal OidcUser user, @RequestBody Map<String, Object> raw) {
-        UserId id = userId(user);
+    public UiPatch addVariable(@CurrentUser UserId id, @RequestBody Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
         String name = body.str("name") == null ? null : body.str("name").strip();
         User updated;
@@ -297,8 +290,7 @@ public class ProfileUiController {
     }
 
     @DeleteMapping("/environment/{name}")
-    public UiPatch removeVariable(@AuthenticationPrincipal OidcUser user, @PathVariable("name") String name) {
-        UserId id = userId(user);
+    public UiPatch removeVariable(@CurrentUser UserId id, @PathVariable("name") String name) {
         boolean removed = userService.removeVariable(id, name);
         return UiPatch.of()
                 .patch(UiPatch.Operation.replace(ProfilePage.ENVIRONMENT_ID, ProfilePage.environment(userService.environment(id))))
@@ -321,8 +313,7 @@ public class ProfileUiController {
 
     /** Swaps the form dialog for the one that shows the secret; a refused name or expiry keeps the form open. */
     @PostMapping("/tokens")
-    public UiPatch create(@AuthenticationPrincipal OidcUser user, @RequestBody Map<String, Object> raw) {
-        UserId id = userId(user);
+    public UiPatch create(@CurrentUser UserId id, @RequestBody Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
         ApiTokenService.Issued issued;
         try {
@@ -344,8 +335,7 @@ public class ProfileUiController {
     }
 
     @DeleteMapping("/tokens/{id}")
-    public UiPatch revoke(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String tokenId) {
-        UserId id = userId(user);
+    public UiPatch revoke(@CurrentUser UserId id, @PathVariable("id") String tokenId) {
         boolean revoked;
         try {
             revoked = tokens.revoke(id, ApiTokenId.of(tokenId));
@@ -375,9 +365,6 @@ public class ProfileUiController {
         return clock.instant().plus(lifetime);
     }
 
-    private static UserId userId(OidcUser user) {
-        return UserId.of(SessionOwnership.userIdOf(user));
-    }
 
     /** Where the example request in the secret dialog points: this installation, as the browser reached it. */
     private static String baseUrl() {

@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.adminui.ui.component.AgentSetting;
 import ai.mindconnect.adminui.ui.page.AgentDetailPage;
 import ai.mindconnect.agent.AgentId;
@@ -16,7 +17,6 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Component;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -45,16 +45,16 @@ class AgentDetailView {
     }
 
     /** The screen of the agent with this id, opened on a section and a row of it; not found for no such agent. */
-    ResponseEntity<UiPage> page(String agentId, String section, String row, OidcUser user) {
+    ResponseEntity<UiPage> page(String agentId, String section, String row, UserId user) {
         return agentManagement.find(AgentId.of(agentId))
-                .map(agent -> ResponseEntity.ok(new AgentDetailPage(agent, user.getPreferredUsername(), sessionManagement,
+                .map(agent -> ResponseEntity.ok(new AgentDetailPage(agent, user.value(), sessionManagement,
                         section, row, json).memoryTab(memoryTab(agent)).asksByDefault(this::asksByDefault).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     /** The agent's screen for the parts that are patched in place: its tools, its sessions. */
-    AgentDetailPage of(ManagedAgent agent, OidcUser user) {
-        return new AgentDetailPage(agent, user.getPreferredUsername(), sessionManagement, json).asksByDefault(this::asksByDefault);
+    AgentDetailPage of(ManagedAgent agent, UserId user) {
+        return new AgentDetailPage(agent, user.value(), sessionManagement, json).asksByDefault(this::asksByDefault);
     }
 
     /** What the tool says of itself: whether a call asks first where no rule allows it. */

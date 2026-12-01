@@ -27,11 +27,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.authority.AuthorityUtils;
-import org.springframework.security.oauth2.core.oidc.OidcIdToken;
-import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 import java.time.Instant;
 import java.util.List;
@@ -140,10 +135,7 @@ class AgentUiControllerTest {
         assertThat(sessions.find(ALICES)).isEmpty();
     }
 
-    private static OidcUser user(String name) {
-        OidcIdToken idToken = OidcIdToken.withTokenValue("id").subject("sub-" + name)
-                .claim(StandardClaimNames.PREFERRED_USERNAME, name)
-                .issuedAt(NOW).expiresAt(NOW.plusSeconds(60)).build();
-        return new DefaultOidcUser(AuthorityUtils.createAuthorityList("ROLE_USER"), idToken);
+    private static ai.mindconnect.agent.UserId user(String name) {
+        return ai.mindconnect.agent.UserId.of(name);
     }
 }

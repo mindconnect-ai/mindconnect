@@ -24,11 +24,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.core.oidc.OidcIdToken;
-import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -101,12 +96,7 @@ class ToolResultDownloadControllerTest {
         assertThat(ToolResultDownloadController.url(SessionId.of("s1"), null)).isNull();
     }
 
-    private static OidcUser user(String name) {
-        Instant now = Instant.parse("2026-11-01T00:00:00Z");
-        OidcIdToken token = OidcIdToken.withTokenValue("id").subject("sub-" + name)
-                .claim(StandardClaimNames.PREFERRED_USERNAME, name)
-                .issuedAt(now).expiresAt(now.plusSeconds(60)).build();
-        return new DefaultOidcUser(List.of(new SimpleGrantedAuthority("ROLE_USER")), token,
-                StandardClaimNames.PREFERRED_USERNAME);
+    private static ai.mindconnect.agent.UserId user(String name) {
+        return ai.mindconnect.agent.UserId.of(name);
     }
 }

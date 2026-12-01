@@ -19,11 +19,6 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageReposit
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.core.oidc.OidcIdToken;
-import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 import java.time.Instant;
 import java.util.List;
@@ -77,11 +72,10 @@ class SessionOwnershipTest {
     }
 
     @Test
-    void withoutAPrincipalTheRequestRunsAsTheDevUser() {
-        var devs = opened(SessionOwnership.ANONYMOUS_USER);
-        assertThat(SessionOwnership.userIdOf(null)).isEqualTo(SessionOwnership.ANONYMOUS_USER);
-        assertThat(ownership.owned(id(devs), null)).contains(devs);
+    void withoutACallerNoSessionIsOwned() {
+        opened("mc_user");
         assertThat(ownership.owned(id(alices), null)).isEmpty();
+        assertThat(SessionOwnership.owns(alices, null)).isFalse();
     }
 
     @Test
@@ -98,14 +92,7 @@ class SessionOwnershipTest {
         assertThat(ownership.ownedByChannel("user-stream", user("alice"))).isEmpty();
     }
 
-    private static OidcUser user(String name) {
-        var token = OidcIdToken.withTokenValue("t")
-                .issuedAt(Instant.now())
-                .expiresAt(Instant.now().plusSeconds(60))
-                .subject(name)
-                .claim(StandardClaimNames.PREFERRED_USERNAME, name)
-                .build();
-        return new DefaultOidcUser(List.of(new SimpleGrantedAuthority("ROLE_USER")), token,
-                StandardClaimNames.PREFERRED_USERNAME);
+    private static ai.mindconnect.agent.UserId user(String name) {
+        return ai.mindconnect.agent.UserId.of(name);
     }
 }

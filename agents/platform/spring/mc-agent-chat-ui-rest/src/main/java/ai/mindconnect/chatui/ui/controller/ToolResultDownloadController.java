@@ -7,8 +7,8 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import ai.mindconnect.agentrest.auth.CurrentUser;
+import ai.mindconnect.agent.UserId;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,7 +42,7 @@ public class ToolResultDownloadController {
     @GetMapping(PATH)
     public ResponseEntity<byte[]> download(@PathVariable("sessionId") String sessionIdValue,
                                            @PathVariable String messageId,
-                                           @AuthenticationPrincipal OidcUser user) {
+                                           @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         if (ownership.owned(sessionId, user).isEmpty()) {
             return ResponseEntity.notFound().build();

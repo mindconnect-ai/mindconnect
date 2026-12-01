@@ -47,8 +47,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
@@ -142,7 +141,7 @@ public class ChatUiController {
      * none. Never a form: a chat is reconfigured from inside, not before.
      */
     @GetMapping({"", "/"})
-    public ResponseEntity<UiPage> home(@AuthenticationPrincipal OidcUser user) {
+    public ResponseEntity<UiPage> home(@CurrentUser UserId user) {
         var sessions = chats(userId(user));
         var latest = ChatLanding.pick(sessions, lastShownChat(), this::written)
                 .flatMap(id -> sessionManagement.find(id));
@@ -177,7 +176,7 @@ public class ChatUiController {
     }
 
     @PostMapping("/sessions")
-    public ResponseEntity<UiPage> createSession(@AuthenticationPrincipal OidcUser user) {
+    public ResponseEntity<UiPage> createSession(@CurrentUser UserId user) {
         String userId = userId(user);
         var session = openDefaultChat(userId);
         log.info("New chat {}", SessionOwnership.idOf(session));
@@ -187,7 +186,7 @@ public class ChatUiController {
 
     @GetMapping("/sessions/{sessionId}/settings")
     public ResponseEntity<UiPatch> settingsDialog(@PathVariable("sessionId") String sessionIdValue,
-                                                  @AuthenticationPrincipal OidcUser user) {
+                                                  @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -210,7 +209,7 @@ public class ChatUiController {
     @PostMapping("/sessions/{sessionId}/settings/agent")
     public ResponseEntity<UiPatch> settingsAgentPicked(@PathVariable("sessionId") String sessionIdValue,
                                                        @RequestBody Map<String, Object> raw,
-                                                       @AuthenticationPrincipal OidcUser user) {
+                                                       @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -242,7 +241,7 @@ public class ChatUiController {
     @PostMapping("/sessions/{sessionId}/settings")
     public ResponseEntity<UiPage> applySettings(@PathVariable("sessionId") String sessionIdValue,
                                                 @RequestBody Map<String, Object> raw,
-                                                @AuthenticationPrincipal OidcUser user) {
+                                                @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -291,7 +290,7 @@ public class ChatUiController {
     /** Opened at the chat's working directory. */
     @GetMapping("/sessions/{sessionId}/dirs-dialog")
     public ResponseEntity<UiPatch> dirDialog(@PathVariable SessionId sessionId,
-                                             @AuthenticationPrincipal OidcUser user) {
+                                             @CurrentUser UserId user) {
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         var session = sessionOpt.get();
@@ -314,7 +313,7 @@ public class ChatUiController {
     @GetMapping("/sessions/{sessionId}/dirs")
     public ResponseEntity<UiPatch> browseDirs(@PathVariable SessionId sessionId,
                                               @RequestParam(required = false) String path,
-                                              @AuthenticationPrincipal OidcUser user) {
+                                              @CurrentUser UserId user) {
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         var listing = dirBrowser.list(sessionOpt.get().userId().value(), path);
@@ -324,7 +323,7 @@ public class ChatUiController {
     @PostMapping("/sessions/{sessionId}/dirs/go")
     public ResponseEntity<UiPatch> goDir(@PathVariable SessionId sessionId,
                                          @RequestBody Map<String, Object> raw,
-                                         @AuthenticationPrincipal OidcUser user) {
+                                         @CurrentUser UserId user) {
         return browseDirs(sessionId, pathOf(raw), user);
     }
 
@@ -332,7 +331,7 @@ public class ChatUiController {
     @PostMapping("/sessions/{sessionId}/dirs/use")
     public ResponseEntity<UiPatch> useDir(@PathVariable SessionId sessionId,
                                           @RequestBody Map<String, Object> raw,
-                                          @AuthenticationPrincipal OidcUser user) {
+                                          @CurrentUser UserId user) {
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         sessionManagement.changeDirectories(sessionId,
@@ -349,7 +348,7 @@ public class ChatUiController {
     @PostMapping("/sessions/{sessionId}/dirs/create")
     public ResponseEntity<UiPatch> createDir(@PathVariable SessionId sessionId,
                                              @RequestBody Map<String, Object> raw,
-                                             @AuthenticationPrincipal OidcUser user) {
+                                             @CurrentUser UserId user) {
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         var session = sessionOpt.get();
@@ -363,7 +362,7 @@ public class ChatUiController {
     @PostMapping("/sessions/{sessionId}/dirs/add")
     public ResponseEntity<UiPatch> addDir(@PathVariable SessionId sessionId,
                                           @RequestBody Map<String, Object> raw,
-                                          @AuthenticationPrincipal OidcUser user) {
+                                          @CurrentUser UserId user) {
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         String path = pathOf(raw);
@@ -380,7 +379,7 @@ public class ChatUiController {
     @PostMapping("/sessions/{sessionId}/dirs/remove")
     public ResponseEntity<UiPatch> removeDir(@PathVariable SessionId sessionId,
                                              @RequestParam String path,
-                                             @AuthenticationPrincipal OidcUser user) {
+                                             @CurrentUser UserId user) {
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         var session = sessionOpt.get();
@@ -473,7 +472,7 @@ public class ChatUiController {
 
     @GetMapping("/sessions/{sessionId}/rename")
     public ResponseEntity<UiPatch> renameDialog(@PathVariable("sessionId") String sessionIdValue,
-                                                @AuthenticationPrincipal OidcUser user) {
+                                                @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -495,7 +494,7 @@ public class ChatUiController {
     @PostMapping("/sessions/{sessionId}/rename")
     public ResponseEntity<UiPage> rename(@PathVariable("sessionId") String sessionIdValue,
                                          @RequestBody Map<String, Object> raw,
-                                         @AuthenticationPrincipal OidcUser user) {
+                                         @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -512,7 +511,7 @@ public class ChatUiController {
     /** Opens the newest remaining chat, or a fresh one when that was the last. */
     @PostMapping("/sessions/{sessionId}/delete")
     public ResponseEntity<UiPage> deleteSession(@PathVariable("sessionId") String sessionIdValue,
-                                                @AuthenticationPrincipal OidcUser user) {
+                                                @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         String userId = userId(user);
         if (ownedSession(sessionId, user).isEmpty()) {
@@ -534,7 +533,7 @@ public class ChatUiController {
 
     /** Every endpoint that addresses a session by id goes through here: an id is not a secret. */
     private java.util.Optional<ManagedSession> ownedSession(
-            SessionId sessionId, OidcUser user) {
+            SessionId sessionId, UserId user) {
         return sessionManagement.find(sessionId)
                 .filter(session -> SessionOwnership.owns(session, user));
     }
@@ -751,13 +750,13 @@ public class ChatUiController {
                 .orElse(null);
     }
 
-    private static String userId(OidcUser user) {
-        return ai.mindconnect.chatui.service.SessionOwnership.userIdOf(user);
+    private static String userId(UserId user) {
+        return user.value();
     }
 
     @PostMapping("/agents/{agentId}/sessions")
     public ResponseEntity<UiPage> startSession(@PathVariable("agentId") String agentIdValue,
-                                               @AuthenticationPrincipal OidcUser user) {
+                                               @CurrentUser UserId user) {
         return startSession(agentIdValue, user, ManagedSession.CHAT);
     }
 
@@ -766,16 +765,16 @@ public class ChatUiController {
      * other than {@link ManagedSession#CHAT} keeps the session out of the
      * chat's history.
      */
-    public ResponseEntity<UiPage> startSession(String agentIdValue, OidcUser user, String type) {
+    public ResponseEntity<UiPage> startSession(String agentIdValue, UserId user, String type) {
         return startSession(agentIdValue, user, type,
                 ai.mindconnect.chatui.ui.component.ChatShellComponent.History.CHAT);
     }
 
     /** With the history drawer on the feature's own URLs, so it never leaves the feature. */
-    public ResponseEntity<UiPage> startSession(String agentIdValue, OidcUser user, String type,
+    public ResponseEntity<UiPage> startSession(String agentIdValue, UserId user, String type,
                                                ai.mindconnect.chatui.ui.component.ChatShellComponent.History history) {
         AgentId agentId = AgentId.of(agentIdValue);
-        String userId = user.getPreferredUsername();
+        String userId = user.value();
         return agentManagement.find(agentId)
                 .map(agent -> {
                     var session = chatOpener.open(agentId, UserId.of(userId), type, null, List.of());
@@ -808,7 +807,7 @@ public class ChatUiController {
     @GetMapping("/sessions/{sessionId}/attach-dialog")
     public ResponseEntity<UiPatch> attachDialog(@PathVariable("sessionId") String sessionIdValue,
                                                 @RequestParam(defaultValue = ATTACH_FILES) String kind,
-                                                @AuthenticationPrincipal OidcUser user) {
+                                                @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         if (ownedSession(sessionId, user).isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -833,7 +832,7 @@ public class ChatUiController {
      */
     @GetMapping("/sessions/{sessionId}/tools-dialog")
     public ResponseEntity<UiPatch> toolsDialog(@PathVariable("sessionId") String sessionIdValue,
-                                               @AuthenticationPrincipal OidcUser user) {
+                                               @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -874,7 +873,7 @@ public class ChatUiController {
     public ResponseEntity<UiPatch> setTool(@PathVariable("sessionId") String sessionIdValue,
                                            @RequestParam String tool,
                                            @RequestParam ToolState state,
-                                           @AuthenticationPrincipal OidcUser user) {
+                                           @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -892,7 +891,7 @@ public class ChatUiController {
     public ResponseEntity<UiPatch> setToolGroup(@PathVariable("sessionId") String sessionIdValue,
                                                 @RequestParam String group,
                                                 @RequestParam ToolState state,
-                                                @AuthenticationPrincipal OidcUser user) {
+                                                @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -916,7 +915,7 @@ public class ChatUiController {
 
     @GetMapping("/sessions/{sessionId}/subagents-dialog")
     public ResponseEntity<UiPatch> subAgentsDialog(@PathVariable("sessionId") String sessionIdValue,
-                                                   @AuthenticationPrincipal OidcUser user) {
+                                                   @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -935,7 +934,7 @@ public class ChatUiController {
     public ResponseEntity<UiPatch> setSubAgent(@PathVariable("sessionId") String sessionIdValue,
                                                @RequestParam String agent,
                                                @RequestParam boolean on,
-                                               @AuthenticationPrincipal OidcUser user) {
+                                               @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -966,7 +965,7 @@ public class ChatUiController {
     @GetMapping("/sessions/{sessionId}/subagents/test-dialog")
     public ResponseEntity<UiPatch> subAgentTestDialog(@PathVariable("sessionId") String sessionIdValue,
                                                       @RequestParam String agent,
-                                                      @AuthenticationPrincipal OidcUser user) {
+                                                      @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -987,7 +986,7 @@ public class ChatUiController {
     public ResponseEntity<UiPatch> testSubAgent(@PathVariable("sessionId") String sessionIdValue,
                                                 @RequestParam String agent,
                                                 @RequestBody(required = false) Map<String, Object> raw,
-                                                @AuthenticationPrincipal OidcUser user) {
+                                                @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -1108,12 +1107,12 @@ public class ChatUiController {
 
     @GetMapping("/sessions/{sessionId}")
     public ResponseEntity<UiPage> getSession(@PathVariable("sessionId") String sessionIdValue,
-                                             @AuthenticationPrincipal OidcUser user) {
+                                             @CurrentUser UserId user) {
         return getSession(sessionIdValue, user, ai.mindconnect.chatui.ui.component.ChatShellComponent.History.CHAT);
     }
 
     /** For a feature that hosts conversations of its own type in this page. */
-    public ResponseEntity<UiPage> getSession(String sessionIdValue, OidcUser user,
+    public ResponseEntity<UiPage> getSession(String sessionIdValue, UserId user,
                                              ai.mindconnect.chatui.ui.component.ChatShellComponent.History history) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         return ownedSession(sessionId, user)
@@ -1299,7 +1298,7 @@ public class ChatUiController {
     @PostMapping("/sessions/{sessionId}/chat")
     public ResponseEntity<UiPatch> chat(@PathVariable("sessionId") String sessionIdValue,
                                         @RequestBody Map<String, Object> raw,
-                                        @AuthenticationPrincipal OidcUser user) {
+                                        @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var body    = new FormBody(raw);
         String text = body.str("message");
@@ -1324,7 +1323,7 @@ public class ChatUiController {
     /** Cooperative: 204 once a live turn is signalled, 404 when none runs or the session is not the caller's. */
     @DeleteMapping("/sessions/{sessionId}/chat")
     public ResponseEntity<Void> cancelChat(@PathVariable("sessionId") String sessionIdValue,
-                                           @AuthenticationPrincipal OidcUser user) {
+                                           @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         if (ownedSession(sessionId, user).isEmpty()) return ResponseEntity.notFound().build();
         boolean cancelled = sessionTurns.cancel(sessionId);
@@ -1341,7 +1340,7 @@ public class ChatUiController {
     public ResponseEntity<UiPatch> deleteMessages(@PathVariable("sessionId") String sessionIdValue,
                                                    @RequestParam long fromSeq,
                                                    @RequestParam long toSeq,
-                                                   @AuthenticationPrincipal OidcUser user) {
+                                                   @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         log.info("DELETE /chat/api/sessions/{}/messages fromSeq={} toSeq={}", sessionId.value(), fromSeq, toSeq);
         var sessionOpt = ownedSession(sessionId, user);
@@ -1361,7 +1360,7 @@ public class ChatUiController {
     @PostMapping("/sessions/{sessionId}/chat/stream")
     public ResponseEntity<ai.mindconnect.ui.model.UiPatch> chatStream(@PathVariable("sessionId") String sessionIdValue,
                                                  @RequestBody Map<String, Object> raw,
-                                                 @AuthenticationPrincipal OidcUser user) {
+                                                 @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var body = new FormBody(raw);
         String text = body.str("message");
@@ -1393,7 +1392,7 @@ public class ChatUiController {
                                                     @RequestParam String callId,
                                                     @RequestParam boolean approved,
                                                     @RequestParam(defaultValue = "once") String scope,
-                                                    @AuthenticationPrincipal OidcUser user) {
+                                                    @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -1412,7 +1411,7 @@ public class ChatUiController {
     @PostMapping(value = "/sessions/{sessionId}/messages/{seq}/regenerate")
     public ResponseEntity<ai.mindconnect.ui.model.UiPatch> regenerate(@PathVariable("sessionId") String sessionIdValue,
                                                  @PathVariable long seq,
-                                                 @AuthenticationPrincipal OidcUser user) {
+                                                 @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) {

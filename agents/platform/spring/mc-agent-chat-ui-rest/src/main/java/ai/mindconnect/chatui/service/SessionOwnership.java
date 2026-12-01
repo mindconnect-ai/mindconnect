@@ -4,7 +4,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -24,33 +23,25 @@ public class SessionOwnership {
     /** The channel prefix the chat page uses for its message list stream. */
     public static final String CHANNEL_PREFIX = "msg-list-";
 
-    /** The user every request runs as when no principal is present. */
-    public static final String ANONYMOUS_USER = "mc_user";
-
     private final PluginRegistry registry;
 
     public SessionOwnership(PluginRegistry registry) {
         this.registry = registry;
     }
 
-    public Optional<ManagedSession> owned(SessionId sessionId, OidcUser user) {
+    public Optional<ManagedSession> owned(SessionId sessionId, UserId user) {
         return registry.get(SessionManagement.class)
                 .find(sessionId)
                 .filter(session -> owns(session, user));
     }
 
-    public Optional<ManagedSession> ownedByChannel(String channelId, OidcUser user) {
+    public Optional<ManagedSession> ownedByChannel(String channelId, UserId user) {
         return sessionIdOf(channelId).flatMap(id -> owned(id, user));
     }
 
-    public static boolean owns(ManagedSession session, OidcUser user) {
-        String caller = userIdOf(user);
-        return caller != null && !caller.isBlank() && session.isOwnedBy(UserId.of(caller));
-    }
-
-    /** The caller's user id: the OIDC preferred username, or the fixed dev user without a principal. */
-    public static String userIdOf(OidcUser user) {
-        return user == null ? ANONYMOUS_USER : user.getPreferredUsername();
+    /** Whether {@code user}, the caller as {@code @CurrentUser} established it, owns the session; nobody owns nothing. */
+    public static boolean owns(ManagedSession session, UserId user) {
+        return user != null && session.isOwnedBy(user);
     }
 
     public static SessionId idOf(ManagedSession session) {

@@ -78,7 +78,7 @@ class ProfileUiControllerTest {
             assertThat(token.expiresAt()).isEqualTo(NOW.plus(Duration.ofDays(30)));
         });
 
-        String page = json(controller.profile(user("alice")));
+        String page = json(controller.profile(user("alice"), principal("alice")));
         assertThat(page).contains("laptop").contains(listed.get(0).hint())
                 .doesNotContain(secret.group()).doesNotContain(listed.get(0).tokenHash());
     }
@@ -87,11 +87,11 @@ class ProfileUiControllerTest {
     void withoutAuthenticationThePageAndTheDialogSayATokenProtectsNothing() throws Exception {
         ProfileUiController open = controller(false);
 
-        assertThat(json(open.profile(user("alice")))).contains(ProfilePage.AUTH_OFF_NOTE);
+        assertThat(json(open.profile(user("alice"), principal("alice")))).contains(ProfilePage.AUTH_OFF_NOTE);
         assertThat(json(open.create(user("alice"), Map.of("name", "curl", "expiresIn", "30"))))
                 .contains(ProfilePage.AUTH_OFF_NOTE);
 
-        assertThat(json(controller.profile(user("alice")))).doesNotContain(ProfilePage.AUTH_OFF_NOTE);
+        assertThat(json(controller.profile(user("alice"), principal("alice")))).doesNotContain(ProfilePage.AUTH_OFF_NOTE);
     }
 
     @Test
@@ -100,14 +100,14 @@ class ProfileUiControllerTest {
         ProfileUiController installationInTokyo = controller.timeZones(
                 new ai.mindconnect.user.service.UserTimeZones(users, java.time.ZoneId.of("Asia/Tokyo")));
 
-        String before = json(installationInTokyo.profile(user("alice")));
+        String before = json(installationInTokyo.profile(user("alice"), principal("alice")));
         assertThat(before).contains(ProfilePage.TIME_ZONE_FORM_ID).contains("\"Asia/Tokyo\"")
                 .contains("the installation's zone applies").contains("Europe/Zurich");
 
         String saved = json(installationInTokyo.saveTimeZone(user("alice"), Map.of("timeZone", "Europe/Zurich")));
         assertThat(saved).contains("Time zone saved").contains("Europe/Zurich");
         assertThat(users.timeZone(UserId.of("alice"))).contains("Europe/Zurich");
-        assertThat(json(installationInTokyo.profile(user("alice")))).contains("In Europe/Zurich it is");
+        assertThat(json(installationInTokyo.profile(user("alice"), principal("alice")))).contains("In Europe/Zurich it is");
 
         String refused = json(installationInTokyo.saveTimeZone(user("alice"), Map.of("timeZone", "Mars/Olympus_Mons")));
         assertThat(refused).contains("is not a time zone").doesNotContain("Time zone saved");
@@ -153,7 +153,7 @@ class ProfileUiControllerTest {
     void theListShowsOnlyTheSignedInUsersTokens() throws Exception {
         tokens.issue(UserId.of("bob"), "bobs-token", null);
 
-        assertThat(json(controller.profile(user("alice")))).doesNotContain("bobs-token");
+        assertThat(json(controller.profile(user("alice"), principal("alice")))).doesNotContain("bobs-token");
     }
 
     @Test
@@ -163,7 +163,7 @@ class ProfileUiControllerTest {
         namespaces.invite(new Namespace("beta"), UserId.of("bob"), namespaces.address("alice"), NamespaceRole.USER);
         namespaces.create("gamma", null, UserId.of("bob"));
 
-        String page = json(controller.profile(user("alice")));
+        String page = json(controller.profile(user("alice"), principal("alice")));
 
         assertThat(page).contains("ACME Corp").contains("\"beta\"").doesNotContain("gamma")
                 .contains("Switch to").contains(NamespacesPage.API + "/switch/{id}");
@@ -281,7 +281,7 @@ class ProfileUiControllerTest {
     /** The page had grown into one long scroll; each concern is a tab now, and a tab id never clashes with a table replaced in place. */
     @Test
     void theProfileIsSplitIntoTabs() throws Exception {
-        String page = json(controller.profile(user("alice")));
+        String page = json(controller.profile(user("alice"), principal("alice")));
 
         assertThat(page).contains("\"profile-tab-account\"", "\"profile-tab-namespaces\"", "\"profile-tab-variables\"",
                 "\"profile-tab-namespace-variables\"", "\"profile-tab-tokens\"");
@@ -301,7 +301,7 @@ class ProfileUiControllerTest {
         namespaces.create("beta", "Beta Team", UserId.of("bob"));
         namespaces.invite(new Namespace("beta"), UserId.of("bob"), namespaces.address("alice"), NamespaceRole.USER);
 
-        String page = json(controller.profile(user("alice")));
+        String page = json(controller.profile(user("alice"), principal("alice")));
 
         assertThat(page).contains("\"" + NamespacesPage.environmentId(new Namespace("acme")) + "\"")
                 .contains("Variables of ACME Corp")
@@ -311,7 +311,7 @@ class ProfileUiControllerTest {
                 .doesNotContain(NamespacesPage.environmentId(Namespace.DEFAULT))
                 .doesNotContain("sk-acme");
 
-        assertThat(json(controller.profile(user("carol")))).contains("You are not an admin of any namespace");
+        assertThat(json(controller.profile(user("carol"), principal("carol")))).contains("You are not an admin of any namespace");
     }
 
     /** Deleting a namespace takes its variables off the tab too, not only its row off the table. */
@@ -334,7 +334,7 @@ class ProfileUiControllerTest {
 
         assertThat(added).contains("OPENAI_API_KEY").contains("Variable saved").doesNotContain("sk-secret");
         assertThat(users.environment(UserId.of("alice"))).containsEntry("OPENAI_API_KEY", "sk-secret");
-        assertThat(json(controller.profile(user("alice")))).contains("OPENAI_API_KEY").doesNotContain("sk-secret");
+        assertThat(json(controller.profile(user("alice"), principal("alice")))).contains("OPENAI_API_KEY").doesNotContain("sk-secret");
 
         assertThat(json(controller.addVariable(user("alice"), Map.of("name", "not a name", "value", "x"))))
                 .contains("not a variable name");
@@ -344,7 +344,11 @@ class ProfileUiControllerTest {
         assertThat(json(controller.removeVariable(user("alice"), "OPENAI_API_KEY"))).contains("Nothing removed");
     }
 
-    private static OidcUser user(String name) {
+    private static UserId user(String name) {
+        return UserId.of(name);
+    }
+
+    private static OidcUser principal(String name) {
         OidcIdToken idToken = OidcIdToken.withTokenValue("id").subject("sub-" + name)
                 .claim(StandardClaimNames.PREFERRED_USERNAME, name)
                 .issuedAt(NOW).expiresAt(NOW.plusSeconds(60)).build();
