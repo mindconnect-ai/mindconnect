@@ -74,14 +74,15 @@ final class SessionPart {
 
     /**
      * The built-in tools, made at the start with the settings the registry holds for them and closed
-     * with the runtime; in a session they work in its working directory when it has one.
+     * with the runtime; in a session they work in its working directory when it has one and reach its
+     * additional directories.
      */
     void addTools(BuiltInTools tools) {
         builtInTools.add(registry -> {
             ToolRegistryResolver resolver = tools.resolver(registry::setting);
             own(resolver);
             return new BoundSessionToolResolver((agent, session) -> resolver.forCaller(ToolCallScope.ofSession(
-                    session.userId(), session.id(), session.directories().withAdditionalDirectories(List.of()))));
+                    session.userId(), session.id(), session.directories())));
         });
     }
 
