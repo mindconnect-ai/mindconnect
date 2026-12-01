@@ -13,9 +13,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The stored sessions and managed agents in Postgres: the {@code doc} of the rows of
- * {@code mc_session} and {@code mc_managed_agent} in the namespace of the current call. A table
- * that is not there holds nothing.
+ * The stored sessions, managed agents and workflows in Postgres: the {@code doc} of the rows of
+ * {@code mc_session}, {@code mc_managed_agent} and {@code mc_workflow} in the namespace of the
+ * current call (the workflow table's partition). A table that is not there holds nothing.
  */
 public final class PgStoredDocuments implements StoredDocuments {
 
@@ -34,7 +34,9 @@ public final class PgStoredDocuments implements StoredDocuments {
         String table = switch (kind) {
             case SESSION -> "mc_session";
             case MANAGED_AGENT -> "mc_managed_agent";
+            case WORKFLOW -> "mc_workflow";
         };
+        String namespaceColumn = kind == Kind.WORKFLOW ? "partition_key" : "namespace";
         if (keys.isEmpty() || !Boolean.TRUE.equals(
                 sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public." + table))) {
             return 0;
@@ -47,14 +49,14 @@ public final class PgStoredDocuments implements StoredDocuments {
             named.add("doc::text LIKE ?");
             params.add("%\"" + key + "\"%");
         }
-        List<Row> rows = sql.query("SELECT id, doc::text AS doc FROM " + table + " WHERE namespace = ? AND ("
+        List<Row> rows = sql.query("SELECT id, doc::text AS doc FROM " + table + " WHERE " + namespaceColumn + " = ? AND ("
                         + String.join(" OR ", named) + ") ORDER BY id",
                 row -> new Row(row.string("id"), row.string("doc")), params.toArray());
         int written = 0;
         for (Row row : rows) {
             ObjectNode document = object(row.doc());
             if (change.apply(document)) {
-                sql.update("UPDATE " + table + " SET doc = ? WHERE namespace = ? AND id = ?",
+                sql.update("UPDATE " + table + " SET doc = ? WHERE " + namespaceColumn + " = ? AND id = ?",
                         Jsonb.of(document.toString()), namespace, row.id());
                 written++;
             }

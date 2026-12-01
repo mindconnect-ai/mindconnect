@@ -19,6 +19,7 @@ import ai.mindconnect.agent.migration.namespace.NamespaceCreatorAndUsersMigratio
 import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
 import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
+import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -29,7 +30,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The migrations of an installation and the runner that applies them: the
  * ones of this module, and whatever other plugins contribute as
  * {@link Migration}. Where the log, the earlier runtime's data, the stored namespaces and the stored
- * sessions and agents are kept,
+ * sessions, agents and workflows are kept,
  * the place's plugin provides; without one, the log lasts as long as the process and there
  * is no earlier data. The host says when the runner runs, and in which
  * namespace.
@@ -54,8 +55,9 @@ public final class MigrationPlugin implements Plugin {
                     registry.get(SessionMessageRepository.class), json, Clock.systemUTC()));
             migrations.add(new NamespaceCreatorAndUsersMigration(
                     registry.find(NamespaceDocuments.class).orElseGet(NamespaceDocuments::none)));
-            migrations.add(new StoredKeysMigration(
-                    registry.find(StoredDocuments.class).orElseGet(StoredDocuments::none)));
+            StoredDocuments stored = registry.find(StoredDocuments.class).orElseGet(StoredDocuments::none);
+            migrations.add(new StoredKeysMigration(stored));
+            migrations.add(new WorkflowStepTypesMigration(stored));
             return new MigrationRunner(migrations, registry.find(MigrationLog.class)
                     .orElseGet(() -> new InMemoryMigrationLog(registry.get(ScopeSupplier.class))), Clock.systemUTC());
         });
