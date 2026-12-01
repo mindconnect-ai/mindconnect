@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -51,6 +52,7 @@ import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.SubscribedStarter;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
@@ -215,37 +217,35 @@ public final class AgentRuntimeBackend {
             String responseId = "resp_" + UUID.randomUUID();
             ResponseAssembler assembler = new ResponseAssembler(responseId,
                     conversationOf(session), request.sessionId(), agentNameOf(session));
-            // Settled: the response has ended, or the turn stopped to ask.
+            // Settled: the response has ended, or its own turn stopped to ask.
             CompletableFuture<Void> settled = new CompletableFuture<>();
-
-            CompletableFuture<TurnId> turn = new CompletableFuture<>();
+            AtomicReference<TurnId> own = new AtomicReference<>();
             List<ConversationItem.ApprovalRequest> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
             // Followed before the turn goes on, and from now: a turn that is continued has said things
             // before, and those are in the response that was answered then.
-            ai.mindconnect.agent.session.port.in.Subscription following =
-                    registry.get(SessionService.class).subscribeIncludingChildSessions(session.id(), event -> {
-                        TurnId own = turn.join();
-                        if (own != null && !settled.isDone()) {
-                            heard(assembler, own, event, asked, settled);
+            CompletableFuture<Turn> stopped = new SubscribedStarter(registry.get(SessionService.class),
+                    registry.get(TurnService.class)).follow(session.id(), event -> {
+                        if (!settled.isDone()) {
+                            heard(assembler, own.get(), event, asked);
                         }
-                    });
-            settled.whenComplete((done, failure) -> following.close());
-
-            TurnId turnId;
-            try {
-                turnId = request.input().size() == 1
-                        && request.input().get(0) instanceof ConversationItem.ApprovalResponse answer
-                        ? answered(session, answer)
-                        : submitted(session, prepareInput(request));
-            } catch (RuntimeException e) {
-                turn.complete(null);
+                    }, () -> {
+                        TurnId turnId = request.input().size() == 1
+                                && request.input().get(0) instanceof ConversationItem.ApprovalResponse answer
+                                ? answered(session, answer)
+                                : submitted(session, prepareInput(request));
+                        own.set(turnId);
+                        forgetEndedBefore(clock.instant().minus(KEPT_FOR));
+                        responses.put(responseId, new Kept(assembler, turnId, caller.get(), clock.instant()));
+                        assembler.addMetadata("mc.turnId", turnId.value());
+                        return Optional.of(turnId);
+                    }).orElseThrow();
+            stopped.whenComplete((turn, failure) -> {
+                // Whoever of the turns asked, the response is what waits: it ends with every question heard.
+                if (turn != null && turn.waitsForAnswer()) {
+                    assembler.waitingForApproval(List.copyOf(asked));
+                }
                 settled.complete(null);
-                throw e;
-            }
-            forgetEndedBefore(clock.instant().minus(KEPT_FOR));
-            responses.put(responseId, new Kept(assembler, turnId, caller.get(), clock.instant()));
-            assembler.addMetadata("mc.turnId", turnId.value());
-            turn.complete(turnId);
+            });
 
             if (!request.background()) {
                 settled.join();   // the outcome is in the assembler once this settled
@@ -266,24 +266,18 @@ public final class AgentRuntimeBackend {
                             + answer.requestId() + " in session " + session.id().value()));
         }
 
-        /** What the turn, or a turn of an agent it called, reports. */
+        /** What the turn, or a turn of an agent it called, reports; that it stands still the follow tells. */
         private void heard(ResponseAssembler assembler, TurnId turnId, SessionEvent event,
-                           List<ConversationItem.ApprovalRequest> asked, CompletableFuture<Void> settled) {
-            // Whoever of the turns asks, the response is what waits: it ends with every question of the stop.
+                           List<ConversationItem.ApprovalRequest> asked) {
             if (event.is(EventType.APPROVAL_REQUESTED)) {
                 asked.add(toApprovalRequest(event.as(EventType.APPROVAL_REQUESTED).orElseThrow()));
                 return;
             }
             if (event.is(EventType.WAITING)) {
-                assembler.waitingForApproval(List.copyOf(asked));
-                settled.complete(null);
                 return;
             }
             if (event.turnId().filter(turnId::equals).isPresent()) {
                 assembler.accept(event);
-                if (event.endsTurn()) {
-                    settled.complete(null);
-                }
                 return;
             }
             // Of a called agent's turn only that it runs and how it ended: the rest is its own business.
