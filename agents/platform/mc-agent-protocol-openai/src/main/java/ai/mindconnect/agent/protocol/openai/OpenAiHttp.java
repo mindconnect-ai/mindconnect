@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.protocol.openai;
 
-import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -28,10 +27,10 @@ final class OpenAiHttp {
     private final String baseUrl;
     private final String apiKey;
 
-    OpenAiHttp(String baseUrl, String apiKey, JsonMapperFactory json) {
+    OpenAiHttp(String baseUrl, String apiKey, ObjectMapper json) {
         this.baseUrl = baseUrl;
         this.apiKey = apiKey;
-        this.json = json.create();
+        this.json = json;
     }
 
     JsonNode get(String path) {

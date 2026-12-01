@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.protocol.openai;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.protocol.Conversation;
 import ai.mindconnect.agent.protocol.Response;
 import ai.mindconnect.agent.protocol.ResponseStatus;
@@ -89,8 +90,9 @@ public final class OpenAiResponsesBackend {
     }
 
     public OpenAiResponsesBackend(String apiKey, String baseUrl, JsonMapperFactory json) {
-        this.http = new OpenAiHttp(baseUrl, apiKey, json);
-        this.mapper = new OpenAiMapper(json);
+        ObjectMapper shared = json.create();
+        this.http = new OpenAiHttp(baseUrl, apiKey, shared);
+        this.mapper = new OpenAiMapper(shared);
     }
 
     /** Registers a pseudo agent; fluent so setup reads like a builder. */

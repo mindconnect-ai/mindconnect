@@ -11,7 +11,7 @@ import java.util.List;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.jackson.JsonMapperFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
 import ai.mindconnect.ui.model.UiField;
@@ -37,13 +37,13 @@ public final class AgentDetailComponent implements UiComponent {
     private final SessionManagement sessionManagement;
     private final String initialSection;
     private final String selectedRowId;
-    private final JsonMapperFactory json;
+    private final ObjectMapper json;
     /** Null leaves the tab out. */
     private UiNode memoryTab;
 
     public AgentDetailComponent(ManagedAgent agent, String userId,
                                  SessionManagement sessionManagement,
-                                 String initialSection, String selectedRowId, JsonMapperFactory json) {
+                                 String initialSection, String selectedRowId, ObjectMapper json) {
         this.agent = agent;
         this.definition = agent.definition();
         this.userId = userId;

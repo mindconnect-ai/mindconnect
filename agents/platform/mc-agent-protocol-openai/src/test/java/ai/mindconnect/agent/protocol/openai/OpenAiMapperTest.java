@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Offline: maps captured OpenAI wire JSON — no network involved. */
 class OpenAiMapperTest {
 
-    private static final OpenAiMapper MAPPER = new OpenAiMapper(new JsonMapperFactory(List.of()));
+    private static final OpenAiMapper MAPPER = new OpenAiMapper(new JsonMapperFactory(List.of()).create());
 
     private static final ObjectMapper JSON = new ObjectMapper();
     @Test

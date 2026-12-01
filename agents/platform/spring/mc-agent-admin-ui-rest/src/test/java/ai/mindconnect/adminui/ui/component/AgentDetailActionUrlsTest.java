@@ -51,7 +51,7 @@ class AgentDetailActionUrlsTest {
 
     @Test
     void theDetailHeaderKeepsItsRoutes() throws Exception {
-        String out = json(new AgentDetailComponent(agent(), "u", NO_SESSIONS, null, null, new JsonMapperFactory(List.of())).render());
+        String out = json(new AgentDetailComponent(agent(), "u", NO_SESSIONS, null, null, new JsonMapperFactory(List.of()).create()).render());
 
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/edit\"");
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "\"");
@@ -60,7 +60,7 @@ class AgentDetailActionUrlsTest {
 
     @Test
     void theToolTableKeepsItsRoutes() throws Exception {
-        String out = json(new ToolTableComponent(agent(), new JsonMapperFactory(List.of())).render());
+        String out = json(new ToolTableComponent(agent(), new JsonMapperFactory(List.of()).create()).render());
 
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/tools/new\"");
     }
@@ -72,7 +72,7 @@ class AgentDetailActionUrlsTest {
                 ai.mindconnect.agent.loop.domain.ToolBinding.of("file_read"),
                 ai.mindconnect.agent.loop.domain.ToolBinding.of("deploy").withNeedsApproval(true))));
 
-        String out = json(new ToolTableComponent(agent, new JsonMapperFactory(List.of()))
+        String out = json(new ToolTableComponent(agent, new JsonMapperFactory(List.of()).create())
                 .asksByDefault("file_edit"::equals).render());
 
         assertThat(out).contains("\"name\":\"file_edit\"", "\"needsApproval\":\"asks by default\"");
@@ -82,7 +82,7 @@ class AgentDetailActionUrlsTest {
 
     @Test
     void aRowActionRendersThePlaceholderTheClientFillsIn() throws Exception {
-        String out = json(new ToolTableComponent(agent(), new JsonMapperFactory(List.of())).render());
+        String out = json(new ToolTableComponent(agent(), new JsonMapperFactory(List.of()).create()).render());
 
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/tools/{id}\"");
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/tools/{id}/edit\"");

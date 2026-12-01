@@ -49,7 +49,8 @@ public class AgentToolUiController {
     private final ToolTestService toolTestService;
     private final AgentForm form;
     private final AgentDetailView detail;
-    private final JsonMapperFactory json;
+    /** The mapper the tool components write with, made once rather than on every render. */
+    private final ObjectMapper json;
 
     public AgentToolUiController(PluginRegistry registry, ToolRegistry toolRegistry, ToolTestService toolTestService,
                                  ObjectMapper objectMapper, AgentDetailView detail, JsonMapperFactory json) {
@@ -58,7 +59,7 @@ public class AgentToolUiController {
         this.toolTestService = toolTestService;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
-        this.json = json;
+        this.json = json.create();
     }
 
     @GetMapping("/{id}/tools/new")

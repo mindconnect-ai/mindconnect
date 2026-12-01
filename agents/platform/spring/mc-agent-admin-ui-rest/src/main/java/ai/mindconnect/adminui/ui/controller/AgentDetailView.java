@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.adminui.ui.component.AgentSetting;
 import ai.mindconnect.adminui.ui.page.AgentDetailPage;
 import ai.mindconnect.agent.AgentId;
@@ -32,7 +33,8 @@ class AgentDetailView {
     private final SessionManagement sessionManagement;
     /** The "Memory" tab — what the agent keeps about its users; optional like the memory itself. */
     private final ObjectProvider<MemoryAdminUiController> memoryUi;
-    private final JsonMapperFactory json;
+    /** The mapper the tool components write with, made once rather than on every render. */
+    private final ObjectMapper json;
     private final ToolRegistry toolRegistry;
 
     AgentDetailView(PluginRegistry registry, ObjectProvider<MemoryAdminUiController> memoryUi, JsonMapperFactory json,
@@ -41,7 +43,7 @@ class AgentDetailView {
         this.agentManagement = registry.get(AgentManagement.class);
         this.sessionManagement = registry.get(SessionManagement.class);
         this.memoryUi = memoryUi;
-        this.json = json;
+        this.json = json.create();
     }
 
     /** The screen of the agent with this id, opened on a section and a row of it; not found for no such agent. */
