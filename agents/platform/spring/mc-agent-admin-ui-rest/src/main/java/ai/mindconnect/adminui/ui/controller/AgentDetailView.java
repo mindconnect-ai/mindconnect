@@ -50,13 +50,15 @@ class AgentDetailView {
     ResponseEntity<UiPage> page(String agentId, String section, String row, UserId user) {
         return agentManagement.find(AgentId.of(agentId))
                 .map(agent -> ResponseEntity.ok(new AgentDetailPage(agent, user.value(), sessionManagement,
-                        section, row, json).memoryTab(memoryTab(agent)).asksByDefault(this::asksByDefault).render()))
+                        section, row, json).memoryTab(memoryTab(agent)).asksByDefault(this::asksByDefault)
+                        .availability(BoundToolAvailability.of(toolRegistry)).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     /** The agent's screen for the parts that are patched in place: its tools, its sessions. */
     AgentDetailPage of(ManagedAgent agent, UserId user) {
-        return new AgentDetailPage(agent, user.value(), sessionManagement, json).asksByDefault(this::asksByDefault);
+        return new AgentDetailPage(agent, user.value(), sessionManagement, json).asksByDefault(this::asksByDefault)
+                .availability(BoundToolAvailability.of(toolRegistry));
     }
 
     /** What the tool says of itself: whether a call asks first where no rule allows it. */

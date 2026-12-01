@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.page;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.AgentDetailComponent;
 import ai.mindconnect.adminui.ui.component.SessionTableComponent;
@@ -49,6 +51,14 @@ public final class AgentDetailPage extends AdminPage {
         return this;
     }
 
+    private java.util.function.Function<ToolBinding, String> availability = tool -> "";
+
+    /** Whether each tool is there in this installation, for the Tools tab ({@code ToolTableComponent.availability}). */
+    public AgentDetailPage availability(java.util.function.Function<ToolBinding, String> tool) {
+        this.availability = tool;
+        return this;
+    }
+
     /** The "Memory" tab — what this agent keeps about its users; {@code null} leaves it out. */
     public AgentDetailPage memoryTab(ai.mindconnect.ui.model.UiNode memory) {
         this.memoryTab = memory;
@@ -58,7 +68,8 @@ public final class AgentDetailPage extends AdminPage {
     @Override
     public UiPage render() {
         var detail = new AgentDetailComponent(agent, userId, sessionManagement,
-                initialSection, selectedRowId, json).memoryTab(memoryTab).asksByDefault(asksByDefault);
+                initialSection, selectedRowId, json).memoryTab(memoryTab).asksByDefault(asksByDefault)
+                .availability(availability);
         return UiPage.of("/admin/agents/" + agent.id().value(), detail.render());
     }
 
@@ -70,7 +81,7 @@ public final class AgentDetailPage extends AdminPage {
     }
 
     public UiPatch refreshTools() {
-        var table = new ToolTableComponent(agent, json).asksByDefault(asksByDefault);
+        var table = new ToolTableComponent(agent, json).asksByDefault(asksByDefault).availability(availability);
         return patch(UiPatch.Operation.replace(table.id(), table.render()));
     }
 }
