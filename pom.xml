@@ -68,6 +68,9 @@
         <module>common/mc-plugin</module>
         <module>common/mc-jackson-plugin</module>
         <module>common/mc-scope</module>
+        <module>common/mc-shared-lock</module>
+        <module>common/mc-shared-lock-file</module>
+        <module>common/mc-shared-lock-pg</module>
 
         <!-- Task queue — its own tree; more modules follow (remote queue, dispatcher UI) -->
         <module>taskqueue/mc-task-queue</module>

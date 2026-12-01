@@ -39,6 +39,9 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
   - `mc-initial-data`: seed an app from bundled entries on first run (plain Java, SLF4J only)
   - `mc-initial-data-spring`: a Spring resource pattern (`classpath*:…/*.json`) as those
     entries, for the starters and apps that configure one
+  - `mc-shared-lock` (+ `-file`, `-pg`): `SharedLockStore`, leased and token-checked mutual
+    exclusion between processes and nodes — in memory, on a directory (OS file lock, one machine),
+    on Postgres (compare-and-set on the database clock); used by no other module yet
 
 - **`taskqueue/`** — dependency-free task queue (virtual-thread workers,
   suspend/resume, retries, cron scheduling); the agents sub-agent engine runs on it
