@@ -45,7 +45,7 @@ user-memory-repository-file ai.mindconnect.agent.tools.usermemory.adapter.file.F
 tool-repository-file ai.mindconnect.agent.tool.adapter.file.FileToolRepositoryPlugin
 migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
 tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
-llm-store-file ai.mindconnect.llm.adapter.file.FileLlmStorePlugin
+llm-repository-file ai.mindconnect.llm.adapter.file.FileLlmRepositoryPlugin
 workflow-repository-file ai.mindconnect.workflow.persistence.file.FileWorkflowRepositoryPlugin
 session-directory-cleanup (anonymous)
 test-model (anonymous)
@@ -105,7 +105,7 @@ ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway <- llm-gateway
 ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway <- llm-gateway
 ai.mindconnect.llm.management.port.out.LlmConfigRepository <- llm-repository
 ai.mindconnect.llm.management.port.out.LlmPriceRepository <- llm-repository
-ai.mindconnect.llm.management.port.out.LlmRepositoryFactory <- llm-store-file
+ai.mindconnect.llm.management.port.out.LlmRepositoryFactory <- llm-repository-file
 ai.mindconnect.llm.management.port.out.LlmScopeSupplier <- namespace-scope
 ai.mindconnect.llm.model.port.out.LlmEmbeddingModel <- llm-gateway
 ai.mindconnect.llm.model.port.out.LlmModelBundle <- application

@@ -19,9 +19,9 @@ import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
  * only when it calls here, after asking whether they are there; in a {@code pg} package
  * because only such a package works with JDBC.
  */
-public final class PgLlmStoreFactory {
+public final class PgLlmRepositorySetup {
 
-    private PgLlmStoreFactory() {
+    private PgLlmRepositorySetup() {
     }
 
     public static LlmRepositoryFactory create(DataSource dataSource, LlmScopeSupplier scope) {

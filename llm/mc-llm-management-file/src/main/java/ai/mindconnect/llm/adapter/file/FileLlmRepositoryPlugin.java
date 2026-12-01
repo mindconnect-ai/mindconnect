@@ -15,12 +15,12 @@ import ai.mindconnect.plugin.Setting;
  * The LLM configurations and prices on files under the data directory, a folder per namespace of the
  * registry's {@link LlmScopeSupplier}, written with the registry's mapper.
  */
-public final class FileLlmStorePlugin implements Plugin {
+public final class FileLlmRepositoryPlugin implements Plugin {
 
 
     @Override
     public String name() {
-        return "llm-store-file";
+        return "llm-repository-file";
     }
 
     @Override

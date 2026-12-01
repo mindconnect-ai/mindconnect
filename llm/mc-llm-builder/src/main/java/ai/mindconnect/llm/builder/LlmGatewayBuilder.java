@@ -12,7 +12,7 @@ import ai.mindconnect.common.assembly.OptionalModule;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
-import ai.mindconnect.llm.builder.pg.PgLlmStoreFactory;
+import ai.mindconnect.llm.builder.pg.PgLlmRepositorySetup;
 import ai.mindconnect.llm.gateway.LlmGatewayBundle;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
@@ -50,16 +50,16 @@ import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
  * }</pre>
  *
  * <p>The adapters that bring foreign jars are optional dependencies of this module: our
- * models, the file store and the Postgres store. A method that needs one fails at once,
+ * models, the file and the Postgres repositories. A method that needs one fails at once,
  * naming the artifact to add, when the program did not add it.
  */
 public final class LlmGatewayBuilder {
 
     static final OptionalModule STANDARD_MODEL = OptionalModule.ours("mc-llm-model-standard",
             "ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle");
-    private static final OptionalModule FILE_STORE = OptionalModule.ours("mc-llm-management-file",
+    private static final OptionalModule FILE_REPOSITORY = OptionalModule.ours("mc-llm-management-file",
             "ai.mindconnect.llm.adapter.file.FileLlmRepositoryFactory");
-    private static final OptionalModule PG_STORE = OptionalModule.ours("mc-llm-management-pg",
+    private static final OptionalModule PG_REPOSITORY = OptionalModule.ours("mc-llm-management-pg",
             "ai.mindconnect.llm.adapter.pg.PgLlmRepositoryFactory");
     private static final OptionalModule LLM_JSON = OptionalModule.ours("mc-llm-jackson",
             "ai.mindconnect.llm.jackson.LlmJsonModule");
@@ -76,13 +76,13 @@ public final class LlmGatewayBuilder {
     private LlmTranscriptionModel transcription;
     private LlmConfigRepository configRepository;
     private LlmPriceRepository priceRepository;
-    private LlmRepositoryFactory store;
+    private LlmRepositoryFactory repositoryFactory;
     private SecretResolver secretResolver = LlmConfigResolver::resolved;
     private LlmScopeSupplier scope = LlmScopeSupplier.local();
 
     /**
      * Configs kept in memory, the program's whole store of them: configs from
-     * {@code LlmConfig.builder()} of any provider, an alias. Not together with another store of configs.
+     * {@code LlmConfig.builder()} of any provider, an alias. Not together with another repository of configs.
      */
     public LlmGatewayBuilder config(LlmConfig... config) {
         this.configs.addAll(List.of(config));
@@ -146,10 +146,10 @@ public final class LlmGatewayBuilder {
      * {@code jackson-datatype-jsr310}.
      */
     public LlmGatewayBuilder configDirectory(Path directory) {
-        for (OptionalModule module : List.of(FILE_STORE, LLM_JSON, JSON, JSON_TIME)) {
+        for (OptionalModule module : List.of(FILE_REPOSITORY, LLM_JSON, JSON, JSON_TIME)) {
             module.require("configDirectory(Path)");
         }
-        this.store = FileLlmStoreFactory.create(directory, scope);
+        this.repositoryFactory = FileLlmRepositorySetup.create(directory, scope);
         return this;
     }
 
@@ -158,10 +158,10 @@ public final class LlmGatewayBuilder {
      * when missing; needs {@code mc-llm-management-pg} and {@code mc-llm-jackson}.
      */
     public LlmGatewayBuilder dataSource(DataSource dataSource) {
-        for (OptionalModule module : List.of(PG_STORE, LLM_JSON, JSON_TIME)) {
+        for (OptionalModule module : List.of(PG_REPOSITORY, LLM_JSON, JSON_TIME)) {
             module.require("dataSource(DataSource)");
         }
-        this.store = PgLlmStoreFactory.create(dataSource, scope);
+        this.repositoryFactory = PgLlmRepositorySetup.create(dataSource, scope);
         return this;
     }
 
@@ -180,19 +180,19 @@ public final class LlmGatewayBuilder {
         return this;
     }
 
-    /** @throws IllegalStateException when configs in memory were given together with another store of configs */
+    /** @throws IllegalStateException when configs in memory were given together with another repository of configs */
     public LlmGatewayBundle build() {
-        if (!configs.isEmpty() && (configRepository != null || store != null)) {
-            throw new IllegalStateException("config(...) keeps configs in memory; with another store of configs, "
+        if (!configs.isEmpty() && (configRepository != null || repositoryFactory != null)) {
+            throw new IllegalStateException("config(...) keeps configs in memory; with another repository of configs, "
                     + "save them through configService() instead");
         }
         if (modelBundle.isEmpty() && chatModelByProvider.isEmpty() && STANDARD_MODEL.isPresent()) {
             modelBundle(StandardModelBundleFactory.create());
         }
         LlmConfigRepository llmConfigRepository = configRepository != null ? configRepository
-                : store != null ? store.llmConfigRepository() : memory();
+                : repositoryFactory != null ? repositoryFactory.llmConfigRepository() : memory();
         LlmPriceRepository llmPriceRepository = priceRepository != null ? priceRepository
-                : store != null ? store.llmPriceRepository() : new InMemoryLlmPriceRepository(scope);
+                : repositoryFactory != null ? repositoryFactory.llmPriceRepository() : new InMemoryLlmPriceRepository(scope);
         LlmPriceService priceService = new LlmPriceService(llmPriceRepository, llmConfigRepository);
         return new LlmGatewayBundle(
                 new DefaultLlmChatGateway(llmConfigRepository, chatModelByProvider, secretResolver),

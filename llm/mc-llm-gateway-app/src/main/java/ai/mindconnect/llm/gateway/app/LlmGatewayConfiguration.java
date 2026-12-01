@@ -24,7 +24,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The gateway as the harness wires it, with configs and prices per namespace
- * in Postgres ({@code PgLlmStoreConfiguration}), or in memory with
+ * in Postgres ({@code PgLlmRepositoryConfiguration}), or in memory with
  * {@code mindconnect.llm.persistence=memory} ({@link LlmPersistence}). A
  * {@code ${VAR}} in a config resolves in the process environment; keys are
  * stored as given, which is why the seeded configs carry placeholders only.

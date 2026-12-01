@@ -19,7 +19,7 @@ import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
-import ai.mindconnect.llm.adapter.file.FileLlmStorePlugin;
+import ai.mindconnect.llm.adapter.file.FileLlmRepositoryPlugin;
 import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
 import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
@@ -70,7 +70,7 @@ final class ConfiguredModel implements ModelSource {
                             into.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configs));
                             into.provide(LlmModelBundle.class, LlmStandardModelBundle::create);
                         }),
-                        new FileLlmStorePlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin());
+                        new FileLlmRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin());
     }
 
     /** The configs of the home, by file name; the built-in one where the home has none. */

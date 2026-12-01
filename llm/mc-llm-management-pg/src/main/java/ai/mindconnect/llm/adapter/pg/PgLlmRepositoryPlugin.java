@@ -10,11 +10,11 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The LLM configurations and prices in the Postgres database the registry's {@link Sql} works on, a
  * namespace column per table, from the registry's {@link LlmScopeSupplier}.
  */
-public final class PgLlmStorePlugin implements Plugin {
+public final class PgLlmRepositoryPlugin implements Plugin {
 
     @Override
     public String name() {
-        return "llm-store-pg";
+        return "llm-repository-pg";
     }
 
     @Override
