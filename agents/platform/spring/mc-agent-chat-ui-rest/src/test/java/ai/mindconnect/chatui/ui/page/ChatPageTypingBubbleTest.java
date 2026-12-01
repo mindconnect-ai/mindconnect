@@ -113,4 +113,13 @@ class ChatPageTypingBubbleTest {
                 .as("a real failure still says so")
                 .contains("The turn failed").contains("error-message");
     }
+
+    /** The notice says once that the turn failed, then the failure's own words. */
+    @Test
+    void aFailedTurnSaysOnceThatItFailed() {
+        String failed = JSON.valueToTree(page.streamError("Error decrypting value", TYPING)).toString();
+
+        assertThat(failed.split("The turn failed", -1)).hasSize(2);
+        assertThat(failed).contains("Error decrypting value");
+    }
 }
