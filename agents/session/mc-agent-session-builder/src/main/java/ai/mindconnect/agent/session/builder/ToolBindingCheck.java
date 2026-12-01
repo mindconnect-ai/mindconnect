@@ -45,24 +45,24 @@ final class ToolBindingCheck {
         if (checked.contains(agent)) {
             return offered;
         }
-        ToolResolver tools = SessionToolResolver.combinedEachTime(toolResolvers).forSession(agent, context.session());
+        ToolResolver toolResolver = SessionToolResolver.combinedEachTime(toolResolvers).forSession(agent, context.session());
         Optional<ToolRegistry> registry = toolRegistry.get();
         if (registry.isEmpty()) {
-            BoundToolResolver.requireTools(agent, tools, "the tools of the runtime");
+            BoundToolResolver.requireTools(agent, toolResolver, "the tools of the runtime");
         } else {
-            missing(agent, tools, offered).forEach(binding -> tellLeftOut(agent, binding, registry.get()));
+            missing(agent, toolResolver, offered).forEach(binding -> tellLeftOut(agent, binding, registry.get()));
         }
         checked.add(agent);
         return offered;
     }
 
     /**
-     * The bindings of {@code agent} whose tool no resolver of {@code tools} answers and that no plugin added
+     * The bindings of {@code agent} whose tool no resolver of {@code toolResolver} answers and that no plugin added
      * to {@code offered} under the binding's name: {@code fetch_tool_result} comes from a plugin, not a resolver.
      */
-    static List<ToolBinding> missing(AgentDefinition agent, ToolResolver tools, List<ToolDefinition> offered) {
+    static List<ToolBinding> missing(AgentDefinition agent, ToolResolver toolResolver, List<ToolDefinition> offered) {
         return agent.tools().stream()
-                .filter(binding -> tools.resolve(binding.name()).isEmpty()
+                .filter(binding -> toolResolver.resolve(binding.name()).isEmpty()
                         && offered.stream().noneMatch(tool -> tool.name().equals(binding.name())))
                 .toList();
     }
