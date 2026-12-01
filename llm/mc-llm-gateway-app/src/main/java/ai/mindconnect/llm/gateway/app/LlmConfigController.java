@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.common.DomainException;
+import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -42,7 +42,7 @@ class LlmConfigController {
     @Operation(summary = "One config by name")
     @GetMapping("/{name}")
     LlmConfig get(@PathVariable String namespace, @PathVariable String name) {
-        return llmConfigRepository.findByName(name).orElseThrow(() -> DomainException.notFound("LLM config", name));
+        return llmConfigRepository.findByName(name).orElseThrow(() -> new UnknownLlmConfigException(name));
     }
 
     /**
