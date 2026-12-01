@@ -17,8 +17,10 @@ the port you then hold.
 | agents in my Spring Boot application | the Spring starter | beans instead of a builder: the `SessionRuntime`, the session and turn services, the management API and the repositories, configured by `mindconnect.*` properties; stores on files, in Postgres or in memory | `mc-agent-starter-bundle` |
 | one installation for several users and namespaces, without Spring | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, the tools each user keeps in their account, the tool registry, the management API, migrations of the stored data; on files under a data directory | `mc-agent-management-bundle` (MCP servers: add `mc-agent-mcp-bundle`) |
 | a coding harness on a home directory, for one person on one machine | `DirectorySessionRuntimeBuilder` (`mc-agent-session-directory-builder`) | the home (`~/.mindconnect`): the user's `AGENTS.md`, skills, agents and `settings.json`, and the same files of the project a session works in; every built-in tool on; the sessions on files | `mc-agent-bundle` and `mc-agent-session-directory-builder` |
-| conversations the runtime keeps, with a queue, hooks and sub-agents | `SessionRuntimeBuilder` | stored sessions (in memory, or on files with a plugin), a queue of turns (follow-ups, steering, turns that wait days for an approval), plugins with hooks, guards, sub-agents in sessions of their own, subscriptions to a session's or a user's events | `mc-agent-bundle` |
+| conversations the runtime keeps, with a queue, hooks and sub-agents | `SessionRuntimeBuilder` | stored sessions (in memory, or on files with `dataDirectory(...)`), a queue of turns (follow-ups, steering, turns that wait days for an approval), plugins with hooks, guards, sub-agents in sessions of their own, subscriptions to a session's or a user's events | `mc-agent-bundle` |
 | one agent turn in my program, and I keep the conversation | `AgentLoopBuilder` | the loop itself: the model, tools, skills, sub-agents and permission rules; a turn that stops for an approval or a question and is resumed; the program holds the conversation in a `TurnJournal` | `mc-agent-bundle` |
+
+What each level can do, capability by capability, is on [The levels compared](./levels.md).
 
 The bundles are entry points of the BOM `mc-bom`, declared with
 `<type>pom</type>`; [Modules](./modules.md#dependencies--one-per-use-case)

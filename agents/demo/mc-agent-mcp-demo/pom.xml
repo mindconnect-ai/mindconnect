@@ -17,6 +17,12 @@
     <description>The tools of MCP servers, local and remote: in a plain agent loop, and in a session runtime
         where servers are registered on files and switched on per user. No server.</description>
 
+    <properties>
+        <!-- A demo, not a library anyone consumes: stays out of Maven Central. -->
+        <skipPublishing>true</skipPublishing>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
         <!-- An agent embedded in a program: AgentLoopBuilder and SessionRuntimeBuilder with the model, the built-in tools, annotated tools and the stores on files. -->

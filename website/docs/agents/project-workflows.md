@@ -15,11 +15,21 @@ session's working directory:
 .mindconnect/workflows/word-report/workflow.yaml   ← a directory, with files the workflow reads
 ```
 
-The name is the file's name without `.yaml`/`.yml`, or the directory's. When
-the project has at least one, the agent gets the tool `run_workflow`: its
-description lists the workflows with their inputs, and the model calls
-`run_workflow(workflow, input)`. The file is read on every call, so an edit is
-what the next run does. A file that does not load is listed with the reason.
+The name is the file's name without `.yaml`/`.yml`, or the directory's. The
+tool `run_workflow` runs them: its description lists the workflows with their
+inputs, and the model calls `run_workflow(workflow, input)`. The file is read on
+every call, so an edit is what the next run does. A file that does not load is
+listed with the reason.
+
+:::caution In 0.9.0
+The runtime does not offer `run_workflow` by itself when a project has
+workflows, and it does not hand the tool the calling agent's tools and agents.
+An agent gets the tool only by naming it among its tools, in an installation
+whose tool registry has `mc-agent-tools-workflow` on the class path (the
+admin UI and API apps, `mc-agent-starter-workflow`); its workflows then reach
+none of the caller's tools or agents, so `tool`, `agent` and `code` steps are
+refused and only `set`, `if`, `foreach` and `block` run.
+:::
 
 ## The format
 
@@ -80,8 +90,9 @@ it is held to the agent that runs it:
 
 - **Tools and agents** — only the caller's own, each run with the caller's
   binding (its pinned parameters, alias and container settings), and none that
-  binding makes ask for an approval: a step has nobody to ask. `run_workflow`
-  is bound by the runtime alone; a row added to an agent by hand is ignored.
+  binding makes ask for an approval: a step has nobody to ask. Which tools
+  and agents those are, the binding of `run_workflow` says; in 0.9.0 nothing
+  fills it in (see above), so a workflow reaches none.
 - **Code** runs through the caller's `code_execute` — the local podman/docker
   container or the virtual environment — never inside the server. The
   workflow's variables arrive as the program's top-level variables; the ones

@@ -47,10 +47,10 @@ get 0..n subscribers, replay for late joiners, and a bounded per-subscriber
 queue that keeps a hanging viewer from slowing the queue:
 
 ```java
-var channels = new ChannelRegistry<TaskEvent>();
+var channels = new ChannelRegistry();
 queue.addListener(TaskChannelBridge.global(channels));   // or .routed(channels, TaskRecord::type)
 
-channels.channel(TaskChannelBridge.ALL_TASKS)
+channels.<TaskEvent>channel(TaskChannelBridge.ALL_TASKS)
         .subscribe(0, e -> render(e.value().type(), e.value().task()));
 ```
 

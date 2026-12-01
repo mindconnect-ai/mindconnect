@@ -258,7 +258,7 @@ public final class TodoReadToolFactory implements ToolFactory {
 
     @Override
     public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new TodoReadTool(service, caller.map(ToolCallScope::sessionId).orElse(null));
+        return new TodoReadTool(service, caller.flatMap(ToolCallScope::sessionId).orElse(null));
     }
 }
 ```
@@ -481,7 +481,7 @@ private UserTimeZone zones = UserTimeZone.system();
 }
 
 @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-    UserId user = caller.map(ToolCallScope::userId).orElse(null);
+    UserId user = caller.flatMap(ToolCallScope::userId).orElse(null);
     return new MyTool(() -> zones.zoneOf(user));
 }
 ```

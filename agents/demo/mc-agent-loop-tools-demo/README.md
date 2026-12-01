@@ -35,7 +35,7 @@ Done: wrote `numbers.txt`, and the bash output shows 5 lines and a sum of 15.
 [COMPLETED]
 ```
 
-- `tools(BuiltInTools.in(workingDirectory))` (needs `mc-agent-loop-tools`, optional in the builder)
+- `builtInTools(BuiltInTools.in(workingDirectory))` (needs `mc-agent-loop-tools`, optional in the builder)
   finds the tools of the `mc-agent-tools-*` modules on the classpath. A loop with instructions and no
   agent offers every tool it has, so `only(...)` picks them; a loop that runs an agent offers what the
   agent names. What a tool reads is a typed setting of the tool, given with `setting(...)`:

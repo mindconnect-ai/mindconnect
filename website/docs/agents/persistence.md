@@ -149,8 +149,9 @@ ask the scope on every call and keep a store per namespace. The trace store is
 bounded so that a long-lived embedded runtime does not grow with every turn: it
 keeps as many LLM call traces per session as the plugin is told (the starter
 passes `mindconnect.agent.trace.max-per-session`). Deleting a session takes its
-messages, its traces, its todo list and its own directory with it, in every
-persistence mode.
+messages, its traces and its todo list with it, in every persistence mode; its
+own directory only with `mindconnect.sessions.delete-directory=true` (default
+`false`).
 
 ### A store of your own
 

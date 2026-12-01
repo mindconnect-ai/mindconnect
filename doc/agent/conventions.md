@@ -200,7 +200,7 @@ one fails the build, and the store only shrinks.
 | --- | --- |
 | D1 | no framework in an `-api` module or an engine; no `adapter` package in an `-api` module; Spring wiring only at the edge |
 | D2 | `domain` ← `port` ← `service` ← `adapter`; an adapter does not import another module's adapter; no cycles between packages; only a `pg`, `jdbc` or `pgvector` package uses JDBC |
-| D3 | a constructor takes at most 7 parameters, a record is exempt; a method takes at most 6 parameters, 5 or 6 is a warning, a demo is exempt; a class has at most 30 methods; a class depends on at most 25 other classes of the project, a demo is exempt |
+| D3 | a constructor takes at most 7 parameters, a record is exempt; a method takes at most 6 parameters, 5 or 6 is a warning, a demo is exempt; a class has at most 30 methods; a class depends on at most 25 other classes of the project, a demo is exempt, a class of a builder module at most 40 |
 | D4 | no class ending in Helper, Util(s), Support, Commons, Holder, Manager; no method starting with process, handle, do unless a supertype names it |
 | Conventions | one constructor per class; SLF4J, never `java.util.logging` |
 | Dependencies | the loop knows no session or management, the session level no management; `llm/`, `conversation/`, `filestore/` and the vector store know nothing of `agents/`. Each is an ArchUnit rule and a POM check (`PomDependencyRule`, dependencies and parent), never frozen |
@@ -228,7 +228,9 @@ The size and coupling rules, and how they count:
   classes count as their top-level class, the class's own nested classes not
   at all; the JDK and libraries are not counted. A demo (a module whose
   artifact id contains `-demo`) is exempt: it is one class that wires many
-  things on purpose.
+  things on purpose. A class of a builder module (artifact id ending in
+  `-builder`) may depend on up to 40: a builder is the one place that knows
+  every part of the runtime it puts together.
 - **No cycles between packages.** The store holds one line per package
   dependency that lies on a cycle (`package a depends on b, which leads back
   to it`), so cutting a cycle shrinks it edge by edge; a new package

@@ -32,6 +32,7 @@ import ai.mindconnect.workflow.execution.DefaultWorkflowContextFactory;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
 
+import java.util.List;
 import java.util.Map;
 
 public class Demo {
@@ -213,13 +214,16 @@ Read it with `JacksonWorkflowSerializer` and execute it like any other
 ```java
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.execution.DefaultWorkflowContextFactory;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
-var serializer = new JacksonWorkflowSerializer(WorkflowObjectMapperFactory.create());
+var serializer = new JacksonWorkflowSerializer(
+        WorkflowObjectMapperFactory.create(new JsonMapperFactory(List.of())));
 
 // read(String json), read(Path), read(InputStream), or readFromClasspath(...)
 WorkflowData wf = serializer.read(Path.of("hello.json"));

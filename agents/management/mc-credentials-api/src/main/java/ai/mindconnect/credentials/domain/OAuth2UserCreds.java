@@ -43,4 +43,10 @@ public record OAuth2UserCreds(
         merged.putAll(extra);
         return new OAuth2UserCreds(accessToken, refreshToken, expiresAt, scopes, Map.copyOf(merged));
     }
+
+    /** The tokens never travel into a log or an exception message. */
+    @Override
+    public String toString() {
+        return "OAuth2UserCreds[expiresAt=" + expiresAt + ", scopes=" + scopes + "]";
+    }
 }

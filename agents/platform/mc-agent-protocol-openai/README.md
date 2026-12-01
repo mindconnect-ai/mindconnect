@@ -6,7 +6,7 @@ Proves the protocol is backend-neutral; also usable standalone as a thin,
 typed OpenAI client.
 
 ```java
-var backend = new OpenAiResponsesBackend(System.getenv("OPENAI_API_KEY"))
+var backend = new OpenAiResponsesBackend(System.getenv("OPENAI_API_KEY"), new JsonMapperFactory(List.of()))
         .register(PseudoAgent.of("assistant", "gpt-6-luna", "Be brief.")
                 .withHostedTool("web_search")                       // runs inside OpenAI
                 .withTools(List.of(weatherToolDefinition)));        // client-executed

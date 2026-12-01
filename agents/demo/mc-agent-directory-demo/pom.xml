@@ -19,6 +19,12 @@
         skills and agents from files, and several sessions of one user heard through one subscription.
         One step up from mc-agent-session-demo.</description>
 
+    <properties>
+        <!-- A demo, not a library anyone consumes: stays out of Maven Central. -->
+        <skipPublishing>true</skipPublishing>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
         <!-- The runtime set up from directories: DirectorySessionRuntimeBuilder, with the directory adapters: instruction files, the skills of home and project, agents, settings files. -->

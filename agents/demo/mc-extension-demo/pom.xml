@@ -25,6 +25,12 @@
         appears under Install → Extensions.
     </description>
 
+    <properties>
+        <!-- A demo, not a library anyone consumes: stays out of Maven Central. -->
+        <skipPublishing>true</skipPublishing>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>

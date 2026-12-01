@@ -1,0 +1,6 @@
+- **agents:** **Stored secrets are encrypted with AES-GCM instead of AES in ECB mode** (LLM keys, connection credentials, OAuth client secrets, vector store passwords, namespace and user variables), stored as `enc:v2:…`. Values written before are still read with the same `MINDCONNECT_ENCRYPTION_SECRET_KEY` and rewritten at the first start. An earlier version cannot read `enc:v2`: **back up before the first start**.
+- **agents:** The Admin UI's session dialogs (usage and cost, working memory, traces, todos) open only for the session's owner and an admin of its namespace; others get "not found", as for a session that does not exist.
+- **agents:** The Admin UI's task monitor answers a cancel of another user's task as it answers one for an unknown task, so a task id no longer tells whether the task exists.
+- **cli:** The CLI no longer prints a stored API key when a bundled LLM config differs from the stored one.
+- **agents:** A CalDAV account, OAuth credentials and providers, a vector index definition, a freshly issued API token and an LLM config read from Spring properties no longer print their password, token, client secret or API key when they appear in a log line or an exception message.
+- **llm:** `LlmConfig.toString()` no longer prints the API key; a log line or an exception message that names a config shows `apiKey=(set)`.

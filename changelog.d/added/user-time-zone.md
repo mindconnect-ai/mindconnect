@@ -10,7 +10,7 @@
   browser reports the first time it is seen (stored once, never over a
   choice), changeable under **Account → Time zone** on the profile page;
   until then `mindconnect.time-zone` (`MC_TIME_ZONE`) applies, else the JVM's
-  zone. Tools reach it through the new `TimeZones` port in
-  `mc-agent-tool-api` (`TimeZones.of(env).zoneOf(scope.userId())`); an
-  embedding sets one with `AgentRuntimeBuilder.timeZones(…)`. The container's
+  zone. Tools reach it through the new `UserTimeZone` port in
+  `mc-agent-tool-api` (`UserTimeZone.of(env).zoneOf(scope.userId())`); an
+  embedding without users of its own gets the JVM's zone. The container's
   `TZ` no longer has to be set to the users' zone.

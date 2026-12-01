@@ -17,6 +17,12 @@
     <description>The smallest Spring Boot application with an agent: the starter bundle, a few properties and one
         CommandLineRunner that opens a session, asks one question and prints the answer. No web server, no UI.</description>
 
+    <properties>
+        <!-- A demo, not a library anyone consumes: stays out of Maven Central. -->
+        <skipPublishing>true</skipPublishing>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
         <!-- One dependency for a Spring Boot application with agents: the session starter, its stores, the built-in tools. -->

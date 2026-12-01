@@ -53,6 +53,9 @@ public final class McArchRules {
     private static final DescribedPredicate<JavaClass> IN_DEMO_MODULE =
         McModule.inModuleWhere("in a demo module", McModule::isDemo);
 
+    private static final DescribedPredicate<JavaClass> IN_BUILDER_MODULE =
+        McModule.inModuleWhere("in a builder module", McModule::isBuilder);
+
     private static final Set<String> SPRING_WIRING = Set.of(
         "Component", "Service", "Repository", "Controller", "RestController",
         "Configuration", "AutoConfiguration", "ControllerAdvice", "RestControllerAdvice");
@@ -181,13 +184,27 @@ public final class McArchRules {
      * change and hard to test. Nested classes count as their top-level class:
      * a mapper over one family of nested DTOs depends on one thing. A demo is
      * exempt: it is one class that wires many things on purpose, to show them
-     * together. The rule text stays as it is, it is the key into the store.
+     * together. A builder module has a limit of its own ({@link #builderFanOut}).
+     * The rule text stays as it is, it is the key into the store.
      */
     @ArchTest
     static final ArchRule lowFanOut = FreezingArchRule.freeze(
-        classes().that(DescribedPredicate.not(IN_DEMO_MODULE))
+        classes().that(DescribedPredicate.not(IN_DEMO_MODULE)).and(DescribedPredicate.not(IN_BUILDER_MODULE))
             .should(dependOnAtMostProjectClasses(25))
             .as("D3: a class depends on at most 25 other classes of the project"));
+
+    /**
+     * D3: a builder is a facade onto everything: it is the one place that knows
+     * every part of the runtime it puts together, so its classes may depend on
+     * more of the project than others — at most 40, counted as for
+     * {@link #lowFanOut}. Not frozen: there is nothing to tolerate, and a new
+     * violation fails at once.
+     */
+    @ArchTest
+    static final ArchRule builderFanOut =
+        classes().that(IN_BUILDER_MODULE)
+            .should(dependOnAtMostProjectClasses(40))
+            .as("D3: a class of a builder module depends on at most 40 other classes of the project");
 
     /** D4: a suffix like Helper or Manager says the author did not find the role. */
     @ArchTest

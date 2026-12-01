@@ -95,7 +95,7 @@ demo app's actual wiring:
 
 ```java
 @Bean
-LocalTaskQueue taskQueue(TaskStore store, ChannelRegistry<TaskEvent> channels) {
+LocalTaskQueue taskQueue(TaskStore store, ChannelRegistry channels) {
     return new LocalTaskQueue(store)
             .withRetention(retention)
             .addListener(new LoggingTaskListener())

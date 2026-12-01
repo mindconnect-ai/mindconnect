@@ -32,6 +32,7 @@ import ai.mindconnect.agent.management.retention.SessionRetentionSweep;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
@@ -40,6 +41,8 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.TaskRecord;
+import ai.mindconnect.taskqueue.TaskStatus;
 
 /**
  * Session trees nobody has used for longer than the retention are deleted with everything kept of
@@ -155,6 +158,44 @@ class SessionRetentionTest {
             assertThat(sweep().sweep(childActive.plus(Duration.ofHours(1)).plusMillis(1))).isEqualTo(1);
             assertThat(runtime.sessionManagement().find(root.id())).isEmpty();
             assertThat(runtime.sessionManagement().find(child.id())).isEmpty();
+        }
+    }
+
+    @Test
+    void a_sweep_that_fails_still_queues_the_sweep_of_the_next_hour() throws InterruptedException {
+        try (ManagementRuntime runtime = installation().build()) {
+            open(runtime);
+        }
+        // A new runtime over the same files, with a retention that makes the session idle and a cleanup
+        // that fails its delete: the sweep at the start throws.
+        PluginRegistry again = new DefaultPluginRegistry();
+        Plugin failingCleanup = Plugin.of("failing-cleanup", into -> into.contribute(SessionCleanup.class, session -> {
+            throw new IllegalStateException("The cleanup failed");
+        }));
+        long hour = Instant.now().getEpochSecond() / 3600;
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(again).modelGateway(model)
+                .dataDirectory(data).without(SessionTitleGeneratorPlugin.class)
+                .setting(SessionRetentionPlugin.RETENTION, Duration.ofMillis(1)).plugin(failingCleanup).build()) {
+            TaskQueue queue = again.get(TaskQueue.class);
+            String thisHour = "session-retention/local/" + hour;
+            Instant deadline = Instant.now().plusSeconds(20);
+            while (queue.get(thisHour).map(TaskRecord::status).filter(TaskStatus::terminal).isEmpty()
+                    && Instant.now().isBefore(deadline)) {
+                Thread.sleep(20);
+            }
+            assertThat(queue.get(thisHour)).map(TaskRecord::status).contains(TaskStatus.FAILED);
+            assertThat(queue.get("session-retention/local/" + (hour + 1))).isPresent();
+        }
+    }
+
+    @Test
+    void an_installation_without_the_retention_plugin_builds_and_queues_no_sweep() {
+        try (ManagementRuntime runtime = installation().store().plugin(Plugin.of("skills-in-memory", into -> into.provide(
+                SkillRepository.class, () -> new InMemorySkillRepository(into.get(ScopeSupplier.class)))))
+                .without(SessionRetentionPlugin.class).build()) {
+            long hour = Instant.now().getEpochSecond() / 3600;
+            assertThat(registry.get(TaskQueue.class).get("session-retention/local/" + hour)).isEmpty();
+            assertThat(registry.find(SessionRetentionSweep.class)).isEmpty();
         }
     }
 

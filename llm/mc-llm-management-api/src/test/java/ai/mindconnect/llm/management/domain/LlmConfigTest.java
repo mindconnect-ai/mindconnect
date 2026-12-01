@@ -37,4 +37,17 @@ class LlmConfigTest {
                 .isEqualTo("agent-default \u2192 openai-default");
         assertThat(LlmConfig.alias("agent-default", null).label()).isEqualTo("agent-default");
     }
+
+    @Test
+    void the_api_key_is_not_in_the_text_a_config_prints_itself_as() {
+        LlmConfig config = LlmConfig.builder()
+                .name("openai-default")
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-6-luna")
+                .apiKey("sk-not-for-a-log")
+                .build();
+
+        assertThat(config.toString()).doesNotContain("sk-not-for-a-log").contains("apiKey=(set)", "name=openai-default");
+        assertThat(config.withApiKey(null).toString()).contains("apiKey=null");
+    }
 }

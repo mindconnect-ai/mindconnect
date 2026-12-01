@@ -62,6 +62,11 @@ public final class McModule {
         return artifactId.contains("-demo");
     }
 
+    /** A builder module: it puts a runtime together and so is the one place that knows every part of it. */
+    public static boolean isBuilder(String artifactId) {
+        return artifactId.endsWith("-builder");
+    }
+
     public static DescribedPredicate<JavaClass> inModuleWhere(String description, Predicate<String> artifactId) {
         return DescribedPredicate.describe(description,
             javaClass -> of(javaClass).map(artifactId::test).orElse(false));

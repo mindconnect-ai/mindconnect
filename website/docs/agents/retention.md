@@ -34,6 +34,11 @@ Spring starter does for `mindconnect.persistence=memory` — and none otherwise:
 and with stores a program brings of its own. A value that is set always wins. The task-queue
 retention has one default for every store.
 
+The session sweep runs once an hour, so a `sessions.retention` shorter than an hour still deletes
+only at the next hourly sweep. A transcription job's result (`POST /api/transcriptions`) is kept in
+its task record and goes with it after the task-queue retention: fetch the
+transcript within that time.
+
 ## Not cleaned up automatically
 
 What follows stays when its session is deleted or ages out; an installation that must not keep it

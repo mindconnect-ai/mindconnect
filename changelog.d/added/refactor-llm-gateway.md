@@ -1,1 +1,0 @@
-- **llm:** `LlmGatewayBundle.builder()` assembles the LLM gateway for a library user from model bundles and configs alone, with the configs in memory and `${VAR}` placeholders resolved from the process environment as defaults. `LlmStandardModelBundle` hands out our models, a chat model per provider family.

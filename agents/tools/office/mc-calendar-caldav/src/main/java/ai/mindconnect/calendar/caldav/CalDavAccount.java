@@ -131,4 +131,10 @@ public record CalDavAccount(URI url, String user, String password) {
         String value = connection.value(field);
         return value == null || value.isBlank() ? null : value.strip();
     }
+
+    /** The password never travels into a log or an exception message. */
+    @Override
+    public String toString() {
+        return "CalDavAccount[" + user + " at " + url + "]";
+    }
 }

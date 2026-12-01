@@ -64,9 +64,10 @@ public class TurnFrameStream {
             if (over.isDone() || turnId == null) {
                 return;
             }
-            // How the turn ends the caller learns from how its stream ends: Sink.ended.
+            // A failed turn is told by how its stream ends (Sink.ended with the error, which writes the
+            // one error frame); a cancelled one closes with its done frame, as a turn that came to its end.
             new TurnEventViewMapper(turnId).view(event)
-                    .filter(view -> !(view instanceof TurnEventView.Failed || view instanceof TurnEventView.Cancelled))
+                    .filter(view -> !(view instanceof TurnEventView.Failed))
                     .map(TurnFrame::from).ifPresent(sink::frame);
             if (event.is(EventType.WAITING)) {
                 sink.asked(event.turnId().orElseThrow());

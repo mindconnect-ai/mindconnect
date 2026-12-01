@@ -42,7 +42,7 @@ public final class ProjectWorkflowFiles {
     /** The file a workflow directory is known by. */
     public static final String WORKFLOW_FILE = "workflow.yaml";
 
-    /** The tool an agent runs a project workflow with; offered only when the project has one. */
+    /** The tool an agent runs a project workflow with, when the agent names it among its tools. */
     public static final String TOOL = "run_workflow";
 
     /**

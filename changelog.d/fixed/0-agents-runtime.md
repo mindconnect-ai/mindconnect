@@ -1,0 +1,7 @@
+- **agents:** A `bash` command stopped by its timeout, by Stop or by `process_kill` no longer goes on with the next command of its script.
+- **chat-ui:** Stopping a turn no longer shows "The turn failed" with an error toast and a logged stack trace: the chat notes that the turn was cancelled.
+- **agents:** A follow-up withdrawn while it stood in line no longer hides the turn before it that still waits for an approval: the session keeps reading as waiting, and the next turn waits behind it instead of running beside it.
+- **agents:** Deleting a session closes its MCP server connections at once instead of after the gateway's idle timeout.
+- **llm:** An embedding or speech-to-text config without a base URL reaches its provider's default endpoint, as chat configs did.
+- **llm:** A config renamed or deleted through `POST`/`DELETE /api/llm-configs` takes its prices along, as the admin screen did.
+- **llm:** Token counts are what the provider bills: Anthropic's input includes cache reads and writes, Gemini's output includes thinking.

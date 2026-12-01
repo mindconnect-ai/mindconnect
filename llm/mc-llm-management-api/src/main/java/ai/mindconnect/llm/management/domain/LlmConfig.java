@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.management.domain;
 
+import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -161,6 +162,25 @@ public record LlmConfig(
     /** Convenience: is this a speech-to-text model? */
     public boolean isSpeechToText() {
         return type == LlmConfigType.SPEECH_TO_TEXT;
+    }
+
+    /** As a record prints itself, except the API key: it never travels into a log or an exception message. */
+    @Override
+    public String toString() {
+        StringBuilder text = new StringBuilder("LlmConfig[");
+        for (RecordComponent component : LlmConfig.class.getRecordComponents()) {
+            Object value;
+            try {
+                value = component.getAccessor().invoke(this);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            if (component.getName().equals("apiKey") && value != null) {
+                value = "(set)";
+            }
+            text.append(text.length() > "LlmConfig[".length() ? ", " : "").append(component.getName()).append('=').append(value);
+        }
+        return text.append(']').toString();
     }
 
     /**

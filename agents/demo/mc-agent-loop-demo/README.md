@@ -46,8 +46,9 @@ There are 15 chairs and desks together in stock.
   `MethodToolResolver.of(object)` hands every `@ToolMethod` of an object to the loop at once.
 - `LlmConfig.builder()` takes provider and model and fills in the rest; nothing reads the environment
   by itself, the program hands over the key.
-- Given instructions and no agent, the loop may use every tool, skill and agent it was given; given an
-  agent (`agent(...)`), the agent takes the share it names.
+- Given instructions and no agent, the loop may use every tool, skill and agent it was given; given a
+  turn agent (`turnAgent(...)`), the agent takes the share it names. `agent(...)` registers agents the
+  running agent may hand a task to.
 - `loop.ask` throws a `TurnNotCompletedException` for a turn that ends without an answer — it waits for
   a person, reached the round cap, was cancelled. The other demos use `loop.start` and `loop.resume`.
 

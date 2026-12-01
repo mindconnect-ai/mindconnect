@@ -31,7 +31,9 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * namespace and sweeps in it alone. Its id names the namespace and the hour, so a runtime started
  * again — the next process over the same data directory — queues nothing that is already there,
  * and a queue on files runs a sweep that fell due while no process ran with the next one that does.
- * Nothing is queued where no retention holds.
+ * Nothing is queued where no retention holds, or where the installation was built without the
+ * retention plugin. The next hour's task is queued whatever the sweep does: a task runs once, so a
+ * sweep that fails would otherwise end the chain of its namespace until the next start.
  */
 final class SessionRetentionSchedule implements TaskWorker {
 
@@ -75,9 +77,12 @@ final class SessionRetentionSchedule implements TaskWorker {
     public TaskOutcome execute(TaskContext taskContext) throws Exception {
         Namespace namespace = new Namespace((String) taskContext.task().payload().get(NAMESPACE));
         Instant now = Instant.now();
-        scope.callIn(Scope.of(namespace), () -> registry.get(SessionRetentionSweep.class).sweep(now));
-        Instant nextHour = now.truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(1));
-        queue.submit(submission(namespace, nextHour).after(Duration.between(now, nextHour)));
+        try {
+            scope.callIn(Scope.of(namespace), () -> registry.get(SessionRetentionSweep.class).sweep(now));
+        } finally {
+            Instant nextHour = now.truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(1));
+            queue.submit(submission(namespace, nextHour).after(Duration.between(now, nextHour)));
+        }
         return TaskOutcome.done("");
     }
 

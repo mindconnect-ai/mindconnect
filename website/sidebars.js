@@ -11,7 +11,9 @@ const sidebars = {
       items: [
         'agents/getting-started',
         'agents/entry-points',
+        'agents/levels',
         'agents/how-it-compares',
+        'agents/migration-from-0.8.4',
         {
           type: 'category',
           label: 'Admin UI',

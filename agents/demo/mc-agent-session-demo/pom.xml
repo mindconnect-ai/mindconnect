@@ -17,6 +17,12 @@
     <description>Agents in sessions inside a plain Java program: SessionRuntimeBuilder puts the runtime and its
         capabilities together, the program opens sessions and talks in them. One step up from mc-agent-loop-demo.</description>
 
+    <properties>
+        <!-- A demo, not a library anyone consumes: stays out of Maven Central. -->
+        <skipPublishing>true</skipPublishing>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
         <!-- An agent embedded in a program: AgentLoopBuilder and SessionRuntimeBuilder with the model, the built-in tools, annotated tools and the stores on files. -->

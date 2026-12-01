@@ -16,6 +16,12 @@
     <packaging>jar</packaging>
     <description>The agent loop as a plain library: a Java program that calls a model with tools and keeps the conversation itself. No server, no storage.</description>
 
+    <properties>
+        <!-- A demo, not a library anyone consumes: stays out of Maven Central. -->
+        <skipPublishing>true</skipPublishing>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
         <!-- An agent embedded in a program: AgentLoopBuilder and SessionRuntimeBuilder with the model, the built-in tools, annotated tools and the stores on files. -->

@@ -146,7 +146,7 @@ serializes just like a built-in one — point `@class` at your class:
 ```
 
 For Jackson to deserialize it, the class must be on the classpath and visible to
-the object mapper (`WorkflowObjectMapperFactory.create()` resolves `@class`
+the object mapper (`WorkflowObjectMapperFactory.create(jsonMapperFactory)` resolves `@class`
 names by reflection, so no extra registration is needed for round-tripping).
 
 ## Values from the host: run attributes

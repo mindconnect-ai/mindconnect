@@ -16,7 +16,7 @@ agents, skills and the rest; `file-store.persistence` for the uploads and
 `vector-store.persistence` for the vector indexes, which follow `persistence` when not set; and
 `task-queue.persistence` for the turns' task queue, which does not: it stays in `memory` unless
 it is set, whatever `persistence` says. A value no store exists for is refused at start with
-the values there are. The keys and values of earlier releases (`task-queue.store=jdbc`,
+the values there are. The former keys and values (`task-queue.store=jdbc`,
 `file-store.backend=filesystem`, `vector-store.backend=pgvector`,
 `agent.task-queue.run-workers`) are still read in 0.9.0, each with one warning at start naming
 its replacement — see [Environment variables](./environment-variables.md).
@@ -33,7 +33,7 @@ files and in Postgres) is on [What is kept and what is cleaned up](./retention.m
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-bom</artifactId>
-            <version>${mindconnect.version}</version>
+            <version>0.8.4</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>

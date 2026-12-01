@@ -36,12 +36,12 @@ jobs:
           set -euo pipefail
           CHANGED=$(git diff --name-only "$BASE" "$HEAD")
 
-          # Shipped code only, in the four areas that publish artifacts. Tests,
+          # Shipped code only, in the areas that publish artifacts. Tests,
           # docs, the website and build plumbing change constantly and mean
           # nothing to someone deciding whether to upgrade — asking for an
           # entry there would train people to ignore this check, which is the
           # one failure mode that matters.
-          USER_FACING=$(grep -E '^(agents|workflow|taskqueue|common)/.*/src/main/.*\.java$' <<< "$CHANGED" || true)
+          USER_FACING=$(grep -E '^(agents|workflow|taskqueue|common|llm|conversation|filestore)/.*/src/main/.*\.java$' <<< "$CHANGED" || true)
 
           if [ -z "$USER_FACING" ]; then
             echo "No shipped code changed — no entry needed."

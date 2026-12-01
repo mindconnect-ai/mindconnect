@@ -305,7 +305,7 @@ too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
 | `model(LlmConfig...)` / `chatGateway(LlmChatGateway)` with `defaultModel(String)` / `modelGateway(ModelGateway)` | the model the turns ask, one of the three ways; needed unless a plugin provides one. Configs in code through our models, a gateway built elsewhere, or the loop's port written by the program. An agent whose model settings name none runs on the default model (the first config, or the one `defaultModel` names), so it is stated once. Two of the three ways together, or `defaultModel` with `modelGateway`, fail at `build()` |
 | `agent(…)`, `tool(…)`, `skill(…)` | agents the session's agents find by name — a sub-agent a caller names, a reviewer — tools and skills, handed over in code. The agent that answers in a session is the one it is opened with (`SessionSpec.of(agent)`), which needs no `agent(…)`; `agent(…)` is only on `AgentLoopBuilder`, where it is the agent the loop runs |
 | `toolResolver(…)` | where tools come from besides the ones handed over one by one: the same `ToolResolver` a bare loop takes, or a `SessionToolResolver` for tools that depend on the session; closed with the runtime |
-| `tools(BuiltInTools.in(workspace))` | our tools — bash, files, web — below a working directory; an agent is offered the ones it names. In a session opened with a working directory (`SessionSpec.of(agent).inDirectory(path)`) they work there instead, so `tools(BuiltInTools.all())` is enough when every session names its own; without one they work below the user's home. What they read is a `setting(…)` like any plugin's: `setting(WebSearchToolFactory.API_KEY, key)`; without it `web_search` is not offered. Needs `mc-agent-loop-tools` and the tool modules |
+| `builtInTools(BuiltInTools.in(workspace))` | our tools — bash, files, web — below a working directory; an agent is offered the ones it names. In a session opened with a working directory (`SessionSpec.of(agent).inDirectory(path)`) they work there instead, so `builtInTools(BuiltInTools.all())` is enough when every session names its own; without one they work below the user's home. What they read is a `setting(…)` like any plugin's: `setting(WebSearchToolFactory.API_KEY, key)`; without it `web_search` is not offered. Needs `mc-agent-loop-tools` and the tool modules |
 | `mcpServer(McpServer…)` | the tools of MCP servers; needs `mc-agent-tools-mcp` |
 | `skillResolver(…)`, `agentResolver(…)`, `skillDirectory(Path)`, `agentDirectory(Path)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads |
 | `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves. A refused message throws a `TurnRefusedException` from `start`, `ask` and `followUp`, whose `reason()` is what the guard said; like the loop's `TurnFailedException` and `TurnNotCompletedException` it is a `TurnException`, and the REST APIs answer it with 400 as before. An input guard reads the text with `request().text()`; an output guard changes the answer with `answer.withText(…)`, which keeps its id and metadata |
@@ -427,7 +427,7 @@ library's version the first time the namespace is bound after the build (`migrat
 A host with more to install says so: `registry(registry)` hands in a registry of its own, and what it
 installed into it first comes before the installation's plugins (the server: its services, the LLM
 gateway, the workflows, the uploads); `scope(scopeSupplier)` replaces the calling thread's scope
-(a strict one, or one fixed namespace); `stores(plugin…)` puts other stores where the files would be
+(a strict one, or one fixed namespace); `store(plugin…)` puts other stores where the files would be
 (the server's Postgres stores; none: memory, the task queue too); `without(type)` leaves one of the
 installation's plugins out for a host that installs it itself — the server leaves out
 `FileTaskQueuePlugin` and keeps its own queue (`mindconnect.task-queue.*`); `userHomes()` is a server's directories — a home per
@@ -952,7 +952,7 @@ public final class AuditPlugin implements Plugin {
   installed plugin declared is logged as a warning when the host starts.
 - A tool reads settings too, typed constants of the tool such as
   `WebSearchToolFactory.API_KEY` (`tools.tavily-api-key`), through
-  `ToolEnvironment.setting(…)`; with `tools(BuiltInTools.in(workspace))` the
+  `ToolEnvironment.setting(…)`; with `builtInTools(BuiltInTools.in(workspace))` the
   builder's `setting(…)` and the `SettingSource` reach them like any plugin's.
   `registry.settings()` lists every setting a plugin declared or a tool read.
 - Settings are text, numbers, switches and paths, fixed when the host starts.

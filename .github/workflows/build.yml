@@ -28,6 +28,9 @@ jobs:
   #      taskqueue/**   -> agents consume mc-task-queue            -> build taskqueue + agents
   #      agents/**      -> isolated (pulls common + taskqueue in)  -> build agents
   #      workflow/**    -> agents consume workflow artifacts       -> build workflow + agents
+  #      llm/**, conversation/**, filestore/**
+  #                     -> agents consume them                      -> build the area + agents
+  #      mc-bom/**      -> checked by the agents arch tests (BomTest) -> build agents
   #    (semantic-ui moved to its own repo — mindconnect-ai/mc-semantic-ui —
   #     and is consumed as published Maven artifacts.)
   changes:
@@ -53,6 +56,14 @@ jobs:
               - 'agents/**'
             workflow:
               - 'workflow/**'
+            llm:
+              - 'llm/**'
+            conversation:
+              - 'conversation/**'
+            filestore:
+              - 'filestore/**'
+            bom:
+              - 'mc-bom/**'
             ci:
               - '.github/workflows/build.yml'
 
@@ -64,6 +75,10 @@ jobs:
           TASKQUEUE: ${{ steps.filter.outputs.taskqueue }}
           AGENTS: ${{ steps.filter.outputs.agents }}
           WORKFLOW: ${{ steps.filter.outputs.workflow }}
+          LLM: ${{ steps.filter.outputs.llm }}
+          CONVERSATION: ${{ steps.filter.outputs.conversation }}
+          FILESTORE: ${{ steps.filter.outputs.filestore }}
+          BOM: ${{ steps.filter.outputs.bom }}
           CI: ${{ steps.filter.outputs.ci }}
         run: |
           set -euo pipefail
@@ -72,7 +87,7 @@ jobs:
 
           # parents or the CI file itself -> build everything
           if [ "$PARENTS" = "true" ] || [ "$CI" = "true" ]; then
-            add agents; add workflow; add taskqueue
+            add agents; add workflow; add taskqueue; add llm; add conversation; add filestore
           else
             [ "$AGENTS" = "true" ]      && add agents      || true
             # agents consume workflow artifacts (workflow tools + embedded
@@ -81,8 +96,15 @@ jobs:
             # agents consume mc-task-queue (pulled into the agents reactor),
             # so a taskqueue change must rebuild agents too.
             if [ "$TASKQUEUE" = "true" ]; then add taskqueue; add agents; fi
-            # Fan-out: both agents and workflow embed common modules.
-            if [ "$COMMON" = "true" ]; then add agents; add workflow; fi
+            # agents consume the LLM gateway, the conversation area and the
+            # file store, so a change there must rebuild agents too.
+            if [ "$LLM" = "true" ]; then add llm; add agents; fi
+            if [ "$CONVERSATION" = "true" ]; then add conversation; add agents; fi
+            if [ "$FILESTORE" = "true" ]; then add filestore; add agents; fi
+            # The BOM is checked against the modules by the agents arch tests.
+            [ "$BOM" = "true" ] && add agents || true
+            # Fan-out: every area reactor embeds common modules.
+            if [ "$COMMON" = "true" ]; then add agents; add workflow; add taskqueue; add llm; add conversation; add filestore; fi
           fi
 
           # Build a JSON array for the matrix
@@ -138,18 +160,18 @@ jobs:
           java-version: '21'
           cache: maven
 
-      # The agents reactor consumes workflow artifacts (mc-agent-tools-workflow
-      # depends on mc-workflow/*, mc-agent-admin-ui-app embeds the workflow
-      # admin) that it does not build itself — install them first, without
-      # tests: the workflow area runs its own test job. The parent POMs must
-      # land in the local repo too: inside a reactor they resolve via
-      # relativePath, but consumed-from-repo artifact descriptors need the
-      # parents as installed artifacts.
-      - name: Install workflow artifacts (agents consume them)
-        if: matrix.area == 'agents'
-        run: |
-          mvn -B -ntp -N -f mc-java-parent/pom.xml install
-          mvn -B -ntp -f workflow/pom.xml clean install -DskipTests
+      # The agents reactor consumes artifacts it does not build itself: the
+      # workflow area (mc-agent-tools-workflow depends on mc-workflow/*,
+      # mc-agent-admin-ui-app embeds the workflow admin), the LLM gateway
+      # (llm/*) and common modules outside its reactor; the llm reactor
+      # consumes common modules it does not list. Install everything from the
+      # root reactor first, without tests: each area runs its own test job.
+      # The parent POMs land in the local repo too: inside a reactor they
+      # resolve via relativePath, but consumed-from-repo artifact descriptors
+      # need the parents as installed artifacts.
+      - name: Install what the area consumes (agents, llm)
+        if: matrix.area == 'agents' || matrix.area == 'llm'
+        run: mvn -B -ntp clean install -DskipTests
 
       - name: Build & test ${{ matrix.area }}
         run: mvn -B -ntp -f ${{ matrix.area }}/pom.xml clean install

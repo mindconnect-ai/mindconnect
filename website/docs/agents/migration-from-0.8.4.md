@@ -1,0 +1,334 @@
+---
+title: Migrating from 0.8.4
+description: What changes for a program, a Spring Boot application or a server that ran on mindconnect 0.8.4, and the steps to move to 0.9.0.
+---
+
+# Migrating from 0.8.4
+
+0.9.0 rebuilds the agent runtime as levels — loop, session, management,
+Spring — with one builder per level (see [Entry points](./entry-points.md)).
+Stored data is taken over automatically at the first start; code that built
+the earlier runtime, Maven coordinates, a few packages and a few setting keys
+change. This page lists everything that changed between the tag `v0.8.4` and
+0.9.0, in the order you will meet it.
+
+## Minimal steps
+
+1. **Back up** the data directory (`mindconnect.data.base-dir`) or the
+   database. The first start rewrites stored secrets in a form 0.8.4 cannot
+   read, and runs the data migrations below.
+2. Import `mc-bom` and replace your mindconnect dependencies by one bundle
+   ([below](#dependencies)); replace removed artifacts by the table.
+3. Fix the imports of the [renamed packages](#renamed-packages) and rename your
+   own `META-INF/services` files ([below](#serviceloader-files)).
+4. Replace `AgentRuntimeBuilder` and `RuntimeFeature`s by the builder of your
+   level, or a Spring Boot application's `mc-agent-starter-runtime` by
+   `mc-agent-starter-session` (or `mc-agent-starter-bundle`).
+5. Decide about approvals: tools that change things now **ask by default**
+   ([below](#tools-that-change-things-ask-first)).
+6. Rename the [setting keys](#renamed-setting-keys) (the old ones still work
+   in 0.9.0 and log a warning).
+7. Update REST and SSE clients for the [changed shapes](#rest-and-sse).
+8. Start once, read the log for the migration lines and warnings.
+
+## Dependencies
+
+Import the BOM and add one bundle per use case. A bundle has no code, only
+dependencies, so it is declared with `<type>pom</type>`:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-bom</artifactId>
+            <version>0.8.4</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+
+<dependencies>
+    <dependency>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agent-bundle</artifactId>
+        <type>pom</type>
+    </dependency>
+</dependencies>
+```
+
+| You built … with 0.8.4 | Take in 0.9.0 |
+|---|---|
+| a runtime in plain Java (`AgentRuntimeBuilder`, `mc-agent-runtime-builder`) | `mc-agent-bundle`: `AgentLoopBuilder` or `SessionRuntimeBuilder` |
+| an installation with users and namespaces, without Spring | `mc-agent-management-bundle`: `ManagementRuntimeBuilder` |
+| a Spring Boot application (`mc-agent-starter-runtime`) | `mc-agent-starter-bundle`, or `mc-agent-starter-session` with the starters you need |
+| MCP servers | add `mc-agent-mcp-bundle` (plain Java) or `mc-agent-starter-mcp` (Spring) |
+
+The group id stays `ai.mindconnect`. [Modules](./modules.md) lists what each
+bundle brings.
+
+### Artifacts that are gone, and what replaces them
+
+| 0.8.4 artifact | 0.9.0 |
+|---|---|
+| `mc-agent-runtime`, `mc-agent-runtime-core` | `mc-agent-session-api`, `mc-agent-session`, `mc-agent-session-taskqueue` (the session level), `mc-agent-loop-api`, `mc-agent-loop` (the loop) |
+| `mc-agent-runtime-builder`, `mc-agent-runtime-feature-core` | `mc-agent-session-builder` (`SessionRuntimeBuilder`), `mc-agent-management-builder` (`ManagementRuntimeBuilder`), `mc-agent-loop-builder` (`AgentLoopBuilder`) |
+| `mc-agent-runtime-feature-tools` | `mc-agent-plugin-toolregistry` |
+| `mc-agent-runtime-feature-taskqueue` | `mc-agent-session-taskqueue` (in memory), `mc-agent-session-taskqueue-file` (on files) |
+| `mc-agent-runtime-feature-skills`, `-subagents` | part of `mc-agent-session`; skills and agents from directories in `mc-agent-session-directory`, the builder over a home and a project directory in `mc-agent-session-directory-builder` (`DirectorySessionRuntimeBuilder`) |
+| `mc-agent-runtime-feature-file-upload` | `mc-agent-plugin-filestore` |
+| `mc-agent-runtime-feature-namespace` | none: hand a `ScopeSupplier` to the builder (`ManagementRuntimeBuilder.scope(…)`) |
+| `mc-agent-runtime-feature-workflows`, `-transcription` | wired by the Spring starters (`mc-agent-starter-workflow`, the REST API) |
+| `mc-agent-memory-strategies` | `mc-agent-plugins-standard` (`MemoryPlugin`) |
+| `mc-agent-runtime-pg` | `mc-agent-session-pg`, `mc-agent-management-pg` |
+| `mc-agent-starter-runtime` | `mc-agent-starter-session` |
+| `mc-agent-protocol-mc-runtime` | `mc-agent-protocol-runtime` |
+| `mc-agent-tool-spi` | `mc-agent-tool-api` (ports), `mc-agent-tool` (registries) |
+| `mc-message-repository-core`, `mc-message-repository`, `mc-message-repository-pg` | `mc-conversation-api`, `mc-conversation`, `mc-conversation-pg` (plus `mc-conversation-file`) |
+| `mc-llm-gateway-core` | `mc-llm-model-api` (models, messages), `mc-llm-gateway-api` (gateways), `mc-llm-management-api` (`LlmConfig`, repositories) |
+| `mc-llm-gateway-pg` | `mc-llm-management-pg` |
+| `mc-mcp-gateway-core`, `mc-mcp-gateway-local` | `mc-mcp-gateway-api`, `mc-mcp-gateway` (Spring wiring: `mc-agent-starter-mcp`) |
+| `mc-user-core`, `mc-namespace-core`, `mc-extension-core`, `mc-agent-registry-core` | `mc-user-api`, `mc-namespace-api`, `mc-extension-api`, `mc-agent-registry-api` |
+| `mc-file-store-core` | `mc-file-store-api` |
+| `mc-mail-core`, `mc-calendar-core` | `mc-mail-api`, `mc-calendar-api` |
+| `mc-agent-simple-demo` | the demos under `agents/demo/` (`mc-agent-loop-demo`, `mc-agent-session-demo`, `mc-agent-directory-demo`, `mc-agent-management-demo`, …), in the repository; demos are not published |
+
+Modules that kept their artifact id but moved folder (for `mvn -f` paths):
+the Spring modules are under `agents/platform/spring/<artifactId>/`, the
+LLM modules under `llm/`, users, namespaces, credentials, extensions and the
+registry under `agents/management/`, the tools under `agents/tools/`.
+
+New artifacts with no 0.8.4 counterpart: the bundles (`mc-agent-bundle`,
+`mc-agent-management-bundle`, `mc-agent-mcp-bundle`, `mc-agent-starter-bundle`),
+the BOM `mc-bom`, the `mc` command (`mc-agent-command-app`) and the turns'
+task queue on files (`mc-agent-session-taskqueue-file` over `mc-task-queue-file`).
+
+Spring wiring that moved into starters of its own: the registry
+(`mc-agent-starter-registry`), extensions (`mc-agent-starter-extension`), the
+MCP gateway (`mc-agent-starter-mcp`) and the virtual environment
+(`mc-agent-starter-virtual-env`). `mc-agent-starter-session` no longer brings
+Postgres, Pebble or JTokkit: add `mc-agent-starter-postgres` for
+`mindconnect.persistence=postgres`, `mc-agent-loop-pebble` and
+`mc-agent-plugin-jtokkit` where you used them — or take
+`mc-agent-starter-bundle`, which brings Pebble and JTokkit.
+
+## Renamed packages
+
+The types most programs name:
+
+| Type | 0.8.4 | 0.9.0 |
+|---|---|---|
+| `AgentDefinition` | `ai.mindconnect.agent.runtime.domain` | `ai.mindconnect.agent.loop.domain` |
+| `AgentRuntimeBuilder` | `ai.mindconnect.agent.builder` | gone: `ai.mindconnect.agent.session.builder.SessionRuntimeBuilder`, `ai.mindconnect.agent.loop.builder.AgentLoopBuilder`, `ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder` |
+| `AgentRuntime` | `ai.mindconnect.agent.runtime.port.in` | gone: `ai.mindconnect.agent.session.port.in.SessionRuntime` |
+| `RuntimeFeature` | `ai.mindconnect.agent.runtime.feature` | gone: `ai.mindconnect.plugin.Plugin` |
+| `LlmConfig` | `ai.mindconnect.llm.domain` | `ai.mindconnect.llm.management.domain` |
+| `LlmProvider` | `ai.mindconnect.llm.domain` | `LlmModelProvider` / `StandardLlmModelProvider` in `ai.mindconnect.llm.management.domain` |
+| `LlmGateway` | `ai.mindconnect.llm.port.out` | `LlmChatModel` in `ai.mindconnect.llm.model.port.out` (a provider connection); the gateway a caller holds is `LlmChatGateway` |
+| `Tool` (plugin tool) | `ai.mindconnect.agent.tool` | the loop's `ai.mindconnect.agent.loop.port.out.Tool` |
+| `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.port.out` |
+| `AgentTool` | `ai.mindconnect.agent.tool` | `ToolBinding` in `ai.mindconnect.agent.loop.domain` |
+| `ToolCallScope` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.domain`; `Optional` for what may be absent, `Path` for the directories (`workingDirectory()`, `additionalDirectories()`) |
+| `UserToolService` | `ai.mindconnect.user.service` (a class; `of(UserId)`) | an interface in `ai.mindconnect.user.port.in` (`mc-user-api`): `list(UserId)`, `add(user, NewUserTool.builder(name)…build())`, `update(user, id, UserToolChange.builder(tool)…build())` |
+| `Namespace`, `ScopeSupplier` | `ai.mindconnect.agent` | `ai.mindconnect.agent.scope` |
+| `SessionId`, `UserId`, `AgentId` | `ai.mindconnect.agent` | unchanged |
+| `FileStore`, `FileStoreBackend` | `ai.mindconnect.filestore` | `ai.mindconnect.filestore.port.out` |
+| `McpGateway` | `ai.mindconnect.mcp.gateway` | `ai.mindconnect.mcp.gateway.port.in` |
+| `MailProvider` | `ai.mindconnect.mail` | `ai.mindconnect.mail.port.out` |
+| `CalendarProvider` | `ai.mindconnect.calendar` | `ai.mindconnect.calendar.port.out` |
+| `MessageRepository` | `ai.mindconnect.message.port.out` | gone: the conversation area, `ai.mindconnect.conversation` |
+| `WorkflowMutator.StepLocation` | `container()` | `siblings()` |
+
+A tool factory changes its signature: `Tool create(AgentTool, ToolCallScope)`
+is `Tool create(ToolBinding binding, Optional<ToolCallScope> caller)`, and
+`MultiToolProvider.create(String, AgentTool, ToolCallScope)` is
+`create(String, ToolBinding, Optional<ToolCallScope>)`. What the factory read
+of the `AgentTool` it reads of the binding (`overrides()`, `description()` as
+`Optional`, `needsApproval()`, `maxResultChars()` as `OptionalInt`). An
+extension jar with tools is rebuilt against `mc-agent-tool-api`.
+
+`LlmConfig` is written with `LlmConfig.builder()` (`provider` and `model`
+required); the static factories `claude(…)`, `lmStudio(…)`, `ollama(…)`,
+`mistral(…)`, `azureOpenAi(…)`, `deepSeek(…)`, `together(…)`,
+`openRouter(…)` and the others are gone. Stored configs read unchanged.
+
+## ServiceLoader files
+
+Rename a service file of your own:
+
+| 0.8.4 `META-INF/services/…` | 0.9.0 `META-INF/services/…` |
+|---|---|
+| `ai.mindconnect.agent.runtime.feature.RuntimeFeature` | `ai.mindconnect.plugin.Plugin` (implement `Plugin`) |
+| `ai.mindconnect.agent.tool.ToolFactory` | `ai.mindconnect.agent.tool.port.out.ToolFactory` |
+| `ai.mindconnect.agent.tool.MultiToolProvider` | `ai.mindconnect.agent.tool.port.out.MultiToolProvider` |
+| `ai.mindconnect.filestore.FileStoreBackend` | `ai.mindconnect.filestore.port.out.FileStoreBackend` |
+| `ai.mindconnect.mail.MailProvider` | `ai.mindconnect.mail.port.out.MailProvider` |
+| `ai.mindconnect.calendar.CalendarProvider` | `ai.mindconnect.calendar.port.out.CalendarProvider` |
+| `ai.mindconnect.vectorstore.VectorStoreBackend` | gone: a vector store keeps its chunks in an index (Admin UI, *Indexes* tab) |
+| `com.fasterxml.jackson.databind.Module` (read by the runtime) | no longer read: a plugin calls `registry.contribute(Module.class, …)` |
+
+The workflow SPIs (`WorkflowConfigurer`, `DslStepBuilder`, `AdminStepPlugin`)
+are unchanged. New: `ai.mindconnect.agent.tool.port.out.DocumentTextReader`.
+
+In a Spring Boot application an extension's `Plugin` may also be a bean; an
+own `ObjectMapper` bean becomes a `JsonMapperCustomizer` bean
+(`mc-jackson-plugin`), since the runtime's mapper is the application's.
+
+## Tools that change things ask first
+
+A tool that changes something outside the conversation says so
+(`Tool.needsApproval()`), and where no permission rule covers it, the turn
+stops for an approval. Asking by default: `bash`, `file_write`, `file_edit`,
+`document_write`, `process_kill`, `code_execute` (local and remote), the mail
+tools that send, move, delete or mark read, the calendar tools that create,
+update or delete, `vector_upsert`, `vector_ingest_file`, `vector_delete_file`,
+every workflow tool and every MCP tool. In 0.8.4 they ran unasked.
+
+An approval nobody answers is rejected after `mindconnect.agent.approval.time-limit`
+(default `10m`; `0s` rejects at once, a negative value such as `-1s` waits for good).
+
+To keep the old behaviour:
+
+| Where | Setting |
+|---|---|
+| Spring Boot | `mindconnect.agent.tools.unruled=ALLOW` (environment `MINDCONNECT_AGENT_TOOLS_UNRULED=ALLOW`) |
+| a builder | `.unruledTools(PermissionEffect.ALLOW)` |
+| one tool | `.permissionRule(PermissionRule.allow("bash"))`, or `"permissions": {"allow": ["bash"]}` in a `settings.json` |
+
+`agent.tools.unruled` takes `ALLOW`, `ASK`, `ASK_EVERY_TIME` or `DENY`; unset,
+a tool that changes things asks and every other runs.
+
+**Permission order.** Of all rules that cover a tool the strongest holds —
+deny, then ask every time, then ask, then allow — whatever their order or
+source. `allow("*")` beside `deny("bash")` denies `bash`; a settings file's
+`allow` no longer lets through a tool a rule in code asks about or denies;
+`ask("*")` asks for every tool (use `unruled=ASK` to ask only for tools no rule
+covers).
+
+## Renamed setting keys
+
+The old key is still read in 0.9.0 where the new one is not set, an old value
+is read as its new one, and the log says once which key and value to use.
+
+| 0.8.4 | 0.9.0 |
+|---|---|
+| `mindconnect.task-queue.store` = `memory` \| `jdbc` | `mindconnect.task-queue.persistence` = `memory` \| `file` \| `postgres` (default `memory`) |
+| `mindconnect.file-store.backend` = `filesystem` \| … | `mindconnect.file-store.persistence` = `file` \| `postgres` \| a registered backend (unset: `postgres` under Postgres persistence, else `file`) |
+| `mindconnect.vector-store.backend` = `memory` \| `pgvector` | `mindconnect.vector-store.persistence` = `file` \| `postgres` (blank follows `mindconnect.persistence`) |
+
+Every store choice is now `mindconnect.<area>.persistence` with the values
+`memory`, `file` and `postgres`. The file store and the vector store follow
+`mindconnect.persistence` as before; the turns' task queue does **not**, and
+stays in memory unless `mindconnect.task-queue.persistence` says otherwise. A
+value no store exists for is refused at start, naming the values there are.
+
+Gone: `mindconnect.agent.tool-result.summarizer` (a long tool result is paged
+and later replaced by a note that `fetch_tool_result` reads again),
+`mindconnect.remote.url`, `mindconnect.remote.token` and `MC_REMOTE_TOKEN`
+(the CLI has no remote mode any more).
+
+New and worth knowing: `mindconnect.persistence=memory` (nothing kept past the
+process), `mindconnect.migrations.enabled`, `mindconnect.agent.sub-agents.max-depth`
+(default 5), `mindconnect.sessions.delete-directory` (default `false`),
+`mindconnect.llm.configs.<name>.*` and `mindconnect.llm.default-config`.
+
+## What is kept, and for how long
+
+- **Finished turns leave the task queue after an hour.**
+  `mindconnect.task-queue.retention` (the key it had) now defaults to `1h` for
+  the queue in memory, on files and in Postgres; in 0.8.4, unset kept the
+  records forever. `0` keeps them. The Admin UI's task monitor shows finished
+  turns for that hour; their messages stay with the session.
+- **Sessions nobody uses can be deleted.** New `mindconnect.sessions.retention`
+  deletes a session tree without activity for that long, never one with a
+  running or waiting turn. Unset, sessions on files and in Postgres are kept
+  for good, sessions in memory 24 hours. Only an installation
+  (`ManagementRuntimeBuilder`, the Spring starters) deletes sessions.
+- **Deleting a session cancels its unfinished turns**, with their tool calls
+  and sub-agents.
+- **`mc` ends an approval nobody answers after seven days**
+  (`MC_APPROVAL_TIME_LIMIT`, e.g. `12h`, `30d`, `-1s` for none).
+
+[What is kept and what is cleaned up](./retention.md) lists every retention
+and what is not cleaned up automatically.
+
+## Default model
+
+The seeded `openai-default` config (and through `agent-default` every bundled
+agent) now uses `${OPENAI_MODEL:gpt-6-luna}`; in 0.8.4 it was
+`${OPENAI_MODEL:gpt-5.4-mini}`. Set `OPENAI_MODEL` to keep another model. A
+config you stored yourself is not changed.
+
+## REST and SSE
+
+- `GET /api/agents` and `GET /api/agents/{id}` answer with the agent as it is
+  stored: `{id, definition: {name, description, instructions, modelSettings,
+  tools, maxRounds, metadata}, group, icon, welcomeMessage, status, createdAt,
+  updatedAt, version}`. Read `definition.instructions` for `systemPrompt`,
+  `definition.modelSettings.model` for `llmConfigName`, `agentId` for
+  `agentDefinitionId`.
+- `GET /api/sessions` answers with `{id, userId, parentId, agentId, title,
+  type, status, workingDir, additionalDirs, createdAt, turnId, turnStatus}`;
+  `status` is `IDLE`, `BUSY`, `NEEDS_APPROVAL` or `NEEDS_INPUT`.
+- `GET /api/sessions/{id}/history` answers with the session's messages:
+  `sequence`, `sentAt` and `message` (`type` `USER`, `ASSISTANT`, `TOOL_CALL`,
+  `TOOL_DISPATCHED`, `TOOL_RESULT`; content parts with `kind`). It was
+  `sequenceNum`, `senderType` and `content` as text.
+- `GET /api/users/{id}/stream` sends `session_started`, `session_titled`,
+  `session_status` and `session_deleted`; `turn_started`, `turn_finished`,
+  `approval_requested`, `approval_answered`, `seq` and `afterSeq` are gone. A
+  client that was away reads the session list anew.
+- The chat stream ends a cancelled turn with `done` and reason `CANCELLED`
+  instead of `error`. `GET /api/sessions/{id}/stream` closes a cancelled turn
+  with that `done` frame and a failed one with an `error` frame, so a second
+  client attached to the session learns that the turn is over. New frames: `approval_resolved` (`verdict` `APPROVED`,
+  `REJECTED`, `TIMED_OUT`) and `steered`; `approval_requested` carries the
+  `turnId`. `GET /api/sessions/{id}/approvals` lists the approvals of the whole
+  session tree.
+- In Java, a cancelled turn is the event kind `cancelled`
+  (`EventType.CANCELLED`, `SessionStreamEvent.Cancelled`) and `error`
+  (`EventType.FAILED`, `SessionStreamEvent.Failed`) is a failed turn only.
+
+## Data migrations
+
+What runs by itself, once per namespace when it is first used after start,
+recorded in `mc_migration` (Postgres) or `<data>/<namespace>/system/migrations/`
+(files):
+
+| Migration | What it does |
+|---|---|
+| `earlier-runtime` | takes over the earlier runtime's agents and sessions, each with its id, a session's conversation becoming its messages; the earlier data stays where it is |
+| `session-conversations` | moves the messages of sessions kept as conversations into the session's own repository |
+| `namespace-created-by-and-users` | rewrites stored namespaces from `owner` and `members` to `createdBy` and `users` |
+
+Also at the first start: stored secrets (LLM keys, connection credentials,
+OAuth client secrets, index passwords, namespace and user variables) are
+re-encrypted from `enc:…` (AES-ECB) to `enc:v2:…` (AES-GCM) with the same
+`MINDCONNECT_ENCRYPTION_SECRET_KEY`. 0.8.4 cannot read `enc:v2`, so a downgrade
+after the first start means entering every secret again. Vector stores kept
+as JSONL files or `vs_*` tables are imported into their indexes once and left
+in place.
+
+`mindconnect.migrations.enabled=false` switches the migrations off.
+
+What is **not** carried over and needs nothing from you: working-memory
+snapshots and conversation summaries of the earlier runtime (the agent's
+`memory` setting fits a long chat into the model's context anew).
+
+What you do by hand:
+
+- **Spring CLI data.** The CLI now works on `~/.mindconnect/data`
+  (`$MC_HOME/data`) as user `local`, the same data as `mc`. 0.8.4 used `./data`
+  as user `mcuser`; that data is neither moved nor deleted, and the CLI prints
+  one line saying where it is. To keep using it, start the CLI with
+  `--mindconnect.data.base-dir=./data --mindconnect.user.id=mcuser`.
+- **Back up before the first start** (see above).
+
+## Where to read on
+
+- [Entry points](./entry-points.md) — which builder for which program.
+- [Embedding](./embedding.md) and [Spring starter](./spring-starter.md).
+- [Persistence](./persistence.md) — the stores and their keys.
+- [What is kept and what is cleaned up](./retention.md) — retentions and time limits.
+- The full list of changes: the 0.9.0 section of `CHANGELOG.md`.

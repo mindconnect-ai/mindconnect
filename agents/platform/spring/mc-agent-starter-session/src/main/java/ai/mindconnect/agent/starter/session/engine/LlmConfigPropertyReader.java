@@ -50,6 +50,13 @@ final class LlmConfigPropertyReader {
                  Integer maxOutputTokens, Integer contextWindowTokens, LlmConfigType type,
                  Set<LlmCapability> capabilities, Map<String, String> additionalParams, List<String> fallbackModels,
                  Retry retry, RateLimit rateLimit, String delegatesTo) {
+
+        /** The API key never travels into a log or an exception message. */
+        @Override
+        public String toString() {
+            return "Entry[provider=" + provider + ", model=" + model + ", baseUrl=" + baseUrl
+                    + (delegatesTo != null ? ", alias of " + delegatesTo : "") + "]";
+        }
     }
 
     /** {@code retry.*}: what is not set has the stored form's default. */

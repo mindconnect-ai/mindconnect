@@ -60,4 +60,11 @@ public record OAuthProvider(
         return new OAuthProvider(id, name, kind, clientId, newClientSecret,
                 authzUrl, tokenUrl, defaultScopes, usePkce, extraAuthzParams, additionalParams);
     }
+
+    /** The client secret never travels into a log or an exception message. */
+    @Override
+    public String toString() {
+        return "OAuthProvider[" + name + " (" + kind + "), clientId=" + clientId + ", authzUrl=" + authzUrl
+                + ", tokenUrl=" + tokenUrl + "]";
+    }
 }

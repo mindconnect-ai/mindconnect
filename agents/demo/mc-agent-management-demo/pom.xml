@@ -18,6 +18,12 @@
         tool switched on for one user alone, kept on files across a restart, and agents of the same name that
         differ per namespace. No server.</description>
 
+    <properties>
+        <!-- A demo, not a library anyone consumes: stays out of Maven Central. -->
+        <skipPublishing>true</skipPublishing>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
         <!-- The installation put together: ManagementRuntimeBuilder, with the users, the namespaces and the tool registry on files, on top of mc-agent-bundle. -->

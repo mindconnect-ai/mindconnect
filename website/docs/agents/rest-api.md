@@ -237,12 +237,13 @@ Each event is one JSON frame with a `type`:
 | `approval_requested` | a tool is waiting for a human: `text` is the call id, `subSessionId` the session it was made in, `turnId` the turn that waits — see below |
 | `approval_resolved` | the request no longer waits: `text` is the call id, `turnId`, `subSessionId` as on the request, `verdict` is `APPROVED`, `REJECTED` or `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected); take the card away |
 | `incomplete` | `turnId`, `pendingApprovals` — the turn now waits for every question listed; it goes on once they are answered (see [Approvals](#approvals)) |
-| `done` | the turn ended |
+| `done` | the turn ended; `reason` is `CANCELLED` when it was cancelled |
 | `error` | the turn failed; `text` is the message. Only on this endpoint — it is the chat stream's way of reporting a broken turn, not a runtime event |
 
 `DELETE /api/sessions/{id}/chat` cancels a running turn cooperatively: 204 when
-a turn was signalled, 404 when none is running. The stream still ends with its
-normal `done` once the loop reaches the next cancel check.
+a turn was signalled, 404 when none is running. The stream then ends with one
+`done` frame whose `reason` is `CANCELLED`, once the loop reaches the next cancel
+check.
 
 ## Reconnecting: the session stream
 

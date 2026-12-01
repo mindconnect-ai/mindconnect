@@ -16,12 +16,13 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Makes {@code run_workflow}. The runtime binds it by itself when the
- * session's project defines workflows, and the binding names what the caller
- * may use: its tool bindings ({@link ProjectWorkflowFiles#CALLER_TOOLS}) and
- * its callable agents. Without them the workflows reach no tool and no agent —
- * what a file from a repository gets is decided by the agent that runs it,
- * never by the file.
+ * Makes {@code run_workflow}. The binding names what the caller may use: its
+ * tool bindings ({@link ProjectWorkflowFiles#CALLER_TOOLS}) and its callable
+ * agents. Without them the workflows reach no tool and no agent — what a file
+ * from a repository gets is decided by the agent that runs it, never by the
+ * file. Nothing in the runtime binds the tool by itself or fills those in at
+ * present: an agent gets it by naming it among its tools, and then its
+ * workflows run only the steps that compute.
  */
 public final class RunWorkflowToolFactory implements ToolFactory {
 

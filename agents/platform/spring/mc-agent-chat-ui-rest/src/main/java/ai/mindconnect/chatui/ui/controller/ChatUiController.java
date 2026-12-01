@@ -2030,14 +2030,20 @@ public class ChatUiController {
                         publishPatch(bus, finalView.streamTaskStart(verdict));
                     }
                 }
-
-                // "done" ends the TURN, not the stream: subscribers stay
-                // attached and are still there when the next turn — possibly
-                // started by another client — begins.
-                bus.publish("done", "");
             } catch (Exception e) {
                 log.error("SSE chat finalize error", e);
             } finally {
+                // "done" ends the TURN, not the stream: subscribers stay
+                // attached and are still there when the next turn — possibly
+                // started by another client — begins. Sent even when the
+                // final page could not be built (the session deleted
+                // meanwhile, a render error): without it a subscriber stays
+                // in streaming state for good.
+                try {
+                    bus.publish("done", "");
+                } catch (Exception e) {
+                    log.debug("SSE chat done not delivered: {}", e.getMessage());
+                }
                 // Drop the "a turn is running" entry so subsequent page
                 // renders show Send instead of Stop. Subscribers saw the
                 // final patch and the done event before this fires.

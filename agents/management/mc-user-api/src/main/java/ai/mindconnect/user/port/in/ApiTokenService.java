@@ -25,7 +25,14 @@ public interface ApiTokenService {
     int MAX_NAME_LENGTH = 100;
 
     /** A freshly issued token and its secret — the only time the secret is available. */
-    record Issued(ApiToken token, String secret) {}
+    record Issued(ApiToken token, String secret) {
+
+        /** The secret is shown to its owner once, never in a log or an exception message. */
+        @Override
+        public String toString() {
+            return "Issued[" + token + "]";
+        }
+    }
 
     /** Whether {@code value} has the shape of one of our secrets — not whether it is valid. */
     static boolean looksLikeApiToken(String value) {

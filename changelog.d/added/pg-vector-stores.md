@@ -12,5 +12,5 @@
   stores follow. The files are left in place. A database without pgvector — the
   plain `postgres:16-alpine` image — keeps the vectors on `memory` as before,
   with one warning at start naming the fix: pgvector built into the image (an
-  Alpine build for an Alpine data directory). A backend set in `mindconnect.vector-store.backend`
-  is kept.
+  Alpine build for an Alpine data directory). A choice set in `mindconnect.vector-store.persistence`
+  (formerly `mindconnect.vector-store.backend`) is kept.
