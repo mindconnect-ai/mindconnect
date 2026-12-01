@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The frames an OpenAI client's state machine reads, offline. */
 class StreamEventsTest {
 
-    private final ResponsesMapper mapper = new ResponsesMapper(new ObjectMapper());
+    private final ResponsesMapper mapper = new ResponsesMapper(new ObjectMapper(), UrlFetcher.publicOnly());
     private final StreamEvents events = new StreamEvents(() -> null, mapper);
 
     private static ConversationItemRecord message(String id, String text) {

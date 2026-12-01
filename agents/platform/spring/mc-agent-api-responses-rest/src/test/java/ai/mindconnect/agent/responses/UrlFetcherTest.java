@@ -76,7 +76,7 @@ class UrlFetcherTest {
                 answer(exchange, 301, "", "http://localhost:" + port + "/doc.txt"));
         server.createContext("/to-doc", exchange -> answer(exchange, 307, "", "/doc.txt"));
         server.start();
-        UrlFetcher fetcher = new UrlFetcher(Set.of("127.0.0.1"));
+        UrlFetcher fetcher = UrlFetcher.allowing(Set.of("127.0.0.1"));
         String base = "http://127.0.0.1:" + port;
 
         UrlFetcher.Fetched fetched = fetcher.fetch(base + "/doc.txt");
@@ -94,7 +94,7 @@ class UrlFetcherTest {
     @Test
     void the_mapper_answers_a_private_image_url_with_a_bad_request() throws Exception {
         ObjectMapper json = new ObjectMapper();
-        ResponsesMapper mapper = new ResponsesMapper(json);
+        ResponsesMapper mapper = new ResponsesMapper(json, UrlFetcher.publicOnly());
 
         assertThatThrownBy(() -> mapper.toItems(json.readTree("""
                 [{"role":"user","content":[{"type":"input_image","image_url":"http://169.254.169.254/x.png"}]}]

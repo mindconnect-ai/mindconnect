@@ -26,11 +26,7 @@ public final class ResponsesMapper {
     private final ObjectMapper json;
     private final UrlFetcher fetcher;
 
-    /** A mapper that fetches the URLs a request names from public hosts only. */
-    public ResponsesMapper(ObjectMapper json) {
-        this(json, UrlFetcher.publicOnly());
-    }
-
+    /** @param fetcher fetches the URLs a request names, see {@link UrlFetcher} */
     public ResponsesMapper(ObjectMapper json, UrlFetcher fetcher) {
         this.json = json;
         this.fetcher = fetcher;

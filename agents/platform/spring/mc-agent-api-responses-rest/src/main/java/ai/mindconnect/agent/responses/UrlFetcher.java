@@ -48,7 +48,7 @@ public final class UrlFetcher {
     private static final int MAX_REDIRECTS = 5;
 
     /** Resolves a host to every address it has. */
-    interface Resolver {
+    public interface Resolver {
         InetAddress[] resolve(String host) throws UnknownHostException;
     }
 
@@ -61,11 +61,7 @@ public final class UrlFetcher {
     private final HttpClient http;
 
     /** @param allowedHosts hosts fetched without the address check, e.g. an internal document server */
-    public UrlFetcher(Set<String> allowedHosts) {
-        this(allowedHosts, InetAddress::getAllByName);
-    }
-
-    UrlFetcher(Set<String> allowedHosts, Resolver resolver) {
+    public UrlFetcher(Set<String> allowedHosts, Resolver resolver) {
         this.allowedHosts = allowedHosts.stream().map(host -> host.strip().toLowerCase(Locale.ROOT))
                 .filter(host -> !host.isEmpty()).collect(Collectors.toUnmodifiableSet());
         this.resolver = resolver;
@@ -77,7 +73,12 @@ public final class UrlFetcher {
 
     /** Public hosts only. */
     public static UrlFetcher publicOnly() {
-        return new UrlFetcher(Set.of());
+        return allowing(Set.of());
+    }
+
+    /** Public hosts and {@code allowedHosts}, resolved by the system's resolver. */
+    public static UrlFetcher allowing(Set<String> allowedHosts) {
+        return new UrlFetcher(allowedHosts, InetAddress::getAllByName);
     }
 
     /** A comma-separated host list as a property holds it. */

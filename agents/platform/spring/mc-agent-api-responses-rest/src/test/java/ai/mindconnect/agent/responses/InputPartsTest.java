@@ -76,7 +76,7 @@ class InputPartsTest {
 
     @Test
     void theMapperPutsThePartsIntoAUserMessage_andRefusesOtherRoles() throws Exception {
-        var mapper = new ResponsesMapper(JSON);
+        var mapper = new ResponsesMapper(JSON, UrlFetcher.publicOnly());
         var items = mapper.toItems(JSON.readTree("""
                 [{"role": "user", "content": [
                     {"type": "input_text", "text": "Read this"},

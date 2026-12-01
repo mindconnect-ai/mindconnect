@@ -82,6 +82,6 @@ public class ResponsesApiConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ResponsesMapper responsesMapper(ObjectMapper json) {
-        return new ResponsesMapper(json, new UrlFetcher(UrlFetcher.hosts(fetchAllowedHosts)));
+        return new ResponsesMapper(json, UrlFetcher.allowing(UrlFetcher.hosts(fetchAllowedHosts)));
     }
 }
