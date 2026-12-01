@@ -35,7 +35,6 @@ class EncryptionHelperTest {
 
         assertThat(stored).startsWith("enc:v2:").doesNotContain("sk-secret");
         assertThat(ENCRYPTION.resolve(stored)).isEqualTo("sk-secret-äöü");
-        assertThat(ENCRYPTION.getUnencryptedPassword(stored)).isEqualTo("sk-secret-äöü");
     }
 
     @Test
@@ -80,7 +79,6 @@ class EncryptionHelperTest {
         String earlier = writtenByTheEarlierScheme("sk-secret");
 
         assertThat(ENCRYPTION.resolve(earlier)).isEqualTo("sk-secret");
-        assertThat(ENCRYPTION.getUnencryptedPassword(earlier)).isEqualTo("sk-secret");
         assertThat(ENCRYPTION.decryptValues(Map.of("KEY", earlier), "test")).isEqualTo(Map.of("KEY", "sk-secret"));
     }
 

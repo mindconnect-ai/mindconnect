@@ -2,6 +2,8 @@ package ai.mindconnect.pathaccessor;
 
 import java.lang.reflect.Array;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
 
 /**
  * A single segment of a dot-separated path, optionally carrying an index.
@@ -89,5 +91,22 @@ public class PathSegment {
             return index < Array.getLength(value) ? Array.get(value, index) : null;
         }
         return null;
+    }
+
+    /**
+     * Walks {@code path} from {@code root}: a {@link Map} is read by key, anything
+     * else by {@code member}, which returns {@code null} for what it cannot read.
+     */
+    @SuppressWarnings("unchecked")
+    static Object walk(Object root, String path, BiFunction<Object, String, Object> member) {
+        Object current = root;
+        for (PathSegment seg : parseAll(path)) {
+            if (current == null) return null;
+            current = current instanceof Map<?, ?> map
+                    ? ((Map<String, Object>) map).get(seg.name)
+                    : member.apply(current, seg.name);
+            current = seg.applyIndex(current);
+        }
+        return current;
     }
 }
