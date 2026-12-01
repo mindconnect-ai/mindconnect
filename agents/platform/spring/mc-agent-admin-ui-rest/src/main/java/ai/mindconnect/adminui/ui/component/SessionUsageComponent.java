@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.llm.management.domain.LlmCostText;
 import ai.mindconnect.adminui.service.SessionCost;
 import ai.mindconnect.agent.session.domain.SessionUsage.ModelUsage;
 import ai.mindconnect.chatui.ui.UiComponent;
@@ -43,7 +44,7 @@ public final class SessionUsageComponent implements UiComponent {
         UiStack stack = UiStack.of(id).gap(8);
         stack.child(UiDetail.of(id + "-summary", title).icon("coins")
                 .field(UiField.text("tokens", "Tokens", UsageCostRenderer.tokens(cost.usage().total())))
-                .field(UiField.text("cost", "Cost", UsageCostRenderer.cost(cost.cost()))));
+                .field(UiField.text("cost", "Cost", LlmCostText.of(cost.cost()))));
         List<ModelUsage> byModel = cost.usage().byModel();
         if (!byModel.isEmpty()) {
             stack.child(UiSection.of(id + "-by-model", null)
@@ -75,7 +76,7 @@ public final class SessionUsageComponent implements UiComponent {
             row.put("cached", entry.usage().cachedInputTokens());
             row.put("output", entry.usage().outputTokens());
             row.put("reasoning", entry.usage().reasoningTokens());
-            row.put("cost", UsageCostRenderer.costCell(cost.costByModel().get(i)));
+            row.put("cost", LlmCostText.cell(cost.costByModel().get(i)));
             table.row(row);
         }
         return table;
