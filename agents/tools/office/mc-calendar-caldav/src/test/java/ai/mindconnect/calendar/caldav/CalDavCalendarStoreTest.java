@@ -146,6 +146,26 @@ class CalDavCalendarStoreTest {
     }
 
     @Test
+    void a_time_written_without_a_zone_is_the_readers_local_time_not_the_servers() {
+        String floating = "<d:multistatus xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\">"
+                + "<d:response><d:href>/dav/me/calendar/f.ics</d:href><d:propstat><d:prop>"
+                + "<c:calendar-data>"
+                + "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:floating\nSUMMARY:Standup\n"
+                + "DTSTART:20260924T090000\nDTEND:20260924T091500\n"
+                + "END:VEVENT\nEND:VCALENDAR"
+                + "</c:calendar-data></d:prop></d:propstat></d:response></d:multistatus>";
+        dav.answers("<d:multistatus xmlns:d=\"DAV:\"/>", floating);
+        ZoneId tokyo = ZoneId.of(ZoneId.systemDefault().getId().equals("Asia/Tokyo") ? "Europe/Lisbon" : "Asia/Tokyo");
+
+        List<CalendarEvent> events = new CalDavCalendarStore(client,
+                new CalDavAccount(dav.url("/dav/me/calendar/"), "me@web.de", "secret"), tokyo)
+                .events(null, Instant.parse("2026-09-23T00:00:00Z"), Instant.parse("2026-09-26T00:00:00Z"), 50);
+
+        assertThat(events).singleElement().satisfies(event -> assertThat(event.when().start())
+                .isEqualTo(java.time.LocalDateTime.of(2026, 9, 24, 9, 0).atZone(tokyo).toInstant()));
+    }
+
+    @Test
     void a_new_appointment_is_a_file_in_the_calendar() {
         dav.answers("<d:multistatus xmlns:d=\"DAV:\"/>", "");
 

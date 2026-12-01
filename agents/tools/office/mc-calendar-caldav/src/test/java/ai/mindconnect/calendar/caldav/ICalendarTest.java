@@ -14,10 +14,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The iCalendar reader and patcher on their own: lengths, and what a change keeps. */
 class ICalendarTest {
 
+    private static final java.time.ZoneId ZONE = java.time.ZoneId.of("Europe/Zurich");
+
     private static CalendarEvent only(String... lines) {
         String ical = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nSUMMARY:x\r\n"
                 + String.join("\r\n", lines) + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
-        List<CalendarEvent> events = ICalendar.events(ical, "cal", "x");
+        List<CalendarEvent> events = ICalendar.events(ical, "cal", "x", ZONE);
         assertThat(events).hasSize(1);
         return events.get(0);
     }
@@ -63,14 +65,14 @@ class ICalendarTest {
     void a_change_that_does_not_move_it_keeps_its_duration() {
         String original = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nSUMMARY:Call\r\n"
                 + "DTSTART:20260924T080000Z\r\nDURATION:PT30M\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
-        CalendarEvent was = ICalendar.master(original, "cal", "x");
+        CalendarEvent was = ICalendar.master(original, "cal", "x", ZONE);
 
         String renamed = ICalendar.patch(original, new EventDraft(null, "Call with Anna", was.when(),
-                null, null, List.of()));
+                null, null, List.of()), ZONE);
 
         assertThat(renamed).contains("DTSTART:20260924T080000Z\r\nDURATION:PT30M").doesNotContain("DTEND")
                 .contains("SUMMARY:Call with Anna").contains("SEQUENCE:1");
-        assertThat(ICalendar.master(renamed, "cal", "x").when()).isEqualTo(was.when());
+        assertThat(ICalendar.master(renamed, "cal", "x", ZONE).when()).isEqualTo(was.when());
     }
 
     @Test
@@ -80,7 +82,7 @@ class ICalendarTest {
 
         String moved = ICalendar.patch(original, new EventDraft(null, "Call",
                 EventTime.at(Instant.parse("2026-09-25T13:00:00Z"), Instant.parse("2026-09-25T13:45:00Z")),
-                "Phone", null, List.of()));
+                "Phone", null, List.of()), ZONE);
 
         assertThat(moved).contains("DTSTART:20260925T130000Z").contains("DTEND:20260925T134500Z")
                 .doesNotContain("DURATION").doesNotContain("20260924T080000Z")
@@ -139,8 +141,8 @@ class ICalendarTest {
         assertThat(written).contains("BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Geburtstag Anna\r\n"
                 + "TRIGGER:-PT10M\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\n"
                 + "DESCRIPTION:Geburtstag Anna\r\nTRIGGER:-PT60M\r\nEND:VALARM\r\nEND:VEVENT");
-        assertThat(ICalendar.master(written, "cal", "x").reminders()).containsExactly(10, 60);
-        assertThat(ICalendar.master(written, "cal", "x").notes()).isNull();
+        assertThat(ICalendar.master(written, "cal", "x", ZONE).reminders()).containsExactly(10, 60);
+        assertThat(ICalendar.master(written, "cal", "x", ZONE).notes()).isNull();
 
         String none = ICalendar.write(new EventDraft(null, "Call",
                 EventTime.on(LocalDate.of(2026, 9, 24), null), null, null, List.of(), List.of()),
@@ -170,16 +172,16 @@ class ICalendarTest {
 
     @Test
     void reminders_a_change_names_replace_every_alarm() {
-        CalendarEvent was = ICalendar.master(WITH_ALARMS, "cal", "x");
+        CalendarEvent was = ICalendar.master(WITH_ALARMS, "cal", "x", ZONE);
         assertThat(was.reminders()).containsExactly(15, 1440);
 
         String changed = ICalendar.patch(WITH_ALARMS, new EventDraft(null, "Call", was.when(), null, null,
-                List.of(), List.of(5, 60)));
+                List.of(), List.of(5, 60)), ZONE);
 
         assertThat(changed).doesNotContain("-PT15M").doesNotContain("-P1D").doesNotContain("ACTION:EMAIL")
                 .contains("TRIGGER:-PT5M").contains("TRIGGER:-PT60M")
                 .containsOnlyOnce("END:VEVENT").endsWith("END:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
-        CalendarEvent now = ICalendar.master(changed, "cal", "x");
+        CalendarEvent now = ICalendar.master(changed, "cal", "x", ZONE);
         assertThat(now.reminders()).containsExactly(5, 60);
         assertThat(now.when()).isEqualTo(was.when());
         assertThat(now.attendees()).as("the e-mail alarm's recipient was never an attendee").isEmpty();
@@ -187,17 +189,17 @@ class ICalendarTest {
 
     @Test
     void no_reminders_remove_every_alarm_and_null_keeps_them() {
-        CalendarEvent was = ICalendar.master(WITH_ALARMS, "cal", "x");
+        CalendarEvent was = ICalendar.master(WITH_ALARMS, "cal", "x", ZONE);
 
         String cleared = ICalendar.patch(WITH_ALARMS, new EventDraft(null, "Call", was.when(), null, null,
-                List.of(), List.of()));
+                List.of(), List.of()), ZONE);
         String renamed = ICalendar.patch(WITH_ALARMS, new EventDraft(null, "Call with Anna", was.when(), null,
-                null, List.of()));
+                null, List.of()), ZONE);
 
         assertThat(cleared).doesNotContain("VALARM");
-        assertThat(ICalendar.master(cleared, "cal", "x").reminders()).isEmpty();
+        assertThat(ICalendar.master(cleared, "cal", "x", ZONE).reminders()).isEmpty();
         assertThat(renamed).contains("TRIGGER:-PT15M").contains("TRIGGER:-P1D").contains("SUMMARY:Call with Anna");
-        assertThat(ICalendar.master(renamed, "cal", "x").reminders()).containsExactly(15, 1440);
+        assertThat(ICalendar.master(renamed, "cal", "x", ZONE).reminders()).containsExactly(15, 1440);
     }
 
     @Test
@@ -211,13 +213,13 @@ class ICalendarTest {
                 + "DTSTART:20261001T090000Z\r\n"
                 + "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:x\r\nTRIGGER:-PT45M\r\nEND:VALARM\r\n"
                 + "END:VEVENT\r\nEND:VCALENDAR\r\n";
-        CalendarEvent was = ICalendar.master(series, "cal", "w");
+        CalendarEvent was = ICalendar.master(series, "cal", "w", ZONE);
 
         String changed = ICalendar.patch(series, new EventDraft(null, was.title(), was.when(), null, null,
-                List.of(), List.of(10)));
+                List.of(), List.of(10)), ZONE);
 
         assertThat(changed).doesNotContain("-PT15M").contains("TRIGGER:-PT10M").contains("TRIGGER:-PT45M")
                 .contains("RRULE:FREQ=WEEKLY");
-        assertThat(ICalendar.master(changed, "cal", "w").reminders()).containsExactly(10);
+        assertThat(ICalendar.master(changed, "cal", "w", ZONE).reminders()).containsExactly(10);
     }
 }

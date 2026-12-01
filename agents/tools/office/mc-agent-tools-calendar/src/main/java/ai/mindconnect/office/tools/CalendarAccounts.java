@@ -4,10 +4,12 @@ import ai.mindconnect.calendar.domain.CalendarStoreException;
 import ai.mindconnect.calendar.domain.ConnectedCalendar;
 import ai.mindconnect.calendar.port.out.CalendarProvider;
 import ai.mindconnect.calendar.port.out.CalendarStore;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.agent.tool.port.out.AccountRegistry;
 import ai.mindconnect.agent.tool.port.out.Connections;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.ServiceLoader;
 
@@ -53,6 +55,11 @@ public class CalendarAccounts extends AccountRegistry<CalendarProvider, Calendar
     @Override
     protected CalendarStore open(CalendarProvider provider, ToolConnection connection) {
         return provider.open(connection);
+    }
+
+    /** As {@link #open(UserId, String)}, for a reader in {@code zone} ({@link CalendarProvider#open(ToolConnection, ZoneId)}). */
+    public CalendarStore open(UserId user, String accountId, ZoneId zone) {
+        return opened(user, accountId, (provider, connection) -> provider.open(connection, zone));
     }
 
     @Override

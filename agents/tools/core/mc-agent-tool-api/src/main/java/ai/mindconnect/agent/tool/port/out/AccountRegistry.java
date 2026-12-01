@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiFunction;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
@@ -83,18 +84,23 @@ public abstract class AccountRegistry<P, S, A> {
      * pool would have to stay honest across a password change and a server that drops idle connections.
      */
     public S open(UserId user, String accountId) {
+        return opened(user, accountId, this::open);
+    }
+
+    /** As {@link #open(UserId, String)}, the provider and connection found handed to {@code opener}. */
+    protected S opened(UserId user, String accountId, BiFunction<P, ToolConnection, S> opener) {
         int dot = accountId == null ? -1 : accountId.indexOf('.');
         if (dot <= 0 || dot == accountId.length() - 1) {
             throw refused("That is not a " + noun + " of yours.");
         }
         String provider = accountId.substring(0, dot);
-        P opener = providers.get(provider);
-        if (opener == null) {
+        P found = providers.get(provider);
+        if (found == null) {
             throw refused("\"" + provider + "\" is not a " + noun + " this installation can open.");
         }
         ToolConnection connection = connections.resolve(user, provider, accountId.substring(dot + 1))
                 .orElseThrow(() -> refused("That " + noun + " is not connected any more. Attach it again under "
                         + "Connections in your profile."));
-        return open(opener, connection);
+        return opener.apply(found, connection);
     }
 }

@@ -21,6 +21,11 @@ public class CalDavCalendarProvider implements CalendarProvider {
 
     @Override
     public CalendarStore open(ToolConnection connection) {
-        return new CalDavCalendarStore(dav, CalDavAccount.from(connection), ZoneId.systemDefault());
+        return open(connection, ZoneId.systemDefault());
+    }
+
+    @Override
+    public CalendarStore open(ToolConnection connection, ZoneId zone) {
+        return new CalDavCalendarStore(dav, CalDavAccount.from(connection), zone);
     }
 }
