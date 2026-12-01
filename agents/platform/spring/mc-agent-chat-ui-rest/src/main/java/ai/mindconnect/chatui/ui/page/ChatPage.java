@@ -235,14 +235,23 @@ public final class ChatPage {
      */
     public UiPatch streamStart(String userBubble, String typingId) {
         return patch(
-                messageListComponent.appendUserMessage(userBubble),
+                messageListComponent.appendSaid("You", userBubble, "user-message"),
                 chatForm.toStreaming(json),
                 appendTyping(typingId));
     }
 
     /** A user message that entered the running turn. */
     public UiPatch steered(String userBubble) {
-        return patch(messageListComponent.appendUserMessage(userBubble));
+        return patch(messageListComponent.appendSaid("You", userBubble, "user-message"));
+    }
+
+    /**
+     * A sub-agent's message that entered the running turn, drawn as the history draws it.
+     *
+     * @param bubble its markdown, see {@code SubAgentMessage#bubble}
+     */
+    public UiPatch steeredBySubAgent(String speaker, String bubble) {
+        return patch(messageListComponent.appendSaid(speaker, bubble, MessageListComponent.SUB_AGENT_CSS));
     }
 
     /** For the catch-up of a client joining before the first token: the rendered page never contains it. */

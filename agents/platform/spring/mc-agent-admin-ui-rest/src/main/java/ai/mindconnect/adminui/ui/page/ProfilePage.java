@@ -188,7 +188,7 @@ public class ProfilePage extends AdminPage {
                         UiStack.of("profile-variables").gap(20)
                                 .child(environment(user == null ? Map.of() : user.environment())))
                 .section("profile-tab-namespace-variables", "Namespace variables",
-                        namespaceVariables(me, namespaces, defaultOpen ? defaultNamespace : null))
+                        namespaceVariables(me, namespaces, defaultNamespace, defaultOpen))
                 .section("profile-tab-tokens", "API tokens", UiStack.of("profile-tokens").gap(12)
                         .child(tokenTable(tokens))
                         .child(help));
@@ -200,15 +200,19 @@ public class ProfilePage extends AdminPage {
      * The variables of every namespace the user administers, one table each; the open
      * default namespace has none of its own. The tables are the namespaces screen's, so
      * changes go through the same endpoints and land on the same ids.
+     *
+     * @param defaultOpen whether the default namespace still takes every signed-in user; a closed one is
+     *                    listed like any other
      */
-    public static UiNode namespaceVariables(Actor me, List<NamespaceDefinition> namespaces, Namespace defaultNamespace) {
+    public static UiNode namespaceVariables(Actor me, List<NamespaceDefinition> namespaces, Namespace defaultNamespace,
+                                            boolean defaultOpen) {
         UiStack stack = UiStack.of(NAMESPACE_ENVIRONMENT_ID).gap(16);
         stack.child(UiText.of(NAMESPACE_ENVIRONMENT_ID + "-note",
                 "A ${VAR} in an LLM config takes your own variable first, then the variable of the "
                         + "namespace you work in, then the server's environment. The variables of a namespace "
                         + "are shared with everyone in it; its admins set them."));
         List<NamespaceDefinition> created = namespaces.stream()
-                .filter(ns -> !ns.id().equals(defaultNamespace) && ns.isAdmin(me))
+                .filter(ns -> !(defaultOpen && ns.id().equals(defaultNamespace)) && ns.isAdmin(me))
                 .toList();
         if (created.isEmpty()) {
             stack.child(UiText.of(NAMESPACE_ENVIRONMENT_ID + "-none",
@@ -246,11 +250,6 @@ public class ProfilePage extends AdminPage {
             table.row(row);
         }
         return table;
-    }
-
-    public static UiNode namespaces(Actor me, List<NamespaceDefinition> namespaces, Namespace defaultNamespace,
-                                    Namespace active) {
-        return namespaces(me, namespaces, defaultNamespace, true, active);
     }
 
     /**

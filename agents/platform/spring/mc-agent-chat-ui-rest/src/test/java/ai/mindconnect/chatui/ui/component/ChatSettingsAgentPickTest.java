@@ -54,6 +54,36 @@ class ChatSettingsAgentPickTest {
         assertThat(out).contains("\"url\":\"/chat/api/sessions/s-1/settings/agent\"");
     }
 
+    /** Agent and model changed in one go: the picked agent with the picked model, not the agent's own. */
+    @Test
+    void anotherAgentWithAnotherModelKeepsTheModel() {
+        var applied = ChatSettingsComponent.applied(SECRETARY, ChatAgent.id(DEFAULT_CHAT), DEFAULT_CHAT,
+                new Values("openai-default", "You are the user's secretary."));
+
+        assertThat(applied.referTo()).isEqualTo(ChatAgent.id(SECRETARY));
+        assertThat(applied.own().id()).isEqualTo(ChatAgent.id(SECRETARY));
+        assertThat(ChatAgent.model(applied.own())).isEqualTo("openai-default");
+        assertThat(applied.own().definition().instructions()).isEqualTo("You are the user's secretary.");
+    }
+
+    @Test
+    void anotherAgentAsItIsIsReferredTo() {
+        var applied = ChatSettingsComponent.applied(SECRETARY, ChatAgent.id(DEFAULT_CHAT), DEFAULT_CHAT,
+                new Values("claude-default", "You are the user's secretary."));
+
+        assertThat(applied).isEqualTo(new ChatSettingsComponent.Applied(ChatAgent.id(SECRETARY), null));
+    }
+
+    @Test
+    void theChatsOwnAgentWithAnotherModelBecomesTheChatsOwn() {
+        var applied = ChatSettingsComponent.applied(DEFAULT_CHAT, ChatAgent.id(DEFAULT_CHAT), DEFAULT_CHAT,
+                new Values("openai-default", ""));
+
+        assertThat(applied.referTo()).isNull();
+        assertThat(ChatAgent.model(applied.own())).isEqualTo("openai-default");
+        assertThat(applied.own().definition().instructions()).isEqualTo("You are a skilled assistant.");
+    }
+
     @Test
     void anAgentOfNoIdIsNeverTheCurrentOne() {
         assertThat(ChatSettingsComponent.valuesFor(SECRETARY, null, CURRENT, SUBMITTED).systemPrompt())

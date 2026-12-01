@@ -234,7 +234,7 @@ public class ChatUiController {
     }
 
     /**
-     * Either an agent takes over, or the model and the prompt below it do.
+     * An agent takes over, with the model and the prompt below it where they differ from its own.
      * Tools are never written from here: a chat changing its model must not
      * lose what it switched on, and only a different agent drops them, since
      * its own tools are the point of switching.
@@ -250,22 +250,17 @@ public class ChatUiController {
         var body = new FormBody(raw);
         String agentId = body.str("agentId");
 
-        var effective = effective(session);
         var def = agentId == null || agentId.isBlank() ? null
                 : agentManagement.find(AgentId.of(agentId))
                         .orElseThrow(() -> new IllegalArgumentException("No such agent: " + agentId));
-        // Another agent takes the chat over as it is, which is what the picker promises. The agent the
-        // chat already refers to stays referred to while the form says what the agent says; a model or
-        // a prompt that differs makes the chat's definition its own, as does a chat without an agent.
-        boolean another = def != null && !ChatAgent.id(def).equals(boundAgentId(session));
-        boolean untouched = def != null && differing(body.str("systemPrompt"), def.definition().instructions()) == null
-                && differing(body.str("llmConfigName"), ChatAgent.model(def)) == null;
-        if (another || untouched) {
-            sessionManagement.useAgent(sessionId, def.id());
-        } else {
-            own(session, effective, ChatAgent.withPromptAndModel(effective.definition(),
-                    orKeep(body.str("systemPrompt"), effective.definition().instructions()),
-                    orKeep(body.str("llmConfigName"), ChatAgent.model(effective))));
+        var applied = ai.mindconnect.chatui.ui.component.ChatSettingsComponent.applied(def, boundAgentId(session),
+                effective(session), new ai.mindconnect.chatui.ui.component.ChatSettingsComponent.Values(
+                        body.str("llmConfigName"), body.str("systemPrompt")));
+        if (applied.referTo() != null) {
+            sessionManagement.useAgent(sessionId, applied.referTo());
+        }
+        if (applied.own() != null) {
+            own(session, applied.own(), applied.own().definition());
         }
         var saved = sessionManagement.find(sessionId).orElseThrow();
         String userId = userId(user);
@@ -657,14 +652,6 @@ public class ChatUiController {
             Use `todo_write` to publish a plan before starting anything with
             several steps.
             """;
-
-    /** {@code null} when the submitted value says nothing other than the agent's own. */
-    private static String differing(String submitted, String agentsOwn) {
-        if (submitted == null || submitted.isBlank()) {
-            return null;
-        }
-        return submitted.strip().equals(String.valueOf(agentsOwn).strip()) ? null : submitted;
-    }
 
     /**
      * Reuses the agent's own binding for every name it already has: bare names
@@ -1552,8 +1539,11 @@ public class ChatUiController {
                         sessionStreams.rememberText(channelId,
                                 publishPatch(bus, liveView.streamToken(pendingId, cumulativeText.toString())));
                     }
-                    case SessionStreamEvent.Steered steered -> publishPatch(bus, liveView.steered(
-                            MessageComponent.userBubble(SessionOwnership.idOf(session), TurnMessage.user(steered.text()))));
+                    case SessionStreamEvent.Steered steered -> publishPatch(bus,
+                            ai.mindconnect.chatui.ui.component.SubAgentMessage.of(steered.text())
+                                    .map(said -> liveView.steeredBySubAgent(said.speaker(), said.bubble()))
+                                    .orElseGet(() -> liveView.steered(MessageComponent.userBubble(
+                                            SessionOwnership.idOf(session), TurnMessage.user(steered.text())))));
                     case TurnStreamEvent.MessageWritten appended -> {
                         if (appended.message().type() == TurnMessage.Type.TOOL_CALL) {
                             // The message carrying this call carries the thought before it too,
@@ -1855,7 +1845,6 @@ public class ChatUiController {
         final java.util.UUID parentTaskId;
         java.util.Map<String, Object> input;   // may be null for sub-agents (no args at start)
         String output;
-        long durationMs;
         boolean done;
         final long startedAt = System.currentTimeMillis();
 
@@ -1949,7 +1938,6 @@ public class ChatUiController {
         LiveTask lt = findOpenTool(live.tasks, toolName, parentTaskId);
         if (lt == null) return;
         lt.output = outcome.output();
-        lt.durationMs = outcome.durationMs();
         lt.done = true;
         var card = TaskCardComponent.finishedTool(lt.nodeId, toolName,
                 TaskCardComponent.prettyJson(lt.input, objectMapper), outcome);
@@ -2011,7 +1999,8 @@ public class ChatUiController {
         // Not a REPLACE of the card, which would wipe the streamed children.
         SessionId subSession = live.taskToSession.get(taskId);
         String tid = subSession != null ? subSession.value() : taskId.toString();
-        var summary = TaskCardComponent.doneSubAgentSummary(tid, lt.name, lt.durationMs);
+        // No event carries a sub-agent's duration: the card measures from its own start.
+        var summary = TaskCardComponent.doneSubAgentSummary(tid, lt.name, System.currentTimeMillis() - lt.startedAt);
         var answer = TaskCardComponent.subAgentAnswer(tid, text);
         publishPatch(live.bus, live.view.streamSubAgentDone(summary, TaskCardComponent.stackId(tid), answer));
         if (lt.nodeId.equals(live.openTaskNodeId)) live.openTaskNodeId = null;

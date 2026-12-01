@@ -61,6 +61,46 @@ public final class ChatSettingsComponent implements UiComponent {
     public record Values(String llmConfigName, String systemPrompt) { }
 
     /**
+     * What Apply does.
+     *
+     * @param referTo the agent the chat refers to from now on; {@code null} to leave that as it is
+     * @param own     the definition the chat runs on as its own, under the agent it was taken from;
+     *                {@code null} when the chat follows {@code referTo}
+     */
+    public record Applied(AgentId referTo, ManagedAgent own) { }
+
+    /**
+     * The picked agent is referred to while the form says what that agent says. A model or a prompt
+     * that differs makes the chat's definition its own: the picked agent's when it is another one, else
+     * the one the chat runs on, each with what the form changed.
+     *
+     * @param picked    the agent picked, {@code null} for none
+     * @param bound     the agent the chat refers to now, {@code null} for none
+     * @param effective what the chat runs on now
+     * @param submitted what the fields hold; a blank field keeps what the agent has
+     */
+    public static Applied applied(ManagedAgent picked, AgentId bound, ManagedAgent effective, Values submitted) {
+        if (picked != null && !differs(submitted.systemPrompt(), picked.definition().instructions())
+                && !differs(submitted.llmConfigName(), ChatAgent.model(picked))) {
+            return new Applied(picked.id(), null);
+        }
+        boolean another = picked != null && !ChatAgent.id(picked).equals(bound);
+        ManagedAgent base = another ? picked : effective;
+        ManagedAgent own = base.withDefinition(ChatAgent.withPromptAndModel(base.definition(),
+                orKeep(submitted.systemPrompt(), base.definition().instructions()),
+                orKeep(submitted.llmConfigName(), ChatAgent.model(base))));
+        return new Applied(another ? picked.id() : null, own);
+    }
+
+    private static boolean differs(String submitted, String agentsOwn) {
+        return submitted != null && !submitted.isBlank() && !submitted.strip().equals(String.valueOf(agentsOwn).strip());
+    }
+
+    private static String orKeep(String submitted, String current) {
+        return submitted == null || submitted.isBlank() ? current : submitted;
+    }
+
+    /**
      * What the model and the prompt field show once an agent is picked in the
      * dialog, so they say what Apply will do: a different agent takes over
      * with its own model and prompt; the chat's current agent shows what the

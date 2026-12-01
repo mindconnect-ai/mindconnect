@@ -91,9 +91,9 @@ public final class ToolCallHistory {
                 String displayName;
                 if (isSubAgent) {
                     displayName = extractSubAgentName(argsByCallId.get(callId)).orElse("sub-agent");
-                    header = failed
-                            ? TaskCardComponent.failedSubAgentHeader(displayName)
-                            : TaskCardComponent.doneSubAgentHeader(displayName, duration);
+                    header = failed ? TaskCardComponent.failedSubAgentHeader(displayName)
+                            : m.durationMillis().isPresent() ? TaskCardComponent.doneSubAgentHeader(displayName, duration)
+                            : TaskCardComponent.historicSubAgentHeader(displayName);
                 } else {
                     displayName = toolName;
                     header = failed

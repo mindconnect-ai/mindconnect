@@ -113,6 +113,10 @@ public final class MessageComponent {
         if (AttachmentPlugin.VIEW_TOOL.equals(m.message().metadata().get(INSERTED_BY))) {
             return reshownItem(m);
         }
+        var fromSubAgent = isUser ? SubAgentMessage.of(m.message().text()) : java.util.Optional.<SubAgentMessage>empty();
+        if (fromSubAgent.isPresent()) {
+            return subAgentItem(m, fromSubAgent.get());
+        }
         String speaker = isUser ? "You" : agent.definition().name();
         String time    = timeFormat.format(m.sentAt());
         String label   = speaker + "  [" + time + "]" + messageTokenSuffix(m);
@@ -129,13 +133,25 @@ public final class MessageComponent {
                     .onClick(trigger(on(ChatUiController.class).regenerate(sessionId.value(), seq, null))));
         }
 
-        // Sub-agent sessions are not cleaned up.
-        item.action(UiAction.icon("delete-" + m.id(), "Delete from here").icon("trash-2")
+        return item.action(deleteFromHere(m));
+    }
+
+    /** Not the user's: no regenerating from it, and its sender on the speaker line. */
+    private UiList.Item subAgentItem(ManagedMessage m, SubAgentMessage said) {
+        String label = said.speaker() + "  [" + timeFormat.format(m.sentAt()) + "]";
+        return UiList.Item.of(m.id(), label)
+                .content(UiMarkdown.of("msg-" + m.id(), said.bubble())
+                        .withCssClass(MessageListComponent.SUB_AGENT_CSS))
+                .action(deleteFromHere(m));
+    }
+
+    /** Sub-agent sessions are not cleaned up. */
+    private UiAction deleteFromHere(ManagedMessage m) {
+        return UiAction.icon("delete-" + m.id(), "Delete from here").icon("trash-2")
                 .style(UiAction.Style.DANGER)
                 .confirm("Delete this message and all following messages?")
                 .onClick(trigger(on(ChatUiController.class)
-                        .deleteMessages(sessionId.value(), seq, Integer.MAX_VALUE, null))));
-        return item;
+                        .deleteMessages(sessionId.value(), m.sequence(), Integer.MAX_VALUE, null)));
     }
     /**
      * An attachment shown to the assistant again is not the user's message,

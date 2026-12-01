@@ -281,9 +281,10 @@ public final class TaskCardComponent implements UiComponent {
             stack.child(UiMarkdown.of("subanswer-" + taskId, MarkdownText.safe(answer))
                     .<UiMarkdown>withCssClass("sub-agent-answer bot-message"));
         }
+        // A sub-session's history keeps no duration of the run, so the stored card shows none.
         String header = running         ? runningSubAgentHeader(call.agentName())
                 : outcome.failed()      ? failedSubAgentHeader(call.agentName())
-                :                         doneSubAgentHeader(call.agentName(), outcome.durationMs());
+                :                         historicSubAgentHeader(call.agentName());
         return new TaskCardComponent(call.nodeId(), header, stack, running, summaryId(taskId));
     }
 
@@ -325,6 +326,10 @@ public final class TaskCardComponent implements UiComponent {
 
     public static String doneSubAgentHeader(String agentName, long durationMs) {
         return "✓ ↳ " + agentName + "  (" + durationMs + " ms)";
+    }
+
+    public static String historicSubAgentHeader(String agentName) {
+        return "✓ ↳ " + agentName;
     }
 
     public static String failedSubAgentHeader(String agentName) {
