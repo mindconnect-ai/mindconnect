@@ -179,18 +179,13 @@ public class AdminLayoutFactory {
         UserId user = currentUserId().orElse(null);
         if (user == null) return Optional.empty();
         Namespace active = current.namespace();
-        // Only the namespaces of this host's brand: an alternative the page would refuse is worse than none.
-        List<NamespaceDefinition> mine = service.forUser(user, hostNamespace().orElse(null));
+        // Only the namespaces this address serves: an alternative the switch would refuse is worse than none.
+        HostNamespaces byHost = hostNamespaces.getIfAvailable(HostNamespaces::none);
+        List<NamespaceDefinition> mine = byHost.servedOf(currentHost(), service.forUser(user), service);
         String activeLabel = mine.stream().filter(ns -> ns.id().equals(active)).map(NamespaceDefinition::label)
                 .findFirst().orElse(active.value());
         return Optional.of(new AdminLayout.NamespaceSwitch(active.value(), activeLabel,
                 mine.stream().map(ns -> new AdminLayout.NamespaceSwitch.Entry(ns.id().value(), ns.label())).toList()));
-    }
-
-    /** The namespace the host of this request stands for, if it stands for one. */
-    private Optional<Namespace> hostNamespace() {
-        HostNamespaces byHost = hostNamespaces.getIfAvailable();
-        return byHost == null ? Optional.empty() : byHost.namespaceOf(currentHost());
     }
 
     /** The brand for the host this request came in on; the top-level settings when it matches none. */

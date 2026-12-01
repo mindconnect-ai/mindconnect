@@ -3,6 +3,9 @@ package ai.mindconnect.agent.starter.namespace;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 
+import ai.mindconnect.namespace.domain.NamespaceDefinition;
+
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -49,6 +52,17 @@ public interface HostNamespaces {
         return namespaceService.find(namespace)
                 .map(definition -> definition.belongsTo(brand))
                 .orElseGet(() -> brand == null);
+    }
+
+    /**
+     * Of {@code namespaces}, those {@code host} {@link #serves}: what a page under that address may
+     * offer to switch to, since a switch to any other is refused.
+     *
+     * @param host the host name of the request; null off a request
+     */
+    default List<NamespaceDefinition> servedOf(String host, List<NamespaceDefinition> namespaces,
+                                               NamespaceService namespaceService) {
+        return namespaces.stream().filter(ns -> serves(host, ns.id(), namespaceService)).toList();
     }
 
     /** No host binds a namespace: what an installation without brands does. */

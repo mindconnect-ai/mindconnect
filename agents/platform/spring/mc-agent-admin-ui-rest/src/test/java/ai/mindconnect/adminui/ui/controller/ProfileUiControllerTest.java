@@ -63,7 +63,7 @@ class ProfileUiControllerTest {
 
     private ProfileUiController controller(boolean authEnabled) {
         return new ProfileUiController(tokens, users, namespaces, new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
-                ScopeSupplier.fixed(Namespace.DEFAULT), authEnabled).clock(Clock.fixed(NOW, ZoneOffset.UTC));
+                ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(), authEnabled).clock(Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -204,7 +204,7 @@ class ProfileUiControllerTest {
                 java.util.List.of(ai.mindconnect.namespace.domain.Email.of("alice@local")));
         closed.create("acme", null, UserId.of("alice"));
         ProfileUiController inClosed = new ProfileUiController(tokens, users, closed, new NamespaceMembers(closed, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
-                ScopeSupplier.fixed(Namespace.DEFAULT), true).clock(Clock.fixed(NOW, ZoneOffset.UTC));
+                ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(), true).clock(Clock.fixed(NOW, ZoneOffset.UTC));
 
         String invited = json(inClosed.invite(user("alice"), "acme", Map.of("email", "bob@local")));
 
@@ -272,7 +272,7 @@ class ProfileUiControllerTest {
         namespaces.invite(new Namespace("acme"), UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
         users.selectNamespace(UserId.of("bob"), new Namespace("acme"));
         ProfileUiController inAcme = new ProfileUiController(tokens, users, namespaces, new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
-                ScopeSupplier.fixed(new Namespace("acme")), true).clock(Clock.fixed(NOW, ZoneOffset.UTC));
+                ScopeSupplier.fixed(new Namespace("acme")), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(), true).clock(Clock.fixed(NOW, ZoneOffset.UTC));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         var answer = inAcme.leave(user("bob"), "acme", request);
@@ -341,7 +341,7 @@ class ProfileUiControllerTest {
                 java.util.List.of(ai.mindconnect.namespace.domain.Email.of("alice@local")));
         closed.create("acme", null, UserId.of("alice"));
         ProfileUiController inClosed = new ProfileUiController(tokens, users, closed, new NamespaceMembers(closed, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
-                ScopeSupplier.fixed(Namespace.DEFAULT), true).clock(Clock.fixed(NOW, ZoneOffset.UTC));
+                ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(), true).clock(Clock.fixed(NOW, ZoneOffset.UTC));
         String defaultTable = "\"" + EnvironmentVariables.namespaceTableId(Namespace.DEFAULT) + "\"";
         assertThat(json(inClosed.profile(user("alice"), principal("alice")))).contains(defaultTable);
 
