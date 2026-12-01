@@ -1,16 +1,12 @@
 package ai.mindconnect.filestore.port.out;
 
 import ai.mindconnect.scope.TenantScope;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.ServiceLoader;
 
 /**
- * SPI for file-store backends, discovered via {@link ServiceLoader}. The filesystem store is not one:
- * the runtime builds it with its own mapper factory, which a backend found by
- * the {@link ServiceLoader} has no way to be given.
+ * SPI for file-store backends, registered for the {@link java.util.ServiceLoader} and found by type
+ * in {@code mc-file-store}. The filesystem store is not one: the runtime builds it with its own
+ * mapper factory, which a backend found by the {@code ServiceLoader} has no way to be given.
  */
 public interface FileStoreBackend {
 
@@ -22,16 +18,4 @@ public interface FileStoreBackend {
      * it works in the namespace {@code scope} names for each call.
      */
     FileStore open(Map<String, String> config, TenantScope scope);
-
-    static List<FileStoreBackend> discover() {
-        List<FileStoreBackend> backends = new ArrayList<>();
-        for (FileStoreBackend backend : ServiceLoader.load(FileStoreBackend.class)) {
-            backends.add(backend);
-        }
-        return backends;
-    }
-
-    static Optional<FileStoreBackend> byType(String type) {
-        return discover().stream().filter(b -> b.type().equals(type)).findFirst();
-    }
 }
