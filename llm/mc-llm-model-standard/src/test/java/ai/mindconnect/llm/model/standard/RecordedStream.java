@@ -24,6 +24,11 @@ public record RecordedStream(LlmChatStreamChunk.Done done, LlmCallEvent event) {
 
     /** Streams {@code sseBody} to one call of {@code chatModel} for {@code model}. */
     public static RecordedStream play(LlmChatModel chatModel, String model, String sseBody) {
+        return play(chatModel, model, sseBody, Cancellation.none());
+    }
+
+    /** As {@link #play(LlmChatModel, String, String)}, with the caller's {@code cancellation}. */
+    public static RecordedStream play(LlmChatModel chatModel, String model, String sseBody, Cancellation cancellation) {
         HttpServer server;
         try {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -46,7 +51,7 @@ public record RecordedStream(LlmChatStreamChunk.Done done, LlmCallEvent event) {
             chatModel.chatStreaming(endpoint,
                     TestModelSettings.of(endpoint.baseUrl(), model, 0.7, 1024, Map.of())
                             .request(List.of(LlmMessage.user("hi"))),
-                    chunks::add, Cancellation.none(), events::add);
+                    chunks::add, cancellation, events::add);
             return new RecordedStream((LlmChatStreamChunk.Done) chunks.get(chunks.size() - 1), events.get(0));
         } finally {
             server.stop(0);

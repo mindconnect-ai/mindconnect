@@ -129,7 +129,7 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
         }
 
         Call[] call = { httpClient.newCall(httpRequest(endpoint, request, body)) };
-        cancellation.registerAbort(() -> call[0].cancel());
+        Cancellation.Registration abort = cancellation.registerAbort(() -> call[0].cancel());
 
         int textTokenCount = 0;
         int inputTokens = 0;
@@ -191,6 +191,8 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
                     new LlmChatStreamChunk.Done(finish, inputTokens, outputTokens, cachedInputTokens, reasoningTokens));
             trace.reportFailure(listener, errorStatus, errorBody);
             throw e;
+        } finally {
+            abort.unregister();
         }
 
         LlmChatStreamChunk.Done done = new LlmChatStreamChunk.Done(finish, inputTokens, outputTokens,
