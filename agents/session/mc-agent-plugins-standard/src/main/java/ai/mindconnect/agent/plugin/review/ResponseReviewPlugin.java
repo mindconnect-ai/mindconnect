@@ -13,10 +13,12 @@ import org.slf4j.LoggerFactory;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
@@ -50,21 +52,56 @@ public final class ResponseReviewPlugin implements Plugin {
     /** The key of {@link #REVIEWERS} before 0.9: still read, as queued turns and hand-written agent files carry it. */
     private static final String EARLIER_REVIEWERS = "responseReviewers";
 
+    private static final String REVIEWER = "reviewer";
+    private static final String VERDICT = "verdict";
+
     /**
-     * The {@link SessionEvent} that a reviewer has begun: the answer
-     * is written, and whoever shows the turn would otherwise show nothing
-     * while it is read. Its details name the {@link #REVIEWER}.
+     * The event that a reviewer has begun: the answer is written, and whoever shows the turn would
+     * otherwise show nothing while it is read. Read with {@code event.as(ResponseReviewPlugin.REVIEW_STARTED)}.
      */
-    public static final String REVIEW_STARTED = "review.started";
+    public static final EventType<ReviewStarted> REVIEW_STARTED = new EventType<>("review.started",
+            details -> new ReviewStarted(text(details, REVIEWER)));
 
-    /** The notice that a reviewer is done; its details name the {@link #REVIEWER} and its {@link #VERDICT}. */
-    public static final String REVIEW_FINISHED = "review.finished";
+    /** The event that a reviewer is done; read with {@code event.as(ResponseReviewPlugin.REVIEW_FINISHED)}. */
+    public static final EventType<ReviewFinished> REVIEW_FINISHED = new EventType<>("review.finished",
+            details -> new ReviewFinished(text(details, REVIEWER), Verdict.of(text(details, VERDICT))));
 
-    /** In a review notice: the reviewing agent's name. */
-    public static final String REVIEWER = "reviewer";
+    /** What a reviewer made of the answer. */
+    public enum Verdict {
+        PASSED, MODIFIED, BLOCKED, FAILED;
 
-    /** In a {@link #REVIEW_FINISHED} notice: {@code PASSED}, {@code MODIFIED}, {@code BLOCKED} or {@code FAILED}. */
-    public static final String VERDICT = "verdict";
+        /** The verdict told as {@code name}; {@link #FAILED} for one this version does not know. */
+        static Verdict of(String name) {
+            for (Verdict verdict : values()) {
+                if (verdict.name().equals(name)) {
+                    return verdict;
+                }
+            }
+            return FAILED;
+        }
+    }
+
+    /** A reviewer has begun reading the answer. */
+    public record ReviewStarted(String reviewer) implements StreamEvent {
+        @Override public String kind() {
+            return REVIEW_STARTED.kind();
+        }
+
+        @Override public Map<String, Object> toDetails() {
+            return StreamEvent.detailsOf(REVIEWER, reviewer);
+        }
+    }
+
+    /** A reviewer is done with the answer. */
+    public record ReviewFinished(String reviewer, Verdict verdict) implements StreamEvent {
+        @Override public String kind() {
+            return REVIEW_FINISHED.kind();
+        }
+
+        @Override public Map<String, Object> toDetails() {
+            return StreamEvent.detailsOf(REVIEWER, reviewer, VERDICT, verdict.name());
+        }
+    }
 
     /** The plugin's name, and the {@link ModelCall#purpose()} of the reviewers' calls. */
     private static final String NAME = "response-review";
@@ -132,22 +169,21 @@ public final class ResponseReviewPlugin implements Plugin {
                     LOG.warn("There is no reviewer '{}'; the answer goes on without its review", name);
                     continue;
                 }
-                notify(registry, context, REVIEW_STARTED, Map.of(REVIEWER, name));
+                notify(registry, context, new ReviewStarted(name));
                 String verdict = ask(registry, context, reviewer.get(), question, response, before).strip();
                 if (verdict.regionMatches(true, 0, BLOCK, 0, BLOCK.length())) {
                     response = verdict.substring(BLOCK.length()).strip();
-                    notify(registry, context, REVIEW_FINISHED, Map.of(REVIEWER, name, VERDICT, "BLOCKED"));
+                    notify(registry, context, new ReviewFinished(name, Verdict.BLOCKED));
                     break;
                 }
                 boolean rewritten = !verdict.isEmpty() && !PASS.matcher(verdict).matches();
                 if (rewritten) {
                     response = verdict;
                 }
-                notify(registry, context, REVIEW_FINISHED,
-                        Map.of(REVIEWER, name, VERDICT, rewritten ? "MODIFIED" : "PASSED"));
+                notify(registry, context, new ReviewFinished(name, rewritten ? Verdict.MODIFIED : Verdict.PASSED));
             } catch (RuntimeException e) {
                 LOG.warn("Reviewer '{}' failed; the answer goes on without its review: {}", name, e.toString());
-                notify(registry, context, REVIEW_FINISHED, Map.of(REVIEWER, name, VERDICT, "FAILED"));
+                notify(registry, context, new ReviewFinished(name, Verdict.FAILED));
             }
         }
         if (response.strip().equals(answer.text().strip())) {
@@ -157,10 +193,13 @@ public final class ResponseReviewPlugin implements Plugin {
     }
 
     /** Tells whoever follows the session; nobody, where the runtime has no one to tell. */
-    private static void notify(PluginRegistry registry, AgentContext context, String kind,
-                               Map<String, Object> details) {
+    private static void notify(PluginRegistry registry, AgentContext context, StreamEvent event) {
         registry.find(SessionEventPublisher.class).ifPresent(events -> events.publish(
-                new SessionEvent(kind, context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(), details)));
+                SessionEvent.of(context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(), event)));
+    }
+
+    private static String text(Map<String, Object> details, String key) {
+        return details.get(key) instanceof String text ? text : null;
     }
 
     private static int lastIndexOfUser(List<TurnMessage> said) {
