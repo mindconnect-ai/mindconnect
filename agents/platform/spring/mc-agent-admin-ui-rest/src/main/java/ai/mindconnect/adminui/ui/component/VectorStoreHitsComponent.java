@@ -47,7 +47,7 @@ public final class VectorStoreHitsComponent implements UiComponent {
                 .column(UiTable.Column.text("score", "Score"))
                 .column(UiTable.Column.text("chunk", "Chunk"));
         for (String key : metaKeys) {
-            table.column(UiTable.Column.text("m-" + key, capitalize(key)));
+            table.column(UiTable.Column.text("m-" + key, CollapsibleGroups.capitalize(key)));
         }
         table.column(UiTable.Column.text("text", "Text"));
 
@@ -65,10 +65,6 @@ public final class VectorStoreHitsComponent implements UiComponent {
             table.row(row);
         }
         return table;
-    }
-
-    private static String capitalize(String key) {
-        return key.isEmpty() ? key : Character.toUpperCase(key.charAt(0)) + key.substring(1);
     }
 
     private static String firstChars(String text) {
