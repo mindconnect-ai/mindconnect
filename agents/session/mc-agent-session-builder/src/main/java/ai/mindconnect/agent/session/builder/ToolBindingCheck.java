@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.session.builder;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,7 +20,7 @@ import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 /**
- * Checks once per agent, at its first offer, that each of its bindings finds its tool among every tool
+ * Checks once per agent and set of bindings, at its first offer, that each of its bindings finds its tool among every tool
  * source of the runtime. Without a tool registry the tools handed to the builder are the whole truth: a
  * binding that shapes a tool none has fails the turn, since what it says would be lost without a word.
  * With a registry the installation decides which tools there are: a tool it switched off is left out
@@ -32,7 +33,8 @@ final class ToolBindingCheck {
     private final Supplier<List<SessionToolResolver>> toolResolvers;
     private final Supplier<Optional<ToolRegistry>> toolRegistry;
     private final Logger log;
-    private final Set<AgentDefinition> checked = ConcurrentHashMap.newKeySet();
+    /** The bindings last checked, per agent name: a change of another setting does not add an entry or check again. */
+    private final Map<String, List<ToolBinding>> checked = new ConcurrentHashMap<>();
     /** Agent name and tool name of each line said. */
     private final Set<List<String>> told = ConcurrentHashMap.newKeySet();
 
@@ -46,7 +48,7 @@ final class ToolBindingCheck {
     /** {@code offered} as it is, once the agent's bindings are checked. */
     List<ToolDefinition> check(AgentContext context, List<ToolDefinition> offered) {
         AgentDefinition agent = context.agent();
-        if (checked.contains(agent)) {
+        if (agent.tools().equals(checked.get(agent.name()))) {
             return offered;
         }
         ToolResolver toolResolver = SessionToolResolver.combinedEachTime(toolResolvers).forSession(agent, context.session());
@@ -56,7 +58,7 @@ final class ToolBindingCheck {
         } else {
             missing(agent, toolResolver, offered).forEach(binding -> tellLeftOut(agent, binding, registry.get()));
         }
-        checked.add(agent);
+        checked.put(agent.name(), agent.tools());
         return offered;
     }
 

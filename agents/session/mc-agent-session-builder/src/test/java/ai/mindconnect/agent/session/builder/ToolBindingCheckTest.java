@@ -63,6 +63,19 @@ class ToolBindingCheckTest {
     }
 
     @Test
+    void a_variant_of_the_agent_with_the_same_bindings_is_not_checked_again() {
+        ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), () -> Optional.of(registry(Optional.empty())),
+                logger());
+
+        for (int rounds = 1; rounds <= 5; rounds++) {
+            check.check(new AgentContext(null, AGENT.withMaxRounds(rounds), null), OFFERED);
+        }
+        check.check(new AgentContext(null, AGENT.withToolBindings(ToolBinding.of("lookup")), null), OFFERED);
+
+        assertThat(asked).as("once for the five variants, once for the changed bindings").hasValue(2);
+    }
+
+    @Test
     void without_a_registry_a_shaping_binding_to_an_unknown_tool_fails() {
         ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), Optional::empty, logger());
 

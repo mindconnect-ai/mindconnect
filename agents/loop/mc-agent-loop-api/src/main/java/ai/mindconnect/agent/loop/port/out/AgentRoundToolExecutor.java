@@ -40,6 +40,10 @@ public interface AgentRoundToolExecutor {
      */
     void cancel(String turnId);
 
+    /** The turn is over without waiting for anything: what was kept for it may go. */
+    default void turnEnded(String turnId) {
+    }
+
     /**
      * The calls started for {@code turnId} that wait for someone outside —
      * a tool that asked instead of answering, a call that needs approval

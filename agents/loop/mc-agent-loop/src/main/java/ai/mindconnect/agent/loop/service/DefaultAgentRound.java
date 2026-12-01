@@ -80,6 +80,11 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     @Override
+    public void turnEnded(String turnId) {
+        agentRoundToolExecutor.turnEnded(turnId);
+    }
+
+    @Override
     public List<Interruption> waitingInterruptions(String turnId) {
         return agentRoundToolExecutor.waitingInterruptions(turnId);
     }

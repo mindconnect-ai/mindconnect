@@ -318,6 +318,22 @@ class TaskQueueWithPluginsTest {
     }
 
     @Test
+    void the_same_call_with_its_numbers_read_back_in_another_type_is_still_the_same_call()
+            throws InterruptedException {
+        // The refused call's arguments as a store reads them back (a Long), the repeat as the model wrote it.
+        model.script.add(call("c1", "bash", Map.of("lines", 3L)));
+        model.script.add(call("c2", "bash", Map.of("lines", 3)));
+        model.script.add(TurnMessage.assistant("Then not."));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Show it"));
+        Interruption first = awaitRest(turnId).interruptions().get(0);
+        turns.resume(turnId, List.of(InterruptionAnswer.reject(first.id(), "")));
+
+        assertThat(awaitRest(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(toolResults(turnId)).hasSize(2);
+    }
+
+    @Test
     void a_question_to_the_user_interrupts_and_the_answer_is_the_tools_result() throws InterruptedException {
         model.script.add(call("c1", "ask_user", Map.of("question", "Which city?")));
         model.script.add(TurnMessage.assistant("Berlin it is."));

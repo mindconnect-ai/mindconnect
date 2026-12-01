@@ -47,6 +47,10 @@ public interface AgentRound {
      */
     void cancel(String turnId);
 
+    /** The turn is over without waiting for anything: what its rounds kept for it may go. */
+    default void turnEnded(String turnId) {
+    }
+
     /** The calls of the turn that wait for someone outside; none when every open call waits for a tool. */
     default List<Interruption> waitingInterruptions(String turnId) {
         return List.of();

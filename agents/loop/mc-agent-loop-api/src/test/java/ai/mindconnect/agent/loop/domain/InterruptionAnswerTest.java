@@ -58,4 +58,14 @@ class InterruptionAnswerTest {
         assertThat(stored.approved()).isTrue();
         assertThat(stored.remember()).isTrue();
     }
+
+    @Test
+    void a_refusal_ends_each_sentence_once() {
+        assertThat(InterruptionAnswer.reject("c1", "Not now.").refusal())
+                .startsWith("The user did not approve this call: Not now. Do not request it again;");
+        assertThat(InterruptionAnswer.reject("c1", "too risky").refusal())
+                .startsWith("The user did not approve this call: too risky. Do not request it again;");
+        assertThat(InterruptionAnswer.reject("c1", "").refusal())
+                .startsWith("The user did not approve this call. Do not request it again;");
+    }
 }

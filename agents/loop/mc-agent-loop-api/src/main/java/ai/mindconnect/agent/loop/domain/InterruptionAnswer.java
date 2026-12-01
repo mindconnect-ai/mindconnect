@@ -81,8 +81,10 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
      * declined, the note if there is one, and that it is not to ask for the same call again.
      */
     public String refusal() {
-        return "The user did not approve this call" + text().map(note -> ": " + note).orElse("")
-                + ". Do not request it again; go on without it, or ask the user what to do instead.";
+        String declined = "The user did not approve this call" + text().map(note -> ": " + note.strip()).orElse("");
+        // A note that ends its own sentence gets no second full stop.
+        return declined + (declined.matches("(?s).*[.!?]$") ? "" : ".")
+                + " Do not request it again; go on without it, or ask the user what to do instead.";
     }
 
     /** What was said — the reply of {@link #text}, the note of {@link #reject}; empty where nothing, or only blanks, was. */

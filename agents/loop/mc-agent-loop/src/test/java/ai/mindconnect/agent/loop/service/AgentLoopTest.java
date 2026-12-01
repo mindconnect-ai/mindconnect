@@ -125,6 +125,7 @@ class AgentLoopTest {
         private final Map<String, ToolResult> results = new HashMap<>();
         private final List<String> executed = new ArrayList<>();
         private final List<String> cancelled = new ArrayList<>();
+        private final List<String> ended = new ArrayList<>();
 
         void finishes(String callId, String output) {
             results.put(callId, ToolResult.ok(output));
@@ -145,6 +146,10 @@ class AgentLoopTest {
 
         @Override public void cancel(String requestId) {
             cancelled.add(requestId);
+        }
+
+        @Override public void turnEnded(String requestId) {
+            ended.add(requestId);
         }
     }
 
@@ -280,6 +285,21 @@ class AgentLoopTest {
         assertThat(f.llm.askedWith).hasSize(1);
         assertThat(f.llm.askedWith.get(0).get(0).content())
                 .containsExactly(new ContentPart.Text("what is this?"), image);
+    }
+
+    @Test
+    void the_executor_hears_that_a_turn_ended_but_not_while_it_waits() {
+        Fixture f = Fixture.create();
+        f.llm.answer(modelToolCall("c1", "slow"))
+             .answer(TurnMessage.assistant("done"));
+        f.executor.stillRunning("c1");
+
+        f.start();
+        assertThat(f.executor.ended).isEmpty();
+
+        f.executor.finishes("c1", "found it");
+        f.resume();
+        assertThat(f.executor.ended).containsExactly(REQUEST);
     }
 
     @Test
