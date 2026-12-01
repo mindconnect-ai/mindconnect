@@ -61,7 +61,7 @@ final class StopWaiters implements TaskListener {
 
     /** Completes with the turn once it has ended or waits for an answer. */
     CompletableFuture<Turn> whenStopped(TurnId turnId) {
-        return waitFor(() -> turnService.find(turnId).filter(turn -> turn.status().isFinal() || turn.waitsForAnswer()));
+        return waitFor(() -> turnService.find(turnId).filter(Turn::standsStill));
     }
 
     SessionStatus sessionStatus(SessionId sessionId) {

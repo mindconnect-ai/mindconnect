@@ -141,7 +141,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
                     || calledByIt(event, started, beingStarted)) {
                 listener.onEvent(event);
             }
-            boolean stops = event.is(EventType.DONE) || event.is(EventType.FAILED) || event.is(EventType.CANCELLED) || event.is(EventType.WAITING);
+            boolean stops = event.endsTurn() || event.is(EventType.WAITING);
             if (stops) {
                 // Waits while the turn is set going: a stop heard before its id is known is not lost.
                 synchronized (beingStarted) {
@@ -182,7 +182,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     /** The turn when it is over or waits for an answer; empty while it still goes on. */
     private Optional<Turn> standingStill(TurnId turnId) {
-        return Optional.ofNullable(turnId).flatMap(turnService()::find).filter(turn -> turn.status().isFinal() || turn.waitsForAnswer());
+        return Optional.ofNullable(turnId).flatMap(turnService()::find).filter(Turn::standsStill);
     }
 
     @Override

@@ -282,9 +282,9 @@ public final class DefaultAgentLoop implements AgentLoop {
                 events.add(new TurnStreamEvent.ToolCallStarted(call.callId(), call.toolName(), call.arguments(), i));
             }
         } else if (message.type() == TurnMessage.Type.TOOL_RESULT) {
-            String callId = String.valueOf(message.metadata().get("callId"));
-            String toolName = String.valueOf(message.metadata().getOrDefault("toolName", "tool"));
-            events.add(Boolean.TRUE.equals(message.metadata().get("failed"))
+            String callId = String.valueOf(message.callId().orElse(null));
+            String toolName = message.toolName().orElse("tool");
+            events.add(message.failed()
                     ? new TurnStreamEvent.ToolCallFailed(callId, toolName, message.text())
                     : new TurnStreamEvent.ToolCallResult(callId, toolName, message.text()));
         }

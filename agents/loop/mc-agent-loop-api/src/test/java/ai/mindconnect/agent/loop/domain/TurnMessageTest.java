@@ -135,4 +135,18 @@ class TurnMessageTest {
                 .containsExactly("first", "answer", "second In German.", "found");
         assertThat(changed.instructions()).isEqualTo("You help.");
     }
+
+    @Test
+    void a_tool_result_names_its_call_its_tool_and_whether_it_failed() {
+        TurnMessage failed = TurnMessage.toolResult("c1", "bash", "no such file", true);
+        TurnMessage dispatched = TurnMessage.dispatched("c2");
+
+        assertThat(failed.callId()).contains("c1");
+        assertThat(failed.toolName()).contains("bash");
+        assertThat(failed.failed()).isTrue();
+        assertThat(dispatched.callId()).contains("c2");
+        assertThat(dispatched.toolName()).isEmpty();
+        assertThat(dispatched.failed()).isFalse();
+        assertThat(TurnMessage.assistant("Hi").callId()).isEmpty();
+    }
 }

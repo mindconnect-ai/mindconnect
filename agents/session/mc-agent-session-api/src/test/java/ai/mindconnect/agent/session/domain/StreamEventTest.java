@@ -201,4 +201,13 @@ class StreamEventTest {
         assertThat(List.of(SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(), new TurnStreamEvent.TextDelta("x"))))
                 .noneMatch(SessionEvent::ofSubAgent);
     }
+
+    @ParameterizedTest
+    @MethodSource("everyKind")
+    void only_done_failed_and_cancelled_end_a_turn(Told<?> told) {
+        boolean ends = told.type() == EventType.DONE || told.type() == EventType.FAILED
+                || told.type() == EventType.CANCELLED;
+
+        assertThat(told.event().endsTurn()).isEqualTo(ends);
+    }
 }

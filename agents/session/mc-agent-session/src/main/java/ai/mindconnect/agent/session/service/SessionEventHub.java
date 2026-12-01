@@ -16,7 +16,6 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -148,8 +147,7 @@ public final class SessionEventHub implements SessionEventPublisher {
                     switch (event.value()) {
                         case Happened happened -> {
                             SessionEvent said = happened.event();
-                            boolean itsEnd = said.turnId().filter(turnId::equals).isPresent()
-                                    && (said.is(EventType.DONE) || said.is(EventType.FAILED) || said.is(EventType.CANCELLED));
+                            boolean itsEnd = said.turnId().filter(turnId::equals).isPresent() && said.endsTurn();
                             if (itsEnd ? over.compareAndSet(false, true) : !over.get()) {
                                 listener.onEvent(said);
                             }
