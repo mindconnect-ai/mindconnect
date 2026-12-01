@@ -55,17 +55,11 @@
         <!-- UiDiagram adapter — depends on api + mc-semantic-ui-ext-diagram -->
         <module>mc-workflow-ui-diagram</module>
 
-        <!-- Spring Boot test harness for the UiDiagram editor pipeline -->
-        <module>mc-workflow-ui-diagram-app</module>
-
         <!-- SPI auto-configuration — depends on api; language/http/spel modules are test-scoped -->
         <module>mc-workflow-spi-lookup</module>
 
         <!-- Integration test suite — depends on all modules above -->
         <module>mc-workflow-test</module>
-
-        <!-- swing ui -->
-        <module>mc-workflow-swing-ui</module>
 
         <!-- Embeddable semantic-ui workflow admin + its standalone app -->
         <module>mc-workflow-admin-rest</module>

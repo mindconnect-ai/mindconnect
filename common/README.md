@@ -16,7 +16,6 @@ used on its own — pull in just the one you need.
 | Module | Purpose |
 |--------|---------|
 | `mc-common` | Domain primitives and shared types |
-| `mc-file-manager` | File storage / upload / download utilities |
 | `mc-webscraper` | Web scraping and content extraction |
 | `mc-pathaccessor` | Navigate and read/write nested object & JSON paths |
 | `mc-script-mini` | Minimal embeddable script runner |

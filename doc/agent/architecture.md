@@ -33,7 +33,6 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
 - **`common/`** — shared, dependency-light libraries
   - `mc-common`: domain primitives and shared types
   - `mc-schema`: typed model of the JSON-Schema subset used for tool signatures and workflow params
-  - `mc-file-manager`: file storage / upload / download utilities
   - `mc-webscraper`: web scraping and content extraction (jsoup + Playwright backends)
   - `mc-pathaccessor`: navigate / read / write nested object & JSON paths
   - `mc-script-mini`: minimal embeddable script runner (MiniScript)
@@ -59,7 +58,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
   - `mc-workflow-step-form`: a halt step that carries a semantic-ui form
   - `mc-workflow-dsl-puml`: build workflows from PlantUML
   - `mc-workflow-admin-rest`, `mc-workflow-admin-app`: embeddable workflow admin UI + standalone app
-  - `mc-workflow-ui-diagram`, `mc-workflow-ui-diagram-app`, `mc-workflow-swing-ui`: UIs
+  - `mc-workflow-ui-diagram`: diagram view of a workflow
   - `mc-workflow-spi-lookup`, `mc-workflow-test`: pluggable-step lookup, test fixtures
 
 - **`agents/`** — the agentic runtime (the centerpiece), split along a

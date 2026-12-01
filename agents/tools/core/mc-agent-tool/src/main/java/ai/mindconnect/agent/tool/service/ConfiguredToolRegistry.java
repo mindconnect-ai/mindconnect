@@ -2,12 +2,10 @@ package ai.mindconnect.agent.tool.service;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import ai.mindconnect.agent.tool.domain.ToolVariable;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 /**
@@ -51,21 +49,6 @@ public final class ConfiguredToolRegistry extends ForwardingToolRegistry {
     @Override
     protected Predicate<String> hidden() {
         return disabled::contains;
-    }
-
-    /**
-     * The declarations of the sources still on offer. A {@code ToolFactory}
-     * this installation switched off takes its variables with it — there is
-     * nothing left to fill them in for. A provider declares under its group,
-     * which is no tool name, so switching off one tool of a bundle leaves the
-     * bundle's credentials alone: the rest of it still needs them. Connections
-     * stay untouched for the same reason.
-     */
-    @Override
-    public List<ToolVariable> declaredVariables() {
-        return delegate.declaredVariables().stream()
-                .filter(variable -> !disabled.contains(variable.declaredBy()))
-                .toList();
     }
 
     @Override

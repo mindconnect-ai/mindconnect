@@ -26,7 +26,7 @@ public class ConnectionSetupCheck implements SetupCheck {
     public static final String KEY_PREFIX = "setup.connection.";
 
     /**
-     * The profile page, where the user attaches a connection and fills in tool variables;
+     * The profile page, where the user attaches a connection;
      * {@code AdminLayout.PROFILE_URL} again, because the UI packages depend on this one.
      */
     static final String PROFILE = "/admin/profile";

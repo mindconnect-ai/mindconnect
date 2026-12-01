@@ -5,7 +5,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.domain.ToolVariable;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.Connections;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
@@ -328,33 +327,6 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
                 ? Connections.none()
                 : environment.get(Connections.class).orElse(Connections.none());
         return ConnectionBoundTool.wrap(tool, spec, lookup, caller);
-    }
-
-    @Override
-    public List<ToolVariable> declaredVariables() {
-        // Name wins once: a second, differently worded declaration would put
-        // two rows in front of the user for one value. Factories first.
-        Map<String, ToolVariable> byName = new LinkedHashMap<>();
-        for (ToolFactory factory : factoriesByName.values()) {
-            collect(byName, factory.userVariables(), factory.name());
-        }
-        for (MultiToolProvider provider : ready()) {
-            collect(byName, provider.userVariables(), groupOrDefault(provider.group()));
-        }
-        return List.copyOf(byName.values());
-    }
-
-    /** Stamps each declaration with the source it came from and keeps the first of a name. */
-    private static void collect(Map<String, ToolVariable> byName, List<ToolVariable> declared, String source) {
-        if (declared == null) return;
-        for (ToolVariable variable : declared) {
-            if (variable == null) continue;
-            ToolVariable previous = byName.putIfAbsent(variable.name(), variable.declaredBy(source));
-            if (previous != null && !source.equals(previous.declaredBy())) {
-                log.debug("Variable '{}' is declared by '{}' and by '{}' — keeping the first",
-                        variable.name(), previous.declaredBy(), source);
-            }
-        }
     }
 
     @Override

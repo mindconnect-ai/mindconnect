@@ -44,7 +44,7 @@ The same chain feeds the workflow engine's built-in `env` variable: a workflow
 run from the admin, from a chat (as a tool) or as a vector-store ingestion reads
 `${env.OPENAI_API_KEY}` the same way.
 
-### Variables a tool asks you for
+### Variables a tool reads for you
 
 :::note A variable or a connection?
 A variable is right when an operator *could* set the value once for everybody —
@@ -54,25 +54,11 @@ person may have two. Those are [connections](./admin-ui/index.md#connections)
 and live on their own tab, not here.
 :::
 
-Some tools need something only you can supply — your mailbox, your own key for
-a service. Such a tool
-[declares](./creating-a-tool.md#asking-the-user-for-something-uservariables)
-the variables it needs, and the installation does the asking rather than
-leaving you to guess the names:
-
-- what has a **sensible default** is written for you on your first request
-  after signing in — a port, a protocol, a default folder;
-- everything declared is listed on your profile under *Your variables*, in a
-  second table saying what each one is, which tools use it, and whether it is
-  set. **Set** opens the form with the name already in it;
-- what is **required** and has no value anywhere raises a
-  [notification](./admin-ui/index.md#notifications) that goes away by itself
-  once you fill the value in.
-
-A variable is never created empty: an empty user variable would answer the
-lookup and cut off the namespace and the server behind it. And nothing is asked
-of you for a name the namespace or the process already answers — an operator
-who put the value in the server's environment for everyone has settled it.
+Some tools need something only you can supply, such as your own key for a
+service. Such a tool [reads it per call](./creating-a-tool.md#a-value-per-user-read-it-per-call)
+through the chain above, so a variable of that name on your profile under
+*Your variables* is what it uses. Set no empty variable: it would answer the
+lookup and cut off the namespace and the server behind it.
 
 A config that says `${OPENAI_API_KEY}` therefore uses your key when you have
 one, the namespace's when it has one, and the server's otherwise; the

@@ -57,7 +57,6 @@
         <module>filestore/mc-file-store-file</module>
         <module>common/mc-pathaccessor</module>
         <module>common/mc-script-mini</module>
-        <module>common/mc-file-manager</module>
         <module>common/mc-webscraper</module>
         <module>common/mc-initial-data</module>
         <module>common/mc-initial-data-spring</module>
@@ -94,10 +93,8 @@
         <module>workflow/mc-workflow-step-form</module>
         <module>workflow/mc-workflow-dsl-puml</module>
         <module>workflow/mc-workflow-ui-diagram</module>
-        <module>workflow/mc-workflow-ui-diagram-app</module>
         <module>workflow/mc-workflow-spi-lookup</module>
         <module>workflow/mc-workflow-test</module>
-        <module>workflow/mc-workflow-swing-ui</module>
         <module>workflow/mc-workflow-admin-rest</module>
         <module>workflow/mc-workflow-admin-app</module>
 

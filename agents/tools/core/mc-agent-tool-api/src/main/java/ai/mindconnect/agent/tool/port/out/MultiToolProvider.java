@@ -5,7 +5,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.domain.ToolVariable;
 
 import java.util.Optional;
 import java.util.Set;
@@ -44,13 +43,6 @@ public interface MultiToolProvider {
 
     /** Lets go of whatever this provider holds for one session; idempotent. */
     default void releaseSession(SessionId sessionId) {}
-
-    /**
-     * The user variables this provider's tools need somebody to fill in; see
-     * {@link ToolFactory#userVariables()}. Declared for the whole bundle,
-     * because one set of credentials is what its tools share.
-     */
-    default java.util.List<ToolVariable> userVariables() { return java.util.List.of(); }
 
     /**
      * The account this provider's tools run on; see

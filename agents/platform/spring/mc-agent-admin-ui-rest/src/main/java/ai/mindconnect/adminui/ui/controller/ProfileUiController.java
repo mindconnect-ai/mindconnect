@@ -3,7 +3,6 @@ package ai.mindconnect.adminui.ui.controller;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.adminui.service.NamespaceMembers;
 import ai.mindconnect.adminui.setup.ToolConnections;
-import ai.mindconnect.adminui.setup.ToolVariables;
 import ai.mindconnect.adminui.setup.UserTools;
 import ai.mindconnect.adminui.ui.component.UserToolsComponent;
 import ai.mindconnect.adminui.ui.component.ConnectionsComponent;
@@ -11,7 +10,6 @@ import ai.mindconnect.adminui.ui.page.ProfilePage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
-import ai.mindconnect.agent.tool.domain.ToolVariable;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -44,7 +42,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * The signed-in user's profile page: API tokens, namespaces, variables.
@@ -68,9 +65,7 @@ public class ProfileUiController {
     private final NamespaceMembers members;
     private final ScopeSupplier scope;
     private final boolean authEnabled;
-    /** What the installed tools declare they need from a user; null on a host without tools. */
-    private ToolVariables toolVariables;
-    /** What they ask to be connected, and what this user attached; null likewise. */
+    /** What the installed tools ask to be connected, and what this user attached; null on a host without tools. */
     private ToolConnections toolConnections;
     /** What this user keeps in their own tool account; null on a host that keeps none. */
     private UserTools userToolsUi;
@@ -100,13 +95,11 @@ public class ProfileUiController {
      * needed for a profile — each tab says so, or is left out, where its part is missing.
      */
     @org.springframework.beans.factory.annotation.Autowired
-    void optionalParts(org.springframework.beans.factory.ObjectProvider<ToolVariables> toolVariables,
-                       org.springframework.beans.factory.ObjectProvider<ToolConnections> toolConnections,
+    void optionalParts(org.springframework.beans.factory.ObjectProvider<ToolConnections> toolConnections,
                        org.springframework.beans.factory.ObjectProvider<UserTools> userTools,
                        org.springframework.beans.factory.ObjectProvider<UserToolUiController> userToolRows,
                        org.springframework.beans.factory.ObjectProvider<UserTimeZone> userTimeZone,
                        org.springframework.beans.factory.ObjectProvider<UserMemoryUiController> memoryUi) {
-        this.toolVariables = toolVariables.getIfAvailable();
         this.toolConnections = toolConnections.getIfAvailable();
         this.userToolsUi = userTools.getIfAvailable();
         this.userToolUiController = userToolRows.getIfAvailable();
@@ -134,7 +127,7 @@ public class ProfileUiController {
                         tokens.list(id), authEnabled),
                 new ProfilePage.NamespaceChoice(namespaceService.forUser(id), namespaceService.defaultNamespace(),
                         namespaceService.defaultIsOpen(), scope.namespace()),
-                new ProfilePage.ToolSetup(toolVariableRows(id), connectionCards(id),
+                new ProfilePage.ToolSetup(connectionCards(id),
                         toolConnections != null && toolConnections.available(),
                         userToolUiController == null ? List.of() : userToolUiController.rows(id),
                         userToolsUi == null ? java.util.Map.of() : userToolsUi.catalogue(),
@@ -261,15 +254,6 @@ public class ProfileUiController {
         return dialog(ENVIRONMENT_DIALOG_ID, "Add variable", ProfilePage.environmentForm(null));
     }
 
-    /** A name no tool declares is not refused: it is the plain form again. */
-    @GetMapping("/environment/new/{name}")
-    public UiPatch newDeclaredVariable(@PathVariable("name") String name) {
-        return declared(name)
-                .map(variable -> dialog(ENVIRONMENT_DIALOG_ID, "Set " + variable.title(),
-                        ProfilePage.environmentForm(variable, null)))
-                .orElseGet(() -> dialog(ENVIRONMENT_DIALOG_ID, "Add variable", ProfilePage.environmentForm(null)));
-    }
-
     /** Replaces the value of a variable with that name; a refused name keeps the dialog open with the reason. */
     @PostMapping("/environment")
     public UiPatch addVariable(@CurrentUser UserId id, @RequestBody Map<String, Object> raw) {
@@ -284,8 +268,6 @@ public class ProfileUiController {
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(ENVIRONMENT_DIALOG_ID))
                 .patch(UiPatch.Operation.replace(ProfilePage.ENVIRONMENT_ID, ProfilePage.environment(updated.environment())))
-                .patch(UiPatch.Operation.replace(ProfilePage.TOOL_VARIABLES_ID,
-                        ProfilePage.toolVariables(toolVariableRows(id))))
                 .toast(UiToast.success("Configs referring to ${" + name + "} now use your value.").title("Variable saved"));
     }
 
@@ -294,8 +276,6 @@ public class ProfileUiController {
         boolean removed = userService.removeVariable(id, name);
         return UiPatch.of()
                 .patch(UiPatch.Operation.replace(ProfilePage.ENVIRONMENT_ID, ProfilePage.environment(userService.environment(id))))
-                .patch(UiPatch.Operation.replace(ProfilePage.TOOL_VARIABLES_ID,
-                        ProfilePage.toolVariables(toolVariableRows(id))))
                 .toast(removed
                         ? UiToast.success("Configs referring to ${" + name + "} fall back to the namespace's or the server's value.").title("Variable removed")
                         : UiToast.error("You have no variable called " + name + ".").title("Nothing removed"));
@@ -375,27 +355,12 @@ public class ProfileUiController {
         }
     }
 
-    /** What the tools declare, as this user stands to each — empty on a host that has no tools. */
-    private List<ProfilePage.ToolVariableRow> toolVariableRows(UserId id) {
-        if (toolVariables == null) return List.of();
-        return toolVariables.declared().stream()
-                .map(variable -> new ProfilePage.ToolVariableRow(variable,
-                        toolVariables.isSetByUser(id, variable.name()),
-                        toolVariables.resolvesElsewhere(variable.name())))
-                .toList();
-    }
-
     private List<ConnectionsComponent.Card> connectionCards(UserId id) {
         if (toolConnections == null) return List.of();
         return toolConnections.specs().stream()
                 .map(spec -> new ConnectionsComponent.Card(spec, toolConnections.of(id, spec.provider()),
                         toolConnections.tester(spec.provider()).isPresent()))
                 .toList();
-    }
-
-    private Optional<ToolVariable> declared(String name) {
-        if (toolVariables == null || name == null) return Optional.empty();
-        return toolVariables.declared().stream().filter(v -> v.name().equals(name)).findFirst();
     }
 
     private static UiPatch dialog(String id, String title, UiNode body) {

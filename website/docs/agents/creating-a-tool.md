@@ -54,7 +54,6 @@ public interface ToolFactory {
     default boolean isAvailable() { return true; } // disable when config is missing
     default String unavailableBecause() { … }   // why not, shown where the tool is listed
     default Map<String, Object> overridesSchema() { return Map.of(); } // per-agent config knobs
-    default List<ToolVariable> userVariables() { return List.of(); }   // see below
     default Optional<ConnectionSpec> connectionSpec() { return Optional.empty(); } // see below
     Tool create(ToolBinding binding, Optional<ToolCallScope> caller);
 }
@@ -277,60 +276,18 @@ A factory should request **only** what it uses — there is no shared
 god-context. If a required value is missing, return `false` from
 `isAvailable()` and the tool is quietly left out instead of crashing the agent.
 
-## Asking the user for something: `userVariables()`
+## A value per user: read it per call
 
-Some tools cannot be configured once for everybody. An API key an installation
-buys is one value in the server's environment; a *mailbox* is one per person,
-and nobody but its owner can supply it.
-
-A tool source therefore **declares** what it needs from a user, and the
-installation does the asking:
+Some values cannot be configured once for everybody: a user may bring their
+own key for a service. Such a value is a `${VAR}` like any other and comes
+from the `EnvVarResolver` chain — the user's own variable first, then the
+namespace's, then the process's. Ask for it *per call*, never at `bind` time:
+a resolver answers for whoever the current call runs for, so a value captured
+in a field would be the first caller's.
 
 ```java
-@Override
-public List<ToolVariable> userVariables() {
-    return List.of(
-        ToolVariable.required("MC_EMAIL_HOST", "Mail server", "Your IMAP server, e.g. imap.gmail.com."),
-        ToolVariable.secret("MC_EMAIL_PASSWORD", "Mailbox password", "An app-specific one where your provider offers it."),
-        ToolVariable.withDefault("MC_EMAIL_PORT", "Mail port", "993 for IMAP over TLS.", "993"),
-        ToolVariable.optional("MC_SMTP_HOST", "SMTP server", "Leave empty and the mailbox is read-only."));
-}
+MailAccount account = MailAccount.from(env.require(EnvVarResolver.class));   // per call
 ```
-
-What each kind means:
-
-| Factory | Required | Secret | Has a default |
-|---------|----------|--------|---------------|
-| `required(…)` | yes | no | no |
-| `secret(…)` | yes | yes | no |
-| `optionalSecret(…)` | no | yes | no |
-| `withDefault(…, value)` | no | no | yes |
-| `optional(…)` | no | no | no |
-
-What the installation does with it, on a user's first request after signing in:
-
-- a variable with a **default** that neither the user, their namespace nor the
-  process has is **written for them**, so the common case needs no typing;
-- every declared variable is listed on their profile under *Your variables*,
-  with a **Set** action that opens the form already named;
-- every **required** one that nobody has a value for raises a
-  [notification](./admin-ui/index.md#notifications) pointing at that page.
-
-Two rules worth knowing:
-
-- **Declaring is not reading.** At call time the value still comes from the
-  `EnvVarResolver` chain like any other `${VAR}` — the user's own first, then
-  the namespace's, then the process's. Ask for it *per call*, never at `bind`
-  time: a resolver answers for whoever the current call runs for, so a value
-  captured in a field would be the first caller's.
-
-  ```java
-  MailAccount account = MailAccount.from(env.require(EnvVarResolver.class));   // per call
-  ```
-
-- **Nothing is ever created empty.** A blank user variable would *answer* the
-  lookup and cut off the namespace and the server behind it, so a value that
-  cannot be guessed is asked for rather than invented.
 
 `isAvailable()` is the wrong place for "has this user configured it?": it is
 decided once, at bind time, for the whole installation, and the first user to
@@ -558,9 +515,9 @@ missing) makes the entire bundle disappear.
    `MultiToolProvider` instead.)
 3. Add `META-INF/services/ai.mindconnect.agent.tool.port.out.ToolFactory` (or
    `…tool.port.out.MultiToolProvider`) with the class name.
-4. Needs something only the user can supply? Declare it — a value with
-   [`userVariables()`](#asking-the-user-for-something-uservariables), a whole
-   account with [`connectionSpec()`](#running-on-the-users-own-account-connectionspec).
+4. Needs something only the user can supply? Read a value
+   [per call](#a-value-per-user-read-it-per-call); declare a whole account
+   with [`connectionSpec()`](#running-on-the-users-own-account-connectionspec).
 5. Test it without a model: [`ScriptedModel`](./embedding.md#testing-an-agent-without-a-model)
    makes the model call the tool and checks what the model read back.
 6. Put the module on the agent runtime's classpath.

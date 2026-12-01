@@ -128,7 +128,6 @@ package tool {
     +bind(env: ToolEnvironment): void
     +isAvailable(): boolean
     +releaseSession(sessionId: SessionId): void
-    +userVariables(): java.util.List<ToolVariable>
     +connectionSpec(): Optional<ConnectionSpec>
     +connectionTester(): Optional<ConnectionTester>
     +create(toolName: String, binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
@@ -184,7 +183,6 @@ package tool {
     +resolve(binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
     +knownToolNames(): Set<String>
     +toolNamesByGroup(): Map<String, Set<String>>
-    +declaredVariables(): java.util.List<ToolVariable>
     +connectionSpecs(): java.util.List<ConnectionSpec>
     +connectionSpecOf(toolName: String): java.util.Optional<ConnectionSpec>
     +connectionTesterOf(provider: String): java.util.Optional<ConnectionTester>
@@ -236,22 +234,6 @@ package tool {
     {static} +of(env: ToolEnvironment): TimeZones
     {static} +parse(id: String): Optional<ZoneId>
   }
-  class ToolVariable {
-    -name: String
-    -title: String
-    -description: String
-    -required: boolean
-    -secret: boolean
-    -defaultValue: String
-    -declaredBy: String
-    {static} +required(name: String, title: String, description: String): ToolVariable
-    {static} +secret(name: String, title: String, description: String): ToolVariable
-    {static} +optionalSecret(name: String, title: String, description: String): ToolVariable
-    {static} +withDefault(name: String, title: String, description: String, defaultValue: String): ToolVariable
-    {static} +optional(name: String, title: String, description: String): ToolVariable
-    +declaredBy(source: String): ToolVariable
-    +hasDefault(): boolean
-  }
   interface ToolConnection {
     +key(): String
     +label(): String
@@ -274,7 +256,6 @@ package tool {
     +isAvailable(): boolean
     +unavailableBecause(): String
     +overridesSchema(): java.util.Map<String, Object>
-    +userVariables(): java.util.List<ToolVariable>
     +connectionSpec(): ConnectionSpec
     +connectionTester(): java.util.Optional<ConnectionTester>
     {static} +of(tool: Tool): ToolFactory
@@ -305,7 +286,6 @@ package tool {
     +toolNamesByGroup(): Map<String, Set<String>>
     +overridesSchema(toolName: String): Map<String, Object>
     +subgroupOf(toolName: String): String
-    +declaredVariables(): List<ToolVariable>
     +connectionSpecs(): List<ConnectionSpec>
     +connectionSpecOf(toolName: String): Optional<ConnectionSpec>
     +connectionTesterOf(provider: String): Optional<ConnectionTester>
@@ -321,7 +301,6 @@ package tool {
     {static} -agentSpeaksForItself(binding: ToolBinding): boolean
     +knownToolNames(): Set<String>
     +toolNamesByGroup(): Map<String, Set<String>>
-    +declaredVariables(): java.util.List<ToolVariable>
     +connectionSpecs(): java.util.List<ConnectionSpec>
     +connectionSpecOf(toolName: String): java.util.Optional<ConnectionSpec>
     +connectionTesterOf(provider: String): java.util.Optional<ConnectionTester>
@@ -363,8 +342,6 @@ package tool {
     +connectionSpecOf(toolName: String): Optional<ConnectionSpec>
     +connectionTesterOf(provider: String): Optional<ConnectionTester>
     -bindConnection(spec: ConnectionSpec, tool: Tool, scope: ToolCallScope): Tool
-    +declaredVariables(): List<ToolVariable>
-    {static} -collect(byName: Map<String, ToolVariable>, declared: List<ToolVariable>, source: String): void
     +toolNamesByGroup(): Map<String, Set<String>>
     -ready(): List<MultiToolProvider>
     {static} -groupOrDefault(group: String): String
@@ -517,7 +494,6 @@ AliasTool --> Tool : delegate
 RequiredParamsTool --> Tool : delegate
 MapToolEnvironment ..> Builder
 Builder ..> MapToolEnvironment
-MultiToolProvider ..> ToolVariable
 MultiToolProvider ..> ConnectionSpec
 MultiToolProvider ..> ConnectionTester
 MultiToolProvider ..> Tool
@@ -528,7 +504,6 @@ ConnectionBoundTool ..> Tool
 ConnectionBoundTool ..> ToolConnection
 ConfiguredToolRegistry --> ToolRegistry : delegate
 ConfiguredToolRegistry ..> Tool
-ConfiguredToolRegistry ..> ToolVariable
 ConfiguredToolRegistry ..> ConnectionSpec
 ConfiguredToolRegistry ..> ConnectionTester
 ToolCallScope --> ToolCallScope : CURRENT
@@ -546,21 +521,18 @@ LocalWorkspaceFiles ..> WorkspaceEntry
 LocalWorkspaceFiles ..> LocalFile
 CommandRunner ..> Result2
 WorkspaceWalker ..> Step
-ToolFactory ..> ToolVariable
 ToolFactory ..> ConnectionSpec
 ToolFactory ..> ConnectionTester
 ToolFactory ..> Tool
 ToolRepository ..> ToolSettings
 BoundConnections --> "*" ToolConnection : byParam
 ToolRegistry ..> Tool
-ToolRegistry ..> ToolVariable
 ToolRegistry ..> ConnectionSpec
 ToolRegistry ..> ConnectionTester
 OverlayToolRegistry --> ToolRegistry : delegate
 OverlayToolRegistry --> ToolRepository : repository
 OverlayToolRegistry --> Snapshot : snapshot
 OverlayToolRegistry ..> Tool
-OverlayToolRegistry ..> ToolVariable
 OverlayToolRegistry ..> ConnectionSpec
 OverlayToolRegistry ..> ConnectionTester
 OverlayToolRegistry ..> ToolSettings
@@ -571,7 +543,6 @@ SpiToolRegistry --> ToolEnvironment : environment
 SpiToolRegistry ..> ConnectionSpec
 SpiToolRegistry ..> ConnectionTester
 SpiToolRegistry ..> Tool
-SpiToolRegistry ..> ToolVariable
 UserToolSource ..> ToolBinding
 DescribedTool --> Tool : delegate
 ToolBundles --> "*" Bundle : bundles
@@ -603,7 +574,6 @@ ToolBundles --> "*" Bundle : bundles
 ' ToolCallScope mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolCallScope.java#ToolCallScope
 ' ConnectionSpec mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ConnectionSpec.java#ConnectionSpec
 ' TimeZones mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/TimeZones.java#TimeZones
-' ToolVariable mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolVariable.java#ToolVariable
 ' WorkspaceFiles mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceFiles.java#WorkspaceFiles
 ' LocalFile mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceFiles.java#LocalFile
 ' WorkspaceProvider mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceProvider.java#WorkspaceProvider
