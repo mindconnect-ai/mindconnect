@@ -30,9 +30,6 @@ public interface LlmTranscriptionModel {
     default LlmTranscriptionResult transcribe(LlmModelEndpoint endpoint, LlmTranscriptionModelRequest request,
                                               Consumer<String> onDelta) {
         LlmTranscriptionResult result = transcribe(endpoint, request);
-        if (onDelta != null && result.text() != null && !result.text().isEmpty()) {
-            onDelta.accept(result.text());
-        }
-        return result;
+        return result.deliveredTo(onDelta);
     }
 }

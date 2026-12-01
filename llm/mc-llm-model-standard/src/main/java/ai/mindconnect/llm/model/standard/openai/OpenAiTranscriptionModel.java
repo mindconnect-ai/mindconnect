@@ -179,10 +179,7 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
                                           Consumer<String> onDelta) throws IOException {
         String payload = response.body() != null ? response.body().string() : "";
         LlmTranscriptionResult result = parse(payload, responseFormat);
-        if (onDelta != null && result.text() != null && !result.text().isEmpty()) {
-            onDelta.accept(result.text());
-        }
-        return result;
+        return result.deliveredTo(onDelta);
     }
 
     /**

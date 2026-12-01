@@ -5,6 +5,7 @@ import ai.mindconnect.llm.model.standard.LlmCallEventBuilder;
 import ai.mindconnect.llm.model.standard.LlmHttpError;
 import ai.mindconnect.llm.model.standard.LlmWireLog;
 import ai.mindconnect.llm.model.standard.SseBlockReader;
+import ai.mindconnect.llm.model.standard.SseStreamingChatModel;
 import ai.mindconnect.llm.model.standard.ToolCallBuilder;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
@@ -192,13 +193,8 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
     private void onBlock(String block, LlmCallEventBuilder trace, StreamState state,
                          Consumer<LlmChatStreamChunk> handler) {
         trace.responseEvents().add(block);
-        for (String l : block.split("\n")) {
-            if (l.startsWith("data: ")) {
-                String data = l.substring(6).trim();
-                if (!data.isEmpty() && !"[DONE]".equals(data)) parseEvent(data, state, handler);
-                return;
-            }
-        }
+        String data = SseBlockReader.dataLine(block);
+        if (data != null && !data.isEmpty() && !"[DONE]".equals(data)) parseEvent(data, state, handler);
     }
 
     /** The {@code POST /v1/responses} body. Package-private for tests of the wire JSON. */
@@ -253,11 +249,8 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
         if (request.tools() != null && !request.tools().isEmpty()) {
             ArrayNode tools = root.putArray("tools");
             for (ToolDefinition tool : request.tools()) {
-                ObjectNode t = tools.addObject();
-                t.put("type", "function");
-                t.put("name", tool.name());
-                t.put("description", tool.description());
-                t.set("parameters", objectMapper.valueToTree(tool.parametersSchema()));
+                ObjectNode t = tools.addObject().put("type", "function");
+                SseStreamingChatModel.describeTool(t, tool, "parameters", objectMapper);
                 // Our schemas are not written for strict mode (all properties required, no extras).
                 t.put("strict", false);
             }
@@ -270,7 +263,7 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
             case TOOL -> input.addObject()
                     .put("type", "function_call_output")
                     .put("call_id", msg.toolCallId())
-                    .put("output", msg.content() != null ? msg.content() : "");
+                    .put("output", msg.contentOrEmpty());
             case ASSISTANT -> {
                 // Reasoning first — it belongs in front of the calls it led to.
                 // Only OpenAI's own items go back; another provider's thinking
@@ -310,7 +303,7 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
             default -> {
                 String role = msg.role() == MessageRole.SYSTEM ? "system" : "user";
                 if (!msg.hasMedia()) {
-                    input.addObject().put("role", role).put("content", msg.content() != null ? msg.content() : "");
+                    input.addObject().put("role", role).put("content", msg.contentOrEmpty());
                     return;
                 }
                 ObjectNode item = input.addObject().put("role", role);

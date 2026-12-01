@@ -18,12 +18,9 @@ import com.fasterxml.jackson.databind.Module;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
-import okhttp3.OkHttpClient;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
-import java.util.concurrent.TimeUnit;
 
 /**
  * The gateway as the harness wires it, with configs and prices per namespace
@@ -67,15 +64,16 @@ class LlmGatewayConfiguration {
         return new LlmConfigService(llmConfigRepository, llmPriceService);
     }
 
+    /** Closed with the context, so okhttp's threads do not outlive it. */
+    @Bean(destroyMethod = "close")
+    LlmStandardModelBundle llmModelBundle(ObjectMapper json) {
+        return LlmStandardModelBundle.create(json);
+    }
+
     @Bean
-    LlmChatGateway llmChat(LlmConfigRepository llmConfigRepository, ObjectMapper json) {
-        OkHttpClient http = new OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(120, TimeUnit.SECONDS)
-                .writeTimeout(30, TimeUnit.SECONDS)
-                .build();
+    LlmChatGateway llmChat(LlmConfigRepository llmConfigRepository, LlmStandardModelBundle llmModelBundle) {
         LlmConfigResolver resolver = new LlmConfigResolver(EnvVarResolver.system(), EncryptionHelper.noEncryption());
-        return new DefaultLlmChatGateway(llmConfigRepository, new LlmStandardModelBundle(http, json).chatModel(), resolver);
+        return new DefaultLlmChatGateway(llmConfigRepository, llmModelBundle.chatModel(), resolver);
     }
 
     @Bean

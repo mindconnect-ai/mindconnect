@@ -46,7 +46,6 @@ public class ClaudeChatModel extends SseStreamingChatModel {
     private static final Logger log = LoggerFactory.getLogger(ClaudeChatModel.class);
 
     private static final String ANTHROPIC_VERSION = "2023-06-01";
-    private static final MediaType JSON = MediaType.get("application/json");
 
     public ClaudeChatModel(OkHttpClient httpClient, ObjectMapper objectMapper) {
         super("Anthropic", httpClient, objectMapper);
@@ -230,7 +229,7 @@ public class ClaudeChatModel extends SseStreamingChatModel {
         List<LlmMessage> nonSystemMessages = new ArrayList<>();
         for (LlmMessage msg : request.messages()) {
             if (msg.role() == MessageRole.SYSTEM) {
-                root.put("system", msg.content() != null ? msg.content() : "");
+                root.put("system", msg.contentOrEmpty());
             } else {
                 nonSystemMessages.add(msg);
             }
@@ -245,7 +244,7 @@ public class ClaudeChatModel extends SseStreamingChatModel {
                 ObjectNode block = content.addObject();
                 block.put("type", "tool_result");
                 block.put("tool_use_id", msg.toolCallId());
-                block.put("content", msg.content() != null ? msg.content() : "");
+                block.put("content", msg.contentOrEmpty());
             } else if (msg.role() == MessageRole.ASSISTANT
                     && msg.toolCalls() != null && !msg.toolCalls().isEmpty()) {
                 ObjectNode msgNode = messages.addObject();
@@ -301,17 +300,14 @@ public class ClaudeChatModel extends SseStreamingChatModel {
             } else {
                 ObjectNode msgNode = messages.addObject();
                 msgNode.put("role", msg.role().name().toLowerCase(Locale.ROOT));
-                msgNode.put("content", msg.content() != null ? msg.content() : "");
+                msgNode.put("content", msg.contentOrEmpty());
             }
         }
 
         if (request.tools() != null && !request.tools().isEmpty()) {
             ArrayNode toolsNode = root.putArray("tools");
             for (ToolDefinition tool : request.tools()) {
-                ObjectNode toolNode = toolsNode.addObject();
-                toolNode.put("name", tool.name());
-                toolNode.put("description", tool.description());
-                toolNode.set("input_schema", objectMapper.valueToTree(tool.parametersSchema()));
+                describeTool(toolsNode.addObject(), tool, "input_schema", objectMapper);
             }
         }
 

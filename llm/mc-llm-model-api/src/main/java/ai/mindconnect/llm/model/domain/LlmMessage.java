@@ -37,6 +37,12 @@ public record LlmMessage(MessageRole role, List<LlmContent> parts, String toolCa
         return texts.isEmpty() ? null : String.join("\n", texts);
     }
 
+    /** {@link #content()}, or an empty string when there is no text block; what a provider's JSON wants. */
+    public String contentOrEmpty() {
+        String content = content();
+        return content != null ? content : "";
+    }
+
     /** Does any block carry media — an image or a document? */
     public boolean hasMedia() {
         return parts.stream().anyMatch(p -> !(p instanceof LlmContent.Text));

@@ -57,20 +57,6 @@ public class DefaultLlmChatGateway implements LlmChatGateway {
                               LlmCallListener listener) {
         LlmConfig config = resolveConfig(request);
         List<LlmConfig> chain = fallbackChain(config);
-        if (chain.size() == 1) {
-            try {
-                send(config, request, handler, cancellation, listener, request.configName());
-            } catch (LlmTransientException te) {
-                if (!cancellation.isCancelled() && (config.retry() == null || !config.retry().enabled())) {
-                    // The case worth seeing by itself: nothing was configured to absorb it, and an admin can fix that.
-                    log.warn("LLM transient error HTTP {} on config '{}' (model {}) — retry is off and no fallback "
-                            + "models are configured; the call fails", te.status(), config.name(), config.model());
-                }
-                throw te;
-            }
-            return;
-        }
-
         for (int i = 0; i < chain.size(); i++) {
             LlmConfig attempt = chain.get(i);
             // Once a chunk reached the caller the answer is this config's; no fallback may replace it.
@@ -89,10 +75,8 @@ public class DefaultLlmChatGateway implements LlmChatGateway {
             } catch (LlmTransientException te) {
                 boolean last = i == chain.size() - 1;
                 if (committed.get() || cancellation.isCancelled() || last) {
-                    if (last && !committed.get()) {
-                        log.error("LLM rate limit HTTP {}: config '{}' and all {} fallback(s) {} are exhausted — "
-                                        + "giving up",
-                                te.status(), config.name(), chain.size() - 1, names(chain.subList(1, chain.size())));
+                    if (last && !committed.get() && !cancellation.isCancelled()) {
+                        logGivingUp(te, config, chain);
                     }
                     throw te;
                 }
@@ -102,6 +86,17 @@ public class DefaultLlmChatGateway implements LlmChatGateway {
                         te.status(), attempt.name(), attempt.model(), next.name(), next.model(),
                         i + 1, chain.size() - 1);
             }
+        }
+    }
+
+    private static void logGivingUp(LlmTransientException te, LlmConfig config, List<LlmConfig> chain) {
+        if (chain.size() > 1) {
+            log.error("LLM rate limit HTTP {}: config '{}' and all {} fallback(s) {} are exhausted — giving up",
+                    te.status(), config.name(), chain.size() - 1, names(chain.subList(1, chain.size())));
+        } else if (config.retry() == null || !config.retry().enabled()) {
+            // The case worth seeing by itself: nothing was configured to absorb it, and an admin can fix that.
+            log.warn("LLM transient error HTTP {} on config '{}' (model {}) — retry is off and no fallback "
+                    + "models are configured; the call fails", te.status(), config.name(), config.model());
         }
     }
 

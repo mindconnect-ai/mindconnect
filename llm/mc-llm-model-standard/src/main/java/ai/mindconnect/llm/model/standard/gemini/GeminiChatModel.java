@@ -43,7 +43,6 @@ import java.util.function.Consumer;
 public class GeminiChatModel extends SseStreamingChatModel {
 
     private static final Logger log = LoggerFactory.getLogger(GeminiChatModel.class);
-    private static final MediaType JSON = MediaType.get("application/json");
 
 
     public GeminiChatModel(OkHttpClient httpClient, ObjectMapper objectMapper) {
@@ -166,7 +165,7 @@ public class GeminiChatModel extends SseStreamingChatModel {
             if (msg.role() == MessageRole.SYSTEM) {
                 ObjectNode sysInstruction = root.putObject("systemInstruction");
                 ArrayNode parts = sysInstruction.putArray("parts");
-                parts.addObject().put("text", msg.content() != null ? msg.content() : "");
+                parts.addObject().put("text", msg.contentOrEmpty());
             } else {
                 nonSystemMessages.add(msg);
             }
@@ -185,7 +184,7 @@ public class GeminiChatModel extends SseStreamingChatModel {
                 ObjectNode part = parts.addObject();
                 ObjectNode funcResp = part.putObject("functionResponse");
                 funcResp.put("name", toolNameById.getOrDefault(msg.toolCallId(), msg.toolCallId()));
-                funcResp.putObject("response").put("content", msg.content() != null ? msg.content() : "");
+                funcResp.putObject("response").put("content", msg.contentOrEmpty());
             } else if (msg.role() == MessageRole.ASSISTANT
                     && msg.toolCalls() != null && !msg.toolCalls().isEmpty()) {
                 turn.put("role", "model");
@@ -218,7 +217,7 @@ public class GeminiChatModel extends SseStreamingChatModel {
             } else {
                 turn.put("role", msg.role() == MessageRole.ASSISTANT ? "model" : "user");
                 ArrayNode parts = turn.putArray("parts");
-                parts.addObject().put("text", msg.content() != null ? msg.content() : "");
+                parts.addObject().put("text", msg.contentOrEmpty());
             }
         }
 
@@ -227,10 +226,7 @@ public class GeminiChatModel extends SseStreamingChatModel {
             ObjectNode toolObj = toolsNode.addObject();
             ArrayNode declarations = toolObj.putArray("functionDeclarations");
             for (ToolDefinition tool : request.tools()) {
-                ObjectNode decl = declarations.addObject();
-                decl.put("name", tool.name());
-                decl.put("description", tool.description());
-                decl.set("parameters", objectMapper.valueToTree(tool.parametersSchema()));
+                describeTool(declarations.addObject(), tool, "parameters", objectMapper);
             }
         }
 
