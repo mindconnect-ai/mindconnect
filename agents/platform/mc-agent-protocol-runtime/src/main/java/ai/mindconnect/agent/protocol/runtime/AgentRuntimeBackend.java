@@ -152,9 +152,9 @@ public final class AgentRuntimeBackend {
      * keep every response of its lifetime in memory. A turn still running keeps its response.
      */
     private void forgetEndedBefore(Instant cutoff) {
-        TurnService turns = registry.get(TurnService.class);
+        TurnService turnService = registry.get(TurnService.class);
         responses.entrySet().removeIf(entry -> entry.getValue().createdAt().isBefore(cutoff)
-                && turns.find(entry.getValue().turnId()).map(turn -> turn.status().isFinal()).orElse(true));
+                && turnService.find(entry.getValue().turnId()).map(turn -> turn.status().isFinal()).orElse(true));
     }
 
     private Optional<ResponseAssembler> ownedResponse(String responseId) {
