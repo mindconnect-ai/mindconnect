@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -68,6 +69,10 @@ public class FileTodoListRepository implements TodoListRepository {
         Path file = fileFor(sessionId);
         try {
             Files.deleteIfExists(file);
+            // The session's folder is shared; the last one out takes it.
+            Files.deleteIfExists(file.getParent());
+        } catch (DirectoryNotEmptyException kept) {
+            // Something else of the session is still in it.
         } catch (IOException e) {
             log.warn("Failed to delete todo list for session {}: {}", sessionId, e.getMessage());
         }
