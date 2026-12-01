@@ -3,6 +3,7 @@ package ai.mindconnect.agentrest.controller;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.domain.SkillId;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agentrest.service.SkillNameRule;
 import ai.mindconnect.common.StaleVersionException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -93,23 +94,17 @@ public class SkillApiController {
     }
 
     /**
-     * Why {@code skill} cannot be saved as it is, or {@code null} when it can:
-     * a name no model could type is the caller's mistake (400), and a name
-     * another stored skill has is a conflict (409) — the runtime looks skills
-     * up by name, so the second one would never be reached.
+     * {@link SkillNameRule} as an answer: a name no model could type is the
+     * caller's mistake (400), a name another stored skill has is a conflict (409).
      */
     private ResponseEntity<String> refusal(Skill skill) {
-        if (!skill.hasValidName()) {
-            return ResponseEntity.badRequest().body("Skill name '" + skill.name() + "' is not usable: use "
-                    + "lower-case letters, digits and dashes, starting with a letter or digit, at most "
+        return SkillNameRule.violation(skill, repository).map(violation -> switch (violation) {
+            case UNUSABLE -> ResponseEntity.badRequest().body("Skill name '" + skill.name() + "' is not usable: "
+                    + "use lower-case letters, digits and dashes, starting with a letter or digit, at most "
                     + "64 characters");
-        }
-        boolean taken = repository.findByName(skill.name())
-                .filter(other -> !other.id().equals(skill.id()))
-                .isPresent();
-        return taken
-                ? ResponseEntity.status(HttpStatus.CONFLICT).body("A skill named '" + skill.name() + "' already exists")
-                : null;
+            case TAKEN -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("A skill named '" + skill.name() + "' already exists");
+        }).orElse(null);
     }
 
     @Operation(summary = "Update a skill",
