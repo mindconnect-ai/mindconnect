@@ -188,7 +188,8 @@ public interface TurnService {
      * caller's to drop: cancelling it lets go of the wait.
      *
      * @return the turn as it stood then
-     * @throws IllegalArgumentException if there is no such turn
+     * @throws IllegalArgumentException if there is no such turn, also one that stood still and was
+     *         forgotten under the queue's retention before this call
      */
     CompletableFuture<Turn> whenStopped(TurnId turnId);
 

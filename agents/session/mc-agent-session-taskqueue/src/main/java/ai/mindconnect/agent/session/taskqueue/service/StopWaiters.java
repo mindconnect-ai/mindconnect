@@ -72,7 +72,7 @@ final class StopWaiters implements TaskListener {
      * Completes with the turn once it has ended or waits for an answer. The wait is in place before
      * the turn is looked up, so a stop after the lookup is heard, whatever the queue forgets later.
      *
-     * @throws IllegalArgumentException if there is no such turn
+     * @throws IllegalArgumentException if there is no such turn, or it stood still and was forgotten before this call
      */
     CompletableFuture<Turn> whenStopped(TurnId turnId) {
         String namespace = scope.namespace().value();
@@ -80,7 +80,8 @@ final class StopWaiters implements TaskListener {
                 task -> TurnTaskMapper.TYPE.equals(task.type()) && turnId.value().equals(task.id())
                         && namespace.equals(task.payload().get(CallerBoundWorker.NAMESPACE))
                         ? Optional.of(turnTaskMapper.turn(task)).filter(Turn::standsStill) : Optional.empty());
-        if (turnService.find(turnId).isEmpty()) {
+        // A turn forgotten by now may have stopped since the wait was in place: then the wait heard it.
+        if (turnService.find(turnId).isEmpty() && !waiter.future().isDone()) {
             waiter.future().cancel(false);
             throw new IllegalArgumentException("There is no turn " + turnId);
         }
