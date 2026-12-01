@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui;
+package ai.mindconnect.agent.starter.workflow;
 
 import ai.mindconnect.agent.tools.workflow.step.AgentCallData;
 import ai.mindconnect.agent.tools.workflow.step.ToolCallData;
@@ -17,8 +17,8 @@ import java.util.TreeSet;
 /**
  * Makes the agent-call and tool-call steps authorable in the embedded workflow
  * admin: picker entries, edit-form fields and the mapping of submitted values
- * back onto the steps. Registered via ServiceLoader — this app is the place
- * that has both the workflow admin and the agent runtime on the classpath.
+ * back onto the steps. Registered via ServiceLoader, so every host that has the
+ * workflow admin beside this starter offers them.
  */
 public final class WorkflowAgentCallStepPlugin implements AdminStepPlugin {
 
