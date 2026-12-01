@@ -152,7 +152,7 @@ public class ClaudeChatModel extends SseStreamingChatModel {
     /**
      * An {@code error} event in the middle of a stream: the answer so far is not whole. An
      * overload or a rate limit is thrown as what its HTTP status (529, 429) would have been, so
-     * the turn fails with the same kind; anything else as a plain failure.
+     * the turn fails with the same kind; anything else as an error of the provider.
      */
     private RuntimeException streamError(String data) {
         JsonNode error;
@@ -166,7 +166,7 @@ public class ClaudeChatModel extends SseStreamingChatModel {
         return switch (type) {
             case "overloaded_error" -> new LlmTransientException(529, 0, message);
             case "rate_limit_error" -> new LlmTransientException(429, 0, message);
-            default -> new RuntimeException(message);
+            default -> new LlmProviderException(0, message);
         };
     }
 

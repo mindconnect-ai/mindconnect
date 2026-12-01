@@ -72,6 +72,16 @@ class LlmHttpErrorsTest {
                 .contains("(no body)");
     }
 
+    @Test
+    void aRejectedKeyIsAnErrorOfTheProvider_thatIsNotRetried() {
+        RuntimeException failure = LlmHttpError.failure(new RecordingLogger(), "Anthropic", CLAUDE, 401, null,
+                "{\"error\":{\"type\":\"authentication_error\"}}");
+
+        assertThat(failure).isInstanceOf(ai.mindconnect.llm.model.domain.LlmProviderException.class)
+                .isNotInstanceOf(ai.mindconnect.llm.model.domain.LlmTransientException.class)
+                .hasMessage("Anthropic stream error: 401");
+    }
+
     /** A minimal slf4j logger that keeps the one line it was given. */
     private static final class RecordingLogger extends LegacyAbstractLogger {
 

@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.model.standard;
 
+import ai.mindconnect.llm.model.domain.LlmProviderException;
 import ai.mindconnect.llm.model.domain.LlmTransientException;
 import org.slf4j.Logger;
 
@@ -47,10 +48,10 @@ public final class LlmHttpError {
     /**
      * Logs a non-2xx provider response and returns the exception the chat model
      * throws for it: an {@link LlmTransientException} for a rate limit or an
-     * overload, so the retry decorator can back off, a plain
-     * {@link RuntimeException} for anything else, which fails fast.
+     * overload, so the retry decorator can back off, an
+     * {@link LlmProviderException} for anything else, which fails fast.
      */
-    public static RuntimeException failure(Logger log, String provider, String model,
+    public static LlmProviderException failure(Logger log, String provider, String model,
                                            int status, String retryAfterHeader, String body) {
         logHttpError(log, provider, model, status, retryAfterHeader, body);
         if (isTransient(status)) {
@@ -58,7 +59,7 @@ public final class LlmHttpError {
             return new LlmTransientException(status, retryAfterMillis,
                     transientMessage(provider, model, status, retryAfterMillis));
         }
-        return new RuntimeException(provider + " stream error: " + status);
+        return new LlmProviderException(status, provider + " stream error: " + status);
     }
 
     /**

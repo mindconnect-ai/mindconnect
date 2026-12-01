@@ -20,6 +20,7 @@ import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.llm.model.domain.LlmCallEvent;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.LlmProviderException;
 import ai.mindconnect.llm.model.domain.LlmTransientException;
 import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
@@ -76,8 +77,14 @@ class LlmChatGatewayModelGatewayTest {
     }
 
     @Test
+    void an_error_the_provider_answered_is_a_failure_of_no_particular_kind_not_a_fault() {
+        assertThat(failureOf(new LlmProviderException(401, "OpenAI stream error: 401")))
+                .isEqualTo(new TurnFailure(TurnFailure.Kind.OTHER, "OpenAI stream error: 401"));
+    }
+
+    @Test
     void any_other_failure_is_thrown_as_it_was() {
-        RuntimeException thrown = new RuntimeException("OpenAI stream error: 401");
+        RuntimeException thrown = new IllegalStateException("a fault of the runtime");
         LlmChatModelGateway gateway = LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
             throw thrown;
         }, null);
