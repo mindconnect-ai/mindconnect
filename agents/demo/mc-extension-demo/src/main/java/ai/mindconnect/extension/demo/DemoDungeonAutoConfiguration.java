@@ -14,7 +14,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * class through {@code ServiceLoader}), and the controller, which needs the
  * built runtime and a web layer to answer on.
  */
-@AutoConfiguration(beforeName = "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration")
+@AutoConfiguration(beforeName = "ai.mindconnect.agent.starter.session.SessionAutoConfiguration")
 public class DemoDungeonAutoConfiguration {
 
     @Bean

@@ -62,6 +62,15 @@ class SkillUiControllerTest {
         assertThat(repository.findAll()).extracting(Skill::name).containsExactly("hotfix", "release");
     }
 
+    @Test
+    void aNameNoModelCouldTypeIsRefused() throws Exception {
+        String created = json(controller.create(Map.of("name", "weekly report", "description", "d",
+                "instructions", "i"), null).getBody());
+
+        assertThat(created).contains("'weekly report' cannot be used as a name here");
+        assertThat(repository.findAll()).isEmpty();
+    }
+
     private static String json(Object node) throws Exception {
         return new ObjectMapper().findAndRegisterModules().writeValueAsString(node);
     }

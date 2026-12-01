@@ -41,7 +41,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 @AutoConfiguration(afterName = {
         "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
         "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig",
-        "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration"})
+        "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"})
 @ConditionalOnProperty(prefix = "mindconnect.registry", name = "enabled",
         havingValue = "true", matchIfMissing = true)
 @Import(RegistryAutoConfiguration.Exports.class)

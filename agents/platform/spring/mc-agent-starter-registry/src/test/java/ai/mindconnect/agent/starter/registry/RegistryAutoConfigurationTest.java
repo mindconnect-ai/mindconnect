@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.starter.registry;
 
 import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
-import ai.mindconnect.agent.starter.session.engine.PostgresStores;
+import ai.mindconnect.agent.starter.session.PostgresStores;
 import org.springframework.core.env.StandardEnvironment;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -11,7 +11,7 @@ import ai.mindconnect.agent.registry.domain.RegistrySource;
 import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;

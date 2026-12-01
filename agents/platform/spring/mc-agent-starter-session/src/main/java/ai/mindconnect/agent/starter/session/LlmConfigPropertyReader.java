@@ -1,0 +1,148 @@
+package ai.mindconnect.agent.starter.session;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.core.env.Environment;
+
+import ai.mindconnect.llm.management.domain.LlmCapability;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.RateLimitConfig;
+import ai.mindconnect.llm.management.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+
+/**
+ * The LLM configs an application states in its properties, one under
+ * {@code mindconnect.llm.configs.<name>} each, and the config an agent that names none runs on.
+ *
+ * <p>The properties are read as written: a {@code ${NAME}} in a text field stays in the config and is
+ * resolved by the gateway at each call, as in a stored config — so the key itself never sits in a config
+ * a screen or the REST API shows, and a user's own key still takes its place. A config's id follows from
+ * its name, so a link to it holds from one start to the next.
+ */
+final class LlmConfigPropertyReader {
+
+    static final String PREFIX = "mindconnect.llm.configs";
+    static final String DEFAULT_CONFIG = "mindconnect.llm.default-config";
+
+    private LlmConfigPropertyReader() {
+    }
+
+    /**
+     * One entry under {@link #PREFIX}, as Spring binds it; what is not set is {@code null}.
+     *
+     * @param delegatesTo when set, the entry is an alias of the config of that name and sets nothing else
+     */
+    record Entry(String provider, String model, String baseUrl, String apiKey, Double defaultTemperature,
+                 Integer maxOutputTokens, Integer contextWindowTokens, LlmConfigType type,
+                 Set<LlmCapability> capabilities, Map<String, String> additionalParams, List<String> fallbackModels,
+                 Retry retry, RateLimit rateLimit, String delegatesTo) {
+
+        /** The API key never travels into a log or an exception message. */
+        @Override
+        public String toString() {
+            return "Entry[provider=" + provider + ", model=" + model + ", baseUrl=" + baseUrl
+                    + (delegatesTo != null ? ", alias of " + delegatesTo : "") + "]";
+        }
+    }
+
+    /** {@code retry.*}: what is not set has the stored form's default. */
+    record Retry(Boolean enabled, Integer maxAttempts, Long baseBackoffMillis, Long maxBackoffMillis) {
+    }
+
+    /** {@code rate-limit.*}. */
+    record RateLimit(Integer maxConcurrentRequests) {
+    }
+
+    /**
+     * The configs under {@link #PREFIX}, in the order the properties name them; none when nothing is set.
+     *
+     * @throws IllegalStateException naming the property of an unknown provider or a missing field
+     */
+    static List<LlmConfig> read(Environment environment) {
+        // Without a placeholder resolver: what is written is what the config holds, see the class comment.
+        Map<String, Entry> entries = new Binder(ConfigurationPropertySources.get(environment))
+                .bind(PREFIX, Bindable.mapOf(String.class, Entry.class))
+                .orElse(Map.of());
+        List<LlmConfig> configs = new ArrayList<>();
+        entries.forEach((name, entry) -> configs.add(config(name, entry)));
+        return configs;
+    }
+
+    /**
+     * The config an agent runs on when its model settings name none: the one {@link #DEFAULT_CONFIG} names,
+     * stored or stated; unset, the one config of {@code configs} when there is exactly one; else none.
+     */
+    static Optional<String> defaultConfig(Environment environment, List<LlmConfig> configs) {
+        String named = environment.getProperty(DEFAULT_CONFIG);
+        if (named != null && !named.isBlank()) {
+            return Optional.of(named.strip());
+        }
+        return configs.size() == 1 ? Optional.of(configs.get(0).name()) : Optional.empty();
+    }
+
+    private static LlmConfig config(String name, Entry entry) {
+        String key = PREFIX + "." + name;
+        LlmConfigId id = LlmConfigId.of(UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString());
+        if (entry.delegatesTo() != null) {
+            // An alias names its target and nothing else; anything more would silently be ignored.
+            if (!entry.equals(aliasOnly(entry.delegatesTo()))) {
+                throw new IllegalStateException(key + ".delegates-to makes an alias, which sets nothing else");
+            }
+            return LlmConfig.alias(name, entry.delegatesTo()).withId(id);
+        }
+        StandardLlmModelProvider provider = provider(key, entry.provider());
+        if (entry.model() == null || entry.model().isBlank()) {
+            throw new IllegalStateException(key + ".model is missing");
+        }
+        if (entry.baseUrl() == null && provider.defaultBaseUrl() == null) {
+            throw new IllegalStateException(key + ".base-url is missing: " + provider.id() + " has no default");
+        }
+        LlmConfig.Builder builder = LlmConfig.builder().name(name).provider(provider).model(entry.model())
+                .baseUrl(entry.baseUrl()).apiKey(entry.apiKey()).capabilities(entry.capabilities())
+                .fallbackModels(entry.fallbackModels());
+        Optional.ofNullable(entry.type()).ifPresent(builder::type);
+        Optional.ofNullable(entry.defaultTemperature()).ifPresent(builder::defaultTemperature);
+        Optional.ofNullable(entry.maxOutputTokens()).ifPresent(builder::maxOutputTokens);
+        Optional.ofNullable(entry.contextWindowTokens()).ifPresent(builder::contextWindowTokens);
+        Optional.ofNullable(entry.additionalParams()).ifPresent(params -> builder.additionalParams(Map.copyOf(params)));
+        Optional.ofNullable(entry.retry()).ifPresent(retry -> builder.retry(RetryConfig.fromJson(retry.enabled(),
+                retry.maxAttempts(), retry.baseBackoffMillis(), retry.maxBackoffMillis())));
+        Optional.ofNullable(entry.rateLimit()).ifPresent(limit -> builder.rateLimit(RateLimitConfig.of(
+                limit.maxConcurrentRequests() != null ? limit.maxConcurrentRequests()
+                        : RateLimitConfig.DEFAULT_MAX_CONCURRENT_REQUESTS)));
+        return builder.build().withId(id);
+    }
+
+    private static Entry aliasOnly(String delegatesTo) {
+        return new Entry(null, null, null, null, null, null, null, null, null, null, null, null, null, delegatesTo);
+    }
+
+    /** A provider by its id in any case, a dash for an underscore: {@code openai}, {@code azure-openai}. */
+    private static StandardLlmModelProvider provider(String key, String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(key + ".provider is missing");
+        }
+        String id = value.strip().toUpperCase(Locale.ROOT).replace('-', '_');
+        return Arrays.stream(StandardLlmModelProvider.values())
+                .filter(provider -> provider.id().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(key + ".provider '" + value + "' is no provider; one of "
+                        + Arrays.stream(StandardLlmModelProvider.values())
+                                .map(provider -> provider.id().toLowerCase(Locale.ROOT).replace('_', '-'))
+                                .collect(Collectors.joining(", "))));
+    }
+}

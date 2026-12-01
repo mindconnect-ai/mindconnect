@@ -1,6 +1,6 @@
 == plugins
 application (anonymous)
-namespace-scope ai.mindconnect.agent.starter.session.engine.NamespaceScopePlugin
+namespace-scope ai.mindconnect.agent.starter.session.NamespaceScopePlugin
 files ai.mindconnect.agent.plugin.filestore.FileStorePlugin
 llm-repository ai.mindconnect.llm.gateway.LlmRepositoryPlugin
 workflow-repository ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin
@@ -152,7 +152,7 @@ ai.mindconnect.agent.session.port.out.GuardResolver [ai.mindconnect.agent.sessio
 ai.mindconnect.agent.session.port.out.PermissionRuleSource [ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.session.builder.SessionRuntimeFactory]
 ai.mindconnect.agent.session.port.out.PromptVariableProvider [ai.mindconnect.agent.plugin.datetime.DateTimePlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin]
 ai.mindconnect.agent.session.port.out.SessionAgentResolver [ai.mindconnect.agent.session.port.out.SessionAgentResolver, ai.mindconnect.agent.management.ManagementPlugin]
-ai.mindconnect.agent.session.port.out.SessionCleanup [ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin, ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin, ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin, ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration]
+ai.mindconnect.agent.session.port.out.SessionCleanup [ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin, ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin, ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin, ai.mindconnect.agent.starter.session.SessionAutoConfiguration]
 ai.mindconnect.agent.session.port.out.SessionSkillResolver [ai.mindconnect.agent.session.port.out.SessionSkillResolver, ai.mindconnect.agent.session.directory.SkillFilePlugin, ai.mindconnect.agent.session.port.out.SessionSkillResolver]
 ai.mindconnect.agent.session.port.out.SessionSubAgentSource [ai.mindconnect.agent.session.directory.ProjectAgentFiles]
 ai.mindconnect.agent.session.port.out.SessionToolResolver [ai.mindconnect.agent.session.builder.BoundSessionToolResolver, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin, ai.mindconnect.agent.plugin.subagent.SubAgentPlugin, ai.mindconnect.agent.session.port.out.SessionToolResolver, ai.mindconnect.agent.plugin.toolregistry.ManagedToolResolver, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin]

@@ -9,9 +9,11 @@ import ai.mindconnect.agent.skill.domain.SkillId;
 import ai.mindconnect.agent.skill.domain.SkillSource;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agentrest.service.SkillNameRule;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.ui.model.UiPatch;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -115,12 +117,8 @@ public class SkillUiController {
             skill = skill.withFields(skill.name(), skill.description(), skill.instructions(),
                     skill.tools(), false);
         }
-        if (!skill.hasValidName()) {
-            return ResponseEntity.ok(VersionedForms.unusableName("Skill", skill.name()));
-        }
-        if (nameTaken(skill)) {
-            return ResponseEntity.ok(VersionedForms.nameTaken("Skill", skill.name()));
-        }
+        var refused = refusal(skill);
+        if (refused != null) return ResponseEntity.ok(refused);
         Skill saved = repository().save(skill);
         return detail(saved.id().value(), user);
     }
@@ -139,12 +137,8 @@ public class SkillUiController {
                         toolList(body.str("tools")), body.bool("enabled", existing.enabled()))
                 .withGroup(body.str("group"))
                 .withVersion(VersionedForms.version(body));
-        if (!updated.hasValidName()) {
-            return ResponseEntity.ok(VersionedForms.unusableName("Skill", updated.name()));
-        }
-        if (nameTaken(updated)) {
-            return ResponseEntity.ok(VersionedForms.nameTaken("Skill", updated.name()));
-        }
+        var refused = refusal(updated);
+        if (refused != null) return ResponseEntity.ok(refused);
         try {
             repository().save(updated);
         } catch (StaleVersionException e) {
@@ -179,11 +173,12 @@ public class SkillUiController {
         return List.copyOf(skills);
     }
 
-    /** Whether another stored skill already carries {@code skill}'s name. */
-    private boolean nameTaken(Skill skill) {
-        return repository().findByName(skill.name())
-                .filter(other -> !other.id().equals(skill.id()))
-                .isPresent();
+    /** {@link SkillNameRule} as the form's message, or {@code null} when the skill can be saved. */
+    private UiPatch refusal(Skill skill) {
+        return SkillNameRule.violation(skill, repository()).map(violation -> switch (violation) {
+            case UNUSABLE -> VersionedForms.unusableName("Skill", skill.name());
+            case TAKEN -> VersionedForms.nameTaken("Skill", skill.name());
+        }).orElse(null);
     }
 
     /** The signed-in user as an id, or {@code null} when there is none to read. */

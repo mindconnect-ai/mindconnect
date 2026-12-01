@@ -2,7 +2,7 @@ package ai.mindconnect.agent.starter.postgres;
 
 import ai.mindconnect.mcp.gateway.adapter.pg.PgMcpServerRepository;
 import ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration;
-import ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
 import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import org.junit.jupiter.api.BeforeEach;
