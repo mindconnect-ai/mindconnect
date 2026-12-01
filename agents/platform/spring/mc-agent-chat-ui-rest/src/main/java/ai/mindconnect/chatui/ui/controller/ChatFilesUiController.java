@@ -46,6 +46,7 @@ public class ChatFilesUiController {
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
     private final org.springframework.beans.factory.ObjectProvider<
             ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs;
+    private final ai.mindconnect.common.env.EnvVarResolver environment;
 
     public ChatFilesUiController(FileStore fileStore, SessionFileService sessionFileService,
                                  ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
@@ -55,8 +56,11 @@ public class ChatFilesUiController {
                                  ai.mindconnect.chatui.service.ActiveStreams activeStreams,
                                  ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
                                  org.springframework.beans.factory.ObjectProvider<
-                                         ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs) {
+                                         ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs,
+                                 org.springframework.beans.factory.ObjectProvider<
+                                         ai.mindconnect.common.env.EnvVarResolver> environment) {
         this.llmConfigs = llmConfigs;
+        this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
         this.fileStore = fileStore;
         this.sessionFileService = sessionFileService;
         this.workingDirPolicy = workingDirPolicy;
@@ -175,7 +179,7 @@ public class ChatFilesUiController {
         var form = new ai.mindconnect.chatui.ui.component.ChatFormComponent(
                         sessionId, ai.mindconnect.chatui.ui.component.ChatAgent.id(agent), streaming)
                 .withModelLabel(agent == null ? null : ai.mindconnect.chatui.ui.component.ModelLabel.of(
-                        llmConfigs == null ? null : llmConfigs.getIfAvailable(),
+                        llmConfigs == null ? null : llmConfigs.getIfAvailable(), environment,
                         ai.mindconnect.chatui.ui.component.ChatAgent.model(agent)))
                 .withAttachments(sessionFileService.attachments(sessionId))
                 .withAgentCounts(agent, ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent
