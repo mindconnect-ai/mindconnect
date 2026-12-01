@@ -38,13 +38,8 @@ public class CalDavClient {
      * class follows them itself, and only on the account's own server.
      */
     public CalDavClient() {
-        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
-                .followRedirects(HttpClient.Redirect.NEVER).build());
-    }
-
-    /** Over {@code http}, which should not follow redirects itself — see {@link #CalDavClient()}. */
-    public CalDavClient(HttpClient http) {
-        this.http = http;
+        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
     /** A {@code PROPFIND} at {@code depth} — what is here, and what is under it. */
@@ -139,20 +134,20 @@ public class CalDavClient {
             if (hops >= MAX_REDIRECTS) {
                 throw new CalDavException("The calendar server at " + host(account.url())
                         + " keeps redirecting. Check the CalDAV address on your provider's help page.",
-                        response.statusCode());
+                        response.statusCode(), null);
             }
             URI target;
             try {
                 target = request.uri().resolve(location.strip());
             } catch (IllegalArgumentException e) {
                 throw new CalDavException("The calendar server redirected to an address that is none.",
-                        response.statusCode());
+                        response.statusCode(), null);
             }
             if (!CalDavCalendarStore.sameServer(target, account.url())) {
                 throw new CalDavException("The calendar server redirected to " + host(target)
                         + ", which is not the server of this account, so your password was not sent there. "
                         + "If that is where your calendar lives now, enter it as the CalDAV address.",
-                        response.statusCode());
+                        response.statusCode(), null);
             }
             HttpRequest.Builder next = HttpRequest.newBuilder(request, (name, value) -> true).uri(target);
             // 303 means "look over there": a GET, whatever was asked.
@@ -175,10 +170,10 @@ public class CalDavClient {
         try {
             response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new CalDavException("Could not reach " + host(request.uri()) + ": " + e.getMessage(), e);
+            throw new CalDavException("Could not reach " + host(request.uri()) + ": " + e.getMessage(), 0, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new CalDavException("Interrupted while talking to " + host(request.uri()), e);
+            throw new CalDavException("Interrupted while talking to " + host(request.uri()), 0, e);
         }
         return response;
     }
@@ -198,7 +193,7 @@ public class CalDavClient {
                     + "Try again in a moment.";
             default -> "The calendar server refused (HTTP " + status + ").";
         };
-        return new CalDavException(message, status);
+        return new CalDavException(message, status, null);
     }
 
     private static String host(URI url) {
