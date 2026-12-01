@@ -1,5 +1,11 @@
 package ai.mindconnect.llm.model.standard;
 
+import java.io.IOException;
+import java.util.Optional;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ai.mindconnect.llm.model.domain.LlmProviderException;
 import ai.mindconnect.llm.model.domain.LlmTransientException;
 import org.slf4j.Logger;
@@ -17,6 +23,9 @@ public final class LlmHttpError {
 
     /** How much of the provider's error body reaches the log. */
     static final int MAX_BODY_CHARS = 500;
+    /** How much of the provider's reason an error message carries. */
+    private static final int MAX_REASON_CHARS = 200;
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private LlmHttpError() {
     }
@@ -49,17 +58,42 @@ public final class LlmHttpError {
      * Logs a non-2xx provider response and returns the exception the chat model
      * throws for it: an {@link LlmTransientException} for a rate limit or an
      * overload, so the retry decorator can back off, an
-     * {@link LlmProviderException} for anything else, which fails fast.
+     * {@link LlmProviderException} for anything else, which fails fast. Such an
+     * error ends the call, and the failure it causes is logged once where it ends
+     * the turn: here it is only a debug line, and the exception carries the
+     * provider's reason (a rejected key, say) in its message.
      */
     public static LlmProviderException failure(Logger log, String provider, String model,
                                            int status, String retryAfterHeader, String body) {
-        logHttpError(log, provider, model, status, retryAfterHeader, body);
         if (isTransient(status)) {
+            logHttpError(log, provider, model, status, retryAfterHeader, body);
             long retryAfterMillis = parseRetryAfterMillis(retryAfterHeader);
             return new LlmTransientException(status, retryAfterMillis,
                     transientMessage(provider, model, status, retryAfterMillis));
         }
-        return new LlmProviderException(status, provider + " stream error: " + status);
+        log.debug("LLM call failed: HTTP {} from {} — model '{}' — body: {}",
+                status, provider, orUnknown(model), compact(body));
+        return new LlmProviderException(status, provider + " stream error: " + status
+                + reason(body).map(reason -> " (" + reason + ")").orElse(""));
+    }
+
+    /**
+     * What the provider's error body says went wrong: its {@code error.message}, else its error's type;
+     * empty for a body that is not such JSON, which is not shown beyond the log.
+     */
+    static Optional<String> reason(String body) {
+        if (body == null || body.isBlank()) return Optional.empty();
+        JsonNode error;
+        try {
+            error = JSON.readTree(body).path("error");
+        } catch (IOException e) {
+            return Optional.empty();
+        }
+        String said = error.isTextual() ? error.asText()
+                : error.path("message").asText(error.path("type").asText(""));
+        String oneLine = said.replaceAll("\\s+", " ").trim();
+        return oneLine.isEmpty() ? Optional.empty()
+                : Optional.of(oneLine.length() <= MAX_REASON_CHARS ? oneLine : oneLine.substring(0, MAX_REASON_CHARS) + "…");
     }
 
     /**
