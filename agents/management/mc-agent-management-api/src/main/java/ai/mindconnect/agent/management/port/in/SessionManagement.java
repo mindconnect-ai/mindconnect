@@ -95,6 +95,25 @@ public interface SessionManagement {
     /** The sessions under this one — its sub-agents' and its forks taken as children — oldest first. */
     List<ManagedSession> children(SessionId sessionId);
 
+    /**
+     * Every session under this one, at any depth: its {@link #children} first, then theirs, breadth
+     * first. Each session once, even where a parent link were to point back up.
+     */
+    default List<ManagedSession> descendants(SessionId sessionId) {
+        List<ManagedSession> found = new java.util.ArrayList<>();
+        java.util.Set<SessionId> seen = new java.util.HashSet<>(List.of(sessionId));
+        java.util.ArrayDeque<SessionId> frontier = new java.util.ArrayDeque<>(List.of(sessionId));
+        while (!frontier.isEmpty()) {
+            for (ManagedSession child : children(frontier.poll())) {
+                if (seen.add(child.id())) {
+                    found.add(child);
+                    frontier.add(child.id());
+                }
+            }
+        }
+        return found;
+    }
+
     Optional<ManagedSession> find(SessionId sessionId);
 
     /** @throws IllegalArgumentException here and below, if there is no such session */

@@ -257,23 +257,13 @@ public class SessionUiController {
         return getTodos(sessionIdValue, false);
     }
 
-    /** Root first, then breadth-first through the sub-agents. */
+    /** Root first, then breadth-first through the sub-agents; the root alone where the tree cannot be read. */
     private List<SessionId> collectSessionTree(SessionId rootSessionId) {
-        List<SessionId> ordered = new java.util.ArrayList<>();
-        java.util.ArrayDeque<SessionId> frontier = new java.util.ArrayDeque<>();
-        java.util.Set<SessionId> visited = new java.util.HashSet<>();
-        frontier.add(rootSessionId);
-        while (!frontier.isEmpty()) {
-            SessionId current = frontier.poll();
-            if (!visited.add(current)) continue;
-            ordered.add(current);
-            try {
-                for (ManagedSession sub : sessionManagement.children(current)) {
-                    frontier.add(sub.id());
-                }
-            } catch (Exception e) {
-                log.warn("Failed to list sub-sessions of {}: {}", current, e.getMessage());
-            }
+        List<SessionId> ordered = new java.util.ArrayList<>(List.of(rootSessionId));
+        try {
+            sessionManagement.descendants(rootSessionId).forEach(sub -> ordered.add(sub.id()));
+        } catch (Exception e) {
+            log.warn("Failed to list sub-sessions of {}: {}", rootSessionId, e.getMessage());
         }
         return ordered;
     }
