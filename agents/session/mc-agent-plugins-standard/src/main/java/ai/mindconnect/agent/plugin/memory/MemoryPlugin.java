@@ -16,6 +16,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
@@ -131,7 +132,7 @@ public final class MemoryPlugin implements Plugin {
         if (!ModelCall.TURN.equals(call.purpose())) {
             return prompt;
         }
-        MemoryConfig config = MemoryConfig.of(call.context().agent());
+        MemoryConfig config = MemoryConfig.of(call.context().agent()).in(call.context().session());
         if (config.strategy() == MemoryConfig.Strategy.FULL) {
             return prompt;
         }
@@ -216,7 +217,7 @@ public final class MemoryPlugin implements Plugin {
             return asSent;
         }).toList();
         ModelSettings settings = effectiveSettings(registry, session, agent);
-        Fit fit = fit(new Conversation(sessionId, MemoryConfig.of(agent), settings, said), counter, model,
+        Fit fit = fit(new Conversation(sessionId, MemoryConfig.of(agent).in(session), settings, said), counter, model,
                 (message, note) -> { });
         // What would be summarised first is not sent as said either.
         Map<String, TurnMessage> sent = new HashMap<>();
@@ -259,10 +260,7 @@ public final class MemoryPlugin implements Plugin {
      */
     private static int firstTurnWhere(List<TurnMessage> messages, IntPredicate tooMuch) {
         int kept = -1;
-        for (int i = messages.size() - 1; i >= 0; i--) {
-            if (messages.get(i).type() != TurnMessage.Type.USER) {
-                continue;
-            }
+        for (int i : TurnHistory.turnStarts(messages).reversed()) {
             if (kept >= 0 && tooMuch.test(i)) {
                 break;
             }

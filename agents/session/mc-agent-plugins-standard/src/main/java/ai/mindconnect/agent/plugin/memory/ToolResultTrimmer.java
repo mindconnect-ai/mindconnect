@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
@@ -98,13 +99,8 @@ final class ToolResultTrimmer {
 
     /** Where the last {@link #TURNS_LEFT_ALONE} turns begin; 0 for a history with fewer. */
     private static int startOfTurnsLeftAlone(List<TurnMessage> messages) {
-        int turns = 0;
-        for (int i = messages.size() - 1; i >= 0; i--) {
-            if (messages.get(i).type() == TurnMessage.Type.USER && ++turns == TURNS_LEFT_ALONE) {
-                return i;
-            }
-        }
-        return 0;
+        List<Integer> starts = TurnHistory.turnStarts(messages);
+        return starts.size() < TURNS_LEFT_ALONE ? 0 : starts.get(starts.size() - TURNS_LEFT_ALONE);
     }
 
     /** The tool results before {@code end} that may become a note, oldest first. */

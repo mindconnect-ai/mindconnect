@@ -235,6 +235,32 @@ class MemoryPluginTest {
         assertThat(summaryRequests).isEmpty();
     }
 
+    /** The second turn was steered: a message came into it while it ran, under its own turn id. */
+    private static final List<TurnMessage> STEERED = List.of(
+            said("m1", TurnMessage.Type.USER, "first question ...."),
+            said("m2", TurnMessage.Type.ASSISTANT, "first answer ......."),
+            said("turn-m3", "m3", TurnMessage.Type.USER, "the brief ........."),
+            result("m4", "web_search", "found it"),
+            said("turn-m3", "m5", TurnMessage.Type.USER, "and be quick ......"));
+
+    @Test
+    void a_message_steered_into_the_turn_underway_does_not_start_a_turn_of_its_own() {
+        assertThat(texts(sent(Map.of("strategy", "none"), 1.0, STEERED)))
+                .containsExactly("the brief .........", "found it", "and be quick ......");
+        assertThat(texts(sent(Map.of("strategy", "window", "maxMessages", 3), 1.0, STEERED)))
+                .as("the turn underway is sent whole").startsWith("the brief .........");
+    }
+
+    @Test
+    void in_a_sub_agents_session_an_agent_without_memory_keeps_its_session() {
+        Session subAgentSession = new Session(SessionId.of("s2"), UserId.of("ada"), Optional.of(SESSION.id()), null,
+                Map.of(Session.SUB_AGENT_SESSION_NAME, "helper-1"), Instant.EPOCH);
+
+        assertThat(texts(sent(subAgentSession, Map.of("strategy", "none"), 1.0, HISTORY))).hasSize(5);
+        assertThat(texts(sent(subAgentSession, Map.of("strategy", "none"), 0.5, HISTORY)))
+                .as("bounded by the context window as a window is").containsExactly("third question .....");
+    }
+
     @Test
     void a_window_can_be_bounded_by_messages_counted_in_whole_turns() {
         // Three messages would cut the second turn in two; the window takes the turns that fit whole.
@@ -376,6 +402,23 @@ class MemoryPluginTest {
     }
 
     @Test
+    void pruning_after_the_turn_counts_a_steered_message_in_the_turn_it_came_into() {
+        List<TurnMessage> steered = List.of(
+                said("m1", TurnMessage.Type.USER, "read both files"),
+                result("m2", "file_read", "a".repeat(15_000)),
+                said("m3", TurnMessage.Type.USER, "and the third"),
+                result("m4", "file_read", "c".repeat(15_000)),
+                said("turn-m3", "m5", TurnMessage.Type.USER, "also this"),
+                result("m6", "file_read", "d".repeat(15_000)),
+                said("turn-m3", "m7", TurnMessage.Type.USER, "now compare them"));
+
+        LlmPrompt sent = sent(Map.of("strategy", "window", "toolResultPruning", "after_turn",
+                "keepRecentToolTokens", 1_000), 100_000, steered);
+
+        assertThat(texts(sent)).filteredOn(text -> text.startsWith("[Tool result removed")).isEmpty();
+    }
+
+    @Test
     void pruning_after_the_turn_keeps_the_newest_results_within_its_budget_and_what_is_not_worth_it() {
         LlmPrompt oneKept = sent(Map.of("strategy", "window", "toolResultPruning", "after_turn",
                 "keepRecentToolTokens", 15_000), 100_000, WITH_OLD_RESULTS);
@@ -423,13 +466,17 @@ class MemoryPluginTest {
     }
 
     private LlmPrompt sent(Map<String, Object> memory, double ratio, List<TurnMessage> history) {
+        return sent(SESSION, memory, ratio, history);
+    }
+
+    private LlmPrompt sent(Session session, Map<String, Object> memory, double ratio, List<TurnMessage> history) {
         Map<String, Object> settings = new HashMap<>(memory);
         settings.put("maxConversationRatio", ratio);
         AgentDefinition agent = new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE,
                 List.of(), 5, Map.of(MemoryPlugin.MEMORY, settings));
         List<LlmPrompt> sent = new ArrayList<>();
         registry.run(SessionHook.MODEL_CALL,
-                new ModelCall(new AgentContext(SESSION, agent, TurnId.of("t3")),
+                new ModelCall(new AgentContext(session, agent, TurnId.of("t3")),
                         new LlmPrompt(ModelSettings.NONE, "You help.", List.of(), history), ModelCall.TURN, event -> { }),
                 call -> {
                     sent.add(call.prompt());
@@ -447,7 +494,12 @@ class MemoryPluginTest {
                 Map.of("callId", "c-" + id, "toolName", toolName));
     }
 
+    /** A user's message opens a turn of its own; what else is said belongs to the turn before it. */
     private static TurnMessage said(String id, TurnMessage.Type type, String text) {
-        return new TurnMessage(id, "t", type, List.of(new ContentPart.Text(text)), List.of(), Map.of());
+        return said(type == TurnMessage.Type.USER ? "turn-" + id : "t", id, type, text);
+    }
+
+    private static TurnMessage said(String turnId, String id, TurnMessage.Type type, String text) {
+        return new TurnMessage(id, turnId, type, List.of(new ContentPart.Text(text)), List.of(), Map.of());
     }
 }
