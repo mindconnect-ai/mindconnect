@@ -6,6 +6,8 @@ import java.util.function.BiConsumer;
 import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
 import java.util.function.Supplier;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.domain.InstallationSetting;
@@ -82,7 +84,7 @@ public final class TaskQueuePlugin implements Plugin {
 
     @Override
     public Set<Class<?>> requires() {
-        return Set.of(SessionStore.class, ModelGateway.class, ScopeSupplier.class, TaskQueue.class);
+        return Set.of(SessionStore.class, ModelGateway.class, ScopeSupplier.class, TaskQueue.class, ObjectMapper.class);
     }
 
     @Override
@@ -105,7 +107,7 @@ public final class TaskQueuePlugin implements Plugin {
         registry.provide(SessionTurnOrder.class, () -> new SessionTurnOrder(
                 registry.get(SharedStateStore.class), registry.get(ScopeSupplier.class)));
         registry.provide(TurnTaskMapper.class, () -> new TurnTaskMapper(queue.get(),
-                registry.get(ScopeSupplier.class), registry.get(SessionTurnOrder.class)));
+                registry.get(ScopeSupplier.class), registry.get(SessionTurnOrder.class), registry.get(ObjectMapper.class)));
         // A session that is deleted takes its unfinished turns, its line of turns and what the hub kept for it along.
         registry.contribute(SessionCleanup.class, session -> new SessionTurnCleanup(queue.get(),
                 registry.get(TurnTaskMapper.class), registry.get(SessionTurnOrder.class)).deleted(session));
@@ -155,7 +157,7 @@ public final class TaskQueuePlugin implements Plugin {
             work.accept(BackgroundTurnReporter.TYPE, new CallerBoundWorker(backgroundTurnReporter, scope));
             work.accept(ToolCallWorker.TYPE, new CallerBoundWorker(
                     new ToolCallWorker(sessionStore, sessionToolResolver, hookRunner, turnTaskMapper, new DelegatedCallDispatcher(
-                            () -> registry.find(ChildSessionFactory.class), acceptor, turnService,
+                            () -> registry.find(ChildSessionFactory.class), acceptor, turnService, turnTaskMapper,
                             backgroundTurnReporter)), scope));
             work.accept(QueuedBackgroundWork.TYPE, new CallerBoundWorker(
                     registry.get(QueuedBackgroundWork.class), scope));

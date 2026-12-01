@@ -68,10 +68,10 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- A turn's agent in its task, written with the runtime's mapper as the session stores write it. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jackson</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

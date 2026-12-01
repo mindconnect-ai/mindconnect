@@ -8,7 +8,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -39,7 +43,7 @@ final class TurnTaskMapper {
 
     static final String TYPE = "turn";
 
-    private static final AgentDefinitionConverter AGENTS = new AgentDefinitionConverter();
+    private static final TypeReference<Map<String, Object>> JSON_OBJECT = new TypeReference<>() { };
 
     private static final String SESSION_ID = "sessionId";
     private static final String USER_MESSAGE = "userMessage";
@@ -63,12 +67,17 @@ final class TurnTaskMapper {
     private final TaskQueue queue;
     private final ScopeSupplier scope;
     private final SessionTurnOrder order;
+    private final ObjectMapper json;
 
-    /** @param order the sessions' lines of turns, which say where a turn whose task is forgotten stood */
-    TurnTaskMapper(TaskQueue queue, ScopeSupplier scope, SessionTurnOrder order) {
+    /**
+     * @param order the sessions' lines of turns, which say where a turn whose task is forgotten stood
+     * @param json  the runtime's mapper, which the session stores write the agent with too
+     */
+    TurnTaskMapper(TaskQueue queue, ScopeSupplier scope, SessionTurnOrder order, ObjectMapper json) {
         this.queue = queue;
         this.scope = scope;
         this.order = order;
+        this.json = json;
     }
 
     /**
@@ -87,15 +96,14 @@ final class TurnTaskMapper {
      * @param after  the turn of the same session that has to end first
      * @param caller in whose namespace and as whom the turn runs, see {@link CallerBoundWorker}
      */
-    static TaskSubmission submission(TurnAcceptor.Accepted accepted, Optional<TurnId> after,
-                                     Map<String, Object> caller) {
+    TaskSubmission submission(TurnAcceptor.Accepted accepted, Optional<TurnId> after, Map<String, Object> caller) {
         Turn turn = accepted.turn();
         Map<String, Object> payload = new LinkedHashMap<>();
         after.ifPresent(previous -> payload.put(AFTER, previous.value()));
         payload.putAll(caller);
         payload.put(SESSION_ID, turn.sessionId().value());
         payload.put(USER_MESSAGE, MESSAGES.toJson(accepted.userMessage()));
-        payload.put(AGENT, AGENTS.toJson(turn.agent()));
+        payload.put(AGENT, json.convertValue(turn.agent(), JSON_OBJECT));
         return TaskSubmission.of(TYPE, payload).withId(turn.id().value());
     }
 
@@ -242,7 +250,7 @@ final class TurnTaskMapper {
         SessionId sessionId = SessionId.of((String) task.payload().get(SESSION_ID));
         List<Interruption> interruptions = interruptions(task);
         return new Turn(turnId, Optional.ofNullable(callerOf(task)), sessionId,
-                AGENTS.fromJson((Map<String, Object>) task.payload().get(AGENT)),
+                json.convertValue(task.payload().get(AGENT), AgentDefinition.class),
                 status(task, interruptions),
                 interruptions,
                 task.state().get(OUTCOME) instanceof Map<?, ?> outcome
