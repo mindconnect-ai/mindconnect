@@ -55,7 +55,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
-        "mindconnect.auth.enabled=false"
+        "mindconnect.auth.enabled=false",
+        // On all interfaces, a process listening on 127.0.0.1 with the same port would get the requests.
+        "server.address=127.0.0.1"
 })
 class ChatFileUploadSmokeTest {
 
