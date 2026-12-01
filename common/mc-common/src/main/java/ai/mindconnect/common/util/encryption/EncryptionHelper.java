@@ -172,10 +172,10 @@ public class EncryptionHelper {
     private String decryptUntagged(String input) throws Exception {
         Cipher cipher = Cipher.getInstance(UNTAGGED_TRANSFORMATION);
         cipher.init(Cipher.DECRYPT_MODE, key());
-        return new String(cipher.doFinal(Base64.getDecoder().decode(input)));
+        return new String(cipher.doFinal(Base64.getDecoder().decode(input)), StandardCharsets.UTF_8);
     }
 
     private SecretKeySpec key() {
-        return new SecretKeySpec(secretKey.getBytes(), ALGORITHM);
+        return new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), ALGORITHM);
     }
 }
