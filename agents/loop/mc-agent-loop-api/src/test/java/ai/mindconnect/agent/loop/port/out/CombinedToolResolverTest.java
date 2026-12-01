@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Several tool resolvers as one: one offer per name, and closing reaches every part. */
-class CompositeToolResolverTest {
+class CombinedToolResolverTest {
 
     private static Tool tool(String name, String description) {
         return Tool.of(new ToolDefinition(name, description, Map.of("type", "object")), arguments -> description);

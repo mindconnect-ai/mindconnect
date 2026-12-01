@@ -65,7 +65,6 @@ import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 public final class LlmChatModelGateway implements ModelGateway {
 
     private static final Logger log = LoggerFactory.getLogger(LlmChatModelGateway.class);
-    private static final String THINKING_BLOCKS = "llm.thinkingBlocks";
     private static final String THOUGHT_SIGNATURES = "llm.thoughtSignatures";
 
     private final LlmChatGateway chat;
@@ -198,7 +197,7 @@ public final class LlmChatModelGateway implements ModelGateway {
             case TOOL_CALL -> Optional.of(LlmMessage.assistantWithToolCalls(
                     thinkingBlocks(message), toolCalls(message)));
             case TOOL_RESULT -> Optional.of(LlmMessage.tool(
-                    String.valueOf(message.metadata().get("callId")), message.text()));
+                    String.valueOf(message.callId().orElse(null)), message.text()));
             case TOOL_DISPATCHED -> Optional.empty();
         };
     }
@@ -216,7 +215,7 @@ public final class LlmChatModelGateway implements ModelGateway {
     @SuppressWarnings("unchecked")
     private static List<ThinkingBlock> thinkingBlocks(TurnMessage message) {
         List<Map<String, String>> stored =
-                (List<Map<String, String>>) message.metadata().getOrDefault(THINKING_BLOCKS, List.of());
+                (List<Map<String, String>>) message.metadata().getOrDefault(TurnMessage.THINKING_BLOCKS, List.of());
         return stored.stream()
                 .map(block -> new ThinkingBlock(block.get("type"), block.get("text"),
                         block.get("data"), block.get("signature")))
@@ -286,7 +285,7 @@ public final class LlmChatModelGateway implements ModelGateway {
             List<Map<String, String>> replayable = thinking.values().stream()
                     .map(PartialThinkingBlock::replayable).flatMap(Optional::stream).toList();
             if (!replayable.isEmpty()) {
-                message = message.with(THINKING_BLOCKS, replayable);
+                message = message.with(TurnMessage.THINKING_BLOCKS, replayable);
             }
             return new LlmAnswer(List.of(message), usage, truncated);
         }

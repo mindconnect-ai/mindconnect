@@ -63,14 +63,17 @@ final class DelegatedCallDispatcher {
     private final Supplier<Optional<ChildSessionFactory>> childSessionFactory;
     private final TurnAcceptor acceptor;
     private final DefaultTurnService turnService;
+    private final TurnTaskMapper turnTaskMapper;
     private final BackgroundTurnReporter backgroundTurnReporter;
 
     /** @param childSessionFactory who opens the sessions; empty where nobody offers sub-agents */
     DelegatedCallDispatcher(Supplier<Optional<ChildSessionFactory>> childSessionFactory, TurnAcceptor acceptor,
-                            DefaultTurnService turnService, BackgroundTurnReporter backgroundTurnReporter) {
+                            DefaultTurnService turnService, TurnTaskMapper turnTaskMapper,
+                            BackgroundTurnReporter backgroundTurnReporter) {
         this.childSessionFactory = childSessionFactory;
         this.acceptor = acceptor;
         this.turnService = turnService;
+        this.turnTaskMapper = turnTaskMapper;
         this.backgroundTurnReporter = backgroundTurnReporter;
     }
 
@@ -111,7 +114,7 @@ final class DelegatedCallDispatcher {
                     .map(child -> child.subAgentSessionName().orElse("null")).toList();
             taskContext.updateState(Map.of(DELEGATED_TO, names, DELEGATED_SESSIONS, sessionNames,
                     STEERED, List.copyOf(steered)));
-            accepted.values().forEach(turn -> taskContext.submitChild(TurnTaskMapper.submission(turn,
+            accepted.values().forEach(turn -> taskContext.submitChild(turnTaskMapper.submission(turn,
                     turnService.lineUp(turn.turn()), CallerBoundWorker.callerOf(taskContext.task()))));
             return accepted.isEmpty()
                     ? TaskOutcome.done(result(names, sessionNames, Set.copyOf(steered), List.of()))

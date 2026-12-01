@@ -50,9 +50,9 @@ public final class MethodToolResolver implements ToolResolver {
         if (tools.isEmpty()) {
             throw new IllegalArgumentException(target.getClass().getSimpleName() + " has no method with @ToolMethod");
         }
-        Set<String> name = new HashSet<>();
+        Set<String> names = new HashSet<>();
         for (MethodTool each : tools) {
-            if (!name.add(each.definition().name())) {
+            if (!names.add(each.definition().name())) {
                 throw new IllegalArgumentException(target.getClass().getSimpleName() + " has two tools named "
                         + each.definition().name());
             }

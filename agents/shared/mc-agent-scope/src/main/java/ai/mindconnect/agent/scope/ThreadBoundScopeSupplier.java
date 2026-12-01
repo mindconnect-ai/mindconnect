@@ -64,11 +64,6 @@ public class ThreadBoundScopeSupplier implements ScopeSupplier {
                 + "' — the entry point (request filter, task advisor, start-up routine) did not bind one");
     }
 
-    @Override
-    public boolean bindsPerThread() {
-        return true;
-    }
-
     /** Whether the current thread has an explicit binding (the fallback does not count). */
     public boolean isBound() {
         return bound.get() != null;

@@ -4,7 +4,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -102,16 +101,13 @@ public final class TurnHistory {
             for (TurnMessage message : turn) {
                 switch (message.type()) {
                     case TOOL_CALL -> message.toolCalls().forEach(c -> requested.putIfAbsent(c.callId(), c));
-                    case TOOL_RESULT -> callId(message).ifPresent(answered::add);
-                    case TOOL_DISPATCHED -> callId(message).ifPresent(dispatched::add);
+                    case TOOL_RESULT -> message.callId().ifPresent(answered::add);
+                    case TOOL_DISPATCHED -> message.callId().ifPresent(dispatched::add);
                     default -> { }
                 }
             }
             return new Reading(requested, dispatched, answered);
         }
 
-        private static Optional<String> callId(TurnMessage message) {
-            return Optional.ofNullable(message.metadata().get("callId")).map(String::valueOf);
-        }
     }
 }

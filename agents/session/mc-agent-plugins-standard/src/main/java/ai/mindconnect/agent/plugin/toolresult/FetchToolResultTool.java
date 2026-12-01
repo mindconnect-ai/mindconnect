@@ -74,7 +74,7 @@ final class FetchToolResultTool implements Tool {
         String text = result.text();
         // One page of the tool that returned it: reading on must not fill the context the page kept free.
         int page = session.agent() == null ? ToolResultPlugin.DEFAULT_PAGE_CHARS
-                : ToolResultPlugin.pageChars(session.agent(), result.metadata().get("toolName"));
+                : ToolResultPlugin.pageChars(session.agent(), result.toolName().orElse(null));
         int offset = call.arguments().get(OFFSET) instanceof Number from ? Math.max(0, from.intValue()) : 0;
         int limit = call.arguments().get(LIMIT) instanceof Number wanted && wanted.intValue() > 0
                 ? Math.min(wanted.intValue(), page) : page;

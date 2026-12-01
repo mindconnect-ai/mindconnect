@@ -52,6 +52,13 @@ public record TurnMessage(
         Map<String, Object> metadata
 ) {
 
+    /** Metadata key under which the model gateway keeps the reasoning blocks a provider wants back. */
+    public static final String THINKING_BLOCKS = "llm.thinkingBlocks";
+
+    private static final String CALL_ID = "callId";
+    private static final String TOOL_NAME = "toolName";
+    private static final String FAILED = "failed";
+
     /** What a message is — sender and kind in one, as far as the loop tells them apart. */
     public enum Type {
 
@@ -104,17 +111,32 @@ public record TurnMessage(
 
     /** Marker: {@code callId} is being executed — persisted BEFORE the executor is asked. */
     public static TurnMessage dispatched(String callId) {
-        return new TurnMessage(null, null, Type.TOOL_DISPATCHED, List.of(), List.of(), Map.of("callId", callId));
+        return new TurnMessage(null, null, Type.TOOL_DISPATCHED, List.of(), List.of(), Map.of(CALL_ID, callId));
     }
 
     /** Result of one tool call; {@code failed} lets the model react to errors. */
     public static TurnMessage toolResult(String callId, String toolName, String output, boolean failed) {
         Map<String, Object> metadata = new LinkedHashMap<>();
-        metadata.put("callId", callId);
-        if (toolName != null) metadata.put("toolName", toolName);
-        metadata.put("failed", failed);
+        metadata.put(CALL_ID, callId);
+        if (toolName != null) metadata.put(TOOL_NAME, toolName);
+        metadata.put(FAILED, failed);
         return new TurnMessage(null, null, Type.TOOL_RESULT, textPart(output == null ? "" : output),
                 List.of(), metadata);
+    }
+
+    /** The call a dispatch marker or a tool result belongs to; empty on other messages. */
+    public Optional<String> callId() {
+        return Optional.ofNullable(metadata.get(CALL_ID)).map(String::valueOf);
+    }
+
+    /** The tool whose result this is; empty where the message does not name it. */
+    public Optional<String> toolName() {
+        return metadata.get(TOOL_NAME) instanceof String name ? Optional.of(name) : Optional.empty();
+    }
+
+    /** Whether this tool result tells of a call that failed. */
+    public boolean failed() {
+        return Boolean.TRUE.equals(metadata.get(FAILED));
     }
 
     /**

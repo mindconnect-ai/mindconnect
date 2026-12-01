@@ -51,4 +51,9 @@ public record Turn(
     public boolean waitsForAnswer() {
         return status == TurnStatus.INTERRUPTED;
     }
+
+    /** Whether the turn is over or waits for an answer: nothing happens until someone acts. */
+    public boolean standsStill() {
+        return status.isFinal() || waitsForAnswer();
+    }
 }

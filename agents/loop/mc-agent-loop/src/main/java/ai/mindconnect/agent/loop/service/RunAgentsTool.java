@@ -68,11 +68,11 @@ final class RunAgentsTool implements Tool {
         }
         // Every task is checked before any runs: a batch runs whole or not at all.
         try {
-            List<AgentTask> agentTask = new ArrayList<>();
+            List<AgentTask> agentTasks = new ArrayList<>();
             for (Object task : tasks) {
-                agentTask.add(single.agentTask(task instanceof Map<?, ?> named ? named : Map.of(), false));
+                agentTasks.add(single.agentTask(task instanceof Map<?, ?> named ? named : Map.of(), false));
             }
-            return new ToolOutput.Delegated(agentTask);
+            return new ToolOutput.Delegated(agentTasks);
         } catch (IllegalArgumentException e) {
             return ToolOutput.failed("Error: " + e.getMessage());
         }

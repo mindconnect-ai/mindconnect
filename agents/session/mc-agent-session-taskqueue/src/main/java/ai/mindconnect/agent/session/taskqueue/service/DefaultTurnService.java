@@ -24,7 +24,6 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.taskqueue.SharedStateStore;
 import ai.mindconnect.taskqueue.TaskQueue;
 
 /**
@@ -57,24 +56,24 @@ public final class DefaultTurnService implements TurnService {
     private final StopWaiters stopWaiters;
 
     /**
-     * @param sharedState where the order of a session's turns is kept — the
-     *                    queue's shared state, so the order holds for every
-     *                    process that works on the queue
+     * @param order       the line of a session's turns, kept in the queue's shared state so it
+     *                    holds for every process that works on the queue
      * @param eventHub      where the turns report; the same hubs the workers
      *                    publish to, which is where subscribers are heard
      * @param childSessions the sessions opened under a session — a sub-agent's, a fork taken as a child
      */
     DefaultTurnService(TurnAcceptor acceptor, SessionStore sessionStore, TaskQueue queue,
-                       SharedStateStore sharedState, SessionEventHub eventHub, ScopeSupplier scopeSupplier,
+                       TurnTaskMapper turnTaskMapper, SessionTurnOrder order,
+                       InterruptionAnswerDispatcher answerDispatcher, SessionEventHub eventHub, ScopeSupplier scopeSupplier,
                        Function<SessionId, List<SessionId>> childSessions) {
         this.acceptor = acceptor;
         this.sessionStore = sessionStore;
         this.queue = queue;
-        this.order = new SessionTurnOrder(sharedState, scopeSupplier);
-        this.turnTaskMapper = new TurnTaskMapper(queue, scopeSupplier, order);
+        this.order = order;
+        this.turnTaskMapper = turnTaskMapper;
         this.eventHub = eventHub;
         this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper);
-        this.answerDispatcher = new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, eventHub);
+        this.answerDispatcher = answerDispatcher;
         this.childSessions = childSessions;
         this.stopWaiters = new StopWaiters(this, queue, order::last, childSessions, scopeSupplier);
     }

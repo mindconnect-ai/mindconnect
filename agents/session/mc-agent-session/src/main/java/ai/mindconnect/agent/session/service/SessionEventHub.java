@@ -11,12 +11,12 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -83,11 +83,21 @@ public final class SessionEventHub implements SessionEventPublisher {
         this.contributed = contributed;
     }
 
-    /** Hears one session as it happens, and with {@code includingChildSession} every session under it, from now on. */
-    Subscription stream(SessionId sessionId, boolean includingChildSession, SessionEventListener listener) {
+    /** Hears one session as it happens, and with {@code includingChildSessions} every session under it, from now on. */
+    Subscription stream(SessionId sessionId, boolean includingChildSessions, SessionEventListener listener) {
         Channel<Carried> channel = streamChannel(rootOf(sessionId));
         return channel.subscribe(channel.lastSeq(),
-                carried -> carried instanceof Happened happened && isUnder(happened, sessionId, includingChildSession),
+                carried -> carried instanceof Happened happened && isUnder(happened, sessionId, includingChildSessions),
+                asSubscriber(event -> listener.onEvent(((Happened) event.value()).event())))::close;
+    }
+
+    /**
+     * Hears every session of this user as it happens — one opened later, a sub-agent's, which
+     * belongs to the caller's user — from now on.
+     */
+    public Subscription subscribe(UserId user, SessionEventListener listener) {
+        Channel<Carried> channel = userChannel(user);
+        return channel.subscribe(channel.lastSeq(), carried -> carried instanceof Happened,
                 asSubscriber(event -> listener.onEvent(((Happened) event.value()).event())))::close;
     }
 
@@ -148,8 +158,7 @@ public final class SessionEventHub implements SessionEventPublisher {
                     switch (event.value()) {
                         case Happened happened -> {
                             SessionEvent said = happened.event();
-                            boolean itsEnd = said.turnId().filter(turnId::equals).isPresent()
-                                    && (said.is(EventType.DONE) || said.is(EventType.FAILED) || said.is(EventType.CANCELLED));
+                            boolean itsEnd = said.turnId().filter(turnId::equals).isPresent() && said.endsTurn();
                             if (itsEnd ? over.compareAndSet(false, true) : !over.get()) {
                                 listener.onEvent(said);
                             }
@@ -198,11 +207,15 @@ public final class SessionEventHub implements SessionEventPublisher {
         Happened happened = new Happened(scope.namespace().value(), session, ancestorsOf(session),
                 List.copyOf(turns), event);
         streamChannel(rootOf(session)).publish(happened);
+        // Nobody listens to the user: no channel is made for them.
+        if (session.userId() != null) {
+            channelRegistry.<Carried>find(userKey(session.userId())).ifPresent(channel -> channel.publish(happened));
+        }
     }
 
-    private static boolean isUnder(Happened happened, SessionId sessionId, boolean includingChildSession) {
+    private static boolean isUnder(Happened happened, SessionId sessionId, boolean includingChildSessions) {
         return happened.session().id().equals(sessionId)
-                || (includingChildSession && happened.sessionsAbove().contains(sessionId));
+                || (includingChildSessions && happened.sessionsAbove().contains(sessionId));
     }
 
     /** Runs what a listener is told as whoever subscribed, on the listener's own thread. */
@@ -227,6 +240,15 @@ public final class SessionEventHub implements SessionEventPublisher {
     /** Keyed by the namespace: the same session id elsewhere is another session. */
     private Channel<Carried> streamChannel(SessionId root) {
         return channelRegistry.channel("stream/" + scope.namespace().value() + "/" + root.value());
+    }
+
+    /** Keyed by the user alone: a user hears their sessions in every namespace. */
+    private Channel<Carried> userChannel(UserId user) {
+        return channelRegistry.channel(userKey(user));
+    }
+
+    private static String userKey(UserId user) {
+        return "user/" + user.value();
     }
 
     /** The session at the top of the tree this one is in. */

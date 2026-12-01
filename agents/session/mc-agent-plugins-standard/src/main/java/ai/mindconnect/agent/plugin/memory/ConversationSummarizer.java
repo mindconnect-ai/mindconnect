@@ -7,15 +7,13 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.BackgroundModel;
-import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.port.out.SideModelCall;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -60,10 +58,6 @@ final class ConversationSummarizer {
                         .collect(Collectors.joining("\n\n"));
         LlmPrompt prompt = new LlmPrompt(background.get().map(BackgroundModel::settings).orElse(settings),
                 INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation)))));
-        LlmAnswer answer = registry.run(SessionHook.MODEL_CALL,
-                new ModelCall(context, prompt, MemoryPlugin.NAME, event -> { }),
-                call -> registry.get(ModelGateway.class).ask(turnId, context.session().id().value(),
-                        call.prompt(), call.listener()::accept));
-        return answer.messages().stream().map(TurnMessage::text).collect(Collectors.joining("\n")).strip();
+        return SideModelCall.ask(registry, context, prompt, MemoryPlugin.NAME, turnId).strip();
     }
 }

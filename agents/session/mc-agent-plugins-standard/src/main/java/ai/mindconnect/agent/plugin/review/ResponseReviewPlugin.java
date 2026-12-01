@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,19 +15,18 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
-import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.GuardResolver;
 import ai.mindconnect.agent.session.port.out.OutputGuard;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.port.out.SideModelCall;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -182,10 +180,7 @@ public final class ResponseReviewPlugin implements Plugin {
                 List.of(TurnMessage.user(List.of(new ContentPart.Text(task(question, draft))))));
         // Through the hooks, as every model call: the draft and the question are what the user said and
         // was told. In the turn the answer belongs to: a cancel of the turn ends the review too.
-        return registry.run(SessionHook.MODEL_CALL, new ModelCall(context, prompt, NAME, event -> { }),
-                        call -> registry.get(ModelGateway.class).ask(context.turnId().value(),
-                                context.session().id().value(), call.prompt(), call.listener()::accept))
-                .messages().stream().map(TurnMessage::text).collect(Collectors.joining("\n"));
+        return SideModelCall.ask(registry, context, prompt, NAME, context.turnId().value());
     }
 
     /**

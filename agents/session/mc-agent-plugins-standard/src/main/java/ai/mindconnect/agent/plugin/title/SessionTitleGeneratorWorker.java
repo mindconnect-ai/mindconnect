@@ -9,14 +9,11 @@ import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.BackgroundModel;
-import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -24,6 +21,7 @@ import ai.mindconnect.agent.session.port.out.BackgroundWorker;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SideModelCall;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -84,11 +82,8 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
                         session.agent() == null ? ModelSettings.NONE : session.agent().modelSettings(), session,
                         registry.all(ModelSettingsResolver.class))),
                 INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(exchange)))));
-        LlmAnswer answer = registry.run(SessionHook.MODEL_CALL,
-                new ModelCall(new AgentContext(session, session.agent(), null), prompt, NAME, event -> { }),
-                call -> registry.get(ModelGateway.class).ask(NAME + "-" + sessionId.value(), sessionId.value(),
-                        call.prompt(), call.listener()::accept));
-        String found = answer.messages().stream().map(TurnMessage::text).findFirst().orElse("").strip();
+        String found = SideModelCall.ask(registry, new AgentContext(session, session.agent(), null), prompt, NAME,
+                NAME + "-" + sessionId.value()).strip();
         String title = found.length() <= LONGEST_TITLE ? found : found.substring(0, LONGEST_TITLE).strip() + "…";
         if (title.isEmpty()) {
             return;

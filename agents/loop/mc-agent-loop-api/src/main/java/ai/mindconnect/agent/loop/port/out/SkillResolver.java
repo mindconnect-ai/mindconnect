@@ -3,6 +3,7 @@ package ai.mindconnect.agent.loop.port.out;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -20,9 +21,9 @@ public interface SkillResolver {
     /** Every skill there is, in the order they should be listed. */
     List<SkillDefinition> all();
 
-    /** The skill of this name; empty when there is none. */
+    /** The skill of this name, whatever its case — a model types it; empty when there is none. */
     default Optional<SkillDefinition> resolve(String name) {
-        return all().stream().filter(skill -> skill.name().equals(name)).findFirst();
+        return all().stream().filter(skill -> skill.name().equalsIgnoreCase(name)).findFirst();
     }
 
     /** A fixed set of skills, kept in memory. */
@@ -32,7 +33,7 @@ public interface SkillResolver {
     }
 
     /**
-     * Several resolvers as one. Two skills of the same name are one skill, and
+     * Several resolvers as one. Two skills of the same name, whatever its case, are one skill, and
      * the resolver named first wins: put the more specific source first — a
      * project's own skill over the one an installation keeps.
      */
@@ -45,7 +46,8 @@ public interface SkillResolver {
         List<SkillResolver> fixed = List.copyOf(resolvers);
         return () -> {
             Map<String, SkillDefinition> byName = new LinkedHashMap<>();
-            fixed.forEach(each -> each.all().forEach(skill -> byName.putIfAbsent(skill.name(), skill)));
+            fixed.forEach(each -> each.all().forEach(
+                    skill -> byName.putIfAbsent(skill.name().toLowerCase(Locale.ROOT), skill)));
             return new ArrayList<>(byName.values());
         };
     }

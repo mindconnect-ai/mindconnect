@@ -8,7 +8,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -38,9 +37,6 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * were told to stop.
  */
 public final class DefaultAgentLoop implements AgentLoop {
-
-    /** The model rounds a turn may take when the caller names no limit. */
-    public static final int DEFAULT_MAX_ROUNDS = AgentDefinition.DEFAULT_MAX_ROUNDS;
 
     private static final Logger log = LoggerFactory.getLogger(DefaultAgentLoop.class);
 
@@ -286,9 +282,9 @@ public final class DefaultAgentLoop implements AgentLoop {
                 events.add(new TurnStreamEvent.ToolCallStarted(call.callId(), call.toolName(), call.arguments(), i));
             }
         } else if (message.type() == TurnMessage.Type.TOOL_RESULT) {
-            String callId = String.valueOf(message.metadata().get("callId"));
-            String toolName = String.valueOf(message.metadata().getOrDefault("toolName", "tool"));
-            events.add(Boolean.TRUE.equals(message.metadata().get("failed"))
+            String callId = String.valueOf(message.callId().orElse(null));
+            String toolName = message.toolName().orElse("tool");
+            events.add(message.failed()
                     ? new TurnStreamEvent.ToolCallFailed(callId, toolName, message.text())
                     : new TurnStreamEvent.ToolCallResult(callId, toolName, message.text()));
         }

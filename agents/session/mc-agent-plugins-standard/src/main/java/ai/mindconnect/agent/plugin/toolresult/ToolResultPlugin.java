@@ -43,9 +43,9 @@ public final class ToolResultPlugin implements Plugin {
     public static final String FETCH_TOOL = "fetch_tool_result";
 
     /** How many characters of a result of this tool the agent's model is shown at a time. */
-    static int pageChars(AgentDefinition agent, Object toolName) {
-        Object ofTool = toolName instanceof String name
-                ? agent.binding(name).map(binding -> binding.metadata().get(MAX_RESULT_CHARS)).orElse(null) : null;
+    static int pageChars(AgentDefinition agent, String toolName) {
+        Object ofTool = toolName != null
+                ? agent.binding(toolName).map(binding -> binding.metadata().get(MAX_RESULT_CHARS)).orElse(null) : null;
         if (ofTool instanceof Number limit && limit.intValue() > 0) {
             return limit.intValue();
         }
@@ -86,7 +86,7 @@ public final class ToolResultPlugin implements Plugin {
         List<TurnMessage> shown = new ArrayList<>(prompt.history());
         for (int i = 0; i < shown.size(); i++) {
             TurnMessage message = shown.get(i);
-            Object tool = message.metadata().get("toolName");
+            String tool = message.toolName().orElse(null);
             // What the fetch tool returned is a page already, and what memory shows as a note is none.
             if (message.type() != TurnMessage.Type.TOOL_RESULT || FETCH_TOOL.equals(tool)
                     || message.metadata().get(SessionStore.COMPRESSED) instanceof String) {

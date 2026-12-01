@@ -1,10 +1,8 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
-import ai.mindconnect.taskqueue.SharedStateStore;
 import ai.mindconnect.taskqueue.TaskQueue;
 
 /**
@@ -20,11 +18,10 @@ final class SessionTurnCleanup implements SessionCleanup {
     private final TurnTaskMapper turnTaskMapper;
     private final SessionTurnOrder order;
 
-    /** @param scope whose namespace the session's line is kept in: the one current when it is deleted */
-    SessionTurnCleanup(TaskQueue queue, SharedStateStore sharedState, ScopeSupplier scope) {
+    SessionTurnCleanup(TaskQueue queue, TurnTaskMapper turnTaskMapper, SessionTurnOrder order) {
         this.queue = queue;
-        this.order = new SessionTurnOrder(sharedState, scope);
-        this.turnTaskMapper = new TurnTaskMapper(queue, scope, order);
+        this.turnTaskMapper = turnTaskMapper;
+        this.order = order;
     }
 
     @Override

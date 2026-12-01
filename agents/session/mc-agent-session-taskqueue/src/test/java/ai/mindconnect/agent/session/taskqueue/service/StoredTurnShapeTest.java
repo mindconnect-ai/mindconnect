@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -48,7 +49,7 @@ class StoredTurnShapeTest {
 
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
     private final TurnTaskMapper turns = new TurnTaskMapper(queue, ScopeSupplier.fixed(new Namespace("test")),
-            new SessionTurnOrder(new InMemorySharedStateStore(), ScopeSupplier.fixed(new Namespace("test"))));
+            new SessionTurnOrder(new InMemorySharedStateStore(), ScopeSupplier.fixed(new Namespace("test"))), JSON);
 
     @AfterEach
     void close() {
@@ -96,11 +97,39 @@ class StoredTurnShapeTest {
                 .failure()).contains(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"));
     }
 
+    @Test
+    void an_agent_kept_in_a_task_before_the_session_mapper_wrote_it_still_reads() throws Exception {
+        // As the hand-written converter put it into a turn's payload; such turns may still wait in a queue.
+        String stored = """
+                {"name":"researcher","description":"Finds sources.","instructions":"You research.",
+                 "modelSettings":{"model":"large","temperature":0.2,"maxOutputTokens":4000,
+                                  "reasoningEffort":"high","extra":{"top_p":0.9}},
+                 "tools":[{"name":"web_search","deferred":false,"metadata":{"maxResultChars":5000}},
+                          {"name":"file_read","deferred":true,"metadata":{}}],
+                 "maxRounds":12,
+                 "metadata":{"id":"a-1","subAgents":["fact-checker"]}}""";
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put(CallerBoundWorker.NAMESPACE, "test");
+        payload.put("sessionId", "s1");
+        payload.put("agent", JSON.readValue(stored, new TypeReference<Map<String, Object>>() { }));
+
+        AgentDefinition agent = turns.turn(TaskRecord.queued("t1", TaskSubmission.of(TurnTaskMapper.TYPE, payload))
+                .claimed("node")).agent();
+
+        assertThat(agent).isEqualTo(new AgentDefinition("researcher", "Finds sources.", "You research.",
+                new ModelSettings("large", 0.2, 4000, "high", Map.of("top_p", 0.9)),
+                List.of(new ToolBinding("web_search", false, Map.of("maxResultChars", 5000)),
+                        new ToolBinding("file_read", true, Map.of())),
+                12, Map.of("id", "a-1", "subAgents", List.of("fact-checker"))));
+        assertThat(JSON.convertValue(agent, new TypeReference<Map<String, Object>>() { }))
+                .isEqualTo(JSON.readValue(stored, new TypeReference<Map<String, Object>>() { }));
+    }
+
     private static TaskRecord task() {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put(CallerBoundWorker.NAMESPACE, "test");
         payload.put("sessionId", "s1");
-        payload.put("agent", new AgentDefinitionConverter().toJson(AGENT));
+        payload.put("agent", JSON.convertValue(AGENT, new TypeReference<Map<String, Object>>() { }));
         return TaskRecord.queued("t1", TaskSubmission.of(TurnTaskMapper.TYPE, payload)).claimed("node");
     }
 }

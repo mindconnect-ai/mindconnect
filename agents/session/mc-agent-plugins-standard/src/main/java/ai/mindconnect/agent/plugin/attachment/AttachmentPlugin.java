@@ -236,8 +236,8 @@ public final class AttachmentPlugin implements Plugin {
                         .forEach(asked -> askedFor.put(asked.callId(), String.valueOf(asked.arguments().get("name"))));
             }
             if (message.type() == TurnMessage.Type.TOOL_RESULT && turnId.equals(message.turnId())
-                    && !Boolean.TRUE.equals(message.metadata().get("failed"))) {
-                String name = askedFor.get(String.valueOf(message.metadata().get("callId")));
+                    && !message.failed()) {
+                String name = askedFor.get(message.callId().orElse(null));
                 attached.stream().filter(file -> file.name().equals(name)).filter(Attachment::sendableAsPart)
                         .findFirst().ifPresent(file -> shownAgain.add(new TurnMessage(null, turnId,
                                 TurnMessage.Type.USER, List.of(new ContentPart.Text("[" + file.name() + " — "

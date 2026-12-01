@@ -74,6 +74,11 @@ public record SessionEvent(String kind, SessionId sessionId, Optional<TurnId> tu
         return new SessionStreamEvent.Other(this);
     }
 
+    /** Whether the event is the last of its turn: done, failed or cancelled. */
+    public boolean endsTurn() {
+        return is(EventType.DONE) || is(EventType.FAILED) || is(EventType.CANCELLED);
+    }
+
     /** Whether the event belongs to a turn another turn started — what a sub-agent does. */
     public boolean ofSubAgent() {
         return parentTurnId.isPresent();

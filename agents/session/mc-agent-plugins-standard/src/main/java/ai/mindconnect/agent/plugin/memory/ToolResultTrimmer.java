@@ -114,7 +114,7 @@ final class ToolResultTrimmer {
             TurnMessage message = messages.get(i);
             if (message.type() == TurnMessage.Type.TOOL_RESULT
                     && !(message.metadata().get(SessionStore.COMPRESSED) instanceof String)
-                    && !SkillToolResolver.TOOL.equals(message.metadata().get("toolName"))) {
+                    && message.toolName().filter(SkillToolResolver.TOOL::equals).isEmpty()) {
                 prunable.add(i);
             }
         }
