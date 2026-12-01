@@ -332,6 +332,24 @@ class ProfileUiControllerTest {
                 .contains("You are not an admin of any namespace");
     }
 
+    /** A closed default namespace is one its admins set variables for, before and after another one is deleted. */
+    @Test
+    void after_a_delete_a_closed_default_namespace_keeps_its_variables_tab() throws Exception {
+        NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
+                Clock.fixed(NOW, ZoneOffset.UTC), java.util.List.of(),
+                id -> java.util.Optional.of(ai.mindconnect.namespace.domain.Email.of(id.value() + "@local")), "local",
+                java.util.List.of(ai.mindconnect.namespace.domain.Email.of("alice@local")));
+        closed.create("acme", null, UserId.of("alice"));
+        ProfileUiController inClosed = new ProfileUiController(tokens, users, closed, new NamespaceMembers(closed, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
+                ScopeSupplier.fixed(Namespace.DEFAULT), true).clock(Clock.fixed(NOW, ZoneOffset.UTC));
+        String defaultTable = "\"" + EnvironmentVariables.namespaceTableId(Namespace.DEFAULT) + "\"";
+        assertThat(json(inClosed.profile(user("alice"), principal("alice")))).contains(defaultTable);
+
+        String answer = json(inClosed.delete(user("alice"), "acme", new MockHttpServletRequest()));
+
+        assertThat(answer).contains("Deleted").contains(defaultTable);
+    }
+
     @Test
     void aUserAddsAndRemovesTheirOwnVariables_andNeverSeesAValueAgain() throws Exception {
         assertThat(json(controller.newVariable())).contains("Add variable");

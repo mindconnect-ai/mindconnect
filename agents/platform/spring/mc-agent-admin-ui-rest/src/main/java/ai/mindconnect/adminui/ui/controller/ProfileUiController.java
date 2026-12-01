@@ -244,7 +244,8 @@ public class ProfileUiController {
                         remaining, namespaceService.defaultNamespace(), namespaceService.defaultIsOpen(), scope.namespace())))
                 // A deleted namespace takes its variables with it — the tab must not keep showing them.
                 .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACE_ENVIRONMENT_ID,
-                        ProfilePage.namespaceVariables(namespaceService.actor(me), remaining, namespaceService.defaultNamespace())))
+                        ProfilePage.namespaceVariables(namespaceService.actor(me), remaining, namespaceService.defaultNamespace(),
+                                namespaceService.defaultIsOpen())))
                 .toast(toast));
     }
 
