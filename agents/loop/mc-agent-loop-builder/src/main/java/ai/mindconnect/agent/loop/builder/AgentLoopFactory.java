@@ -38,16 +38,19 @@ final class AgentLoopFactory {
     private final SkillResolver skill;
     private final AgentResolver agent;
     private final List<PermissionRule> permissionRule;
+    private final Optional<PermissionEffect> unruled;
     private final UnaryOperator<String> instructionRenderer;
 
     /** @param instructionRenderer turns an agent's instructions into what the model reads, asked on every call */
     AgentLoopFactory(ModelGateway model, ToolResolver tool, SkillResolver skill, AgentResolver agent,
-                     List<PermissionRule> permissionRule, UnaryOperator<String> instructionRenderer) {
+                     List<PermissionRule> permissionRule, Optional<PermissionEffect> unruled,
+                     UnaryOperator<String> instructionRenderer) {
         this.model = model;
         this.tool = tool;
         this.skill = skill;
         this.agent = agent;
         this.permissionRule = List.copyOf(permissionRule);
+        this.unruled = unruled;
         this.instructionRenderer = instructionRenderer;
     }
 
@@ -83,7 +86,7 @@ final class AgentLoopFactory {
         LoopAgentRunner runner = new LoopAgentRunner(callable,
                 subAgent -> loopFor(subAgent.withModelSettings(subAgent.modelSettings().over(settings))));
         return new DefaultAgentLoop(new DefaultAgentRound(model,
-                new SynchronousToolExecutor(offered, runner, choice.rule()),
+                new SynchronousToolExecutor(offered, runner, choice.rule(), unruled),
                 () -> withListing(instructionRenderer.apply(instructions), skillTool.listing()), offered, settings),
                 maxRounds);
     }
@@ -110,7 +113,7 @@ final class AgentLoopFactory {
      */
     /** Whether a rule takes the tool away; whether the tool asks makes no difference to that. */
     private boolean denied(String toolName) {
-        return PermissionRule.effectOf(permissionRule, toolName, Optional.empty(), () -> false) == PermissionEffect.DENY;
+        return PermissionRule.effectOf(permissionRule, toolName, unruled, () -> false) == PermissionEffect.DENY;
     }
 
     private record ToolChoice(Predicate<String> named, List<PermissionRule> rule) { }

@@ -5,16 +5,19 @@ import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import java.util.function.Supplier;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import ai.mindconnect.agent.jackson.IdJsonPlugin;
 import ai.mindconnect.agent.jackson.LlmJsonPlugin;
+import ai.mindconnect.agent.loop.builder.UnnamedToolWarning;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.GuardResolver;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
@@ -22,7 +25,6 @@ import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.jackson.JacksonPlugin;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.taskqueue.TaskQueue;
 
 /**
@@ -46,7 +48,7 @@ final class SessionPluginList {
         ApprovalMemory approvalMemory = part.approvalMemory;
         List<Plugin> plugins = new ArrayList<>(List.of(
                 // A queue in this process unless a plugin brings one: a host's, on a database.
-                provides("host", into -> into.provideDefault(TaskQueue.class, queue)),
+                Plugin.provides("host", into -> into.provideDefault(TaskQueue.class, queue)),
                 // The mappers, made when first asked for: after every plugin has contributed its modules.
                 new JacksonPlugin(),
                 new IdJsonPlugin(),
@@ -55,20 +57,26 @@ final class SessionPluginList {
         plugins.addAll(model);
         plugins.add(new TaskQueuePlugin());
         if (approvalMemory != null) {
-            plugins.add(provides("approval-memory", into -> into.provide(ApprovalMemory.class, () -> approvalMemory)));
+            plugins.add(Plugin.provides("approval-memory", into -> into.provide(ApprovalMemory.class, () -> approvalMemory)));
         }
         // Agents, skills, tools and guards handed over in code: a resolver each, beside those of other sources.
         AgentResolver agents = AgentResolver.of(part.agents.toArray(AgentDefinition[]::new));
         SkillResolver skills = SkillResolver.of(part.skills.toArray(SkillDefinition[]::new));
         ToolResolver tools = ToolResolver.of(part.tools);
         GuardResolver guards = GuardResolver.of(part.inputGuards, part.outputGuards);
-        plugins.add(provides("source-in-memory", into -> {
+        // A tool handed over in code that no agent names is offered to none: said once, at the first turn.
+        UnnamedToolWarning unnamed = new UnnamedToolWarning(
+                () -> tools.toolDefinitions().stream().map(ToolDefinition::name).toList());
+        List<AgentDefinition> subAgents = List.copyOf(part.agents);
+        plugins.add(Plugin.provides("source-in-memory", into -> {
+            into.listen(SessionHook.TOOL_OFFER, (context, offered) -> unnamed.check(
+                    Stream.concat(Stream.of(context.agent()), subAgents.stream()).toList()));
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(agents));
             into.contribute(SessionSkillResolver.class, SessionSkillResolver.of(skills));
             into.contribute(SessionToolResolver.class, SessionToolResolver.of(tools));
             into.contribute(GuardResolver.class, guards);
         }));
-        plugins.add(provides("prompt-renderer", into -> into.provide(PromptRenderer.class, () -> renderer)));
+        plugins.add(Plugin.provides("prompt-renderer", into -> into.provide(PromptRenderer.class, () -> renderer)));
         plugins.addAll(DefaultPlugin.of());
         List<Plugin> replacing = part.plugins.stream()
                 // Only a kind with a name of its own: the nameless ones installed here are each something else.
@@ -78,20 +86,5 @@ final class SessionPluginList {
                 .filter(given -> given.getClass() == own.getClass()).findFirst().orElse(own));
         part.plugins.stream().filter(given -> !replacing.contains(given)).forEach(plugins::add);
         return plugins.stream().filter(plugin -> !part.left.contains(plugin.getClass())).toList();
-    }
-
-    /** A plugin without a class of its own: a name and what it installs. */
-    static Plugin provides(String name, Consumer<PluginRegistry> install) {
-        return new Plugin() {
-            @Override
-            public String name() {
-                return name;
-            }
-
-            @Override
-            public void install(PluginRegistry registry) {
-                install.accept(registry);
-            }
-        };
     }
 }

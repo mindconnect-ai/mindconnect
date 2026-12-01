@@ -21,10 +21,10 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
  * The settings files that hold for a session: the user's {@code settings.json} in their home, and
  * the project's {@value SettingsFilePlugin#PROJECT_SETTINGS} in the session's working directory.
  *
- * <p>The project's file may only narrow: its {@code ask} and {@code deny} lists apply, its
- * {@code allow} list and its model fields do not. A cloned repository must not be able to allow a
- * tool or choose a model. The rules are ordered deny before ask before allow across both files, so
- * no file widens what another one narrows.
+ * <p>The project's file may only narrow: its {@code ask}, {@code askEveryTime} and {@code deny} lists
+ * apply, its {@code allow} list and its model fields do not. A cloned repository must not be able to
+ * allow a tool or choose a model. No file widens what another one narrows: of the rules that cover a
+ * tool the strongest holds, whatever their order.
  *
  * <p>"Allow always" is a line in the user's file, under {@code projects} and the absolute working
  * directory — or in the top-level {@code allow} list for a session without one — so it holds for
@@ -48,17 +48,19 @@ final class SettingsFiles implements PermissionRuleSource, ModelSettingsResolver
         SettingsFile project = project(session);
         String scope = projectKey(session);
         List<PermissionRule> rules = new ArrayList<>();
-        for (String list : List.of("deny", "ask")) {
-            List<String> tools = new ArrayList<>();
-            if (project != null) {
+        for (String list : List.of("deny", "askEveryTime", "ask", "allow")) {
+            List<String> tools = new ArrayList<>(user.projectPermissions(scope, list));
+            tools.addAll(user.permissions(list));
+            if (project != null && !"allow".equals(list)) {
                 tools.addAll(project.permissions(list));
             }
-            tools.addAll(user.projectPermissions(scope, list));
-            tools.addAll(user.permissions(list));
-            tools.forEach(tool -> rules.add("deny".equals(list) ? PermissionRule.deny(tool) : PermissionRule.ask(tool)));
+            tools.forEach(tool -> rules.add(switch (list) {
+                case "deny" -> PermissionRule.deny(tool);
+                case "askEveryTime" -> PermissionRule.askEveryTime(tool);
+                case "ask" -> PermissionRule.ask(tool);
+                default -> PermissionRule.allow(tool);
+            }));
         }
-        user.projectPermissions(scope, "allow").forEach(tool -> rules.add(PermissionRule.allow(tool)));
-        user.permissions("allow").forEach(tool -> rules.add(PermissionRule.allow(tool)));
         return rules;
     }
 
@@ -68,7 +70,10 @@ final class SettingsFiles implements PermissionRuleSource, ModelSettingsResolver
         return List.of(user().modelSettings());
     }
 
-    /** What was allowed always for the session's project, also where a file asks: the user answered that for good. */
+    /**
+     * What was allowed always for the session's project, also where a file asks: the user answered that
+     * for good. Not asked for a tool a rule asks about every time.
+     */
     @Override
     public boolean approved(SessionId sessionId, String toolName) {
         return sessions.get().find(sessionId).map(session -> allowed(session).contains(toolName)).orElse(false);

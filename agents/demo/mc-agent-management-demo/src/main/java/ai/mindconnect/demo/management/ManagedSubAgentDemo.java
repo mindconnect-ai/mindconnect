@@ -69,7 +69,7 @@ public final class ManagedSubAgentDemo {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .dataDirectory(Files.createTempDirectory("managed-sub-agent-demo"))
@@ -95,7 +95,7 @@ public final class ManagedSubAgentDemo {
             try (Subscription events = sessions.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 // A sub-agent's session, in the foreground or the background, names its agent and its session.
                 String who = labels.computeIfAbsent(event.sessionId(), id -> labelOf(sessions.session(id)));
-                switch (event.typed()) {
+                switch (event.event()) {
                     case TurnStreamEvent.ToolCallStarted call ->
                             System.out.println("  [" + who + "] calls " + call.toolName() + " " + call.arguments());
                     case TurnStreamEvent.MessageWritten written when written.message().text().startsWith("[sub-agent") ->

@@ -1,6 +1,7 @@
 package ai.mindconnect.llm.gateway.service;
 
 import ai.mindconnect.llm.management.domain.LlmCost;
+import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceList;
 import ai.mindconnect.llm.management.domain.LlmUsage;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -10,6 +11,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * What tokens cost at the stored prices. A usage routed through an alias is priced by the config
@@ -20,8 +25,12 @@ import java.util.Objects;
  */
 public class LlmCostService {
 
+    private static final Logger log = LoggerFactory.getLogger(LlmCostService.class);
+
     private final LlmPriceRepository prices;
     private final LlmConfigRepository configs;
+    /** A price without a model is logged once — they are leftovers, not news on every read. */
+    private final AtomicBoolean anyModelLogged = new AtomicBoolean();
 
     public LlmCostService(LlmPriceRepository prices, LlmConfigRepository configs) {
         this.prices = Objects.requireNonNull(prices, "prices");
@@ -30,7 +39,7 @@ public class LlmCostService {
 
     /** What {@code usages} cost together, per currency, and the ones no price covers. */
     public LlmCost cost(List<LlmUsage> usages) {
-        return new LlmPriceList(prices.findAll()).cost(concrete(usages));
+        return priceList().cost(concrete(usages));
     }
 
     /**
@@ -38,8 +47,18 @@ public class LlmCostService {
      * row of each, read with one look at the prices.
      */
     public List<LlmCost> costOfEach(List<LlmUsage> usages) {
-        LlmPriceList priceList = new LlmPriceList(prices.findAll());
+        LlmPriceList priceList = priceList();
         return concrete(usages).stream().map(usage -> priceList.cost(List.of(usage))).toList();
+    }
+
+    private LlmPriceList priceList() {
+        List<LlmPrice> all = prices.findAll();
+        all.stream().filter(LlmPrice::anyModel).findFirst()
+                .filter(price -> anyModelLogged.compareAndSet(false, true))
+                .ifPresent(price -> log.warn("LLM price {} of config '{}' names no model: it prices every model of "
+                        + "that config until it is saved with one (logged once — there may be more)",
+                        price.id(), price.configName()));
+        return new LlmPriceList(all);
     }
 
     private List<LlmUsage> concrete(List<LlmUsage> usages) {

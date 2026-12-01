@@ -3,6 +3,7 @@ package ai.mindconnect.agent.starter.session.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -19,6 +20,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -35,6 +37,7 @@ import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.jackson.JsonMapperCustomizer;
 import ai.mindconnect.plugin.Plugin;
@@ -58,6 +61,8 @@ class ToolPermissionSettingTest {
         ran.incrementAndGet();
         return "noon";
     });
+    /** The rules of the application's own rule source. */
+    private final List<PermissionRule> applicationRules = new ArrayList<>();
     private final Tool deploy = Tool.needingApproval(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> {
         ran.incrementAndGet();
         return "deployed";
@@ -96,6 +101,16 @@ class ToolPermissionSettingTest {
         assertThat(ran).hasValue(0);
     }
 
+    @Test
+    void an_ask_of_the_applications_rule_source_beats_its_allow_for_every_tool_and_the_unruled_allow() {
+        applicationRules.addAll(List.of(PermissionRule.allow(PermissionRule.ANY), PermissionRule.ask("clock")));
+
+        Turn turn = once("clock", "mindconnect.agent.tools.unruled=ALLOW");
+
+        assertThat(turn.waitsForAnswer()).isTrue();
+        assertThat(ran).hasValue(0);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private Turn once(String toolName, String... properties) {
@@ -124,6 +139,7 @@ class ToolPermissionSettingTest {
                         registry.provide(ModelGateway.class, () -> model);
                         registry.contribute(ToolFactory.class, ToolFactory.of(clock));
                         registry.contribute(ToolFactory.class, ToolFactory.of(deploy));
+                        registry.contribute(PermissionRuleSource.class, session -> applicationRules);
                     }
                 })
                 .run(context -> {

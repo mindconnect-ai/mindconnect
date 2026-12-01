@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.responses.controller;
 
 import ai.mindconnect.agent.responses.ModelResolver;
+import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -49,6 +50,13 @@ public class ResponsesErrors {
         };
         String message = e.getReason() != null ? e.getReason() : e.getStatusCode().toString();
         return ResponseEntity.status(e.getStatusCode()).body(error(type, message, null));
+    }
+
+    /** What the user sent was refused by a guard before a turn existed: the client's request, so a bad one. */
+    @ExceptionHandler(TurnRefusedException.class)
+    public ResponseEntity<Map<String, Object>> refused(TurnRefusedException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(error("invalid_request_error", e.getMessage(), null));
     }
 
     /** A request this server understands but cannot accept as sent. */

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.directory;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -65,7 +67,7 @@ class ProjectAgentPluginTest {
         Path file = project.resolve(".mindconnect/agents/verifier.md");
         Files.createDirectories(file.getParent());
         Files.writeString(file, "---\ndescription: Checks the build\n---\nYou verify.");
-        return new Session(SessionId.of("s1"), UserId.of("ada"), null, CODER,
+        return new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), CODER,
                 Map.of(Session.WORKING_DIRECTORY, project.toString()), Instant.EPOCH);
     }
 

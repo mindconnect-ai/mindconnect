@@ -31,7 +31,7 @@ public final class OurLlmChatModelDemo {
         LlmConfig config = LlmConfig.builder()
                 .name("demo")
                 .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-5.4-mini")
+                .model("gpt-6-luna")
                 .apiKey(DemoConsole.openAiKey())
                 .build();
         LlmChatGatewayRequest request = LlmChatGatewayRequest.of(config.name(), List.of(

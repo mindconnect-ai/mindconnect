@@ -65,15 +65,15 @@ public class TurnFrameStream {
             }
             new TurnEventViewMapper(turnId).view(event).map(TurnFrame::from).ifPresent(sink::frame);
             if (event.is(EventType.WAITING)) {
-                sink.asked(event.turnId());
+                sink.asked(event.turnId().orElseThrow());
                 if (untilAsked && over.complete(null)) {
                     sink.ended(null);
                 }
-            } else if (turnId.equals(event.turnId()) && event.is(EventType.DONE)) {
+            } else if (event.turnId().filter(turnId::equals).isPresent() && event.is(EventType.DONE)) {
                 if (over.complete(null)) {
                     sink.ended(null);
                 }
-            } else if (turnId.equals(event.turnId()) && event.is(EventType.ERROR)) {
+            } else if (event.turnId().filter(turnId::equals).isPresent() && event.is(EventType.ERROR)) {
                 if (over.complete(null)) {
                     sink.ended(event.as(EventType.ERROR).orElseThrow().message());
                 }

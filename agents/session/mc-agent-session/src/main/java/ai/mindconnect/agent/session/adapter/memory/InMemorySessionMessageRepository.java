@@ -1,12 +1,10 @@
 package ai.mindconnect.agent.session.adapter.memory;
 
 import java.time.Clock;
-import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 
@@ -58,8 +56,7 @@ public final class InMemorySessionMessageRepository implements SessionMessageRep
         synchronized (messages) {
             List<StoredMessage> stored = new ArrayList<>();
             for (TurnMessage message : added) {
-                TurnMessage identified = message.id() == null ? message.stored(UUID.randomUUID().toString()) : message;
-                stored.add(new StoredMessage(identified, ++messages.lastPlace, clock.instant()));
+                stored.add(new StoredMessage(message, ++messages.lastPlace, clock.instant()));
             }
             messages.stored.addAll(stored);
             return stored;
@@ -74,7 +71,6 @@ public final class InMemorySessionMessageRepository implements SessionMessageRep
                 messages.stored.add(message);
                 messages.lastPlace = Math.max(messages.lastPlace, message.sequence());
             }
-            messages.stored.sort(Comparator.comparingLong(StoredMessage::sequence));
         }
     }
 

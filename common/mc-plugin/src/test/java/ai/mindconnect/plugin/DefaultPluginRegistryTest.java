@@ -644,4 +644,121 @@ class DefaultPluginRegistryTest {
 
         assertThat(greet(" Ada ")).isEqualTo("[Hello Ada?]!");
     }
+
+    // ── order ───────────────────────────────────────────────────────────────
+
+    /** A greeter that states its order itself, as a class can and a lambda cannot. */
+    private record OrderedGreeter(String word, int order) implements Greeter, Ordered {
+        @Override public String greet(String name) {
+            return word + " " + name;
+        }
+    }
+
+    private List<String> greetings() {
+        return registry.all(Greeter.class).stream().map(greeter -> greeter.greet("Ada")).toList();
+    }
+
+    @Test
+    void a_contribution_given_an_order_stands_by_it_and_one_without_stands_at_the_default() {
+        registry.contribute(Greeter.class, name -> "Hi " + name);
+        registry.contribute(Greeter.class, name -> "Last " + name, Ordered.LAST);
+        registry.contribute(Greeter.class, name -> "First " + name, Ordered.FIRST);
+        registry.contribute(Greeter.class, name -> "Before first " + name, Ordered.FIRST - 1);
+
+        assertThat(greetings()).containsExactly("Before first Ada", "First Ada", "Hi Ada", "Last Ada");
+    }
+
+    @Test
+    void contributions_of_one_order_keep_the_order_contributed() {
+        registry.contribute(Greeter.class, name -> "a " + name, 5);
+        registry.contribute(Greeter.class, name -> "b " + name);
+        registry.contribute(Greeter.class, name -> "c " + name, 5);
+        registry.contribute(Greeter.class, name -> "d " + name, Ordered.DEFAULT);
+
+        assertThat(greetings()).containsExactly("b Ada", "d Ada", "a Ada", "c Ada");
+    }
+
+    @Test
+    void a_contribution_that_is_ordered_stands_at_its_own_order_unless_one_is_given() {
+        registry.contribute(Greeter.class, name -> "Hi " + name);
+        registry.contribute(Greeter.class, new OrderedGreeter("Own first", Ordered.FIRST));
+        registry.contribute(Greeter.class, new OrderedGreeter("Given last", Ordered.FIRST), Ordered.LAST);
+
+        assertThat(greetings()).containsExactly("Own first Ada", "Hi Ada", "Given last Ada");
+    }
+
+    @Test
+    void a_plugin_installed_later_comes_first_with_a_lower_order() {
+        registry.install(plugin("settings-file", r -> r.contribute(Greeter.class, name -> "Hi " + name)));
+        registry.install(plugin("company", r -> r.contribute(Greeter.class, name -> "Company " + name, Ordered.FIRST)));
+
+        assertThat(greetings()).containsExactly("Company Ada", "Hi Ada");
+    }
+
+    @Test
+    void a_service_has_no_order_the_later_provide_replaces_the_earlier() {
+        registry.provide(Greeter.class, () -> new OrderedGreeter("Early", Ordered.LAST));
+        registry.provide(Greeter.class, () -> new OrderedGreeter("Late", Ordered.FIRST));
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Late Ada");
+        assertThat(registry.all(Greeter.class)).isEmpty();
+    }
+
+    @Test
+    void before_hooks_run_by_order_and_of_one_order_as_registered() {
+        registry.before(GREET, name -> BeforeOutcome.proceed(name + "1"));
+        registry.before(GREET, name -> BeforeOutcome.proceed(name + "L"), Ordered.LAST);
+        registry.before(GREET, name -> BeforeOutcome.proceed(name + "2"));
+        registry.before(GREET, name -> BeforeOutcome.proceed(name + "F"), Ordered.FIRST);
+
+        assertThat(greet("Ada")).isEqualTo("Hello AdaF12L");
+    }
+
+    @Test
+    void after_hooks_run_in_reverse_of_the_before_order_so_the_first_before_is_the_last_after() {
+        registry.after(GREET, (name, greeting) -> greeting + " [1]");
+        registry.after(GREET, (name, greeting) -> greeting + " [L]", Ordered.LAST);
+        registry.after(GREET, (name, greeting) -> greeting + " [2]");
+        registry.after(GREET, (name, greeting) -> greeting + " [F]", Ordered.FIRST);
+
+        assertThat(greet("Ada")).isEqualTo("Hello Ada [L] [2] [1] [F]");
+    }
+
+    @Test
+    void around_hooks_nest_with_the_first_in_order_outermost() {
+        registry.around(GREET, (name, next) -> "(" + next.apply(name) + ")");
+        registry.around(GREET, (name, next) -> "<" + next.apply(name) + ">", Ordered.LAST);
+        registry.around(GREET, (name, next) -> "[" + next.apply(name) + "]", Ordered.FIRST);
+
+        assertThat(greet("Ada")).isEqualTo("[(<Hello Ada>)]");
+    }
+
+    @Test
+    void a_hook_that_is_ordered_stands_at_its_own_order() {
+        final class Shout implements BeforeHook<String, String>, Ordered {
+            @Override public BeforeOutcome<String, String> before(String name) {
+                return BeforeOutcome.proceed(name.toUpperCase());
+            }
+
+            @Override public int order() {
+                return Ordered.FIRST;
+            }
+        }
+        registry.before(GREET, name -> BeforeOutcome.proceed(name + "!"));
+        registry.before(GREET, new Shout());
+
+        assertThat(greet("ada")).isEqualTo("Hello ADA!");
+    }
+
+    @Test
+    void a_hook_plugin_installed_later_runs_first_with_a_lower_order() {
+        registry.install(Plugin.before(GREET, name -> BeforeOutcome.proceed(name + "-early")));
+        registry.install(Plugin.before(GREET, name -> BeforeOutcome.proceed(name + "-company"), Ordered.FIRST));
+        registry.install(Plugin.after(GREET, (name, result) -> result + " [early]"));
+        registry.install(Plugin.after(GREET, (name, result) -> result + " [company]", Ordered.FIRST));
+        registry.install(Plugin.around(GREET, (name, next) -> "(" + next.apply(name) + ")"));
+        registry.install(Plugin.around(GREET, (name, next) -> "[" + next.apply(name) + "]", Ordered.FIRST));
+
+        assertThat(greet("Ada")).isEqualTo("[(Hello Ada-company-early)] [early] [company]");
+    }
 }

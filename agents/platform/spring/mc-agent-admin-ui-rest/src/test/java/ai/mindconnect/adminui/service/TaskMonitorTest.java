@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.service;
 
+import java.util.Optional;
+
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.adminui.service.TaskMonitor.CancelResult;
 import ai.mindconnect.adminui.service.TaskMonitor.Snapshot;
@@ -98,7 +100,7 @@ class TaskMonitorTest {
                 request -> { throw new UnsupportedOperationException("no turns here"); }));
         new DefaultSessionStore(sessions, messages).create(new Session(
                 alices,
-                UserId.of("alice"), null,
+                UserId.of("alice"), Optional.empty(),
                 new AgentDefinition("Scout", "A test agent", "prompt", ModelSettings.NONE, List.of(), 5, Map.of()),
                 Map.of(ManagedSession.TITLE, "Alice asks"), Instant.now()));
         PluginRegistry registry = new DefaultPluginRegistry();

@@ -148,6 +148,12 @@
             <artifactId>mc-agent-management-builder</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- An application's beans with @ToolMethod methods become registry tools. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-tool-annotation</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-taskqueue</artifactId>

@@ -46,7 +46,7 @@ class ToolResultPluginTest {
             List.of(new ToolBinding("bash", false, Map.of(ToolResultPlugin.MAX_RESULT_CHARS, 10)),
                     ToolBinding.of("web_search")),
             5, Map.of(ToolResultPlugin.MAX_RESULT_CHARS, 20));
-    private static final Session SESSION = new Session(SessionId.of("s1"), null, null, AGENT, Map.of(),
+    private static final Session SESSION = new Session(SessionId.of("s1"), null, Optional.empty(), AGENT, Map.of(),
             Instant.EPOCH);
     private static final String LONG = "0123456789abcdefghijklmnopqrstuvwxyz";
     private static final List<TurnMessage> HISTORY = List.of(

@@ -95,7 +95,7 @@ public final class ChatPage {
         this.json = json;
         this.messages = new MessageListComponent(sessionId, agent, history, memory, subAgentTree, json)
                 .withSessionTitle(session.title())
-                .withParentSession(session.parentId());
+                .withParentSession(session.parentId().orElse(null));
         this.chatForm = new ChatFormComponent(sessionId, ChatAgent.id(agent), streaming)
                 .withModelLabel(ChatAgent.model(agent))
                 .withAgentCounts(agent, List.of())
@@ -144,9 +144,9 @@ public final class ChatPage {
             ai.mindconnect.chatui.ui.ChatHostLinks links) {
         var items = new java.util.ArrayList<ai.mindconnect.ui.model.UiMenuItem>();
 
-        if (session.parentId() != null) {
+        if (session.parentId().isPresent()) {
             items.add(ai.mindconnect.ui.model.UiMenuItem.link("parent", "Parent session",
-                    "/chat/sessions/" + session.parentId().value()).icon("arrow-up"));
+                    "/chat/sessions/" + session.parentId().orElseThrow().value()).icon("arrow-up"));
         }
         // Only a chat that references a registry agent has an agent to go
         // back to. An inline session agent's id resolves to nothing, so the

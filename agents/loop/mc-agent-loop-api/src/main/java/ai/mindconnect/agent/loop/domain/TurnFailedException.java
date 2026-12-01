@@ -6,10 +6,10 @@ package ai.mindconnect.agent.loop.domain;
  * was refused for a rate limit, so the turn records the kind. The {@link #failure} says what, in a
  * form a caller can act on.
  *
- * <p>One of a family: {@link TurnNotCompletedException} is a turn that ended without an answer,
- * and a session's {@code TurnRefusedException} a turn refused before it existed.
+ * <p>One of the {@link TurnException}s: {@link TurnNotCompletedException} is a turn that ended
+ * without an answer, and a session's {@code TurnRefusedException} a turn refused before it existed.
  */
-public final class TurnFailedException extends RuntimeException {
+public final class TurnFailedException extends TurnException {
 
     private final transient TurnFailure failure;
 

@@ -2,6 +2,7 @@ package ai.mindconnect.plugin;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * One installable capability: trusted code the operator installs. A plugin
@@ -15,6 +16,26 @@ import java.util.Set;
  * in and never see a registry.
  */
 public interface Plugin {
+
+    /**
+     * A plugin without a class of its own: {@code name} and what it installs, such as
+     * {@code Plugin.provides("my-clock", registry -> registry.provide(Clock.class, Clock::systemUTC))}.
+     * One install may provide several services, offer defaults or contribute; what needs settings,
+     * dependencies or a start of its own is a class.
+     */
+    static Plugin provides(String name, Consumer<PluginRegistry> install) {
+        return new Plugin() {
+            @Override
+            public String name() {
+                return name;
+            }
+
+            @Override
+            public void install(PluginRegistry registry) {
+                install.accept(registry);
+            }
+        };
+    }
 
     /**
      * A plugin that only wraps {@code point} with {@code hook}: one hook without a class of its
@@ -32,6 +53,21 @@ public interface Plugin {
     /** A plugin that only steps in after {@code point} with {@code hook}; see {@link #around}. */
     static <C, R> Plugin after(HookPoint<C, R> point, AfterHook<C, R> hook) {
         return new HookPlugin("after", point, registry -> registry.after(point, hook));
+    }
+
+    /** {@link #around(HookPoint, AroundHook)} at {@code order}; see {@link Ordered}. */
+    static <C, R> Plugin around(HookPoint<C, R> point, AroundHook<C, R> hook, int order) {
+        return new HookPlugin("around", point, registry -> registry.around(point, hook, order));
+    }
+
+    /** {@link #before(HookPoint, BeforeHook)} at {@code order}; see {@link Ordered}. */
+    static <C, R> Plugin before(HookPoint<C, R> point, BeforeHook<C, R> hook, int order) {
+        return new HookPlugin("before", point, registry -> registry.before(point, hook, order));
+    }
+
+    /** {@link #after(HookPoint, AfterHook)} at {@code order}; see {@link Ordered}. */
+    static <C, R> Plugin after(HookPoint<C, R> point, AfterHook<C, R> hook, int order) {
+        return new HookPlugin("after", point, registry -> registry.after(point, hook, order));
     }
 
     /** Stable name; installing a second plugin under the same name replaces the first. */

@@ -1,5 +1,7 @@
 package ai.mindconnect.agentrest;
 
+import java.util.Optional;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -81,7 +83,7 @@ public final class SessionFixture {
 
     private ManagedSession open(String user, Map<String, Object> metadata) {
         SessionId id = SessionId.of(UUID.randomUUID().toString());
-        store.create(new Session(id, UserId.of(user), null, HELPER, metadata,
+        store.create(new Session(id, UserId.of(user), Optional.empty(), HELPER, metadata,
                 Instant.parse("2026-11-01T00:00:00Z")));
         ManagedSession opened = management.find(id).orElseThrow();
         org.mockito.Mockito.clearInvocations(management);

@@ -26,7 +26,7 @@ class StreamEventTest {
 
     private record Told<T extends StreamEvent>(EventType<T> type, T payload) {
         SessionEvent event() {
-            return SessionEvent.of(SESSION, TURN, null, payload);
+            return SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(), payload);
         }
     }
 
@@ -54,14 +54,14 @@ class StreamEventTest {
                         new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "The model did not answer"))),
                 new Told<>(EventType.ERROR, new SessionStreamEvent.Cancelled("The turn was cancelled")),
                 new Told<>(EventType.STEERED, new SessionStreamEvent.Steered("m7", "Skip vendor C.")),
-                new Told<>(EventType.SUB_AGENT_STARTED,new SessionStreamEvent.SubAgentStarted("researcher", "this project")),
+                new Told<>(EventType.SUB_AGENT_STARTED,new SessionStreamEvent.SubAgentStarted("researcher", Optional.of("this project"))),
                 new Told<>(EventType.SUB_AGENT_DONE, new SessionStreamEvent.SubAgentDone("researcher", "Paris.")));
     }
 
     @ParameterizedTest
     @MethodSource("everyKind")
     void a_kind_of_the_runtime_reads_back_as_what_was_told(Told<?> told) {
-        assertThat(told.event().typed()).isEqualTo(told.payload());
+        assertThat(told.event().event()).isEqualTo(told.payload());
         assertThat(told.event().kind()).isEqualTo(told.type().kind());
     }
 
@@ -78,7 +78,7 @@ class StreamEventTest {
         // As stored and sent before the records named the id once: requestId and callId with one value.
         Map<String, Object> stored = Map.of("requestId", "c1", "callId", "c1", "toolName", "bash",
                 "arguments", Map.of("command", "rm"), "originSessionId", "s2", "turnId", "t2");
-        SessionEvent event = new SessionEvent("approval_requested", SESSION, TURN, null, stored);
+        SessionEvent event = new SessionEvent("approval_requested", SESSION, Optional.of(TURN), Optional.empty(), stored);
 
         TurnInterruptionEvent.ApprovalRequested read = event.as(EventType.APPROVAL_REQUESTED).orElseThrow();
 
@@ -107,13 +107,13 @@ class StreamEventTest {
         Map<String, Object> failed = Map.of("status", "FAILED", "message", "The model did not answer");
         Map<String, Object> cancelled = Map.of("status", "CANCELLED", "message", "The turn was cancelled");
 
-        SessionStreamEvent.Done readIncomplete = new SessionEvent("done", SESSION, TURN, null, incomplete)
+        SessionStreamEvent.Done readIncomplete = new SessionEvent("done", SESSION, Optional.of(TURN), Optional.empty(), incomplete)
                 .as(EventType.DONE).orElseThrow();
-        SessionStreamEvent.Done readCompleted = new SessionEvent("done", SESSION, TURN, null, completed)
+        SessionStreamEvent.Done readCompleted = new SessionEvent("done", SESSION, Optional.of(TURN), Optional.empty(), completed)
                 .as(EventType.DONE).orElseThrow();
-        SessionStreamEvent.BrokenOff readFailed = new SessionEvent("error", SESSION, TURN, null, failed)
+        SessionStreamEvent.BrokenOff readFailed = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(), failed)
                 .as(EventType.ERROR).orElseThrow();
-        SessionStreamEvent.BrokenOff readCancelled = new SessionEvent("error", SESSION, TURN, null, cancelled)
+        SessionStreamEvent.BrokenOff readCancelled = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(), cancelled)
                 .as(EventType.ERROR).orElseThrow();
 
         assertThat(readIncomplete.incompleteReason()).contains(TurnOutcome.IncompleteReason.MAX_OUTPUT_TOKENS);
@@ -135,7 +135,7 @@ class StreamEventTest {
         Map<String, Object> rateLimited = Map.of("status", "FAILED", "message", "429 from the provider",
                 "failureKind", "RATE_LIMITED");
 
-        SessionStreamEvent.BrokenOff read = new SessionEvent("error", SESSION, TURN, null, rateLimited)
+        SessionStreamEvent.BrokenOff read = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(), rateLimited)
                 .as(EventType.ERROR).orElseThrow();
 
         assertThat(read).isEqualTo(new SessionStreamEvent.Failed(
@@ -147,7 +147,7 @@ class StreamEventTest {
 
     @Test
     void a_whole_message_reads_back_with_what_was_said() {
-        SessionEvent event = SessionEvent.of(SESSION, TURN, null,
+        SessionEvent event = SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
                 new TurnStreamEvent.MessageWritten(TurnMessage.assistant("Hello.")));
 
         assertThat(event.as(EventType.MESSAGE).orElseThrow().message().text()).isEqualTo("Hello.");
@@ -155,17 +155,17 @@ class StreamEventTest {
 
     @Test
     void a_kind_the_runtime_does_not_know_is_passed_on_as_it_is() {
-        SessionEvent event = new SessionEvent("review.started", SESSION, TURN, null, Map.of("reviewer", "lenient"));
+        SessionEvent event = new SessionEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(), Map.of("reviewer", "lenient"));
 
-        assertThat(event.typed()).isEqualTo(new SessionStreamEvent.Other(event));
+        assertThat(event.event()).isEqualTo(new SessionStreamEvent.Other(event));
         assertThat(event.as(EventType.TEXT_DELTA)).isEmpty();
     }
 
     @Test
     void an_event_of_a_turn_another_turn_started_says_so() {
-        assertThat(SessionEvent.of(SESSION, TURN, TurnId.of("t0"), new TurnStreamEvent.TextDelta("x"))
+        assertThat(SessionEvent.of(SESSION, Optional.of(TURN), Optional.of(TurnId.of("t0")), new TurnStreamEvent.TextDelta("x"))
                 .ofSubAgent()).isTrue();
-        assertThat(List.of(SessionEvent.of(SESSION, TURN, null, new TurnStreamEvent.TextDelta("x"))))
+        assertThat(List.of(SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(), new TurnStreamEvent.TextDelta("x"))))
                 .noneMatch(SessionEvent::ofSubAgent);
     }
 }

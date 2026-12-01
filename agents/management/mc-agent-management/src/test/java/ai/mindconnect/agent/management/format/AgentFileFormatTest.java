@@ -13,7 +13,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -113,7 +113,7 @@ class AgentFileFormatTest {
         ToolBinding outline = tools.stream().filter(tool -> tool.name().equals("document_outline")).findFirst()
                 .orElseThrow();
 
-        assertThat(AgentToolId.of(bash)).isEqualTo(AgentToolId.of("00000003-0000-0000-0000-000000000005"));
+        assertThat(ToolBindingId.of(bash)).isEqualTo(ToolBindingId.of("00000003-0000-0000-0000-000000000005"));
         assertThat(bash.needsApproval()).isTrue();
         assertThat(bash.description()).contains("Executes a bash command and returns the output.");
         assertThat(bash.maxResultChars()).isEmpty();

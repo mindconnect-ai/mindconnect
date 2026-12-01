@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -20,9 +21,17 @@ public record PermissionRule(String toolName, PermissionEffect effect) {
         return new PermissionRule(toolName, PermissionEffect.ALLOW);
     }
 
-    /** Every call of the tool waits for a person to allow it. */
+    /** Every call of the tool waits for a person to allow it, unless an approval for good is remembered. */
     public static PermissionRule ask(String toolName) {
         return new PermissionRule(toolName, PermissionEffect.ASK);
+    }
+
+    /**
+     * Every call of the tool waits for a person, also after they answered "allow always": no
+     * remembered approval counts. Beats {@link #ask} and {@link #allow} for the same tool.
+     */
+    public static PermissionRule askEveryTime(String toolName) {
+        return new PermissionRule(toolName, PermissionEffect.ASK_EVERY_TIME);
     }
 
     /** The tool is not offered: the model does not learn it exists. */
@@ -36,16 +45,19 @@ public record PermissionRule(String toolName, PermissionEffect effect) {
 
     /**
      * What holds for a call of a tool — one decision for a bare loop, a session and an installation.
-     * The first rule that covers the tool decides, so a narrower rule goes before a wider one. Where
-     * none does, {@code unruled} decides if it was chosen; if not, the tool runs, unless it says it
-     * changes things ({@code toolAsks}, asked only then): then it asks.
+     * Of all rules that cover the tool the strongest holds, whatever their order and wherever they come
+     * from: deny beats ask every time beats ask beats allow. So a rule cannot be loosened by another one:
+     * {@code allow("*")} beside {@code deny("bash")} denies bash, and {@code ask("*")} is an ask for every
+     * tool that beats every allow — to ask for every tool no rule covers, choose {@code unruled} ASK
+     * instead. Where no rule covers the tool, {@code unruled} decides if it was chosen; if not, the tool
+     * runs, unless it says it changes things ({@code toolAsks}, asked only then): then it asks.
      *
      * @param unruled what was chosen for every tool no rule covers; empty when nothing was
      */
     public static PermissionEffect effectOf(List<PermissionRule> rules, String toolName,
                                             Optional<PermissionEffect> unruled, BooleanSupplier toolAsks) {
         return rules.stream().filter(each -> each.covers(toolName)).map(PermissionRule::effect)
-                .findFirst()
+                .max(Comparator.naturalOrder())
                 .or(() -> unruled)
                 .orElseGet(() -> toolAsks.getAsBoolean() ? PermissionEffect.ASK : PermissionEffect.ALLOW);
     }

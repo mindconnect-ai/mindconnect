@@ -76,8 +76,8 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         return Boolean.TRUE.equals(answer.get(REMEMBER));
     }
 
-    /** What was said — the reply of {@link #text}, the note of {@link #reject}; empty where nothing was. */
+    /** What was said — the reply of {@link #text}, the note of {@link #reject}; empty where nothing, or only blanks, was. */
     public Optional<String> text() {
-        return answer.get(TEXT) == null ? Optional.empty() : Optional.of(String.valueOf(answer.get(TEXT)));
+        return Optional.ofNullable(answer.get(TEXT)).map(String::valueOf).filter(said -> !said.isBlank());
     }
 }

@@ -10,7 +10,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.service.AskUserTool;
+import ai.mindconnect.agent.loop.tool.AskUserTool;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
@@ -51,7 +51,7 @@ public final class SessionStatusDemo {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .dataDirectory(Files.createTempDirectory("session-status-demo"))

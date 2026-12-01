@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
+import java.util.Optional;
+
 import ai.mindconnect.adminui.service.SessionCost;
 import ai.mindconnect.adminui.service.SessionCostService;
 import ai.mindconnect.adminui.service.SessionRuntimeStub;
@@ -133,7 +135,7 @@ class SessionUsageComponentTest {
     }
 
     private static ManagedSession managed(SessionId id) {
-        return new ManagedSession(id, UserId.of("u"), null, null, null, null, null, null, Instant.EPOCH, Map.of());
+        return new ManagedSession(id, UserId.of("u"), Optional.empty(), null, null, null, null, null, Instant.EPOCH, Map.of());
     }
 
     private static UiStack render(SessionCost cost) {

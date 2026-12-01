@@ -75,7 +75,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
       runtime API (`mc-agent-session-api`) and the management API name a session, a user and
       an agent by these, so nothing converts between them. Depends on `jackson-annotations` only. A
       type is admitted only when two modules that do not depend on each other need it; every
-      other id record (`ConversationId`, `MessageId`, `LlmConfigId`, `FileId`, `AgentToolId`,
+      other id record (`ConversationId`, `MessageId`, `LlmConfigId`, `FileId`, `ToolBindingId`,
       …) lives in the module that owns its entity. Every entity is addressed by such a record
       — `record XId(String value) implements EntityId` — never by a bare `UUID` or `String`;
       in JSON an id is its plain value. Ids, domain objects, ports and services carry no

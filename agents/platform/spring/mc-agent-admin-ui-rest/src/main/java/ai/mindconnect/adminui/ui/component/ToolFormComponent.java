@@ -7,7 +7,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.chatui.ui.UiComponent;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
@@ -58,7 +58,7 @@ public final class ToolFormComponent implements UiComponent {
 
     @Override
     public String id() {
-        return tool == null ? "tool-new-" + agent.id().value() : "tool-" + AgentToolId.of(tool).value();
+        return tool == null ? "tool-new-" + agent.id().value() : "tool-" + ToolBindingId.of(tool).value();
     }
 
     @Override
@@ -108,10 +108,12 @@ public final class ToolFormComponent implements UiComponent {
         }
 
         Object schema = null;
+        boolean asksByDefault = false;
         if (!isNew) {
             var resolved = toolRegistry.resolve(tool, Optional.empty());
             if (resolved.isPresent()) {
                 schema = resolved.get().definition().parametersSchema();
+                asksByDefault = resolved.get().needsApproval();
             } else if (inlineDefs.containsKey(tool.name())) {
                 // run_agent / run_agents: the schema is the sub-agent plugin's.
                 schema = inlineDefs.get(tool.name()).parametersSchema();
@@ -148,7 +150,9 @@ public final class ToolFormComponent implements UiComponent {
                 .field(UiField.bool("needsApproval", "Needs approval",
                         !isNew && tool.needsApproval())
                         .asEditable()
-                        .hint("A human must approve every call of this tool before it runs — the "
+                        .hint((asksByDefault ? "This tool asks by default: it changes things, so a call waits "
+                                + "for approval unless a permission rule allows it. " : "")
+                                + "A human must approve every call of this tool before it runs — the "
                                 + "chat shows an approval card with the concrete arguments. "
                                 + "'Allow for this session' silences further asking per session"))
                 .field(UiField.number("maxResultChars", "Max result chars",
@@ -160,13 +164,13 @@ public final class ToolFormComponent implements UiComponent {
                                 + "nothing is lost. Leave blank for the agent's limit"));
 
         String backHref = "/admin/agents/" + agent.id().value() + "?section=tools"
-                + (isNew ? "" : "&row=" + AgentToolId.of(tool).value());
+                + (isNew ? "" : "&row=" + ToolBindingId.of(tool).value());
 
         form.action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
                                 ? trigger(on(AgentToolUiController.class).addTool(agent.id().value(), null, null), id())
                                 : trigger(on(AgentToolUiController.class)
-                                          .updateTool(agent.id().value(), AgentToolId.of(tool).value(), null, null), id())))
+                                          .updateTool(agent.id().value(), ToolBindingId.of(tool).value(), null, null), id())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
                         .dispatch("GET", backHref))
                 .link(UiLink.of("back", backHref, "← Back to Agent"));

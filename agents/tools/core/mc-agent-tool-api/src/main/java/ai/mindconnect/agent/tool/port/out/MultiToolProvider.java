@@ -111,7 +111,7 @@ public interface MultiToolProvider {
      * {@link ToolFactory#connectionSpec()}. Declared once for the bundle,
      * because one set of credentials is what its tools share.
      */
-    default ConnectionSpec connectionSpec() { return null; }
+    default Optional<ConnectionSpec> connectionSpec() { return Optional.empty(); }
 
     /**
      * A way to try a connection of {@link #connectionSpec()} out from the

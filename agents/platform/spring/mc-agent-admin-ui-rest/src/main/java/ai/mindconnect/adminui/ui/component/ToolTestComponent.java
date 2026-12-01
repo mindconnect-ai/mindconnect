@@ -9,7 +9,7 @@ import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.adminui.ui.controller.ToolCatalogUiController;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
@@ -59,7 +59,7 @@ public final class ToolTestComponent implements UiComponent {
     }
 
     @Override
-    public String id() { return "tool-test-" + AgentToolId.of(tool).value(); }
+    public String id() { return "tool-test-" + ToolBindingId.of(tool).value(); }
 
     public String title() { return "Test " + tool.name(); }
 
@@ -79,7 +79,7 @@ public final class ToolTestComponent implements UiComponent {
                 .asEditable().asRequired()
                 .hint("A JSON object: the arguments of the tool call. Empty object = no arguments."))
             .action(UiAction.primary("send", "Send").icon("send")
-                    .onClick(trigger(on(AgentToolUiController.class).runToolTest(agent.id().value(), AgentToolId.of(tool).value(), null),
+                    .onClick(trigger(on(AgentToolUiController.class).runToolTest(agent.id().value(), ToolBindingId.of(tool).value(), null),
                             id())))
             // Close only removes the overlay (a tiny remove-patch) — never a
             // page reload, so the page state behind the dialog survives.

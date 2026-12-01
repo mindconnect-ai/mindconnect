@@ -4,7 +4,7 @@ import ai.mindconnect.user.service.DefaultUserToolService;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.service.AliasTool;
 import ai.mindconnect.agent.tool.service.PinnedParamsTool;
 import ai.mindconnect.user.domain.NewUserTool;
@@ -68,9 +68,9 @@ class StoredUserToolSourceTest {
         assertThat(refs.get(0).needsApproval()).isFalse();
         assertThat(refs.get(1).needsApproval()).isTrue();
         // Two rows, two ids — and stable across calls.
-        assertThat(refs).extracting(ref -> AgentToolId.of(ref).value()).doesNotHaveDuplicates()
+        assertThat(refs).extracting(ref -> ToolBindingId.of(ref).value()).doesNotHaveDuplicates()
                 .containsExactlyElementsOf(withSets.apply(ALICE, ASSISTANT, List.of()).stream()
-                        .map(ref -> AgentToolId.of(ref).value()).toList());
+                        .map(ref -> ToolBindingId.of(ref).value()).toList());
     }
 
     @Test
@@ -173,7 +173,7 @@ class StoredUserToolSourceTest {
                 .needsApproval(false)
                 .build());
         ToolBinding fromAgent = ToolBinding.of("web_search")
-                .withMetadata(AgentToolId.METADATA_KEY, "agent-ws")
+                .withMetadata(ToolBindingId.METADATA_KEY, "agent-ws")
                 .withOverrides(Map.of("params", Map.of("site", "example.org")))
                 .withDescription("Searches the web")
                 .withNeedsApproval(true);
@@ -253,8 +253,8 @@ class StoredUserToolSourceTest {
         // anything keyed by it meaningless.
         service.add(ALICE, NewUserTool.of("web_search").build());
 
-        assertThat(AgentToolId.of(source.apply(ALICE, ASSISTANT, List.of()).get(0)))
-                .isEqualTo(AgentToolId.of(source.apply(ALICE, ASSISTANT, List.of()).get(0)));
+        assertThat(ToolBindingId.of(source.apply(ALICE, ASSISTANT, List.of()).get(0)))
+                .isEqualTo(ToolBindingId.of(source.apply(ALICE, ASSISTANT, List.of()).get(0)));
     }
 
     /** The in-memory adapter lives in mc-user; this module's tests bring their own. */

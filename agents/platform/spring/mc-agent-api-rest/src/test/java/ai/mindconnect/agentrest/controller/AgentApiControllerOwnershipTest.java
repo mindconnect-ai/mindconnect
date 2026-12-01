@@ -174,6 +174,19 @@ class AgentApiControllerOwnershipTest {
     }
 
     @Test
+    void a_message_a_guard_refuses_is_a_bad_request_with_the_reason() throws Exception {
+        String alices = sessions.openOn(AGENT, "alice").id().value();
+        callers.actAs("alice");
+        org.mockito.Mockito.when(frameStream.stream(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new ai.mindconnect.agent.session.domain.TurnRefusedException("no account numbers"));
+
+        mvc.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.TEXT_PLAIN).content("IBAN DE00"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("The turn was refused: no account numbers"));
+    }
+
+    @Test
     void theUserStreamIsTheCallersOnly() throws Exception {
         callers.actAs("alice");
 

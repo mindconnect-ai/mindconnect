@@ -37,7 +37,7 @@ public final class LlmChatWithOwnChatModelDemo {
         configs.save(LlmConfig.builder()
                 .name("openai-mini")
                 .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-5.4-mini")
+                .model("gpt-6-luna")
                 .apiKey("${OPENAI_API_KEY}")
                 .build());
         configs.save(LlmConfig.alias("agent-default", "openai-mini"));

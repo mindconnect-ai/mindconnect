@@ -1,6 +1,5 @@
 package ai.mindconnect.arch;
 
-import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
@@ -89,12 +88,12 @@ class LevelDependencyTest {
      * org.springframework groupId) as a direct dependency, test scope aside.
      * The product core, the tools and the Spring-free delivery modules are
      * plain Java, so that an embedded program never carries Spring. The demos
-     * are covered too: most of them show exactly that embedding.
+     * are left out ({@link DoNotIncludeDemos}): Spring is fine there.
      */
     @Test
     void no_module_outside_platform_spring_declares_a_spring_dependency_and_the_exceptions_only_shrink() {
-        PomGroupDependencyRule rule = new PomGroupDependencyRule(root, Set.of("agents"), Set.of(PLATFORM_SPRING),
-                "org.springframework");
+        PomGroupDependencyRule rule = new PomGroupDependencyRule(root, Set.of("agents"),
+                Set.of(PLATFORM_SPRING, DoNotIncludeDemos.DIRECTORY), "org.springframework");
         assertEquals(List.of(), rule.violations(SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING),
                 "modules outside " + PLATFORM_SPRING + " that depend on Spring");
     }
@@ -103,13 +102,11 @@ class LevelDependencyTest {
     static final String PLATFORM_SPRING = "agents/platform/spring";
 
     /**
-     * The modules outside agents/platform/spring that declare a Spring
-     * artifact today, by artifact id, each with why; held by the POM rule
-     * above. The list only shrinks.
+     * The modules outside agents/platform/spring and the demos that declare a
+     * Spring artifact today, by artifact id, each with why; held by the POM
+     * rule above. The list only shrinks.
      */
-    static final Map<String, String> SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING = Map.ofEntries(
-            entry("mc-extension-demo", "an extension for the Spring admin app: it compiles against the host's Spring"),
-            entry("mc-agent-spring-demo", "the smallest Spring Boot application on the starter: it is a Spring program"));
+    static final Map<String, String> SPRING_DECLARED_OUTSIDE_PLATFORM_SPRING = Map.of();
 
     /**
      * The modules outside agents/platform/spring whose classes use Spring

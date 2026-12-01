@@ -34,7 +34,10 @@ applications on the starter: see [REST API](./rest-api.md) and
   person's home and project, like a coding agent's: the local harness. An
   installation's data directory, with users: management.
 - **Builder or beans?** A builder in a plain Java program; the starter in a
-  Spring Boot application, where the same parts are beans and properties.
+  Spring Boot application, where the same parts are beans and properties: `Tool`, `@ToolMethod`,
+  `PermissionRule`, `SkillDefinition` and `AgentDefinition` (a sub-agent) beans, `Plugin` beans, and
+  the models under `mindconnect.llm.configs` in `application.yaml`
+  ([the same runtime in Spring Boot](./embedding.md#the-same-runtime-in-spring-boot)).
 - **Code or no code?** The CLI and `mc` are programs to run, not libraries.
 
 ## Demos

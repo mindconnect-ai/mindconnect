@@ -75,7 +75,7 @@ class SessionFilesUiControllerTest {
                 request -> { throw new UnsupportedOperationException("no turns here"); }));
         var id = ai.mindconnect.agent.SessionId.of("s1");
         new DefaultSessionStore(sessions, messages).create(new Session(id,
-                UserId.of("alice"), null, HELPER,
+                UserId.of("alice"), Optional.empty(), HELPER,
                 Map.of(Session.WORKING_DIRECTORY, root), Instant.parse("2026-11-01T00:00:00Z")));
         session = management.find(id).orElseThrow();
 

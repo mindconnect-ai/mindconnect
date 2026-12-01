@@ -27,7 +27,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The migrations of an installation and the runner that applies them: the
  * ones of this module, and whatever other plugins contribute as
  * {@link Migration}. Where the log, the earlier runtime's data and the stored namespaces are kept,
- * the place's plugin provides ({@link FileMigrationPlugin}, and its Postgres
+ * the place's plugin provides ({@code FileMigrationPlugin}, and its Postgres
  * counterpart); without one, the log lasts as long as the process and there
  * is no earlier data. The host says when the runner runs, and in which
  * namespace.

@@ -75,7 +75,7 @@ public final class SessionConversationsMigration implements Migration {
         if (!(session.metadata().get(CONVERSATION_ID) instanceof String named)) {
             return session.id().value();
         }
-        boolean inherited = session.parentId() != null && sessions.find(session.parentId())
+        boolean inherited = session.parentId().flatMap(sessions::find)
                 .map(parent -> conversationOf(parent).equals(named))
                 .orElse(false);
         return inherited ? session.id().value() : named;

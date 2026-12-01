@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.session.domain.SessionEvent;
-import ai.mindconnect.agent.loop.adapter.annotation.MethodToolResolver;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
+import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -71,7 +71,7 @@ public final class SubAgentDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 // One in code, one from a file: to the assistant they are the same.
@@ -92,7 +92,7 @@ public final class SubAgentDemo {
     }
 
     private static void print(SessionEvent event) {
-        switch (event.typed()) {
+        switch (event.event()) {
             case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
             case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName() + " " + call.arguments());
             default -> { }

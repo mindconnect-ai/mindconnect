@@ -133,7 +133,7 @@ class SessionRuntimeSteeringTest {
         List<StreamEvent> told = new CopyOnWriteArrayList<>();
 
         CompletableFuture<Turn> attached = CompletableFuture.supplyAsync(
-                () -> runtime.attach(running.id(), event -> told.add(event.typed())));
+                () -> runtime.attach(running.id(), event -> told.add(event.event())));
         Thread.sleep(200);
         model.answer(TurnMessage.assistant("Hello."));
 
@@ -208,7 +208,7 @@ class SessionRuntimeSteeringTest {
         // The listener is told on the session stream's thread while start waits on this one.
         CompletableFuture<Turn> started = CompletableFuture.supplyAsync(() ->
                 runtime.start(session.id(), "Compare the vendors.", event -> {
-                    if (event.typed() instanceof TurnStreamEvent.ToolCallResult) {
+                    if (event.event() instanceof TurnStreamEvent.ToolCallResult) {
                         accepted.add(runtime.steer(session.id(), "Skip vendor C."));
                         steered.countDown();
                     }

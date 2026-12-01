@@ -296,15 +296,15 @@ Declare what has to be connected, and how a user comes by it:
 
 ```java
 @Override
-public ConnectionSpec connectionSpec() {
-    return ConnectionSpec.form("email", "Mailbox", Schema.object()
+public Optional<ConnectionSpec> connectionSpec() {
+    return Optional.of(ConnectionSpec.form("email", "Mailbox", Schema.object()
             .prop("host",     Schema.string().description("Your IMAP server, e.g. imap.gmail.com"))
             .prop("port",     Schema.integer().defaultValue(993))
             .prop("user",     Schema.string())
             .prop("password", Schema.string().format(Schema.Format.PASSWORD))
             .require("host", "user", "password"))
         .description("The mailbox the email tools read.")
-        .allowingSeveral();
+        .allowingSeveral());
 }
 ```
 

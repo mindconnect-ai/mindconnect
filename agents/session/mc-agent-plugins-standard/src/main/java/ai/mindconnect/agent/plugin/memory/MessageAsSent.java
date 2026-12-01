@@ -8,7 +8,8 @@ import ai.mindconnect.agent.session.domain.Session;
  * it was said: with a note ahead of the user's text, say. Contributed by the
  * plugin that changes the request of a model call, so that
  * {@link MemoryInspection} shows what the model reads without a model call
- * being made.
+ * being made. Applied one after another in their order ({@code Ordered}, else as
+ * installed), as the plugins' model-call hooks change the request.
  */
 @FunctionalInterface
 public interface MessageAsSent {

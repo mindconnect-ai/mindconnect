@@ -17,9 +17,9 @@ import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 
 /**
- * Keeps the builders above the session level from drifting away from {@code SessionRuntimeBuilder}:
- * a method it gains is offered by the local and the management builder too, unless it is one of the
- * few each builder's class comment says it leaves out on purpose. Read from the class files, since
+ * Keeps the other builders from drifting away from {@code SessionRuntimeBuilder}: a method it gains
+ * is offered by the local, the management and the loop builder too, unless it is one of the few each
+ * builder's class comment says it leaves out on purpose. Read from the class files, since
  * a builder's signatures name classes of optional modules that are not on this class path.
  */
 class BuilderMethodTest {
@@ -27,10 +27,11 @@ class BuilderMethodTest {
     private static final String SESSION = "ai.mindconnect.agent.session.builder.SessionRuntimeBuilder";
     private static final String LOCAL = "ai.mindconnect.agent.local.LocalSessionRuntimeBuilder";
     private static final String MANAGEMENT = "ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder";
+    private static final String LOOP = "ai.mindconnect.agent.loop.builder.AgentLoopBuilder";
 
     private static final JavaClasses BUILDERS = new ClassFileImporter().importPaths(
             classes("agents/session/mc-agent-session-builder"), classes("agents/platform/mc-agent-local"),
-            classes("agents/management/mc-agent-management-builder"));
+            classes("agents/management/mc-agent-management-builder"), classes("agents/loop/mc-agent-loop-builder"));
 
     @Test
     void the_local_builder_offers_every_method_of_the_session_builder_but_the_ones_it_leaves_out() {
@@ -45,6 +46,13 @@ class BuilderMethodTest {
                 "tool(Tool[])", "toolResolver(ToolResolver)", "toolResolver(SessionToolResolver[])",
                 "tools(BuiltInTools)", "mcpServer(McpServer[])", "skillDirectory(Path)",
                 "skillResolver(SkillResolver)", "agentDirectory(Path)", "agentResolver(AgentResolver)")));
+    }
+
+    @Test
+    void the_loop_builder_offers_every_method_of_the_session_builder_but_the_ones_of_sessions() {
+        assertEquals(Set.of(), missing(LOOP, Set.of(
+                "toolResolver(SessionToolResolver[])", "inputGuard(InputGuard)", "outputGuard(OutputGuard)",
+                "approvalMemory(ApprovalMemory)", "plugin(Plugin[])", "without(Class)", "registry(PluginRegistry)")));
     }
 
     /**

@@ -8,7 +8,7 @@ import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
@@ -46,7 +46,7 @@ public final class ToolDetailComponent implements UiComponent {
 
     @Override
     public String id() {
-        return "tool-detail-" + AgentToolId.of(tool).value();
+        return "tool-detail-" + ToolBindingId.of(tool).value();
     }
 
     @Override
@@ -74,11 +74,11 @@ public final class ToolDetailComponent implements UiComponent {
                 .field(UiField.text("description", "Description", tool.description().orElse(null)))
                 .field(UiField.textarea("overrides", "Overrides (JSON)", overridesJson))
                 .action(UiAction.primary("edit", "Edit").icon("edit")
-                        .onClick(trigger(on(AgentToolUiController.class).editToolForm(agent.id().value(), AgentToolId.of(tool).value()))))
+                        .onClick(trigger(on(AgentToolUiController.class).editToolForm(agent.id().value(), ToolBindingId.of(tool).value()))))
                 .action(UiAction.secondary("test", "Test").icon("flash")
-                        .onClick(trigger(on(AgentToolUiController.class).testToolDialog(agent.id().value(), AgentToolId.of(tool).value()))))
+                        .onClick(trigger(on(AgentToolUiController.class).testToolDialog(agent.id().value(), ToolBindingId.of(tool).value()))))
                 .link(UiLink.of("back",
-                        "/admin/agents/" + agent.id().value() + "?section=tools&row=" + AgentToolId.of(tool).value(),
+                        "/admin/agents/" + agent.id().value() + "?section=tools&row=" + ToolBindingId.of(tool).value(),
                         "← Back to Agent"));
 
         // The parameters the LLM will actually be offered (pinned params are

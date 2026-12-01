@@ -18,7 +18,9 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * its own, delayed by the time limit, that hands the turn which asked a rejection saying that
  * nobody answered. A call answered meanwhile has its answer, and the rejection is passed over.
  *
- * <p>Started when the turn parks on the approval ({@link TurnStopReporter}). A delayed task, and
+ * <p>Started when the turn parks on the approval ({@link TurnStopReporter}) and withdrawn when the
+ * approval is answered ({@link InterruptionAnswerDispatcher}) or its turn ends, so no task waits
+ * for a question nobody asks any more. A delayed task, and
  * not a timer in memory, so the limit holds across a restart. Both sides
  * in one class because they are one agreement — what {@link #watch} puts into the task is what
  * {@link #execute} reads.
@@ -61,8 +63,21 @@ final class ApprovalTimeLimit implements TaskWorker {
         payload.put(TURN_ID, approval.turnId());
         payload.put(CALL_ID, approval.id());
         payload.put(LIMIT, limit.toString());
-        queue.submit(TaskSubmission.of(TYPE, payload).after(limit)
-                .withId(TYPE + "/" + approval.turnId() + "/" + approval.id()));
+        queue.submit(TaskSubmission.of(TYPE, payload).after(limit).withId(idOf(approval.turnId(), approval.id())));
+    }
+
+    /** Withdraws the time limit of {@code approval}, if it waits. */
+    void withdraw(Interruption approval) {
+        withdraw(queue, approval.turnId(), approval.id());
+    }
+
+    /** Withdraws the time limit of the approval of call {@code callId} of turn {@code turnId}, if it waits. */
+    static void withdraw(TaskQueue queue, String turnId, String callId) {
+        queue.cancel(idOf(turnId, callId));
+    }
+
+    private static String idOf(String turnId, String callId) {
+        return TYPE + "/" + turnId + "/" + callId;
     }
 
     @Override

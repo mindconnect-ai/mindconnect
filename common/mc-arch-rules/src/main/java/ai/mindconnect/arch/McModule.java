@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * Which Maven module a class was compiled in, read off where its class file
  * sits: {@code <module>/target/classes/...} inside the reactor, or
  * {@code .../ai/mindconnect/<artifactId>/<version>/<artifactId>-<version>.jar!/...}
- * in the local repository. The conventions speak of modules ("a -core module
+ * in the local repository. The conventions speak of modules ("an -api module
  * imports no framework"); ArchUnit speaks of classes, so this is the bridge.
  */
 public final class McModule {
@@ -40,9 +40,9 @@ public final class McModule {
         return jar.find() ? Optional.of(jar.group(1)) : Optional.empty();
     }
 
-    /** {@code -core} modules and the two engines: the places that know no framework. */
+    /** {@code -api} modules, the contracts of an area, and the two engines: the places that know no framework. */
     public static boolean isCore(String artifactId) {
-        return artifactId.endsWith("-core")
+        return artifactId.endsWith("-api")
             || artifactId.equals("mc-workflow")
             || artifactId.equals("mc-task-queue");
     }

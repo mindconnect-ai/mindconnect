@@ -35,8 +35,8 @@ final class RuntimeChatTurn implements WorkflowAgentCalls.PendingAnswer {
         // The tools the turn, or a turn it started, asks an approval for at this stop.
         List<String> toolsWaiting = new CopyOnWriteArrayList<>();
         Subscription following = registry.get(TurnService.class).subscribe(turnId, event -> {
-            boolean own = turnId.equals(event.turnId());
-            switch (event.typed()) {
+            boolean own = event.turnId().filter(turnId::equals).isPresent();
+            switch (event.event()) {
                 case TurnInterruptionEvent asked -> {
                     if (asked.toolName() != null) {
                         toolsWaiting.add(asked.toolName());

@@ -10,7 +10,7 @@ import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -48,9 +48,9 @@ final class AgentForm {
         // Blank is the default page: no entry, so a later default reaches this agent too.
         Integer page = body.numOrNull(AgentFormComponent.MAX_TOOL_RESULT_CHARS);
         if (page != null && page > 0) {
-            settings = settings.with(ToolResultPlugin.MAX_RESULT_CHARS, page);
+            settings = settings.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS, page);
         } else if (body.str(AgentFormComponent.MAX_TOOL_RESULT_CHARS) != null) {
-            settings = settings.with(ToolResultPlugin.MAX_RESULT_CHARS, null);
+            settings = settings.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS, null);
         }
         settings = switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
             case AgentSetting.NONE -> settings.withSkills(List.of());
@@ -59,7 +59,7 @@ final class AgentForm {
         };
         Optional<Map<String, Object>> memory = memory(body);
         if (memory.isPresent()) {
-            settings = settings.with(MemoryPlugin.MEMORY, memory.get());
+            settings = settings.withMetadata(MemoryPlugin.MEMORY, memory.get());
         }
         ModelSettings model = stored.modelSettings();
         String llm = body.str("llmConfigName");
@@ -103,7 +103,7 @@ final class AgentForm {
     }
 
     /** The tool the form describes, under {@code toolId} — a fresh id for a new tool. */
-    ToolBinding tool(AgentToolId toolId, FormBody body) {
+    ToolBinding tool(ToolBindingId toolId, FormBody body) {
         // Name: prefer explicit custom name, fall back to selected builtin name.
         String builtin = body.str("builtinName");
         String name = body.str("name");
@@ -142,7 +142,7 @@ final class AgentForm {
         }
         // A tool an agent names is one it may use: there is no switching one off, only removing it.
         return new ToolBinding(name, deferred, Map.of())
-                .withMetadata(AgentToolId.METADATA_KEY, toolId.value())
+                .withMetadata(ToolBindingId.METADATA_KEY, toolId.value())
                 .withOverrides(overrides)
                 .withDescription(body.str("description"))
                 .withMetadata(ToolBinding.MAX_RESULT_CHARS, maxResultChars)

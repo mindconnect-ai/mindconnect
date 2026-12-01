@@ -9,7 +9,7 @@ import java.util.function.Supplier;
  * contributions, never both.
  *
  * <p>The host asks the {@linkplain EnvVarResolver#personal() personal} sources
- * first, then the shared ones in the order contributed, the process environment
+ * first, then the shared ones in the order of the contributions, the process environment
  * last — so a user's own key wins over the namespace's whatever order the
  * plugins were installed in.
  *

@@ -249,7 +249,7 @@ public class SessionFilesUiController {
         SessionId id = session.id();
         return new ToolCallScope(session.userId(), id,
                 session.agentId().orElse(null),
-                session.parentId() == null ? id : session.parentId(),
+                session.parentId().orElse(id),
                 session.directories().working(), session.directories().additional());
     }
 

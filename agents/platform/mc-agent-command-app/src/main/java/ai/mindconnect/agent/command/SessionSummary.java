@@ -2,6 +2,7 @@ package ai.mindconnect.agent.command;
 
 import java.util.Locale;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -21,7 +22,7 @@ record SessionSummary(String id, String title, String status, String agent, Stri
                 session.status().name().toLowerCase(Locale.ROOT),
                 sessions.agentOf(session.id()).map(AgentDefinition::name).orElse(null),
                 session.directories().working(),
-                session.parentId() == null ? null : session.parentId().value(),
+                session.parentId().map(SessionId::value).orElse(null),
                 String.valueOf(session.createdAt()));
     }
 

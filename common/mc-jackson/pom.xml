@@ -19,7 +19,8 @@
         with Jackson's defaults, the modules it is given, unknown properties
         ignored and ConventionJsonModule built in (a record of one String with a
         static of(String) is its plain value, an enum with wireName()/fromWire(String)
-        its wire name). Jackson databind, nothing else; a host built from plugins
+        its wire name, an Optional its value or null). Jackson databind and its
+        Optional support, nothing else; a host built from plugins
         takes mc-jackson-plugin with it.
     </description>
 
@@ -27,6 +28,10 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jdk8</artifactId>
         </dependency>
 
         <dependency>

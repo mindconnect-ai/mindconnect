@@ -6,14 +6,11 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.common.DomainException;
 
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -66,12 +63,7 @@ public final class ChatAgent {
         if (agent.id() == null) {
             return agent;
         }
-        AgentDefinition definition = agent.definition();
-        java.util.Map<String, Object> metadata = new java.util.HashMap<>(definition.metadata());
-        metadata.put(AgentDefinition.AGENT_ID, agent.id().value());
-        return agent.withDefinition(new AgentDefinition(definition.name(), definition.description(),
-                definition.instructions(), definition.modelSettings(), definition.tools(), definition.maxRounds(),
-                metadata));
+        return agent.withDefinition(agent.definition().withMetadata(AgentDefinition.AGENT_ID, agent.id().value()));
     }
 
     /** The agent's id as the chat's links and forms carry it; {@code null} for an agent without one. */
@@ -102,16 +94,11 @@ public final class ChatAgent {
 
     /** The definition on another prompt and another model, everything else as it is. */
     public static AgentDefinition withPromptAndModel(AgentDefinition definition, String prompt, String model) {
-        return new AgentDefinition(definition.name(), definition.description(), prompt,
-                // Another model keeps what else the settings say: a temperature is not the model's.
-                new ModelSettings(model, definition.modelSettings().temperature(),
-                        definition.modelSettings().maxOutputTokens(), definition.modelSettings().reasoningEffort(),
-                        definition.modelSettings().extra()),
-                definition.tools(), definition.maxRounds(), definition.metadata());
+        // Another model keeps what else the settings say: a temperature is not the model's.
+        return definition.withInstructions(prompt).withModel(model);
     }
 
     public static AgentDefinition withTools(AgentDefinition definition, List<ToolBinding> tools) {
-        return new AgentDefinition(definition.name(), definition.description(), definition.instructions(),
-                definition.modelSettings(), tools, definition.maxRounds(), definition.metadata());
+        return definition.withToolBindings(tools);
     }
 }

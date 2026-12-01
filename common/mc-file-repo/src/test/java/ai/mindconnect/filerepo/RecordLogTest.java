@@ -145,6 +145,18 @@ class RecordLogTest {
     }
 
     @Test
+    void a_deleted_directory_leaves_nothing_on_disk() throws Exception {
+        append("c", "one");
+        append("c", "two");
+
+        assertThat(lines.deleteDirectory("c")).isEqualTo(2);
+
+        assertThat(lines.dirOf("c")).doesNotExist();
+        assertThat(lines.all("c")).isEmpty();
+        assertThat(lines.deleteDirectory("never-written")).isZero();
+    }
+
+    @Test
     void recordsWrittenBeforeAreFoundAndOtherFilesIgnored() throws Exception {
         Path d = lines.dirOf("c");
         Files.createDirectories(d);

@@ -60,6 +60,8 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.TaskStatus;
+import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import org.junit.jupiter.api.AfterEach;
@@ -141,7 +143,7 @@ class SessionTreeApprovalTest {
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
-        sessions.subscribeIncludingChildSessions(lead.id(), event -> heard.add(event.typed()));
+        sessions.subscribeIncludingChildSessions(lead.id(), event -> heard.add(event.event()));
     }
 
     @AfterEach
@@ -227,6 +229,37 @@ class SessionTreeApprovalTest {
                 .singleElement().extracting(TurnMessage::text).asString()
                 .contains("did not approve", "Nobody answers approval requests here");
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.TIMED_OUT);
+    }
+
+    @Test
+    void an_answered_approval_leaves_no_time_limit_waiting() throws InterruptedException {
+        assemble(Duration.ofMinutes(10));
+        model.add(LEADS, call("c1", "bash", Map.of()));
+        model.add(LEADS, TurnMessage.assistant("Ran it."));
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."));
+        awaitRequest();
+        await(() -> queue.get("approval-time-limit/" + leadTurn.value() + "/c1").isPresent());
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
+        awaitEnd(leadTurn);
+
+        assertThat(queue.get("approval-time-limit/" + leadTurn.value() + "/c1")).get()
+                .extracting(TaskRecord::status).isEqualTo(TaskStatus.CANCELLED);
+    }
+
+    @Test
+    void a_turn_cancelled_while_it_asks_leaves_no_time_limit_waiting() throws InterruptedException {
+        assemble(Duration.ofMinutes(10));
+        model.add(LEADS, call("c1", "bash", Map.of()));
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."));
+        awaitRequest();
+        await(() -> queue.get("approval-time-limit/" + leadTurn.value() + "/c1").isPresent());
+        turns.cancel(leadTurn);
+        awaitEnd(leadTurn);
+
+        await(() -> queue.get("approval-time-limit/" + leadTurn.value() + "/c1").orElseThrow().status()
+                == TaskStatus.CANCELLED);
     }
 
     /**

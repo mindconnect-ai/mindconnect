@@ -40,7 +40,9 @@ class LlmPriceUiControllerTest {
     private final LlmConfigUiController configController = new LlmConfigUiController(configs,
             new ai.mindconnect.llm.gateway.service.LlmConfigService(configs, service), EncryptionHelper.noEncryption(),
             new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(EnvVarResolver.class),
-            new OkHttpClient(), new ObjectMapper());
+            new OkHttpClient(), new ObjectMapper(),
+            new org.springframework.beans.factory.support.StaticListableBeanFactory()
+                    .getBeanProvider(ai.mindconnect.plugin.PluginRegistry.class));
 
     private LlmConfig claude;
     private LlmConfig alias;

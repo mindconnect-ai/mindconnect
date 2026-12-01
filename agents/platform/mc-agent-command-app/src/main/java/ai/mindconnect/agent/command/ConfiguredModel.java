@@ -35,7 +35,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 final class ConfiguredModel implements ModelSource {
 
     static final String CONFIG_DIRECTORY = "llm-configs";
-    static final String DEFAULT_MODEL = "gpt-5-mini";
+    static final String DEFAULT_MODEL = "gpt-6-luna";
     private static final int MAX_OUTPUT_TOKENS = 16_000;
 
     private final EnvVarResolver environment;

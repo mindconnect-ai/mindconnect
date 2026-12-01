@@ -45,7 +45,7 @@ class TurnFrameWireFormatTest {
         List<String> lines = new ArrayList<>();
         for (SessionEvent event : events()) {
             Optional<TurnFrame> frame = frame(event);
-            lines.add(event.kind() + " " + (event.turnId() == null ? "-" : event.turnId().value()) + ": "
+            lines.add(event.kind() + " " + event.turnId().map(TurnId::value).orElse("-") + ": "
                     + (frame.isPresent() ? mapper.writeValueAsString(frame.get()) : "-"));
         }
         lines.add("error frame: " + mapper.writeValueAsString(TurnFrame.error("The model is unreachable.")));
@@ -66,8 +66,8 @@ class TurnFrameWireFormatTest {
                 own(new TurnStreamEvent.ToolCallStarted("c2", "read_file", Map.of("path", "a.txt"), 1)),
                 own(new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt")),
                 own(new TurnStreamEvent.ToolCallFailed("c2", "read_file", "no such file")),
-                own(new SessionStreamEvent.SubAgentStarted("explorer", null)),
-                sub(new SessionStreamEvent.SubAgentStarted("explorer", "this project")),
+                own(new SessionStreamEvent.SubAgentStarted("explorer", Optional.empty())),
+                sub(new SessionStreamEvent.SubAgentStarted("explorer", Optional.of("this project"))),
                 sub(new TurnStreamEvent.AskingLlm()),
                 sub(new TurnStreamEvent.Thinking("Search the tree.")),
                 sub(new TurnStreamEvent.TextDelta("Found it.")),
@@ -90,8 +90,8 @@ class TurnFrameWireFormatTest {
                 sub(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "broken"))),
                 own(new SessionStreamEvent.SubAgentDone("explorer", "ignored")),
                 sub(new SessionStreamEvent.SubAgentDone("explorer", "Main.java holds it.")),
-                new SessionEvent("review.started", SESSION, TURN, null, Map.of("reviewer", "critic")),
-                SessionEvent.of(SESSION, null, null, new TurnStreamEvent.TextDelta("no turn")),
+                new SessionEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(), Map.of("reviewer", "critic")),
+                SessionEvent.of(SESSION, Optional.empty(), Optional.empty(), new TurnStreamEvent.TextDelta("no turn")),
                 own(new SessionStreamEvent.Steered("m1", "Skip vendor C.")),
                 own(new SessionStreamEvent.Cancelled("cancelled")),
                 own(new TurnStreamEvent.TurnUsage(120, 45, 0, 0)),
@@ -99,11 +99,11 @@ class TurnFrameWireFormatTest {
     }
 
     private static SessionEvent own(StreamEvent event) {
-        return SessionEvent.of(SESSION, TURN, null, event);
+        return SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(), event);
     }
 
     private static SessionEvent sub(StreamEvent event) {
-        return SessionEvent.of(CHILD, SUB_TURN, TURN, event);
+        return SessionEvent.of(CHILD, Optional.of(SUB_TURN), Optional.of(TURN), event);
     }
 
     private static String golden() throws IOException {

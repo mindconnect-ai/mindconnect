@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.RepositoryAgentManagement;
@@ -67,7 +69,7 @@ class AgentUiControllerTest {
                 new ai.mindconnect.agent.management.SessionLifecycle(sessionRepository, session -> java.util.Optional.empty(), session -> java.util.List.of(),
                 request -> { throw new UnsupportedOperationException("no turns here"); }));
         scout = agents.create(ManagedAgent.of(SCOUT));
-        store.create(new Session(ALICES, UserId.of("alice"), null, SCOUT, Map.of(), NOW));
+        store.create(new Session(ALICES, UserId.of("alice"), Optional.empty(), SCOUT, Map.of(), NOW));
 
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, () -> agents);
@@ -77,7 +79,7 @@ class AgentUiControllerTest {
         controller = new AgentUiController(registry, null, json,
                 beans.getBeanProvider(ai.mindconnect.agent.skill.port.out.SkillRepository.class),
                 new AgentDetailView(registry, beans.getBeanProvider(MemoryAdminUiController.class),
-                        new JsonMapperFactory(List.of())));
+                        new JsonMapperFactory(List.of()), (binding, caller) -> Optional.empty()));
     }
 
     @Test

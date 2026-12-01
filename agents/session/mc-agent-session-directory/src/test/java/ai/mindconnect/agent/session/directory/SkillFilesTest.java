@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.directory;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
@@ -31,7 +33,7 @@ class SkillFilesTest {
         Files.writeString(projectSkills.resolve("report.md"), "Write it the project's way.");
 
         SkillFiles files = new SkillFiles(UserSkillDirectory.of(dir.resolve("skills-of").resolve("{user}").toString()));
-        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null,
+        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null,
                 Map.of(Session.WORKING_DIRECTORY, project.toString()), Instant.EPOCH);
 
         assertThat(files.forSession(session).all()).extracting(SkillDefinition::name).containsExactly("mine", "report");
@@ -41,7 +43,7 @@ class SkillFilesTest {
         assertThat(files.forSession(session).all()).extracting(SkillDefinition::origin)
                 .containsExactly("the user's home", "this project");
         // Somebody else, working nowhere: none.
-        Session other = new Session(SessionId.of("s2"), UserId.of("bob"), null, null, Map.of(), Instant.EPOCH);
+        Session other = new Session(SessionId.of("s2"), UserId.of("bob"), Optional.empty(), null, Map.of(), Instant.EPOCH);
         assertThat(files.forSession(other).all()).isEmpty();
     }
 
@@ -49,7 +51,7 @@ class SkillFilesTest {
     void theUsersFilesCanBeSwitchedOff() throws Exception {
         Path users = Files.createDirectories(dir.resolve("skills"));
         Files.writeString(users.resolve("mine.md"), "Ada's own.");
-        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
+        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
 
         assertThat(new SkillFiles(UserSkillDirectory.of(users.toString())).forSession(session).all())
                 .extracting(SkillDefinition::name).containsExactly("mine");

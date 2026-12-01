@@ -19,7 +19,7 @@
   of what happens in a session: the answer as it is written, tool calls, a question a turn stops for,
   how a turn ends. An event is a `SessionEvent` with a `kind` and plain `details`; the runtime's own
   kinds carry the names the REST frames have (`asking_llm`, `tool_call_started`,
-  `approval_requested`, `done`, …) and read in a typed form with `event.typed()`: a
+  `approval_requested`, `done`, …) and read in a typed form with `event.event()`: a
   `TurnStreamEvent` for what the agent loop reports and for a question a turn stops for, a
   `SessionStreamEvent` for what the runtime adds, both a `StreamEvent` that names its
   `kind()` and its values. A plugin publishes an event

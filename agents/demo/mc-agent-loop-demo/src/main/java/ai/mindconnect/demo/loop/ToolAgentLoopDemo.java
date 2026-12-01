@@ -2,9 +2,9 @@ package ai.mindconnect.demo.loop;
 
 import java.util.Map;
 
-import ai.mindconnect.agent.loop.adapter.annotation.MethodTool;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
@@ -40,7 +40,7 @@ public final class ToolAgentLoopDemo {
         try (AgentLoop loop = new AgentLoopBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .instructions("You answer questions about the warehouse in one sentence. Use the tools.")

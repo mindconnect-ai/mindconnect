@@ -25,7 +25,7 @@ resolve from environment variables), see
 |--------|----------|---------------|--------------------------|
 | `claude-default` | Anthropic | `claude-sonnet-4-6` | `ANTHROPIC_API_KEY` |
 | `claude-haiku-default` | Anthropic | `claude-haiku-4-5` | `ANTHROPIC_API_KEY` |
-| `openai-default` | OpenAI | `gpt-5.4-mini` | `OPENAI_API_KEY` |
+| `openai-default` | OpenAI | `gpt-6-luna` | `OPENAI_API_KEY` |
 | `azure-openai-default` | Azure OpenAI | deployment `gpt-4o` | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT` |
 | `gemini-default` | Google Gemini | `gemini-2.0-flash` | `GEMINI_API_KEY` |
 | `lm-studio-default` | LM Studio (local) | `openai/gpt-oss-120b` | none — local server at `http://localhost:1234` |
@@ -136,3 +136,69 @@ endpoint applies.
 Drop a new JSON file into `initial-data/llm-configs/`, give it a unique `name`,
 and reference that name from an agent's `llmConfigName`. In the Admin UI you can
 also create and edit configs from the **LLM Configs** screen.
+
+## In a Spring Boot application
+
+An application on the Spring starter (`mc-agent-starter-bundle`) can state its configs in
+`application.yaml`, under `mindconnect.llm.configs`, one entry per config, keyed by its name. They are
+read beside the stored configs (admin UI, seeds, REST API, code) and never written to the store. Every
+key but the provider and the model is optional and has the same default as in `LlmConfig.builder()`:
+
+```yaml title="application.yaml"
+mindconnect:
+  llm:
+    # The config an agent runs on when it names none (optional, see below).
+    default-config: luna
+    configs:
+      luna:
+        provider: openai                # a provider id in any case, a dash for an underscore: azure-openai
+        model: gpt-6-luna               # for Azure OpenAI the deployment name
+        api-key: ${OPENAI_API_KEY}      # a reference, resolved at each call
+        base-url: https://api.openai.com   # unset: the provider's default (Azure OpenAI has none)
+        type: chat                      # chat (default), embedding or speech-to-text
+        default-temperature: 0.7
+        max-output-tokens: 8192
+        context-window-tokens: 400000
+        capabilities: [tool-calling, vision, documents]   # unset: the provider's default
+        additional-params:              # the provider's own settings, as in the admin form
+          reasoning_effort: high
+        fallback-models: [claude]       # tried in order on HTTP 429/529
+        retry:                          # unset: no retry
+          enabled: true
+          max-attempts: 4
+          base-backoff-millis: 2000
+          max-backoff-millis: 30000
+        rate-limit:                     # unset: no limit
+          max-concurrent-requests: 3
+      claude:
+        provider: anthropic
+        model: claude-sonnet-4-6
+        api-key: ${ANTHROPIC_API_KEY}
+      agent-default:
+        delegates-to: luna              # an alias: it sets nothing else
+```
+
+- **Precedence.** A stored config of the same name wins over the one in the file, so a change made in
+  the admin UI is not undone at the next start. An alias in one source may point at a config in the
+  other.
+- **Read-only.** A config of the file is listed in the admin UI marked "from the application's
+  configuration (read-only)", without Edit and Delete, its key masked like every key. Saving or deleting
+  it through the REST API answers 409; through `LlmConfigRepository` it throws
+  `UnsupportedOperationException`. To change it, change the file, or create a config of the same name,
+  which then takes its place. A bundled seed of the same name is not installed over it when a
+  namespace is seeded; the admin UI's migrations may list it as changed, and applying it stores the
+  seed, which then takes the file's place — on that click only.
+- **Key references.** Spring does not resolve the `${…}` under `mindconnect.llm.configs`: the config
+  keeps `${OPENAI_API_KEY}` as written, and the gateway resolves it at each call, as for a stored config
+  — from the user's own variables, the namespace's, then the process environment, with
+  `${NAME:fallback}` for a fallback. So the key itself never stands in a config the admin UI or the
+  REST API shows. The same holds for the name, the model and the base URL; the numbers take plain
+  values.
+- **The default config.** An agent whose model settings name no config runs on the one
+  `mindconnect.llm.default-config` names, stored or stated in the file; without it, on the one config of
+  `mindconnect.llm.configs` when there is exactly one. Otherwise an agent names its config, as before.
+- **Mistakes stop the start**, naming the property: an unknown provider
+  (`mindconnect.llm.configs.luna.provider 'openia' is no provider; one of …`), a missing provider or
+  model, a missing base URL for Azure OpenAI, an alias with more than `delegates-to`. A name with
+  characters other than lower-case letters, digits and dashes is written in brackets:
+  `mindconnect.llm.configs.[My.Model].provider`.

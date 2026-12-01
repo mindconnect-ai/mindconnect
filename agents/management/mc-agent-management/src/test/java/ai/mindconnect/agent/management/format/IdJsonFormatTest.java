@@ -11,7 +11,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,17 +30,17 @@ class IdJsonFormatTest {
     /** Its modules found as every mapper of the installation finds them: through the {@code ServiceLoader}. */
     private final ObjectMapper json = new JsonMapperFactory(List.of(new IdJsonModule())).create();
 
-    record Everything(SessionId session, UserId user, AgentId agent, AgentToolId tool, Namespace namespace) { }
+    record Everything(SessionId session, UserId user, AgentId agent, ToolBindingId tool, Namespace namespace) { }
 
     private static final Everything ALL = new Everything(SessionId.of("s1"), UserId.of("alice"), AgentId.of("a1"),
-            AgentToolId.of("t1"), new Namespace("acme"));
+            ToolBindingId.of("t1"), new Namespace("acme"));
 
     @Test
     void each_is_written_as_its_plain_value() throws Exception {
         assertThat(json.writeValueAsString(SessionId.of("s1"))).isEqualTo("\"s1\"");
         assertThat(json.writeValueAsString(UserId.of("alice"))).isEqualTo("\"alice\"");
         assertThat(json.writeValueAsString(AgentId.of("a1"))).isEqualTo("\"a1\"");
-        assertThat(json.writeValueAsString(AgentToolId.of("t1"))).isEqualTo("\"t1\"");
+        assertThat(json.writeValueAsString(ToolBindingId.of("t1"))).isEqualTo("\"t1\"");
         assertThat(json.writeValueAsString(new Namespace("acme"))).isEqualTo("\"acme\"");
     }
 
@@ -72,7 +72,7 @@ class IdJsonFormatTest {
         assertThat(json.writeValueAsString(Map.of(SessionId.of("s1"), 1))).isEqualTo("{\"s1\":1}");
         assertThat(json.writeValueAsString(Map.of(UserId.of("alice"), 1))).isEqualTo("{\"alice\":1}");
         assertThat(json.writeValueAsString(Map.of(AgentId.of("a1"), 1))).isEqualTo("{\"a1\":1}");
-        assertThat(json.writeValueAsString(Map.of(AgentToolId.of("t1"), 1))).isEqualTo("{\"t1\":1}");
+        assertThat(json.writeValueAsString(Map.of(ToolBindingId.of("t1"), 1))).isEqualTo("{\"t1\":1}");
         assertThat(json.writeValueAsString(Map.of(new Namespace("acme"), 1))).isEqualTo("{\"acme\":1}");
     }
 
@@ -81,7 +81,7 @@ class IdJsonFormatTest {
         assertThat(json.readValue("\"s1\"", SessionId.class)).isEqualTo(SessionId.of("s1"));
         assertThat(json.readValue("\"alice\"", UserId.class)).isEqualTo(UserId.of("alice"));
         assertThat(json.readValue("\"a1\"", AgentId.class)).isEqualTo(AgentId.of("a1"));
-        assertThat(json.readValue("\"t1\"", AgentToolId.class)).isEqualTo(AgentToolId.of("t1"));
+        assertThat(json.readValue("\"t1\"", ToolBindingId.class)).isEqualTo(ToolBindingId.of("t1"));
         assertThat(json.readValue("\"acme\"", Namespace.class)).isEqualTo(new Namespace("acme"));
         assertThat(json.readValue(json.writeValueAsString(ALL), Everything.class)).isEqualTo(ALL);
     }
@@ -94,8 +94,8 @@ class IdJsonFormatTest {
                 .isEqualTo(Map.of(UserId.of("alice"), 1));
         assertThat(json.readValue("{\"a1\":1}", new TypeReference<Map<AgentId, Integer>>() { }))
                 .isEqualTo(Map.of(AgentId.of("a1"), 1));
-        assertThat(json.readValue("{\"t1\":1}", new TypeReference<Map<AgentToolId, Integer>>() { }))
-                .isEqualTo(Map.of(AgentToolId.of("t1"), 1));
+        assertThat(json.readValue("{\"t1\":1}", new TypeReference<Map<ToolBindingId, Integer>>() { }))
+                .isEqualTo(Map.of(ToolBindingId.of("t1"), 1));
         assertThat(json.readValue("{\"acme\":1}", new TypeReference<Map<Namespace, Integer>>() { }))
                 .isEqualTo(Map.of(new Namespace("acme"), 1));
     }
@@ -114,7 +114,7 @@ class IdJsonFormatTest {
                 .isInstanceOf(MismatchedInputException.class);
         assertThatThrownBy(() -> json.readValue("{\"value\":\"alice\"}", UserId.class))
                 .isInstanceOf(MismatchedInputException.class);
-        assertThatThrownBy(() -> json.readValue("{\"value\":\"t1\"}", AgentToolId.class))
+        assertThatThrownBy(() -> json.readValue("{\"value\":\"t1\"}", ToolBindingId.class))
                 .isInstanceOf(MismatchedInputException.class);
         assertThatThrownBy(() -> json.readValue("{\"value\":\"acme\"}", Namespace.class))
                 .isInstanceOf(MismatchedInputException.class);

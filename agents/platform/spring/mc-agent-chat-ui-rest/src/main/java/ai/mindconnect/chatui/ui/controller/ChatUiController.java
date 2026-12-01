@@ -1,6 +1,7 @@
 package ai.mindconnect.chatui.ui.controller;
 
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.plugin.attachment.Attachment;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
@@ -438,13 +439,13 @@ public class ChatUiController {
             if (!event.sessionId().equals(chat) || event.ofSubAgent()) {
                 return;
             }
-            switch (event.typed()) {
+            switch (event.event()) {
                 case SessionStreamEvent.Done done -> answer.complete(done.text() == null ? "" : done.text());
                 // A turn that dies does not end itself; its stream says how it broke off.
                 case SessionStreamEvent.Cancelled cancelled -> answer.completeExceptionally(
                         new java.util.concurrent.CancellationException("The turn was cancelled"));
                 case SessionStreamEvent.Failed failed -> answer.completeExceptionally(
-                        new IllegalStateException("The turn failed"));
+                        new IllegalStateException("The turn failed: " + failed.message()));
                 default -> { }
             }
         };
@@ -681,8 +682,8 @@ public class ChatUiController {
      * not exist, an agent id nobody has — comes back as an error toast over
      * the dialog that is still open, not as the client's bare "HTTP 400".
      */
-    @org.springframework.web.bind.annotation.ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<UiPatch> rejected(IllegalArgumentException e) {
+    @org.springframework.web.bind.annotation.ExceptionHandler({IllegalArgumentException.class, TurnRefusedException.class})
+    public ResponseEntity<UiPatch> rejected(RuntimeException e) {
         return ResponseEntity.ok(UiPatch.of().toast(
                 ai.mindconnect.ui.model.UiToast.error(e.getMessage() == null ? "Invalid value" : e.getMessage())
                         .title("Not applied")));
@@ -1876,7 +1877,7 @@ public class ChatUiController {
                 log.info("sub-agent started: {}", agentName);
                 // One the chat's own turn called has no card above it.
                 java.util.UUID caller = runtimeSessions.find(subSession)
-                        .map(Session::parentId)
+                        .flatMap(Session::parentId)
                         .map(ChatUiController::taskOf).orElse(null);
                 startSubAgentCard(live, live.tasks.containsKey("sub-" + caller) ? caller : null,
                         subSession, agentName);
@@ -1950,7 +1951,7 @@ public class ChatUiController {
         SessionId chat = sessionId;
         java.util.concurrent.CompletableFuture<String> answer = turnStarter.apply(event -> {
             boolean own = event.sessionId().equals(chat);
-            switch (event.typed()) {
+            switch (event.event()) {
                 // Whoever asks, the card stands in this chat.
                 case TurnInterruptionEvent.ApprovalRequested approval -> asked.accept(approval);
                 case SessionStreamEvent.ApprovalResolved resolution -> resolved.accept(resolution);

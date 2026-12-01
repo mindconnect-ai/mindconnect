@@ -28,7 +28,7 @@ public final class InstructionRenderer {
 
     public String render(AgentContext context) {
         Map<String, Object> variables = factsOf(context.agent(), context.session());
-        // In the order of installation: a later provider replaces what an earlier one set.
+        // In the providers' order: a later provider replaces what an earlier one set.
         providers.get().forEach(provider -> variables.putAll(provider.variables(context.agent(), context.session())));
         return renderer.render(context.agent().instructions(), variables);
     }

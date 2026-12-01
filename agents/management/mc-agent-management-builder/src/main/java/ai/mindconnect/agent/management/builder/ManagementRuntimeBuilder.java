@@ -192,13 +192,13 @@ public final class ManagementRuntimeBuilder {
     }
 
     /** As {@link SessionRuntimeBuilder#subAgent}: an agent the sessions' agents find by name, beside stored ones. */
-    public ManagementRuntimeBuilder subAgent(AgentDefinition agent) {
+    public ManagementRuntimeBuilder subAgent(AgentDefinition... agent) {
         sessions.subAgent(agent);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#skill}: a skill of the program, beside the stored ones. */
-    public ManagementRuntimeBuilder skill(SkillDefinition skill) {
+    public ManagementRuntimeBuilder skill(SkillDefinition... skill) {
         sessions.skill(skill);
         return this;
     }
@@ -247,8 +247,8 @@ public final class ManagementRuntimeBuilder {
     }
 
     /** As {@link SessionRuntimeBuilder#plugin}; installed after the installation's own. */
-    public ManagementRuntimeBuilder plugin(Plugin plugin) {
-        part.plugins.add(plugin);
+    public ManagementRuntimeBuilder plugin(Plugin... plugin) {
+        part.plugins.addAll(List.of(plugin));
         return this;
     }
 

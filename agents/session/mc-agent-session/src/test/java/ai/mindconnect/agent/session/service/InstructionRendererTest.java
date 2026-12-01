@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.service;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -67,6 +69,6 @@ class InstructionRendererTest {
     }
 
     private static Session session(UserId user) {
-        return new Session(SessionId.of("s1"), user, null, null, Map.of(), Instant.EPOCH);
+        return new Session(SessionId.of("s1"), user, Optional.empty(), null, Map.of(), Instant.EPOCH);
     }
 }

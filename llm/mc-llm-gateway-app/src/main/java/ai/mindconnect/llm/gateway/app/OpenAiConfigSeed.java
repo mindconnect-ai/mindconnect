@@ -57,7 +57,7 @@ class OpenAiConfigSeed implements ApplicationRunner {
                 LlmConfig.builder()
                         .name("openai-chat")
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(KEY)
                         .build(),
                 new LlmConfig(LlmConfigId.random(), "openai-embedding", StandardLlmModelProvider.OPENAI,

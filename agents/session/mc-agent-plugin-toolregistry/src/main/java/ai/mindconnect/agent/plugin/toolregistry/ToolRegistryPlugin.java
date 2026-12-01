@@ -40,8 +40,8 @@ public final class ToolRegistryPlugin implements Plugin {
 
     /**
      * A layer over the registry, for a plugin that has a say in which tools
-     * there are: every contributed one wraps what the ones before it left,
-     * so the last has the last word. What an operator set for a tool is
+     * there are: every contributed one wraps what the ones before it in order
+     * ({@code Ordered}, else as installed) left, so the last has the last word. What an operator set for a tool is
      * applied over all of them.
      */
     @FunctionalInterface

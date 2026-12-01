@@ -11,7 +11,6 @@ import java.util.stream.Stream;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 
@@ -49,22 +48,6 @@ public final class InMemorySessionRepository implements SessionRepository {
     @Override
     public Optional<Session> update(SessionId id, UnaryOperator<Session> change) {
         return Optional.ofNullable(sessions.computeIfPresent(key(id), (key, session) -> change.apply(session)));
-    }
-
-    @Override
-    public List<Session> findByUser(UserId user) {
-        return inThisNamespace()
-                .filter(session -> user.equals(session.userId()) && session.parentId() == null)
-                .sorted(Comparator.comparing(Session::createdAt).reversed())
-                .toList();
-    }
-
-    @Override
-    public List<Session> findByParent(SessionId parent) {
-        return inThisNamespace()
-                .filter(session -> parent.equals(session.parentId()))
-                .sorted(Comparator.comparing(Session::createdAt))
-                .toList();
     }
 
     @Override

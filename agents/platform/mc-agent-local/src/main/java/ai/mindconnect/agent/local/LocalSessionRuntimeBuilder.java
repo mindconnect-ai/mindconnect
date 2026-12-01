@@ -104,12 +104,15 @@ public final class LocalSessionRuntimeBuilder {
     }
 
     /** As {@link SessionRuntimeBuilder#subAgent}: an agent the sessions' agents find by name. */
-    public LocalSessionRuntimeBuilder subAgent(AgentDefinition agent) {
+    public LocalSessionRuntimeBuilder subAgent(AgentDefinition... agent) {
         sessions.subAgent(agent);
         return this;
     }
 
-    /** As {@link SessionRuntimeBuilder#permissionRule}; weaker than the rules of the settings files. */
+    /**
+     * As {@link SessionRuntimeBuilder#permissionRule}; weighed with the rules of the settings files, the
+     * strongest that covers a tool holding: a deny or ask given here holds against a file's allow.
+     */
     public LocalSessionRuntimeBuilder permissionRule(PermissionRule... rule) {
         sessions.permissionRule(rule);
         return this;
@@ -140,7 +143,7 @@ public final class LocalSessionRuntimeBuilder {
      * As {@link SessionRuntimeBuilder#skill}, beside the skills of the home and the project; a skill given
      * here wins a name it shares with one of theirs.
      */
-    public LocalSessionRuntimeBuilder skill(SkillDefinition skill) {
+    public LocalSessionRuntimeBuilder skill(SkillDefinition... skill) {
         sessions.skill(skill);
         return this;
     }
@@ -163,8 +166,8 @@ public final class LocalSessionRuntimeBuilder {
      * come below those of the files; what its {@code after} hook on {@code SessionHook.INSTRUCTIONS}
      * adds stands ahead of the user's and the project's {@code AGENTS.md}, the more specific last.
      */
-    public LocalSessionRuntimeBuilder plugin(Plugin plugin) {
-        plugins.add(plugin);
+    public LocalSessionRuntimeBuilder plugin(Plugin... plugin) {
+        plugins.addAll(List.of(plugin));
         return this;
     }
 

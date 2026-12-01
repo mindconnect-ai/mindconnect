@@ -63,7 +63,7 @@ import org.junit.jupiter.api.Test;
  */
 class PluginsWithoutTaskQueueTest {
 
-    private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), null, null,
+    private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null,
             Map.of(), Instant.EPOCH);
     private static final AgentDefinition RESEARCHER = new AgentDefinition("researcher", "Looks things up.",
             "You research.", ModelSettings.NONE, List.of(), 5, Map.of());
@@ -224,8 +224,8 @@ class PluginsWithoutTaskQueueTest {
         AgentDefinition researcher = new AgentDefinition("researcher", "Knows this project.", "You research here.",
                 ModelSettings.NONE, List.of(), 5, Map.of());
         registry.contribute(SessionSubAgentSource.class,
-                (caller, session) -> List.of(checker.with(SubAgentToolResolver.ORIGIN, "this project"),
-                        researcher.with(SubAgentToolResolver.ORIGIN, "this project")));
+                (caller, session) -> List.of(checker.withMetadata(SubAgentToolResolver.ORIGIN, "this project"),
+                        researcher.withMetadata(SubAgentToolResolver.ORIGIN, "this project")));
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(LEAD, SESSION).resolve("list_agents").orElseThrow()
@@ -241,7 +241,7 @@ class PluginsWithoutTaskQueueTest {
         AgentDefinition checker = new AgentDefinition("checker", "Checks this project.", "You check.",
                 ModelSettings.NONE, List.of(), 5, Map.of());
         registry.contribute(SessionSubAgentSource.class,
-                (caller, session) -> List.of(checker.with(SubAgentToolResolver.ORIGIN, "this project")));
+                (caller, session) -> List.of(checker.withMetadata(SubAgentToolResolver.ORIGIN, "this project")));
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(RESEARCHER, SESSION).resolve("run_agent")).isPresent();
@@ -253,7 +253,7 @@ class PluginsWithoutTaskQueueTest {
         AgentDefinition checker = new AgentDefinition("checker", "Checks this project.", "You check.",
                 ModelSettings.NONE, List.of(), 5, Map.of());
         registry.contribute(SessionSubAgentSource.class,
-                (caller, session) -> List.of(checker.with(SubAgentToolResolver.ORIGIN, "this project")));
+                (caller, session) -> List.of(checker.withMetadata(SubAgentToolResolver.ORIGIN, "this project")));
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(checker, SESSION).resolve("run_agent")).isEmpty();
@@ -273,7 +273,7 @@ class PluginsWithoutTaskQueueTest {
     void send_to_agent_is_offered_where_run_agent_is_and_reaches_only_the_callers_named_sub_agent_sessions() {
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
         ChildSessionFactory children = registry.get(ChildSessionFactory.class);
-        Session other = new Session(SessionId.of("s2"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
+        Session other = new Session(SessionId.of("s2"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
         registry.get(SessionStore.class).create(other);
         Session own = children.open(List.of(new AgentTask("researcher", "Look.", null, false, false)), LEAD, SESSION, "c1")
                 .get(0);
@@ -295,7 +295,7 @@ class PluginsWithoutTaskQueueTest {
     @Test
     void sub_agent_sessions_are_named_per_caller_and_a_name_is_never_given_twice() {
         ChildSessionFactory children = registry.get(ChildSessionFactory.class);
-        Session other = new Session(SessionId.of("s2"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
+        Session other = new Session(SessionId.of("s2"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
         registry.get(SessionStore.class).create(other);
         AgentTask unnamed = new AgentTask("researcher", "Look.", null, false, false);
 

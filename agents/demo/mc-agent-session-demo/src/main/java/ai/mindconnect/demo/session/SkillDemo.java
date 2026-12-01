@@ -50,7 +50,7 @@ public final class SkillDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 // One from a file, one in code: to the agent they are the same.
@@ -69,7 +69,7 @@ public final class SkillDemo {
     }
 
     private static void print(SessionEvent event) {
-        switch (event.typed()) {
+        switch (event.event()) {
             case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
             case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName() + " " + call.arguments());
             default -> { }

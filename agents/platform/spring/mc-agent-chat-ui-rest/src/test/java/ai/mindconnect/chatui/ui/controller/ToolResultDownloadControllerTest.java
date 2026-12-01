@@ -1,5 +1,7 @@
 package ai.mindconnect.chatui.ui.controller;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -58,7 +60,7 @@ class ToolResultDownloadControllerTest {
                 List.of(),
                 new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> java.util.Optional.empty(), session -> java.util.List.of(),
                 request -> { throw new UnsupportedOperationException("no turns here"); }));
-        store.create(new Session(ALICES, UserId.of("alice"), null,
+        store.create(new Session(ALICES, UserId.of("alice"), Optional.empty(),
                 new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE, List.of(), 5, Map.of()),
                 Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
         store.append(ALICES, List.of(TurnMessage.user(List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("list them"))),

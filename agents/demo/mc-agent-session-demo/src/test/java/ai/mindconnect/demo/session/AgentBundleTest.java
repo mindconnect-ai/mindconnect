@@ -8,9 +8,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import ai.mindconnect.agent.loop.adapter.annotation.MethodTool;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -39,7 +39,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 class AgentBundleTest {
 
     private static final LlmConfig MODEL = LlmConfig.builder().provider(StandardLlmModelProvider.OPENAI)
-            .model("gpt-5.4-mini").apiKey("not-used").build();
+            .model("gpt-6-luna").apiKey("not-used").build();
 
     private static final AgentDefinition READER = AgentDefinition.of("reader", "Reads.", "You read.")
             .withTools(List.of("file_read", "web_read"));

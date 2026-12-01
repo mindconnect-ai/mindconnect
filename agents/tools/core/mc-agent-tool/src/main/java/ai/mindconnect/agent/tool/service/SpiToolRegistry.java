@@ -310,12 +310,10 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     public List<ConnectionSpec> connectionSpecs() {
         Map<String, ConnectionSpec> byProvider = new LinkedHashMap<>();
         for (ToolFactory factory : factoriesByName.values()) {
-            ConnectionSpec spec = factory.connectionSpec();
-            if (spec != null) byProvider.putIfAbsent(spec.provider(), spec);
+            factory.connectionSpec().ifPresent(spec -> byProvider.putIfAbsent(spec.provider(), spec));
         }
         for (MultiToolProvider provider : ready()) {
-            ConnectionSpec spec = provider.connectionSpec();
-            if (spec != null) byProvider.putIfAbsent(spec.provider(), spec);
+            provider.connectionSpec().ifPresent(spec -> byProvider.putIfAbsent(spec.provider(), spec));
         }
         return List.copyOf(byProvider.values());
     }
@@ -325,11 +323,11 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
         if (toolName == null) return Optional.empty();
         ToolFactory factory = factoriesByName.get(toolName);
         if (factory != null) {
-            return Optional.ofNullable(factory.connectionSpec());
+            return factory.connectionSpec();
         }
         for (MultiToolProvider provider : ready()) {
             if (provider.toolNames().contains(toolName)) {
-                return Optional.ofNullable(provider.connectionSpec());
+                return provider.connectionSpec();
             }
         }
         return Optional.empty();
@@ -339,14 +337,14 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     public Optional<ConnectionTester> connectionTesterOf(String provider) {
         if (provider == null) return Optional.empty();
         for (ToolFactory factory : factoriesByName.values()) {
-            ConnectionSpec spec = factory.connectionSpec();
-            if (spec != null && provider.equals(spec.provider()) && factory.connectionTester().isPresent()) {
+            if (factory.connectionSpec().filter(spec -> provider.equals(spec.provider())).isPresent()
+                    && factory.connectionTester().isPresent()) {
                 return factory.connectionTester();
             }
         }
         for (MultiToolProvider source : ready()) {
-            ConnectionSpec spec = source.connectionSpec();
-            if (spec != null && provider.equals(spec.provider()) && source.connectionTester().isPresent()) {
+            if (source.connectionSpec().filter(spec -> provider.equals(spec.provider())).isPresent()
+                    && source.connectionTester().isPresent()) {
                 return source.connectionTester();
             }
         }
@@ -359,8 +357,9 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
      * writes the pinned value into the arguments on the way in, and this reads
      * it there like any other.
      */
-    private Tool bindConnection(ConnectionSpec spec, Tool tool, Optional<ToolCallScope> caller) {
-        if (spec == null || tool == null) return tool;
+    private Tool bindConnection(Optional<ConnectionSpec> declared, Tool tool, Optional<ToolCallScope> caller) {
+        if (declared.isEmpty() || tool == null) return tool;
+        ConnectionSpec spec = declared.get();
         Connections lookup = environment == null
                 ? Connections.none()
                 : environment.get(Connections.class).orElse(Connections.none());
@@ -497,7 +496,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
                 log.error("MultiToolProvider {} claimed '{}' but returned empty on create — tool will be unavailable",
                         provider.getClass().getSimpleName(), registryName);
             }
-            ConnectionSpec spec = provider.connectionSpec();
+            Optional<ConnectionSpec> spec = provider.connectionSpec();
             return built.map(tool -> decorate(binding, bindConnection(spec, tool, caller)));
         }
 

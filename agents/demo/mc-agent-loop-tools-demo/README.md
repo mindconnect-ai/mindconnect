@@ -15,7 +15,7 @@ writes a file and checks it with bash, in a fresh temporary directory:
 try (AgentLoop loop = new AgentLoopBuilder()
         .model(LlmConfig.builder()
                 .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-5.4-mini")
+                .model("gpt-6-luna")
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build())
         .instructions("You work in a directory of your own. Use the tools, then answer in one sentence.")

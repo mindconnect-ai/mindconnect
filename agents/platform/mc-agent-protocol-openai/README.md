@@ -7,7 +7,7 @@ typed OpenAI client.
 
 ```java
 var backend = new OpenAiResponsesBackend(System.getenv("OPENAI_API_KEY"))
-        .register(PseudoAgent.of("assistant", "gpt-5-mini", "Be brief.")
+        .register(PseudoAgent.of("assistant", "gpt-6-luna", "Be brief.")
                 .withHostedTool("web_search")                       // runs inside OpenAI
                 .withTools(List.of(weatherToolDefinition)));        // client-executed
 
@@ -37,8 +37,8 @@ OpenAI has no native sub-agent concept — the adapter implements concept 8's
 option (a), the same pattern OpenAI's Agents SDK uses client-side:
 
 ```java
-backend.register(PseudoAgent.of("poet", "gpt-5-mini", "Write a two-line rhyme."));
-backend.register(PseudoAgent.of("lead", "gpt-5-mini", "Delegate poem requests to 'poet'.")
+backend.register(PseudoAgent.of("poet", "gpt-6-luna", "Write a two-line rhyme."));
+backend.register(PseudoAgent.of("lead", "gpt-6-luna", "Delegate poem requests to 'poet'.")
         .withAgentTools("poet"));
 ```
 

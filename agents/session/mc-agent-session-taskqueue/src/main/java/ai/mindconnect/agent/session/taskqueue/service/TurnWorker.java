@@ -183,7 +183,7 @@ final class TurnWorker implements TaskWorker {
     /** Lets the plugins know the turn is over. The turn has ended by then; nothing here can change that. */
     private void ended(AgentContext context, Turn turn, TurnStatus status, Optional<TurnOutcome> outcome,
                        Optional<TurnFailure> failure) {
-        Turn ended = new Turn(turn.id(), turn.parent(), turn.sessionId(), turn.agent(), status,
+        Turn ended = new Turn(turn.id(), turn.parentId(), turn.sessionId(), turn.agent(), status,
                 List.of(), outcome, failure);
         hooks.run(SessionHook.TURN_END, context, asked -> ended);
     }

@@ -9,7 +9,7 @@ import ai.mindconnect.common.util.McEnv;
  *
  * <pre>
  * LLM_TEST=true                          # off by default: nobody calls a provider by accident
- * OPENAI_API_KEY=…    OPENAI_MODEL=gpt-5.4-mini
+ * OPENAI_API_KEY=…    OPENAI_MODEL=gpt-6-luna
  * ANTHROPIC_API_KEY=… CLAUDE_MODEL=claude-sonnet-4-6
  * GEMINI_API_KEY=…    GEMINI_MODEL=gemini-3.5-flash
  * </pre>
@@ -35,7 +35,7 @@ public final class LiveTestEnvironment {
     }
 
     public static String openAiModel() {
-        return McEnv.get("OPENAI_MODEL", "gpt-5.4-mini");
+        return McEnv.get("OPENAI_MODEL", "gpt-6-luna");
     }
 
     public static String claudeModel() {

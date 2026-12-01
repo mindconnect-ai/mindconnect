@@ -60,8 +60,8 @@ class ConnectionTesterTest {
 
     public static final class Tested implements MultiToolProvider {
         @Override public Set<String> toolNames() { return Set.of("mail_read"); }
-        @Override public ConnectionSpec connectionSpec() {
-            return ConnectionSpec.form("mailbox", "Mailbox", ai.mindconnect.schema.Schema.object());
+        @Override public Optional<ConnectionSpec> connectionSpec() {
+            return Optional.of(ConnectionSpec.form("mailbox", "Mailbox", ai.mindconnect.schema.Schema.object()));
         }
         @Override public Optional<ConnectionTester> connectionTester() {
             return Optional.of(connection -> ConnectionTest.ok("signed in"));
@@ -73,8 +73,8 @@ class ConnectionTesterTest {
 
     public static final class Untested implements MultiToolProvider {
         @Override public Set<String> toolNames() { return Set.of("file_list"); }
-        @Override public ConnectionSpec connectionSpec() {
-            return ConnectionSpec.form("files", "Files", ai.mindconnect.schema.Schema.object());
+        @Override public Optional<ConnectionSpec> connectionSpec() {
+            return Optional.of(ConnectionSpec.form("files", "Files", ai.mindconnect.schema.Schema.object()));
         }
         @Override public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
             return Optional.empty();

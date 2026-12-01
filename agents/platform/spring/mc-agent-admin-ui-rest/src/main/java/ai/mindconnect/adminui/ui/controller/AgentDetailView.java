@@ -3,12 +3,17 @@ package ai.mindconnect.adminui.ui.controller;
 import ai.mindconnect.adminui.ui.component.AgentSetting;
 import ai.mindconnect.adminui.ui.page.AgentDetailPage;
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
+import java.util.Optional;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -28,8 +33,11 @@ class AgentDetailView {
     /** The "Memory" tab — what the agent keeps about its users; optional like the memory itself. */
     private final ObjectProvider<MemoryAdminUiController> memoryUi;
     private final JsonMapperFactory json;
+    private final ToolRegistry tools;
 
-    AgentDetailView(PluginRegistry registry, ObjectProvider<MemoryAdminUiController> memoryUi, JsonMapperFactory json) {
+    AgentDetailView(PluginRegistry registry, ObjectProvider<MemoryAdminUiController> memoryUi, JsonMapperFactory json,
+                    ToolRegistry tools) {
+        this.tools = tools;
         this.agents = registry.get(AgentManagement.class);
         this.sessions = registry.get(SessionManagement.class);
         this.memoryUi = memoryUi;
@@ -40,13 +48,18 @@ class AgentDetailView {
     ResponseEntity<UiPage> page(String agentId, String section, String row, OidcUser user) {
         return agents.find(AgentId.of(agentId))
                 .map(agent -> ResponseEntity.ok(new AgentDetailPage(agent, user.getPreferredUsername(), sessions,
-                        section, row, json).memoryTab(memoryTab(agent)).render()))
+                        section, row, json).memoryTab(memoryTab(agent)).asksByDefault(this::asksByDefault).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     /** The agent's screen for the parts that are patched in place: its tools, its sessions. */
     AgentDetailPage of(ManagedAgent agent, OidcUser user) {
-        return new AgentDetailPage(agent, user.getPreferredUsername(), sessions, json);
+        return new AgentDetailPage(agent, user.getPreferredUsername(), sessions, json).asksByDefault(this::asksByDefault);
+    }
+
+    /** What the tool says of itself: whether a call asks first where no rule allows it. */
+    private boolean asksByDefault(String toolName) {
+        return tools.resolve(ToolBinding.of(toolName), Optional.empty()).map(Tool::needsApproval).orElse(false);
     }
 
     private UiNode memoryTab(ManagedAgent agent) {

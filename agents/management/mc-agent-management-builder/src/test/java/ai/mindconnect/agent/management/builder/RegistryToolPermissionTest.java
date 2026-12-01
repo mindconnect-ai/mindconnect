@@ -107,6 +107,45 @@ class RegistryToolPermissionTest {
     }
 
     @Test
+    void a_registry_tool_the_builder_denies_is_not_offered_although_a_rule_allows_every_tool() throws InterruptedException {
+        try (ManagementRuntime runtime = installation(PermissionRule.allow(PermissionRule.ANY), PermissionRule.deny("deploy"))) {
+            deployOnce(runtime.sessionRuntime());
+
+            assertThat(model.prompts.getFirst().tool()).extracting(ToolDefinition::name).doesNotContain("deploy");
+            assertThat(deployed).hasValue(0);
+        }
+    }
+
+    @Test
+    void a_registry_tool_the_builder_asks_about_every_time_waits_though_the_settings_file_allows_it(
+            @TempDir Path home) throws IOException, InterruptedException {
+        Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"allow\": [\"deploy\"]}}");
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .settingsFiles(home).registryTool(deploy).subAgent(OPERATOR)
+                .permissionRule(PermissionRule.askEveryTime("deploy")).build()) {
+            Turn turn = deployOnce(runtime.sessionRuntime());
+
+            assertThat(turn.waitsForAnswer()).isTrue();
+            assertThat(deployed).hasValue(0);
+        }
+    }
+
+    /** Outside a project the file's top-level allow is where "allow always" lands: it satisfies an ask. */
+    @Test
+    void a_registry_tool_the_builder_says_to_ask_about_runs_where_the_settings_file_allowed_it_for_good(
+            @TempDir Path home) throws IOException, InterruptedException {
+        Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"allow\": [\"deploy\"]}}");
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .settingsFiles(home).registryTool(deploy).subAgent(OPERATOR)
+                .permissionRule(PermissionRule.ask("deploy")).build()) {
+            Turn turn = deployOnce(runtime.sessionRuntime());
+
+            assertThat(turn.waitsForAnswer()).isFalse();
+            assertThat(deployed).hasValue(1);
+        }
+    }
+
+    @Test
     void a_registry_tool_no_rule_names_runs() throws InterruptedException {
         try (ManagementRuntime runtime = installation()) {
             Turn turn = deployOnce(runtime.sessionRuntime());

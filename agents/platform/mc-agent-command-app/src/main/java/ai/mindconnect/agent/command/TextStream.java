@@ -45,14 +45,15 @@ final class TextStream implements SessionEventListener {
 
     @Override
     public void onEvent(SessionEvent event) {
-        if (!event.sessionId().equals(sessionId) || event.ofSubAgent() || event.turnId() == null) {
+        if (!event.sessionId().equals(sessionId) || event.ofSubAgent() || event.turnId().isEmpty()) {
             return;
         }
+        TurnId turnId = event.turnId().get();
         if (printing) {
-            event.as(EventType.TEXT_DELTA).ifPresent(delta -> print(event.turnId(), delta.text()));
+            event.as(EventType.TEXT_DELTA).ifPresent(delta -> print(turnId, delta.text()));
         }
         if (event.is(EventType.DONE) || event.is(EventType.ERROR)) {
-            endOf(event.turnId()).complete(null);
+            endOf(turnId).complete(null);
         }
     }
 

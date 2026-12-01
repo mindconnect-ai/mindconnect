@@ -14,8 +14,8 @@ class MailboxConnectionProviderTest {
         MailboxConnectionProvider provider = new MailboxConnectionProvider();
 
         assertThat(provider.toolNames()).isEmpty();
-        assertThat(provider.connectionSpec()).isNotNull();
-        assertThat(provider.connectionSpec().provider()).isEqualTo(MailAccount.PROVIDER);
+        assertThat(provider.connectionSpec()).isPresent();
+        assertThat(provider.connectionSpec().orElseThrow().provider()).isEqualTo(MailAccount.PROVIDER);
         assertThat(provider.connectionTester()).isPresent();
         assertThat(provider.create("email_list_messages", ToolBinding.of("email_list_messages"), Optional.empty())).isEmpty();
     }

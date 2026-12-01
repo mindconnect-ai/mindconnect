@@ -34,7 +34,7 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 class SessionEventTranslatorTest {
 
     private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
-    private static final Session CHILD = new Session(SessionId.of("child"), UserId.of("ada"), null, null,
+    private static final Session CHILD = new Session(SessionId.of("child"), UserId.of("ada"), Optional.empty(), null,
             Map.of(), Instant.EPOCH);
 
     private final DefaultSessionStore store = new DefaultSessionStore(new InMemorySessionRepository(SCOPE),
@@ -44,10 +44,10 @@ class SessionEventTranslatorTest {
 
     private SessionStreamEvent started(AgentDefinition agent) {
         told.clear();
-        Turn turn = new Turn(TurnId.of("t2"), TurnId.of("t1"), CHILD.id(), agent, TurnStatus.RUNNING,
+        Turn turn = new Turn(TurnId.of("t2"), Optional.of(TurnId.of("t1")), CHILD.id(), agent, TurnStatus.RUNNING,
                 List.of(), Optional.empty(), Optional.empty());
-        new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id(), turn.parent())).began();
-        return (SessionStreamEvent) told.get(0).typed();
+        new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id(), turn.parentId().orElseThrow())).began();
+        return (SessionStreamEvent) told.get(0).event();
     }
 
     @Test
@@ -56,15 +56,15 @@ class SessionEventTranslatorTest {
         AgentDefinition verifier = new AgentDefinition("verifier", "Verifies.", "You verify.", ModelSettings.NONE,
                 List.of(), 5, Map.of());
 
-        assertThat(started(verifier.with(SubAgentToolResolver.ORIGIN, "this project")))
-                .isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", "this project"));
-        assertThat(started(verifier)).isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", null));
+        assertThat(started(verifier.withMetadata(SubAgentToolResolver.ORIGIN, "this project")))
+                .isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", Optional.of("this project")));
+        assertThat(started(verifier)).isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", Optional.empty()));
     }
 
     @Test
     void what_a_turn_asks_is_told_under_the_id_of_the_call_that_waits() {
         store.create(CHILD);
-        Turn turn = new Turn(TurnId.of("t2"), null, CHILD.id(), null, TurnStatus.INTERRUPTED, List.of(), Optional.empty(), Optional.empty());
+        Turn turn = new Turn(TurnId.of("t2"), Optional.empty(), CHILD.id(), null, TurnStatus.INTERRUPTED, List.of(), Optional.empty(), Optional.empty());
         SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id()));
 
         translator.interrupted(List.of(
@@ -73,7 +73,7 @@ class SessionEventTranslatorTest {
                 new Interruption("t2", "child", Interruption.USER_INPUT, new ToolCall("c2", "ask_user", Map.of()),
                         Map.of(Interruption.QUESTION, "Which one?"))));
 
-        assertThat(told).extracting(SessionEvent::typed).containsExactly(
+        assertThat(told).extracting(SessionEvent::event).containsExactly(
                 new TurnInterruptionEvent.ApprovalRequested("c1", "bash", Map.of(), "child", "t2"),
                 new TurnInterruptionEvent.InputRequested("c2", Interruption.USER_INPUT, "ask_user",
                         Map.of(Interruption.QUESTION, "Which one?")));

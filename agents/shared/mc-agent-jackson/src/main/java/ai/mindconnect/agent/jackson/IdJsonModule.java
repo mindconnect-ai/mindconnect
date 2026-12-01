@@ -8,7 +8,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
@@ -41,7 +41,7 @@ public class IdJsonModule extends SimpleModule {
         id(SessionId.class, SessionId::of, SessionId::value, false);
         id(UserId.class, UserId::of, UserId::value, false);
         id(AgentId.class, AgentId::of, AgentId::value, true);
-        id(AgentToolId.class, AgentToolId::of, AgentToolId::value, false);
+        id(ToolBindingId.class, ToolBindingId::of, ToolBindingId::value, false);
         id(Namespace.class, Namespace::new, Namespace::value, false);
         id(McpServerId.class, McpServerId::of, McpServerId::value, false);
     }

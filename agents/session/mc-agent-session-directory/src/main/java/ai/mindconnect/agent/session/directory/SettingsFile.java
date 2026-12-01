@@ -27,6 +27,7 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
  *   "permissions": {
  *     "allow": ["file_read", "grep"],
  *     "ask":   ["bash"],
+ *     "askEveryTime": ["file_write"],
  *     "deny":  ["file_edit"]
  *   },
  *   "projects": {
@@ -77,7 +78,10 @@ final class SettingsFile {
                 Map.of());
     }
 
-    /** The tool names of one top-level permission list: {@code allow}, {@code ask} or {@code deny}. */
+    /**
+     * The tool names of one top-level permission list: {@code allow}, {@code ask}, {@code askEveryTime}
+     * or {@code deny}.
+     */
     List<String> permissions(String list) {
         return names(content, "permissions", list);
     }

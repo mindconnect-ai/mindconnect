@@ -9,14 +9,20 @@ import ai.mindconnect.ui.model.UiLink;
 
 /**
  * Read-only detail view of a single LLM configuration with Edit and
- * Delete actions in the header.
+ * Delete actions in the header — none for a config the application's
+ * configuration states: it is changed there, and says so.
  */
 public final class LlmConfigDetailComponent implements UiComponent {
 
-    private final LlmConfig config;
+    /** How a config of the application's configuration is marked. */
+    public static final String FROM_CONFIGURATION = "from the application's configuration (read-only)";
 
-    public LlmConfigDetailComponent(LlmConfig config) {
+    private final LlmConfig config;
+    private final boolean fromConfiguration;
+
+    public LlmConfigDetailComponent(LlmConfig config, boolean fromConfiguration) {
         this.config = config;
+        this.fromConfiguration = fromConfiguration;
     }
 
     @Override
@@ -55,15 +61,21 @@ public final class LlmConfigDetailComponent implements UiComponent {
                                 : String.valueOf(config.rateLimit().maxConcurrentRequests())))
                 .field(UiField.text("fallbackModels", "Fallback models (on rate limit)",
                         config.hasFallbackModels()
-                                ? String.join(" → ", config.fallbackModels()) : "None"))
-                .action(UiAction.primary("edit", "Edit").icon("edit")
-                        .dispatch("GET", "/admin/api/llm-configs/" + config.id().value() + "/edit"))
-                .action(UiAction.secondary("test", "Test").icon("flash")
-                        .dispatch("GET", "/admin/api/llm-configs/" + config.id().value() + "/test"))
-                .action(UiAction.danger("delete", "Delete").icon("delete")
-                        .confirm("Delete config '" + config.name() + "'?")
-                        .dispatch("DELETE", "/admin/api/llm-configs/" + config.id().value()))
-                .link(UiLink.of("back", "/admin/llm-configs", "← Back to LLM Configs"));
+                                ? String.join(" → ", config.fallbackModels()) : "None"));
+        if (fromConfiguration) {
+            detail.field(UiField.text("source", "Source", FROM_CONFIGURATION));
+        } else {
+            detail.action(UiAction.primary("edit", "Edit").icon("edit")
+                    .dispatch("GET", "/admin/api/llm-configs/" + config.id().value() + "/edit"));
+        }
+        detail.action(UiAction.secondary("test", "Test").icon("flash")
+                .dispatch("GET", "/admin/api/llm-configs/" + config.id().value() + "/test"));
+        if (!fromConfiguration) {
+            detail.action(UiAction.danger("delete", "Delete").icon("delete")
+                    .confirm("Delete config '" + config.name() + "'?")
+                    .dispatch("DELETE", "/admin/api/llm-configs/" + config.id().value()));
+        }
+        detail.link(UiLink.of("back", "/admin/llm-configs", "← Back to LLM Configs"));
         // Provider parameters straight from the catalog — the detail view
         // shows exactly the fields the selected provider understands.
         if (config.provider() != null) {

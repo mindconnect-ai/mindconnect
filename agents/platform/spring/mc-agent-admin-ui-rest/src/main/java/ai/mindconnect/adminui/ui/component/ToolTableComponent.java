@@ -8,7 +8,7 @@ import static ai.mindconnect.ui.mvc.UiActions.ROW_ID;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiTable;
@@ -16,6 +16,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Tabular view of an agent's tools. Each row has View / Edit / Delete
@@ -26,17 +27,27 @@ import java.util.Map;
 public final class ToolTableComponent implements UiComponent {
 
     private final ManagedAgent agent;
-    private final AgentToolId selectedToolId;
+    private final ToolBindingId selectedToolId;
     private final ObjectMapper mapper;
+    private Predicate<String> asksByDefault = name -> false;
 
     public ToolTableComponent(ManagedAgent agent, JsonMapperFactory json) {
         this(agent, null, json);
     }
 
-    public ToolTableComponent(ManagedAgent agent, AgentToolId selectedToolId, JsonMapperFactory json) {
+    public ToolTableComponent(ManagedAgent agent, ToolBindingId selectedToolId, JsonMapperFactory json) {
         this.agent = agent;
         this.selectedToolId = selectedToolId;
         this.mapper = json.create();
+    }
+
+    /**
+     * Which tools ask before every call unless a rule allows them ({@code Tool.needsApproval()}): shown
+     * beside the agent's own flag, so a tool that asks is not shown as one that runs unasked.
+     */
+    public ToolTableComponent asksByDefault(Predicate<String> toolName) {
+        this.asksByDefault = toolName;
+        return this;
     }
 
     @Override
@@ -66,12 +77,12 @@ public final class ToolTableComponent implements UiComponent {
 
         for (ToolBinding t : AgentSetting.tools(agent)) {
             table.row(Map.of(
-                "id",          AgentToolId.of(t).value(),
+                "id",          ToolBindingId.of(t).value(),
                 "name",        t.name(),
                 "description", t.description().orElse(""),
                 "overrides",   overridesSummary(t),
                 "deferred",    t.deferred() ? "✓" : "—",
-                "needsApproval", t.needsApproval() ? "✓" : "—"
+                "needsApproval", t.needsApproval() ? "✓" : asksByDefault.test(t.name()) ? "asks by default" : "—"
             ));
         }
         if (selectedToolId != null) table.selectedRow(selectedToolId.value());

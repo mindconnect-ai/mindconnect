@@ -72,7 +72,7 @@ class TurnEventViewMapperTest {
 
     @Test
     void a_sub_agent_starts_and_ends_under_its_task_with_its_own_session() {
-        assertThat(view(sub(new SessionStreamEvent.SubAgentStarted("explorer", "this project"))))
+        assertThat(view(sub(new SessionStreamEvent.SubAgentStarted("explorer", Optional.of("this project")))))
                 .contains(new TurnEventView.SubAgentStarted(SUB_TASK, "explorer", CHILD));
         assertThat(view(sub(new SessionStreamEvent.SubAgentDone("explorer", "found"))))
                 .contains(new TurnEventView.SubAgentDone(SUB_TASK, "explorer", CHILD, "found"));
@@ -80,7 +80,7 @@ class TurnEventViewMapperTest {
 
     @Test
     void the_own_turn_is_no_sub_agent_of_itself() {
-        assertThat(view(own(new SessionStreamEvent.SubAgentStarted("explorer", null)))).isEmpty();
+        assertThat(view(own(new SessionStreamEvent.SubAgentStarted("explorer", Optional.empty())))).isEmpty();
         assertThat(view(own(new SessionStreamEvent.SubAgentDone("explorer", "found")))).isEmpty();
     }
 
@@ -113,7 +113,7 @@ class TurnEventViewMapperTest {
         assertThat(view(own(new SessionStreamEvent.Cancelled("cancelled")))).isEmpty();
         assertThat(view(own(new TurnInterruptionEvent.InputRequested("q1", "question", "ask_user", Map.of()))))
                 .isEmpty();
-        assertThat(view(new SessionEvent("review.started", SESSION, TURN, null, Map.of()))).isEmpty();
+        assertThat(view(new SessionEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(), Map.of()))).isEmpty();
     }
 
     private Optional<TurnEventView> view(SessionEvent event) {
@@ -121,10 +121,10 @@ class TurnEventViewMapperTest {
     }
 
     private static SessionEvent own(StreamEvent event) {
-        return SessionEvent.of(SESSION, TURN, null, event);
+        return SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(), event);
     }
 
     private static SessionEvent sub(StreamEvent event) {
-        return SessionEvent.of(CHILD, SUB_TURN, TURN, event);
+        return SessionEvent.of(CHILD, Optional.of(SUB_TURN), Optional.of(TURN), event);
     }
 }

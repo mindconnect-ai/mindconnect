@@ -176,6 +176,10 @@ public class FileRepo {
         logStates.put(dir, state);
     }
 
+    void forgetLogState(Path dir) {
+        logStates.remove(dir);
+    }
+
     /** Drops every in-memory index, as a restart would. */
     void forgetLogStates() {
         logStates.clear();

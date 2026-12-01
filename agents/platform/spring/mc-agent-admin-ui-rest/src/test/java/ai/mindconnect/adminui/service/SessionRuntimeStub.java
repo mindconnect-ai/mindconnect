@@ -36,7 +36,7 @@ public final class SessionRuntimeStub {
                     if (method.getName().equals("find")) {
                         SessionId id = (SessionId) args[0];
                         return own.containsKey(id)
-                                ? Optional.of(new Session(id, UserId.of("u"), null, null, Map.of(), Instant.EPOCH))
+                                ? Optional.of(new Session(id, UserId.of("u"), Optional.empty(), null, Map.of(), Instant.EPOCH))
                                 : Optional.empty();
                     }
                     throw new UnsupportedOperationException(method.getName());

@@ -32,7 +32,7 @@ public final class GuardDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .inputGuard(input -> input.request().text().toLowerCase().matches(".*\\b(idiot|damn)\\b.*")

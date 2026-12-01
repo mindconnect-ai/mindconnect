@@ -181,7 +181,7 @@ final class TurnTaskMapper {
         TurnId turnId = TurnId.of(task.id());
         SessionId sessionId = SessionId.of((String) task.payload().get(SESSION_ID));
         List<Interruption> interruptions = interruptions(task);
-        return new Turn(turnId, callerOf(task), sessionId,
+        return new Turn(turnId, Optional.ofNullable(callerOf(task)), sessionId,
                 AGENTS.fromJson((Map<String, Object>) task.payload().get(AGENT)),
                 status(task, interruptions),
                 interruptions,

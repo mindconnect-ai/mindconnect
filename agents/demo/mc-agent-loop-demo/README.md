@@ -24,7 +24,7 @@ static final class Warehouse {
 try (AgentLoop loop = new AgentLoopBuilder()
         .model(LlmConfig.builder()
                 .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-5.4-mini")
+                .model("gpt-6-luna")
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build())
         .instructions("You answer questions about the warehouse in one sentence. Use the tools.")
@@ -54,7 +54,6 @@ There are 15 chairs and desks together in stock.
 
 | Class | What it shows |
 |-------|---------------|
-| [`ImageQuestionDemo`](src/main/java/ai/mindconnect/demo/loop/ImageQuestionDemo.java) | a question with an image inline, the answer streamed, the tokens it cost |
 | [`ApprovalAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/ApprovalAgentLoopDemo.java) | `PermissionRule.ask`: each deletion waits for `y`/`n` on `System.in`, the same turn resumes |
 | [`AskUserAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/AskUserAgentLoopDemo.java) | `AskUserTool`: the agent asks the person, the turn resumes with the answer |
 The same agents in sessions, which the runtime keeps: [`mc-agent-session-demo`](../mc-agent-session-demo/README.md),

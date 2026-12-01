@@ -84,7 +84,7 @@ public final class SkillPlugin implements Plugin {
                 picked(context.agent(), every.forSession(context.session()))
                         .resolve(String.valueOf(invocation.call().arguments().get("name")))
                         .ifPresent(skill -> registry.find(SessionEventPublisher.class).ifPresent(events ->
-                                events.publish(SessionEvent.of(context.session().id(), context.turnId(), null,
+                                events.publish(SessionEvent.of(context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(),
                                         new SkillLoaded(skill.name(), skill.origin())))));
             }
             return output;

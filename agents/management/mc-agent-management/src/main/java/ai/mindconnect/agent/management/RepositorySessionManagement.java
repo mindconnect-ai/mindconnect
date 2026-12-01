@@ -22,7 +22,7 @@ import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.domain.SessionDirectories;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
-import ai.mindconnect.agent.management.port.out.SessionLifecycleListener;
+import ai.mindconnect.agent.management.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
@@ -113,7 +113,7 @@ public final class RepositorySessionManagement implements SessionManagement {
                 .filter(directory -> !directory.isBlank())
                 .map(directory -> held.contains(directory) ? directory : directoryPolicy.admit(user, directory))
                 .distinct().toList());
-        Session session = new Session(id, user, parent, definition, metadata, Instant.now());
+        Session session = new Session(id, user, Optional.ofNullable(parent), definition, metadata, Instant.now());
         sessions.create(session);
         ManagedSession opened = managed(session);
         // A session opened under another one is its sub-agent's or its fork's: no list of the user's grows by it.
@@ -131,7 +131,7 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public ManagedSession forkAsChild(SessionId sessionId) {
-        return managed(fork.copyOf(existing(sessionId), sessionId));
+        return managed(fork.copyOf(existing(sessionId), Optional.of(sessionId)));
     }
 
     @Override
@@ -285,7 +285,7 @@ public final class RepositorySessionManagement implements SessionManagement {
             sessions.delete(sessionId);
             cleanups.forEach(cleanup -> cleanup.deleted(session));
             // As with opening: a session under another one was in no list of the user's.
-            if (session.parentId() == null) {
+            if (session.parentId().isEmpty()) {
                 lifecycle.tell(session.userId(), new SessionLifecycleEvent.Deleted(sessionId));
             }
         });
@@ -327,7 +327,7 @@ public final class RepositorySessionManagement implements SessionManagement {
      * without asking every session's turns. One beneath another keeps none and is found anew.
      */
     private ManagedSession managed(Session session) {
-        return managed(session, session.parentId() == null
+        return managed(session, session.parentId().isEmpty()
                 ? SessionLifecycle.storedStatus(session) : lifecycle.statusOf(session.id()));
     }
 

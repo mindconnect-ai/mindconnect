@@ -116,7 +116,7 @@ public interface ToolFactory {
      * the registry then hands it the resolved account and answers a call
      * that has none without entering the tool. Default: no account needed.
      */
-    default ConnectionSpec connectionSpec() { return null; }
+    default Optional<ConnectionSpec> connectionSpec() { return Optional.empty(); }
 
     /**
      * A way to try a connection of {@link #connectionSpec()} out from the

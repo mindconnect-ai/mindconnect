@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.usermemory;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -75,7 +77,7 @@ class UserMemoryPluginTest {
     private String instructions(List<ToolBinding> tools) {
         AgentDefinition agent = new AgentDefinition("secretary", "Helps.", "You help.", ModelSettings.NONE, tools, 5,
                 Map.of(UserMemoryPlugin.AGENT_ID, SECRETARY));
-        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
+        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
         return registry.run(SessionHook.INSTRUCTIONS, new AgentContext(session, agent, TurnId.of("t1")),
                 ignored -> "You help.");
     }

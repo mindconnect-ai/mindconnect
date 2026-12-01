@@ -22,7 +22,7 @@ import java.util.Map;
  * the records here and the two {@link TurnInterruptionEvent}s. What the
  * session runtime adds is its own closed family in the session API, and a
  * plugin's event is a {@link StreamEvent} of its own — see
- * {@code SessionEvent#typed()} for the cases a switch over a session's
+ * {@code SessionEvent#event()} for the cases a switch over a session's
  * stream needs.
  */
 public sealed interface TurnStreamEvent extends StreamEvent

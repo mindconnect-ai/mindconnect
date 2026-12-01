@@ -7,11 +7,12 @@ import ai.mindconnect.agent.session.domain.Session;
 
 /**
  * Where rules come from: settings files in the home and working directory, a
- * user's configuration on a server. Contributed; sources are asked in the
- * order they were installed and the first rule that covers a tool decides.
- * A source that has layers of its own returns the narrower layer first.
- * A source whose rule only fills in for what nobody stated — the tool registry's, which allows every
- * tool — is contributed when its plugin starts, after every other source.
+ * user's configuration on a server, a company's policy. Contributed; of the rules
+ * of every source that cover a tool the strongest holds — deny beats ask every
+ * time beats ask beats allow ({@code PermissionRule.effectOf}). The order of the
+ * sources ({@code Ordered}) does not matter for the effect: no source can loosen
+ * what another denies or asks by standing first, and a company's deny holds
+ * against a developer's allow wherever either comes from.
  */
 public interface PermissionRuleSource {
 

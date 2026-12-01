@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management;
 
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.AgentId;
@@ -37,7 +38,7 @@ final class ManagedSessionFork {
     }
 
     /** The copy of {@code source} under {@code parentId}, told as an opened session where it has no parent. */
-    Session copyOf(Session source, SessionId parentId) {
+    Session copyOf(Session source, Optional<SessionId> parentId) {
         Session copy = fork.copyOf(source, parentId, managed(source));
         SessionSummaryStore summaries = new SessionSummaryStore(() -> store);
         summaries.find(source.id())
@@ -46,7 +47,7 @@ final class ManagedSessionFork {
                 .ifPresent(summary -> summaries.save(copy.id(), summary));
         Session forked = sessions.find(copy.id()).orElseThrow();
         // As for open: a session under another one makes no list of the user's grow.
-        if (parentId == null) {
+        if (parentId.isEmpty()) {
             lifecycle.tell(forked.userId(), new SessionLifecycleEvent.Opened(forked.id(), agentIdOf(forked),
                     (String) forked.metadata().getOrDefault(ManagedSession.TYPE, ManagedSession.CHAT)));
         }

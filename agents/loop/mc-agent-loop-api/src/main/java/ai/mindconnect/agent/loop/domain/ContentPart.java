@@ -1,5 +1,12 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Base64;
+import java.util.Locale;
+
 /**
  * One typed part of a {@link TurnMessage}'s content: a run of text, or media
  * a multimodal model reads next to it. The loop never looks inside a part —
@@ -25,6 +32,38 @@ public sealed interface ContentPart {
 
         public static Image of(MediaSource source) {
             return new Image(source, Detail.AUTO, null);
+        }
+
+        /** An image from its bytes, e.g. {@code image/png}: carried inline, encoded here. */
+        public static Image of(byte[] data, String mediaType) {
+            return of(new MediaSource.Inline(Base64.getEncoder().encodeToString(data), mediaType));
+        }
+
+        /**
+         * An image read from {@code file}, named after it; the media type follows from the file's
+         * extension: png, jpg or jpeg, gif, webp.
+         *
+         * @throws IllegalArgumentException for a file of another extension
+         * @throws UncheckedIOException     when the file cannot be read
+         */
+        public static Image of(Path file) {
+            String name = file.getFileName().toString();
+            String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+            String mediaType = switch (extension) {
+                case "png" -> "image/png";
+                case "jpg", "jpeg" -> "image/jpeg";
+                case "gif" -> "image/gif";
+                case "webp" -> "image/webp";
+                default -> throw new IllegalArgumentException(
+                        "Not an image a model reads: " + name + " (png, jpg, gif or webp)");
+            };
+            try {
+                byte[] data = Files.readAllBytes(file);
+                return new Image(new MediaSource.Inline(Base64.getEncoder().encodeToString(data), mediaType),
+                        Detail.AUTO, name);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
         }
 
         /** Resolution hint for the vision encoder. */

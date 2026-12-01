@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.directory;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -32,7 +34,7 @@ class UserAgentFilesTest {
     @Test
     void a_home_agent_is_found_without_a_working_directory_and_its_tools_are_narrowed() throws IOException {
         Files.writeString(agents.resolve("helper.md"), "---\ntools: file_read, bash\n---\nYou help.");
-        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, CALLER, Map.of(), Instant.EPOCH);
+        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), CALLER, Map.of(), Instant.EPOCH);
 
         AgentDefinition helper = new UserAgentFiles(agents).subAgents(CALLER, session).get(0);
 
@@ -43,7 +45,7 @@ class UserAgentFilesTest {
 
     @Test
     void a_missing_directory_brings_none() {
-        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, CALLER, Map.of(), Instant.EPOCH);
+        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), CALLER, Map.of(), Instant.EPOCH);
 
         assertThat(new UserAgentFiles(agents.resolve("missing")).subAgents(CALLER, session)).isEmpty();
     }

@@ -79,6 +79,18 @@ class SettingsFilesTest {
     }
 
     @Test
+    void an_ask_every_time_list_in_either_file_beats_ask_and_allow_and_gives_way_to_deny() throws IOException {
+        write(home.resolve("settings.json"), """
+                {"permissions": {"allow": ["file_write"], "deny": ["bash"]}}""");
+        write(project.resolve(".mindconnect/settings.json"), """
+                {"permissions": {"askEveryTime": ["file_write", "bash"], "ask": ["file_write"]}}""");
+        Session session = session(project);
+
+        assertThat(effect(session, "bash")).isEqualTo(PermissionEffect.DENY);
+        assertThat(effect(session, "file_write")).isEqualTo(PermissionEffect.ASK_EVERY_TIME);
+    }
+
+    @Test
     void a_session_without_a_working_directory_has_the_users_file_only() throws IOException {
         write(home.resolve("settings.json"), "{\"permissions\": {\"ask\": [\"bash\"]}}");
 
@@ -182,7 +194,7 @@ class SettingsFilesTest {
     }
 
     private Session session(Path workingDirectory) {
-        Session session = new Session(SessionId.of("s-" + System.nanoTime()), UserId.of("ada"), null, CODER,
+        Session session = new Session(SessionId.of("s-" + System.nanoTime()), UserId.of("ada"), Optional.empty(), CODER,
                 workingDirectory == null ? Map.of() : Map.of(Session.WORKING_DIRECTORY, workingDirectory.toString()),
                 Instant.EPOCH);
         sessions.create(session);

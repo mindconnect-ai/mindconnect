@@ -39,7 +39,7 @@ public final class StoredAgentDemo {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .dataDirectory(Files.createTempDirectory("stored-agent-demo"))
@@ -52,8 +52,7 @@ public final class StoredAgentDemo {
             System.out.println("1. agent version " + agent.version() + ": " + runtime.sessionRuntime().ask(session.id(), question));
 
             ManagedAgent changed = runtime.agentManagement().update(agent.id(), agent.version(), stored ->
-                    stored.withDefinition(AgentDefinition.of("explainer", "Explains household things.",
-                            "Answer in one short sentence, in German.")));
+                    stored.withDefinition(stored.definition().withInstructions("Answer in one short sentence, in German.")));
 
             System.out.println("2. agent version " + changed.version() + ", same session: "
                     + runtime.sessionRuntime().ask(session.id(), question));

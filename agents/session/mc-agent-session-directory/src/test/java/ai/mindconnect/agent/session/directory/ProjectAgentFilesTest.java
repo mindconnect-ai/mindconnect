@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.directory;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -39,7 +41,7 @@ class ProjectAgentFilesTest {
     @BeforeEach
     void a_session_working_in_the_project() throws IOException {
         Files.createDirectories(project.resolve(".mindconnect/agents"));
-        session = new Session(SessionId.of("s1"), UserId.of("ada"), null, CALLER,
+        session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), CALLER,
                 Map.of(Session.WORKING_DIRECTORY, project.toString()), Instant.EPOCH);
     }
 
@@ -104,7 +106,7 @@ class ProjectAgentFilesTest {
         write("notes.txt", "not an agent");
 
         assertThat(files.subAgents(CALLER, session)).isEmpty();
-        assertThat(files.subAgents(CALLER, new Session(SessionId.of("s2"), UserId.of("ada"), null, CALLER, Map.of(),
+        assertThat(files.subAgents(CALLER, new Session(SessionId.of("s2"), UserId.of("ada"), Optional.empty(), CALLER, Map.of(),
                 Instant.EPOCH))).isEmpty();
     }
 

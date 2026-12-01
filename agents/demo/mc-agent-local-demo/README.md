@@ -22,7 +22,7 @@ fixes the bug in a session that works in the project:
 try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
         .model(LlmConfig.builder()
                 .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-5.4-mini")
+                .model("gpt-6-luna")
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build())
         .home(home)
@@ -54,27 +54,33 @@ turns are seen to interleave, and each session's answer is printed as one line w
 ## Company rules a developer cannot loosen
 
 [`CompanyPolicyDemo`](src/main/java/ai/mindconnect/demo/local/CompanyPolicyDemo.java) is for a
-department that ships its own harness. The rules of the user's `settings.json` are checked before the
-rules given in code with `permissionRule(...)`, so a developer's `allow` beats a company `deny` there.
-The company's own plugin enforces the company's rules at the tool hooks instead, where no settings file
-is asked: it takes a forbidden tool out of what the model is offered (`SessionHook.TOOL_OFFER`) and
-refuses or asks at every call (`SessionHook.TOOL_CALL`). The demo writes a read-only company file that
-forbids `bash` and makes `file_write` ask, and a home `settings.json` that allows both:
+department that ships its own harness. Of the permission rules of every source that cover a tool the
+strongest holds — deny beats ask every time beats ask beats allow — whatever their order. The company's
+plugin contributes one `PermissionRuleSource`, and the developer's `allow` in their `settings.json`
+cannot loosen it. The demo writes a read-only company file that forbids `bash` and makes `file_write`
+ask every time, and a home `settings.json` that allows both. It answers each approval "allow always",
+which a rule that asks every time does not remember, so the second turn asks again:
 
 ```
-company {"permissions": {"deny": ["bash"], "ask": ["file_write"]}}
+company {"permissions": {"deny": ["bash"], "askEveryTime": ["file_write"]}}
 home    {"permissions": {"allow": ["bash", "file_write"]}}
 > Write notes.txt containing 'hello', then show it with `cat notes.txt` in bash.
   offered: [file_write, file_read]
-  asks: file_write {path=notes.txt, content=hello} -> yes (answered by the demo)
+  asks: file_write {path=notes.txt, content=hello} -> allow always (answered by the demo)
   offered: [file_write, file_read]
   file_write -> ...
 I wrote notes.txt, but I cannot run bash here.
 [COMPLETED]
+> Append ' again' to notes.txt.
+  offered: [file_write, file_read]
+  asks: file_write {...} -> allow always (answered by the demo)
+  ...
+[COMPLETED]
 ```
 
-`CompanyPolicyDemoTest` checks both halves with a scripted model and no model call: a rule given in code
-is loosened by the home file; the company plugin is not, not even by an answer "allow always".
+`CompanyPolicyDemoTest` checks it with a scripted model and no model call: rules given in code hold
+against the home file's `allow` too, and their `ask` is satisfied by "allow always"; the company's ask
+every time is not.
 
 ## Run
 

@@ -10,7 +10,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
-import ai.mindconnect.agent.management.port.out.SessionLifecycleListener;
+import ai.mindconnect.agent.management.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -111,7 +111,7 @@ public final class SessionLifecycle implements SessionEventListener {
      */
     ManagedSession.Status refresh(Session session) {
         ManagedSession.Status status = statusOf(session.id());
-        if (session.parentId() == null && status != storedStatus(session)) {
+        if (session.parentId().isEmpty() && status != storedStatus(session)) {
             // Two events of one tree may find the same status at once: the user is told by whoever changes it.
             AtomicBoolean kept = new AtomicBoolean();
             sessions.update(session.id(), stored -> {
@@ -145,7 +145,7 @@ public final class SessionLifecycle implements SessionEventListener {
     @Override
     public void onEvent(SessionEvent event) {
         // What a turn says while it runs is nothing a list shows: only that it begins, asks, is answered and ends.
-        switch (event.typed()) {
+        switch (event.event()) {
             case TurnStreamEvent.AskingLlm asking -> asking(event);
             case TurnInterruptionEvent.ApprovalRequested requested -> changed(event);
             case TurnInterruptionEvent.InputRequested requested -> changed(event);
@@ -181,8 +181,8 @@ public final class SessionLifecycle implements SessionEventListener {
     /** The session at the top of the tree this one is in. */
     private Optional<Session> topOf(SessionId sessionId) {
         Optional<Session> session = sessions.find(sessionId);
-        while (session.isPresent() && session.get().parentId() != null) {
-            session = sessions.find(session.get().parentId());
+        while (session.isPresent() && session.get().parentId().isPresent()) {
+            session = session.get().parentId().flatMap(sessions::find);
         }
         return session;
     }

@@ -98,6 +98,24 @@ class ChangingToolPermissionTest {
         assertThat(ran).hasValue(0);
     }
 
+    @Test
+    void a_deny_beats_an_allow_for_every_tool_whatever_their_order() {
+        TurnOutcome outcome = once(new AgentLoopBuilder().tool(deploy)
+                .permissionRule(PermissionRule.allow(PermissionRule.ANY), PermissionRule.deny("deploy")), "deploy");
+
+        assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
+        assertThat(ran).hasValue(0);
+    }
+
+    @Test
+    void unruled_tools_denied_leaves_a_tool_a_rule_allows_running() {
+        TurnOutcome outcome = once(new AgentLoopBuilder().tool(deploy).unruledTools(PermissionEffect.DENY)
+                .permissionRule(PermissionRule.allow("deploy")), "deploy");
+
+        assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
+        assertThat(ran).hasValue(1);
+    }
+
     private static TurnOutcome once(AgentLoopBuilder builder, String toolName) {
         return builder.modelGateway(new CallingModel(toolName)).instructions("Go.").build()
                 .start(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));

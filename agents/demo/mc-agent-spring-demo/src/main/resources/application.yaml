@@ -7,8 +7,16 @@ logging:
   level:
     root: warn
 mindconnect:
-  # Sessions, agents and model configs in memory: nothing outlives the run, no key lands on disk.
+  # Sessions and agents in memory: nothing outlives the run.
   persistence: memory
+  llm:
+    configs:
+      # The model, read beside any stored config and never stored. The key stays a reference:
+      # the gateway resolves it from the environment at each call.
+      openai:
+        provider: openai
+        model: gpt-6-luna
+        api-key: ${OPENAI_API_KEY}
   # Where the runtime would put files (users' homes, uploads); not ./data in the working directory.
   data:
     base-dir: ${java.io.tmpdir}/mc-agent-spring-demo

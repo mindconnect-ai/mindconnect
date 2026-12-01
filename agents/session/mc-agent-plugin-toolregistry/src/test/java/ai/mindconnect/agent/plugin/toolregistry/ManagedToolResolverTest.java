@@ -33,9 +33,9 @@ class ManagedToolResolverTest {
             ModelSettings.NONE,
             List.of(AgentToolBinding.of("bash"), AgentToolBinding.of("web_search")),
             5, Map.of());
-    private static final Session CHAT = new Session(SessionId.of("s1"), UserId.of("ada"), null, HELPER, Map.of(),
+    private static final Session CHAT = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), HELPER, Map.of(),
             Instant.EPOCH);
-    private static final Session UNDER_A_CHAT = new Session(SessionId.of("s2"), UserId.of("ada"), SessionId.of("s1"),
+    private static final Session UNDER_A_CHAT = new Session(SessionId.of("s2"), UserId.of("ada"), Optional.of(SessionId.of("s1")),
             HELPER, Map.of(), Instant.EPOCH);
 
     /** Every tool there is resolves; a tool is what its entry names. */

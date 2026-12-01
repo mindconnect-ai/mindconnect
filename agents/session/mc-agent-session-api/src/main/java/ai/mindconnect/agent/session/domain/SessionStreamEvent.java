@@ -170,15 +170,15 @@ public sealed interface SessionStreamEvent extends StreamEvent {
      * A turn another turn started has begun: an agent that was called.
      *
      * @param origin where the agent came from, as the list of sub-agents says it ({@code this project},
-     *               {@code the user's home}); {@code null} for an agent of the runtime's own
+     *               {@code the user's home}); empty for an agent of the runtime's own
      */
-    record SubAgentStarted(String agentName, String origin) implements SessionStreamEvent {
+    record SubAgentStarted(String agentName, Optional<String> origin) implements SessionStreamEvent {
         @Override public String kind() {
             return "sub_agent_started";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("agentName", agentName, "origin", origin);
+            return StreamEvent.detailsOf("agentName", agentName, "origin", origin.orElse(null));
         }
     }
 

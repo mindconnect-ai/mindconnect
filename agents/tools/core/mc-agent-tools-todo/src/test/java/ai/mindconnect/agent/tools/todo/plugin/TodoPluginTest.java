@@ -34,7 +34,7 @@ class TodoPluginTest {
     private static final AgentDefinition AGENT = new AgentDefinition("planner", "Plans.", "You plan.",
             ModelSettings.NONE, List.of(), 5, Map.of());
     private static final Session SESSION = new Session(SessionId.of("11111111-1111-1111-1111-111111111111"), null,
-            null, null, Map.of(), Instant.EPOCH);
+            Optional.empty(), null, Map.of(), Instant.EPOCH);
 
     private final PluginRegistry registry = stored(new DefaultPluginRegistry()).install(new TodoPlugin());
     private final TodoListService service = registry.get(TodoListService.class);

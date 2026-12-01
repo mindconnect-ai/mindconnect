@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.service;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import ai.mindconnect.agent.session.domain.TurnId;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +46,7 @@ public abstract class SessionStoreContract {
     protected abstract SessionRepository sessions();
 
     private static Session aSession(String id) {
-        return new Session(SessionId.of(id), UserId.of("ada"), null, null, Map.of("cwd", "/tmp/project"),
+        return new Session(SessionId.of(id), UserId.of("ada"), Optional.empty(), null, Map.of("cwd", "/tmp/project"),
                 Instant.parse("2026-11-25T10:00:00Z"));
     }
 
@@ -366,8 +368,37 @@ public abstract class SessionStoreContract {
     void a_session_without_a_user_is_in_no_users_list() {
         SessionStore store = store();
         store.create(aSession("s1"));
-        store.create(new Session(SessionId.of("s2"), null, null, null, Map.of(), Instant.parse("2026-11-25T10:00:00Z")));
+        store.create(new Session(SessionId.of("s2"), null, Optional.empty(), null, Map.of(), Instant.parse("2026-11-25T10:00:00Z")));
 
         assertThat(sessions().findByUser(UserId.of("ada"))).extracting(Session::id).containsExactly(SessionId.of("s1"));
+    }
+
+    @Test
+    void a_users_list_holds_the_sessions_under_no_other_newest_first() {
+        SessionStore store = store();
+        store.create(aSession("older", null, "2026-11-25T10:00:00Z"));
+        store.create(aSession("newer", null, "2026-11-26T10:00:00Z"));
+        store.create(aSession("child", "older", "2026-11-27T10:00:00Z"));
+
+        assertThat(sessions().findByUser(UserId.of("ada"))).extracting(Session::id)
+                .containsExactly(SessionId.of("newer"), SessionId.of("older"));
+    }
+
+    @Test
+    void the_sessions_under_one_come_oldest_first_and_only_its_own() {
+        SessionStore store = store();
+        store.create(aSession("parent", null, "2026-11-25T10:00:00Z"));
+        store.create(aSession("second", "parent", "2026-11-27T10:00:00Z"));
+        store.create(aSession("first", "parent", "2026-11-26T10:00:00Z"));
+        store.create(aSession("elsewhere", "first", "2026-11-28T10:00:00Z"));
+
+        assertThat(sessions().findByParent(SessionId.of("parent"))).extracting(Session::id)
+                .containsExactly(SessionId.of("first"), SessionId.of("second"));
+        assertThat(sessions().findAll()).hasSize(4);
+    }
+
+    private static Session aSession(String id, String parent, String createdAt) {
+        return new Session(SessionId.of(id), UserId.of("ada"), Optional.ofNullable(parent == null ? null : SessionId.of(parent)), null,
+                Map.of(), Instant.parse(createdAt));
     }
 }

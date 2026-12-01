@@ -36,7 +36,7 @@ public class CalDavConnectionProvider implements MultiToolProvider {
 
     @Override public Set<String> toolNames() { return Set.of(); }
 
-    @Override public ConnectionSpec connectionSpec() { return CalDavAccount.connectionSpec(); }
+    @Override public Optional<ConnectionSpec> connectionSpec() { return Optional.of(CalDavAccount.connectionSpec()); }
 
     /**
      * Signs in and asks what calendars are there — the one check that proves

@@ -10,7 +10,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.chatui.ui.controller.FormBody;
@@ -117,11 +117,11 @@ public class AgentToolUiController {
     public ResponseEntity<UiPage> viewTool(@PathVariable("id") String idValue,
                                            @PathVariable("toolId") String toolIdValue) {
         AgentId id = AgentId.of(idValue);
-        AgentToolId toolId = AgentToolId.of(toolIdValue);
+        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> AgentToolId.of(t).equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.of(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(new ToolDetailPage(a, tool, toolRegistry, json).render());
     }
@@ -130,11 +130,11 @@ public class AgentToolUiController {
     public ResponseEntity<UiPage> editToolForm(@PathVariable("id") String idValue,
                                                @PathVariable("toolId") String toolIdValue) {
         AgentId id = AgentId.of(idValue);
-        AgentToolId toolId = AgentToolId.of(toolIdValue);
+        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> AgentToolId.of(t).equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.of(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(new ToolFormPage(a, tool, toolRegistry, json).render());
     }
@@ -148,11 +148,11 @@ public class AgentToolUiController {
     public ResponseEntity<UiPatch> testToolDialog(@PathVariable("id") String idValue,
                                                   @PathVariable("toolId") String toolIdValue) {
         AgentId id = AgentId.of(idValue);
-        AgentToolId toolId = AgentToolId.of(toolIdValue);
+        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> AgentToolId.of(t).equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.of(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(toolTestDialog(a, tool, null, null));
     }
@@ -167,11 +167,11 @@ public class AgentToolUiController {
                                                @PathVariable("toolId") String toolIdValue,
                                                @RequestBody Map<String, Object> raw) {
         AgentId id = AgentId.of(idValue);
-        AgentToolId toolId = AgentToolId.of(toolIdValue);
+        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> AgentToolId.of(t).equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.of(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         var body = new FormBody(raw);
         String argsJson = body.str("arguments");
@@ -203,13 +203,13 @@ public class AgentToolUiController {
         AgentId id = AgentId.of(idValue);
         return agents.find(id)
                 .map(a -> {
-                    ToolBinding tool = form.tool(AgentToolId.random(), new FormBody(raw));
+                    ToolBinding tool = form.tool(ToolBindingId.random(), new FormBody(raw));
                     updateTools(id, tools -> {
                         List<ToolBinding> next = new ArrayList<>(tools);
                         next.add(tool);
                         return next;
                     });
-                    return detail.page(idValue, "tools", AgentToolId.of(tool).value(), user);
+                    return detail.page(idValue, "tools", ToolBindingId.of(tool).value(), user);
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -220,12 +220,12 @@ public class AgentToolUiController {
                                              @RequestBody Map<String, Object> raw,
                                              @AuthenticationPrincipal OidcUser user) {
         AgentId id = AgentId.of(idValue);
-        AgentToolId toolId = AgentToolId.of(toolIdValue);
+        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
         return agents.find(id)
                 .map(a -> {
                     ToolBinding updated = form.tool(toolId, new FormBody(raw));
                     updateTools(id, tools -> tools.stream()
-                            .map(t -> AgentToolId.of(t).equals(toolId) ? updated : t)
+                            .map(t -> ToolBindingId.of(t).equals(toolId) ? updated : t)
                             .toList());
                     return detail.page(idValue, "tools", toolId.value(), user);
                 })
@@ -237,12 +237,12 @@ public class AgentToolUiController {
                                               @PathVariable("toolId") String toolIdValue,
                                               @AuthenticationPrincipal OidcUser user) {
         AgentId id = AgentId.of(idValue);
-        AgentToolId toolId = AgentToolId.of(toolIdValue);
+        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
         String userId = user.getPreferredUsername();
         return agents.find(id)
                 .map(a -> {
                     ManagedAgent updated = updateTools(id, tools -> tools.stream()
-                            .filter(t -> !AgentToolId.of(t).equals(toolId)).toList());
+                            .filter(t -> !ToolBindingId.of(t).equals(toolId)).toList());
                     return ResponseEntity.ok(detail.of(updated, user).refreshTools());
                 })
                 .orElse(ResponseEntity.notFound().build());

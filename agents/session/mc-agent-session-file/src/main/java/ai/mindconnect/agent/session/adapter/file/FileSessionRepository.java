@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.filerepo.DocumentExistsException;
@@ -63,22 +62,6 @@ public final class FileSessionRepository implements SessionRepository {
     @Override
     public Optional<Session> update(SessionId id, UnaryOperator<Session> change) {
         return sessions.update(id, change);
-    }
-
-    @Override
-    public List<Session> findByUser(UserId user) {
-        return sessions.findAll(SESSIONS, FILE_NAME).stream()
-                .filter(session -> user.equals(session.userId()) && session.parentId() == null)
-                .sorted(Comparator.comparing(Session::createdAt).reversed())
-                .toList();
-    }
-
-    @Override
-    public List<Session> findByParent(SessionId parent) {
-        return sessions.findAll(SESSIONS, FILE_NAME).stream()
-                .filter(session -> parent.equals(session.parentId()))
-                .sorted(Comparator.comparing(Session::createdAt))
-                .toList();
     }
 
     @Override

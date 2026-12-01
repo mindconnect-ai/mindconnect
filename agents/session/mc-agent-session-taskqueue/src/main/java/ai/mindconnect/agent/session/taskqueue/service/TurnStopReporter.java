@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
+import java.util.Optional;
+
 import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -42,7 +44,10 @@ final class TurnStopReporter implements TaskListener {
     @Override
     public void onTerminal(TaskRecord task) {
         if (TurnTaskMapper.TYPE.equals(task.type())) {
-            tell(task, SessionEventHub.endOf(turns.turn(task)));
+            Turn turn = turns.turn(task);
+            // What the turn still asked nobody will answer now: its time limits go with it.
+            approvalsAsked(task, turn).forEach(approvalTimeLimit::withdraw);
+            tell(task, SessionEventHub.endOf(turn));
         }
     }
 
@@ -58,11 +63,16 @@ final class TurnStopReporter implements TaskListener {
             List<Interruption> asked = CallDecisionLog.fromState(task.state().get(TurnTaskMapper.DECISIONS))
                     .interruptions(turn.id(), turn.sessionId());
             if (!asked.isEmpty()) {
-                tell(task, SessionEvent.of(turn.sessionId(), turn.id(), turn.parent(), new SessionStreamEvent.Waiting()));
+                tell(task, SessionEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Waiting()));
             }
-            asked.stream().filter(open -> Interruption.TOOL_APPROVAL.equals(open.kind()))
-                    .forEach(approval -> approvalTimeLimit.watch(task, approval));
+            approvalsAsked(task, turn).forEach(approval -> approvalTimeLimit.watch(task, approval));
         }
+    }
+
+    private static List<Interruption> approvalsAsked(TaskRecord task, Turn turn) {
+        return CallDecisionLog.fromState(task.state().get(TurnTaskMapper.DECISIONS))
+                .interruptions(turn.id(), turn.sessionId()).stream()
+                .filter(open -> Interruption.TOOL_APPROVAL.equals(open.kind())).toList();
     }
 
     private void tell(TaskRecord task, SessionEvent event) {

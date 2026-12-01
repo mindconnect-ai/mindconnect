@@ -87,7 +87,7 @@ Under a config's fields — on its detail view and on its edit form — sits a
 
 A price is for **one config and one model**. A config's model changes over
 time: someone edits it, or it is a placeholder such as
-`${OPENAI_MODEL:gpt-5.4-mini}` and the variable is set to another model. A
+`${OPENAI_MODEL:gpt-6-luna}` and the variable is set to another model. A
 price therefore names the model it is for, and **a price applies only to calls
 this config served with that model** — calls of another model stay unpriced
 rather than being charged at the wrong rate. One config can carry prices for
@@ -160,16 +160,16 @@ the columns beside it must agree with it:
 
 ```sql
 INSERT INTO mc_llm_price (namespace, id, config_name, model, doc)
-VALUES ('local', 'price-openai-default-gpt-5.4-mini-2026', 'openai-default', 'gpt-5.4-mini',
-        '{"id": "price-openai-default-gpt-5.4-mini-2026",
+VALUES ('local', 'price-openai-default-gpt-6-luna-2026', 'openai-default', 'gpt-6-luna',
+        '{"id": "price-openai-default-gpt-6-luna-2026",
           "configName": "openai-default",
-          "model": "gpt-5.4-mini",
+          "model": "gpt-6-luna",
           "validFrom": "2026-01-01",
           "validTo": null,
           "currency": "USD",
-          "inputPerMillion": 0.40,
-          "outputPerMillion": 1.60,
-          "cachedInputPerMillion": 0.10}'::jsonb);
+          "inputPerMillion": 0.10,
+          "outputPerMillion": 0.50,
+          "cachedInputPerMillion": 0.01}'::jsonb);
 ```
 
 `namespace` is the namespace the config lives in (`local` is the default one).

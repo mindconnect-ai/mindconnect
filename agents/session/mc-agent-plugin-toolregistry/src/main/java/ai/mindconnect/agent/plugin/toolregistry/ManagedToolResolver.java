@@ -91,7 +91,7 @@ final class ManagedToolResolver implements SessionToolResolver {
 
     /** What the agent binds, with the user's own laid over it in a session that user chats in. */
     private List<ToolBinding> bound(AgentDefinition agent, Session session) {
-        if (session.parentId() != null || session.userId() == null) {
+        if (session.parentId().isPresent() || session.userId() == null) {
             return agent.tools();
         }
         return userTools.get().apply(session.userId(), agentId(agent), agent.tools());

@@ -43,7 +43,7 @@ public final class ParallelSessionsDemo {
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .home(Files.createTempDirectory("home"))
@@ -52,7 +52,7 @@ public final class ParallelSessionsDemo {
              Subscription events = runtime.subscribe(SessionSpec.LOCAL_USER, event -> {
                  String session = "[" + event.sessionId().value().substring(0, 8) + "] ";
                  StringBuilder answer = answers.computeIfAbsent(session, key -> new StringBuilder());
-                 switch (event.typed()) {
+                 switch (event.event()) {
                      case TurnStreamEvent.AskingLlm asking -> System.out.println(session + "asks the model");
                      case TurnStreamEvent.ToolCallStarted call -> System.out.println(session + "calls " + call.toolName());
                      case TurnStreamEvent.TextDelta delta -> answer.append(delta.text());

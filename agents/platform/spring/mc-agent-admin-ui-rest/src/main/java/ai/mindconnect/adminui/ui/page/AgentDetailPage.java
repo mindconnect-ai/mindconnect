@@ -46,6 +46,14 @@ public final class AgentDetailPage extends AdminPage {
         this.json = json;
     }
 
+    private java.util.function.Predicate<String> asksByDefault = name -> false;
+
+    /** Which tools ask by default, for the Tools tab ({@code ToolTableComponent.asksByDefault}). */
+    public AgentDetailPage asksByDefault(java.util.function.Predicate<String> toolName) {
+        this.asksByDefault = toolName;
+        return this;
+    }
+
     /** The "Memory" tab — what this agent keeps about its users; {@code null} leaves it out. */
     public AgentDetailPage memoryTab(ai.mindconnect.ui.model.UiNode memory) {
         this.memoryTab = memory;
@@ -55,7 +63,7 @@ public final class AgentDetailPage extends AdminPage {
     @Override
     public UiPage render() {
         var detail = new AgentDetailComponent(agent, userId, sessions,
-                initialSection, selectedRowId, json).memoryTab(memoryTab);
+                initialSection, selectedRowId, json).memoryTab(memoryTab).asksByDefault(asksByDefault);
         return UiPage.of("/admin/agents/" + agent.id().value(), detail.render());
     }
 
@@ -74,7 +82,7 @@ public final class AgentDetailPage extends AdminPage {
      * REPLACE patch for the Tools table — called after a tool delete.
      */
     public UiPatch refreshTools() {
-        var table = new ToolTableComponent(agent, json);
+        var table = new ToolTableComponent(agent, json).asksByDefault(asksByDefault);
         return patch(UiPatch.Operation.replace(table.id(), table.render()));
     }
 }

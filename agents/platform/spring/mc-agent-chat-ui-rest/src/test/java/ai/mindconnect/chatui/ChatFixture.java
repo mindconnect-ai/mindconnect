@@ -1,5 +1,7 @@
 package ai.mindconnect.chatui;
 
+import java.util.Optional;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +41,7 @@ public final class ChatFixture {
     /** A chat of {@code user} on {@code agent}, in those directories. */
     public static ManagedSession session(String user, ManagedAgent agent, String workingDirectory,
                                          List<String> additionalDirectories) {
-        return new ManagedSession(SessionId.of(UUID.randomUUID().toString()), UserId.of(user), null,
+        return new ManagedSession(SessionId.of(UUID.randomUUID().toString()), UserId.of(user), Optional.empty(),
                 agent == null ? null : new SessionAgent.Ref(agent.id()), null, ManagedSession.CHAT,
                 ManagedSession.Status.IDLE, new SessionDirectories(workingDirectory, additionalDirectories),
                 Instant.now(), agent == null ? Map.of() : Map.of(ManagedSession.AGENT_ID, agent.id().value()));

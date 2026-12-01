@@ -1,25 +1,30 @@
 package ai.mindconnect.demo.spring;
 
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 
 /**
  * The smallest Spring Boot application with an agent. The reader learns what the starter bundle
  * ({@code mc-agent-starter-bundle}) hands a Spring application — the {@code SessionRuntime} bean, among
  * others — and the few things the application still says itself: the properties in
- * {@code application.yaml} (no web server, the stores in memory, a data directory outside the working
- * directory) and the model. The starter reads no model from properties: models are stored
- * configurations, so the runner saves one through the exported {@code LlmConfigRepository} and the agent,
- * defined in code, names it. Then it opens a session, asks one question and prints the answer.
+ * {@code application.yaml}: no web server, the stores in memory, a data directory outside the working
+ * directory, and the model under {@code mindconnect.llm.configs}, its key a reference to
+ * {@code OPENAI_API_KEY}; and one tool, a bean with a {@code @ToolMethod}, which the starter puts into
+ * the tool registry. The agent, defined in code, names the tool and no model: it runs on the one config
+ * there is. The runner opens a session, asks one question and prints the answer.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-spring-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.spring.SpringBootDemo}
@@ -32,20 +37,27 @@ public class SpringBootDemo {
         SpringApplication.run(SpringBootDemo.class, args).close();
     }
 
-    @Bean
-    CommandLineRunner askOnce(SessionRuntime runtime, LlmConfigRepository llmConfigs) {
-        return args -> {
-            llmConfigs.save(LlmConfig.builder()
-                    .name("openai")
-                    .provider(StandardLlmModelProvider.OPENAI)
-                    .model("gpt-5.4-mini")
-                    .apiKey(System.getenv("OPENAI_API_KEY"))
-                    .build());
-            AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.")
-                    .withModel("openai");
+    /** The agent's one tool. It only reads the clock, so it runs unasked: in a runner nobody would answer. */
+    static class WorldClock {
 
+        @ToolMethod("The current local time in a time zone, as hours and minutes.")
+        String currentTime(@ToolParameter("IANA time zone, such as Australia/Sydney") String zone) {
+            return LocalTime.now(ZoneId.of(zone)).truncatedTo(ChronoUnit.MINUTES).toString();
+        }
+    }
+
+    @Bean
+    WorldClock worldClock() {
+        return new WorldClock();
+    }
+
+    @Bean
+    CommandLineRunner askOnce(SessionRuntime runtime) {
+        return args -> {
+            AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.")
+                    .withTools(List.of("current_time"));
             Session session = runtime.openSession(assistant);
-            String question = "What is the capital of Australia?";
+            String question = "What time is it in Canberra?";
             System.out.println("> " + question);
             System.out.println(runtime.ask(session.id(), question));
         };

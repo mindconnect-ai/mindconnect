@@ -99,7 +99,7 @@ public final class ResponseReviewPlugin implements Plugin {
 
     /** The agent with these reviewers, in this order. */
     public static AgentDefinition withReviewers(AgentDefinition agent, List<String> names) {
-        return agent.with(REVIEWERS, List.copyOf(names));
+        return agent.withMetadata(REVIEWERS, List.copyOf(names));
     }
 
     private static TurnMessage reviewed(PluginRegistry registry, AgentContext context, TurnMessage answer) {
@@ -157,7 +157,7 @@ public final class ResponseReviewPlugin implements Plugin {
     private static void notify(PluginRegistry registry, AgentContext context, String kind,
                                Map<String, Object> details) {
         registry.find(SessionEventPublisher.class).ifPresent(events -> events.publish(
-                new SessionEvent(kind, context.session().id(), context.turnId(), null, details)));
+                new SessionEvent(kind, context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(), details)));
     }
 
     private static int lastIndexOfUser(List<TurnMessage> said) {

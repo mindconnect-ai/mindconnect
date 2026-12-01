@@ -1,16 +1,12 @@
 package ai.mindconnect.llm.management.domain;
 
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 /**
@@ -47,9 +43,6 @@ public record LlmPrice(
 
     public static final String DEFAULT_CURRENCY = "USD";
     private static final Pattern CURRENCY = Pattern.compile("[A-Z]{3}");
-    private static final Logger log = LoggerFactory.getLogger(LlmPrice.class);
-    /** A price without a model is logged once per process — they are leftovers, not news on every read. */
-    private static final AtomicBoolean ANY_MODEL_LOGGED = new AtomicBoolean();
 
     public LlmPrice {
         Objects.requireNonNull(id, "id");
@@ -57,10 +50,6 @@ public record LlmPrice(
             throw new IllegalArgumentException("A price needs the LLM config it prices");
         }
         model = model == null || model.isBlank() ? null : model.strip();
-        if (model == null && ANY_MODEL_LOGGED.compareAndSet(false, true)) {
-            log.warn("LLM price {} of config '{}' names no model: it prices every model of that config until "
-                    + "it is saved with one (logged once — there may be more)", id, configName);
-        }
         if (validFrom == null) {
             throw new IllegalArgumentException("A price needs the day it is valid from");
         }

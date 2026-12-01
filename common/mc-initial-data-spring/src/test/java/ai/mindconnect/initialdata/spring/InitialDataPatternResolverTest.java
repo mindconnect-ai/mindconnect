@@ -33,4 +33,9 @@ class InitialDataPatternResolverTest {
     void a_pattern_that_matches_nothing_has_no_entries() {
         assertThat(InitialDataPatternResolver.resolve("classpath*:initial-data-test/missing/*.json")).isEmpty();
     }
+
+    @Test
+    void a_folder_the_first_class_path_root_does_not_have_has_no_entries() {
+        assertThat(InitialDataPatternResolver.resolve("classpath:initial-data-test/missing/*.json")).isEmpty();
+    }
 }

@@ -12,6 +12,7 @@ import java.util.Queue;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.local.LocalSessionRuntimeBuilder;
@@ -35,9 +36,11 @@ import ai.mindconnect.demo.local.CompanyPolicyDemo.CompanyPolicy;
 
 /**
  * What {@link CompanyPolicyDemo} claims, with a model the test speaks for: the developer's home
- * {@code settings.json} allows {@code bash} and {@code file_write}, a rule given in code does not hold
- * against that, the company's plugin does.
+ * {@code settings.json} allows {@code bash} and {@code file_write}, and neither a rule given in code nor
+ * the company's rule source is loosened by it, since deny and ask beat allow. What tells them apart is
+ * the kind of ask: an {@code ask} is satisfied by "allow always", the company's ask every time is not.
  */
+@Timeout(30)
 class CompanyPolicyDemoTest {
 
     private static final AgentDefinition CODER = AgentDefinition.of("coder", "Codes.", "You code.")
@@ -83,11 +86,13 @@ class CompanyPolicyDemoTest {
     }
 
     @Test
-    void a_rule_given_in_code_is_loosened_by_the_home_settings_file() throws IOException {
+    void rules_given_in_code_hold_against_the_home_allow_and_an_ask_is_satisfied_by_allow_always() throws IOException {
         homeAllowsBashAndFileWrite();
         ScriptedModel model = new ScriptedModel();
         model.answers.add(writeNotes("c1"));
         model.answers.add(TurnMessage.assistant("Done."));
+        model.answers.add(writeNotes("c2"));
+        model.answers.add(TurnMessage.assistant("Done again."));
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().modelGateway(model).home(home)
                 .without(SessionTitleGeneratorPlugin.class)
                 .permissionRule(PermissionRule.deny("bash"), PermissionRule.ask("file_write"))
@@ -96,19 +101,22 @@ class CompanyPolicyDemoTest {
 
             Turn turn = runtime.start(session.id(), "Write notes.txt.");
 
-            assertThat(model.offered()).contains("bash");
-            assertThat(turn.waitsForAnswer()).isFalse();
+            assertThat(model.offered()).contains("file_write").doesNotContain("bash");
+            assertThat(turn.waitsForAnswer()).isTrue();
+            turn = runtime.resume(turn.id(), InterruptionAnswer.approveAlways(turn.interruptions().getFirst().id()));
             assertThat(project.resolve("notes.txt")).hasContent("hello");
+
+            assertThat(runtime.start(session.id(), "Write it again.").waitsForAnswer()).isFalse();
         }
     }
 
     @Test
-    void the_company_policy_takes_bash_away_and_asks_for_file_write_although_the_home_settings_file_allows_both()
+    void the_company_rules_take_bash_away_and_ask_for_file_write_every_time_although_the_home_file_allows_both()
             throws IOException {
         homeAllowsBashAndFileWrite();
         Path companyFile = company.resolve("company-policy.json");
         Files.writeString(companyFile, """
-                {"permissions": {"deny": ["bash"], "ask": ["file_write"]}}""");
+                {"permissions": {"deny": ["bash"], "askEveryTime": ["file_write"]}}""");
         ScriptedModel model = new ScriptedModel();
         model.answers.add(writeNotes("c1"));
         model.answers.add(TurnMessage.assistant("Done."));

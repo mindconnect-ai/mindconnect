@@ -143,6 +143,8 @@ and the rule it violates.
   Found 2026-11-30 while making usage and cost correct. Size: small. Rule: correctness.
 - [ ] **agents/platform/spring/mc-agent-api-rest, mc-agent-protocol** A session's usage and cost are not in the REST API: `SessionResponse` is answered by create (nothing used yet) and by the session list (too expensive per row), and no `GET /sessions/{id}` exists; a `GET /sessions/{id}/usage` with tokens and cost per currency would be the natural place. The Responses-API `Usage` of `mc-agent-protocol` and the `turn_usage` frame of the REST stream (pinned by `TurnFrameWireFormatTest`) carry input and output only; OpenAI's `input_tokens_details`/`output_tokens_details` would be the additive fields.
   Found 2026-11-30 while making usage and cost correct. Size: small. Rule: completeness.
+- [ ] **llm/mc-llm-management-api** `LlmPrice` has one flat rate per token kind, so two parts of OpenAI's Standard pricing for `gpt-6-luna` cannot be stated: a request with more than 272,000 input tokens costs twice the input and cached-input rate and 1.5 times the output rate, and a cache write costs 1.25 times the input rate. Both make `LlmPrice.cost` price such calls too low; a tier above an input-token threshold and a cache-write rate (with the cache-write tokens in `LlmUsage`) would cover them.
+  Found 2026-11-30 in feature/refactor-tools-api while switching the small default model to `gpt-6-luna`. Size: small. Rule: correctness.
 
 ## Closed
 

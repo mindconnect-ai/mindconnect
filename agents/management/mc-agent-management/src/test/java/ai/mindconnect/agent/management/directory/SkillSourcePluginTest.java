@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.management.directory;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
@@ -48,7 +50,7 @@ class SkillSourcePluginTest {
         Path project = Files.createDirectories(dir.resolve("project"));
         Path projectSkills = Files.createDirectories(project.resolve(".mindconnect").resolve("skills"));
         Files.writeString(projectSkills.resolve("report.md"), "Write it the project's way.");
-        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null,
+        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null,
                 Map.of(Session.WORKING_DIRECTORY, project.toString()), Instant.EPOCH);
 
         SkillResolver skills = skills(dir.resolve("skills-of").resolve("{user}").toString(), session);
@@ -57,7 +59,7 @@ class SkillSourcePluginTest {
                 .containsExactlyInAnyOrder("mine", "report", "stored-only");
         assertThat(skills.resolve("report").orElseThrow().instructions()).contains("the project's way");
         // Somebody else, working nowhere: the stored skills only.
-        Session other = new Session(SessionId.of("s2"), UserId.of("bob"), null, null, Map.of(), Instant.EPOCH);
+        Session other = new Session(SessionId.of("s2"), UserId.of("bob"), Optional.empty(), null, Map.of(), Instant.EPOCH);
         SkillResolver others = skills(dir.resolve("skills-of").resolve("{user}").toString(), other);
         assertThat(others.all()).extracting(SkillDefinition::name).containsExactly("report", "stored-only");
         assertThat(others.resolve("report").orElseThrow().instructions()).contains("the stored way");

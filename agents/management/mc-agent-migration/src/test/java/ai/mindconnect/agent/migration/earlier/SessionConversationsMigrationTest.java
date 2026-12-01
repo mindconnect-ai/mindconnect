@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.migration.earlier;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.migration.adapter.file.FileEarlierRuntimeData;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -62,10 +64,10 @@ class SessionConversationsMigrationTest {
         FileSessionRepository sessions = new FileSessionRepository(data, json, SCOPE);
         FileSessionMessageRepository target = new FileSessionMessageRepository(data, json, SCOPE, NOW);
         Map<String, Object> continuing = Map.of(SessionConversationsMigration.CONVERSATION_ID, "c9");
-        sessions.create(new Session(SessionId.of("root"), UserId.of("ada"), null, null, continuing, Instant.EPOCH));
-        sessions.create(new Session(SessionId.of("called"), UserId.of("ada"), SessionId.of("root"), null, continuing,
+        sessions.create(new Session(SessionId.of("root"), UserId.of("ada"), Optional.empty(), null, continuing, Instant.EPOCH));
+        sessions.create(new Session(SessionId.of("called"), UserId.of("ada"), Optional.of(SessionId.of("root")), null, continuing,
                 Instant.EPOCH));
-        sessions.create(new Session(SessionId.of("plain"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH));
+        sessions.create(new Session(SessionId.of("plain"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH));
         message("c9", 1, "to the root");
         message("c9", 2, "and again");
         message("called", 1, "to the called");

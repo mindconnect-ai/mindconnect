@@ -31,7 +31,7 @@ class StoredSteeringInboxTest {
 
     private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
     private static final SessionId SESSION = SessionId.of("s1");
-    private static final Turn TURN = new Turn(TurnId.of("t1"), null, SESSION, null, TurnStatus.RUNNING,
+    private static final Turn TURN = new Turn(TurnId.of("t1"), Optional.empty(), SESSION, null, TurnStatus.RUNNING,
             List.of(), Optional.empty(), Optional.empty());
 
     private final SessionStore store = new DefaultSessionStore(new InMemorySessionRepository(SCOPE),
@@ -39,7 +39,7 @@ class StoredSteeringInboxTest {
     private final StoredSteeringInbox inbox = new StoredSteeringInbox(store, TURN);
 
     StoredSteeringInboxTest() {
-        store.create(new Session(SESSION, UserId.of("ada"), null, null, Map.of(), Instant.now()));
+        store.create(new Session(SESSION, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.now()));
     }
 
     private void said(String id, TurnId turnId, String text) {

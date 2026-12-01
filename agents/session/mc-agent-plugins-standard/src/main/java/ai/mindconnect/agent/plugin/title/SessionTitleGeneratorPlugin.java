@@ -36,7 +36,7 @@ public final class SessionTitleGeneratorPlugin implements Plugin {
         registry.listen(SessionHook.TURN_END, (context, turn) -> {
             // A child session is a sub-agent's workspace; nobody lists it.
             if (turn.status() == TurnStatus.COMPLETED
-                    && context.session().parentId() == null
+                    && context.session().parentId().isEmpty()
                     && !context.session().metadata().containsKey(SessionTitleGeneratorWorker.TITLE)) {
                 registry.get(BackgroundWork.class).submit(SessionTitleGeneratorWorker.NAME,
                         Map.of(SessionTitleGeneratorWorker.SESSION_ID, context.session().id().value()));

@@ -274,7 +274,7 @@ class SessionRuntimeBuilderTest {
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), lead));
 
-            Turn turn = runtime.start(session.id(), "Weather?", event -> said.add(event.typed().toString()));
+            Turn turn = runtime.start(session.id(), "Weather?", event -> said.add(event.event().toString()));
 
             assertThat(said).anySatisfy(event -> assertThat(event).contains("ToolCallResult").contains("Sunny"));
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");

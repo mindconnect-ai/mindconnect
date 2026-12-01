@@ -33,11 +33,11 @@ public final class SessionFork {
     }
 
     /**
-     * The copy of {@code source} under {@code parentId}, as kept. {@code change} adjusts the copy before
+     * The copy of {@code source} under {@code parentId} (at the root when empty), as kept. {@code change} adjusts the copy before
      * it is kept, for whoever keeps more about a session than this level knows: the copy is never seen
      * with what it was not to have.
      */
-    public Session copyOf(Session source, SessionId parentId, UnaryOperator<Session> change) {
+    public Session copyOf(Session source, Optional<SessionId> parentId, UnaryOperator<Session> change) {
         Session copy = change.apply(new Session(SessionId.of(UUID.randomUUID().toString()), source.userId(),
                 parentId, source.agent(), source.metadata(), Instant.now())
                 .withoutMetadata(Session.SUB_AGENT_SESSION_NAMES));

@@ -200,11 +200,11 @@ class TurnAfterRestartTest {
 
     /**
      * A long time limit keeps the approval waiting for as long — the turn can be answered in any
-     * later runtime — and keeps the time limit's own task in the queue, due only then, after the
-     * approval was given: every runtime reads it again when it starts.
+     * later runtime — and the time limit's own task, due only then, is withdrawn once the approval
+     * is given: nothing waits in the queue for a question nobody asks any more.
      */
     @Test
-    void with_a_long_approval_time_limit_the_limit_task_stays_queued_after_the_approval() throws InterruptedException {
+    void with_a_long_approval_time_limit_the_limit_task_is_withdrawn_after_the_approval() throws InterruptedException {
         Duration tenYears = Duration.ofDays(3650);
         SessionId session = turnWaitingFor(tenYears, call("deploy", Map.of()));
 
@@ -216,7 +216,7 @@ class TurnAfterRestartTest {
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(deployed).hasValue(1);
             assertThat(taskFiles()).filteredOn(file -> file.getFileName().toString().startsWith("approval-time-limit"))
-                    .singleElement().satisfies(file -> assertThat(Files.readString(file)).contains("\"QUEUED\""));
+                    .singleElement().satisfies(file -> assertThat(Files.readString(file)).contains("\"CANCELLED\""));
         }
     }
 

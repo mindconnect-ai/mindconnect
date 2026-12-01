@@ -5,7 +5,7 @@ import java.util.Map;
 
 import ai.mindconnect.agent.EntityId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
@@ -20,7 +20,7 @@ public record AgentToolJson(String id, String name, String description, Map<Stri
                             Boolean enabled, Boolean deferred, Boolean needsApproval, Integer maxResultChars) {
 
     public static AgentToolJson of(ToolBinding tool) {
-        return new AgentToolJson(AgentToolId.of(tool).value(), tool.name(), tool.description().orElse(null),
+        return new AgentToolJson(ToolBindingId.of(tool).value(), tool.name(), tool.description().orElse(null),
                 tool.overrides(), true, tool.deferred(), tool.needsApproval(),
                 tool.maxResultChars().isPresent() ? tool.maxResultChars().getAsInt() : null);
     }
@@ -43,7 +43,7 @@ public record AgentToolJson(String id, String name, String description, Map<Stri
     /** The entry as the binding an agent's definition stores. */
     public ToolBinding toBinding() {
         return new ToolBinding(name, deferred != null && deferred, Map.of())
-                .withMetadata(AgentToolId.METADATA_KEY, id == null ? EntityId.randomValue() : id)
+                .withMetadata(ToolBindingId.METADATA_KEY, id == null ? EntityId.randomValue() : id)
                 .withOverrides(overrides == null ? Map.of() : overrides)
                 .withDescription(description)
                 .withMetadata(ToolBinding.MAX_RESULT_CHARS, maxResultChars)

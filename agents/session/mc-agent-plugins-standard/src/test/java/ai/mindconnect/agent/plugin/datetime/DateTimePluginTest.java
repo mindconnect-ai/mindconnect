@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.plugin.datetime;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import ai.mindconnect.agent.session.port.out.UserTimeZone;
 
@@ -82,6 +84,6 @@ class DateTimePluginTest {
     }
 
     private static Session session(UserId user) {
-        return new Session(SessionId.of("s1"), user, null, null, Map.of(), Instant.EPOCH);
+        return new Session(SessionId.of("s1"), user, Optional.empty(), null, Map.of(), Instant.EPOCH);
     }
 }

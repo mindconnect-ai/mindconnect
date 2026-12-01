@@ -4,9 +4,9 @@ import java.util.List;
 
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.adapter.annotation.MethodToolResolver;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
+import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
@@ -47,7 +47,7 @@ public final class RedactionDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .toolResolver(MethodToolResolver.of(new Mailer()))

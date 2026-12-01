@@ -44,7 +44,7 @@ final class SendToParentTool implements Tool {
 
     @Override
     public ToolOutput execute(ToolCall call) {
-        if (session.parentId() == null) {
+        if (session.parentId().isEmpty()) {
             return ToolOutput.failed("Error: this session was not started from another one");
         }
         if (!(call.arguments().get(MESSAGE) instanceof String message) || message.isBlank()) {
@@ -53,7 +53,7 @@ final class SendToParentTool implements Tool {
         try {
             // Marked with where it comes from: the parent's agent must be
             // able to tell it from what its user says.
-            TurnId turnId = turns.get().submit(new TurnRequest(session.parentId(),
+            TurnId turnId = turns.get().submit(new TurnRequest(session.parentId().orElseThrow(),
                     List.of(new ContentPart.Text("[Message from sub-session " + session.id().value() + "]\n"
                             + message)),
                     Map.of()));

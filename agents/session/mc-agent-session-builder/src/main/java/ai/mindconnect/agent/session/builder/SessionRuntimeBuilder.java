@@ -103,8 +103,8 @@ public final class SessionRuntimeBuilder {
      * which needs no giving here; hence not {@code agent}, which on {@code AgentLoopBuilder} is
      * the agent the loop runs.
      */
-    public SessionRuntimeBuilder subAgent(AgentDefinition agent) {
-        part.agents.add(agent);
+    public SessionRuntimeBuilder subAgent(AgentDefinition... agent) {
+        part.agents.addAll(List.of(agent));
         return this;
     }
 
@@ -153,8 +153,8 @@ public final class SessionRuntimeBuilder {
         return toolResolver(SessionAdapterFactory.mcpTool(List.of(server)));
     }
 
-    public SessionRuntimeBuilder skill(SkillDefinition skill) {
-        part.skills.add(skill);
+    public SessionRuntimeBuilder skill(SkillDefinition... skill) {
+        part.skills.addAll(List.of(skill));
         return this;
     }
 
@@ -190,7 +190,10 @@ public final class SessionRuntimeBuilder {
         return this;
     }
 
-    /** Whether a tool runs, waits for a person or is not there; the first rule that covers a tool decides. */
+    /**
+     * Whether a tool runs, waits for a person or is not there; of the rules that cover a tool the
+     * strongest holds, whatever their order: deny, ask every time, ask, allow.
+     */
     public SessionRuntimeBuilder permissionRule(PermissionRule... rule) {
         part.permissionRules.addAll(List.of(rule));
         return this;
@@ -245,8 +248,8 @@ public final class SessionRuntimeBuilder {
     }
 
     /** One more plugin: another source of agents, a plugin of one's own. */
-    public SessionRuntimeBuilder plugin(Plugin plugin) {
-        part.plugins.add(plugin);
+    public SessionRuntimeBuilder plugin(Plugin... plugin) {
+        part.plugins.addAll(List.of(plugin));
         return this;
     }
 

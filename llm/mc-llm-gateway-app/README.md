@@ -14,7 +14,7 @@ mvn -f llm/mc-llm-gateway-app/pom.xml spring-boot:run     # port 8095, MC_LLM_GA
 `mindconnect.llm.store=memory` runs it without one.
 
 On start the namespace `default` (`mindconnect.llm.seed-namespace`) gets three OpenAI
-configs, unless one of that name is there already: `openai-chat` (`gpt-5.4-mini`),
+configs, unless one of that name is there already: `openai-chat` (`gpt-6-luna`),
 `openai-embedding` (`text-embedding-3-small`) and `openai-transcription`
 (`gpt-4o-mini-transcribe`). Their key is `${OPENAI_API_KEY}`, resolved from the
 environment per call. Only chat is reachable over REST so far.
@@ -35,7 +35,7 @@ left out, they are 0. A config read back shows its key as stored. Give it as a p
 
 ```bash
 curl -s localhost:8095/api/ns/demo/configs -H 'Content-Type: application/json' -d '{
-  "name": "chat", "provider": "OPENAI", "model": "gpt-5.4-mini",
+  "name": "chat", "provider": "OPENAI", "model": "gpt-6-luna",
   "baseUrl": "https://api.openai.com", "apiKey": "${OPENAI_API_KEY}",
   "defaultTemperature": 1.0, "maxOutputTokens": 4096}'
 

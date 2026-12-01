@@ -133,7 +133,7 @@ class TurnStopEventTest {
         session = sessions.open(SessionSpec.of(UserId.of("ada"), AGENT));
         sessions.subscribe(session.id(), event -> {
             if (STOP.contains(event.kind())) {
-                statusAtStop.add(turns.find(event.turnId()).orElseThrow().status());
+                statusAtStop.add(turns.find(event.turnId().orElseThrow()).orElseThrow().status());
             }
             heard.add(event);
         });
@@ -184,7 +184,7 @@ class TurnStopEventTest {
                     // The shape it always had, the kind one key more.
                     assertThat(event.details()).isEqualTo(Map.of("status", "FAILED",
                             "message", "OpenAI rate limit (HTTP 429)", "failureKind", "RATE_LIMITED"));
-                    assertThat(event.typed()).isEqualTo(new SessionStreamEvent.Failed(
+                    assertThat(event.event()).isEqualTo(new SessionStreamEvent.Failed(
                             new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)")));
                 });
     }
@@ -254,7 +254,7 @@ class TurnStopEventTest {
                 .satisfies(event -> {
                     assertThat(event.details()).containsOnlyKeys("status", "message")
                             .containsEntry("status", "CANCELLED");
-                    assertThat(event.typed()).isInstanceOf(SessionStreamEvent.Cancelled.class);
+                    assertThat(event.event()).isInstanceOf(SessionStreamEvent.Cancelled.class);
                 });
     }
 
@@ -284,7 +284,7 @@ class TurnStopEventTest {
     }
 
     private List<String> kindsOf(TurnId turnId) {
-        return heard.stream().filter(event -> turnId.equals(event.turnId())).map(SessionEvent::kind).toList();
+        return heard.stream().filter(event -> event.turnId().filter(turnId::equals).isPresent()).map(SessionEvent::kind).toList();
     }
 
     private String lastKindOf(TurnId turnId) {

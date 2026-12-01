@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.directory;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -58,7 +60,7 @@ class DirectoryPromptPluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.set(DirectoryPromptPlugin.USER_INSTRUCTIONS, home.toString());
         registry.install(new DirectoryPromptPlugin());
-        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null, metadata, Instant.EPOCH);
+        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, metadata, Instant.EPOCH);
         return registry.run(SessionHook.INSTRUCTIONS, new AgentContext(session, AGENT, TurnId.of("t1")),
                 ignored -> "You code.");
     }

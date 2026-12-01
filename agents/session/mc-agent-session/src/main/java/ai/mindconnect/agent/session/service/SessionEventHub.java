@@ -153,7 +153,7 @@ public final class SessionEventHub implements SessionEventPublisher {
                     switch (event.value()) {
                         case Happened happened -> {
                             SessionEvent said = happened.event();
-                            boolean itsEnd = turnId.equals(said.turnId())
+                            boolean itsEnd = said.turnId().filter(turnId::equals).isPresent()
                                     && (said.is(EventType.DONE) || said.is(EventType.ERROR));
                             if (itsEnd ? over.compareAndSet(false, true) : !over.get()) {
                                 listener.onEvent(said);
@@ -177,13 +177,13 @@ public final class SessionEventHub implements SessionEventPublisher {
      */
     public static SessionEvent endOf(Turn turn) {
         if (turn.outcome().isEmpty()) {
-            return SessionEvent.of(turn.sessionId(), turn.id(), turn.parent(), turn.status() == TurnStatus.CANCELLED
+            return SessionEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), turn.status() == TurnStatus.CANCELLED
                     ? new SessionStreamEvent.Cancelled(turn.failure().map(TurnFailure::message).orElse("The turn was cancelled"))
                     : new SessionStreamEvent.Failed(turn.failure().orElse(
                             new TurnFailure(TurnFailure.Kind.OTHER, "The turn failed"))));
         }
         TurnOutcome outcome = turn.outcome().get();
-        return SessionEvent.of(turn.sessionId(), turn.id(), turn.parent(), new SessionStreamEvent.Done(
+        return SessionEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Done(
                 turn.status(), outcome.text(), outcome.incompleteReason()));
     }
 
@@ -191,7 +191,7 @@ public final class SessionEventHub implements SessionEventPublisher {
     public void publish(SessionEvent event) {
         // Whoever follows the turn it names hears it too.
         sessions.find(event.sessionId()).ifPresent(session -> publish(session,
-                event.turnId() == null ? List.of() : List.of(event.turnId()), event));
+                event.turnId().map(List::of).orElse(List.of()), event));
     }
 
     /**
@@ -243,10 +243,10 @@ public final class SessionEventHub implements SessionEventPublisher {
     private List<SessionId> ancestorsOf(Session session) {
         return ancestors.computeIfAbsent(scope.namespace().value() + "/" + session.id().value(), id -> {
             List<SessionId> above = new ArrayList<>();
-            SessionId parentId = session.parentId();
-            while (parentId != null) {
-                above.add(parentId);
-                parentId = sessions.find(parentId).map(Session::parentId).orElse(null);
+            Optional<SessionId> parentId = session.parentId();
+            while (parentId.isPresent()) {
+                above.add(parentId.get());
+                parentId = parentId.flatMap(sessions::find).flatMap(Session::parentId);
             }
             return List.copyOf(above);
         });

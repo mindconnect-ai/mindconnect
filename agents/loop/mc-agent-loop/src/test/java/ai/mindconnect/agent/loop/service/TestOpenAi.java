@@ -26,6 +26,6 @@ final class TestOpenAi {
     }
 
     static String model() {
-        return McEnv.get("TEST_OPENAI_MODEL", "gpt-5-mini");
+        return McEnv.get("TEST_OPENAI_MODEL", "gpt-6-luna");
     }
 }

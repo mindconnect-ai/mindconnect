@@ -10,8 +10,10 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,13 +23,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * External REST API for LLM configs. Persistence goes through the
  * {@link LlmConfigRepository} the host wires — an encrypting decorator in
  * both server apps, so a plaintext {@code apiKey} in the payload is stored
  * {@code enc:}-tagged, same as a UI save. Test calls share
- * {@link LlmConfigTestService} with the admin UI's Test dialog.
+ * {@link LlmConfigTestService} with the admin UI's Test dialog. A config the
+ * application's configuration states is listed and read like a stored one; saving
+ * or deleting it answers 409 Conflict.
  */
 @Tag(name = "LLM Configs", description = "Provider configurations (model, base URL, API "
         + "key, limits) that agents and embeddings reference by name.")
@@ -92,6 +97,12 @@ public class LlmConfigApiController {
         log.info("POST /api/llm-configs name={} provider={}", config.name(), config.provider());
         configs.save(config);
         return ResponseEntity.ok().build();
+    }
+
+    /** A config of the application's configuration is changed where it is written, not here. */
+    @ExceptionHandler(UnsupportedOperationException.class)
+    public ResponseEntity<Map<String, String>> readOnly(UnsupportedOperationException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
     }
 
     @Operation(summary = "Delete an LLM config", description = "Its prices go with it.")

@@ -163,7 +163,7 @@ class EarlierRuntimeMigrationTest {
                 .throughMessageId()).isEqualTo(second);
 
         assertThat(agent.createdAt()).isEqualTo(Instant.ofEpochSecond(1735689600));
-        assertThat(sessions.find(SessionId.of("s2")).orElseThrow().parentId()).isEqualTo(SessionId.of("s1"));
+        assertThat(sessions.find(SessionId.of("s2")).orElseThrow().parentId()).contains(SessionId.of("s1"));
         assertThat(sessions.find(SessionId.of("s2")).orElseThrow().createdAt())
                 .isEqualTo(Instant.ofEpochSecond(1788433200, 250_000_000));
         assertThat(moved.messages(SessionId.of("s2"))).extracting(TurnMessage::text).containsExactly("Mice hide.");

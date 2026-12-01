@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.protocol.runtime;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
@@ -37,7 +39,7 @@ class ResponseAssemblerTest {
             new ResponseAssembler("resp_1", "conv_1", "sess_1", "test-agent");
 
     private static <T extends StreamEvent> SessionEvent said(EventType<T> type, T payload) {
-        return SessionEvent.of(SessionId.of("sess_1"), TurnId.of(TURN), null, payload);
+        return SessionEvent.of(SessionId.of("sess_1"), Optional.of(TurnId.of(TURN)), Optional.empty(), payload);
     }
 
     private static SessionEvent written(TurnMessage message) {

@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.plugin.toolregistry;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 
 /**
  * A tool entry as an agent's definition stores one that a person or a page
@@ -27,7 +27,7 @@ public final class AgentToolBinding {
      */
     public static ToolBinding of(ToolBinding binding) {
         return binding
-                .withMetadata(AgentToolId.METADATA_KEY, AgentToolId.of(binding).value())
+                .withMetadata(ToolBindingId.METADATA_KEY, ToolBindingId.of(binding).value())
                 .withOverrides(binding.overrides());
     }
 }

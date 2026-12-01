@@ -87,7 +87,7 @@ class AttachmentPluginTest {
     }
 
     private static Session session(Object... attached) {
-        return new Session(SessionId.of("s1"), UserId.of("ada"), null, HELPER,
+        return new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), HELPER,
                 Map.of(AttachmentPlugin.ATTACHMENTS, List.of(attached)), Instant.EPOCH);
     }
 

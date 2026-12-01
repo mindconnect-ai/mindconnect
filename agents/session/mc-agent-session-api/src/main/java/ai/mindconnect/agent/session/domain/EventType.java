@@ -97,7 +97,7 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
     public static final EventType<SessionStreamEvent.SubAgentStarted> SUB_AGENT_STARTED =
             new EventType<>("sub_agent_started",
                     details -> new SessionStreamEvent.SubAgentStarted(text(details, "agentName"),
-                            text(details, "origin")));
+                            Optional.ofNullable(text(details, "origin"))));
 
     public static final EventType<SessionStreamEvent.SubAgentDone> SUB_AGENT_DONE =
             new EventType<>("sub_agent_done", details -> new SessionStreamEvent.SubAgentDone(

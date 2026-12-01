@@ -53,7 +53,7 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
         }
         try {
             return new DirectoryAgentResolver(Path.of(working).resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all().stream()
-                    .map(file -> narrowed(file, caller).with(SubAgentToolResolver.ORIGIN, ORIGIN))
+                    .map(file -> narrowed(file, caller).withMetadata(SubAgentToolResolver.ORIGIN, ORIGIN))
                     .toList();
         } catch (InvalidPathException e) {
             return List.of();

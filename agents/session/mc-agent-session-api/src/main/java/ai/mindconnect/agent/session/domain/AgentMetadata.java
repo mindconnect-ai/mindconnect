@@ -36,6 +36,6 @@ public final class AgentMetadata {
 
     /** The agent, callable by others or not. Absent means callable, and most agents are: only "no" is written down. */
     public static AgentDefinition withCallable(AgentDefinition agent, boolean callable) {
-        return agent.with(CALLABLE, callable ? null : false);
+        return agent.withMetadata(CALLABLE, callable ? null : false);
     }
 }

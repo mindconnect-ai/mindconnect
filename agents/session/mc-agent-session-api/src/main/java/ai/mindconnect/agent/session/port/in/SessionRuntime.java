@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.port.in;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -11,6 +12,7 @@ import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -149,19 +151,25 @@ public interface SessionRuntime extends AutoCloseable {
     }
 
     /**
-     * Queues {@code message} as a turn of its own, the session's next: it starts once the turn
+     * Queues {@code content} as a turn of its own, the session's next: it starts once the turn
      * underway has ended — at once when none is; unlike a {@linkplain #steer steered} message, the
      * turn underway never reads it. Returns without waiting; {@link #attach} follows it.
      *
      * @throws TurnRefusedException if a guard refuses the message
      */
-    default Turn followUp(SessionId sessionId, String message) {
-        TurnId turnId = turnService().submit(TurnRequest.text(sessionId, message));
+    default Turn followUp(SessionId sessionId, List<ContentPart> content) {
+        TurnId turnId = turnService().submit(new TurnRequest(sessionId, content, Map.of()));
         return turnService().find(turnId).orElseThrow();
     }
 
+    /** As {@link #followUp(SessionId, List)}, for a message that is text only. */
+    default Turn followUp(SessionId sessionId, String message) {
+        return followUp(sessionId, List.of(new ContentPart.Text(message)));
+    }
+
     /**
-     * Says {@code message} in the session and waits until the turn has ended or stopped to ask —
+     * Says {@code content} in the session — text, and images or documents beside it
+     * ({@code ContentPart.Image.of(Path.of("chart.png"))}) — and waits until the turn has ended or stopped to ask —
      * the session's counterpart of a loop's {@code start}. A turn that
      * {@linkplain Turn#waitsForAnswer() waits for an answer} lists what it asks in its
      * interruptions, for {@link #resume}.
@@ -172,12 +180,17 @@ public interface SessionRuntime extends AutoCloseable {
      * {@code Steered}, {@code ApprovalResolved}, {@code Waiting}, {@code Resumed}, the start and end of
      * the sub-agents it calls, and its own {@code Done}, {@code Failed} or {@code Cancelled}) and the events plugins
      * tell in its session. What the sub-agents say in their own sessions it does not hear. Every
-     * event it hears has been handed to it before this method returns. {@link SessionEvent#typed()}
+     * event it hears has been handed to it before this method returns. {@link SessionEvent#event()}
      * gives an event's typed form, {@link SessionEvent#as} a plugin's.
      *
      * @throws TurnRefusedException if a guard refuses the message; no turn exists then
      */
-    Turn start(SessionId sessionId, String message, SessionEventListener listener);
+    Turn start(SessionId sessionId, List<ContentPart> content, SessionEventListener listener);
+
+    /** As {@link #start(SessionId, List, SessionEventListener)}, for a message that is text only. */
+    default Turn start(SessionId sessionId, String message, SessionEventListener listener) {
+        return start(sessionId, List.of(new ContentPart.Text(message)), listener);
+    }
 
     /**
      * Answers what the turn asked and waits again until it has ended or stops to ask once more;
@@ -215,7 +228,7 @@ public interface SessionRuntime extends AutoCloseable {
     }
 
     /**
-     * Says {@code message} in the session and returns the answer; a further message in the same
+     * Says {@code content} in the session and returns the answer; a further message in the same
      * session continues the conversation. A turn that ends without an answer — it stops to ask,
      * reaches the round cap or is cancelled — is not passed off as an empty answer: it is thrown
      * as the {@link TurnNotCompletedException} the loop's own {@code ask} throws, whose outcome
@@ -226,8 +239,8 @@ public interface SessionRuntime extends AutoCloseable {
      *
      * @throws TurnRefusedException if a guard refuses the message
      */
-    default String ask(SessionId sessionId, String message) {
-        Turn turn = start(sessionId, message);
+    default String ask(SessionId sessionId, List<ContentPart> content) {
+        Turn turn = start(sessionId, content, event -> { });
         if (turn.failure().isPresent()) {
             throw new TurnFailedException(turn.failure().get(), null);
         }
@@ -235,6 +248,11 @@ public interface SessionRuntime extends AutoCloseable {
             throw new TurnNotCompletedException(outcomeOf(turn));
         }
         return turn.outcome().orElseThrow().text();
+    }
+
+    /** As {@link #ask(SessionId, List)}, for a message that is text only. */
+    default String ask(SessionId sessionId, String message) {
+        return ask(sessionId, List.of(new ContentPart.Text(message)));
     }
 
     /** Stops what runs the turns and lets go of what the runtime holds; turns that are running are not waited for. */

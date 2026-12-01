@@ -263,8 +263,8 @@ class TaskQueueWithPluginsTest {
         Turn interrupted = awaitRest(turnId);
         TurnId subAgent = TurnId.of(interrupted.interruptions().get(0).turnId());
 
-        assertThat(interrupted.parent()).isNull();
-        assertThat(turns.find(subAgent)).map(Turn::parent).contains(turnId);
+        assertThat(interrupted.parentId()).isEmpty();
+        assertThat(turns.find(subAgent)).flatMap(Turn::parentId).contains(turnId);
         turns.cancel(turnId);
     }
 
@@ -422,7 +422,7 @@ class TaskQueueWithPluginsTest {
                 .containsExactly("Find the capital of France.");
         // Its session stands under the caller's and names the call that opened it.
         Session called = sessions.find(turns.find(TurnId.of(model.requestIds.get(1))).orElseThrow().sessionId()).orElseThrow();
-        assertThat(called.parentId()).isEqualTo(session.id());
+        assertThat(called.parentId()).contains(session.id());
         assertThat(called.metadata()).containsEntry(Session.OPENED_BY_CALL, "c1");
     }
 
@@ -504,7 +504,7 @@ class TaskQueueWithPluginsTest {
         assertThatThrownBy(() -> childSessionFactory.open(List.of(task), LEAD, deepest, "c1"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Sub-agent depth limit (5) exceeded");
-        assertThat(childSessionFactory.open(List.of(task), LEAD, above, "c3").get(0).parentId()).isEqualTo(above.id());
+        assertThat(childSessionFactory.open(List.of(task), LEAD, above, "c3").get(0).parentId()).contains(above.id());
     }
 
     @Test
@@ -567,7 +567,7 @@ class TaskQueueWithPluginsTest {
         }
 
         assertThat(heard).filteredOn(event -> event.kind().equals("session.title")).singleElement()
-                .isEqualTo(new SessionEvent("session.title", session.id(), null, null,
+                .isEqualTo(new SessionEvent("session.title", session.id(), Optional.empty(), Optional.empty(),
                         Map.of("title", "A greeting")));
         assertThat(sessions.find(session.id()).orElseThrow().metadata()).containsEntry("title", "A greeting");
         // Asked of the session agent's own model: the assembly names none for such tasks.

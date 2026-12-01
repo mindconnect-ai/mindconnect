@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.port.out;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -13,6 +14,10 @@ import ai.mindconnect.agent.UserId;
  * Where the sessions themselves are kept — who it belongs to, its agent,
  * its metadata. Not its messages: those go to the message repository, and
  * a {@code SessionStore} is the two put together.
+ *
+ * <p>A store of one's own writes seven methods; {@link #findByUser} and
+ * {@link #findByParent} are read from {@link #findAll}, and a store that can
+ * ask its database for them overrides them.
  */
 public interface SessionRepository {
 
@@ -29,15 +34,25 @@ public interface SessionRepository {
     Optional<Session> update(SessionId id, UnaryOperator<Session> change);
 
     /** A user's sessions that stand under no other, newest first. */
-    List<Session> findByUser(UserId user);
+    default List<Session> findByUser(UserId user) {
+        return findAll().stream()
+                .filter(session -> user.equals(session.userId()) && session.parentId().isEmpty())
+                .sorted(Comparator.comparing(Session::createdAt).reversed())
+                .toList();
+    }
 
     /** The sessions opened under this one — a sub-agent's, a fork taken as a child — oldest first. */
-    List<Session> findByParent(SessionId parent);
+    default List<Session> findByParent(SessionId parent) {
+        return findAll().stream()
+                .filter(session -> session.parentId().filter(parent::equals).isPresent())
+                .sorted(Comparator.comparing(Session::createdAt))
+                .toList();
+    }
 
-    /** Every session of the namespace, those under others included, oldest first: for moving them all. */
+    /** Every session of the namespace, those under others included, in any order: for moving them all. */
     List<Session> findAll();
 
-    /** Removes the session and nothing else; whether there was one. */
+    /** Removes the session and its steering messages, nothing else; whether there was one. */
     boolean delete(SessionId id);
 
     /** The session's waiting steering messages; none when nothing was ever kept for it. */

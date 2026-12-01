@@ -15,7 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -88,7 +88,7 @@ final class EarlierAgentJson {
 
     private static ToolBinding binding(JsonNode tool, ObjectMapper json) {
         Map<String, Object> metadata = new HashMap<>();
-        metadata.put(AgentToolId.METADATA_KEY,
+        metadata.put(ToolBindingId.METADATA_KEY,
                 text(tool, "id") == null ? UUID.randomUUID().toString() : text(tool, "id"));
         metadata.put(ToolBinding.OVERRIDES,
                 tool.hasNonNull("overrides") ? json.convertValue(tool.get("overrides"), MAP) : Map.of());

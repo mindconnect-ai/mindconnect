@@ -22,7 +22,7 @@ import ai.mindconnect.ui.model.UiSection;
 
 import ai.mindconnect.agent.EntityId;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 
 /**
  * Tabbed detail view for a single agent: Details / Tools / Sessions.
@@ -65,6 +65,14 @@ public final class AgentDetailComponent implements UiComponent {
         this.json = json;
     }
 
+    private java.util.function.Predicate<String> asksByDefault = name -> false;
+
+    /** Which tools ask by default, for the Tools tab ({@link ToolTableComponent#asksByDefault}). */
+    public AgentDetailComponent asksByDefault(java.util.function.Predicate<String> toolName) {
+        this.asksByDefault = toolName;
+        return this;
+    }
+
     /** Adds the "Memory" tab; {@code null} leaves it out. */
     public AgentDetailComponent memoryTab(UiNode memory) {
         this.memoryTab = memory;
@@ -81,12 +89,12 @@ public final class AgentDetailComponent implements UiComponent {
         var details = buildDetailsTab();
 
         // selectedRow applies only to whichever section it was deep-linked for.
-        AgentToolId selectedToolId = "tools".equals(initialSection) && isIdValue(selectedRowId)
-                ? AgentToolId.of(selectedRowId) : null;
+        ToolBindingId selectedToolId = "tools".equals(initialSection) && isIdValue(selectedRowId)
+                ? ToolBindingId.of(selectedRowId) : null;
         SessionId selectedSessId = "sessions".equals(initialSection) && isIdValue(selectedRowId)
                 ? SessionId.of(selectedRowId) : null;
 
-        var toolTable    = new ToolTableComponent(agent, selectedToolId, json).render();
+        var toolTable    = new ToolTableComponent(agent, selectedToolId, json).asksByDefault(asksByDefault).render();
         var sessionTable = new SessionTableComponent(agent.id(), userId,
                 sessions, selectedSessId).render();
 

@@ -52,6 +52,9 @@ import ai.mindconnect.plugin.Setting;
  * <p>The adapters that bring more than the loop are optional dependencies of this module; a
  * method that needs a missing one fails at once, naming the artifact to add. What {@link #build}
  * returns closes what was made for it and the tool resolvers it was handed.
+ *
+ * <p>It offers the methods of {@code SessionRuntimeBuilder} but the ones only sessions have:
+ * session tool resolvers, guards, the approval memory, plugins and the plugin registry.
  */
 public final class AgentLoopBuilder {
 
@@ -174,8 +177,8 @@ public final class AgentLoopBuilder {
         return toolResolver(LoopAdapterFactory.mcpTool(List.of(server)));
     }
 
-    public AgentLoopBuilder skill(SkillDefinition skill) {
-        this.skills.add(skill);
+    public AgentLoopBuilder skill(SkillDefinition... skill) {
+        this.skills.addAll(List.of(skill));
         return this;
     }
 
@@ -190,6 +193,14 @@ public final class AgentLoopBuilder {
         return skillResolver(new DirectorySkillResolver(directory));
     }
 
+    /**
+     * An agent the loop's agent can hand a task to as a sub-agent when it names it
+     * ({@code AgentDefinition.withSubAgents}); not the agent the loop runs, which is {@link #agent}.
+     */
+    public AgentLoopBuilder subAgent(AgentDefinition... agent) {
+        return agentResolver(AgentResolver.of(agent));
+    }
+
     /** The agents an agent may hand a task to, as far as it names them. */
     public AgentLoopBuilder agentResolver(AgentResolver resolver) {
         agentResolvers.add(resolver);
@@ -201,15 +212,18 @@ public final class AgentLoopBuilder {
         return agentResolver(new DirectoryAgentResolver(directory));
     }
 
-    /** Whether a tool runs, waits for a person or is not there; the first rule that covers a tool decides. */
+    /**
+     * Whether a tool runs, waits for a person or is not there; of the rules that cover a tool the
+     * strongest holds, whatever their order: deny, ask every time, ask, allow.
+     */
     public AgentLoopBuilder permissionRule(PermissionRule... rule) {
         permissionRules.addAll(List.of(rule));
         return this;
     }
 
     /**
-     * What holds for a tool no rule covers: the same as a {@link PermissionRule#ANY} rule after the
-     * program's. Unless said otherwise a tool that says it changes things ({@code Tool.needsApproval()})
+     * What holds for a tool no rule covers — not a {@link PermissionRule#ANY} rule, which would cover every
+     * tool and, as a deny or an ask, beat every allow. Unless said otherwise a tool that says it changes things ({@code Tool.needsApproval()})
      * asks and every other runs; {@link PermissionEffect#ALLOW} lets the changing ones run unasked too.
      */
     public AgentLoopBuilder unruledTools(PermissionEffect effect) {
@@ -259,12 +273,15 @@ public final class AgentLoopBuilder {
         everySkill.add(SkillResolver.of(skills.toArray(SkillDefinition[]::new)));
         PromptRenderer renderer = promptRenderer;
         Map<String, Supplier<?>> variables = Map.copyOf(promptVariables);
-        // The first rule that covers a tool decides, so what holds for the unruled ones comes last.
-        List<PermissionRule> rules = new ArrayList<>(permissionRules);
-        unruledTools.ifPresent(effect -> rules.add(new PermissionRule(PermissionRule.ANY, effect)));
         AgentLoopFactory factory = new AgentLoopFactory(model(choice), ToolResolver.combined(every),
                 SkillResolver.combined(everySkill), AgentResolver.combined(List.copyOf(agentResolvers)),
-                rules, template -> renderer.render(template, valuesOf(variables)));
+                permissionRules, unruledTools, template -> renderer.render(template, valuesOf(variables)));
+        if (agent != null) {
+            AgentResolver agents = AgentResolver.combined(List.copyOf(agentResolvers));
+            List<AgentDefinition> named = new ArrayList<>(List.of(agent));
+            agent.subAgents().forEach(name -> agents.resolve(name).ifPresent(named::add));
+            new UnnamedToolWarning(() -> tools.stream().map(tool -> tool.definition().name()).toList()).check(named);
+        }
         AgentLoop loop = agent != null ? factory.loopFor(agent) : factory.loopFor(instructions);
         return new OwningAgentLoop(loop, new CloseableGroup("the agent loop", owned));
     }

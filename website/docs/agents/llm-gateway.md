@@ -94,8 +94,8 @@ WARN  LLM RATE LIMIT (HTTP 429) from Anthropic — config 'claude-default',
 WARN  LLM rate limit (HTTP 429) for config 'claude-default'
       (model claude-sonnet-4-6), attempt 1/4 — retrying in 20000 ms (provider Retry-After)
 WARN  LLM rate limit HTTP 429 on config 'claude-default' (model claude-sonnet-4-6)
-      — falling back to 'openai-default' (model gpt-5.4-mini), fallback 1 of 2
-INFO  LLM fallback succeeded: config 'openai-default' (model gpt-5.4-mini)
+      — falling back to 'openai-default' (model gpt-6-luna), fallback 1 of 2
+INFO  LLM fallback succeeded: config 'openai-default' (model gpt-6-luna)
       answered for rate-limited 'claude-default'
 ```
 

@@ -108,8 +108,8 @@ its cause.
   sit beside them in the same layer directory. Dependencies point downward. A service
   depends on ports, never on an adapter.
 - **No framework in the contracts.** `-api` modules and the engines (`mc-workflow`,
-  `mc-task-queue`) import neither Spring nor Jackson databind nor JDBC (rule D1 still
-  recognises them by the former `-core` suffix, which no module carries any more). Spring
+  `mc-task-queue`) import neither Spring nor Jackson databind nor JDBC (rule D1 recognises
+  them by the `-api` suffix and the two engine names). Spring
   wiring lives in a starter, an `-app`, `-rest` or `-ui` module; in `agents/`,
   Spring lives under `agents/platform/spring/` and nowhere else (the known
   exceptions, each with its reason, are listed in `LevelDependencyTest`).
@@ -178,7 +178,7 @@ one fails the build, and the store only shrinks.
 
 | Rule | Checks |
 | --- | --- |
-| D1 | no framework in a `-core` module or an engine; no `adapter` package in a `-core` module; Spring wiring only at the edge |
+| D1 | no framework in an `-api` module or an engine; no `adapter` package in an `-api` module; Spring wiring only at the edge |
 | D2 | `domain` ← `port` ← `service` ← `adapter`; an adapter does not import another module's adapter; no cycles between packages; only a `pg`, `jdbc` or `pgvector` package uses JDBC |
 | D3 | a constructor takes at most 7 parameters, a record is exempt; a method takes at most 6 parameters, 5 or 6 is a warning, a demo is exempt; a class has at most 30 methods; a class depends on at most 25 other classes of the project, a demo is exempt |
 | D4 | no class ending in Helper, Util(s), Support, Commons, Holder, Manager; no method starting with process, handle, do unless a supertype names it |

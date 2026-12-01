@@ -21,7 +21,7 @@ import ai.mindconnect.agent.loop.domain.Interruption;
  * here, the directories under {@code Session}'s, so whoever opens a session
  * through the runtime can set them from the start.
  *
- * @param parentId  the session this one stands under; {@code null} at the top
+ * @param parentId  the session this one stands under; empty at the top
  * @param agent     the agent the session runs on; {@code null} for a
  *                  session whose turns each bring their own
  * @param title     {@code null} until one was found or given
@@ -34,7 +34,7 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 public record ManagedSession(
         SessionId id,
         UserId userId,
-        SessionId parentId,
+        Optional<SessionId> parentId,
         SessionAgent agent,
         String title,
         String type,

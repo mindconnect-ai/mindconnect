@@ -64,6 +64,21 @@ class AgentDetailActionUrlsTest {
     }
 
     @Test
+    void a_tool_that_asks_by_default_is_shown_so_beside_the_agents_own_flag() throws Exception {
+        ManagedAgent agent = agent().withDefinition(agent().definition().withToolBindings(List.of(
+                ai.mindconnect.agent.loop.domain.ToolBinding.of("file_edit"),
+                ai.mindconnect.agent.loop.domain.ToolBinding.of("file_read"),
+                ai.mindconnect.agent.loop.domain.ToolBinding.of("deploy").withNeedsApproval(true))));
+
+        String out = json(new ToolTableComponent(agent, new JsonMapperFactory(List.of()))
+                .asksByDefault("file_edit"::equals).render());
+
+        assertThat(out).contains("\"name\":\"file_edit\"", "\"needsApproval\":\"asks by default\"");
+        assertThat(new ObjectMapper().readTree(out).findValues("rows").get(0).findValuesAsText("needsApproval"))
+                .containsExactly("asks by default", "—", "✓");
+    }
+
+    @Test
     void aRowActionRendersThePlaceholderTheClientFillsIn() throws Exception {
         String out = json(new ToolTableComponent(agent(), new JsonMapperFactory(List.of())).render());
 

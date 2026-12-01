@@ -119,6 +119,40 @@ class PluginSessionRuntimeTest {
     }
 
     @Test
+    void a_resumed_turn_that_ends_comes_back_completed() {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.assistant("Ran it."));
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Turn waiting = runtime.start(session.id(), "Run it", NOBODY);
+
+            // Its end is told by a done event, which names the turn: only that wakes the wait.
+            Turn ended = runtime.resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")), NOBODY);
+
+            assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Ran it.");
+        }
+    }
+
+    @Test
+    void a_resumed_turn_that_asks_again_comes_back_waiting_for_the_new_answer() {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c2", "bash", Map.of()))));
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Turn waiting = runtime.start(session.id(), "Run it twice", NOBODY);
+
+            Turn again = runtime.resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")), NOBODY);
+
+            assertThat(again.waitsForAnswer()).isTrue();
+            assertThat(again.interruptions()).singleElement()
+                    .satisfies(interruption -> assertThat(interruption.call().callId()).isEqualTo("c2"));
+        }
+    }
+
+    @Test
     void the_listener_of_start_and_resume_hears_what_the_runtime_tells_of_the_turn_up_to_its_end() {
         script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
         script.add(TurnMessage.assistant("Ran it."));

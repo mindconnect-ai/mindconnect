@@ -45,7 +45,7 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 public final class McArchRules {
 
     private static final DescribedPredicate<JavaClass> IN_CORE_MODULE =
-        McModule.inModuleWhere("in a -core module or an engine", McModule::isCore);
+        McModule.inModuleWhere("in an -api module or an engine", McModule::isCore);
 
     private static final DescribedPredicate<JavaClass> IN_BOOT_MODULE =
         McModule.inModuleWhere("in a starter, app, rest, ui or demo module", McModule::mayCarrySpringWiring);
@@ -71,21 +71,21 @@ public final class McArchRules {
     private McArchRules() {
     }
 
-    /** D1: a -core module or an engine imports neither Spring nor Jackson databind nor JDBC. */
+    /** D1: an -api module or an engine imports neither Spring nor Jackson databind nor JDBC. */
     @ArchTest
     static final ArchRule coreKnowsNoFramework = FreezingArchRule.freeze(
         noClasses().that(IN_CORE_MODULE)
             .should().dependOnClassesThat().resideInAnyPackage(
                 "org.springframework..", "jakarta.persistence..", "jakarta.servlet..",
                 "java.sql..", "javax.sql..", "com.fasterxml.jackson.databind..", "org.hibernate..")
-            .as("D1: -core modules and engines know no framework"));
+            .as("D1: -api modules and engines know no framework"));
 
-    /** D1: no adapter package inside a -core module. */
+    /** D1: no adapter package inside an -api module. */
     @ArchTest
     static final ArchRule noAdapterInCore = FreezingArchRule.freeze(
         noClasses().that(IN_CORE_MODULE)
             .should().resideInAPackage("..adapter..")
-            .as("D1: a -core module holds domain and ports, adapters live in the sibling"));
+            .as("D1: an -api module holds domain and ports, adapters live in the sibling"));
 
     /** D2: dependencies point inwards; a service depends on ports, never on an adapter. */
     @ArchTest

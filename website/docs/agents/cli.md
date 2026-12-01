@@ -164,7 +164,7 @@ The models are the `llm-configs/*.json` files in the format of the Spring CLI's
 seed files (`initial-data/llm-configs`). `${VAR}` placeholders are resolved from
 the environment when the model is called. The default is the `model` of
 `settings.json`, else the first config by file name. Without configs the model
-is OpenAI's `gpt-5-mini` with the key from `OPENAI_API_KEY`. `ask` and `resume`
+is OpenAI's `gpt-6-luna` with the key from `OPENAI_API_KEY`. `ask` and `resume`
 check that the default config's key is set before a turn starts, and exit with
 2 if it is not.
 
@@ -173,7 +173,22 @@ the Admin UI's file store keeps it (`id`, `configName`, `model`, `validFrom`,
 `currency`, `inputPerMillion`, `outputPerMillion`, optionally
 `cachedInputPerMillion`). `session show` prices a session's usage with them,
 cached input at the cached rate where a price has one; without them its cost is
-unknown.
+unknown. `mc` ships no prices. For the built-in config, whose name is its model,
+`<home>/llm-prices/gpt-6-luna-2026.json` with OpenAI's Standard rates in USD per
+million tokens reads:
+
+```json
+{
+  "id": "gpt-6-luna-2026",
+  "configName": "gpt-6-luna",
+  "model": "gpt-6-luna",
+  "validFrom": "2026-01-01",
+  "currency": "USD",
+  "inputPerMillion": 0.10,
+  "outputPerMillion": 0.50,
+  "cachedInputPerMillion": 0.01
+}
+```
 
 ### Commands
 

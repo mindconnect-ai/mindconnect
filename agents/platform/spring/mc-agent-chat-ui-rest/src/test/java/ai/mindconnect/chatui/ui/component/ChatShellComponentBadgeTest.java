@@ -1,5 +1,7 @@
 package ai.mindconnect.chatui.ui.component;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionDirectories;
@@ -16,7 +18,7 @@ class ChatShellComponentBadgeTest {
     /** A chat as the management API lists it. */
     private static ManagedSession chat(SessionId id, ManagedSession.Status status, Instant startedAt) {
         return new ManagedSession(id,
-                ai.mindconnect.agent.UserId.of("ada"), null, null, null, ManagedSession.CHAT,
+                ai.mindconnect.agent.UserId.of("ada"), Optional.empty(), null, null, ManagedSession.CHAT,
                 status, SessionDirectories.NONE, startedAt, java.util.Map.of());
     }
 

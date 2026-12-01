@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -79,6 +80,25 @@ class ConventionJsonModuleTest {
         assertThat(written).isEqualTo(
                 "{\"id\":\"i-1\",\"colour\":\"light-blue\",\"note\":{\"text\":\"hi\"},\"related\":{\"i-2\":\"red\"}}");
         assertThat(json.readValue(written, Item.class)).isEqualTo(item);
+    }
+
+    /** A record whose component may be empty: once nullable, now an {@code Optional}. */
+    record Child(ItemId id, Optional<ItemId> parentId) { }
+
+    /** The same record as it was written while the component was nullable. */
+    record NullableChild(ItemId id, ItemId parentId) { }
+
+    @Test
+    void an_optional_is_stored_as_the_nullable_value_it_replaces() throws Exception {
+        for (NullableChild stored : List.of(new NullableChild(ItemId.of("c"), ItemId.of("p")),
+                new NullableChild(ItemId.of("c"), null))) {
+            String storedJson = json.writeValueAsString(stored);
+            Child read = json.readValue(storedJson, Child.class);
+
+            assertThat(read).isEqualTo(new Child(stored.id(), Optional.ofNullable(stored.parentId())));
+            assertThat(json.writeValueAsString(read)).isEqualTo(storedJson);
+        }
+        assertThat(json.readValue("{\"id\":\"c\"}", Child.class)).isEqualTo(new Child(ItemId.of("c"), Optional.empty()));
     }
 
     @Test

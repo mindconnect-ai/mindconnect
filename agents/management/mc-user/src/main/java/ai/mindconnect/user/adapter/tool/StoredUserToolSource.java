@@ -5,7 +5,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.service.AliasTool;
 import ai.mindconnect.agent.tool.service.PinnedParamsTool;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
@@ -128,7 +128,7 @@ public class StoredUserToolSource implements UserToolSource {
                 : base == null ? null : base.description().orElse(null);
         return new ToolBinding(mine.effectiveName(), deferred, base == null ? Map.of() : base.metadata())
                 // Stable across calls, and unique: the user binding's own id.
-                .withMetadata(AgentToolId.METADATA_KEY, mine.id().value())
+                .withMetadata(ToolBindingId.METADATA_KEY, mine.id().value())
                 .withOverrides(overrides)
                 .withDescription(description)
                 // Tightened by either side, relaxed by neither.

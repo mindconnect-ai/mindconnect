@@ -27,6 +27,7 @@ import com.fasterxml.jackson.databind.deser.std.StringDeserializer;
 import com.fasterxml.jackson.databind.exc.ValueInstantiationException;
 import com.fasterxml.jackson.databind.ser.Serializers;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 
 /**
  * Value types in JSON by their shape, so that a record of an API needs no Jackson to be
@@ -34,7 +35,11 @@ import com.fasterxml.jackson.databind.ser.std.StdSerializer;
  * <ul>
  *   <li>a record of exactly one {@code String} component with a static {@code of(String)}
  *       — an id, an address — is its plain value, as a value and as a map key;</li>
- *   <li>an enum with {@code wireName()} and a static {@code fromWire(String)} is its wire name.</li>
+ *   <li>an enum with {@code wireName()} and a static {@code fromWire(String)} is its wire name;</li>
+ *   <li>an {@link Optional} — a record component that may be empty — is its value, or {@code null}
+ *       when empty, and reads back empty from {@code null} or a missing property: the form a
+ *       nullable component had, so a component that becomes an {@code Optional} keeps what is
+ *       stored. Without this Jackson refuses an {@code Optional}.</li>
  * </ul>
  * Without this a mapper writes such a record as {@code {"value": "…"}} and nothing fails.
  *
@@ -69,6 +74,7 @@ public final class ConventionJsonModule extends Module {
         context.addKeySerializers(new ValueSerializers(true));
         context.addDeserializers(new ValueDeserializers());
         context.addKeyDeserializers(new ValueKeyDeserializers());
+        new Jdk8Module().setupModule(context);
     }
 
     /** The shape of {@code type} when the convention covers it and the type does not say otherwise. */

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -57,7 +58,7 @@ class LoopAgentRunnerTest {
         AgentRunner nobody = agentTask -> {
             throw new IllegalArgumentException("no sub-agents here");
         };
-        return new DefaultAgentLoop(new DefaultAgentRound(ECHO, new SynchronousToolExecutor(tools, nobody, List.of()),
+        return new DefaultAgentLoop(new DefaultAgentRound(ECHO, new SynchronousToolExecutor(tools, nobody, List.of(), Optional.empty()),
                 () -> instructions, tools, ModelSettings.NONE), DefaultAgentLoop.DEFAULT_MAX_ROUNDS);
     }
 

@@ -58,6 +58,9 @@ final class InterruptionAnswerDispatcher {
             // To the task of the turn that asked — a sub-agent's when the
             // call is one of its; the turns above it are woken as it ends.
             queue.notify(answered.get(i).turnId(), TurnWorker.interruptionAnswer(inTime.get(i)));
+            if (Interruption.TOOL_APPROVAL.equals(answered.get(i).kind())) {
+                ApprovalTimeLimit.withdraw(queue, answered.get(i).turnId(), answered.get(i).id());
+            }
         }
         if (!answered.isEmpty()) {
             toldResumed(turn);

@@ -26,9 +26,11 @@ import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.BackgroundWorker;
+import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /** The title is asked of the model like every other call of the session: through its hooks. */
@@ -38,7 +40,7 @@ class SessionTitleGeneratorPluginTest {
             ModelSettings.NONE, List.of(), 5, Map.of());
 
     private final List<LlmPrompt> asked = new ArrayList<>();
-    private Session stored = new Session(SessionId.of("s1"), UserId.of("ada"), null, HELPER, Map.of(), Instant.EPOCH);
+    private Session stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), HELPER, Map.of(), Instant.EPOCH);
 
     @Test
     void a_model_call_hook_sees_the_title_call_and_what_it_changes_is_what_the_model_reads() {
@@ -64,6 +66,20 @@ class SessionTitleGeneratorPluginTest {
         assertThat(asked).singleElement().satisfies(prompt ->
                 assertThat(prompt.history().getLast().text()).contains("[NAME_1]").doesNotContain("Ada Lovelace"));
         assertThat(stored.metadata()).containsEntry(SessionTitleGeneratorPlugin.TITLE, "Greeting Ada Lovelace");
+    }
+
+    @Test
+    void an_agent_that_names_no_model_has_its_title_asked_of_the_model_its_turn_ran_on() {
+        PluginRegistry registry = registry();
+        // As the runtime contributes its default config: the weakest layer.
+        registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.ofModel("luna")),
+                Ordered.LAST);
+        registry.start();
+
+        registry.all(BackgroundWorker.class).getFirst().run(Map.of("sessionId", "s1"));
+
+        assertThat(asked).singleElement().satisfies(prompt ->
+                assertThat(prompt.modelSettings().model()).isEqualTo("luna"));
     }
 
     private PluginRegistry registry() {

@@ -117,7 +117,7 @@ public final class ResponseAssembler {
     /** An event of the response's own turn. */
     public synchronized void accept(SessionEvent event) {
         if (status.terminal()) return;
-        switch (event.typed()) {
+        switch (event.event()) {
             case TurnStreamEvent.TextDelta token -> onToken(token.text());
             case TurnStreamEvent.Thinking thinking -> onThinking(thinking.text());
             case TurnStreamEvent.MessageWritten written -> onMessage(written.message());

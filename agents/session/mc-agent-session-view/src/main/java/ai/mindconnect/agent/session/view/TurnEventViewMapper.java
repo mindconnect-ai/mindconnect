@@ -29,10 +29,10 @@ public final class TurnEventViewMapper {
     }
 
     public Optional<TurnEventView> view(SessionEvent event) {
-        boolean own = turnId.equals(event.turnId());
-        String task = event.turnId() == null ? null : taskId(event.turnId());
+        boolean own = event.turnId().filter(turnId::equals).isPresent();
+        String task = event.turnId().map(TurnEventViewMapper::taskId).orElse(null);
         String session = event.sessionId().value();
-        return switch (event.typed()) {
+        return switch (event.event()) {
             case TurnStreamEvent.AskingLlm asking -> shown(own, task, new TurnEventView.AskingLlm());
             case TurnStreamEvent.TextDelta delta -> shown(own, task, new TurnEventView.TextDelta(delta.text()));
             case TurnStreamEvent.Thinking thinking -> shown(own, task, new TurnEventView.Thinking(thinking.text()));

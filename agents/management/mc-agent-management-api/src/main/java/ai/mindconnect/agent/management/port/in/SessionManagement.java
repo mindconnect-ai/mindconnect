@@ -14,7 +14,6 @@ import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.domain.SessionDirectories;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
-import ai.mindconnect.agent.management.port.out.SessionLifecycleListener;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;

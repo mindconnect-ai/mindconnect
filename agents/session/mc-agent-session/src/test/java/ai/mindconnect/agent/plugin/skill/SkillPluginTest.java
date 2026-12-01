@@ -31,7 +31,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 /** A loaded skill is told with where it was found, so whoever follows the session need not read paths. */
 class SkillPluginTest {
 
-    private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), null, null,
+    private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null,
             Map.of(), Instant.EPOCH);
     private static final AgentContext CODER = new AgentContext(SESSION,
             AgentDefinition.of("coder", "Codes.", "You code."), TurnId.of("t1"));

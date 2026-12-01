@@ -14,7 +14,7 @@ import java.util.function.Supplier;
  * <b>service</b> has exactly one answer — the model gateway, the session
  * store — and providing it again replaces it. A <b>contribution</b> is one
  * of many — a tool source, a layer of settings — and every plugin's is
- * kept.
+ * kept, in {@linkplain Ordered order}; services have none.
  */
 public interface PluginRegistry extends AutoCloseable {
 
@@ -28,7 +28,10 @@ public interface PluginRegistry extends AutoCloseable {
 
     // ── services: exactly one answer per type ──────────────────────────────
 
-    /** Offers a service as a lazy singleton; providing a type again replaces it. */
+    /**
+     * Offers a service as a lazy singleton; providing a type again replaces it. A service has no
+     * {@linkplain Ordered order}: the later provide wins, whatever the factory or service states.
+     */
     <T> void provide(Class<T> type, Supplier<? extends T> factory);
 
     /**
@@ -76,22 +79,51 @@ public interface PluginRegistry extends AutoCloseable {
 
     // ── contributions: every plugin's is kept ──────────────────────────────
 
-    /** Adds one of many under a type. */
-    <T> void contribute(Class<T> type, T contribution);
+    /**
+     * Adds one of many under a type, at the order it states if it is {@link Ordered}, else at
+     * {@link Ordered#DEFAULT}.
+     */
+    default <T> void contribute(Class<T> type, T contribution) {
+        contribute(type, contribution, orderOf(contribution));
+    }
 
-    /** Everything contributed under the type, in the order contributed; empty when nothing was. */
+    /** Adds one of many under a type at {@code order}, which counts in place of one it states itself. */
+    <T> void contribute(Class<T> type, T contribution, int order);
+
+    /**
+     * Everything contributed under the type, the lower {@linkplain Ordered order} first and of one
+     * order the first contributed first; empty when nothing was.
+     */
     <T> List<T> all(Class<T> type);
 
-    // ── hooks: any number may take part ────────────────────────────────────
+    // ── hooks: any number may take part, in their order ────────────────────
 
-    /** Before the work: may change what goes in, or stop the run. A failing hook fails the run. */
-    <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook);
+    /**
+     * Before the work: may change what goes in, or stop the run. A failing hook fails the run. A hook
+     * stands at the order it states if it is {@link Ordered}, else at {@link Ordered#DEFAULT}.
+     */
+    default <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook) {
+        before(point, hook, orderOf(hook));
+    }
 
-    /** After the work: may change what comes out. A failing hook fails the run. */
-    <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook);
+    /** {@link #before(HookPoint, BeforeHook)} at {@code order}, which counts in place of one the hook states. */
+    <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook, int order);
 
-    /** Around the work itself. A failing hook fails the run. */
-    <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook);
+    /** After the work: may change what comes out. A failing hook fails the run. Ordered as before-hooks. */
+    default <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook) {
+        after(point, hook, orderOf(hook));
+    }
+
+    /** {@link #after(HookPoint, AfterHook)} at {@code order}, which counts in place of one the hook states. */
+    <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook, int order);
+
+    /** Around the work itself. A failing hook fails the run. Ordered as before-hooks. */
+    default <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook) {
+        around(point, hook, orderOf(hook));
+    }
+
+    /** {@link #around(HookPoint, AroundHook)} at {@code order}, which counts in place of one the hook states. */
+    <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook, int order);
 
     /** Observation: told how every run of the point ended. A failing listener breaks nothing. */
     <C, R> void listen(HookPoint<C, R> point, BiConsumer<C, R> listener);
@@ -99,11 +131,14 @@ public interface PluginRegistry extends AutoCloseable {
     /**
      * Runs a point around {@code work}:
      *
+     * <p>"In order" is the lower {@linkplain Ordered order} first, and of
+     * one order the first registered first.
+     *
      * <ol>
-     *   <li>the before-hooks, in the order registered — each gets the
+     *   <li>the before-hooks, in order — each gets the
      *       context the one before it let pass; the first that stops ends
      *       the run with its result;</li>
-     *   <li>the work, inside the around-hooks, the first registered
+     *   <li>the work, inside the around-hooks, the first in order
      *       outermost;</li>
      *   <li>the after-hooks, in reverse order — who came first before the
      *       work comes last after it, as nested calls would;</li>
@@ -120,4 +155,8 @@ public interface PluginRegistry extends AutoCloseable {
 
     @Override
     void close();
+
+    private static int orderOf(Object made) {
+        return made instanceof Ordered ordered ? ordered.order() : Ordered.DEFAULT;
+    }
 }

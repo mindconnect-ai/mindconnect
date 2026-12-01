@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.adapter.file;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -55,10 +57,24 @@ class FileSessionStoreContractTest extends SessionStoreContract {
     }
 
     @Test
+    void the_messages_of_a_deleted_session_leave_no_directory_behind() {
+        SessionStore store = store();
+        SessionId id = SessionId.of("s1");
+        store.create(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-29T10:00:00Z")));
+        store.append(id, List.of(ai.mindconnect.agent.loop.domain.TurnMessage.user("Hello")));
+        Path messages = directory.resolve("test").resolve("sessions").resolve("s1").resolve("messages");
+        assertThat(messages).isDirectory();
+
+        store.deleteMessages(id);
+
+        assertThat(messages).doesNotExist();
+    }
+
+    @Test
     void a_steering_message_is_still_there_for_a_store_opened_again_on_the_same_directory() {
         SessionStore before = store();
         SessionId id = SessionId.of("s1");
-        before.create(new Session(id, UserId.of("ada"), null, null, Map.of(), Instant.parse("2026-11-29T10:00:00Z")));
+        before.create(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-29T10:00:00Z")));
         WaitingMessage message = new WaitingMessage("m1", WaitingMessage.Kind.STEERING, TurnId.of("t1"),
                 "Skip vendor C.", Instant.parse("2026-11-29T10:01:00Z"));
         before.updateSteering(id, steering -> steering.with(message).closedFor(TurnId.of("t0")));

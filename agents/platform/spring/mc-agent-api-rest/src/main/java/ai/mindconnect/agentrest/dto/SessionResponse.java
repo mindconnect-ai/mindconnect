@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 
 /**
@@ -28,7 +29,7 @@ public record SessionResponse(String id, String userId, String parentId, String 
     public static SessionResponse of(ManagedSession session, Optional<Turn> running) {
         return new SessionResponse(session.id().value(),
                 session.userId() == null ? null : session.userId().value(),
-                session.parentId() == null ? null : session.parentId().value(),
+                session.parentId().map(SessionId::value).orElse(null),
                 session.agentId().map(AgentId::value).orElse(null),
                 session.title(), session.type(),
                 session.status() == null ? null : session.status().name(),

@@ -4,13 +4,14 @@
 starter, with as little of their own as possible.
 
 [`SpringBootDemo`](src/main/java/ai/mindconnect/demo/spring/SpringBootDemo.java) is one
-`@SpringBootApplication` class and [`application.yaml`](src/main/resources/application.yaml). Its
-`CommandLineRunner` injects the `SessionRuntime` bean the starter exports and the `LlmConfigRepository`,
-stores the model configuration its agent names, opens a session, asks one question and prints the answer:
+`@SpringBootApplication` class and [`application.yaml`](src/main/resources/application.yaml). The model
+stands in `application.yaml`; one bean with a `@ToolMethod` is the agent's tool. The `CommandLineRunner`
+injects the `SessionRuntime` bean the starter exports, opens a session, asks one question and prints the
+answer:
 
 ```
-> What is the capital of Australia?
-The capital of Australia is Canberra.
+> What time is it in Canberra?
+It is 9:41 in Canberra.
 ```
 
 ## What the application says itself
@@ -19,16 +20,16 @@ The capital of Australia is Canberra.
 |------|-----|
 | `mc-agent-starter-bundle` (type pom) and `spring-boot-starter` | one dependency for a Spring application with agents; Spring Boot and its logging |
 | `spring.main.web-application-type: none` | no web server: the application asks once and ends |
-| `mindconnect.persistence: memory` | sessions, agents and model configurations in memory: no store on disk, no API key written to a file |
+| `mindconnect.persistence: memory` | sessions and agents in memory: nothing outlives the run |
 | `mindconnect.data.base-dir` | the runtime's files under the temporary directory, not `./data` in the working directory |
-| `llmConfigs.save(LlmConfig...)` in the runner | the starter reads no model from properties: a model is a stored configuration, and the agent names it with `withModel("openai")` |
+| `mindconnect.llm.configs.openai` | the model: provider, `gpt-6-luna`, and the key as the reference `${OPENAI_API_KEY}`, which the gateway resolves at each call. A config of the properties is never stored, so no key lands anywhere; the agent names no model and runs on the only config there is |
+| the `WorldClock` bean with `@ToolMethod` | the agent's one tool, `current_time`, which the agent names with `withTools(...)`. It only reads the clock: a tool which changes things asks by default, and nobody answers in a runner |
 
-No encryption key is needed: without an `EncryptionHelper` bean the configurations are kept as they
-are. The agent uses no tools; one that does meets the default that a tool which changes things asks,
-and nobody answers in a runner — `mindconnect.agent.tools.unruled` or permission rules decide that.
+No encryption key is needed: nothing is stored that carries a key.
 
 `SpringBootDemoTest` starts the application with its `application.yaml` and a chat the test speaks for,
-and sees the runner print the answer: the wiring is checked without a model call.
+and sees the runner print the answer, the call routed by the config of `application.yaml` and the tool
+offered: the wiring is checked without a model call.
 
 ## Run
 
@@ -39,5 +40,5 @@ export OPENAI_API_KEY=...
 mvn -q -f agents/demo/mc-agent-spring-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.spring.SpringBootDemo
 ```
 
-The MCP starter of the bundle logs one warning that it finds no seeded MCP servers
-(`initial-data/mcp-servers`); the application has none.
+The answer is one sentence with the current time in Canberra; the starter logs nothing at the
+application's level `warn`.

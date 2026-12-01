@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.service;
 
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import java.util.List;
+import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
@@ -37,9 +38,10 @@ public final class SessionEventTranslator {
 
     /** The turn begins: a turn another turn started is told of as the agent that was called. */
     public void began() {
-        if (turn.parent() != null) {
+        if (turn.parentId().isPresent()) {
             publish(new SessionStreamEvent.SubAgentStarted(turn.agent().name(),
-                    turn.agent().metadata().get(SubAgentToolResolver.ORIGIN) instanceof String origin ? origin : null));
+                    Optional.ofNullable(turn.agent().metadata().get(SubAgentToolResolver.ORIGIN) instanceof String origin
+                            ? origin : null)));
         }
     }
 
@@ -61,7 +63,7 @@ public final class SessionEventTranslator {
      * whoever watches the task — so whoever hears it and asks finds the turn ended.
      */
     public void ended(TurnOutcome outcome) {
-        if (turn.parent() != null) {
+        if (turn.parentId().isPresent()) {
             publish(new SessionStreamEvent.SubAgentDone(turn.agent().name(),
                     outcome.text()));
         }
@@ -69,7 +71,7 @@ public final class SessionEventTranslator {
 
     /** Something the turn stood still for has been answered: it goes on, though no worker of it is awake yet. */
     public static SessionEvent resumed(Session session, Turn turn) {
-        return SessionEvent.of(session.id(), turn.id(), turn.parent(), new SessionStreamEvent.Resumed());
+        return SessionEvent.of(session.id(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Resumed());
     }
 
     /**
@@ -96,6 +98,6 @@ public final class SessionEventTranslator {
     }
 
     private void publish(StreamEvent event) {
-        hub.publish(session, turns, SessionEvent.of(session.id(), turn.id(), turn.parent(), event));
+        hub.publish(session, turns, SessionEvent.of(session.id(), Optional.of(turn.id()), turn.parentId(), event));
     }
 }

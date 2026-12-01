@@ -148,6 +148,48 @@ passes `mindconnect.agent.trace.max-per-session`). Deleting a session takes its
 messages, its traces, its todo list and its own directory with it, in every
 persistence mode.
 
+### A store of your own
+
+A program that keeps sessions in a database of its own implements the two session ports —
+often in one object — and hands them to `SessionRuntimeBuilder` in a plugin without a class of its
+own:
+
+```java
+UserStore store = new UserStore();     // implements SessionRepository, SessionMessageRepository
+try (SessionRuntime runtime = new SessionRuntimeBuilder()
+        .model(config)
+        .plugin(Plugin.provides("user-store", registry -> {
+            registry.provide(SessionRepository.class, () -> store);
+            registry.provide(SessionMessageRepository.class, () -> store);
+        }))
+        .build()) {
+    // …
+}
+```
+
+That is twelve methods: seven of `SessionRepository` (`create`, `find`, `update`, `findAll`,
+`delete`, `findSteering`, `updateSteering`) and five of `SessionMessageRepository`
+(`findBySession`, `append`, `restore`, `update`, `deleteRange`). `findByUser` and `findByParent`
+are read from `findAll`, and `deleteBySession` is `deleteRange` over every place; a store that can
+ask its database for them overrides them, as the Postgres adapters do. The runtime gives each
+message its id before it is appended and puts what it reads in the order of the places, so a
+store neither makes ids nor sorts. What remains the store's:
+
+- `create` fails with an `IllegalStateException` for an id that exists already;
+- `update`, `updateSteering` and the message `update` read, change and write as **one step**, so
+  two callers take turns instead of overwriting each other — one transaction, or a lock;
+- `delete` removes the session's waiting steering messages too; `findSteering` answers
+  `SessionSteering.none(id)` for a session that has none;
+- `append` gives each message the session's **next place**, as one step per session, and a place
+  once given — appended, restored, then removed — is **never given again**; `restore` keeps the
+  places it is given and raises the last one;
+- `deleteRange` removes the places between both, included, and says how many.
+
+`SessionStoreContract`, published in the test-jar of `mc-agent-session`, checks all of this:
+a test of the program extends it and returns `new DefaultSessionStore(store, store)`, as the test
+of `OwnStorageDemo` does. A store that serves several namespaces asks the `ScopeSupplier` on every
+call, as the shipped adapters do.
+
 ## Postgres
 
 :::info Since 0.3.0

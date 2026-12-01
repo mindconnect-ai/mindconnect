@@ -101,7 +101,7 @@ public final class ProjectDirectoryDemo {
         try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .home(home)
@@ -115,11 +115,11 @@ public final class ProjectDirectoryDemo {
             try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
                         agentBySession.get(event.sessionId()), skill.name(), skill.origin()));
-                switch (event.typed()) {
+                switch (event.event()) {
                     case SessionStreamEvent.SubAgentStarted started -> {
                         agentBySession.put(event.sessionId(), started.agentName());
                         System.out.printf("[sub-agent started] %s from %s%n", started.agentName(),
-                                started.origin() == null ? "the runtime" : started.origin());
+                                started.origin().orElse("the runtime"));
                     }
                     case TurnStreamEvent.ToolCallStarted call ->
                             System.out.printf("  %s calls %s%n", agentBySession.get(event.sessionId()), call.toolName());

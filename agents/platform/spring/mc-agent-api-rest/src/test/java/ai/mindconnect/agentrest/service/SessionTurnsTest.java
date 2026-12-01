@@ -94,7 +94,7 @@ class SessionTurnsTest {
     }
 
     private static Turn waitingFor(String callId) {
-        return new Turn(TURN, null, SESSION, null, TurnStatus.INTERRUPTED, List.of(asked(TURN, SESSION, callId)), Optional.empty(), Optional.empty());
+        return new Turn(TURN, Optional.empty(), SESSION, null, TurnStatus.INTERRUPTED, List.of(asked(TURN, SESSION, callId)), Optional.empty(), Optional.empty());
     }
 
     private static Interruption asked(TurnId turnId, SessionId sessionId, String callId) {

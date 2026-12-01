@@ -3,10 +3,10 @@ package tool {
   interface ConnectionTester {
     +test(connection: ToolConnection): ConnectionTest
   }
-  class AgentToolId {
+  class ToolBindingId {
     -value: String
-    {static} +of(value: String): AgentToolId
-    {static} +random(): AgentToolId
+    {static} +of(value: String): ToolBindingId
+    {static} +random(): ToolBindingId
     +toString(): String
   }
   interface ToolEnvironment {
@@ -255,7 +255,7 @@ package tool {
     +usable(): boolean
   }
   class AgentTool {
-    -id: AgentToolId
+    -id: ToolBindingId
     -name: String
     -description: String
     -overrides: Map<String, Object>
@@ -263,7 +263,7 @@ package tool {
     -deferred: boolean
     -needsApproval: boolean
     -maxResultChars: Integer
-    +AgentTool(id: AgentToolId, name: String, description: String, overrides: Map<String, Object>)
+    +AgentTool(id: ToolBindingId, name: String, description: String, overrides: Map<String, Object>)
     {static} +of(name: String): AgentTool
     {static} +of(name: String, description: String): AgentTool
     {static} +of(name: String, description: String, overrides: Map<String, Object>): AgentTool
@@ -559,7 +559,7 @@ LocalWorkspaceFiles ..> WorkspaceEntry
 LocalWorkspaceFiles ..> LocalFile
 CommandRunner ..> Result2
 WorkspaceWalker ..> Step
-AgentTool --> AgentToolId : id
+AgentTool --> ToolBindingId : id
 AgentTool ..> Json
 Json ..> AgentTool
 ToolFactory ..> ToolVariable
@@ -593,7 +593,7 @@ DescribedTool --> Tool : delegate
 ToolBundles --> "*" Bundle : bundles
 ' @code:begin
 ' ConnectionTester mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ConnectionTester.java#ConnectionTester
-' AgentToolId mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/AgentToolId.java#AgentToolId
+' ToolBindingId mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolBindingId.java#ToolBindingId
 ' ToolEnvironment mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolEnvironment.java#ToolEnvironment
 ' ToolRegistryRef mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ToolRegistryRef.java#ToolRegistryRef
 ' Connections mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/Connections.java#Connections

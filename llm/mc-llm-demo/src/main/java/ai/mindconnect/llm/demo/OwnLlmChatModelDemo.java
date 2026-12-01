@@ -29,7 +29,7 @@ public final class OwnLlmChatModelDemo {
         LlmConfig config = LlmConfig.builder()
                 .name("demo")
                 .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-5.4-mini")
+                .model("gpt-6-luna")
                 .apiKey(DemoConsole.openAiKey())
                 .build();
         LlmChatModel chatModel = new OpenAiSdkChatModel();

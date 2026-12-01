@@ -13,7 +13,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import javax.sql.DataSource;
@@ -104,6 +103,8 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
+import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
+import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.starter.session.engine.pg.PostgresExports;
 import ai.mindconnect.agent.starter.session.engine.pg.PostgresPersistence;
 import ai.mindconnect.agent.session.domain.InstallationSetting;
@@ -119,9 +120,13 @@ import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
  * the stores by {@code mindconnect.persistence} ({@code file}, the default,
  * {@code postgres} or {@code memory}), the models, the tools, the files, the
  * directories, the users' channels. Every {@link Plugin} bean of the
- * application is installed after them. The settings keep their keys:
+ * application is installed after them, and its {@code Tool}, {@code @ToolMethod}, {@code PermissionRule},
+ * {@code SkillDefinition} and {@code AgentDefinition} beans are handed to the builder
+ * ({@link ApplicationPartReader}). The settings keep their keys:
  * {@code mindconnect.tools.*}, {@code mindconnect.agent.*},
- * {@code mindconnect.vector-store.*}, {@code mindconnect.task-queue.*}.
+ * {@code mindconnect.vector-store.*}, {@code mindconnect.task-queue.*}. The LLM configs stated
+ * under {@code mindconnect.llm.configs.*} are read beside the stored ones and never stored; see
+ * {@link LlmConfigPropertyReader}.
  */
 @AutoConfiguration(
         afterName = {
@@ -160,6 +165,11 @@ public class SessionAutoConfiguration {
         // A plugin's setting is the application's property of that name under mindconnect — there before
         // any plugin is installed, so one may read its settings while it installs.
         registry.provide(SettingSource.class, () -> key -> Optional.ofNullable(environment.getProperty("mindconnect." + key)));
+        // The LLM configs of the properties, read beside the stored ones; read at once, so a wrong one stops the start.
+        List<LlmConfig> configured = LlmConfigPropertyReader.read(environment);
+        if (!configured.isEmpty()) {
+            registry.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configured));
+        }
         String persistence = registry.setting(InstallationSetting.PERSISTENCE);
         // The users' zones where a plugin keeps users, the JVM's for everybody where none does.
         Supplier<TimeZones> zones = () -> registry.find(TimeZones.class).orElseGet(TimeZones::system);
@@ -168,7 +178,7 @@ public class SessionAutoConfiguration {
         // uploads, the models, the workflows. The model plugins take the application's model bundle while
         // they install; a Postgres installation keeps uploads in the database unless another file store
         // is named, and the store plugin's answer is the later one.
-        List.of(provides("application", into -> {
+        List.of(Plugin.provides("application", into -> {
                     // Asked only by the stores in Postgres.
                     into.provide(DataSource.class, dataSource::getObject);
                     // The application's JSON, as its customizers say; Spring's ObjectMapper is the runtime's.
@@ -224,11 +234,14 @@ public class SessionAutoConfiguration {
         }
         // Off unless the installation says so: deleting a chat must not take files with it.
         if (environment.getProperty("mindconnect.sessions.delete-directory", Boolean.class, false)) {
-            builder.plugin(provides("session-directory-cleanup", into -> into.contribute(
+            builder.plugin(Plugin.provides("session-directory-cleanup", into -> into.contribute(
                     SessionCleanup.class,
                     session -> new SessionDirectoryCleanup(into.get(UserHome.class)).deleted(session))));
         }
         more.orderedStream().forEach(builder::plugin);
+        // The application's tools, permission rules, skills and agents declared as beans.
+        new ApplicationPartReader(context).readInto(builder);
+        LlmConfigPropertyReader.defaultConfig(environment, configured).ifPresent(builder::defaultModel);
 
         // Built in mindconnect.namespace; each namespace's data migrated when it is first used,
         // unless mindconnect.migrations.enabled says otherwise.
@@ -303,20 +316,6 @@ public class SessionAutoConfiguration {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
-    }
-
-    private static Plugin provides(String name, Consumer<PluginRegistry> install) {
-        return new Plugin() {
-            @Override
-            public String name() {
-                return name;
-            }
-
-            @Override
-            public void install(PluginRegistry registry) {
-                install.accept(registry);
-            }
-        };
     }
 
     /**

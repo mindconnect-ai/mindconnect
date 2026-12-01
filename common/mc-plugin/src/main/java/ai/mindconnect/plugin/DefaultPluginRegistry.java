@@ -27,11 +27,15 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultPluginRegistry.class);
 
-    /** What is registered at one hook point, each kind in the order registered. */
+    /** A contribution or a hook with the order it stands at. */
+    private record Entry<T>(T value, int order) {
+    }
+
+    /** What is registered at one hook point, each kind in its order; the listeners in the order registered. */
     private static final class Hooks {
-        private final List<BeforeHook<?, ?>> before = new CopyOnWriteArrayList<>();
-        private final List<AfterHook<?, ?>> after = new CopyOnWriteArrayList<>();
-        private final List<AroundHook<?, ?>> around = new CopyOnWriteArrayList<>();
+        private final List<Entry<BeforeHook<?, ?>>> before = new CopyOnWriteArrayList<>();
+        private final List<Entry<AfterHook<?, ?>>> after = new CopyOnWriteArrayList<>();
+        private final List<Entry<AroundHook<?, ?>>> around = new CopyOnWriteArrayList<>();
         private final List<BiConsumer<?, ?>> listeners = new CopyOnWriteArrayList<>();
     }
 
@@ -47,7 +51,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     /** The plugin whose install runs now; {@code null} for what the host does around them. */
     private String installing;
     private final Map<Class<?>, Object> services = new ConcurrentHashMap<>();
-    private final Map<Class<?>, List<Object>> contributions = new ConcurrentHashMap<>();
+    private final Map<Class<?>, List<Entry<Object>>> contributions = new ConcurrentHashMap<>();
     private final Map<String, Hooks> hooks = new ConcurrentHashMap<>();
     /** The declared settings by key, each with the plugin that declared it first; {@code null} for one only read. */
     private final Map<String, Setting<?>> settings = Collections.synchronizedMap(new LinkedHashMap<>());
@@ -222,30 +226,44 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     // ── contributions ───────────────────────────────────────────────────────
 
     @Override
-    public <T> void contribute(Class<T> type, T contribution) {
-        contributions.computeIfAbsent(type, key -> new CopyOnWriteArrayList<>()).add(contribution);
+    public <T> void contribute(Class<T> type, T contribution, int order) {
+        insert(contributions.computeIfAbsent(type, key -> new CopyOnWriteArrayList<>()), contribution, order);
     }
 
     @Override
     public <T> List<T> all(Class<T> type) {
-        return contributions.getOrDefault(type, List.of()).stream().map(type::cast).toList();
+        return contributions.getOrDefault(type, List.of()).stream().map(entry -> type.cast(entry.value())).toList();
+    }
+
+    /**
+     * Puts {@code value} behind every entry of its order or a lower one: the list stays sorted by order,
+     * and of one order by when each came, without a sort that would have to be stable.
+     */
+    private static <T> void insert(List<Entry<T>> entries, T value, int order) {
+        synchronized (entries) {
+            int at = entries.size();
+            while (at > 0 && entries.get(at - 1).order() > order) {
+                at--;
+            }
+            entries.add(at, new Entry<>(value, order));
+        }
     }
 
     // ── hooks ───────────────────────────────────────────────────────────────
 
     @Override
-    public <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook) {
-        hooksAt(point).before.add(hook);
+    public <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook, int order) {
+        insert(hooksAt(point).before, hook, order);
     }
 
     @Override
-    public <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook) {
-        hooksAt(point).after.add(hook);
+    public <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook, int order) {
+        insert(hooksAt(point).after, hook, order);
     }
 
     @Override
-    public <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook) {
-        hooksAt(point).around.add(hook);
+    public <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook, int order) {
+        insert(hooksAt(point).around, hook, order);
     }
 
     @Override
@@ -273,8 +291,8 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         C passed = context;
         R result = null;
         boolean stopped = false;
-        for (BeforeHook<?, ?> hook : registered.before) {
-            switch (((BeforeHook<C, R>) hook).before(passed)) {
+        for (Entry<BeforeHook<?, ?>> hook : registered.before) {
+            switch (((BeforeHook<C, R>) hook.value()).before(passed)) {
                 case BeforeOutcome.Proceed<C, R> proceed -> passed = proceed.context();
                 case BeforeOutcome.Stop<C, R> stop -> {
                     result = stop.result();
@@ -289,13 +307,13 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         if (!stopped) {
             Function<C, R> wrapped = work;
             for (int i = registered.around.size() - 1; i >= 0; i--) {
-                AroundHook<C, R> hook = (AroundHook<C, R>) registered.around.get(i);
+                AroundHook<C, R> hook = (AroundHook<C, R>) registered.around.get(i).value();
                 Function<C, R> next = wrapped;
                 wrapped = input -> hook.around(input, next);
             }
             result = wrapped.apply(passed);
             for (int i = registered.after.size() - 1; i >= 0; i--) {
-                result = ((AfterHook<C, R>) registered.after.get(i)).after(passed, result);
+                result = ((AfterHook<C, R>) registered.after.get(i).value()).after(passed, result);
             }
         }
 

@@ -288,7 +288,7 @@ public class TaskMonitor implements TaskListener {
 
     private static String describeTurn(TaskRecord task, ManagedSession session) {
         StringBuilder out = new StringBuilder();
-        out.append(session != null && session.parentId() != null ? "sub-agent turn" : "turn");
+        out.append(session != null && session.parentId().isPresent() ? "sub-agent turn" : "turn");
         if (session != null && session.title() != null && !session.title().isBlank()) {
             out.append(" · ").append(session.title());
         }

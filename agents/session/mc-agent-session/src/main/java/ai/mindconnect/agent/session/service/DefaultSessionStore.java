@@ -1,8 +1,10 @@
 package ai.mindconnect.agent.session.service;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.SessionId;
@@ -18,6 +20,9 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
  * The runtime's session store, put together from the sessions and their
  * messages, each in a repository of its own. It knows no conversation and no
  * message repository: a session's messages are kept as the turns wrote them.
+ * What every repository would otherwise repeat is done here once: a message
+ * gets its id before it is appended, and a history is put in the order of its
+ * places after it is read.
  */
 public final class DefaultSessionStore implements SessionStore {
 
@@ -51,13 +56,17 @@ public final class DefaultSessionStore implements SessionStore {
 
     @Override
     public List<StoredMessage> history(SessionId sessionId) {
-        return messages.findBySession(sessionId);
+        return messages.findBySession(sessionId).stream()
+                .sorted(Comparator.comparingLong(StoredMessage::sequence)).toList();
     }
 
     @Override
     public List<TurnMessage> append(SessionId sessionId, List<TurnMessage> added) {
         existing(sessionId);
-        return messages.append(sessionId, added).stream().map(StoredMessage::message).toList();
+        List<TurnMessage> identified = added.stream()
+                .map(message -> message.id() == null ? message.stored(UUID.randomUUID().toString()) : message)
+                .toList();
+        return messages.append(sessionId, identified).stream().map(StoredMessage::message).toList();
     }
 
     @Override

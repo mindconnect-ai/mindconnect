@@ -27,6 +27,7 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 - run a sub-agent in the background while the lead goes on → `BackgroundSubAgentDemo` (session)
 - let a lead agent plan and check the work of several sub-agents → `LeadAgentDemo` (session)
 - stream the answer token by token, with its cost → `StreamingDemo` (session)
+- ask a question about an image, sent inline beside the text → `ImageDemo` (session)
 - queue a follow-up question while a turn runs → `FollowUpDemo` (session)
 - steer a running turn → `SteeringDemo` (session)
 - fork a session and list a user's sessions → `ForkDemo` (session)
@@ -48,7 +49,6 @@ holds.
 - an agent loop with one annotated tool, the shortest loop program → `ToolAgentLoopDemo` (loop)
 - an approval on the loop, the turn resumed with the program's journal → `ApprovalAgentLoopDemo` (loop)
 - a question to the user on the loop → `AskUserAgentLoopDemo` (loop)
-- a question about an image, sent inline → `ImageQuestionDemo` (loop)
 - the shipped tools on a loop without an agent, picked with `only(...)` → `BuiltInToolsAgentLoopDemo` (loop-tools)
 
 ## I build a coding harness for my team

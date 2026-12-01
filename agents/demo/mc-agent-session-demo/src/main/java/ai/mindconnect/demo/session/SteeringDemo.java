@@ -5,9 +5,9 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.loop.adapter.annotation.MethodTool;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
@@ -58,7 +58,7 @@ public final class SteeringDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .tool(MethodTool.of(new PriceList()::priceOf))
@@ -70,7 +70,7 @@ public final class SteeringDemo {
             System.out.println("> " + task);
             AtomicBoolean steered = new AtomicBoolean();
             runtime.start(session.id(), task, event -> {
-                switch (event.typed()) {
+                switch (event.event()) {
                     case TurnStreamEvent.ToolCallStarted call -> {
                         System.out.println("  " + call.toolName() + " " + call.arguments());
                         // A session runs one turn at a time: the session names the turn to steer.

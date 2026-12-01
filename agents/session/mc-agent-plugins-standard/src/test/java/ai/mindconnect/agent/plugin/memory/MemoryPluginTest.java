@@ -45,7 +45,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 class MemoryPluginTest {
 
     private static final Session SESSION =
-            new Session(SessionId.of("s1"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
+            new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
     private static final List<TurnMessage> HISTORY = List.of(
             said("m1", TurnMessage.Type.USER, "first question ...."),
             said("m2", TurnMessage.Type.ASSISTANT, "first answer ......."),
@@ -124,7 +124,7 @@ class MemoryPluginTest {
 
     @Test
     void looking_at_the_working_memory_shows_what_would_be_sent_and_changes_nothing() {
-        stored = new Session(SessionId.of("s1"), UserId.of("ada"), null,
+        stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
                 new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE, List.of(), 5,
                         Map.of(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.9))),
                 Map.of(), Instant.EPOCH);
@@ -147,7 +147,7 @@ class MemoryPluginTest {
 
     @Test
     void the_working_memory_shows_a_message_as_the_other_capabilities_hand_it_to_the_model() {
-        stored = new Session(SessionId.of("s1"), UserId.of("ada"), null,
+        stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
                 new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE, List.of(), 5,
                         Map.of(MemoryPlugin.MEMORY, Map.of("strategy", "window", "maxConversationRatio", 10.0))),
                 Map.of(), Instant.EPOCH);
@@ -239,7 +239,7 @@ class MemoryPluginTest {
     @Test
     void asked_to_a_session_is_summarised_up_to_its_last_turn_and_only_what_no_summary_covers() {
         MemoryCompaction compaction = registry.get(MemoryCompaction.class);
-        stored = new Session(SESSION.id(), SESSION.userId(), null, new AgentDefinition("helper", "Helps.",
+        stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), new AgentDefinition("helper", "Helps.",
                 "You help.", ModelSettings.NONE, List.of(), 5,
                 Map.of(MemoryPlugin.MEMORY, Map.of("strategy", "compact"))), Map.of(), Instant.EPOCH);
 
@@ -251,7 +251,7 @@ class MemoryPluginTest {
         assertThat(sent(Map.of("strategy", "compact"), 0.9).instructions()).endsWith("SUMMARY 1");
         assertThat(summaryRequests).hasSize(1);
 
-        stored = new Session(SESSION.id(), SESSION.userId(), null, new AgentDefinition("helper", "Helps.",
+        stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), new AgentDefinition("helper", "Helps.",
                 "You help.", ModelSettings.NONE, List.of(), 5, Map.of()), Map.of(), Instant.EPOCH);
         assertThat(compaction.compact(SESSION.id())).as("an agent that keeps no summary").isZero();
     }

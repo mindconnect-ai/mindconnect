@@ -7,9 +7,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.adapter.annotation.MethodTool;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
@@ -92,7 +92,7 @@ public final class LeadAgentDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .subAgent(copywriter)
@@ -106,12 +106,12 @@ public final class LeadAgentDemo {
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
-                if (fromLead && event.turnId() != null && !leadTurns.containsKey(event.turnId())) {
-                    leadTurns.put(event.turnId(), leadTurns.size() + 1);
-                    System.out.printf("%n[lead's turn %d: %s]%n", leadTurns.get(event.turnId()),
+                if (fromLead && event.turnId().isPresent() && !leadTurns.containsKey(event.turnId().get())) {
+                    leadTurns.put(event.turnId().get(), leadTurns.size() + 1);
+                    System.out.printf("%n[lead's turn %d: %s]%n", leadTurns.get(event.turnId().get()),
                             leadTurns.size() == 1 ? "the task" : "a message a sub-agent sent while it worked");
                 }
-                switch (event.typed()) {
+                switch (event.event()) {
                     case SessionStreamEvent.SubAgentStarted started -> roleBySession.put(event.sessionId(),
                             "sub-agent " + started.agentName() + " (session " + runtime.session(event.sessionId())
                                     .metadata().get(Session.SUB_AGENT_SESSION_NAME) + ")");
@@ -133,8 +133,8 @@ public final class LeadAgentDemo {
                     case SessionStreamEvent.SubAgentDone done ->
                             System.out.printf("%n[result] %s: %s%n", roleBySession.getOrDefault(event.sessionId(),
                                     "sub-agent " + done.agentName()), done.finalText());
-                    case SessionStreamEvent.Done done when fromLead && event.turnId() != null ->
-                            System.out.printf("%n[lead's turn %d %s]%n", leadTurns.get(event.turnId()), done.status());
+                    case SessionStreamEvent.Done done when fromLead && event.turnId().isPresent() ->
+                            System.out.printf("%n[lead's turn %d %s]%n", leadTurns.get(event.turnId().get()), done.status());
                     default -> { }
                 }
             })) {

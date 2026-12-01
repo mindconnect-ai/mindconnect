@@ -16,7 +16,7 @@ import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.service.AskUserTool;
+import ai.mindconnect.agent.loop.tool.AskUserTool;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -42,10 +42,11 @@ public final class PermissionPlugin implements Plugin {
      * What holds for a tool no rule covers. Nothing set is the safe default: a tool that says it
      * changes things ({@code Tool.needsApproval()}) asks, every other runs. {@link PermissionEffect#ALLOW}
      * is the explicit choice to let every un-ruled tool run unasked, the changing ones included;
-     * {@link PermissionEffect#ASK} asks for every one, {@link PermissionEffect#DENY} offers none.
+     * {@link PermissionEffect#ASK} asks for every one, {@link PermissionEffect#ASK_EVERY_TIME} does
+     * so without counting a remembered approval, {@link PermissionEffect#DENY} offers none.
      */
     public static final Setting<Optional<PermissionEffect>> UNRULED = Setting.of("agent.tools.unruled",
-            "what holds for a tool no permission rule covers: ALLOW, ASK or DENY; unset, a tool that "
+            "what holds for a tool no permission rule covers: ALLOW, ASK, ASK_EVERY_TIME or DENY; unset, a tool that "
                     + "changes things asks and every other runs",
             text -> Optional.of(PermissionEffect.valueOf(text.strip().toUpperCase(Locale.ROOT))))
             .defaultsTo(Optional.empty());
@@ -99,14 +100,20 @@ public final class PermissionPlugin implements Plugin {
                     case ALLOW -> BeforeOutcome.proceed(invocation);
                     case DENY -> BeforeOutcome.stop(ToolOutput.failed(
                             "Error: " + invocation.call().toolName() + " is not permitted here"));
-                    case ASK -> asked(invocation);
+                    case ASK -> asked(invocation, true);
+                    case ASK_EVERY_TIME -> asked(invocation, false);
                 });
     }
 
-    private BeforeOutcome<ToolInvocation, ToolOutput> asked(ToolInvocation invocation) {
+    /**
+     * Asks the user, unless an approval is remembered and {@code rememberedCounts} lets it count; an answer
+     * "allow always" is remembered only where it does — for {@link PermissionEffect#ASK_EVERY_TIME} the
+     * same question comes again at the next call.
+     */
+    private BeforeOutcome<ToolInvocation, ToolOutput> asked(ToolInvocation invocation, boolean rememberedCounts) {
         Session session = invocation.context().session();
         String toolName = invocation.call().toolName();
-        if (approvals.get().approved(session.id(), toolName)) {
+        if (rememberedCounts && approvals.get().approved(session.id(), toolName)) {
             return BeforeOutcome.proceed(invocation);
         }
         if (invocation.answer().isEmpty()) {
@@ -118,7 +125,7 @@ public final class PermissionPlugin implements Plugin {
             return BeforeOutcome.stop(ToolOutput.failed(
                     "The user did not approve this call" + answer.text().map(note -> ": " + note).orElse(".")));
         }
-        if (answer.remember()) {
+        if (rememberedCounts && answer.remember()) {
             approvals.get().remember(session.id(), toolName);
         }
         return BeforeOutcome.proceed(invocation);
@@ -126,9 +133,10 @@ public final class PermissionPlugin implements Plugin {
 
     /**
      * What holds for a tool, decided as a bare loop decides it ({@link PermissionRule#effectOf(List,
-     * String, Optional, BooleanSupplier)}): the session's rules, the setting for un-ruled tools and
+     * String, Optional, BooleanSupplier)}): the strongest of the rules of every source, the setting for
+     * un-ruled tools and
      * what the tool says of itself. Last, an agent binding that says to ask makes a tool that would
-     * run ask; it never lets a denied tool through.
+     * run ask; it never lets a denied tool through, nor turns asking every time into asking once.
      */
     private PermissionEffect effect(PluginRegistry registry, String toolName, AgentContext context,
                                     BooleanSupplier toolAsks) {

@@ -30,7 +30,7 @@ public class MailboxConnectionProvider implements MultiToolProvider {
 
     @Override public Set<String> toolNames() { return Set.of(); }
 
-    @Override public ConnectionSpec connectionSpec() { return MailAccount.connectionSpec(); }
+    @Override public Optional<ConnectionSpec> connectionSpec() { return Optional.of(MailAccount.connectionSpec()); }
 
     /** Signs in to the mailbox and, when it can send, to SMTP. */
     @Override

@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -62,9 +61,8 @@ public final class FileSessionMessageRepository implements SessionMessageReposit
     public List<StoredMessage> append(SessionId session, List<TurnMessage> messages) {
         List<StoredMessage> stored = new ArrayList<>();
         for (TurnMessage each : messages) {
-            TurnMessage identified = each.id() == null ? each.stored(UUID.randomUUID().toString()) : each;
             Entry entry = log.append(session,
-                    place -> new Entry(place, clock.instant(), converter.toJson(identified)));
+                    place -> new Entry(place, clock.instant(), converter.toJson(each)));
             stored.add(stored(entry));
         }
         return stored;
@@ -91,7 +89,8 @@ public final class FileSessionMessageRepository implements SessionMessageReposit
 
     @Override
     public void deleteBySession(SessionId session) {
-        log.deleteAll(session);
+        // The session is gone: its directory of messages goes with it, also the place it remembered.
+        log.deleteDirectory(session);
     }
 
     private StoredMessage stored(Entry entry) {

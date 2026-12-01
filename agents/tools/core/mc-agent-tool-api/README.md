@@ -9,7 +9,7 @@ implements `ToolFactory` or `MultiToolProvider` depends on this module alone.
 Decision: [0004 core/adapter module pairs](../../../../doc/decisions/0004-core-adapter-module-pairs.md).
 
 ```
-domain    AgentToolId · ToolCallScope · ToolSettings · ToolVariable
+domain    ToolBindingId · ToolCallScope · ToolSettings · ToolVariable
           ConnectionSpec · ConnectionParam · ConnectionTest · ToolConnection
           BoundConnections · Acquisition · FileRoots · WorkspaceEntry
 port.out  ToolFactory · MultiToolProvider · ConnectedTool · ToolRegistry

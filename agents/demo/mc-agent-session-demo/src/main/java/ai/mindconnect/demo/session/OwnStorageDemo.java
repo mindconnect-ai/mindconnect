@@ -2,37 +2,34 @@ package ai.mindconnect.demo.session;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Sessions and their messages in a store of the program's own instead of the shipped ones. The reader
  * learns the two ports to implement — {@code SessionRepository} for the sessions, {@code
- * SessionMessageRepository} for their messages — and how to hand them to {@code SessionRuntimeBuilder}:
- * a small plugin that provides them, as {@code FileSessionRepositoryPlugin} does for files. The store
- * here is two maps, one method per port method; a real one makes the same calls on its database, and
- * makes each of them one transaction where the comment of the port asks for "one step".
+ * SessionMessageRepository} for their messages, twelve methods in all — and the one builder call that
+ * hands them over: a plugin made with {@code Plugin.provides} that provides both. The store here is a few maps; a real one
+ * makes the same calls on its database, and makes each of them one transaction where the comment of
+ * the port asks for "one step". The runtime gives each message its id and sorts what it reads; the
+ * store gives the places and never gives one twice.
  *
  * <p>Prints each write as the runtime makes it ({@code [store] …}), the answer, and then the
  * conversation read back from the program's own map: the session and its messages are there.
@@ -74,24 +71,13 @@ public final class OwnStorageDemo {
         }
 
         @Override
-        public synchronized List<Session> findByUser(UserId user) {
-            return sessions.values().stream().filter(session -> user.equals(session.userId()) && session.parentId() == null)
-                    .sorted(Comparator.comparing(Session::createdAt).reversed()).toList();
-        }
-
-        @Override
-        public synchronized List<Session> findByParent(SessionId parent) {
-            return sessions.values().stream().filter(session -> parent.equals(session.parentId()))
-                    .sorted(Comparator.comparing(Session::createdAt)).toList();
-        }
-
-        @Override
         public synchronized List<Session> findAll() {
-            return sessions.values().stream().sorted(Comparator.comparing(Session::createdAt)).toList();
+            return List.copyOf(sessions.values());
         }
 
         @Override
         public synchronized boolean delete(SessionId id) {
+            steering.remove(id);
             return sessions.remove(id) != null;
         }
 
@@ -112,9 +98,8 @@ public final class OwnStorageDemo {
 
         @Override
         public synchronized List<StoredMessage> append(SessionId session, List<TurnMessage> added) {
-            List<StoredMessage> stored = added.stream().map(message -> new StoredMessage(
-                    message.id() == null ? message.stored(UUID.randomUUID().toString()) : message,
-                    ++lastPlace, Instant.now())).toList();
+            List<StoredMessage> stored = added.stream()
+                    .map(message -> new StoredMessage(message, ++lastPlace, Instant.now())).toList();
             messages.computeIfAbsent(session, key -> new ArrayList<>()).addAll(stored);
             System.out.println("[store] append " + stored.size() + " message(s) to " + session.value());
             return stored;
@@ -122,9 +107,7 @@ public final class OwnStorageDemo {
 
         @Override
         public synchronized void restore(SessionId session, List<StoredMessage> restored) {
-            List<StoredMessage> log = messages.computeIfAbsent(session, key -> new ArrayList<>());
-            log.addAll(restored);
-            log.sort(Comparator.comparingLong(StoredMessage::sequence));
+            messages.computeIfAbsent(session, key -> new ArrayList<>()).addAll(restored);
             restored.forEach(message -> lastPlace = Math.max(lastPlace, message.sequence()));
         }
 
@@ -150,11 +133,6 @@ public final class OwnStorageDemo {
             log.removeIf(message -> message.sequence() >= from && message.sequence() <= to);
             return before - log.size();
         }
-
-        @Override
-        public synchronized void deleteBySession(SessionId session) {
-            messages.remove(session);
-        }
     }
 
     public static void main(String[] args) {
@@ -164,22 +142,14 @@ public final class OwnStorageDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 // In place of the sessions in memory: the program's own store, for both ports.
-                .plugin(new Plugin() {
-                    @Override
-                    public String name() {
-                        return "user-store";
-                    }
-
-                    @Override
-                    public void install(PluginRegistry registry) {
-                        registry.provide(SessionRepository.class, () -> store);
-                        registry.provide(SessionMessageRepository.class, () -> store);
-                    }
-                })
+                .plugin(Plugin.provides("user-store", registry -> {
+                    registry.provide(SessionRepository.class, () -> store);
+                    registry.provide(SessionMessageRepository.class, () -> store);
+                }))
                 .build()) {
             Session session = runtime.openSession(assistant);
             String question = "What is the capital of Australia?";

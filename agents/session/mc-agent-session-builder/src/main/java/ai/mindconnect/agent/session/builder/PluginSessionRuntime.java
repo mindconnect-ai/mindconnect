@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
@@ -101,9 +102,9 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public Turn start(SessionId sessionId, String message, SessionEventListener listener) {
+    public Turn start(SessionId sessionId, List<ContentPart> content, SessionEventListener listener) {
         return untilItStops(sessionId, listener, true,
-                () -> turnService().submit(TurnRequest.text(sessionId, message)));
+                () -> turnService().submit(new TurnRequest(sessionId, content, Map.of())));
     }
 
     @Override
@@ -153,7 +154,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
                 // Waits while the turn is set going: a stop heard before its id is known is not lost.
                 synchronized (beingStarted) {
                     // A turn below that ends is no stop of this one; one that asks leaves it waiting too.
-                    if (event.is(EventType.WAITING) || started.get().equals(event.turnId())) {
+                    if (event.is(EventType.WAITING) || event.turnId().filter(started.get()::equals).isPresent()) {
                         standingStill(started.get()).ifPresent(stopped::complete);
                     }
                 }
@@ -183,7 +184,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
             return false;
         }
         synchronized (beingStarted) {
-            return event.parentTurnId().equals(started.get());
+            return event.parentTurnId().filter(started.get()::equals).isPresent();
         }
     }
 

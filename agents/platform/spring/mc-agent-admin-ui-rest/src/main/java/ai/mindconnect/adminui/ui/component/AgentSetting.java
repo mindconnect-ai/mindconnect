@@ -76,11 +76,8 @@ public final class AgentSetting {
 
     /** The agent with these tools, without the ones the runtime derives. */
     public static ManagedAgent withTools(ManagedAgent agent, List<ToolBinding> tools) {
-        AgentDefinition definition = agent.definition();
-        return agent.withDefinition(new AgentDefinition(definition.name(), definition.description(),
-                definition.instructions(), definition.modelSettings(),
+        return agent.withDefinition(agent.definition().withToolBindings(
                 tools.stream().filter(tool -> !DERIVED_TOOLS.contains(tool.name()))
-                        .map(AgentToolBinding::of).toList(),
-                definition.maxRounds(), definition.metadata()));
+                        .map(AgentToolBinding::of).toList()));
     }
 }

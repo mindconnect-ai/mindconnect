@@ -2,6 +2,7 @@ package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.domain.Session;
@@ -113,6 +114,12 @@ public class AgentApiController {
     }
 
     /** A request that names an unknown file or part kind is the caller's mistake: 400, not 500. */
+    /** What the user sent was refused by a guard before a turn existed: the client's request, so a bad one. */
+    @ExceptionHandler(TurnRefusedException.class)
+    public ResponseEntity<Map<String, String>> refused(TurnRefusedException e) {
+        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
@@ -218,12 +225,7 @@ public class AgentApiController {
         log.info("PUT /api/agents/{}/tools count={}", agentId, req.tools().size());
         // A tool sent switched off is one the agent does not have.
         List<ToolBinding> tools = AgentToolJson.bindings(req.tools());
-        return changeAgent(agentId, null, stored -> {
-            AgentDefinition definition = stored.definition();
-            return stored.withDefinition(new AgentDefinition(definition.name(), definition.description(),
-                    definition.instructions(), definition.modelSettings(), tools, definition.maxRounds(),
-                    definition.metadata()));
-        });
+        return changeAgent(agentId, null, stored -> stored.withDefinition(stored.definition().withToolBindings(tools)));
     }
 
     @Operation(tags = "Agents", summary = "List agents")

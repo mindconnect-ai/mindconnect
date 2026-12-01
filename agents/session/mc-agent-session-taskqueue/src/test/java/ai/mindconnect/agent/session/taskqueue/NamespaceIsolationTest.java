@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.taskqueue;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import ai.mindconnect.taskqueue.TaskQueue;
 import java.util.function.Consumer;
@@ -106,7 +108,7 @@ class NamespaceIsolationTest {
         turns = registry.get(TurnService.class);
         for (String namespace : List.of("a", "b")) {
             in(namespace, () -> {
-                registry.get(SessionStore.class).create(new Session(SAME_ID, UserId.of("ada"), null, LEAD,
+                registry.get(SessionStore.class).create(new Session(SAME_ID, UserId.of("ada"), Optional.empty(), LEAD,
                         Map.of(), Instant.EPOCH));
                 return null;
             });

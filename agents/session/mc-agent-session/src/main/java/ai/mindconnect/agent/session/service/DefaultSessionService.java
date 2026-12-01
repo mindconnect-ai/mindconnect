@@ -40,7 +40,7 @@ public final class DefaultSessionService implements SessionService {
 
     @Override
     public Session open(SessionSpec spec) {
-        Session session = new Session(newId(), spec.userId(), spec.parentId().orElse(null),
+        Session session = new Session(newId(), spec.userId(), Optional.ofNullable(spec.parentId().orElse(null)),
                 spec.agent(), spec.metadata(), Instant.now());
         sessions.create(session);
         return session;
@@ -64,7 +64,7 @@ public final class DefaultSessionService implements SessionService {
 
     @Override
     public Session forkAsChild(SessionId sessionId) {
-        return fork.copyOf(existing(sessionId), sessionId, UnaryOperator.identity());
+        return fork.copyOf(existing(sessionId), Optional.of(sessionId), UnaryOperator.identity());
     }
 
     @Override

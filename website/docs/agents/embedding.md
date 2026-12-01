@@ -24,7 +24,7 @@ AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
         .model(LlmConfig.builder()
                 .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-5.4-mini")
+                .model("gpt-6-luna")
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build())
         .tool(weather)
@@ -60,11 +60,11 @@ of them before `start` returns: what the loop reports (text as it is written,
 tool calls, messages, the approvals and questions the turn asks), what the
 runtime adds (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, the start and
 end of the sub-agents it calls, its own `Done`, `Failed` — with the `TurnFailure` — or `Cancelled`) and what plugins tell
-in the session. `event.typed()` gives the typed form, `event.as(type)` one kind:
+in the session. `event.event()` gives the typed form, `event.as(type)` one kind:
 
 ```java
 Turn turn = runtime.start(session, "Weather in Paris?", event -> {
-    switch (event.typed()) {
+    switch (event.event()) {
         case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
         case SessionStreamEvent.SubAgentStarted called -> System.out.println("[" + called.agentName() + "]");
         case SessionStreamEvent.Done done -> System.out.println();
@@ -76,9 +76,9 @@ event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> …);   // a plugin's even
 
 `TurnStreamEvent` (with `TurnInterruptionEvent`) and `SessionStreamEvent` are each
 sealed, so a `switch` over one needs no `default`; they live in two modules and
-share no sealed root, so a `switch` over `event.typed()` has a `TurnStreamEvent`
+share no sealed root, so a `switch` over `event.event()` has a `TurnStreamEvent`
 case, a `SessionStreamEvent` case and a `default`. A plugin's event comes out of
-`typed()` as `SessionStreamEvent.Other` and is read with `as`.
+`event()` as `SessionStreamEvent.Other` and is read with `as`.
 
 The long way, for a program that keeps several models, follows each turn
 itself or submits turns in the background:
@@ -88,7 +88,7 @@ try (LlmGatewayBundle llm = new LlmGatewayBuilder()
              .config(LlmConfig.builder()
                      .name("gpt")
                      .provider(StandardLlmModelProvider.OPENAI)
-                     .model("gpt-5.4-mini")
+                     .model("gpt-6-luna")
                      .apiKey(key)
                      .build())
              .build();
@@ -284,13 +284,13 @@ too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
 | `tools(BuiltInTools.in(workspace))` | our tools — bash, files, web — below a working directory; an agent is offered the ones it names. In a session opened with a working directory (`SessionSpec.of(agent).inDirectory(path)`) they work there instead, so `tools(BuiltInTools.all())` is enough when every session names its own; without one they work below the user's home. What they read is a `setting(…)` like any plugin's: `setting(WebSearchToolFactory.API_KEY, key)`; without it `web_search` is not offered. Needs `mc-agent-loop-tools` and the tool modules |
 | `mcpServer(McpServer…)` | the tools of MCP servers; needs `mc-agent-tools-mcp` |
 | `skillResolver(…)`, `agentResolver(…)`, `skillDirectory(Path)`, `agentDirectory(Path)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads |
-| `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves. A refused message throws a `TurnRefusedException` from `start`, `ask` and `followUp`, whose `reason()` is what the guard said; it is an `IllegalArgumentException`, so the REST APIs answer it with 400 as before. An input guard reads the text with `request().text()`; an output guard changes the answer with `answer.withText(…)`, which keeps its id and metadata |
+| `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves. A refused message throws a `TurnRefusedException` from `start`, `ask` and `followUp`, whose `reason()` is what the guard said; like the loop's `TurnFailedException` and `TurnNotCompletedException` it is a `TurnException`, and the REST APIs answer it with 400 as before. An input guard reads the text with `request().text()`; an output guard changes the answer with `answer.withText(…)`, which keeps its id and metadata |
 | `permissionRule(PermissionRule…)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `AgentLoopBuilder`. A tool no rule names runs if it only reads and asks if it changes something (see [which calls ask](#which-calls-ask)); `unruledTools(ALLOW)` lets every un-ruled tool run unasked, `ASK` asks for all, `DENY` offers none. `unruledTools(effect)` is the plugin setting `PermissionPlugin.UNRULED` (`agent.tools.unruled`), which a `setting(…)` or a setting source can give as well |
 | `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-loop-pebble`; without one instructions are read as written |
 | `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
 | `setting(Setting, value)` | a plugin's or tool's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source; `null` leaves it to the sources and the default. Many values at once come from a `SettingSource` (`SettingSource.of(map)`) provided in the registry handed to `registry(…)`; `registry.settings()` lists every setting the plugins declared or the tools read (`SettingsDemo`) |
-| `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`), or the turns' queue on files (`FileTaskQueuePlugin`): each is a service a plugin provides in place of the in-memory default |
+| `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`, and services without one with `Plugin.provides(name, registry -> registry.provide(type, factory))`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`) or in a store of the program's own (see [a store of your own](./persistence.md#a-store-of-your-own)), or the turns' queue on files (`FileTaskQueuePlugin`): each is a service a plugin provides in place of the in-memory default |
 | `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for what they provide; started and closed by the runtime |
 | `without(Class)` | leaves a default capability out |
 
@@ -495,8 +495,8 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).sub
 #### A harness of one's own
 
 A department that ships its own harness adds its parts on top, with the names and meaning of
-`SessionRuntimeBuilder`: `subAgent(…)`, `tool(Tool…)`, `toolResolver(…)`, `skill(SkillDefinition)`,
-`skillDirectory(Path)`, `agentDirectory(Path)`, `plugin(Plugin)`, `without(Class)`,
+`SessionRuntimeBuilder`: `subAgent(…)`, `tool(Tool…)`, `toolResolver(…)`, `skill(SkillDefinition…)`,
+`skillDirectory(Path)`, `agentDirectory(Path)`, `plugin(Plugin…)`, `without(Class)`,
 `setting(setting, value)`, `inputGuard(…)`, `outputGuard(…)`, `permissionRule(…)`,
 `unruledTools(effect)`, `promptRenderer(…)`, `promptVariable(…)`. How they combine with what the
 builder installs:
@@ -512,6 +512,8 @@ builder installs:
 - **A setting** that says where the home's files are (the data directory, the user's instructions,
   skills, agents, settings) is refused: those follow `home(path)`.
 - **`unruledTools(effect)`** holds for a tool neither the settings files nor `permissionRule(…)` cover.
+- **A rule given in code** is weighed with the settings files' rules, the strongest holding: a
+  `deny` or an `ask` given here holds against a file's `allow`.
 
 There is no `mcpServer(…)`: the MCP client is a foreign library `mc-agent-local` does not bring. Nor
 is there `tools(…)` (every built-in tool is on), `approvalMemory(…)` ("allow for good" is kept in the
@@ -555,6 +557,7 @@ field. Read on every tool call, so an edit holds from the next one.
   "permissions": {
     "allow": ["file_read", "grep"],
     "ask":   ["bash"],
+    "askEveryTime": ["file_write"],
     "deny":  ["file_edit"]
   },
   "projects": {
@@ -563,15 +566,18 @@ field. Read on every tool call, so an edit holds from the next one.
 }
 ```
 
-- **The project's file may only narrow.** Its `permissions.ask` and `permissions.deny` apply; its
-  `permissions.allow` and its model fields are ignored: a cloned repository must not be able to
-  allow a tool or choose a model.
-- Across both files `deny` beats `ask` beats `allow`, and all of them beat the rules given in code
-  (`permissionRule(…)`).
+- **The project's file may only narrow.** Its `permissions.ask`, `permissions.askEveryTime` and
+  `permissions.deny` apply; its `permissions.allow` and its model fields are ignored: a cloned
+  repository must not be able to allow a tool or choose a model.
+- The files' rules are weighed with every other rule, those given in code (`permissionRule(…)`)
+  included: the strongest that covers a tool holds ([which calls ask](#which-calls-ask)). A file's
+  `allow` therefore does not loosen a `deny` or an `ask` given in code.
 - **"Always" is written to the user's file**, under `projects` and the absolute working directory
   (`"projects": {"<dir>": {"permissions": {"allow": ["bash"]}}}`), or into the top-level
   `permissions.allow` for a session without a working directory. It holds for later sessions there
-  and after a restart, and the user can read and take it back.
+  and after a restart, and the user can read and take it back. Such a remembered allow satisfies an
+  `ask` from any source; an `askEveryTime` rule is satisfied by none, and "always" is not written
+  for it — the answer lets that one call run.
 - **The model fields** of the user's file are the user's default, below the session's and the
   agent's. `LocalSessionRuntimeBuilder.build()` refuses a `model` that none of the configs given to
   `model(LlmConfig...)` is called, naming the file.
@@ -586,8 +592,13 @@ One rule decides, the same for a bare loop, a session, a managed installation an
 starter, like Claude Code: a tool that only reads runs, a tool that changes something outside the
 conversation asks first, unless the program chose otherwise.
 
-1. **A stated permission rule** decides first — `permissionRule(…)`, the settings files, a user's
-   own tool settings; the first rule that covers the tool wins.
+1. **The stated permission rules** decide first — `permissionRule(…)`, the settings files, a user's
+   own tool settings, a plugin's `PermissionRuleSource`. Of all rules that cover the tool the
+   strongest holds, whatever their order and source: `deny` beats `askEveryTime` beats `ask` beats
+   `allow`. So `permissionRule(allow("*"), deny("bash"))` denies `bash`, nobody loosens a `deny`
+   with an `allow`, and `ask("*")` asks for every tool, also for one an `allow` names — to ask for
+   the tools no rule covers, choose `unruledTools(ASK)` instead. An `ask` is satisfied by an
+   approval remembered with "allow always"; `PermissionRule.askEveryTime(tool)` asks at every call.
 2. **No rule covers the tool:** the choice for un-ruled tools decides where one was made
    (`unruledTools(effect)`, `PermissionPlugin.UNRULED`, `mindconnect.agent.tools.unruled`):
    `ALLOW` runs every un-ruled tool unasked — the explicit unsafe choice — `ASK` asks for every
@@ -648,7 +659,7 @@ without searching:
 
 ```java
 runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
-    if (event.typed() instanceof TurnInterruptionEvent.ApprovalRequested request) {
+    if (event.event() instanceof TurnInterruptionEvent.ApprovalRequested request) {
         runtime.turnService().answer(session.id(), InterruptionAnswer.approve(request.interruptionId()));
     }
 });
@@ -706,7 +717,7 @@ and, with `subscribeIncludingChildSessions`, of the sessions of its sub-agents t
 
 ```java
 runtime.sessionService().subscribeIncludingChildSessions(sessionId, event -> {
-    switch (event.typed()) {
+    switch (event.event()) {
         case TurnStreamEvent.TextDelta token -> print(token.text());
         case TurnStreamEvent.ToolCallStarted call -> show(call.toolName(), call.arguments());
         case TurnInterruptionEvent.ApprovalRequested asked -> ask(asked);
@@ -721,7 +732,7 @@ runtime.sessionService().subscribeIncludingChildSessions(sessionId, event -> {
 An event is a `SessionEvent`: a `kind`, the session and the turn it is from,
 the turn that started that one (`parentTurnId`, set for what a sub-agent
 does), and `details` — plain values, so the event is the same on a channel,
-in a buffer and on the wire. `event.typed()` gives the runtime's own kinds in
+in a buffer and on the wire. `event.event()` gives the runtime's own kinds in
 their typed form, `event.as(EventType.TEXT_DELTA)` one of them. The typed forms are
 `StreamEvent`s of two families: what the agent loop reports of a turn
 (`TurnStreamEvent` — the model is asked, the answer, tool calls, messages,
@@ -812,6 +823,22 @@ public final class AuditPlugin implements Plugin {
   `before`, `after`, `around` and `listen`. One hook needs no class of its
   own: `builder.plugin(Plugin.before(SessionHook.MODEL_CALL, call -> …))`, and
   likewise `Plugin.around(…)` and `Plugin.after(…)`.
+- **Order.** Contributions and hooks are kept in their order: a number, the
+  lower first. One that states none stands at `Ordered.DEFAULT` (0), and of one
+  order the one installed first stays first — so nothing moves where nobody
+  states an order. A class states it by implementing `Ordered`; a lambda gets
+  it from `contribute(type, contribution, order)`, `before/after/around(point,
+  hook, order)` or `Plugin.before/after/around(point, hook, order)`, the given
+  number counting in place of one the object states. `Ordered.FIRST` (-1000)
+  and `Ordered.LAST` (1000) leave room on both sides (`FIRST - 1` still comes
+  before). What "first" means is the type's business: the first resolver that
+  knows a tool, skill or agent name wins; the first `ModelSettingsResolver`'s
+  layers are the strongest (the default model stands at `LAST`, the weakest);
+  listeners and guards are told in order; before-hooks run in order, the
+  around-hooks nest with the first outermost, the after-hooks run in reverse.
+  Two things have no order: a service, where the later `provide` replaces the
+  earlier, and a permission rule's effect, where the strongest rule of every
+  source holds ([which calls ask](#which-calls-ask)).
   `INSTRUCTIONS`, `TOOL_OFFER` and `MODEL_CALL` run in a wrapper the runtime
   puts around the one `ModelGateway` for each turn; the same port a bare loop
   asks, so a loop never sees a hook.
@@ -899,6 +926,36 @@ An application contributes to the runtime with a bean:
 ```java
 @Bean Plugin audit() { return new AuditPlugin(); }      // installed after the starter's own
 ```
+
+The parts the builder takes are beans too, each handed to its builder method; an application without
+such beans gets the runtime it had:
+
+| Bean | Becomes |
+|------|---------|
+| a `Tool` | a registry tool (`registryTool`): offered to an agent that names it; tool settings and permission rules apply |
+| a bean with `@ToolMethod` methods | each method a registry tool, as `MethodToolResolver.of(bean)` reads it |
+| a `PermissionRule` | a permission rule of every session (`permissionRule`) |
+| a `SkillDefinition` | a skill beside the stored ones (`skill`) |
+| an `AgentDefinition` | a sub-agent every session's agents may call by name (`subAgent`) — not a stored agent: code is not written to the agent store, where an edit in the admin UI would part it from its source |
+
+A tool that changes things asks before it runs; an application without anybody to answer — a
+`CommandLineRunner` — uses read-only tools or a permission rule.
+
+The models can stand in `application.yaml`, beside the stored configs and never written to the store:
+
+```yaml
+mindconnect:
+  llm:
+    configs:
+      openai:
+        provider: openai
+        model: gpt-6-luna
+        api-key: ${OPENAI_API_KEY}   # resolved by the gateway at each call, not by Spring
+```
+
+A stored config of the same name wins; one from the file is read-only in the admin UI; an agent that
+names no model runs on `mindconnect.llm.default-config`, else on the only config of the file. Every key,
+and how the reference resolves: [LLM configuration reference](./llm-configs-reference.md#in-a-spring-boot-application).
 
 and reaches it through the beans `PluginRegistry` — `registry.get(AuditLog.class)` —
 and `SessionRuntime` — `runtime.sessionService()`, `runtime.turnService()`.

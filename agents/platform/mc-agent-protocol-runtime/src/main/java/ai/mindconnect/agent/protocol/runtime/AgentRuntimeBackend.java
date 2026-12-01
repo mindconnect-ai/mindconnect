@@ -260,7 +260,7 @@ public final class AgentRuntimeBackend {
                 settled.complete(null);
                 return;
             }
-            if (turnId.equals(event.turnId())) {
+            if (event.turnId().filter(turnId::equals).isPresent()) {
                 assembler.accept(event);
                 if (event.is(EventType.DONE) || event.is(EventType.ERROR)) {
                     settled.complete(null);
@@ -268,11 +268,11 @@ public final class AgentRuntimeBackend {
                 return;
             }
             // Of a called agent's turn only that it runs and how it ended: the rest is its own business.
-            switch (event.typed()) {
-                case SessionStreamEvent.SubAgentStarted started -> assembler.subAgentStarted(event.turnId().value(),
+            switch (event.event()) {
+                case SessionStreamEvent.SubAgentStarted started -> assembler.subAgentStarted(event.turnId().orElseThrow().value(),
                         started.agentName(), event.sessionId().value());
                 case SessionStreamEvent.SubAgentDone ended ->
-                        assembler.subAgentEnded(event.turnId().value(), ended.finalText());
+                        assembler.subAgentEnded(event.turnId().orElseThrow().value(), ended.finalText());
                 default -> { }
             }
         }

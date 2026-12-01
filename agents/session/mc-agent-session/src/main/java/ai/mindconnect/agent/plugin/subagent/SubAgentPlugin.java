@@ -103,7 +103,7 @@ public final class SubAgentPlugin implements Plugin {
                     offered.add(SendToAgentTool.DEFINITION);
                 }
             }
-            if (context.session().parentId() != null) {
+            if (context.session().parentId().isPresent()) {
                 offered.add(SendToParentTool.DEFINITION);
             }
             return offered;

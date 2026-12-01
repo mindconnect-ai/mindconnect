@@ -3,7 +3,7 @@ package ai.mindconnect.agent.management.builder;
 import java.util.List;
 
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepositoryPlugin;
-import ai.mindconnect.agent.migration.plugin.FileMigrationPlugin;
+import ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
 import ai.mindconnect.agent.skill.adapter.file.FileSkillRepositoryPlugin;

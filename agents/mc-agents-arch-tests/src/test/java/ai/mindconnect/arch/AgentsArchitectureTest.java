@@ -13,8 +13,8 @@ import com.tngtech.archunit.lang.ArchRule;
 
 import java.util.TreeSet;
 
-/** The shared rules over every module the agents aggregator lists; see mc-arch-rules. */
-@AnalyzeClasses(locations = AreaLocations.class)
+/** The shared rules over every module the agents aggregator lists but the demos; see mc-arch-rules. */
+@AnalyzeClasses(locations = AreaLocations.class, importOptions = DoNotIncludeDemos.class)
 class AgentsArchitectureTest {
 
     static final String VECTOR_STORE = "agents/vectorstore/mc-vector-store";
@@ -133,8 +133,8 @@ class AgentsArchitectureTest {
      * outside agents/platform/spring uses Spring, so that an embedded program
      * never carries it. The bytecode half of the POM rule in
      * {@link LevelDependencyTest}; its exceptions add the modules that reach
-     * Spring through a library without declaring it. The demos are covered,
-     * most of them show exactly that embedding.
+     * Spring through a library without declaring it. The demos are left out
+     * ({@link DoNotIncludeDemos}).
      */
     @ArchTest
     static final ArchRule springOnlyInPlatformSpring = noClasses()

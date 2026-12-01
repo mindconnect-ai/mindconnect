@@ -7,7 +7,7 @@ import ai.mindconnect.agent.session.domain.Session;
 /**
  * Where guards come from: a list in code, a configuration in the working
  * directory, a tenant's settings in a store. Contributed; the guards of all
- * resolvers apply, in the order the resolvers were installed. Asked per
+ * resolvers apply, in the resolvers' order ({@code Ordered}, else as installed). Asked per
  * session, because which guards hold depends on whose session it is — a
  * guard a resolver returns for a session is active in it.
  */

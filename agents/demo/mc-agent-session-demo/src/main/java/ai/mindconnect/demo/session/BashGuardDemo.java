@@ -70,7 +70,7 @@ public final class BashGuardDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .tools(BuiltInTools.in(Files.createTempDirectory("bash-guard-demo")))
@@ -83,7 +83,7 @@ public final class BashGuardDemo {
                     + "then list it with `ls -a`.";
             System.out.println("> " + task);
             runtime.start(session.id(), task, event -> {
-                switch (event.typed()) {
+                switch (event.event()) {
                     case TurnStreamEvent.ToolCallStarted call ->
                             System.out.println("  bash " + call.arguments().get("command"));
                     case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result().strip());

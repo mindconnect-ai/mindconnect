@@ -95,7 +95,7 @@ public record AgentDefinition(
      * named before; an empty list is nobody.
      */
     public AgentDefinition withSubAgents(List<String> agentNames) {
-        return with(SUB_AGENT, List.copyOf(agentNames));
+        return withMetadata(SUB_AGENT, List.copyOf(agentNames));
     }
 
     /**
@@ -103,12 +103,12 @@ public record AgentDefinition(
      * an empty list is none. {@link #withEverySkill} undoes the choice.
      */
     public AgentDefinition withSkills(List<String> skillNames) {
-        return with(SKILL, List.copyOf(skillNames));
+        return withMetadata(SKILL, List.copyOf(skillNames));
     }
 
     /** This agent with every skill in reach, also one added later, as an agent that never picked any. */
     public AgentDefinition withEverySkill() {
-        return with(SKILL, null);
+        return withMetadata(SKILL, null);
     }
 
     /** The agents this one may hand a task to; none when it names none. */
@@ -130,12 +130,38 @@ public record AgentDefinition(
         return new AgentDefinition(name, description, instructions, settings, tools, maxRounds, metadata);
     }
 
+    /** This agent with other instructions, the rest kept. */
+    public AgentDefinition withInstructions(String instructions) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+    }
+
+    /** This agent with another description of when to use it, the rest kept. */
+    public AgentDefinition withDescription(String description) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+    }
+
+    /** This agent allowed another number of model rounds per turn, the rest kept. */
+    public AgentDefinition withMaxRounds(int maxRounds) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+    }
+
+    /**
+     * This agent with exactly these bindings in place of the ones it had before: the way to name a
+     * tool that asks first, is offered only after a search or carries a description of its own
+     * ({@code ToolBinding.of("deploy").withNeedsApproval(true)}, {@code ToolBinding.deferred("search")}).
+     * {@link #withTools} is the short
+     * form for tools offered at once.
+     */
+    public AgentDefinition withToolBindings(List<ToolBinding> bindings) {
+        return new AgentDefinition(name, description, instructions, modelSettings, bindings, maxRounds, metadata);
+    }
+
     /**
      * This definition with another value under {@code key} of its metadata;
      * {@code null} takes the entry away. How a capability's setting is
      * changed without knowing the rest of the definition.
      */
-    public AgentDefinition with(String key, Object value) {
+    public AgentDefinition withMetadata(String key, Object value) {
         Map<String, Object> changed = new HashMap<>(metadata);
         if (value == null) {
             changed.remove(key);

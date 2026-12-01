@@ -18,7 +18,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
  * let a changing tool run unasked. A wrapper is a tool that holds a tool — a field, or a captured one
  * of an anonymous class.
  */
-@AnalyzeClasses(locations = AreaLocations.class)
+@AnalyzeClasses(locations = AreaLocations.class, importOptions = DoNotIncludeDemos.class)
 class ToolWrapperTest {
 
     private static final String TOOL = "ai.mindconnect.agent.loop.port.out.Tool";

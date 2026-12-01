@@ -23,6 +23,7 @@ import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.common.assembly.CloseableGroup;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -58,8 +59,9 @@ final class SessionRuntimeFactory {
         // named in its settings, so whoever reads them (the trace, the cost) sees the model it ran on.
         String defaultModel = part.modelChoice().defaultConfig();
         if (defaultModel != null) {
-            // The weakest layer: an agent's own settings and the session's lie over it.
-            registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.ofModel(defaultModel)));
+            // The weakest layer: an agent's own settings, the session's and every resolver's lie over it.
+            registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.ofModel(defaultModel)),
+                    Ordered.LAST);
         }
         List<PermissionRule> given = List.copyOf(part.permissionRules);
         registry.contribute(PermissionRuleSource.class, session -> given);

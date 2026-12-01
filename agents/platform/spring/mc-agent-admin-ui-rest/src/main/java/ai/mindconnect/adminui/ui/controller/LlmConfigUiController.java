@@ -20,6 +20,8 @@ import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
+import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import ai.mindconnect.adminui.ui.component.LlmPricingComponent;
 import ai.mindconnect.ui.model.UiNode;
@@ -32,7 +34,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+/**
+ * The LLM config screens. A config the application's configuration states (a
+ * {@link ReadOnlyLlmConfigRepository} of the runtime's registry) is listed and
+ * shown like the others, marked as such and without Edit and Delete: it is changed
+ * where it is written.
+ */
 @RestController
 @RequestMapping("/admin/api/llm-configs")
 public class LlmConfigUiController {
@@ -43,14 +53,17 @@ public class LlmConfigUiController {
     private final EnvVarResolver environment;
     private final LmStudioModelCatalog lmStudio;
     private final ProviderModelCatalog providerModels;
+    private final ObjectProvider<PluginRegistry> registry;
 
     public LlmConfigUiController(LlmConfigRepository repository,
                                  LlmConfigService configs,
                                  EncryptionHelper encryption,
                                  ObjectProvider<EnvVarResolver> environment,
                                  OkHttpClient httpClient,
-                                 ObjectMapper objectMapper) {
+                                 ObjectMapper objectMapper,
+                                 ObjectProvider<PluginRegistry> registry) {
         this.repository = repository;
+        this.registry = registry;
         this.configs = configs;
         this.encryption = encryption;
         this.environment = environment.getIfAvailable(EnvVarResolver::system);
@@ -226,9 +239,21 @@ public class LlmConfigUiController {
         return baseUrl;
     }
 
+    /** The ids of the configs the application's configuration states; none where it states none. */
+    private Set<LlmConfigId> fromConfiguration() {
+        return registry.stream().findFirst()
+                .flatMap(found -> found.find(ReadOnlyLlmConfigRepository.class))
+                .map(given -> given.findAll().stream().map(LlmConfig::id).collect(Collectors.toSet()))
+                .orElse(Set.of());
+    }
+
+    private UiPage detailPage(LlmConfig config) {
+        return new LlmConfigDetailPage(config, pricing(config), fromConfiguration().contains(config.id())).render();
+    }
+
     @GetMapping
     public UiPage list() {
-        return new LlmConfigListPage(repository.findAll()).render();
+        return new LlmConfigListPage(repository.findAll(), fromConfiguration()).render();
     }
 
     @GetMapping("/new")
@@ -240,21 +265,27 @@ public class LlmConfigUiController {
     public ResponseEntity<UiPage> detail(@PathVariable("id") String idValue) {
         LlmConfigId id = LlmConfigId.of(idValue);
         return repository.findById(id)
-                .map(c -> ResponseEntity.ok(new LlmConfigDetailPage(c, pricing(c)).render()))
+                .map(c -> ResponseEntity.ok(detailPage(c)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/byName/{name}")
     public ResponseEntity<UiPage> detailByName(@PathVariable String name) {
         return repository.findByName(name)
-                .map(c -> ResponseEntity.ok(new LlmConfigDetailPage(c, pricing(c)).render()))
+                .map(c -> ResponseEntity.ok(detailPage(c)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /** The edit form; for an LM Studio config with its server's model list. */
+    /**
+     * The edit form; for an LM Studio config with its server's model list. A config of the
+     * application's configuration has none: its read-only detail stands in for it.
+     */
     @GetMapping("/{id}/edit")
     public ResponseEntity<UiPage> editForm(@PathVariable("id") String idValue) {
         LlmConfigId id = LlmConfigId.of(idValue);
+        if (fromConfiguration().contains(id)) {
+            return detail(idValue);
+        }
         return repository.findById(id)
                 .map(c -> ResponseEntity.ok(new LlmConfigFormPage(c, repository.findAll(),
                         modelChoicesFor(c)).pricing(pricing(c)).render()))

@@ -23,7 +23,7 @@ class SessionResponseTest {
 
     @Test
     void a_session_with_a_turn_underway_names_it_and_where_it_stands() {
-        Turn asking = new Turn(TurnId.of("t1"), null, session.id(), null, TurnStatus.INTERRUPTED, List.of(), Optional.empty(), Optional.empty());
+        Turn asking = new Turn(TurnId.of("t1"), Optional.empty(), session.id(), null, TurnStatus.INTERRUPTED, List.of(), Optional.empty(), Optional.empty());
 
         SessionResponse answered = SessionResponse.of(session, Optional.of(asking));
 

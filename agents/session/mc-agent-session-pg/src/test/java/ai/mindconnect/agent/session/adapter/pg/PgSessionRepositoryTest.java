@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.session.adapter.pg;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -29,7 +31,7 @@ import ai.mindconnect.jdbc.Sql;
  */
 class PgSessionRepositoryTest {
 
-    private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), null,
+    private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
             new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.ofModel("small"),
                     List.of(ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")), 5,
                     Map.of("memory", Map.of("strategy", "compact"))),
@@ -81,11 +83,11 @@ class PgSessionRepositoryTest {
     @Test
     void sessions_are_listed_by_user_and_by_parent_and_deleted_one_at_a_time() {
         PgSessionRepository sessions = in("a");
-        Session older = new Session(SessionId.of("older"), UserId.of("ada"), null, null, Map.of(),
+        Session older = new Session(SessionId.of("older"), UserId.of("ada"), Optional.empty(), null, Map.of(),
                 Instant.parse("2026-11-01T00:00:00Z"));
-        Session child = new Session(SessionId.of("child"), UserId.of("ada"), SESSION.id(), null, Map.of(),
+        Session child = new Session(SessionId.of("child"), UserId.of("ada"), Optional.ofNullable(SESSION.id()), null, Map.of(),
                 Instant.parse("2026-11-24T00:00:00Z"));
-        Session eves = new Session(SessionId.of("eves"), UserId.of("eve"), null, null, Map.of(),
+        Session eves = new Session(SessionId.of("eves"), UserId.of("eve"), Optional.empty(), null, Map.of(),
                 Instant.parse("2026-11-25T00:00:00Z"));
         for (Session session : List.of(older, SESSION, child, eves)) {
             sessions.create(session);

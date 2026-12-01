@@ -16,7 +16,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.tool.domain.AgentToolId;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -87,7 +87,7 @@ class AgentJsonTest {
                 .containsExactly("bash");
         ToolBinding bash = definition.tools().get(0);
         assertThat(bash.deferred()).isTrue();
-        assertThat(bash.metadata()).containsEntry(AgentToolId.METADATA_KEY, "t1")
+        assertThat(bash.metadata()).containsEntry(ToolBindingId.METADATA_KEY, "t1")
                 .containsEntry(ToolBinding.DESCRIPTION, "Runs.")
                 .containsEntry(ToolBinding.MAX_RESULT_CHARS, 100)
                 .containsEntry(ToolBinding.OVERRIDES, Map.of("timeout", 5))

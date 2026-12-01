@@ -29,7 +29,7 @@ public interface SessionAgentResolver {
     }
 
     /**
-     * Several as one, the contribution installed first winning a name; the list is read anew
+     * Several as one, the first contribution in order ({@code Ordered}, else as installed) winning a name; the list is read anew
      * each time it is asked, because resolvers are contributed and the list is not complete until
      * every plugin is installed.
      */

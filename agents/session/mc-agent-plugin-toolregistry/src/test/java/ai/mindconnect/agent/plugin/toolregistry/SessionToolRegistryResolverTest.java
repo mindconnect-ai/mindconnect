@@ -109,7 +109,7 @@ class SessionToolRegistryResolverTest {
     }
 
     private static Session session() {
-        return new Session(SessionId.of("s1"), UserId.of("u1"), null, agent(List.of()), Map.of(), Instant.now());
+        return new Session(SessionId.of("s1"), UserId.of("u1"), Optional.empty(), agent(List.of()), Map.of(), Instant.now());
     }
 
     private static ToolCall call(String name) {

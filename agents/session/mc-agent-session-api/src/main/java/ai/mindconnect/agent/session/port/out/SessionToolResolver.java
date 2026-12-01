@@ -16,8 +16,9 @@ import ai.mindconnect.agent.session.domain.Session;
  *
  * <p>It answers which tools exist, not who sees them: the agent has to name
  * a tool, and the hooks at {@code SessionHook.TOOL_OFFER} may take it away.
- * Several resolvers stand side by side as contributions; the first that
- * knows a name wins.
+ * Several resolvers stand side by side as contributions; the first in their
+ * order ({@code Ordered}, the lower first, else as installed) that knows a name
+ * wins.
  */
 @FunctionalInterface
 public interface SessionToolResolver {

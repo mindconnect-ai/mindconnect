@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -30,7 +32,7 @@ class SynchronousToolExecutorApprovalTest {
             })));
     private final SynchronousToolExecutor executor = new SynchronousToolExecutor(plain, task -> {
         throw new IllegalArgumentException("no agents here");
-    }, List.of(PermissionRule.ask("delete_file")));
+    }, List.of(PermissionRule.ask("delete_file")), Optional.empty());
 
     @Test
     void aCallThatNeedsNoApprovalRunsAtOnce() {
@@ -84,6 +86,47 @@ class SynchronousToolExecutorApprovalTest {
         executor.execute("r1", "s1", call("c2", "delete_file"));
 
         assertThat(executor.result("s1", "c2")).isEqualTo(ToolResult.ok("deleted a.tmp"));
+    }
+
+    @Test
+    void a_tool_that_asks_every_time_is_asked_about_again_after_approved_for_good() {
+        SynchronousToolExecutor everyTime = new SynchronousToolExecutor(plain, task -> {
+            throw new IllegalArgumentException("no agents here");
+        }, List.of(PermissionRule.askEveryTime("delete_file")), Optional.empty());
+        everyTime.execute("r1", "s1", call("c1", "delete_file"));
+        everyTime.answer(InterruptionAnswer.approveAlways("c1"));
+
+        everyTime.execute("r1", "s1", call("c2", "delete_file"));
+
+        assertThat(everyTime.result("s1", "c1")).isEqualTo(ToolResult.ok("deleted a.tmp"));
+        assertThat(everyTime.result("s1", "c2")).isInstanceOf(ToolResult.Running.class);
+        assertThat(deletions).hasValue(1);
+    }
+
+    @Test
+    void an_ask_beats_an_allow_for_every_tool_whatever_their_order() {
+        SynchronousToolExecutor asking = new SynchronousToolExecutor(plain, task -> {
+            throw new IllegalArgumentException("no agents here");
+        }, List.of(PermissionRule.allow(PermissionRule.ANY), PermissionRule.ask("delete_file")), Optional.empty());
+
+        asking.execute("r1", "s1", call("c1", "delete_file"));
+        asking.execute("r1", "s1", call("c2", "list_files"));
+
+        assertThat(asking.result("s1", "c1")).isInstanceOf(ToolResult.Running.class);
+        assertThat(asking.result("s1", "c2")).isEqualTo(ToolResult.ok("a.tmp"));
+    }
+
+    @Test
+    void what_holds_for_unruled_tools_does_not_touch_a_tool_a_rule_covers() {
+        SynchronousToolExecutor askingUnruled = new SynchronousToolExecutor(plain, task -> {
+            throw new IllegalArgumentException("no agents here");
+        }, List.of(PermissionRule.allow("delete_file")), Optional.of(PermissionEffect.ASK));
+
+        askingUnruled.execute("r1", "s1", call("c1", "delete_file"));
+        askingUnruled.execute("r1", "s1", call("c2", "list_files"));
+
+        assertThat(askingUnruled.result("s1", "c1")).isEqualTo(ToolResult.ok("deleted a.tmp"));
+        assertThat(askingUnruled.result("s1", "c2")).isInstanceOf(ToolResult.Running.class);
     }
 
     @Test

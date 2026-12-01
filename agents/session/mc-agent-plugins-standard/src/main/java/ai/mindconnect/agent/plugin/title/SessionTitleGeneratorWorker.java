@@ -21,6 +21,7 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.BackgroundWorker;
+import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -78,8 +79,11 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
                 .map(message -> message.type().name().toLowerCase(Locale.ROOT) + ": " + message.text())
                 .collect(Collectors.joining("\n\n", "The conversation starts like this:\n\n", ""));
         LlmPrompt prompt = new LlmPrompt(
-                background.get().map(BackgroundModel::settings).orElseGet(() ->
-                        session.agent() == null ? ModelSettings.NONE : session.agent().modelSettings()),
+                // Without a background model, the model the turn ran on: the agent's settings over the
+                // resolvers' layers, where the runtime's default config is the weakest.
+                background.get().map(BackgroundModel::settings).orElseGet(() -> ModelSettingsResolver.effective(
+                        session.agent() == null ? ModelSettings.NONE : session.agent().modelSettings(), session,
+                        registry.all(ModelSettingsResolver.class))),
                 INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(exchange)))));
         LlmAnswer answer = registry.run(SessionHook.MODEL_CALL,
                 new ModelCall(new AgentContext(session, session.agent(), null), prompt, NAME, event -> { }),
@@ -92,6 +96,6 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
         }
         sessions.get().update(sessionId, stored -> stored.withMetadata(TITLE, title));
         // A list of sessions on screen wants the title when it is there, not at the next reload.
-        events.get().publish(new SessionEvent(TITLE_FOUND, sessionId, null, null, Map.of(TITLE, title)));
+        events.get().publish(new SessionEvent(TITLE_FOUND, sessionId, Optional.empty(), Optional.empty(), Map.of(TITLE, title)));
     }
 }

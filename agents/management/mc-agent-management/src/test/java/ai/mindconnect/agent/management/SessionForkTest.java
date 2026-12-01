@@ -112,7 +112,7 @@ class SessionForkTest {
 
         assertThat(texts(fork.id())).containsExactly("List the vendors.", "A, B, C.", "Which is cheapest?", "B.");
         assertThat(fork.userId()).isEqualTo(ADA);
-        assertThat(fork.parentId()).isNull();
+        assertThat(fork.parentId()).isEmpty();
         assertThat(fork.directories()).isEqualTo(new SessionDirectories("/work/project", List.of("/work/docs")));
         assertThat(fork.title()).isEqualTo("Vendor review (fork)");
         await(SessionLifecycleEvent.Opened.class::isInstance);
@@ -125,7 +125,7 @@ class SessionForkTest {
         turn(source.id(), "t1", "List the vendors.", "A, B, C.");
         store.append(source.id(), List.of(TurnMessage.user("Check B's terms.").inTurn("t2"),
                 TurnMessage.toolCalls(List.of(new ToolCall("c1", "web_search", Map.of()))).inTurn("t2")));
-        running.put(source.id(), new Turn(TurnId.of("t2"), null, source.id(), HELPER, TurnStatus.RUNNING,
+        running.put(source.id(), new Turn(TurnId.of("t2"), Optional.empty(), source.id(), HELPER, TurnStatus.RUNNING,
                 List.of(), Optional.empty(), Optional.empty()));
 
         ManagedSession fork = management.fork(source.id());
@@ -154,7 +154,7 @@ class SessionForkTest {
 
         ManagedSession child = management.forkAsChild(source.id());
 
-        assertThat(child.parentId()).isEqualTo(source.id());
+        assertThat(child.parentId()).contains(source.id());
         assertThat(management.children(source.id())).extracting(ManagedSession::id).containsExactly(child.id());
         assertThat(texts(child.id())).containsExactly("List the vendors.", "A, B, C.");
         // Under another session, as for open: no list of the user's grows by it. The user hears in order,

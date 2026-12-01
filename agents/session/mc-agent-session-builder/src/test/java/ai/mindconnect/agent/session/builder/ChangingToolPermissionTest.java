@@ -103,6 +103,25 @@ class ChangingToolPermissionTest {
         assertThat(ran).hasValue(0);
     }
 
+    @Test
+    void a_deny_beats_an_allow_for_every_tool_whatever_their_order() throws InterruptedException {
+        CallingModel model = new CallingModel("clock");
+        once(builder(clock).permissionRule(PermissionRule.allow(PermissionRule.ANY), PermissionRule.deny("clock")),
+                agentNaming("clock"), model);
+
+        assertThat(model.prompts.getFirst().tool()).extracting(ToolDefinition::name).doesNotContain("clock");
+        assertThat(ran).hasValue(0);
+    }
+
+    @Test
+    void an_ask_beats_an_allow_that_comes_before_it() throws InterruptedException {
+        Turn turn = once(builder(clock).permissionRule(PermissionRule.allow("clock"), PermissionRule.ask("clock")),
+                agentNaming("clock"), "clock");
+
+        assertThat(turn.waitsForAnswer()).isTrue();
+        assertThat(ran).hasValue(0);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private static SessionRuntimeBuilder builder(Tool tool) {

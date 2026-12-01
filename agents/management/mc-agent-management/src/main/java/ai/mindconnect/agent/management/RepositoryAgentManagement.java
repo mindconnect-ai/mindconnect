@@ -3,9 +3,7 @@ package ai.mindconnect.agent.management;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.ConcurrentModificationException;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
@@ -97,11 +95,7 @@ public final class RepositoryAgentManagement implements AgentManagement {
                 && !definition.metadata().containsKey(EARLIER_COPY)) {
             return definition;
         }
-        Map<String, Object> metadata = new HashMap<>(definition.metadata());
-        metadata.put(AgentDefinition.AGENT_ID, id.value());
-        metadata.remove(EARLIER_COPY);
-        return new AgentDefinition(definition.name(), definition.description(), definition.instructions(),
-                definition.modelSettings(), definition.tools(), definition.maxRounds(), metadata);
+        return definition.withMetadata(AgentDefinition.AGENT_ID, id.value()).withMetadata(EARLIER_COPY, null);
     }
 
     private void requireFreeName(String name, AgentId owner) {

@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -107,12 +106,11 @@ public final class PgSessionMessageRepository implements SessionMessageRepositor
                     - messages.size();
             List<StoredMessage> stored = new ArrayList<>();
             for (TurnMessage each : messages) {
-                TurnMessage identified = each.id() == null ? each.stored(UUID.randomUUID().toString()) : each;
-                StoredMessage entry = new StoredMessage(identified, ++place, now);
+                StoredMessage entry = new StoredMessage(each, ++place, now);
                 transaction.update("INSERT INTO mc_session_message (namespace, session_id, seq, id, stored_at, doc) "
                                 + "VALUES (?, ?, ?, ?, ?, ?)",
-                        namespace, session.value(), entry.sequence(), identified.id(), now,
-                        document(transaction, identified));
+                        namespace, session.value(), entry.sequence(), each.id(), now,
+                        document(transaction, each));
                 stored.add(entry);
             }
             return stored;

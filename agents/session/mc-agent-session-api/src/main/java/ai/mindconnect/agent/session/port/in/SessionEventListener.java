@@ -10,7 +10,8 @@ import ai.mindconnect.agent.session.domain.SessionEvent;
  * <p>A caller subscribes one with {@link SessionService#subscribe} for a
  * session or with {@link TurnService#subscribe} for a turn, or hands one to
  * {@link SessionRuntime#start} to hear the turn it waits for. A plugin
- * contributes one to hear every session. {@link SessionEvent#typed()} gives an
+ * contributes one to hear every session; contributed listeners are told in
+ * their order ({@code Ordered}, else as installed). {@link SessionEvent#event()} gives an
  * event's typed form, {@link SessionEvent#as} one kind, a plugin's included.
  */
 @FunctionalInterface

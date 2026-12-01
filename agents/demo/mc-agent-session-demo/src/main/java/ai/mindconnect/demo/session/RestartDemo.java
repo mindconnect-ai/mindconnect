@@ -85,7 +85,7 @@ public final class RestartDemo {
         return new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .tool(Tool.of("deploy", "Deploys a version of the application to an environment.", Schema.object()

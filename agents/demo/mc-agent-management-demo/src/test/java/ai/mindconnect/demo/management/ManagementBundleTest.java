@@ -35,7 +35,7 @@ class ManagementBundleTest {
         Scope acme = Scope.of(new Namespace("acme"), anna);
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
-                .model(LlmConfig.builder().provider(StandardLlmModelProvider.OPENAI).model("gpt-5.4-mini")
+                .model(LlmConfig.builder().provider(StandardLlmModelProvider.OPENAI).model("gpt-6-luna")
                         .apiKey("not-used").build())
                 .dataDirectory(data)
                 .build()) {

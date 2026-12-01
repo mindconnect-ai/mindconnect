@@ -3,9 +3,9 @@ package ai.mindconnect.demo.session;
 import java.time.Duration;
 import java.util.List;
 
-import ai.mindconnect.agent.loop.adapter.annotation.MethodTool;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -60,7 +60,7 @@ public final class BackgroundApprovalDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .subAgent(operator)
@@ -72,7 +72,7 @@ public final class BackgroundApprovalDemo {
             Session session = runtime.openSession(lead);
             try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
-                switch (event.typed()) {
+                switch (event.event()) {
                     case ApprovalRequested request -> System.out.printf("%n[approval asked in session %s] %s %s%n",
                             request.originSessionId(), request.toolName(), request.arguments());
                     case SessionStreamEvent.ApprovalResolved resolved ->
@@ -80,7 +80,7 @@ public final class BackgroundApprovalDemo {
                     case TurnStreamEvent.ToolCallResult result when !fromLead ->
                             System.out.printf("[operator's %s] %s%n", result.toolName(), result.result());
                     case TurnStreamEvent.TextDelta delta when fromLead -> System.out.print(delta.text());
-                    case SessionStreamEvent.Done done when fromLead && event.turnId() != null ->
+                    case SessionStreamEvent.Done done when fromLead && event.turnId().isPresent() ->
                             System.out.printf("%n[lead's turn %s]%n", done.status());
                     default -> { }
                 }

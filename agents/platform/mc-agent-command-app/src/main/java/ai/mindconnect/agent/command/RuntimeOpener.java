@@ -4,7 +4,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 
-import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
@@ -60,14 +59,14 @@ final class RuntimeOpener {
      * model call off and the next process would start it again. An approval has no time limit: a
      * script answers it when it answers, and no limit task is queued. A command that runs no turn
      * runs no workers either: work an earlier call handed back stays queued for the next call that
-     * runs turns, instead of being started here and cut off as the command ends.
+     * runs turns, instead of being started here and cut off as the command ends. What cannot be taken
+     * back by reading again asks first without a rule here: the file and bash tools say they change
+     * things, and an {@code allow} in the user's {@code settings.json} lets them run — an ask rule given
+     * here would hold against that allow.
      */
     private ManagementRuntime build(Path home, boolean turn) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()
                 .home(home)
-                // What cannot be taken back by reading again asks first.
-                .permissionRule(PermissionRule.ask("file_write"), PermissionRule.ask("file_edit"),
-                        PermissionRule.ask("bash"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
                 .setting(TaskQueuePlugin.RUN_WORKERS, turn)

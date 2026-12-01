@@ -183,10 +183,20 @@ public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
                         }
                     }
                 }
+                // The session's own folder of traces goes when nothing is left in it.
+                deleteIfEmpty(tracesRoot);
+                deleteIfEmpty(conv);
             }
         } catch (IOException e) {
             log.warn("Failed to delete traces for session {}: {}", sessionId, e.getMessage());
         }
+    }
+
+    private static void deleteIfEmpty(Path directory) throws IOException {
+        try (DirectoryStream<Path> left = Files.newDirectoryStream(directory)) {
+            if (left.iterator().hasNext()) return;
+        }
+        Files.delete(directory);
     }
 
     // ── layout: conversations/<session>/traces/<turn>/<startedAt>-<id>.json ──────────

@@ -90,7 +90,7 @@ class SessionForkTest {
         assertThat(asked(runtime, fork, "Drop C.", "A, B.")).containsExactly("List the vendors.", "Drop C.");
         assertThat(fork.id()).isNotEqualTo(original.id());
         assertThat(fork.userId()).isEqualTo(ADA);
-        assertThat(fork.parentId()).isNull();
+        assertThat(fork.parentId()).isEmpty();
         assertThat(fork.agent()).isEqualTo(ASSISTANT);
         assertThat(fork.metadata()).containsEntry(Session.WORKING_DIRECTORY, "/work/project")
                 .doesNotContainKey(Session.SUB_AGENT_SESSION_NAMES);
@@ -105,7 +105,7 @@ class SessionForkTest {
 
         Session child = runtime.sessionService().forkAsChild(original.id());
 
-        assertThat(child.parentId()).isEqualTo(original.id());
+        assertThat(child.parentId()).contains(original.id());
         assertThat(child.userId()).isEqualTo(ADA);
         assertThat(texts(runtime, child)).containsExactly("List the vendors.", "A, B, C.");
         assertThat(runtime.sessionService().list(ADA)).extracting(Session::id).containsExactly(original.id());

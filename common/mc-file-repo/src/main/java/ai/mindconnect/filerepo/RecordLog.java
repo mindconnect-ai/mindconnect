@@ -218,6 +218,29 @@ public class RecordLog<P, R> {
         });
     }
 
+    /**
+     * Deletes every record of {@code parent}, the key it remembers and its directory, if nothing
+     * else lies in it: for a parent that is gone for good, whose keys nobody hands out again.
+     * Returns how many records were deleted.
+     */
+    public int deleteDirectory(P parent) {
+        Path d = dirOf(parent);
+        return locked(d, () -> {
+            LogState state = loaded(d);
+            int deleted = remove(d, state, state.entries());
+            Files.deleteIfExists(d.resolve(LogState.SEQUENCE_FILE));
+            repo.get().forgetLogState(d);
+            try (var left = Files.list(d)) {
+                if (left.findAny().isEmpty()) {
+                    Files.delete(d);
+                }
+            } catch (NoSuchFileException gone) {
+                // Never written: there is no directory to delete.
+            }
+            return deleted;
+        });
+    }
+
     // ── index and files ─────────────────────────────────────────────────────
 
     /**

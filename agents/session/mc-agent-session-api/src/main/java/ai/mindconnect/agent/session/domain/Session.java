@@ -8,13 +8,14 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * A conversation that can be continued. Data only: there is no handle to
  * hold, every call on the runtime names the session by its id.
  *
  * @param parentId      the session this one was opened under — a sub-agent's
- *                      session under its caller's; {@code null} at the root
+ *                      session under its caller's; empty at the root
  * @param agent         the agent that answers in the session, whole and as
  *                      it was when the session got it — a definition
  *                      changed since does not reach the session by itself.
@@ -30,7 +31,7 @@ import java.util.Map;
 public record Session(
         SessionId id,
         UserId userId,
-        SessionId parentId,
+        Optional<SessionId> parentId,
         AgentDefinition agent,
         Map<String, Object> metadata,
         Instant createdAt

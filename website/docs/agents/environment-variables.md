@@ -145,6 +145,8 @@ as an env var in `SCREAMING_SNAKE` form (e.g. `MINDCONNECT_DATA_BASE_DIR`).
 | `mindconnect.cors.allowed-origins` | `*` | Origins that may call the REST endpoints from a browser (`/api`, `/chat/api`, `/v1`), comma-separated. `*` lets every origin call without credentials; a list of origins may also send the session cookie. Both server apps. |
 | `mindconnect.agent.trace.max-per-session` | `50` | LLM call-trace retention per session. |
 | `mindconnect.agent.sub-agents.max-depth` | `5` | How deep a chain of sub-agents may go: a call beyond it fails with an error the calling agent reads. |
+| `mindconnect.llm.configs.<name>.*` | — | LLM configs of the application, read beside the stored ones and never stored (Spring starter): `provider`, `model`, `api-key`, `base-url`, `type`, `default-temperature`, `max-output-tokens`, `context-window-tokens`, `capabilities`, `additional-params.*`, `fallback-models`, `retry.*`, `rate-limit.max-concurrent-requests`, or `delegates-to` for an alias. A `${VAR}` in them is resolved by the gateway at each call. See the [LLM configuration reference](./llm-configs-reference.md#in-a-spring-boot-application). |
+| `mindconnect.llm.default-config` | _(unset)_ | The LLM config an agent runs on when its model settings name none. Unset: the one config of `mindconnect.llm.configs` when there is exactly one, else none. |
 | `mindconnect.agent.stateless.llm-config-name` | _(unset)_ | The LLM config of what the runtime does on its own account — a chat's title, a summary of older turns. Unset, each runs on the model of the agent whose session it is. |
 | `mindconnect.task-queue.retention` | — | How long finished task trees stay readable (ISO-8601, e.g. `PT1H`). Unset keeps them, which is what the Admin UI's task monitor reads. |
 | `mindconnect.task-queue.maintenance-interval` | `PT20S` | How often the queue renews leases, reclaims dead ones and applies the retention. |
@@ -187,7 +189,7 @@ a chat's copy.
 | `CLAUDE_MODEL` | `claude-default` | Override model id (default `claude-sonnet-4-6`) |
 | `CLAUDE_HAIKU_MODEL` | `claude-haiku-default` | Override model id (default `claude-haiku-4-5`) |
 | `OPENAI_API_KEY` | `openai-default`, and through the `agent-default` alias every bundled agent | OpenAI API key |
-| `OPENAI_MODEL` | `openai-default` | Override model id (default `gpt-5.4-mini`) |
+| `OPENAI_MODEL` | `openai-default` | Override model id (default `gpt-6-luna`) |
 | `OPENAI_EMBEDDING_MODEL` | `openai-embeddings` | Override the embedding model (default `text-embedding-3-small`; `OPENAI_API_KEY` is the key) |
 | `EMBEDDING_BASE_URL` | `embeddings` | Local embedding server (default `http://localhost:1234`, LM Studio) |
 | `EMBEDDING_MODEL` | `embeddings` | Override the local embedding model (default `text-embedding-nomic-embed-text-v1.5`) |

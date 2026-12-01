@@ -161,7 +161,7 @@ public class AgentClient {
             if (event.is(EventType.WAITING)) {
                 // Something asks: a stop of this turn only where it waits for the answer too.
                 turns().find(turnId).filter(Turn::waitsForAnswer).ifPresent(turn -> stopped.complete(null));
-            } else if (turnId.equals(event.turnId())) {
+            } else if (event.turnId().filter(turnId::equals).isPresent()) {
                 event.as(EventType.DONE).ifPresent(done -> {
                     if (done.status() == TurnStatus.CANCELLED) {
                         stopped.completeExceptionally(new CancellationException("The turn was cancelled"));

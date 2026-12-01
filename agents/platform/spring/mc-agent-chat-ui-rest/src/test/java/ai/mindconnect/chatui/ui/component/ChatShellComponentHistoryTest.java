@@ -1,5 +1,7 @@
 package ai.mindconnect.chatui.ui.component;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionDirectories;
@@ -19,7 +21,7 @@ class ChatShellComponentHistoryTest {
     /** A chat as the management API lists it. */
     private static ManagedSession chat(SessionId id, String title, Instant startedAt) {
         return new ManagedSession(id,
-                ai.mindconnect.agent.UserId.of("ada"), null, null, title, ManagedSession.CHAT,
+                ai.mindconnect.agent.UserId.of("ada"), Optional.empty(), null, title, ManagedSession.CHAT,
                 ManagedSession.Status.IDLE, SessionDirectories.NONE, startedAt, java.util.Map.of());
     }
 

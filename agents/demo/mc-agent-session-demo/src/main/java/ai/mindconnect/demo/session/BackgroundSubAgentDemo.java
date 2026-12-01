@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import ai.mindconnect.agent.loop.adapter.annotation.MethodTool;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.adapter.annotation.ToolParameter;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
@@ -67,7 +67,7 @@ public final class BackgroundSubAgentDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
+                        .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .subAgent(researcher)
@@ -81,11 +81,11 @@ public final class BackgroundSubAgentDemo {
             try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 String at = String.format("%5.1fs", (System.currentTimeMillis() - start) / 1000.0);
-                if (fromLead && event.turnId() != null && !leadTurns.containsKey(event.turnId())) {
-                    leadTurns.put(event.turnId(), leadTurns.size() + 1);
-                    System.out.printf("%n%s [lead's turn %d begins]%n", at, leadTurns.get(event.turnId()));
+                if (fromLead && event.turnId().isPresent() && !leadTurns.containsKey(event.turnId().get())) {
+                    leadTurns.put(event.turnId().get(), leadTurns.size() + 1);
+                    System.out.printf("%n%s [lead's turn %d begins]%n", at, leadTurns.get(event.turnId().get()));
                 }
-                switch (event.typed()) {
+                switch (event.event()) {
                     case TurnStreamEvent.TextDelta delta when fromLead -> System.out.print(delta.text());
                     case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") ->
                             System.out.printf("%n%s [hand-out] lead -> %s, background=%s: %s%n", at,
@@ -99,8 +99,8 @@ public final class BackgroundSubAgentDemo {
                             System.out.printf("%n%s [researcher's turn %s, session %s]%n", at, done.status(),
                                     runtime.session(event.sessionId()).metadata()
                                             .get(Session.SUB_AGENT_SESSION_NAME));
-                    case SessionStreamEvent.Done done when fromLead && event.turnId() != null ->
-                            System.out.printf("%n%s [lead's turn %d %s]%n", at, leadTurns.get(event.turnId()),
+                    case SessionStreamEvent.Done done when fromLead && event.turnId().isPresent() ->
+                            System.out.printf("%n%s [lead's turn %d %s]%n", at, leadTurns.get(event.turnId().get()),
                                     done.status());
                     default -> { }
                 }

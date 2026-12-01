@@ -139,7 +139,7 @@ public final class EarlierRuntimeMigration implements Migration {
         Instant started = EarlierMessages.instant(old.get("startedAt"));
         // The messages first: a session that is there is one that was taken over whole.
         target.restore(id, history);
-        sessions.create(new Session(id, user, text(old, "parentSessionId").map(SessionId::of).orElse(null),
+        sessions.create(new Session(id, user, text(old, "parentSessionId").map(SessionId::of),
                 agent.map(ManagedAgent::definition).orElse(null), metadata, started));
         return summary.isPresent() ? 2 : 0;
     }

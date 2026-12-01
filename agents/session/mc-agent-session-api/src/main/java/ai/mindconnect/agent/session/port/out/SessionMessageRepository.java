@@ -14,18 +14,23 @@ import ai.mindconnect.agent.session.domain.StoredMessage;
  * conversation people read, so they are kept apart from the message
  * repository.
  *
- * <p>Ids are kept: a message that comes with one keeps it, so moving a
- * session from another store leaves every reference to its messages intact.
+ * <p>Ids are kept: every message comes with one, and moving a session from
+ * another store leaves every reference to its messages intact.
+ *
+ * <p>A store of one's own writes five methods; {@link #deleteBySession} is
+ * {@link #deleteRange} over every place, and a store that removes a session's
+ * messages in one go overrides it. The places are the repository's to give:
+ * each append takes the next ones, as one step per session, and a place once
+ * given — appended, restored, then removed — is never given again.
  */
 public interface SessionMessageRepository {
 
-    /** The session's messages with their places, oldest first; empty for a session that has none. */
+    /** The session's messages with their places, in any order; empty for a session that has none. */
     List<StoredMessage> findBySession(SessionId session);
 
     /**
-     * Appends the messages as one write and returns them as stored. A
-     * message without an id is given one; each gets the next place, and a
-     * place is never given twice.
+     * Appends the messages, each with its id, as one write and returns them
+     * as stored: each at the next place, with the time it was stored.
      */
     List<StoredMessage> append(SessionId session, List<TurnMessage> messages);
 
@@ -42,5 +47,7 @@ public interface SessionMessageRepository {
     int deleteRange(SessionId session, long from, long to);
 
     /** Removes every message of the session. */
-    void deleteBySession(SessionId session);
+    default void deleteBySession(SessionId session) {
+        deleteRange(session, Long.MIN_VALUE, Long.MAX_VALUE);
+    }
 }

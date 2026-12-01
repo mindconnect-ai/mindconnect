@@ -18,7 +18,7 @@ AgentDefinition assistant = AgentDefinition.of("assistant", "Knows the warehouse
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
         .model(LlmConfig.builder()
                 .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-5.4-mini")
+                .model("gpt-6-luna")
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build())
         .toolResolver(MethodToolResolver.of(new Warehouse()))
@@ -51,11 +51,12 @@ may stop to ask.
 | [`FollowUpDemo`](src/main/java/ai/mindconnect/demo/session/FollowUpDemo.java) | `followUp` queues a second question as the next turn while the first runs, `attach` follows each |
 | [`ForkDemo`](src/main/java/ai/mindconnect/demo/session/ForkDemo.java) | `sessionService().fork(id)`: original and fork share the first exchange and each gets its own follow-up; `sessionService().list(user)` lists the sessions, newest first |
 | [`StreamingDemo`](src/main/java/ai/mindconnect/demo/session/StreamingDemo.java) | the answer token by token through the listener of `start`, and its cost |
+| [`ImageDemo`](src/main/java/ai/mindconnect/demo/session/ImageDemo.java) | a question about a picture: `start(session, List.of(text, ContentPart.Image.of(bytes, "image/png")), listener)`, the answer streamed |
 | [`GuardDemo`](src/main/java/ai/mindconnect/demo/session/GuardDemo.java) | `inputGuard` refuses a rude message before a turn exists (`TurnRefusedException` with its reason), `outputGuard` adds a disclaimer with `withText` |
 | [`ModelCallHookDemo`](src/main/java/ai/mindconnect/demo/session/ModelCallHookDemo.java) | a hook on `SessionHook.MODEL_CALL`, `plugin(Plugin.before(...))`, changes what the model reads, not what the session stores |
 | [`BashGuardDemo`](src/main/java/ai/mindconnect/demo/session/BashGuardDemo.java) | a plugin of its own steps in before every tool call (`SessionHook.TOOL_CALL`) and refuses bash commands with a forbidden pattern; the refusal is the tool's result, and the agent carries on |
 | [`RedactionDemo`](src/main/java/ai/mindconnect/demo/session/RedactionDemo.java) + [`RedactionPlugin`](src/main/java/ai/mindconnect/demo/session/RedactionPlugin.java) | names (and the session owner's), e-mail addresses and phone numbers as placeholders for every model call of the session — turn, title, summary — the originals for tools, session and user, also in the streamed answer |
-| [`OwnStorageDemo`](src/main/java/ai/mindconnect/demo/session/OwnStorageDemo.java) | the program's own store for sessions and messages: the two ports `SessionRepository` and `SessionMessageRepository`, provided by a small plugin; after the turn the program's map holds the conversation |
+| [`OwnStorageDemo`](src/main/java/ai/mindconnect/demo/session/OwnStorageDemo.java) | the program's own store for sessions and messages: the two ports `SessionRepository` and `SessionMessageRepository`, twelve methods, provided by one `Plugin.provides(…)` given to `plugin(…)`; after the turn the program's map holds the conversation. Its test runs `SessionStoreContract` (the `mc-agent-session` test-jar) against the store, as a program would test its own |
 | [`RestartDemo`](src/main/java/ai/mindconnect/demo/session/RestartDemo.java) | `FileSessionRepositoryPlugin` and a data directory: a second runtime resumes the session with `session(sessionId)` |
 | [`SettingsDemo`](src/main/java/ai/mindconnect/demo/session/SettingsDemo.java) | plugin and tool settings in code (`setting(SubAgentPlugin.MAX_DEPTH, 3)`, `setting(WebSearchToolFactory.API_KEY, …)`) and from a `SettingSource`, and the list of every setting the runtime has; no model call |
 | [`LoopAndSessionDemo`](src/main/java/ai/mindconnect/demo/session/LoopAndSessionDemo.java) | one `AgentDefinition` on the bare loop and in a session |
@@ -81,5 +82,6 @@ mc-agent-session-demo
 +- mc-agent-loop-tool-annotation  (@ToolMethod)
 +- mc-agent-loop-tools, mc-agent-tools, mc-agent-tools-web    (BuiltInTools and the shipped tools)
 +- mc-agent-session-file          (RestartDemo)
++- mc-agent-session test-jar      (test scope: SessionStoreContract, for OwnStorageDemoTest)
 \- slf4j-simple (runtime; simplelogger.properties keeps the libraries at WARN)
 ```
