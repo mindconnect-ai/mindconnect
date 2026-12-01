@@ -1539,8 +1539,10 @@ public class ChatUiController {
                         sessionStreams.rememberText(channelId,
                                 publishPatch(bus, liveView.streamToken(pendingId, cumulativeText.toString())));
                     }
-                    case SessionStreamEvent.Steered steered -> publishPatch(bus, liveView.steered(
-                            MessageComponent.userBubble(SessionOwnership.idOf(session), TurnMessage.user(steered.text()))));
+                    case SessionStreamEvent.Steered steered -> publishPatch(bus,
+                            ai.mindconnect.chatui.ui.component.SubAgentMessage.of(steered.text()).map(liveView::steered)
+                                    .orElseGet(() -> liveView.steered(MessageComponent.userBubble(
+                                            SessionOwnership.idOf(session), TurnMessage.user(steered.text())))));
                     case TurnStreamEvent.MessageWritten appended -> {
                         if (appended.message().type() == TurnMessage.Type.TOOL_CALL) {
                             // The message carrying this call carries the thought before it too,

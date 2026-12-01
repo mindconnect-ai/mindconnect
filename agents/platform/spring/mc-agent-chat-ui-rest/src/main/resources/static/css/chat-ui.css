@@ -601,6 +601,13 @@
     padding: .15rem 0;
 }
 
+/* What a sub-agent said into this chat: not the user's, so no bubble, and
+   set off from the agent's own answers by a rule at its side. */
+.bot-message.sub-agent-message {
+    border-left: 3px solid var(--sui-color-border, currentColor);
+    padding-left: .75rem;
+}
+
 /* The error variant is the one bot message that still needs a surface. */
 .bot-message.error-message {
     background: var(--sui-color-danger-bg);

@@ -248,18 +248,18 @@ public final class MessageListComponent implements UiComponent {
     }
 
     /**
-     * The temporary id only matters until the {@link #replaceAll()} at the
-     * end of the turn.
+     * A message said while the page is open: the user's, or a sub-agent's into the running turn. The
+     * temporary id only matters until the {@link #replaceAll()} at the end of the turn.
      *
      * @param body the bubble's markdown, see {@link MessageComponent#userBubble}
      */
-    public UiPatch.Operation appendUserMessage(String body) {
+    public UiPatch.Operation appendSaid(String speaker, String body, String css) {
         String tempId = "user-msg-" + System.currentTimeMillis();
         String time = DT_FMT.format(java.time.Instant.now());
         var wrapper = UiList.of("user-item-" + tempId, null);
-        wrapper.item(UiList.Item.of(tempId, "You  [" + time + "]")
+        wrapper.item(UiList.Item.of(tempId, speaker + "  [" + time + "]")
                 .content(UiMarkdown.of(tempId + "-md", body)
-                        .<UiMarkdown>withCssClass("user-message")));
+                        .<UiMarkdown>withCssClass(css)));
         return UiPatch.Operation.append(id(), wrapper);
     }
 

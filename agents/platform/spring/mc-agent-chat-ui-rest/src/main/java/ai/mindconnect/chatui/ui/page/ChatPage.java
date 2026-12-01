@@ -235,14 +235,20 @@ public final class ChatPage {
      */
     public UiPatch streamStart(String userBubble, String typingId) {
         return patch(
-                messageListComponent.appendUserMessage(userBubble),
+                messageListComponent.appendSaid("You", userBubble, "user-message"),
                 chatForm.toStreaming(json),
                 appendTyping(typingId));
     }
 
     /** A user message that entered the running turn. */
     public UiPatch steered(String userBubble) {
-        return patch(messageListComponent.appendUserMessage(userBubble));
+        return patch(messageListComponent.appendSaid("You", userBubble, "user-message"));
+    }
+
+    /** A sub-agent's message that entered the running turn, drawn as the history draws it. */
+    public UiPatch steered(ai.mindconnect.chatui.ui.component.SubAgentMessage said) {
+        return patch(messageListComponent.appendSaid(said.speaker(),
+                ai.mindconnect.chatui.ui.component.MarkdownText.safe(said.text()), "bot-message sub-agent-message"));
     }
 
     /** For the catch-up of a client joining before the first token: the rendered page never contains it. */
