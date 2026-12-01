@@ -79,9 +79,23 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public TurnId submit(TurnRequest request) {
+        return submit(request, Optional.empty());
+    }
+
+    /**
+     * As {@link #submit(TurnRequest)}, for a sub-agent's turn a tool call starts in the background:
+     * the turn is no child of the call, yet its start and end are told as a sub-agent's.
+     *
+     * @param startedBy the turn whose call starts this one
+     */
+    TurnId submitInBackground(TurnRequest request, TurnId startedBy) {
+        return submit(request, Optional.of(startedBy));
+    }
+
+    private TurnId submit(TurnRequest request, Optional<TurnId> startedBy) {
         TurnAcceptor.Accepted accepted = acceptor.accept(request);
         Turn turn = accepted.turn();
-        turnTaskMapper.submit(accepted, order.enqueue(turn.sessionId(), turn.id()));
+        turnTaskMapper.submit(accepted, order.enqueue(turn.sessionId(), turn.id()), startedBy);
         return turn.id();
     }
 

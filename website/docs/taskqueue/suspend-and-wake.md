@@ -106,6 +106,6 @@ one that arrives *while* the target runs is delivered on the next round.
 
 For several tasks working on one thing (e.g. a crawl's visited-URL set), the
 `SharedStateStore` port provides a per-task-tree map with an atomic claim:
-`putIfAbsent(id, key, value)` — plus `put`, `get`, `all`, `clear`. The
+`putIfAbsent(id, key, value)` — plus `put`, `get`, `all`, `remove` (one key), `clear` (all of an id). The
 `SharedLockStore` port adds leased mutual exclusion (`acquire` / `renew` /
 `release`), so a dead holder lets go.

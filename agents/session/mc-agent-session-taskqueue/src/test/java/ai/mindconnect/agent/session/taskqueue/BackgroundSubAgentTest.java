@@ -34,7 +34,9 @@ import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
@@ -47,6 +49,7 @@ import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
+import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.jackson.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -219,6 +222,54 @@ class BackgroundSubAgentTest {
                 && request.history().getLast().text().equals(error)));
     }
 
+    @Test
+    void the_start_and_the_end_of_a_background_sub_agent_are_heard_on_the_lead_once_each_in_order()
+            throws InterruptedException {
+        List<SessionEvent> tree = new CopyOnWriteArrayList<>();
+        List<SessionEvent> user = new CopyOnWriteArrayList<>();
+        sessions.subscribeIncludingChildSessions(lead.id(), tree::add);
+        registry.get(SessionEventHub.class).subscribe(UserId.of("ada"), user::add);
+        model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
+        model.add(LEADS, TurnMessage.assistant("Started it."));
+        model.add(LEADS, TurnMessage.assistant("The operator ran it."));
+        model.add(OPERATES, call("b1", "bash", Map.of()));
+        model.add(OPERATES, TurnMessage.assistant("Ran it."));
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."));
+        awaitRest(leadTurn);
+        Turn background = awaitRest(backgroundTurn());
+        // Started while the sub-agent waits for its approval; nothing of its end yet.
+        await(() -> subAgentEvents(tree).size() == 1);
+        assertThat(subAgentEvents(tree)).singleElement().satisfies(started -> {
+            assertThat(started.is(EventType.SUB_AGENT_STARTED)).isTrue();
+            assertThat(started.details()).containsEntry("agentName", "operator");
+            assertThat(started.turnId()).contains(background.id());
+            assertThat(started.parentTurnId()).contains(leadTurn);
+        });
+
+        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
+        assertThat(awaitRest(background.id()).status()).isEqualTo(TurnStatus.COMPLETED);
+        await(() -> subAgentEvents(tree).size() == 2 && subAgentEvents(user).size() == 2);
+
+        for (List<SessionEvent> heard : List.of(tree, user)) {
+            assertThat(subAgentEvents(heard)).extracting(SessionEvent::kind)
+                    .containsExactly("sub_agent_started", "sub_agent_done");
+            SessionEvent done = subAgentEvents(heard).get(1);
+            assertThat(done.details()).containsEntry("agentName", "operator").containsEntry("finalText", "Ran it.");
+            assertThat(done.turnId()).contains(background.id());
+            assertThat(done.parentTurnId()).contains(leadTurn);
+        }
+        // A replayed stream, as the REST API's session stream reads it, shows both under the lead's turn.
+        List<SessionEventHub.Numbered> replayed = new CopyOnWriteArrayList<>();
+        registry.get(SessionEventHub.class).replay(lead.id(), 0, numbered -> {
+            if (numbered.event().is(EventType.SUB_AGENT_STARTED) || numbered.event().is(EventType.SUB_AGENT_DONE)) {
+                replayed.add(numbered);
+            }
+        });
+        await(() -> replayed.size() == 2);
+        assertThat(replayed).extracting(SessionEventHub.Numbered::submittedTurn).containsExactly(leadTurn, leadTurn);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     /** The turn of the lead's sub-agent session operator-1 that has not ended. */
@@ -243,6 +294,12 @@ class BackgroundSubAgentTest {
             assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
             Thread.sleep(10);
         }
+    }
+
+    private static List<SessionEvent> subAgentEvents(List<SessionEvent> heard) {
+        return heard.stream()
+                .filter(event -> event.is(EventType.SUB_AGENT_STARTED) || event.is(EventType.SUB_AGENT_DONE))
+                .toList();
     }
 
     private List<String> toolResults(TurnId turnId) {

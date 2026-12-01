@@ -1,5 +1,11 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
@@ -17,14 +23,24 @@ import ai.mindconnect.taskqueue.SharedStateStore;
  * behind another with a put-if-absent, which only one can win. That makes
  * it hold across processes without a lock — whoever loses the place walks
  * on to the turn that took it.
+ *
+ * <p>The line starts at the turn that began last: once a turn begins, every turn before it has
+ * ended, and nobody reads the chain that led to it again, so it goes. What a line keeps is the
+ * turn underway and those that stand behind it.
  */
 final class SessionTurnOrder {
 
     private static final String FIRST = "first";
+    /** Where lines written before they were cut kept a hint of their end; read until the line is first cut. */
     private static final String LAST = "last";
     private static final String AFTER = "after:";
     /** The turn of the line that began to run last: every turn before it had ended by then. */
     private static final String BEGUN = "begun";
+    /**
+     * Where the line starts: the turn that began last, set before the chain that led to it goes. A walk
+     * along the line that finds the start moved meanwhile may have run into a cut, and walks again.
+     */
+    private static final String HEAD = "head";
 
     private final SharedStateStore state;
     private final ScopeSupplier scope;
@@ -37,33 +53,57 @@ final class SessionTurnOrder {
 
     /** The turn at the end of the session's line; empty when no turn was ever submitted to it. */
     Optional<TurnId> last(SessionId sessionId) {
-        String line = lineOf(sessionId);
-        Optional<String> last = state.get(line, LAST).map(String::valueOf);
-        // The hint may lag behind: on along the chain to its end.
-        Optional<String> next = last;
-        while (next.isPresent()) {
-            last = next;
-            next = state.get(line, AFTER + last.get()).map(String::valueOf);
-        }
-        return last.map(TurnId::of);
+        List<String> line = walk(lineOf(sessionId));
+        return line.isEmpty() ? Optional.empty() : Optional.of(TurnId.of(line.getLast()));
     }
 
     /** Lines the turn up in its session; the turn it has to wait for, empty when it is the session's first. */
     Optional<TurnId> enqueue(SessionId sessionId, TurnId turnId) {
         String line = lineOf(sessionId);
-        // LAST is only a hint where the end is — it may lag behind, which
-        // costs a few steps along the chain and never a wrong place.
-        String previous = state.get(line, LAST).map(String::valueOf).orElse(FIRST);
-        while (!state.putIfAbsent(line, AFTER + previous, turnId.value())) {
-            previous = String.valueOf(state.get(line, AFTER + previous).orElseThrow());
+        while (true) {
+            Optional<Object> head = state.get(line, HEAD);
+            List<String> turns = walk(line);
+            String previous = turns.isEmpty() ? FIRST : turns.getLast();
+            boolean claimed;
+            while (!(claimed = state.putIfAbsent(line, AFTER + previous, turnId.value()))) {
+                Optional<Object> next = state.get(line, AFTER + previous);
+                if (next.isEmpty()) {
+                    break;                          // cut away meanwhile: from the start again
+                }
+                previous = String.valueOf(next.get());
+            }
+            // A place claimed behind a turn the line was cut before is no place in the line.
+            if (claimed && (state.get(line, HEAD).equals(head) || walk(line).contains(turnId.value()))) {
+                return FIRST.equals(previous) ? Optional.empty() : Optional.of(TurnId.of(previous));
+            }
+            if (claimed) {
+                state.remove(line, AFTER + previous);
+            }
         }
-        state.put(line, LAST, turnId.value());
-        return FIRST.equals(previous) ? Optional.empty() : Optional.of(TurnId.of(previous));
     }
 
-    /** Notes that the turn has begun to run, which it does only once every turn before it has ended. */
+    /**
+     * Notes that the turn has begun to run, which it does only once every turn before it has ended,
+     * and cuts the line before it.
+     */
     void began(SessionId sessionId, TurnId turnId) {
-        state.put(lineOf(sessionId), BEGUN, turnId.value());
+        String line = lineOf(sessionId);
+        state.put(line, BEGUN, turnId.value());
+        state.put(line, HEAD, turnId.value());
+        Map<String, List<String>> placesBehind = new HashMap<>();
+        state.all(line).forEach((key, value) -> {
+            if (key.startsWith(AFTER)) {
+                placesBehind.computeIfAbsent(String.valueOf(value), turn -> new ArrayList<>()).add(key);
+            }
+        });
+        Deque<String> reached = new ArrayDeque<>(List.of(turnId.value()));
+        while (!reached.isEmpty()) {
+            for (String place : placesBehind.getOrDefault(reached.pop(), List.of())) {
+                state.remove(line, place);
+                reached.push(place.substring(AFTER.length()));
+            }
+        }
+        state.remove(line, LAST);
     }
 
     /**
@@ -90,6 +130,29 @@ final class SessionTurnOrder {
     /** Forgets the session's line, for a session that is gone; how many entries it had. */
     int clear(SessionId sessionId) {
         return state.clear(lineOf(sessionId));
+    }
+
+    /**
+     * The turns of the line from its start to its end. Walked again when the start moved meanwhile:
+     * the line may have been cut under the walk.
+     */
+    private List<String> walk(String line) {
+        while (true) {
+            Optional<Object> head = state.get(line, HEAD);
+            List<String> turns = new ArrayList<>();
+            String at = head.or(() -> state.get(line, LAST)).map(String::valueOf).orElse(FIRST);
+            if (!FIRST.equals(at)) {
+                turns.add(at);
+            }
+            Optional<Object> next;
+            while ((next = state.get(line, AFTER + at)).isPresent()) {
+                at = String.valueOf(next.get());
+                turns.add(at);
+            }
+            if (state.get(line, HEAD).equals(head)) {
+                return turns;
+            }
+        }
     }
 
     private String lineOf(SessionId sessionId) {

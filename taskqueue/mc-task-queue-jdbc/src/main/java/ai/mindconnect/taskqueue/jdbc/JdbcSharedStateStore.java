@@ -59,6 +59,11 @@ public final class JdbcSharedStateStore implements SharedStateStore {
     }
 
     @Override
+    public boolean remove(String id, String key) {
+        return sql.update("DELETE FROM mc_shared_state WHERE id = ? AND key = ?", id, key) > 0;
+    }
+
+    @Override
     public int clear(String id) {
         return sql.update("DELETE FROM mc_shared_state WHERE id = ?", id);
     }

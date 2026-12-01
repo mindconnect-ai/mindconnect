@@ -46,7 +46,8 @@ class SessionEventTranslatorTest {
         told.clear();
         Turn turn = new Turn(TurnId.of("t2"), Optional.of(TurnId.of("t1")), CHILD.id(), agent, TurnStatus.RUNNING,
                 List.of(), Optional.empty(), Optional.empty());
-        new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id(), turn.parentId().orElseThrow())).began();
+        new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id(), turn.parentId().orElseThrow()), turn.parentId())
+                .began();
         return (SessionStreamEvent) told.get(0).event();
     }
 
@@ -65,7 +66,7 @@ class SessionEventTranslatorTest {
     void what_a_turn_asks_is_told_under_the_id_of_the_call_that_waits() {
         store.create(CHILD);
         Turn turn = new Turn(TurnId.of("t2"), Optional.empty(), CHILD.id(), null, TurnStatus.INTERRUPTED, List.of(), Optional.empty(), Optional.empty());
-        SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id()));
+        SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id()), Optional.empty());
 
         translator.interrupted(List.of(
                 new Interruption("t2", "child", Interruption.TOOL_APPROVAL, new ToolCall("c1", "bash", Map.of()),

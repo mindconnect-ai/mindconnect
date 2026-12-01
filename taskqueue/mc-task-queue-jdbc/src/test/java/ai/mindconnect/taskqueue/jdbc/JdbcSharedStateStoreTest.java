@@ -83,4 +83,15 @@ class JdbcSharedStateStoreTest {
         assertThat(shared.get("crawl-1", "a")).isEmpty();
         assertThat(shared.get("crawl-2", "a")).contains("other scope");
     }
+
+    @Test
+    void removeForgetsOneKey() {
+        shared.put("crawl-1", "a", "task-1");
+        shared.put("crawl-1", "b", "task-2");
+
+        assertThat(shared.remove("crawl-1", "a")).isTrue();
+        assertThat(shared.remove("crawl-1", "a")).isFalse();
+        assertThat(shared.all("crawl-1")).containsOnlyKeys("b");
+        assertThat(shared.putIfAbsent("crawl-1", "a", "task-3")).isTrue();
+    }
 }
