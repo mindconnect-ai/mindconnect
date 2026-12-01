@@ -55,10 +55,9 @@ class WorkflowDiagramBuilderTest {
 
         assertThat(start.isSynthetic()).isTrue();
         assertThat(end.isSynthetic()).isTrue();
-        // Start/end carry reserved stepRefs so the editor can persist their
-        // drag-positions through the regular LayoutStore path.
-        assertThat(start.getStepRef()).isEqualTo(WorkflowDiagramBuilder.SYNTHETIC_START_REF);
-        assertThat(end.getStepRef()).isEqualTo(WorkflowDiagramBuilder.SYNTHETIC_END_REF);
+        // No stepRef: a host that opens a step on click has nothing to open here.
+        assertThat(start.getStepRef()).isNull();
+        assertThat(end.getStepRef()).isNull();
         assertThat(action.isSynthetic()).isFalse();
         assertThat(action.getStepRef()).isEqualTo("hello");
         assertThat(action.getData()).containsEntry("stepType", "code");
@@ -181,6 +180,7 @@ class WorkflowDiagramBuilderTest {
             assertThat(branch.getChildren()).hasSize(1);
             assertThat(branch.getChildren().get(0).getShapeClass())
                 .isEqualTo(WorkflowShapes.CLASS_ACTION);
+            assertThat(branch.getStepRef()).isNull();
         }
 
         // Structural edges: decision → then-container (label "x > 0"),
@@ -188,6 +188,7 @@ class WorkflowDiagramBuilderTest {
         // feed the synthetic merge via plain flow edges (label null), and
         // the merge feeds the end marker.
         UiDiagramNode mergeNode = nodeByClass(d, WorkflowShapes.CLASS_MERGE);
+        assertThat(mergeNode.getStepRef()).isNull();
         UiDiagramNode endNode = nodeByClass(d, WorkflowShapes.CLASS_EVENT_END);
         assertThat(d.getEdges())
             .filteredOn(e -> e.getKind() == UiDiagramEdge.Kind.STRUCTURAL)

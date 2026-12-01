@@ -44,7 +44,6 @@ This area stands on its own — it does not depend on `agents/` or
 | `mc-workflow-dsl-puml` | Build workflows from PlantUML diagrams |
 | `mc-workflow-spi-lookup` | Service-provider lookup for pluggable steps |
 | `mc-workflow-ui-diagram` | Diagram rendering of a workflow |
-| `mc-workflow-ui-diagram-app` | Standalone diagram app |
 | `mc-workflow-test` | Shared test fixtures |
 
 ## Build & test

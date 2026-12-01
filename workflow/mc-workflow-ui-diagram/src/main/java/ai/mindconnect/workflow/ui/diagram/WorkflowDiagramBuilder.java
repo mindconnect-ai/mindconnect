@@ -30,21 +30,10 @@ import java.util.HashMap;
  * <p>The builder mutates its input: blank step names are filled in so that
  * {@link UiDiagramNode#getStepRef()} is a unique handle; duplicate user names
  * raise {@link DuplicateStepNameException}. Pass a deep copy to avoid that.
- * Start, end, merge and branch markers are synthetic and must not be deletable.
+ * Start, end, merge and branch markers are synthetic: they carry no stepRef, so
+ * a host cannot select, edit or delete them as steps.
  */
 public class WorkflowDiagramBuilder {
-
-    /**
-     * Reserved stepRef of the start marker, so its drag position persists like a
-     * real step's; the double-underscore prefix is reserved, so it cannot collide.
-     */
-    public static final String SYNTHETIC_START_REF = "__start__";
-    public static final String SYNTHETIC_END_REF   = "__end__";
-    /** Prefix for synthetic-but-draggable nodes whose position is persisted
-     *  under a stable, computed stepRef. Branches use {@code __branch__:<path>}
-     *  and the If's join uses {@code __merge__:<ifName>}. */
-    public static final String SYNTHETIC_MERGE_PREFIX  = "__merge__:";
-    public static final String SYNTHETIC_BRANCH_PREFIX = "__branch__:";
 
     /**
      * Mutates the workflow: blank step names get generated values.
@@ -52,23 +41,6 @@ public class WorkflowDiagramBuilder {
      * @throws DuplicateStepNameException if two user-supplied step names collide
      */
     public UiDiagram build(WorkflowData wf) {
-        return build(wf, Map.of(), Map.of());
-    }
-
-    public UiDiagram build(WorkflowData wf, Map<String, Position> layoutOverrides) {
-        return build(wf, layoutOverrides, Map.of());
-    }
-
-    /**
-     * @param layoutOverrides  {@code stepRef → relative position}, replacing the
-     *                         default position of each matching node
-     * @param edgeWaypoints    {@code (sourceStepRef + "->" + targetStepRef) →
-     *                         absolute waypoints}; keyed by step refs because
-     *                         numeric edge ids change on every rebuild
-     */
-    public UiDiagram build(WorkflowData wf,
-                           Map<String, Position> layoutOverrides,
-                           Map<String, List<Position>> edgeWaypoints) {
         var diagram = new UiDiagram();
         diagram.setId(diagramIdFor(wf));
         diagram.setTitle(wf.getName());
@@ -82,32 +54,16 @@ public class WorkflowDiagramBuilder {
         ctx.seedAutoSeqFrom(existingNames);
 
         var startNode = ctx.addSyntheticNode(WorkflowShapes::eventStart, "start");
-        startNode.setStepRef(SYNTHETIC_START_REF);
-        // Insert-after on __start__ means "before the first step".
-        startNode.setCanDelete(false);
         ctx.advanceCursor(BuildContext.ROW_SPACING);
 
         UiDiagramNode tail = appendSteps(wf.getSteps(), startNode, ctx);
 
         var endNode = ctx.addSyntheticNode(WorkflowShapes::eventEnd, "end");
-        endNode.setStepRef(SYNTHETIC_END_REF);
-        endNode.setCanDelete(false);
-        endNode.setCanInsertAfter(false);
         wireIncomingEdges(tail, endNode, ctx);
 
         // A jump target may be anywhere, so jumps are wired after every node exists.
         wireJumpToEdges(diagram, ctx);
 
-        // An override is a position relative to the node's parent.
-        if (!layoutOverrides.isEmpty()) {
-            applyOverrides(diagram.getNodes(), layoutOverrides);
-        }
-
-        if (!edgeWaypoints.isEmpty()) {
-            applyEdgeWaypoints(diagram, edgeWaypoints);
-        }
-
-        // After the overrides, so user drags can grow the canvas.
         double[] extent = new double[] { BuildContext.TRUNK_X + 200, ctx.cursorY() + 80 };
         for (UiDiagramNode n : diagram.getNodes()) {
             walkExtent(n, 0, 0, extent);
@@ -115,41 +71,6 @@ public class WorkflowDiagramBuilder {
         diagram.setWidth((int) Math.round(extent[0]));
         diagram.setHeight((int) Math.round(extent[1]));
         return diagram;
-    }
-
-    private void applyOverrides(List<UiDiagramNode> nodes, Map<String, Position> overrides) {
-        if (nodes == null) return;
-        for (UiDiagramNode n : nodes) {
-            if (n.getStepRef() != null) {
-                Position p = overrides.get(n.getStepRef());
-                if (p != null) n.setPosition(p);
-            }
-            applyOverrides(n.getChildren(), overrides);
-        }
-    }
-
-    /** Edge identity is the (sourceStepRef -> targetStepRef) pair, stable across builds. */
-    private void applyEdgeWaypoints(UiDiagram diagram,
-                                    Map<String, List<Position>> edgeWaypoints) {
-        var stepRefById = new HashMap<String, String>();
-        collectStepRefById(diagram.getNodes(), stepRefById);
-        for (var edge : diagram.getEdges()) {
-            String srcRef = stepRefById.get(edge.getSource());
-            String dstRef = stepRefById.get(edge.getTarget());
-            if (srcRef == null || dstRef == null) continue;
-            var wps = edgeWaypoints.get(srcRef + "->" + dstRef);
-            if (wps != null && !wps.isEmpty()) {
-                edge.setWaypoints(wps);
-            }
-        }
-    }
-
-    private void collectStepRefById(List<UiDiagramNode> nodes, Map<String, String> out) {
-        if (nodes == null) return;
-        for (UiDiagramNode n : nodes) {
-            if (n.getStepRef() != null) out.put(n.getId(), n.getStepRef());
-            collectStepRefById(n.getChildren(), out);
-        }
     }
 
     /**
@@ -264,7 +185,7 @@ public class WorkflowDiagramBuilder {
 
         var decision = ctx.addStepNode(WorkflowShapes::decision, labelFor(step, name),
             name, step.getType());
-        // Insert-after lives on the merge: "after the diamond, before the branches" makes no sense.
+        // "After the diamond, before the branches" is no place to insert a step.
         decision.setCanInsertAfter(false);
         ctx.advanceCursor(BuildContext.ROW_SPACING);
         wireIncomingEdges(prev, decision, ctx);
@@ -282,10 +203,8 @@ public class WorkflowDiagramBuilder {
             for (IfData.Condition cond : conditions) {
                 ctx.setCursorY(branchStartY);
                 double xOffset = FIRST_BRANCH_OFFSET + branchIndex * BRANCH_SPACING;
-                String containerPath = "if:" + name + ":then:" + branchIndex;
                 UiDiagramNode branch = layoutBranchContainer(
-                    cond.getThenBlock(), decision, cond.getCondition(), xOffset,
-                    containerPath, ctx);
+                    cond.getThenBlock(), decision, cond.getCondition(), xOffset, ctx);
                 branchContainers.add(branch);
                 maxBranchBottom = Math.max(maxBranchBottom, ctx.cursorY());
                 branchIndex++;
@@ -296,19 +215,14 @@ public class WorkflowDiagramBuilder {
             ctx.setCursorY(branchStartY);
             double xOffset = FIRST_BRANCH_OFFSET + branchIndex * BRANCH_SPACING;
             UiDiagramNode elseBranch = layoutBranchContainer(
-                step.getElseBlock(), decision, "else", xOffset,
-                "if:" + name + ":else", ctx);
+                step.getElseBlock(), decision, "else", xOffset, ctx);
             branchContainers.add(elseBranch);
             maxBranchBottom = Math.max(maxBranchBottom, ctx.cursorY());
         }
 
         ctx.setCursorY(maxBranchBottom);
         var merge = ctx.addSyntheticNode(WorkflowShapes::merge, null);
-        // A reserved stepRef keeps its dragged position; its insert-after means
-        // "after the whole If", which the host maps to the If's own name.
-        merge.setStepRef(SYNTHETIC_MERGE_PREFIX + name);
         merge.setCanSelect(false);
-        merge.setCanDelete(false);
         ctx.advanceCursor(BuildContext.ROW_SPACING);
 
         if (branchContainers.isEmpty()) {
@@ -365,7 +279,7 @@ public class WorkflowDiagramBuilder {
     /** Empty branches still get a container, so the branch label stays visible. */
     private UiDiagramNode layoutBranchContainer(BlockData block, UiDiagramNode decision,
                                                 String edgeLabel, double xOffset,
-                                                String containerPath, BuildContext ctx) {
+                                                BuildContext ctx) {
         UiDiagramNode container = ctx.runInContainerAt(
             WorkflowShapes::branchContainer,
             edgeLabel,
@@ -378,15 +292,7 @@ public class WorkflowDiagramBuilder {
                     tail = appendStep(child, tail, ctx);
                 }
             });
-
-        // So the editor can post inserts into the right nested list.
-        container.put("containerPath", containerPath);
-
-        // Draggable like the merge, but not a step; insert-after lives on the merge.
-        container.setStepRef(SYNTHETIC_BRANCH_PREFIX + containerPath);
         container.setCanSelect(false);
-        container.setCanDelete(false);
-        container.setCanInsertAfter(false);
 
         ctx.addStructuralEdge(decision, container, edgeLabel);
         return container;
@@ -413,7 +319,6 @@ public class WorkflowDiagramBuilder {
                     tail = appendStep(child, tail, ctx);
                 }
             });
-        loop.put("containerPath", "foreach:" + name);
         return loop;
     }
 
@@ -432,7 +337,6 @@ public class WorkflowDiagramBuilder {
                     tail = appendStep(child, tail, ctx);
                 }
             });
-        block.put("containerPath", "block:" + name);
         wireIncomingEdges(prev, block, ctx);
         return block;
     }

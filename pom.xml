@@ -94,7 +94,6 @@
         <module>workflow/mc-workflow-step-form</module>
         <module>workflow/mc-workflow-dsl-puml</module>
         <module>workflow/mc-workflow-ui-diagram</module>
-        <module>workflow/mc-workflow-ui-diagram-app</module>
         <module>workflow/mc-workflow-spi-lookup</module>
         <module>workflow/mc-workflow-test</module>
         <module>workflow/mc-workflow-admin-rest</module>
