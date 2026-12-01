@@ -39,6 +39,18 @@ public interface RegistryClient {
     RegistryPackage fetchPackage(RegistrySource source, String path);
 
     /**
+     * Refuses a source this client will not read, before it is saved: a host or a token
+     * variable the operator did not allow.
+     *
+     * @param stored the source kept under the same id, or {@code null} for a new one
+     * @throws ai.mindconnect.agent.registry.domain.RegistryException naming what the operator
+     *         would have to allow
+     */
+    default void check(RegistrySource source, RegistrySource stored) {
+        // Adapters that read from anywhere refuse nothing.
+    }
+
+    /**
      * Forgets whatever is cached for this source, so the next read goes to the
      * repository: a registry moves when its owner pushes, not on a schedule
      * this installation knows.

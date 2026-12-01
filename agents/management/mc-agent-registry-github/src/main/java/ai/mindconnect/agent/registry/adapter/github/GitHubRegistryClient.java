@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
@@ -33,7 +34,8 @@ import java.util.function.Function;
  *
  * <p>Raw URLs need no API and nothing on the registry's side. A private
  * repository's token is named by environment variable, so the store holding
- * the source can never hold the secret.
+ * the source can never hold the secret. Which hosts and variables a source
+ * may name is the operator's {@link RegistryAccess}.
  *
  * <p>Answers are cached for a TTL, so a list followed by an entry does not
  * fetch the index twice; {@link #refresh} drops the cache.
@@ -48,32 +50,50 @@ public class GitHubRegistryClient implements RegistryClient {
      */
     private static final int MAX_BYTES = 4 * 1024 * 1024;
 
+    /** Redirects followed for one file; GitHub needs one at most, for a renamed repository. */
+    private static final int MAX_REDIRECTS = 5;
+
     private final HttpClient http;
     private final ObjectMapper objectMapper;
     private final Duration ttl;
     private final Duration timeout;
     /** Where a token named by a source is looked up — the process environment, or a test's map. */
     private final Function<String, String> env;
+    private final RegistryAccess access;
+    /** Token variables a stored source names without being listed, warned about once each. */
+    private final Set<String> unlistedTokenVariables = ConcurrentHashMap.newKeySet();
 
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
     public GitHubRegistryClient(JsonMapperFactory json) {
-        this(Duration.ofMinutes(10), Duration.ofSeconds(20), json);
-    }
-
-    public GitHubRegistryClient(Duration ttl, Duration timeout, JsonMapperFactory json) {
-        this(ttl, timeout, System::getenv, json);
+        this(Duration.ofMinutes(10), Duration.ofSeconds(20), System::getenv, RegistryAccess.defaults(), json);
     }
 
     public GitHubRegistryClient(Duration ttl, Duration timeout, Function<String, String> env, JsonMapperFactory json) {
+        this(ttl, timeout, env, RegistryAccess.defaults(), json);
+    }
+
+    public GitHubRegistryClient(Duration ttl, Duration timeout, Function<String, String> env, RegistryAccess access,
+                                JsonMapperFactory json) {
         this.ttl = ttl == null ? Duration.ZERO : ttl;
         this.timeout = timeout == null ? Duration.ofSeconds(20) : timeout;
         this.env = env == null ? name -> null : env;
+        this.access = access == null ? RegistryAccess.defaults() : access;
         this.objectMapper = json.create();
+        // Redirects are followed by hand, so that each hop is checked against the allowed hosts.
         this.http = HttpClient.newBuilder()
                 .connectTimeout(this.timeout)
-                .followRedirects(HttpClient.Redirect.NORMAL)
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
+    }
+
+    @Override
+    public void check(RegistrySource source, RegistrySource stored) {
+        try {
+            access.checkSaved(source, stored);
+        } catch (IllegalArgumentException e) {
+            throw new RegistryException("'" + source.baseUrl() + "' is not a URL", e);
+        }
     }
 
     @Override
@@ -195,24 +215,18 @@ public class GitHubRegistryClient implements RegistryClient {
     }
 
     private String get(RegistrySource source, String url) {
-        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(timeout)
-                .header("Accept", "text/plain, application/json, */*")
-                .header("User-Agent", "mindconnect-registry")
-                .GET();
         String token = token(source);
-        if (token != null) {
-            request.header("Authorization", "Bearer " + token);
-        }
-        HttpResponse<byte[]> response;
-        try {
-            response = http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
-        } catch (IOException e) {
-            throw new RegistryException("Registry " + source.coordinates() + " is unreachable: "
-                    + e.getMessage(), e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RegistryException("Reading registry " + source.coordinates() + " was interrupted", e);
+        URI target = uri(url);
+        HttpResponse<byte[]> response = send(source, target, token);
+        for (int hop = 0; isRedirect(response.statusCode()); hop++) {
+            if (hop == MAX_REDIRECTS) {
+                throw new RegistryException("Registry " + source.coordinates() + " redirected more than "
+                        + MAX_REDIRECTS + " times for " + fileOf(url));
+            }
+            String location = response.headers().firstValue("Location").orElseThrow(() -> new RegistryException(
+                    "Registry " + source.coordinates() + " redirected without a location for " + fileOf(url)));
+            target = nextHop(target, location);
+            response = send(source, target, token);
         }
         if (response.statusCode() == 404) {
             throw new RegistryException("Registry " + source.coordinates() + " has no " + fileOf(url)
@@ -237,9 +251,64 @@ public class GitHubRegistryClient implements RegistryClient {
         return new String(body, StandardCharsets.UTF_8);
     }
 
-    /** The token a source names, from the environment — {@code null} for a public repository. */
-    private String token(RegistrySource source) {
+    private HttpResponse<byte[]> send(RegistrySource source, URI target, String token) {
+        access.checkUrl(target);
+        HttpRequest.Builder request = HttpRequest.newBuilder(target)
+                .timeout(timeout)
+                .header("Accept", "text/plain, application/json, */*")
+                .header("User-Agent", "mindconnect-registry")
+                .GET();
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
+        }
+        try {
+            return http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+        } catch (IOException e) {
+            throw new RegistryException("Registry " + source.coordinates() + " is unreachable: "
+                    + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RegistryException("Reading registry " + source.coordinates() + " was interrupted", e);
+        }
+    }
+
+    /** Where a redirect from {@code current} leads, refused unless it is https on an allowed host. */
+    URI nextHop(URI current, String location) {
+        URI next;
+        try {
+            next = current.resolve(location);
+        } catch (IllegalArgumentException e) {
+            throw new RegistryException("A registry redirected to '" + location + "', which is not a URL", e);
+        }
+        access.checkUrl(next);
+        return next;
+    }
+
+    private static boolean isRedirect(int status) {
+        return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+    }
+
+    private static URI uri(String url) {
+        try {
+            return URI.create(url);
+        } catch (IllegalArgumentException e) {
+            throw new RegistryException("'" + url + "' is not a URL", e);
+        }
+    }
+
+    /**
+     * The token a source names, from the environment — {@code null} for a public repository.
+     * A variable the operator did not list is still read when a source names it: sources are
+     * checked when saved, so such a source was saved before the list existed. It is warned
+     * about once, and works only towards the allowed hosts.
+     */
+    String token(RegistrySource source) {
         if (source.tokenEnvVar() == null) return null;
+        if (!access.allowsToken(source.tokenEnvVar()) && unlistedTokenVariables.add(source.tokenEnvVar())) {
+            log.warn("Registry {} reads its token from {}, which is not listed in mindconnect.{}; it was saved "
+                            + "before that list existed and is read for now — add the variable to the list",
+                    source.coordinates(), source.tokenEnvVar(), GitHubRegistryClientPlugin.TOKEN_ENV_VARS.key());
+        }
         String value = env.apply(source.tokenEnvVar());
         if (value == null || value.isBlank()) {
             log.warn("Registry {} names the token variable {}, which is not set",

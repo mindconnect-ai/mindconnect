@@ -74,6 +74,8 @@ public class DefaultRegistryService implements RegistryService {
 
     @Override
     public RegistrySource saveSource(RegistrySource source) {
+        client.check(source, source.id() == null ? null
+                : registrySourceRepository.findById(source.id()).orElse(null));
         return registrySourceRepository.save(source);
     }
 
