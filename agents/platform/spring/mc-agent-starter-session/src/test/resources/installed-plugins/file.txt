@@ -82,7 +82,6 @@ ai.mindconnect.agent.session.port.out.SessionEventPublisher <- runtime
 ai.mindconnect.agent.session.port.out.SessionMessageRepository <- session-repository-file
 ai.mindconnect.agent.session.port.out.SessionRepository <- session-repository-file
 ai.mindconnect.agent.session.port.out.SessionStore <- management
-ai.mindconnect.agent.session.port.out.SubAgentInheritance <- application
 ai.mindconnect.agent.session.port.out.TokenCounter <- tokenizer
 ai.mindconnect.agent.session.service.SessionEventHub <- runtime
 ai.mindconnect.agent.session.taskqueue.service.QueuedBackgroundWork <- runtime
@@ -165,7 +164,7 @@ model.call [before=[ai.mindconnect.agent.plugin.memory.MemoryPlugin, ai.mindconn
 tool.call [before=[ai.mindconnect.agent.plugin.permission.PermissionPlugin], after=[ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin], around=[], listeners=[]]
 tool.offer [before=[], after=[ai.mindconnect.agent.session.builder.SessionPluginList, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin, ai.mindconnect.agent.plugin.subagent.SubAgentPlugin, ai.mindconnect.agent.plugin.permission.PermissionPlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin], around=[], listeners=[ai.mindconnect.agent.session.builder.SessionPluginList]]
 turn.end [before=[], after=[], around=[], listeners=[ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin]]
-turn.input [before=[ai.mindconnect.agent.plugin.guard.InputGuardPlugin, ai.mindconnect.agent.management.ManagementPlugin, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin], after=[], around=[], listeners=[]]
+turn.input [before=[ai.mindconnect.agent.plugin.guard.InputGuardPlugin, ai.mindconnect.agent.management.StoredAgentSessions, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin], after=[], around=[], listeners=[]]
 == values
 data.base-dir=<data>
 tools.warm-up-at-start=false

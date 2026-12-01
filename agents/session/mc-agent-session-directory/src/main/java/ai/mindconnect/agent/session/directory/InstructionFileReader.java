@@ -98,22 +98,24 @@ public final class InstructionFileReader {
                 found);
     }
 
-    /** {@code null} when the user scope is off or the user id cannot safely fill the placeholder. */
+    /**
+     * {@code null} when the user scope is off, or the template carries {@link UserPath#USER_PLACEHOLDER}
+     * and there is no user. The id fills the placeholder as {@link UserPath#pathSafe} makes it, so
+     * the directory is the one the user's home and skills use.
+     */
     public Path userDir(String userId) {
         if (userDirTemplate == null) return null;
-        if (!userDirTemplate.contains(UserPath.USER_PLACEHOLDER)) return pathOf(userDirTemplate);
-        if (!isSafeSegment(userId)) {
-            log.debug("No user instructions: '{}' is not usable as a directory name", userId);
-            return null;
-        }
-        return pathOf(userDirTemplate.replace(UserPath.USER_PLACEHOLDER, userId));
+        if (!userDirTemplate.contains(UserPath.USER_PLACEHOLDER)) return expanded(userDirTemplate);
+        if (userId == null || userId.isBlank()) return null;
+        return expanded(userDirTemplate.replace(UserPath.USER_PLACEHOLDER, UserPath.pathSafe(userId)));
     }
 
-    /** A user id may name one directory, and must not climb out of it. */
-    private static boolean isSafeSegment(String userId) {
-        return userId != null && !userId.isBlank()
-                && userId.indexOf('/') < 0 && userId.indexOf('\\') < 0
-                && !userId.contains("..") && !userId.equals(".");
+    private static Path expanded(String template) {
+        try {
+            return UserPath.expand(template);
+        } catch (InvalidPathException e) {
+            return null;
+        }
     }
 
     private static Path pathOf(String value) {

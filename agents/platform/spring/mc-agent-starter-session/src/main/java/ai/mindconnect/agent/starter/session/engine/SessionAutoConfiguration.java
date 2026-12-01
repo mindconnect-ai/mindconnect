@@ -4,11 +4,9 @@ import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
-import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import javax.sql.DataSource;
 
@@ -29,7 +27,6 @@ import org.springframework.core.env.Environment;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.SessionDirectoryCleanup;
@@ -159,10 +156,6 @@ public class SessionAutoConfiguration {
                     if (InstallationSetting.MEMORY.equals(taskQueue)) {
                         into.provide(TaskQueue.class, () -> taskQueue(into));
                     }
-                    // A sub-agent works where its caller works; what is kept of the caller's session alone —
-                    // its conversation, its title, its attachments — stays the caller's.
-                    into.provide(SubAgentInheritance.class, () -> Set.of(Session.WORKING_DIRECTORY,
-                            Session.ADDITIONAL_DIRECTORIES)::contains);
                     Optional.ofNullable(blankToNull(environment.getProperty("mindconnect.agent.stateless.llm-config-name")))
                             .ifPresent(name -> into.provide(BackgroundModel.class,
                                     () -> BackgroundModel.named(name)));

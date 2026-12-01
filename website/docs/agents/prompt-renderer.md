@@ -120,8 +120,13 @@ mindconnect:
       user-dir: /srv/mindconnect/users/{user}
 ```
 
-The user id fills the placeholder and may name one directory only: an id
-carrying a separator or `..` is refused rather than allowed to climb out.
+The user id fills the placeholder the same way it does in
+`mindconnect.users.home`, so both can point at the same directory: an id of
+letters, digits, `.`, `-` and `_` that does not start with a dot is used as it
+is; any other id is reduced to those characters and gets `+` and a short hash
+of the id appended (`alice@example.com` → `alice_example.com+…`). An id can
+therefore never climb out of its directory or land in another user's. A
+leading `~` stands for the service account's home.
 `off` as the value drops the user scope, leaving only the project's file.
 
 ## Adding your own variable

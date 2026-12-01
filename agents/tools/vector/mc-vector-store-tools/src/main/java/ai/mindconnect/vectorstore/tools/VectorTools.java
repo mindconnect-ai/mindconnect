@@ -51,7 +51,7 @@ import java.util.Map;
 public final class VectorTools {
 
     /** The name prefix of a chat's upload store: {@code session-<sessionId>}. */
-    public static final String SESSION_STORE_PREFIX = "session-";
+    public static final String SESSION_STORE_PREFIX = ChatStorePolicy.CHAT_STORE_PREFIX;
 
     private VectorTools() {}
 
@@ -366,58 +366,35 @@ public final class VectorTools {
     }
 
     /**
-     * A chat's upload store ({@code SESSION} scope or a {@code session-} name) is
-     * its owner's: a tool reaches it only when running for that user, inside a
-     * chat. Without an owner only its own chat reaches it, or the model could
-     * create {@code session-<other>} and read what lands there later. A call
-     * outside any chat reaches no chat's store: such runs act as a fixed
-     * {@code workflow} user, a name a real account may have. Other stores are
-     * knowledge bases and stay open.
+     * {@link ChatStorePolicy} for a tool call: the call's user counts only inside a chat, and the
+     * chat is the call's session or the top of its sub-agent chain. A call outside any chat
+     * reaches no chat's store: such runs act as a fixed {@code workflow} user, a name a real
+     * account may have.
      *
      * @return the tool's error text, or {@code null} when access is fine
      */
     static String refusedStore(VectorStores stores, String storeName, ToolCallScope callScope) {
         VectorStoreInstance registered = stores.registry().instance(storeName).orElse(null);
-        boolean chatStore = storeName.startsWith(SESSION_STORE_PREFIX)
-                || (registered != null && registered.scope() == VectorStoreInstance.Scope.SESSION);
-        if (!chatStore) {
-            return null;
-        }
-        if (registered != null && registered.owner() != null) {
-            UserId user = callScope == null || callScope.sessionId().isEmpty() ? null : callScope.userId().orElse(null);
-            return user != null && registered.owner().equals(user.value()) ? null : refusal(storeName);
-        }
-        return ownChat(storeName, registered, callScope) ? null : refusal(storeName);
+        UserId user = callScope == null || callScope.sessionId().isEmpty() ? null : callScope.userId().orElse(null);
+        return ChatStorePolicy.reachable(storeName, registered, user, session -> inChat(session, callScope))
+                ? null : refusal(storeName);
     }
 
     /** The chat whose own upload store {@code storeName} is — the call's session or its root — or null. */
     static SessionId ownChatStore(String storeName, ToolCallScope scope) {
-        if (scope == null) {
-            return null;
-        }
-        for (SessionId session : new SessionId[]{scope.sessionId().orElse(null), scope.rootSessionId().orElse(null)}) {
-            if (session != null && storeName.equals(sessionStoreName(session))) {
-                return session;
-            }
-        }
-        return null;
+        return ChatStorePolicy.nameSession(storeName)
+                .filter(session -> inChat(session, scope))
+                .map(SessionId::of)
+                .orElse(null);
     }
 
-    /** Whether the call runs in the chat the store is named or registered for, or in a sub-agent of it. */
-    private static boolean ownChat(String storeName, VectorStoreInstance registered, ToolCallScope scope) {
+    /** Whether the call runs in the chat with this session id, or in a sub-agent of it. */
+    private static boolean inChat(String session, ToolCallScope scope) {
         if (scope == null) {
             return false;
         }
-        for (SessionId session : new SessionId[]{scope.sessionId().orElse(null), scope.rootSessionId().orElse(null)}) {
-            if (session == null) {
-                continue;
-            }
-            if (storeName.equals(sessionStoreName(session))
-                    || (registered != null && session.value().equals(registered.scopeRef()))) {
-                return true;
-            }
-        }
-        return false;
+        return scope.sessionId().map(SessionId::value).filter(session::equals).isPresent()
+                || scope.rootSessionId().map(SessionId::value).filter(session::equals).isPresent();
     }
 
     private static String refusal(String storeName) {
