@@ -45,6 +45,11 @@ same with a remote server, DeepWiki, over streamable HTTP: `McpServer.http("deep
 - `mcpServer(server…)` (needs `mc-agent-tools-mcp`, optional in the builder) connects a server the
   first time its tools are asked for; closing the loop ends the connection.
 
+With `DirectorySessionRuntimeBuilder`, which has no `mcpServer(…)`, the same servers come in as
+`.toolResolver(McpToolResolver.of(McpServer.process(…), McpServer.http(…)))` with `mc-agent-tools-mcp`
+on the class path; [`DirectoryBuilderMcpTest`](src/test/java/ai/mindconnect/demo/mcp/DirectoryBuilderMcpTest.java)
+shows it against `OrderMcpServer` with a scripted model.
+
 [`UserMcpDemo`](src/main/java/ai/mindconnect/demo/mcp/UserMcpDemo.java) goes one level up: a session
 runtime with `McpGatewayPlugin` and `FileMcpStorePlugin`, where a server is registered once on files
 and a user's row `group:mcp/orders` in `UserToolService` switches its tools on for that user only. The

@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.service.CallerSessionAccess;
 import ai.mindconnect.adminui.service.SessionCost;
 import ai.mindconnect.adminui.service.SessionCostService;
 import ai.mindconnect.adminui.ui.component.SessionUsageComponent;
@@ -38,11 +39,15 @@ public class SessionUsageUiController {
     private final SessionManagement sessionManagement;
     private final AgentManagement agentManagement;
     private final SessionCostService sessionCostService;
+    /** Whether the caller may look into a session: its owner or an admin of its namespace. */
+    private final CallerSessionAccess sessionAccess;
 
-    public SessionUsageUiController(PluginRegistry registry, SessionCostService sessionCostService) {
+    public SessionUsageUiController(PluginRegistry registry, SessionCostService sessionCostService,
+                                    CallerSessionAccess sessionAccess) {
         this.sessionManagement = registry.get(SessionManagement.class);
         this.agentManagement = registry.get(AgentManagement.class);
         this.sessionCostService = sessionCostService;
+        this.sessionAccess = sessionAccess;
     }
 
     /** The session's usage and cost, those of its child sessions included. */
@@ -50,6 +55,10 @@ public class SessionUsageUiController {
     public ResponseEntity<?> sessionUsage(@PathVariable("sessionId") String sessionIdValue,
                                           @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
+        // Someone else's session in a namespace the caller does not administer is not found.
+        if (sessionAccess.ownedOrAdministered(sessionId).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
         return sessionCostService.costOf(sessionId)
                 .<ResponseEntity<?>>map(cost -> {
                     UiPage page = page("/admin/sessions/" + sessionId.value() + "/usage",

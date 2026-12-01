@@ -132,7 +132,7 @@ public final class AgentRuntimeBackend {
         UserId user = caller.get();
         try {
             return sessionManagement().find(runtimeId(sessionId))
-                    .filter(session -> session.userId() != null && user.value().equals(session.userId().value()));
+                    .filter(session -> session.isOwnedBy(user));
         } catch (RuntimeException e) {
             return Optional.empty();
         }

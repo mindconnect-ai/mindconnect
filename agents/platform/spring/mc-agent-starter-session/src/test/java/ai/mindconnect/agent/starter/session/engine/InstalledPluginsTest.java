@@ -27,7 +27,8 @@ import ai.mindconnect.plugin.PluginRegistry;
  * plugins without contributions, hooks or a rival service stand elsewhere in the list, the scope is
  * the host's, the data directory is set in code and two more settings are read. A plugin moved in
  * the list shows here; so does a contribution or a hook whose order changed, which changes a prompt
- * or the tools offered.
+ * or the tools offered. Postgres persistence is told in {@code mc-agent-starter-postgres}, which
+ * brings its stores.
  */
 class InstalledPluginsTest {
 
@@ -35,7 +36,7 @@ class InstalledPluginsTest {
     Path dataDirectory;
 
     @ParameterizedTest
-    @ValueSource(strings = {"file", "postgres", "memory"})
+    @ValueSource(strings = {"file", "memory"})
     void the_runtime_holds_what_it_held_before(String persistence) {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))

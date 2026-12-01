@@ -61,7 +61,7 @@ The modules lie in one directory per level:
 | `tools/` | The tool SPI (`core/mc-agent-tool-api`) and the tools: built-in in `core/`, mail and calendar in `office/`, MCP servers in `mcp/`, knowledge in `vector/` | `mc-agent-tools`, `mc-agent-tools-web` |
 | `vectorstore/` | The vector store the knowledge tools and uploaded files are indexed in: an SPI with a backend on files and one on pgvector | `mc-vector-store` |
 | `management/` | The product core without Spring: stored agents and sessions, skills, migration, users, namespaces, credentials, extensions, the registry | `mc-agent-management-builder` (`ManagementRuntimeBuilder`) |
-| `platform/` | Delivery: the protocol, `mc-agent-local` and `mc` (`mc-agent-command-app`) in plain Java; under `platform/spring/` the starters, the REST and screen libraries, security and the applications | `mc-agent-local`, `mc-agent-starter-session` |
+| `platform/` | Delivery: the protocol, `mc-agent-session-directory-builder` and `mc` (`mc-agent-command-app`) in plain Java; under `platform/spring/` the starters, the REST and screen libraries, security and the applications | `mc-agent-session-directory-builder`, `mc-agent-starter-session` |
 | `demo/` | Runnable examples, not published | |
 
 The loop knows no session and no management, the session and the tools know no

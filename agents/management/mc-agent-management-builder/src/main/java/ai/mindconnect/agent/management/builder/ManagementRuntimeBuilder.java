@@ -163,7 +163,7 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
-     * Where the user's files and the data live, laid out as {@code LocalSessionRuntimeBuilder} lays
+     * Where the user's files and the data live, laid out as {@code DirectorySessionRuntimeBuilder} lays
      * out its home: the data in {@code data/}, the user's {@code AGENTS.md}, their skills in
      * {@code skills/}, their {@code settings.json} and their agents in {@code agents/}, and the
      * agents of each session's project — {@link #dataDirectory}, {@link #instructionFiles},

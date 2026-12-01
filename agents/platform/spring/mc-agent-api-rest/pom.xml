@@ -44,6 +44,12 @@
             <artifactId>mc-agent-management-api</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Whether a caller administers the namespace a session lives in (SessionAccess). -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-namespace-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Turns run on the runtime on the plugin kernel, behind the chat service the bridge offers. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

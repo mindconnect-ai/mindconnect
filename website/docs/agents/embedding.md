@@ -493,7 +493,7 @@ session are read only where the program says so: `instructionFiles(userDirectory
 (`.mindconnect/agents`), `userAgents(directory)` (the user's agents, same format; a project's agent
 of the same name wins), `settingsFiles(userDirectory)` (permission rules and model settings, below).
 `home(Path)` does all five and `dataDirectory(home/data)` at once, laid out as
-`LocalSessionRuntimeBuilder` lays out its home (`SettingsFilePlugin.DEFAULT_HOME`, `~/.mindconnect`).
+`DirectorySessionRuntimeBuilder` lays out its home (`SettingsFilePlugin.DEFAULT_HOME`, `~/.mindconnect`).
 
 The directory adapters these switches turn on live on the session level, in
 `mc-agent-session-directory`: `DirectoryPromptPlugin`, `SkillFilePlugin`, `ProjectAgentPlugin`,
@@ -502,14 +502,14 @@ below the files: project over user over stored.
 
 ### One person on one machine, without management
 
-`LocalSessionRuntimeBuilder` (`mc-agent-local`) builds a `SessionRuntime` with everything under one
+`DirectorySessionRuntimeBuilder` (`mc-agent-session-directory-builder`) builds a `SessionRuntime` with everything under one
 home (`~/.mindconnect` unless `home(path)` says otherwise) — `AGENTS.md`, `skills/`, `agents/`,
 `settings.json`, the sessions on files in `data/` — every file of the working directory read, the
 built-in tools working there, for `SessionSpec.LOCAL_USER`. There are no stored agents: agents come
 from code (`agent(…)`), the project and the home.
 
 ```java
-try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).agent(coder).build()) {
+try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().model(config).agent(coder).build()) {
     SessionId session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project)).id();
     try (Subscription events = runtime.subscribe(SessionSpec.LOCAL_USER, event ->
             System.out.println(event.sessionId().value() + " " + event.kind()))) {
@@ -518,7 +518,7 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).age
 }
 ```
 
-`ParallelSessionsDemo` and `ProjectDirectoryDemo` in `agents/demo/mc-agent-local-demo` show both.
+`ParallelSessionsDemo` and `ProjectDirectoryDemo` in `agents/demo/mc-agent-directory-demo` show both.
 
 #### A harness of one's own
 
@@ -543,13 +543,32 @@ builder installs:
 - **A rule given in code** is weighed with the settings files' rules, the strongest holding: a
   `deny` or an `ask` given here holds against a file's `allow`.
 
-There is no `mcpServer(…)`: the MCP client is a foreign library `mc-agent-local` does not bring. Nor
+There is no `mcpServer(…)`: the MCP client is a foreign library `mc-agent-session-directory-builder` does not bring. Nor
 is there `tools(…)` (every built-in tool is on), `approvalMemory(…)` ("allow for good" is kept in the
 home's settings file), `skillResolver(…)`, `agentResolver(…)` or `registry(…)`. A program that needs
 one of those puts its runtime together with `SessionRuntimeBuilder`.
 
+**MCP servers** come in through `toolResolver(…)`: add `mc-agent-tools-mcp` and hand over the
+resolver `mcpServer(…)` would have made. The runtime closes it, and with it the connections; an
+agent is offered the server's tools its definition names, and each asks first unless a rule allows it:
+
 ```java
-try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
+try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
+        .model(config)
+        .toolResolver(McpToolResolver.of(
+                McpServer.process("fs", "npx", "-y", "@modelcontextprotocol/server-filesystem", project.toString()),
+                McpServer.http("docs", "https://mcp.example.com/mcp").withHeader("Authorization", "Bearer " + token)))
+        .permissionRule(PermissionRule.allow("fs_read_text_file"))
+        .build()) {
+    …
+}
+```
+
+`DirectoryBuilderMcpTest` in `agents/demo/mc-agent-mcp-demo` runs this with a stdio server of its own
+and a scripted model.
+
+```java
+try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
         .model(config)
         .agent(companyCoder)
         .tool(Tool.of("look_up_ticket", "Looks a ticket up by its key.", schema, arguments -> tracker.find(arguments)))
@@ -565,12 +584,12 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
 }
 ```
 
-`CompanyHarnessDemo` in `agents/demo/mc-agent-local-demo` is this `main` in full.
+`CompanyHarnessDemo` in `agents/demo/mc-agent-directory-demo` is this `main` in full.
 
 #### Settings files
 
 With `SettingsFilePlugin` — `settingsFiles(userDirectory)` of `ManagementRuntimeBuilder`, always on
-in `LocalSessionRuntimeBuilder` and in the command-line tool `mc` (`mc-agent-command-app`) — two
+in `DirectorySessionRuntimeBuilder` and in the command-line tool `mc` (`mc-agent-command-app`) — two
 `settings.json` files hold for a session: the user's `<home>/settings.json` and the project's
 `<working directory>/.mindconnect/settings.json`. Every field is optional; a missing or empty file
 says nothing, a malformed one or a field of the wrong type is an error naming the file and the
@@ -607,7 +626,7 @@ field. Read on every tool call, so an edit holds from the next one.
   `ask` from any source; an `askEveryTime` rule is satisfied by none, and "always" is not written
   for it — the answer lets that one call run.
 - **The model fields** of the user's file are the user's default, below the session's and the
-  agent's. `LocalSessionRuntimeBuilder.build()` refuses a `model` that none of the configs given to
+  agent's. `DirectorySessionRuntimeBuilder.build()` refuses a `model` that none of the configs given to
   `model(LlmConfig...)` is called, naming the file.
 
 The user's agents in `<home>/agents/<name>.md` (the format of a project's `.mindconnect/agents`) are

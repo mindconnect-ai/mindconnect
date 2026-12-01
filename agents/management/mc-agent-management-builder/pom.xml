@@ -21,8 +21,8 @@
         and the built-in tools working in each session's directory; the files around a session
         (instruction files, skills, a project's agents) are read only where the program switches them
         on. What it builds is the management API's ManagementRuntime. Built on SessionRuntimeBuilder;
-        no Spring. A harness on one machine without management uses LocalSessionRuntimeBuilder of
-        mc-agent-local.
+        no Spring. A harness on one machine without management uses DirectorySessionRuntimeBuilder of
+        mc-agent-session-directory-builder.
     </description>
 
     <dependencies>

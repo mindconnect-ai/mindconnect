@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptRenderer;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -53,7 +54,7 @@ final class RuntimeOpener {
     }
 
     /**
-     * The local harness's runtime on the management's file stores. Switched off for a process that
+     * The runtime of the home's directories on the management's file stores. Switched off for a process that
      * lives for one command: the tools' providers are bound when a tool is used, not at the start,
      * and no title is generated in the background, since the end of the process would cut its
      * model call off and the next process would start it again. An approval has no time limit: a
@@ -70,7 +71,9 @@ final class RuntimeOpener {
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
                 .setting(TaskQueuePlugin.RUN_WORKERS, turn)
-                .without(SessionTitleGeneratorPlugin.class);
+                .without(SessionTitleGeneratorPlugin.class)
+                // Stored agents write their instructions as Pebble templates, as the Spring apps render them.
+                .promptRenderer(new PebblePromptRenderer());
         model.configure(builder, home, turn);
         return builder.build();
     }

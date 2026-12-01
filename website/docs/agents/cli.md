@@ -94,22 +94,32 @@ opening the session again, shows what is still open.
 
 ## Where data lives
 
-The CLI persists under one root, `mindconnect.data.base-dir`
-(default `data`):
+The CLI and [`mc`](#mc-the-runtime-as-a-shell-command) work on the same data:
+`~/.mindconnect/data` (`$MC_HOME/data` when `MC_HOME` is set), namespace
+`local`, user `local`. Sessions, stored agents, LLM configs, traces and the
+turns' task queue (`mindconnect.task-queue.store=file`) are kept on files there,
+so a session opened in one is listed and continued in the other, and a turn
+that waits for an approval outlives the process. Below the data directory each
+namespace has a folder of its own (`local/`), beside `system/` (users and
+namespaces) and `task-queue/`.
 
-- `data/system/agents` — agent definitions
-- `data/system/llm-configs` — LLM configs
-- `data/conversations/<conversationId>/` — conversation history, incl. `traces/`
-- `data/<namespace>/sessions/<sessionId>/` — a session: `session.json`, its
-  working memory and its `workspace` files
-- `data/<namespace>/users/<userId>/workspace` — the user's own workspace files
+| Property | Default | What it is |
+|----------|---------|------------|
+| `mindconnect.data.base-dir` | `${MC_HOME:~/.mindconnect}/data` | where the data lives |
+| `mindconnect.user.id` | `local` | whose sessions the CLI lists and opens |
+| `mindconnect.namespace` | `local` (`MC_NAMESPACE`) | the folder below the data directory |
+| `mindconnect.task-queue.store` | `file` | where the turns' tasks are kept |
 
-One process serves a namespace: a second process opening the same namespace of
-the same data directory (the Admin UI, say, while the CLI runs)
-stops at startup with a message saying so.
+The data directory is one process's at a time: while the CLI runs, `mc` (or
+the Admin UI on the same directory) waits or stops with a message saying so.
 
-The user id defaults to `mindconnect.user.id` from `application.yaml` — override
-it to keep data per user.
+:::note Data of an earlier CLI
+The CLI used to keep its data in `./data` of the directory it was started in,
+as user `mcuser`. That data is left where it is — nothing is moved, merged or
+deleted. When the CLI finds it, it prints one line saying where it is; to work
+with it, start the CLI with
+`--mindconnect.data.base-dir=<that directory> --mindconnect.user.id=mcuser`.
+:::
 
 ## When to use the CLI vs. the Admin UI
 
@@ -161,7 +171,10 @@ leaves the session on the definition it last ran on. A turn that waits keeps
 the agent it started with when `resume` answers it.
 
 The models are the `llm-configs/*.json` files in the format of the Spring CLI's
-seed files (`initial-data/llm-configs`). `${VAR}` placeholders are resolved from
+seed files (`initial-data/llm-configs`), and beside them the LLM configs stored
+in the data directory — the ones the Spring CLI keeps there; a stored config
+takes the place of a file's of the same name. Stored agents' instructions are
+rendered as Pebble templates, as the Spring apps render them. `${VAR}` placeholders are resolved from
 the environment when the model is called. The default is the `model` of
 `settings.json`, else the first config by file name. Without configs the model
 is OpenAI's `gpt-6-luna` with the key from `OPENAI_API_KEY`. `ask` and `resume`

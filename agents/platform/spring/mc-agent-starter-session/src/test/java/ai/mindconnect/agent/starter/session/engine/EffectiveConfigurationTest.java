@@ -9,11 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import javax.sql.DataSource;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -41,7 +38,6 @@ import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.plugin.toolregistry.ToolSettingSource;
-import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.workflow.persistence.port.WorkflowPartition;
 
@@ -49,7 +45,8 @@ import ai.mindconnect.workflow.persistence.port.WorkflowPartition;
  * What a representative set of properties makes of the runtime, read off its behaviour: the
  * namespace it works in, where it keeps its files, how many traces a session keeps, how deep
  * sub-agents may go, that credentials are encrypted and which file store holds the uploads.
- * Written before the plugins took their values from settings, and kept green after.
+ * Written before the plugins took their values from settings, and kept green after. A Postgres
+ * installation is told in {@code mc-agent-starter-postgres}, which brings its stores.
  */
 class EffectiveConfigurationTest {
 
@@ -115,53 +112,6 @@ class EffectiveConfigurationTest {
                             .contains(dataDirectory.toString());
                     assertThat(registry.get(LlmScopeSupplier.class).namespace()).isEqualTo("acme");
                     assertThat(registry.get(WorkflowPartition.class).partition()).isEqualTo("acme");
-                });
-    }
-
-    /**
-     * A Postgres installation, as far as it goes without a database: the stores are made on first
-     * use, so the runtime is built, and what it would keep where is read off its services.
-     */
-    @Test
-    void a_postgres_installation_keeps_its_uploads_in_the_database_unless_told_otherwise() {
-        postgres().run(context -> {
-            PluginRegistry registry = context.getBean(PluginRegistry.class);
-            assertThat(registry.get(ToolSettingSource.class).get("fileStoreBackend")).contains("postgres");
-            // The store in the database opens its table when it is made: it is the one asked.
-            assertThatThrownBy(() -> registry.get(FileStore.class)).hasStackTraceContaining("PgFileStore.initSchema");
-            assertThat(registry.get(LlmRepositoryFactory.class).getClass().getSimpleName())
-                    .isEqualTo("PgLlmRepositoryFactory");
-            assertThat(registry.get(LlmScopeSupplier.class).namespace()).isEqualTo("acme");
-        });
-        postgres().withPropertyValues("mindconnect.file-store.backend=filesystem").run(context -> {
-            PluginRegistry registry = context.getBean(PluginRegistry.class);
-            assertThat(registry.get(ToolSettingSource.class).get("fileStoreBackend")).contains("filesystem");
-            assertThat(registry.get(FileStore.class).getClass().getSimpleName()).isEqualTo(FILE_STORE);
-        });
-    }
-
-    /** Postgres persistence on a database nobody reaches: nothing here may open a connection. */
-    private ApplicationContextRunner postgres() {
-        return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
-                .withPropertyValues(
-                        "mindconnect.data.base-dir=" + dataDirectory,
-                        "mindconnect.namespace=acme",
-                        "mindconnect.persistence=postgres",
-                        "mindconnect.migrations.enabled=false")
-                // The exports are made when asked: each store in Postgres opens its table when made.
-                .withBean(LazyInitializationBeanFactoryPostProcessor.class, LazyInitializationBeanFactoryPostProcessor::new)
-                .withBean(DataSource.class, () -> new UnreachableDataSource())
-                .withBean(Plugin.class, () -> new Plugin() {
-                    @Override
-                    public String name() {
-                        return "test-model";
-                    }
-
-                    @Override
-                    public void install(PluginRegistry registry) {
-                        registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { });
-                    }
                 });
     }
 

@@ -41,7 +41,7 @@ import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
  * <pre>{@code
  * LlmConfig config = LlmConfig.builder()
  *         .provider(StandardLlmModelProvider.OPENAI)
- *         .model("gpt-5.4-mini")
+ *         .model("gpt-6-luna")
  *         .apiKey(System.getenv("OPENAI_API_KEY"))
  *         .build();
  * try (LlmGatewayBundle llm = new LlmGatewayBuilder().config(config).build()) {

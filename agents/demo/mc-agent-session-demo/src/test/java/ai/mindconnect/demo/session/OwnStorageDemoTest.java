@@ -3,18 +3,12 @@ package ai.mindconnect.demo.session;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
@@ -35,19 +29,6 @@ import ai.mindconnect.plugin.Plugin;
 @Timeout(30)
 class OwnStorageDemoTest extends SessionStoreContract {
 
-    /** Answers every request with "Canberra." */
-    static final class FixedModel implements ModelGateway {
-
-        @Override
-        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
-            return LlmAnswer.of(List.of(TurnMessage.assistant("Canberra.")), Usage.ZERO);
-        }
-
-        @Override
-        public void cancel(String requestId) {
-        }
-    }
-
     private UserStore contracted;
 
     @Override
@@ -64,7 +45,7 @@ class OwnStorageDemoTest extends SessionStoreContract {
     @Test
     void after_a_turn_the_programs_store_holds_the_session_and_its_messages() {
         UserStore store = new UserStore();
-        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(new FixedModel())
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer("Canberra."))
                 .without(SessionTitleGeneratorPlugin.class)
                 .plugin(Plugin.of("user-store", registry -> {
                     registry.provide(SessionRepository.class, () -> store);

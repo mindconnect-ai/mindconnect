@@ -3,6 +3,8 @@ package ai.mindconnect.demo.mcp;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.List;
 
 import ai.mindconnect.agent.UserId;
@@ -19,6 +21,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tools.mcp.McpServer;
+import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpStorePlugin;
@@ -38,6 +41,12 @@ import ai.mindconnect.user.port.in.UserToolService;
  * brings the server's tools into that user's sessions, and switching the row off takes them out again.
  * A second runtime over the same directory finds the registration and the row where the first left them.
  *
+ * <p>The users' own variables are kept encrypted, as in every program that stores users: the key is the
+ * setting {@code LlmGatewayPlugin.ENCRYPTION_KEY}, taken from where a real program keeps its secrets —
+ * here {@code MINDCONNECT_ENCRYPTION_SECRET_KEY}, the Admin UI's variable — and never from the data
+ * directory. Without it the demo makes one for this run, since its data lives in a temporary
+ * directory that is gone with it; a program whose data outlives it must keep the same key.
+ *
  * <p>The server is {@link OrderMcpServer}, started with this program's own {@code java}: no network, no
  * {@code npx}. It needs its own JVM with the class path in {@code java.class.path}, so {@code exec:exec}
  * rather than {@code exec:java}; run with {@code OPENAI_API_KEY} set (one paid turn):
@@ -55,8 +64,10 @@ public final class UserMcpDemo {
         AgentDefinition assistant = AgentDefinition.of("assistant", "Answers questions about orders.",
                 "Look things up with your tools, then answer in one short sentence.");
 
+        String encryptionKey = encryptionKey();
+
         PluginRegistry registry = new DefaultPluginRegistry();
-        try (SessionRuntime runtime = runtimeOver(dataDirectory, registry)) {
+        try (SessionRuntime runtime = runtimeOver(dataDirectory, encryptionKey, registry)) {
             McpRegistryAdmin mcpRegistryAdmin = registry.get(McpRegistryAdmin.class);
             UserToolService userToolService = registry.get(UserToolService.class);
 
@@ -83,7 +94,7 @@ public final class UserMcpDemo {
         System.out.println("--- the runtime is closed; a new one reads " + dataDirectory + " ---");
 
         registry = new DefaultPluginRegistry();
-        try (SessionRuntime runtime = runtimeOver(dataDirectory, registry)) {
+        try (SessionRuntime runtime = runtimeOver(dataDirectory, encryptionKey, registry)) {
             System.out.println("5. Registered: " + registry.get(McpRegistryAdmin.class).all().stream()
                     .map(server -> server.id().value()).toList());
             registry.get(UserToolService.class).of(ada).forEach(row ->
@@ -91,7 +102,18 @@ public final class UserMcpDemo {
         }
     }
 
-    private static SessionRuntime runtimeOver(Path dataDirectory, PluginRegistry registry) {
+    /** The program's key: from its environment, else one for this run (32 characters, an AES-256 key). */
+    private static String encryptionKey() {
+        String configured = System.getenv("MINDCONNECT_ENCRYPTION_SECRET_KEY");
+        if (configured != null && !configured.isBlank()) {
+            return configured;
+        }
+        byte[] random = new byte[24];
+        new SecureRandom().nextBytes(random);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+    }
+
+    private static SessionRuntime runtimeOver(Path dataDirectory, String encryptionKey, PluginRegistry registry) {
         return new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
@@ -107,6 +129,8 @@ public final class UserMcpDemo {
                 .plugin(new McpGatewayPlugin())
                 .plugin(new FileMcpStorePlugin())
                 .setting(InstallationSetting.DATA_DIRECTORY, dataDirectory)
+                // The users' own variables and the configs' credentials are stored encrypted with it.
+                .setting(LlmGatewayPlugin.ENCRYPTION_KEY, encryptionKey)
                 .setting(McpGatewayPlugin.ALLOW_PROCESS, true)
                 // An MCP tool asks before it runs; the order server only reads, and this program allows it.
                 .permissionRule(PermissionRule.allow("orders_order_status"))

@@ -42,7 +42,7 @@ may stop to ask.
 
 | Class | What it shows |
 |-------|---------------|
-| [`ApprovalDemo`](src/main/java/ai/mindconnect/demo/session/ApprovalDemo.java) | `permissionRule(PermissionRule.ask("bash"))`: each bash call waits for `y`/`n`, `runtime.resume` carries the answers |
+| [`ApprovalDemo`](src/main/java/ai/mindconnect/demo/session/ApprovalDemo.java) | `permissionRule(PermissionRule.ask("bash"))`, and `file_write`, which changes things, asks without a rule: each call waits for `y`/`n`, `runtime.resume` carries the answers |
 | [`BackgroundApprovalDemo`](src/main/java/ai/mindconnect/demo/session/BackgroundApprovalDemo.java) | a background sub-agent's approval heard on the lead's session stream (`ApprovalRequested`); `awaitIdle(session, timeout)` returns `NEEDS_ANSWER`, the program answers the session with `turnService().answer(session, …)` and waits again until `IDLE`; `setting(PermissionPlugin.APPROVAL_TIME_LIMIT, …)` |
 | [`SkillDemo`](src/main/java/ai/mindconnect/demo/session/SkillDemo.java) | a skill from a `SKILL.md` file, `skillDirectory(path)`, and one written in code, `skill(...)`; the agent loads the one it needs |
 | [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `withSubAgents(List.of(...))`: a web researcher given in code, `agent(...)`, and a stock keeper from an agent file, `agentDirectory(path)`, whose tool is an annotated method; each in a session of its own |
@@ -70,7 +70,7 @@ repository root:
 ```bash
 export OPENAI_API_KEY=... TAVILY_API_KEY=...
 mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.SessionDemo
-printf 'y\n' | mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.ApprovalDemo
+printf 'y\ny\n' | mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.ApprovalDemo
 ```
 
 ## What it pulls in

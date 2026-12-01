@@ -22,7 +22,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * one the task needs and follows it. The demo writes the directory into a temporary folder, so the file
  * and its format are in view: a front matter with {@code name} and {@code description}, then the text.
  * How a coding harness finds skills in the user's home and the project instead: {@code
- * ProjectDirectoryDemo} of {@code mc-agent-local-demo}.
+ * ProjectDirectoryDemo} of {@code mc-agent-directory-demo}.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.SkillDemo}

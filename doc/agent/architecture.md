@@ -197,7 +197,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     `mc-agent-tools-virtual-env` and the Spring extension
     `mc-extension-demo`, are listed there). Directly under `platform/` lie the
     Spring-free modules: `mc-agent-protocol`, `mc-agent-protocol-openai`,
-    `mc-agent-protocol-runtime`, `mc-agent-local` (`LocalSessionRuntimeBuilder`, the session
+    `mc-agent-protocol-runtime`, `mc-agent-session-directory-builder` (`DirectorySessionRuntimeBuilder`, the session
     runtime for one machine, without management) and `mc-agent-command-app` (`mc`, the runtime
     as a shell command on `ManagementRuntimeBuilder`)
     - `spring/`, one flat folder per module:

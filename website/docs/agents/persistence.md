@@ -136,7 +136,8 @@ refused. Several nodes on one queue need the Postgres task store
 hour after it ended, when it opens and while it runs: it reads every task file when it opens,
 and a program started per command would otherwise get slower with its history. A turn
 removed so is no longer found by `turnService().find`; its messages stay with the session.
-`ManagementRuntimeBuilder` installs this plugin with its stores on files.
+`ManagementRuntimeBuilder` installs this plugin with its stores on files. A Spring application gets it with `mindconnect.task-queue.store=file`, as the
+Spring CLI does by default; otherwise its queue is in memory (or `jdbc`).
 
 Besides the file adapters there is a full **in-memory** family
 (`InMemorySessionRepository`, `InMemorySessionMessageRepository`, …) behind

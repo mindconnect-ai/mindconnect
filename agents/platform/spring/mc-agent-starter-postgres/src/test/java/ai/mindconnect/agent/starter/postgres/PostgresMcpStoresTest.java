@@ -1,11 +1,10 @@
 package ai.mindconnect.agent.starter.postgres;
 
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.adapter.pg.PgMcpServerRepository;
 import ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration;
+import ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration;
 import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
 import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,7 +15,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -49,14 +47,13 @@ class PostgresMcpStoresTest {
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
+                // The runtime the exports come from, the Sql among them, as in a real application.
                 .withConfiguration(AutoConfigurations.of(
-                        PostgresPersistenceConfig.class, McpGatewayAutoConfiguration.class))
+                        PostgresPersistenceConfig.class, SessionAutoConfiguration.class, McpGatewayAutoConfiguration.class))
                 // The conversion service of a real Boot application, for @Value Durations — see
                 // McpGatewayAutoConfigurationTest.
                 .withInitializer(context -> context.getBeanFactory()
                         .setConversionService(ApplicationConversionService.getSharedInstance()))
-                .withBean(ObjectMapper.class, ObjectMapper::new)
-                .withBean(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()))
                 .withPropertyValues(
                         "mindconnect.persistence=postgres",
                         "mindconnect.postgres.url=" + URL,

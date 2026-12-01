@@ -150,7 +150,7 @@ as an env var in `SCREAMING_SNAKE` form (e.g. `MINDCONNECT_DATA_BASE_DIR`).
 | `mindconnect.agent.stateless.llm-config-name` | _(unset)_ | The LLM config of what the runtime does on its own account — a chat's title, a summary of older turns. Unset, each runs on the model of the agent whose session it is. |
 | `mindconnect.task-queue.retention` | — | How long finished task trees stay readable (ISO-8601, e.g. `PT1H`). Unset keeps them, which is what the Admin UI's task monitor reads. |
 | `mindconnect.task-queue.maintenance-interval` | `PT20S` | How often the queue renews leases, reclaims dead ones and applies the retention. |
-| `mindconnect.task-queue.store` | `memory` | `memory`, or `jdbc` for a store in the runtime's Postgres that several nodes share, each claiming with a lease. `jdbc` needs `mindconnect.persistence=postgres`. |
+| `mindconnect.task-queue.store` | `memory` | `memory`; `file` for the tasks on files under `mindconnect.data.base-dir`, one process per data directory (the Spring CLI's default, as the `mc` command keeps them); or `jdbc` for a store in the runtime's Postgres that several nodes share, each claiming with a lease. `jdbc` needs `mindconnect.persistence=postgres`. |
 | `mindconnect.task-queue.node-id` | host and pid | This node's name on a shared store. |
 | `mindconnect.task-queue.lease` | `PT30S` | How long a claim on a shared store holds before another node may take the task over. |
 | `mindconnect.branding.*` | — | What the Admin UI calls itself: `title`, `document-title`, `logo`, `logo-href`, `favicon`, `theme`, `stylesheets`, `assets-dir` — see [Branding](./admin-ui/index.md#branding-the-app). `MC_BRANDING_TITLE`, `MC_BRANDING_LOGO` and `MC_BRANDING_ASSETS_DIR` in the Admin UI's yaml. |

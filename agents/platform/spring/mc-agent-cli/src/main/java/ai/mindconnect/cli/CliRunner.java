@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -45,17 +46,21 @@ public class CliRunner implements CommandLineRunner {
     private final String userId;
     /** The runtime's mapper, which indents as {@link CliConfig} says. */
     private final ObjectMapper prettyMapper;
+    /** Where the runtime keeps its data, for the notice about an earlier CLI's. */
+    private final Path dataDirectory;
 
     public CliRunner(AgentClient client,
                      InitialDataLoader initialDataLoader,
                      CliStateStore stateStore,
                      @Value("${mindconnect.user.id:${user.name}}") String userId,
-                     ObjectMapper prettyMapper) {
+                     ObjectMapper prettyMapper,
+                     @Value("${mindconnect.data.base-dir:data}") String dataDirectory) {
         this.client = client;
         this.initialDataLoader = initialDataLoader;
         this.stateStore = stateStore;
         this.userId = userId;
         this.prettyMapper = prettyMapper;
+        this.dataDirectory = Path.of(dataDirectory);
     }
 
     @Override
@@ -65,6 +70,7 @@ public class CliRunner implements CommandLineRunner {
         UserId userId = UserId.of(this.userId);
 
         printBanner();
+        OldDataNotice.of(Path.of(""), dataDirectory).ifPresent(System.out::println);
 
         initialDataLoader.load((type, name, diff) -> {
             System.out.println("\n\033[33m⚠ Initial data update: " + type + " '" + name + "' differs from stored version:\033[0m");

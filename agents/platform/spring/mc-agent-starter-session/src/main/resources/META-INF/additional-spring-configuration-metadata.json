@@ -249,7 +249,7 @@
     {
       "name": "mindconnect.task-queue.store",
       "type": "java.lang.String",
-      "description": "Where the turns' task queue keeps its tasks: memory or jdbc.",
+      "description": "Where the turns' task queue keeps its tasks: memory, jdbc, or file (under the data directory, durable for one process at a time).",
       "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
       "defaultValue": "memory"
     },

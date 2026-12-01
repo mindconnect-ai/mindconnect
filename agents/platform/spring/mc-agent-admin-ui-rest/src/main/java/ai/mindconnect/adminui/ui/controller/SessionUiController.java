@@ -18,6 +18,7 @@ import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.adminui.service.CallerSessionAccess;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
@@ -27,6 +28,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Optional;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -48,17 +50,30 @@ public class SessionUiController {
     private final ObjectMapper json;
     /** Prices the calls in the traces table. */
     private final SessionCostService sessionCostService;
+    /** Whether the caller may look into a session: its owner or an admin of its namespace. */
+    private final CallerSessionAccess sessionAccess;
 
     public SessionUiController(PluginRegistry registry,
                              TodoListService todoListService,
                              LlmCallTraceRepository traceRepository,
-                             SessionCostService sessionCostService) {
+                             SessionCostService sessionCostService,
+                             CallerSessionAccess sessionAccess) {
         this.registry = registry;
         this.sessionCostService = sessionCostService;
+        this.sessionAccess = sessionAccess;
         this.sessionManagement = registry.get(SessionManagement.class);
         this.todoListService = todoListService;
         this.traceRepository = traceRepository;
         this.json = registry.get(ObjectMapper.class);
+    }
+
+    /**
+     * The session, if the caller may look into it; any other — someone else's
+     * in a namespace the caller does not administer — is answered like a
+     * missing one.
+     */
+    private Optional<ManagedSession> accessible(SessionId sessionId) {
+        return sessionAccess.ownedOrAdministered(sessionId);
     }
 
     /** The agent the session runs as, for a dialog's heading; a session without one is still shown. */
@@ -103,7 +118,7 @@ public class SessionUiController {
                                         @RequestParam(value = "seq", required = false) Integer seq,
                                         @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        return sessionManagement.find(sessionId).<ResponseEntity<?>>map(session -> {
+        return accessible(sessionId).<ResponseEntity<?>>map(session -> {
             var memory = safeMemorySnapshot(sessionId);
             if (memory == null) {
                 return ResponseEntity.status(503).body("Working memory unavailable for this session");
@@ -124,6 +139,8 @@ public class SessionUiController {
     @PostMapping("/sessions/{sessionId}/memory/compress")
     public ResponseEntity<?> compressMemory(@PathVariable("sessionId") String sessionIdValue) {
         SessionId sessionId = SessionId.of(sessionIdValue);
+        Optional<ManagedSession> session = accessible(sessionId);
+        if (session.isEmpty()) return ResponseEntity.notFound().build();
         try {
             registry.get(MemoryCompaction.class).compact(sessionId);
         } catch (Exception e) {
@@ -134,10 +151,7 @@ public class SessionUiController {
         if (memory == null) {
             return ResponseEntity.status(503).body("Working memory unavailable after compression");
         }
-        return sessionManagement.find(sessionId)
-                .<ResponseEntity<?>>map(session ->
-                        ResponseEntity.ok(new MemoryPage(session.id(), agentNameOf(session), memory, json).render()))
-                .orElse(ResponseEntity.notFound().build());
+        return ResponseEntity.ok(new MemoryPage(sessionId, agentNameOf(session.get()), memory, json).render());
     }
 
     /**
@@ -152,9 +166,9 @@ public class SessionUiController {
         if (traceRepository == null) {
             return ResponseEntity.status(503).body("LLM call trace persistence is not enabled");
         }
-        List<LlmCallTraceHeader> traces = loadTraceHeaders(sessionId);
-        return sessionManagement.find(sessionId)
+        return accessible(sessionId)
                 .<ResponseEntity<?>>map(session -> {
+                    List<LlmCallTraceHeader> traces = loadTraceHeaders(sessionId);
                     var page = new TracesPage(sessionId, agentNameOf(session), traces, sessionCostService.costOfCalls(traces));
                     if (dialog) return sessionDialog(sessionId, "Traces", page.render());
                     return ResponseEntity.ok(page.render());
@@ -180,6 +194,7 @@ public class SessionUiController {
             return ResponseEntity.status(503).body("LLM call trace persistence is not enabled");
         }
         SessionId sessionId = SessionId.of(sessionIdValue);
+        if (accessible(sessionId).isEmpty()) return ResponseEntity.notFound().build();
         var query = TraceTableComponent.Query.of(q, page, sort, dir);
         List<LlmCallTraceHeader> traces = loadTraceHeaders(sessionId);
         var table = new TraceTableComponent(sessionId, traces, query).costs(sessionCostService.costOfCalls(traces)).render();
@@ -226,10 +241,15 @@ public class SessionUiController {
         if (traceRepository == null) {
             return ResponseEntity.status(503).body("LLM call trace persistence is not enabled");
         }
+        SessionId sessionId = SessionId.of(sessionIdValue);
+        if (accessible(sessionId).isEmpty()) return ResponseEntity.notFound().build();
         return traceRepository.findById(TraceId.of(traceIdValue))
+                // A call of another session is not one of this session's, whatever its id says.
+                .filter(trace -> trace.context() == null || trace.context().sessionId() == null
+                        || collectSessionTree(sessionId).contains(trace.context().sessionId()))
                 .map(trace -> {
                     SessionId owner = trace.context() != null && trace.context().sessionId() != null
-                            ? trace.context().sessionId() : SessionId.of(sessionIdValue);
+                            ? trace.context().sessionId() : sessionId;
                     List<ManagedMessage> history;
                     try {
                         history = sessionManagement.messages(owner);
@@ -259,7 +279,7 @@ public class SessionUiController {
     public ResponseEntity<?> getTodos(@PathVariable("sessionId") String sessionIdValue,
                                       @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        return sessionManagement.find(sessionId)
+        return accessible(sessionId)
                 .<ResponseEntity<?>>map(session -> {
                     var list = todoListService.load(sessionId);
                     var page = new TodosPage(sessionId, agentNameOf(session), list).render();
@@ -275,7 +295,9 @@ public class SessionUiController {
      */
     @DeleteMapping("/sessions/{sessionId}/todos")
     public ResponseEntity<?> clearTodos(@PathVariable("sessionId") String sessionIdValue) {
-        todoListService.clear(SessionId.of(sessionIdValue));
+        SessionId sessionId = SessionId.of(sessionIdValue);
+        if (accessible(sessionId).isEmpty()) return ResponseEntity.notFound().build();
+        todoListService.clear(sessionId);
         return getTodos(sessionIdValue, false);
     }
 

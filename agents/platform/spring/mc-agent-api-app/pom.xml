@@ -30,6 +30,17 @@
             <artifactId>mc-agent-starter-session</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Optional in the session starter: stored agents' instructions as Pebble templates, token counts by JTokkit. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-pebble</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-jtokkit</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-api-rest</artifactId>

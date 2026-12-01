@@ -39,7 +39,7 @@ import ai.mindconnect.plugin.Setting;
  * try (AgentLoop loop = new AgentLoopBuilder()
  *         .model(LlmConfig.builder()
  *                 .provider(StandardLlmModelProvider.OPENAI)
- *                 .model("gpt-5.4-mini")
+ *                 .model("gpt-6-luna")
  *                 .apiKey(System.getenv("OPENAI_API_KEY"))
  *                 .build())
  *         .instructions("You are a helpful assistant.")

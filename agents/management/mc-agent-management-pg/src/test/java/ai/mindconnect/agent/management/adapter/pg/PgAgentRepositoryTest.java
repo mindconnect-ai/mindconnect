@@ -65,7 +65,9 @@ class PgAgentRepositoryTest {
                 ManagedAgent.of(definition("researcher")).shownAs(Optional.of("assistants"), Optional.of("telescope"),
                         Optional.of("What shall I look up?")));
 
-        assertThat(agents.find(created.id()).orElseThrow().definition()).isEqualTo(definition("researcher"));
+        // The management stamps the agent's id into its definition, for the tools that keep something per agent.
+        assertThat(agents.find(created.id()).orElseThrow().definition())
+                .isEqualTo(definition("researcher").withMetadata(AgentDefinition.AGENT_ID, created.id().value()));
         assertThat(agents.find(created.id()).orElseThrow().group()).contains("assistants");
 
         ManagedAgent renamed = agents.update(created.id(), 1, agent -> agent.withDefinition(definition("scout")));

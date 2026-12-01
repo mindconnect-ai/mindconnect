@@ -138,7 +138,7 @@ public final class LlmPricingComponent {
     public static UiForm form(LlmConfig config, Draft draft, String target, boolean isNew, String error) {
         UiForm form = UiForm.of(FORM_ID, null)
                 .field(UiField.text("model", "Model", draft.model()).asEditable().asRequired()
-                        .placeholder("gpt-5.4-mini")
+                        .placeholder("gpt-6-luna")
                         .hint("The model as the provider names it. The price applies only to calls this config "
                                 + "served with this model; prefilled with the one it serves now."))
                 .field(UiField.date("validFrom", "Valid from", draft.validFrom()).asEditable().asRequired()

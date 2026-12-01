@@ -231,7 +231,7 @@ public class SessionFilesUiController {
         if (caller == null) return Optional.empty();
         return registry.get(SessionManagement.class)
                 .find(sessionId)
-                .filter(session -> session.userId() != null && caller.value().equals(session.userId().value()))
+                .filter(session -> session.isOwnedBy(caller))
                 .map(session -> {
                     WorkspaceProvider provider = workspaces.getIfAvailable();
                     if (provider == null) return SessionFileBrowser.of(session, userHome);

@@ -23,8 +23,9 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
- * A tool that waits for a person: the agent writes files freely, but every bash command waits until
- * someone at the console allows it. The turn stops waiting for an answer, the program reads {@code y}
+ * A tool that waits for a person: every bash command waits until someone at the console allows it, by
+ * the rule given here, and so does {@code file_write}, which changes things and asks where no rule
+ * allows it. The turn stops waiting for an answer, the program reads {@code y}
  * or {@code n} per call and resumes the turn with the answers.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls), answering at the prompt:

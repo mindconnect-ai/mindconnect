@@ -35,6 +35,12 @@ this page says what goes in and what comes out.
 </dependencies>
 ```
 
+The bundle brings what the session starter leaves to the application: Pebble for stored agents'
+instructions (`mc-agent-loop-pebble`) and JTokkit for token counts (`mc-agent-plugin-jtokkit`) —
+optional in `mc-agent-starter-session`, which installs each where its library is on the class
+path. The Postgres stores, the driver and the pool come only with `mc-agent-starter-postgres`;
+`mindconnect.persistence=postgres` without it stops the start with a message naming it.
+
 The smallest application is `SpringBootDemo` in
 [`mc-agent-spring-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-spring-demo).
 

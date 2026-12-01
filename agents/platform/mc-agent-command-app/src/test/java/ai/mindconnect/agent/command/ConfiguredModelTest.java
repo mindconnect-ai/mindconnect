@@ -16,6 +16,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.command.CommandRunner.Outcome;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -67,6 +71,47 @@ class ConfiguredModelTest {
         assertThat(configs.get(2).provider()).isEqualTo(StandardLlmModelProvider.OPENAI);
         assertThat(configs.get(2).apiKey()).isEqualTo("${MC_TEST_ORGANISATION}${MC_TEST_KEY}");
         assertThat(unset.chosen(configs, home).name()).isEqualTo("agent-default");
+    }
+
+    @Test
+    void a_config_stored_in_the_data_directory_is_read_beside_the_homes_and_wins_over_one_of_its_name()
+            throws IOException {
+        configs(Map.of("openai-default.json", OPENAI, "lm-studio-default.json", LM_STUDIO));
+        try (var first = runtimeOver(home)) {
+            first.repository().save(LlmConfig.builder().name("openai-default").provider(StandardLlmModelProvider.OPENAI)
+                    .model("stored-model").apiKey("${OPENAI_API_KEY}").build());
+            first.repository().save(LlmConfig.builder().name("stored-only").provider(StandardLlmModelProvider.LM_STUDIO)
+                    .model("other").build());
+        }
+
+        try (var next = runtimeOver(home)) {
+            assertThat(next.repository().findByName("openai-default").orElseThrow().model()).isEqualTo("stored-model");
+            assertThat(next.repository().findByName("stored-only")).isPresent();
+            assertThat(next.repository().findByName("lm-studio-default").orElseThrow().model()).isEqualTo("local-model");
+        }
+        try (var files = Files.walk(home.resolve("data"))) {
+            assertThat(files.map(Path::toString)).noneMatch(path -> path.contains("lm-studio-default"));
+        }
+    }
+
+    /** A runtime of the program's over the home, and the LLM configs it reads; closed together. */
+    private RuntimeWithRegistry runtimeOver(Path over) {
+        DefaultPluginRegistry registry = new DefaultPluginRegistry();
+        ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder().registry(registry).home(over);
+        unset.configure(builder, over, false);
+        return new RuntimeWithRegistry(builder.build(), registry);
+    }
+
+    private record RuntimeWithRegistry(ManagementRuntime runtime, PluginRegistry registry) implements AutoCloseable {
+
+        LlmConfigRepository repository() {
+            return registry.get(LlmConfigRepository.class);
+        }
+
+        @Override
+        public void close() {
+            runtime.close();
+        }
     }
 
     @Test

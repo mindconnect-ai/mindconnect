@@ -25,12 +25,12 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 class BuilderMethodTest {
 
     private static final String SESSION = "ai.mindconnect.agent.session.builder.SessionRuntimeBuilder";
-    private static final String LOCAL = "ai.mindconnect.agent.local.LocalSessionRuntimeBuilder";
+    private static final String LOCAL = "ai.mindconnect.agent.session.directory.builder.DirectorySessionRuntimeBuilder";
     private static final String MANAGEMENT = "ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder";
     private static final String LOOP = "ai.mindconnect.agent.loop.builder.AgentLoopBuilder";
 
     private static final JavaClasses BUILDERS = new ClassFileImporter().importPaths(
-            classes("agents/session/mc-agent-session-builder"), classes("agents/platform/mc-agent-local"),
+            classes("agents/session/mc-agent-session-builder"), classes("agents/session/mc-agent-session-directory-builder"),
             classes("agents/management/mc-agent-management-builder"), classes("agents/loop/mc-agent-loop-builder"));
 
     @Test

@@ -1,6 +1,6 @@
 ---
 title: Which entry point when
-description: The ways into the agent runtime — loop, sessions, local harness, management, Spring starter, mc and the CLI — and the one dependency each takes.
+description: The ways into the agent runtime — loop, sessions, directories, management, Spring starter, mc and the CLI — and the one dependency each takes.
 ---
 
 # Which entry point when
@@ -13,10 +13,10 @@ the port you then hold.
 | I want … | Take | What it adds over the row below | Depend on |
 |----------|------|---------------------------------|-----------|
 | a chat in a terminal, with the agents of the installation | the interactive CLI `mc-agent-cli` ([CLI](./cli.md)) | a Spring Boot application around the starter: agent and session pickers, slash commands; no code of mine | nothing: run it |
-| agents from shell scripts, one command per call | `mc`, `mc-agent-command-app` ([`mc`](./cli.md#mc-the-runtime-as-a-shell-command)) | a command per process on `ManagementRuntimeBuilder` with its file stores and a home like the local harness's; a turn that waits for an answer survives the process | nothing: run it |
+| agents from shell scripts, one command per call | `mc`, `mc-agent-command-app` ([`mc`](./cli.md#mc-the-runtime-as-a-shell-command)) | a command per process on `ManagementRuntimeBuilder` with its file stores and a home like `DirectorySessionRuntimeBuilder`'s; a turn that waits for an answer survives the process | nothing: run it |
 | agents in my Spring Boot application | the Spring starter | beans instead of a builder: the `SessionRuntime`, the session and turn services, the management API and the repositories, configured by `mindconnect.*` properties; stores on files, in Postgres or in memory | `mc-agent-starter-bundle` |
 | one installation for several users and namespaces, without Spring | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, the tools each user keeps in their account, the tool registry, the management API, migrations of the stored data; on files under a data directory | `mc-agent-management-bundle` (MCP servers: add `mc-agent-mcp-bundle`) |
-| a coding harness on a home directory, for one person on one machine | `LocalSessionRuntimeBuilder` (`mc-agent-local`) | the home (`~/.mindconnect`): the user's `AGENTS.md`, skills, agents and `settings.json`, and the same files of the project a session works in; every built-in tool on; the sessions on files | `mc-agent-bundle` and `mc-agent-local` |
+| a coding harness on a home directory, for one person on one machine | `DirectorySessionRuntimeBuilder` (`mc-agent-session-directory-builder`) | the home (`~/.mindconnect`): the user's `AGENTS.md`, skills, agents and `settings.json`, and the same files of the project a session works in; every built-in tool on; the sessions on files | `mc-agent-bundle` and `mc-agent-session-directory-builder` |
 | conversations the runtime keeps, with a queue, hooks and sub-agents | `SessionRuntimeBuilder` | stored sessions (in memory, or on files with a plugin), a queue of turns (follow-ups, steering, turns that wait days for an approval), plugins with hooks, guards, sub-agents in sessions of their own, subscriptions to a session's or a user's events | `mc-agent-bundle` |
 | one agent turn in my program, and I keep the conversation | `AgentLoopBuilder` | the loop itself: the model, tools, skills, sub-agents and permission rules; a turn that stops for an approval or a question and is resumed; the program holds the conversation in a `TurnJournal` | `mc-agent-bundle` |
 
@@ -31,7 +31,7 @@ applications on the starter: see [REST API](./rest-api.md) and
 - **Who keeps the conversation?** The program: the loop. The runtime: every
   row above it.
 - **Whose files count?** None but what the program hands over: sessions. A
-  person's home and project, like a coding agent's: the local harness. An
+  person's home and project, like a coding agent's: the directory builder. An
   installation's data directory, with users: management.
 - **Builder or beans?** A builder in a plain Java program; the starter in a
   Spring Boot application, where the same parts are beans and properties: `Tool`, `@ToolMethod`,

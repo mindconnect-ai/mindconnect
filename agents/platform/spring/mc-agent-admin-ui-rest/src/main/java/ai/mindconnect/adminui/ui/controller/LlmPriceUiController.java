@@ -49,7 +49,7 @@ import java.util.Optional;
  *
  * <p>A price is for one model of the config. The dialog's Model field is
  * prefilled with the model the config serves now — a
- * {@code ${OPENAI_MODEL:gpt-5.4-mini}} placeholder resolved the way the
+ * {@code ${OPENAI_MODEL:gpt-6-luna}} placeholder resolved the way the
  * gateways resolve it ({@link LlmConfig#resolvedModel}), from the same
  * {@link EnvVarResolver} — and any other name may be typed.
  */

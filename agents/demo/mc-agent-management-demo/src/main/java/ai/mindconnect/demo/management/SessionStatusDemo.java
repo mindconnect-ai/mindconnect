@@ -4,10 +4,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.tool.AskUserTool;
@@ -72,8 +74,9 @@ public final class SessionStatusDemo {
             TurnService turnService = runtime.sessionRuntime().turnService();
             for (ManagedSession managedSession : runtime.sessionManagement().list(ada)) {
                 for (Interruption open : turnService.openInterruptions(managedSession.id())) {
-                    if (Interruption.TOOL_APPROVAL.equals(open.kind())) {
-                        System.out.println(managedSession.title().orElse("") + ": allow " + open.call().toolName() + "? yes");
+                    Optional<ToolCall> approval = open.toolApproval();
+                    if (approval.isPresent()) {
+                        System.out.println(managedSession.title().orElse("") + ": allow " + approval.get().toolName() + "? yes");
                         turnService.answer(managedSession.id(), InterruptionAnswer.approve(open.id()));
                     } else {
                         System.out.println(managedSession.title().orElse("") + ": " + open.question().orElseThrow() + " Grace");

@@ -30,7 +30,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * and the tool, an annotated method the runtime was given; the file name is the agent's name. Each runs
  * in a session of its own, under the assistant's. The demo writes the directory into a temporary
  * folder, so the file and its format are in view. How a coding harness finds a project's agents instead:
- * {@code ProjectDirectoryDemo} of {@code mc-agent-local-demo}.
+ * {@code ProjectDirectoryDemo} of {@code mc-agent-directory-demo}.
  *
  * <p>Run with {@code OPENAI_API_KEY} and {@code TAVILY_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.SubAgentDemo}

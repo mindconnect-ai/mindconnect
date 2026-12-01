@@ -5,11 +5,13 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -80,8 +82,9 @@ public final class ToolboxDemo {
 
     /** Every approval is given; a question to the user gets the same answer. */
     private static InterruptionAnswer answer(Interruption waiting) {
-        if (Interruption.TOOL_APPROVAL.equals(waiting.kind())) {
-            System.out.println("Allow " + waiting.call().toolName() + " " + waiting.call().arguments() + "? yes");
+        Optional<ToolCall> approval = waiting.toolApproval();
+        if (approval.isPresent()) {
+            System.out.println("Allow " + approval.get().toolName() + " " + approval.get().arguments() + "? yes");
             return InterruptionAnswer.approve(waiting.id());
         }
         System.out.println("? " + waiting.question().orElseThrow() + " the Java team");

@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.starter.registry;
 
+import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
+import ai.mindconnect.agent.starter.session.engine.PostgresStores;
+import org.springframework.core.env.StandardEnvironment;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -78,6 +81,8 @@ class RegistryAutoConfigurationTest {
                         "mindconnect.persistence=postgres",
                         "mindconnect.registry.default-source=mindconnect-ai/mc-registry")
                 .withBean(DataSource.class, () -> database)
+                // The runtime's stores in the database, which mc-agent-starter-postgres brings.
+                .withBean(PostgresStores.class, () -> new PostgresStores(PostgresPersistence.plugins(new StandardEnvironment())))
                 .withBean(ScopeSupplier.class, () -> scope)
                 .run(context -> {
                     // The service counted its sources at start: in the start-up namespace, not unbound.

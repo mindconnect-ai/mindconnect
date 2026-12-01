@@ -103,11 +103,12 @@ a turn is not supported yet. The chat view also offers:
   is rejected, and a short note in the chat says so;
 - **Regenerate** a turn, **delete from a message onward**, and clear the chat;
 - inspectors for **working memory** (with a manual Compress action),
-  **traces** (each call with its tokens and its cost), **usage and cost**,
-  **todos** and **files** — the session's directories (working
-  directory, additional directories, its own) to browse, with view and download
-  for what the agent wrote there with `bash` or `code_execute`; only the
-  session's owner sees them;
+  **traces** (each call with its tokens and its cost), **usage and cost** and
+  **todos** — open to the session's owner and to an admin of its namespace;
+  anybody else is told there is no such session — and **files**, the session's
+  directories (working directory, additional directories, its own) to browse,
+  with view and download for what the agent wrote there with `bash` or
+  `code_execute`; only the session's owner sees them;
 - a **Parent Session** link when you're inside a sub-agent's session.
 
 ### Usage and cost {#usage-and-cost}

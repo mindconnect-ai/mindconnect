@@ -349,7 +349,7 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-agent-local</artifactId>
+                <artifactId>mc-agent-session-directory-builder</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

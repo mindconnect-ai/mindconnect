@@ -11,6 +11,9 @@ import ai.mindconnect.credentials.jackson.CredentialsJsonPlugin;
 import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
+import ai.mindconnect.agent.starter.session.engine.PostgresStores;
+import ai.mindconnect.agent.starter.postgres.pg.PostgresExports;
+import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import java.util.List;
 import org.springframework.core.env.Environment;
 import org.springframework.context.annotation.Import;
@@ -65,7 +68,7 @@ import javax.sql.DataSource;
  */
 @AutoConfiguration
 @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "postgres")
-@Import(PostgresPersistenceConfig.Exports.class)
+@Import({PostgresPersistenceConfig.Exports.class, PostgresExports.class})
 public class PostgresPersistenceConfig {
 
     private static final Logger log = LoggerFactory.getLogger(PostgresPersistenceConfig.class);
@@ -83,6 +86,12 @@ public class PostgresPersistenceConfig {
         config.setPoolName("mindconnect");
         log.info("Persistence: postgres at {}", url.replaceAll("password=[^&]*", "password=***"));
         return new HikariDataSource(config);
+    }
+
+    /** The runtime's stores in the database, in place of the files; the session starter installs them. */
+    @Bean
+    PostgresStores postgresStores(Environment environment) {
+        return new PostgresStores(PostgresPersistence.plugins(environment));
     }
 
     // ── users ───────────────────────────────────────────────────────────────

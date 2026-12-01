@@ -18,7 +18,15 @@ import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
+import ai.mindconnect.llm.adapter.file.FileLlmStorePlugin;
+import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
+import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
+import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
+import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
@@ -31,6 +39,8 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * none runs on is the {@code model} of the home's {@code settings.json}, else the first config by
  * file name. A {@code ${VAR}} in a config is resolved by the gateway when it calls the model; that the
  * key of the default config is there is checked before a turn starts, so a script learns it at once.
+ * Beside them the runtime reads the configs stored in the data directory — the ones the Spring CLI
+ * keeps there — and a stored config takes the place of one of the home's of the same name.
  */
 final class ConfiguredModel implements ModelSource {
 
@@ -54,7 +64,15 @@ final class ConfiguredModel implements ModelSource {
         if (turn) {
             requireKey(resolved(chosen, configs));
         }
-        builder.model(configs.toArray(LlmConfig[]::new)).defaultModel(chosen.name());
+        // The home's configs are read beside the ones stored in the data directory, never stored
+        // themselves: a stored config of the same name — written by the Spring CLI, say — wins.
+        builder.defaultModel(chosen.name())
+                .plugin(new LlmRepositoryPlugin(),
+                        Plugin.of("llm-configs", into -> {
+                            into.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configs));
+                            into.provide(LlmModelBundle.class, LlmStandardModelBundle::create);
+                        }),
+                        new FileLlmStorePlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin());
     }
 
     /** The configs of the home, by file name; the built-in one where the home has none. */

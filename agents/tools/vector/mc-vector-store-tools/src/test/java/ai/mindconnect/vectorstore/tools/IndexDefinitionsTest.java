@@ -96,8 +96,8 @@ class IndexDefinitionsTest {
         DefaultVectorStores stores = (DefaultVectorStores) VectorStores.fromEnvironment(
                 TestDb.postgresEnvironment(NS, db, dir, Map.of())).orElseThrow();
         // The test database stands in for the tenant's own — reached by URL, not through the application's pool.
-        stores.saveIndex(new IndexDefinition("default", "pgvector", OWN_TABLE, TestDb.URL + "?user=postgres",
-                "postgres", "test", null, null));
+        stores.saveIndex(new IndexDefinition("default", "pgvector", OWN_TABLE, TestDb.URL + "?user=" + TestDb.USER,
+                TestDb.USER, TestDb.PASSWORD, null, null));
 
         VectorStore kb = stores.open("kb", null, VectorStoreInstance.Scope.GLOBAL, null);
         kb.put(kb.documentRef("notes"), null, "1", TEXT);

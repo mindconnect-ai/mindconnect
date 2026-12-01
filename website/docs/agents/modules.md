@@ -50,11 +50,11 @@ with `<type>pom</type>`:
 |-------|------------|----------------|
 | `mc-agent-bundle` | An agent embedded in a plain Java program: a loop, or sessions | `AgentLoopBuilder` and `SessionRuntimeBuilder`; the model of an `LlmConfig` with our providers (`mc-agent-loop-llm`, `mc-llm-builder`, `mc-llm-model-standard`); the built-in file, bash and web tools; tools from annotated methods; sessions and the turns' task queue on files. A loop-only program carries the session modules too: our own jars, no foreign one. |
 | `mc-agent-management-bundle` | One installation for several users and namespaces, without Spring | `mc-agent-bundle` and `ManagementRuntimeBuilder`: users, namespaces, stored agents and skills, each user's own tools and the tool registry, on files. |
-| `mc-agent-starter-bundle` | A Spring Boot application | The session starter with the stores on files (`mc-agent-starter-session`, `mc-agent-starter-file`), the built-in file, bash and web tools, the tools of MCP servers with the gateway's starter. |
+| `mc-agent-starter-bundle` | A Spring Boot application | The session starter with the stores on files (`mc-agent-starter-session`, `mc-agent-starter-file`), Pebble templates and JTokkit token counts, the built-in file, bash and web tools, the tools of MCP servers with the gateway's starter. |
 | `mc-agent-mcp-bundle` | Add-on: MCP servers, beside `mc-agent-bundle` or `mc-agent-management-bundle` | `McpServer` for a loop; `McpGatewayPlugin` with its registrations on files (`FileMcpStorePlugin`), the tool registry, and the users' own tools on files that switch a server on per user. |
 
-What stays one module, added by itself where it is wanted: `mc-agent-local`
-(`LocalSessionRuntimeBuilder`, one person on one machine, beside
+What stays one module, added by itself where it is wanted: `mc-agent-session-directory-builder`
+(`DirectorySessionRuntimeBuilder`, one person on one machine, beside
 `mc-agent-bundle`), the other tools (`mc-agent-tools-document`,
 `mc-agent-tools-code`, `mc-agent-tools-web-browser`, …) and, in a Spring Boot
 application, the starters for Postgres, namespaces, the agent registry,
@@ -79,7 +79,7 @@ management, the session and the tools know no management, and nothing outside
 | `tools/` | The tool SPI and the tools: built-in (`core/`), mail and calendar (`office/`), MCP servers (`mcp/`), knowledge (`vector/`). |
 | `vectorstore/` | The vector store the knowledge tools and the uploaded files are indexed in: an SPI with a backend on files and one on pgvector. A library beside the levels, used by `tools/vector/` and `mc-agent-plugin-filestore`. |
 | `management/` | The product core without Spring: stored agents and sessions, skills, migration, and the installation around them — users, namespaces, credentials, extensions, the registry. |
-| `platform/` | Delivery: the protocol, `mc-agent-local` and `mc`, plain Java; Spring lives under `platform/spring/` and nowhere else — the starters, the REST and screen libraries, security and the applications. |
+| `platform/` | Delivery: the protocol, `mc-agent-session-directory-builder` and `mc`, plain Java; Spring lives under `platform/spring/` and nowhere else — the starters, the REST and screen libraries, security and the applications. |
 | `demo/` | Runnable examples, not published. |
 
 A module's own adapters lie beside it: `-file` keeps its data on files (through
@@ -227,7 +227,7 @@ See [Vector store & file store](./vector-store.md).
 | `mc-agent-protocol` | The protocol vocabulary: `Response`, `Item`, `Conversation`, events and commands. | — |
 | `mc-agent-protocol-runtime` | The protocol on the runtime: a response is a turn, a session a managed session. | Jackson |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
-| `mc-agent-local` | `LocalSessionRuntimeBuilder`: one person on one machine, everything under `~/.mindconnect` — see [Embedding](./embedding.md). | — |
+| `mc-agent-session-directory-builder` | `DirectorySessionRuntimeBuilder`: one person on one machine, everything under `~/.mindconnect` — see [Embedding](./embedding.md). | — |
 | `mc-agent-command-app` | `mc`, the runtime as a shell command — see [CLI](./cli.md#mc-the-runtime-as-a-shell-command). An application. | Jackson, SLF4J Simple |
 | `mc-agent-seeds` | Resources only: the [initial data](./initial-data.md) the CLI and the Admin UI ship. | — |
 
@@ -236,9 +236,9 @@ See [Vector store & file store](./vector-store.md).
 | Module | What it holds | Brings |
 |--------|---------------|--------|
 | `mc-agent-starter-bundle` | Entry bundle, no code: see [above](#dependencies--one-per-use-case). | — |
-| `mc-agent-starter-session` | The one runtime of a Spring Boot application, built with `ManagementRuntimeBuilder` from the `mindconnect.*` properties — see [Embedding](./embedding.md#the-same-runtime-in-spring-boot). | Spring Boot |
+| `mc-agent-starter-session` | The one runtime of a Spring Boot application, built with `ManagementRuntimeBuilder` from the `mindconnect.*` properties — see [Embedding](./embedding.md#the-same-runtime-in-spring-boot). The stores on files and in memory; Pebble and JTokkit where the application has them (the bundle does). | Spring Boot; Pebble, JTokkit optional |
 | `mc-agent-starter-file` | `mindconnect.persistence=file`, the default: the installation-wide stores on files. | Spring Boot |
-| `mc-agent-starter-postgres` | `mindconnect.persistence=postgres`: the pooled `DataSource` and the same stores on Postgres. | Spring Boot, HikariCP, PostgreSQL driver |
+| `mc-agent-starter-postgres` | `mindconnect.persistence=postgres`: the pooled `DataSource`, the same stores on Postgres and the turns' task queue there (`mindconnect.task-queue.store=jdbc`). | Spring Boot, HikariCP, PostgreSQL driver |
 | `mc-agent-starter-namespace` | The scope every store routes by and the namespaces' plugin. | Spring Boot, Spring Web, Jackson |
 | `mc-agent-starter-registry` | The registry for a server. | Spring Boot |
 | `mc-agent-starter-extension` | The extensions of an installation. | Spring Boot, Jackson |
@@ -267,7 +267,7 @@ Not published; each runs with `mvn exec:java`. What each class shows is in the
 | `mc-agent-loop-tools-demo` | The loop with the shipped tools. |
 | `mc-agent-mcp-demo` | MCP servers in a loop and in a session runtime. |
 | `mc-agent-session-demo` | Sessions on `SessionRuntimeBuilder`: approvals, steering, guards, hooks, streaming, an image in a question, sessions across a restart. |
-| `mc-agent-local-demo` | `LocalSessionRuntimeBuilder`: a coding agent in a project directory, a company's harness and rules, parallel sessions. |
+| `mc-agent-directory-demo` | `DirectorySessionRuntimeBuilder`: a coding agent in a project directory, a company's harness and rules, parallel sessions. |
 | `mc-agent-management-demo` | `ManagementRuntimeBuilder`: a user's own tool, namespaces, stored agents and sub-agents, a user's session list with its status, and a session renamed, given another agent and cut back to ask again. |
 | `mc-agent-spring-demo` | The smallest Spring Boot application on `mc-agent-starter-bundle`: one runner asks one question. |
 | `mc-extension-demo` | The worked example of an [extension](./admin-ui/extensions.md). |

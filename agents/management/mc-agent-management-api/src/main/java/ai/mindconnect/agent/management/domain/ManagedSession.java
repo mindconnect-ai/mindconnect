@@ -92,6 +92,15 @@ public record ManagedSession(
                 .toList();
     }
 
+    /**
+     * Whether {@code user} started this session. The one rule every session-addressed endpoint
+     * asks before it hands anything out, since a session id is not a secret; a session without
+     * an owner belongs to nobody.
+     */
+    public boolean isOwnedBy(UserId user) {
+        return user != null && userId != null && user.value().equals(userId.value());
+    }
+
     public Optional<AgentId> agentId() {
         return metadata.get(AGENT_ID) instanceof String id ? Optional.of(AgentId.of(id)) : Optional.empty();
     }

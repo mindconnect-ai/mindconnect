@@ -9,7 +9,7 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 |--------|-------------|
 | [`mc-agent-loop-demo`](mc-agent-loop-demo), [`mc-agent-loop-tools-demo`](mc-agent-loop-tools-demo) | `AgentLoopBuilder` |
 | [`mc-agent-session-demo`](mc-agent-session-demo) | `SessionRuntimeBuilder` |
-| [`mc-agent-local-demo`](mc-agent-local-demo) | `LocalSessionRuntimeBuilder` |
+| [`mc-agent-directory-demo`](mc-agent-directory-demo) | `DirectorySessionRuntimeBuilder` |
 | [`mc-agent-management-demo`](mc-agent-management-demo) | `ManagementRuntimeBuilder` |
 | [`mc-agent-mcp-demo`](mc-agent-mcp-demo) | MCP servers, on the loop and in an installation |
 | [`mc-agent-spring-demo`](mc-agent-spring-demo) | the Spring starter |
@@ -53,10 +53,10 @@ holds.
 
 ## I build a coding harness for my team
 
-- a coding agent that reads the home's and the project's `AGENTS.md`, skills and agents → `ProjectDirectoryDemo` (local)
-- the company's harness: a company agent, an own tool, a skill, a rule and an audit plugin in one builder chain → `CompanyHarnessDemo` (local)
-- company rules a developer's `settings.json` cannot loosen → `CompanyPolicyDemo` (local)
-- several sessions of one user at once, heard through one subscription → `ParallelSessionsDemo` (local)
+- a coding agent that reads the home's and the project's `AGENTS.md`, skills and agents → `ProjectDirectoryDemo` (directory)
+- the company's harness: a company agent, an own tool, a skill, a rule and an audit plugin in one builder chain → `CompanyHarnessDemo` (directory)
+- company rules a developer's `settings.json` cannot loosen → `CompanyPolicyDemo` (directory)
+- several sessions of one user at once, heard through one subscription → `ParallelSessionsDemo` (directory)
 - refuse bash commands by pattern → `BashGuardDemo` (session)
 
 ## I operate a server or a platform
@@ -74,5 +74,5 @@ holds.
 
 `SkillDemo` and `SubAgentDemo` give the builder a directory of their own (`skillDirectory`,
 `agentDirectory`) — for a program that ships its skills and agents as files. `ToolboxDemo` does the
-same from its resources. `ProjectDirectoryDemo` lets the local harness find them where a coding agent
+same from its resources. `ProjectDirectoryDemo` lets `DirectorySessionRuntimeBuilder` find them where a coding agent
 looks: the user's home and the project's `.mindconnect/`.

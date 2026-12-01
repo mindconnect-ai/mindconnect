@@ -1,6 +1,7 @@
 package ai.mindconnect.chatui.service;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -51,7 +52,7 @@ public class SessionOwnership {
     /** Whether the caller is the user who started the session. */
     public static boolean owns(ManagedSession session, OidcUser user) {
         String caller = userIdOf(user);
-        return caller != null && session.userId() != null && caller.equals(session.userId().value());
+        return caller != null && !caller.isBlank() && session.isOwnedBy(UserId.of(caller));
     }
 
     /** The caller's user id: the OIDC preferred username, or the fixed dev user without a principal. */
