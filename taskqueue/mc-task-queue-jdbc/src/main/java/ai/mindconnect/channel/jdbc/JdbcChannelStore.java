@@ -5,6 +5,7 @@ import ai.mindconnect.channel.ChannelStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Json;
 import ai.mindconnect.jdbc.Sql;
+import ai.mindconnect.taskqueue.TaskQueueException;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -22,7 +23,8 @@ import java.time.ZoneOffset;
  * channel across every publishing process. A subscriber on any node replays
  * from here ({@code readAfter}) and mirrors live events into its local
  * {@link Channel} via {@code publishAt}, which is the whole cluster story of
- * the observation plane.
+ * the observation plane. A failure of the database is thrown as a {@link TaskQueueException},
+ * as by the queue's other stores.
  */
 public final class JdbcChannelStore<E> implements ChannelStore<E> {
 
@@ -74,7 +76,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                 c.setAutoCommit(true);
             }
         } catch (Exception e) {
-            throw new IllegalStateException("Channel append failed: " + e.getMessage());
+            throw new TaskQueueException("Channel append failed: " + e.getMessage(), e);
         }
     }
 
@@ -96,7 +98,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                 return events;
             }
         } catch (Exception e) {
-            throw new IllegalStateException("Channel read failed: " + e.getMessage());
+            throw new TaskQueueException("Channel read failed: " + e.getMessage(), e);
         }
     }
 
@@ -109,7 +111,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
             ps.setLong(2, beforeSeq);
             return ps.executeUpdate();
         } catch (SQLException e) {
-            throw new IllegalStateException("Channel purge failed: " + e.getMessage());
+            throw new TaskQueueException("Channel purge failed: " + e.getMessage(), e);
         }
     }
 
@@ -122,7 +124,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
             ps.setObject(2, before.atOffset(ZoneOffset.UTC));
             return ps.executeUpdate();
         } catch (SQLException e) {
-            throw new IllegalStateException("Channel purge failed: " + e.getMessage());
+            throw new TaskQueueException("Channel purge failed: " + e.getMessage(), e);
         }
     }
 
@@ -136,7 +138,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                 return rs.next() ? rs.getLong(1) : 0L;
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("Channel lastSeq failed: " + e.getMessage());
+            throw new TaskQueueException("Channel lastSeq failed: " + e.getMessage(), e);
         }
     }
 }
