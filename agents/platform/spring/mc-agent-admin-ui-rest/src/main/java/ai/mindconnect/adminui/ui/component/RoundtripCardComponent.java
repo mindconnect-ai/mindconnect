@@ -168,10 +168,9 @@ public final class RoundtripCardComponent implements UiComponent {
                 + (durationMs.isPresent() ? " · " + durationMs.getAsLong() + "ms" : "")
                 + (trimmed ? " · " + originalLength + " chars total" : "");
 
-        String stripped = resultText.stripLeading();
-        String firstChar = stripped.isEmpty() ? "" : stripped.substring(0, 1);
+        // A trimmed document is no JSON any more: the viewer gets only what parses.
         UiNode body;
-        if ("{".equals(firstChar) || "[".equals(firstChar)) {
+        if (!trimmed && isJson(resultText)) {
             body = UiJsonViewer.of(tcId + "-result-json", resultText)
                     .expandLevel(2);
         } else {
@@ -182,5 +181,16 @@ public final class RoundtripCardComponent implements UiComponent {
                 .section(tcId + "-result-body", null, body)
                 .collapsible(summary, false);
         stack.section(tcId + "-result-wrap", null, collapsible);
+    }
+
+    private boolean isJson(String text) {
+        String stripped = text.stripLeading();
+        if (!stripped.startsWith("{") && !stripped.startsWith("[")) return false;
+        try {
+            json.readTree(text);
+            return true;
+        } catch (java.io.IOException notJson) {
+            return false;
+        }
     }
 }
