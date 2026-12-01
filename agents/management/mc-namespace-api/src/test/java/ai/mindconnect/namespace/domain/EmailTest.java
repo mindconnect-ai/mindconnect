@@ -22,7 +22,7 @@ class EmailTest {
     void onlyBlankIsRefused_theShapeIsCheckedAtTheBoundaries() {
         assertThatThrownBy(() -> Email.of(" ")).hasMessageContaining("must not be blank");
         assertThatThrownBy(() -> Email.of(null)).hasMessageContaining("must not be blank");
-        // The type takes it; isAddress is what a form asks. See the TODO in Email.
+        // The type takes it; isAddress is what an invitation asks (NamespaceService.address).
         assertThat(Email.of("david").value()).isEqualTo("david");
         assertThat(Email.isAddress("david")).isFalse();
         assertThat(Email.isAddress("david@example.com")).isTrue();

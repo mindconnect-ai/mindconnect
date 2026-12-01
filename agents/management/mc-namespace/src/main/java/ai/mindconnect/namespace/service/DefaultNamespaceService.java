@@ -116,7 +116,12 @@ public class DefaultNamespaceService implements NamespaceService {
 
     @Override
     public Email address(String raw) {
-        return Email.qualified(raw, records.emailDomain());
+        Email address = Email.qualified(raw, records.emailDomain());
+        // Checked here and not in Email itself: addresses already stored, odd or not, stay readable.
+        if (!Email.isAddress(address.value())) {
+            throw new IllegalArgumentException("'" + raw.strip() + "' is not an e-mail address");
+        }
+        return address;
     }
 
     @Override
