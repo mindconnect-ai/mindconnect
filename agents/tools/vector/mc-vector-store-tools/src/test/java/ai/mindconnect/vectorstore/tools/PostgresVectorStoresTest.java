@@ -81,8 +81,12 @@ class PostgresVectorStoresTest {
                 null, "1", List.of(new VectorStore.TextChunk("podman is a container engine", Map.of())));
 
         assertThat(dir.resolve(NS.value()).resolve("embeddings/entries")).isDirectory();
-        assertThat(Sql.of(db).scalar("SELECT count(*) FROM mc_embedding WHERE namespace = ?", Long.class, NS.value()))
-                .isZero();
-        assertThat(stores.indexLocation()).endsWith(" — mindconnect.vector-store.backend is 'file'");
+        Sql sql = Sql.of(db);
+        // On a fresh database no test has created the table yet.
+        if (sql.scalar("SELECT to_regclass('mc_embedding')::text", String.class) != null) {
+            assertThat(sql.scalar("SELECT count(*) FROM mc_embedding WHERE namespace = ?", Long.class, NS.value()))
+                    .isZero();
+        }
+        assertThat(stores.indexLocation()).endsWith(" — mindconnect.vector-store.persistence is 'file'");
     }
 }
