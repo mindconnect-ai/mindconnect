@@ -3,33 +3,22 @@ package ai.mindconnect.agent.tools.todo;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ServiceToolFactory;
 
 import java.util.Optional;
 
-public final class TodoReadToolFactory implements ToolFactory {
+public final class TodoReadToolFactory extends ServiceToolFactory<TodoListService> {
 
-    private TodoListService service;
+    public TodoReadToolFactory() {
+        super(TodoListService.class, "TodoPlugin");
+    }
 
     @Override public String name() { return TodoReadTool.NAME; }
 
     @Override public String group() { return "todo"; }
 
-    /** A runtime without the service is not offered the tool: not an error, most runtimes go without. */
-    @Override
-    public void bind(ToolEnvironment env) {
-        this.service = env.get(TodoListService.class).orElse(null);
-    }
-
-    @Override
-    public boolean isAvailable() { return service != null; }
-
-    @Override
-    public String unavailableBecause() { return "the runtime has no TodoListService; TodoPlugin installs it"; }
-
     @Override
     public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new TodoReadTool(service, caller.flatMap(ToolCallScope::sessionId).orElse(null));
+        return new TodoReadTool(service(), caller.flatMap(ToolCallScope::sessionId).orElse(null));
     }
 }
