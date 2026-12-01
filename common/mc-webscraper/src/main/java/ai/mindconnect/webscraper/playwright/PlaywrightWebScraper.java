@@ -3,12 +3,8 @@ package ai.mindconnect.webscraper.playwright;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.webscraper.*;
 import com.microsoft.playwright.*;
-import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.jetbrains.annotations.Nullable;
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -69,26 +65,24 @@ public class PlaywrightWebScraper extends AbstractWebScraper{
         }
         ScrapedPage currentScrapedPage = null;
         try {
-            if (context.shouldVisit(options.getUrl())) {
-                PlaywrightSingleWebPageScraper singleWebPageScraper = new PlaywrightSingleWebPageScraper(
-                        options.clone(options.getUrl()),
-                        context
+            PlaywrightSingleWebPageScraper singleWebPageScraper = new PlaywrightSingleWebPageScraper(
+                    options.clone(options.getUrl()),
+                    context
+            );
+            singleWebPageScraper.executeScrape();
+            currentScrapedPage = singleWebPageScraper.getScrapedPage();
+            context.visited(currentScrapedPage.getUrl());
+            results.add(currentScrapedPage);
+            fireEventScrapedPage(currentScrapedPage);
+            // recursively visit links
+            if (options.isIncludeChildren()) {
+                List<ScrapedPage> subResults = visitLinks(
+                        context,
+                        options,
+                        linkLevel,
+                        currentScrapedPage
                 );
-                singleWebPageScraper.executeScrape();
-                currentScrapedPage = singleWebPageScraper.getScrapedPage();
-                context.visited(currentScrapedPage.getUrl());
-                results.add(currentScrapedPage);
-                fireEventScrapedPage(currentScrapedPage);
-                // recursively visit links
-                if (options.isIncludeChildren()) {
-                    List<ScrapedPage> subResults = visitLinks(
-                            context,
-                            options,
-                            linkLevel,
-                            currentScrapedPage
-                    );
-                    results.addAll(subResults);
-                }
+                results.addAll(subResults);
             }
         } catch (RuntimeException e) {
             log.error("Could not scrape: " + options.getUrl(), e);
@@ -102,7 +96,6 @@ public class PlaywrightWebScraper extends AbstractWebScraper{
         return results;
     }
 
-    @Nullable
     private List<ScrapedPage> visitLinks(
             PlaywrightWebScraperContext context,
             WebScraperOptions options,
@@ -125,21 +118,9 @@ public class PlaywrightWebScraper extends AbstractWebScraper{
                                     + 1
                     );
                     result.addAll(subPages);
-                };
+                }
             }
         }
         return result;
     }
-
-    private String getPageContent(Page page, String selector) {
-        String html = page.content();
-        try {
-            return page.innerHTML(selector);
-        } catch (RuntimeException re) {
-            log.error("could not resolve selector:" + selector, re);
-            return html;
-        }
-    }
-
-
 }
