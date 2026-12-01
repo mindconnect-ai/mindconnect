@@ -52,6 +52,14 @@ public record Turn(
         return status == TurnStatus.INTERRUPTED;
     }
 
+    /**
+     * The turn's answer; empty for a turn that has none — one that runs, waits, failed or ended
+     * without completing — as {@code SessionStreamEvent.Done#text()} is for its end.
+     */
+    public String text() {
+        return outcome.map(TurnOutcome::text).orElse("");
+    }
+
     /** Whether the turn is over or waits for an answer: nothing happens until someone acts. */
     public boolean standsStill() {
         return status.isFinal() || waitsForAnswer();

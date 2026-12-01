@@ -214,6 +214,19 @@ class RepositorySessionManagementTest {
     }
 
     @Test
+    void a_session_opened_on_a_stored_agent_follows_it() {
+        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
+                "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
+
+        ManagedSession opened = management.openOn(ADA, owl.id());
+
+        assertThat(opened.userId()).isEqualTo(ADA);
+        assertThat(opened.agent()).contains(new SessionAgent.Ref(owl.id()));
+        assertThatThrownBy(() -> management.openOn(ADA, ai.mindconnect.agent.AgentId.of("no-such-agent")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void a_session_is_opened_on_an_agent_and_works_where_it_is_told_or_where_the_policy_puts_it() {
         ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
                 "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
@@ -348,6 +361,22 @@ class RepositorySessionManagementTest {
         management.deleteFrom(id, 3);
 
         assertThat(runtime.messages(id)).extracting(TurnMessage::text).containsExactly("First question", "First answer");
+    }
+
+    @Test
+    void messages_are_deleted_from_one_named_by_its_id_and_an_unknown_id_is_refused() {
+        SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
+        runtime.append(id, List.of(TurnMessage.assistant("one"), TurnMessage.assistant("two"),
+                TurnMessage.assistant("three")));
+        String second = management.messages(id).get(1).id();
+
+        assertThat(management.deleteFrom(id, second)).isEqualTo(2);
+
+        assertThat(runtime.messages(id)).extracting(TurnMessage::text).containsExactly("one");
+        assertThatThrownBy(() -> management.deleteFrom(id, "no-such-message"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-message");
+        assertThatThrownBy(() -> management.deleteFrom(SessionId.of("gone"), second))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

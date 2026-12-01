@@ -279,7 +279,7 @@ public interface SessionRuntime extends AutoCloseable {
         if (turn.status() != TurnStatus.COMPLETED) {
             throw new TurnNotCompletedException(outcomeOf(turn));
         }
-        return turn.outcome().orElseThrow().text();
+        return turn.text();
     }
 
     /** As {@link #ask(SessionId, List)}, for a message that is text only. */

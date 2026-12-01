@@ -63,6 +63,16 @@ public interface SessionManagement {
     SessionSpec specOn(UserId user, AgentId agent);
 
     /**
+     * Opens the user's session on a stored agent as it stands: {@link #open(SessionSpec)} of
+     * {@link #specOn}, for a session that needs nothing further of its spec.
+     *
+     * @throws IllegalArgumentException for an agent that does not exist
+     */
+    default ManagedSession openOn(UserId user, AgentId agent) {
+        return open(specOn(user, agent));
+    }
+
+    /**
      * A new session that starts where this one stands: with everything said so far, and from then on
      * on its own, under the same parent, with the same owner, agent, directories and attached files.
      *
@@ -163,6 +173,23 @@ public interface SessionManagement {
      * @throws IllegalArgumentException if there is no such session
      */
     int deleteFrom(SessionId sessionId, long sequence);
+
+    /**
+     * As {@link #deleteFrom(SessionId, long)}, from the message with this id ({@link ManagedMessage#id()}):
+     * a client holds the message, not where it stands.
+     *
+     * @return how many were deleted
+     * @throws IllegalArgumentException if there is no such session, or no such message in it
+     */
+    default int deleteFrom(SessionId sessionId, String messageId) {
+        long sequence = messages(sessionId).stream()
+                .filter(message -> messageId.equals(message.id()))
+                .mapToLong(ManagedMessage::sequence)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "There is no message " + messageId + " in session " + sessionId.value()));
+        return deleteFrom(sessionId, sequence);
+    }
 
     /**
      * Deletes the messages whose sequence lies between {@code from} and

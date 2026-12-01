@@ -84,7 +84,7 @@ public final class ToolBindingDemo {
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
     static String run(ManagementRuntime runtime) {
         ManagedAgent clerk = runtime.agentManagement().create(ManagedAgent.of(CLERK));
-        ManagedSession session = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ADA, clerk.id()));
+        ManagedSession session = runtime.sessionManagement().openOn(ADA, clerk.id());
         System.out.println("> " + QUESTION);
         return runtime.sessionRuntime().ask(session.id(), QUESTION);
     }

@@ -100,9 +100,8 @@ public class DungeonController {
         Optional<Scenario> scenario = scenarios().flatMap(s -> s.store().find(scenarioId));
         if (scenario.isEmpty()) return lobby("No such scenario: " + scenarioId);
         try {
-            SessionManagement sessionManagement = registry.get(SessionManagement.class);
-            String session = sessionManagement.open(sessionManagement.specOn(me(),
-                    registry.get(AgentManagement.class).findByName(AGENT).orElseThrow().id())).id().value();
+            String session = registry.get(SessionManagement.class).openOn(me(),
+                    registry.get(AgentManagement.class).findByName(AGENT).orElseThrow().id()).id().value();
             Adventure adventure = Adventure.start(scenario.get(), session, me().value());
             adventures().orElseThrow().store().save(adventure);
             return turn(adventure, "We play the scenario \"" + scenario.get().title() + "\". Premise: "
@@ -196,7 +195,7 @@ public class DungeonController {
                 throw new IllegalStateException(turn.failure().map(TurnFailure::message)
                         .orElse("the turn ended " + turn.status().name().toLowerCase(java.util.Locale.ROOT)));
             }
-            return turn.outcome().orElseThrow().text();
+            return turn.text();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             registry.get(TurnService.class).cancel(turnId);

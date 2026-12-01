@@ -88,8 +88,7 @@ public final class ManagedSubAgentDemo {
                     .withSubAgents("researcher")));
 
             SessionRuntime sessionRuntime = runtime.sessionRuntime();
-            SessionId sessionId = runtime.sessionManagement()
-                    .open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id())).id();
+            SessionId sessionId = runtime.sessionManagement().openOn(UserId.of("ada"), lead.id()).id();
             Map<SessionId, String> labels = new ConcurrentHashMap<>();
             try (Subscription subscription = sessionRuntime.subscribeIncludingChildSessions(sessionId, event -> {
                 // A sub-agent's session, in the foreground or the background, names its agent and its session.
