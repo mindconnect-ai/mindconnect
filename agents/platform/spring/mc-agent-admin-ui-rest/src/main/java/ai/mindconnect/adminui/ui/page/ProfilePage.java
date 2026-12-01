@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.page;
 
+import ai.mindconnect.adminui.ui.component.EnvironmentVariables;
+import ai.mindconnect.adminui.ui.component.InviteForm;
 import ai.mindconnect.adminui.ui.AdminLayout;
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.ConnectionsComponent;
@@ -215,7 +217,7 @@ public class ProfilePage extends AdminPage {
             return stack;
         }
         for (NamespaceDefinition ns : created) {
-            stack.child(NamespacesPage.environment(ns));
+            stack.child(EnvironmentVariables.namespaceTable(ns, NamespacesPage.API));
         }
         return stack;
     }
@@ -305,14 +307,14 @@ public class ProfilePage extends AdminPage {
      * namespace's and the server's values. Names only: a value is never shown again.
      */
     public static UiNode environment(Map<String, String> environment) {
-        return NamespacesPage.environmentTable(ENVIRONMENT_ID, "Your variables", environment.keySet(),
+        return EnvironmentVariables.table(ENVIRONMENT_ID, "Your variables", environment.keySet(),
                 API + "/environment",
                 "Remove this variable? A config that refers to it falls back to the namespace's or the server's value.");
     }
 
     /** The body of the "Add variable" dialog; {@code error} keeps it open with the reason. */
     public static UiForm environmentForm(String error) {
-        return NamespacesPage.environmentForm(ENVIRONMENT_FORM_ID, error, API + "/environment",
+        return EnvironmentVariables.form(ENVIRONMENT_FORM_ID, error, API + "/environment",
                 API + "/environment/dialog/close");
     }
 
@@ -354,7 +356,7 @@ public class ProfilePage extends AdminPage {
     /** The body of the invite dialog for {@code ns}; {@code error} keeps it open with the reason. */
     public static UiForm inviteForm(NamespaceDefinition ns, String error) {
         String id = ns.id().value();
-        return NamespacesPage.inviteForm(INVITE_FORM_ID, null, id, error, API + "/namespaces/" + id + "/members")
+        return InviteForm.of(INVITE_FORM_ID, null, error, API + "/namespaces/" + id + "/members")
                 .action(UiAction.secondary("cancel", "Cancel")
                         .dispatch("POST", API + "/namespaces/dialog/close"));
     }

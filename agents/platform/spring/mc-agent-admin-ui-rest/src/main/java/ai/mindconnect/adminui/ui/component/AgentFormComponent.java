@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.management.domain.ManagedAgent;

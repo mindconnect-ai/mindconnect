@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.adminui.ui.controller.AgentUiController;
@@ -77,16 +78,13 @@ public final class AgentListComponent implements UiComponent {
         }
 
         for (Map.Entry<String, List<ManagedAgent>> e : byGroup().entrySet()) {
-            String gid = "agent-group-" + e.getKey().toLowerCase().replaceAll("\\W+", "-");
+            String gid = CollapsibleGroups.id("agent-group-", e.getKey());
             var groupList = UiList.of(gid + "-list", "");
             for (ManagedAgent a : e.getValue()) {
                 groupList.item(row(a));
             }
-            // Closed: a page that opens as a few headings reads at a glance. Empty label: the summary is the heading.
-            list.item(UiList.Item.of(gid, "")
-                    .content(groupList)
-                    .collapsible(ToolCatalogComponent.displayGroup(e.getKey())
-                            + "  (" + e.getValue().size() + ")", false, gid + "-sum"));
+            list.item(CollapsibleGroups.item(gid, ToolCatalogComponent.displayGroup(e.getKey()), e.getValue().size(),
+                    groupList));
         }
         return list;
     }

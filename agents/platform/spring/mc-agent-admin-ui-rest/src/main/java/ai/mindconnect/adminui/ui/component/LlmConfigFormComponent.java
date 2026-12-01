@@ -18,6 +18,7 @@ import ai.mindconnect.ui.model.UiLink;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -156,11 +157,7 @@ public final class LlmConfigFormComponent implements UiComponent {
     public static ai.mindconnect.ui.model.UiFieldGroup typeGroup(LlmConfigType type, LlmConfig config,
                                                                  ModelPrefill prefill,
                                                                  List<LlmConfig> allConfigs) {
-        var group = ai.mindconnect.ui.model.UiFieldGroup.of("llm-type-cfg", switch (type) {
-            case EMBEDDING -> "Embedding settings";
-            case SPEECH_TO_TEXT -> "Speech-to-text settings";
-            case CHAT -> "Chat settings";
-        });
+        var group = ai.mindconnect.ui.model.UiFieldGroup.of("llm-type-cfg", type.label() + " settings");
         Integer contextWindow = prefill != null && prefill.contextWindowTokens() != null
                 ? prefill.contextWindowTokens()
                 : config == null ? null : config.contextWindowTokens();
@@ -349,9 +346,9 @@ public final class LlmConfigFormComponent implements UiComponent {
         String swapUrl = swapUrl(formId, configId);
         group.field(UiField.select("type", "Type",
                         type == null ? LlmConfigType.CHAT.name() : type,
-                        List.of(UiField.Option.of("CHAT", "Chat"),
-                                UiField.Option.of("EMBEDDING", "Embedding"),
-                                UiField.Option.of("SPEECH_TO_TEXT", "Speech to text")))
+                        Arrays.stream(LlmConfigType.values())
+                                .map(t -> UiField.Option.of(t.name(), t.label()))
+                                .toList())
                         .asEditable()
                         .hint("Embedding models turn text into vectors (vector stores / semantic "
                                 + "search); speech-to-text models turn a recording into text. "
@@ -485,11 +482,7 @@ public final class LlmConfigFormComponent implements UiComponent {
 
     /** The config type in the words a model list uses. */
     private static String what(LlmConfigType type) {
-        return switch (type) {
-            case EMBEDDING -> "embedding";
-            case SPEECH_TO_TEXT -> "speech-to-text";
-            case CHAT -> "chat";
-        };
+        return type.label().toLowerCase(Locale.ROOT);
     }
 
     /** The form's provider select as an enum; missing or unknown reads as none. */

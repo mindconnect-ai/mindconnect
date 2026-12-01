@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui;
 
+import ai.mindconnect.adminui.namespaces.ExtensionRouteConfig;
 import ai.mindconnect.extension.service.DefaultExtensionService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.adminui.namespaces.NamespaceAccessInterceptor;

@@ -1,8 +1,4 @@
-package ai.mindconnect.adminui.ui.component;
-
-import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.llm.management.domain.LlmCost;
-import ai.mindconnect.llm.management.domain.LlmUsage;
+package ai.mindconnect.llm.management.domain;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -12,41 +8,34 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Tokens and costs as a person reads them. A cost never hides a gap: where a model had no price
- * on a day, the priced part is shown with "unknown" beside it, so a sum that looks complete is.
+ * An {@link LlmCost} as a person reads it. A cost never hides a gap: where a model had no price on a
+ * day, the priced part is shown with "unknown" beside it, so a sum that looks complete is.
  */
-public final class UsageCostRenderer {
+public final class LlmCostText {
 
     /** What a cost says when there was nothing to price. */
     public static final String NOTHING = "–";
     public static final String UNKNOWN = "unknown";
 
-    private UsageCostRenderer() {
-    }
-
-    /** {@code 1200 input (300 cached), 80 output (20 reasoning)}; the shares only where non-zero. */
-    public static String tokens(Usage usage) {
-        if (usage.totalTokens() == 0) return "none";
-        return usage.inputTokens() + " input" + share(usage.cachedInputTokens(), "cached")
-                + ", " + usage.outputTokens() + " output" + share(usage.reasoningTokens(), "reasoning");
+    private LlmCostText() {
     }
 
     /**
      * The whole cost with a note naming what has no price:
      * {@code 0.0123 USD + unknown (no price for openai/gpt-5 on 2026-11-30)}.
      */
-    public static String cost(LlmCost cost) {
+    public static String of(LlmCost cost) {
         if (cost.amountByCurrency().isEmpty() && cost.isComplete()) return NOTHING;
         List<String> parts = amounts(cost);
         if (!cost.isComplete()) {
             parts.add(UNKNOWN + " (no price for "
-                    + String.join("; ", cost.unpriced().stream().map(UsageCostRenderer::label).toList()) + ")");
+                    + String.join("; ", cost.unpriced().stream().map(LlmCostText::label).distinct().toList()) + ")");
         }
         return String.join(" + ", parts);
     }
 
     /** The cost for a table cell, where the row already says which model and day: no note. */
-    public static String costCell(LlmCost cost) {
+    public static String cell(LlmCost cost) {
         if (cost.amountByCurrency().isEmpty() && cost.isComplete()) return NOTHING;
         List<String> parts = amounts(cost);
         if (!cost.isComplete()) parts.add(UNKNOWN);
@@ -66,9 +55,5 @@ public final class UsageCostRenderer {
         return (usage.configName() == null ? "an unknown config" : usage.configName()) + "/"
                 + (usage.model() == null ? "an unknown model" : usage.model())
                 + (usage.day() == null ? "" : " on " + usage.day());
-    }
-
-    private static String share(long tokens, String what) {
-        return tokens == 0 ? "" : " (" + tokens + " " + what + ")";
     }
 }

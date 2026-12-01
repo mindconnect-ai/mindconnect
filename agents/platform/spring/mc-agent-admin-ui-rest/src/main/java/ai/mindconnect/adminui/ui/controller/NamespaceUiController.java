@@ -2,12 +2,12 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.adminui.service.NamespaceMembers;
+import ai.mindconnect.adminui.ui.component.EnvironmentVariables;
 import ai.mindconnect.adminui.ui.page.NamespacesPage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.domain.NamespaceRole;
-import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -142,7 +142,8 @@ public class NamespaceUiController {
         }
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(ENVIRONMENT_DIALOG_ID))
-                .patch(UiPatch.Operation.replace(NamespacesPage.environmentId(namespace), NamespacesPage.environment(updated)))
+                .patch(UiPatch.Operation.replace(EnvironmentVariables.namespaceTableId(namespace),
+                        EnvironmentVariables.namespaceTable(updated, NamespacesPage.API)))
                 .toast(UiToast.success("Configs in '" + id + "' referring to ${" + name + "} now use this value.").title("Variable saved"));
     }
 
@@ -160,12 +161,13 @@ public class NamespaceUiController {
             return UiPatch.of().toast(UiToast.error("'" + id + "' has no variable called " + name + ".").title("Nothing removed"));
         }
         return UiPatch.of()
-                .patch(UiPatch.Operation.replace(NamespacesPage.environmentId(namespace), NamespacesPage.environment(updated)))
+                .patch(UiPatch.Operation.replace(EnvironmentVariables.namespaceTableId(namespace),
+                        EnvironmentVariables.namespaceTable(updated, NamespacesPage.API)))
                 .toast(UiToast.success("Configs in '" + id + "' referring to ${" + name + "} fall back to the server's value.").title("Variable removed"));
     }
 
     private static UiForm environmentForm(String id, String error) {
-        return NamespacesPage.environmentForm(ENVIRONMENT_FORM_ID, error,
+        return EnvironmentVariables.form(ENVIRONMENT_FORM_ID, error,
                 NamespacesPage.API + "/" + id + "/environment", NamespacesPage.API + "/dialog/close");
     }
 
@@ -179,10 +181,9 @@ public class NamespaceUiController {
             role = NamespaceRole.of(body.str("role"));
             invitee = members.invite(new Namespace(id), me, body.str("email"), role);
         } catch (IllegalArgumentException e) {
-            return pageFor(me).toast(UiToast.error(e.getMessage()).title("Not invited"));
+            return pageFor(me).toast(MembershipAnswers.refused(e.getMessage(), "Not invited"));
         }
-        String may = role == NamespaceRole.ADMIN ? "may now shape" : "may now work in";
-        return pageFor(me).toast(UiToast.success(invitee + " " + may + " '" + id + "'.").title("Invited"));
+        return pageFor(me).toast(MembershipAnswers.invited(invitee, role, id));
     }
 
     @DeleteMapping("/{id}/members/{member}")
@@ -229,10 +230,9 @@ public class NamespaceUiController {
         try {
             members.leave(namespace, me);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.ok(pageFor(me).toast(UiToast.error(e.getMessage()).title("Not left")));
+            return ResponseEntity.ok(pageFor(me).toast(MembershipAnswers.refused(e.getMessage(), "Not left")));
         }
-        return afterLeaving(request, me, namespace,
-                UiToast.success("You are no longer a member of '" + id + "'.").title("Left"));
+        return afterLeaving(request, me, namespace, MembershipAnswers.left(id));
     }
 
     /** Only its creator may delete a namespace. */
@@ -243,32 +243,24 @@ public class NamespaceUiController {
         try {
             members.delete(namespace, me);
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.ok(pageFor(me).toast(UiToast.error(e.getMessage()).title("Not deleted")));
+            return ResponseEntity.ok(pageFor(me).toast(MembershipAnswers.refused(e.getMessage(), "Not deleted")));
         }
-        return afterLeaving(request, me, namespace,
-                UiToast.success("Namespace '" + id + "' and everything in it are gone.").title("Deleted"));
+        return afterLeaving(request, me, namespace, MembershipAnswers.deleted(id));
     }
 
     private ResponseEntity<Object> afterLeaving(HttpServletRequest request, UserId me, Namespace left, UiToast toast) {
-        if (left.equals(scope.namespace())) {
-            enter(request, me, namespaceService.defaultNamespace());
-            return ResponseEntity.status(HttpStatus.SEE_OTHER).location(AFTER_SWITCH).build();
-        }
-        return ResponseEntity.ok(pageFor(me).toast(toast));
+        return MembershipAnswers.afterLeaving(request, me, left, scope.namespace(), namespaceService.defaultNamespace(),
+                userService).orElseGet(() -> ResponseEntity.ok(pageFor(me).toast(toast)));
     }
 
-    /** For this session, and remembered on the user for the next one and the next restart. */
     private void enter(HttpServletRequest request, UserId me, Namespace namespace) {
-        NamespaceSelection.select(request, namespace);
-        userService.selectNamespace(me, namespace);
+        MembershipAnswers.enter(request, me, namespace, userService);
     }
 
     private UiPage pageFor(UserId me) {
         return new NamespacesPage(namespaceService.actor(me), scope.namespace(), namespaceService.defaultNamespace(),
                 namespaceService.defaultIsOpen(), namespaceService.forUser(me), userRepository.findAll()).render();
     }
-
-
 
     private static UiPatch dialog(String id, String title, UiNode body) {
         UiDialog dialog = UiDialog.of(title, null, body);

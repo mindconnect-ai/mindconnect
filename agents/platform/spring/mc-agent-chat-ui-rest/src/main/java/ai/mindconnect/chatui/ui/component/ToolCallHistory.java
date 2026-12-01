@@ -65,16 +65,15 @@ public final class ToolCallHistory {
             if (m.sequence() <= fromSeq || m.sequence() >= toSeq) continue;
             if (m.message().type() != TurnMessage.Type.TOOL_RESULT) continue;
             try {
-                java.util.Map<String, Object> metadata = m.message().metadata();
-                String callId   = metadata.get("callId") instanceof String id ? id : "";
-                String toolName = metadata.get("toolName") instanceof String name && !name.isEmpty()
-                        ? name : nameByCallId.getOrDefault(callId, "tool");
+                String callId   = m.message().callId().orElse("");
+                String toolName = m.message().toolName().filter(name -> !name.isEmpty())
+                        .orElseGet(() -> nameByCallId.getOrDefault(callId, "tool"));
                 String result   = m.message().text();
                 long   duration = m.durationMillis().orElse(0L);
 
                 boolean isSubAgent = "run_agent".equals(toolName) || "run_agents".equals(toolName);
                 // The flag is what the runtime records; results without it carry the prefix.
-                boolean failed     = "true".equals(String.valueOf(metadata.get("failed")))
+                boolean failed     = "true".equals(String.valueOf(m.message().metadata().get("failed")))
                         || result.startsWith("Error:");
                 String key = callId.isEmpty() ? ("task-hist-" + m.id()) : callId;
 

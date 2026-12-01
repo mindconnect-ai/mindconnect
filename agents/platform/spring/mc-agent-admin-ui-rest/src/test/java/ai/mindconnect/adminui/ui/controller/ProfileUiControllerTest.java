@@ -1,5 +1,8 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
+import org.springframework.mock.web.MockHttpServletRequest;
+import ai.mindconnect.adminui.ui.component.EnvironmentVariables;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.user.service.DefaultApiTokenService;
 import ai.mindconnect.user.service.DefaultUserService;
@@ -251,16 +254,16 @@ class ProfileUiControllerTest {
         namespaces.invite(new Namespace("acme"), UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
         users.selectNamespace(UserId.of("bob"), new Namespace("acme"));
 
-        assertThat(json(controller.leave(user("alice"), "acme"))).contains("Not left").contains("creator");
-        assertThat(json(controller.delete(user("bob"), "acme"))).contains("Not deleted").contains("Only the creator");
+        assertThat(json(controller.leave(user("alice"), "acme", new MockHttpServletRequest()))).contains("Not left").contains("creator");
+        assertThat(json(controller.delete(user("bob"), "acme", new MockHttpServletRequest()))).contains("Not deleted").contains("Only the creator");
 
-        assertThat(json(controller.leave(user("bob"), "acme"))).contains("Left");
+        assertThat(json(controller.leave(user("bob"), "acme", new MockHttpServletRequest()))).contains("Left");
         assertThat(namespaces.canAccess(UserId.of("bob"), new Namespace("acme"))).isFalse();
         assertThat(users.activeNamespace(UserId.of("bob"))).contains(Namespace.DEFAULT);
 
-        assertThat(json(controller.delete(user("alice"), "acme"))).contains("Deleted");
+        assertThat(json(controller.delete(user("alice"), "acme", new MockHttpServletRequest()))).contains("Deleted");
         assertThat(namespaces.find(new Namespace("acme"))).isEmpty();
-        assertThat(json(controller.delete(user("alice"), Namespace.DEFAULT.value()))).contains("Not deleted");
+        assertThat(json(controller.delete(user("alice"), Namespace.DEFAULT.value(), new MockHttpServletRequest()))).contains("Not deleted");
     }
 
     @Test
@@ -271,11 +274,14 @@ class ProfileUiControllerTest {
         ProfileUiController inAcme = new ProfileUiController(tokens, users, namespaces, new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
                 ScopeSupplier.fixed(new Namespace("acme")), true).clock(Clock.fixed(NOW, ZoneOffset.UTC));
 
-        var answer = inAcme.leave(user("bob"), "acme");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        var answer = inAcme.leave(user("bob"), "acme", request);
 
         assertThat(answer.getStatusCode().value()).isEqualTo(303);
         assertThat(answer.getHeaders().getLocation()).isEqualTo(NamespaceUiController.AFTER_SWITCH);
         assertThat(users.activeNamespace(UserId.of("bob"))).contains(Namespace.DEFAULT);
+        assertThat(NamespaceSelection.selected(request)).as("this browser session too, as on the namespaces screen")
+                .contains(Namespace.DEFAULT);
     }
 
     /** The page had grown into one long scroll; each concern is a tab now, and a tab id never clashes with a table replaced in place. */
@@ -303,12 +309,12 @@ class ProfileUiControllerTest {
 
         String page = json(controller.profile(user("alice"), principal("alice")));
 
-        assertThat(page).contains("\"" + NamespacesPage.environmentId(new Namespace("acme")) + "\"")
+        assertThat(page).contains("\"" + EnvironmentVariables.namespaceTableId(new Namespace("acme")) + "\"")
                 .contains("Variables of ACME Corp")
                 .contains("OPENAI_API_KEY")
                 .contains(NamespacesPage.API + "/acme/environment")
                 .doesNotContain("Variables of Beta Team")
-                .doesNotContain(NamespacesPage.environmentId(Namespace.DEFAULT))
+                .doesNotContain(EnvironmentVariables.namespaceTableId(Namespace.DEFAULT))
                 .doesNotContain("sk-acme");
 
         assertThat(json(controller.profile(user("carol"), principal("carol")))).contains("You are not an admin of any namespace");
@@ -319,7 +325,7 @@ class ProfileUiControllerTest {
     void deletingANamespaceRedrawsTheVariablesTab() throws Exception {
         namespaces.create("acme", "ACME Corp", UserId.of("alice"));
 
-        String answer = json(controller.delete(user("alice"), "acme"));
+        String answer = json(controller.delete(user("alice"), "acme", new MockHttpServletRequest()));
 
         assertThat(answer).contains("\"" + ProfilePage.NAMESPACE_ENVIRONMENT_ID + "\"")
                 .doesNotContain("Variables of ACME Corp")

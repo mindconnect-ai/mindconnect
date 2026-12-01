@@ -25,7 +25,7 @@ import ai.mindconnect.user.domain.ApiTokenId;
 import ai.mindconnect.user.port.in.ApiTokenService;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.in.UserService;
-import org.springframework.http.HttpStatus;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -195,47 +195,49 @@ public class ProfileUiController {
                     .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
                     .map(ns -> dialog(INVITE_DIALOG_ID, "Invite into " + ns.label(), ProfilePage.inviteForm(ns, e.getMessage())))
                     .orElseGet(() -> UiPatch.of().patch(UiPatch.Operation.remove(INVITE_DIALOG_ID))
-                            .toast(UiToast.error(e.getMessage()).title("Not invited")));
+                            .toast(MembershipAnswers.refused(e.getMessage(), "Not invited")));
         }
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(INVITE_DIALOG_ID))
                 .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACES_ID, ProfilePage.namespaces(namespaceService.actor(me),
                         namespaceService.forUser(me), namespaceService.defaultNamespace(), namespaceService.defaultIsOpen(),
                         scope.namespace())))
-                .toast(UiToast.success(invitee + (role == NamespaceRole.ADMIN ? " may now shape '" : " may now work in '")
-                        + id + "'.").title("Invited"));
+                .toast(MembershipAnswers.invited(invitee, role, id));
     }
 
     /** Leaving the current namespace lands the caller in the default one, so the whole shell is rendered again. */
     @PostMapping("/namespaces/{id}/leave")
-    public ResponseEntity<Object> leave(@CurrentUser UserId me, @PathVariable("id") String id) {
+    public ResponseEntity<Object> leave(@CurrentUser UserId me, @PathVariable("id") String id,
+                                        HttpServletRequest request) {
         Namespace namespace = new Namespace(id);
         try {
             members.leave(namespace, me);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.ok(UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not left")));
+            return ResponseEntity.ok(UiPatch.of().toast(MembershipAnswers.refused(e.getMessage(), "Not left")));
         }
-        return afterLeaving(me, namespace, "You are no longer a member of '" + id + "'.", "Left");
+        return afterLeaving(request, me, namespace, MembershipAnswers.left(id));
     }
 
     /** Only its creator may delete a namespace. */
     @DeleteMapping("/namespaces/{id}")
-    public ResponseEntity<Object> delete(@CurrentUser UserId me, @PathVariable("id") String id) {
+    public ResponseEntity<Object> delete(@CurrentUser UserId me, @PathVariable("id") String id,
+                                         HttpServletRequest request) {
         Namespace namespace = new Namespace(id);
         try {
             members.delete(namespace, me);
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.ok(UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not deleted")));
+            return ResponseEntity.ok(UiPatch.of().toast(MembershipAnswers.refused(e.getMessage(), "Not deleted")));
         }
-        return afterLeaving(me, namespace, "Namespace '" + id + "' and everything in it are gone.", "Deleted");
+        return afterLeaving(request, me, namespace, MembershipAnswers.deleted(id));
     }
 
-    /** Out of the current namespace the default one becomes the remembered choice; out of another the table is refreshed. */
-    private ResponseEntity<Object> afterLeaving(UserId me, Namespace left, String message, String title) {
-        if (left.equals(scope.namespace())) {
-            userService.selectNamespace(me, namespaceService.defaultNamespace());
-            return ResponseEntity.status(HttpStatus.SEE_OTHER).location(NamespaceUiController.AFTER_SWITCH).build();
-        }
+    /** Out of the current namespace the default one is entered, as on the namespaces screen; out of another the table is refreshed. */
+    private ResponseEntity<Object> afterLeaving(HttpServletRequest request, UserId me, Namespace left, UiToast toast) {
+        return MembershipAnswers.afterLeaving(request, me, left, scope.namespace(), namespaceService.defaultNamespace(),
+                userService).orElseGet(() -> refreshedNamespaces(me, toast));
+    }
+
+    private ResponseEntity<Object> refreshedNamespaces(UserId me, UiToast toast) {
         List<NamespaceDefinition> remaining = namespaceService.forUser(me);
         return ResponseEntity.ok(UiPatch.of()
                 .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACES_ID, ProfilePage.namespaces(namespaceService.actor(me),
@@ -243,7 +245,7 @@ public class ProfileUiController {
                 // A deleted namespace takes its variables with it — the tab must not keep showing them.
                 .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACE_ENVIRONMENT_ID,
                         ProfilePage.namespaceVariables(namespaceService.actor(me), remaining, namespaceService.defaultNamespace())))
-                .toast(UiToast.success(message).title(title)));
+                .toast(toast));
     }
 
     @PostMapping("/namespaces/dialog/close")

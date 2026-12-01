@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.llm.management.domain.LlmCostText;
 import ai.mindconnect.adminui.ui.controller.SessionUiController;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.trace.domain.LlmCallTraceHeader;
@@ -213,7 +214,7 @@ public final class TraceTableComponent implements UiComponent {
         row.put("promptTokens", t.promptTokens());
         row.put("completionTokens", t.completionTokens());
         LlmCost cost = t.id() == null ? null : costs.get(t.id());
-        row.put("cost", cost == null ? UsageCostRenderer.NOTHING : UsageCostRenderer.costCell(cost));
+        row.put("cost", cost == null ? LlmCostText.NOTHING : LlmCostText.cell(cost));
         row.put("finish", t.finishReason() != null ? t.finishReason() : "");
         row.put("status", t.errorStatus() != null ? "✗ HTTP " + t.errorStatus() : "ok");
         return row;

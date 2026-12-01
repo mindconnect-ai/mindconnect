@@ -38,7 +38,7 @@ public final class LlmConfigDetailComponent implements UiComponent {
                 .field(UiField.text("delegatesTo", "Delegates To", config.delegatesTo()))
                 .field(UiField.text("provider", "Provider",
                         config.provider() != null ? config.provider().id() : null))
-                .field(UiField.text("type", "Type", typeLabel(config)));
+                .field(UiField.text("type", "Type", config.type().label()));
         // A transcription call has no capabilities or sampling knobs.
         boolean speech = config.isSpeechToText();
         if (!speech) {
@@ -87,14 +87,6 @@ public final class LlmConfigDetailComponent implements UiComponent {
         if (config.additionalParams() == null) return "—";
         Object v = config.additionalParams().get(key);
         return v == null || v.toString().isBlank() ? "—" : v.toString();
-    }
-
-    private static String typeLabel(LlmConfig config) {
-        return switch (config.type()) {
-            case EMBEDDING -> "Embedding";
-            case SPEECH_TO_TEXT -> "Speech to text";
-            case CHAT -> "Chat";
-        };
     }
 
     /**

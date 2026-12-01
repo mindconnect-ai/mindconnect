@@ -61,10 +61,7 @@ public final class MigrationListComponent implements UiComponent {
             for (PendingMigration p : typePending) {
                 groupList.item(migrationItem(p));
             }
-            // Empty label: the collapse summary is the heading.
-            list.item(UiList.Item.of(gid, "")
-                    .content(groupList)
-                    .collapsible(groupSummary(type, typePending.size()), false, gid + "-sum"));
+            list.item(CollapsibleGroups.item(gid, type.label(), typePending.size(), groupList));
         });
         return list;
     }
@@ -90,8 +87,9 @@ public final class MigrationListComponent implements UiComponent {
                 patch.patch(UiPatch.Operation.remove(gid));
             } else {
                 patch.patch(UiPatch.Operation.remove(applied.id()));
-                patch.patch(UiPatch.Operation.replace(gid + "-sum",
-                        UiText.of(gid + "-sum", groupSummary(applied.entityType(), (int) left))));
+                String summaryId = CollapsibleGroups.summaryId(gid);
+                patch.patch(UiPatch.Operation.replace(summaryId,
+                        UiText.of(summaryId, CollapsibleGroups.summary(applied.entityType().label(), (int) left))));
             }
         }
         // Replaced whole: header actions are not in the renderer's model
@@ -108,10 +106,6 @@ public final class MigrationListComponent implements UiComponent {
 
     private static String groupId(EntityType type) {
         return "migration-group-" + type.slug();
-    }
-
-    private static String groupSummary(EntityType type, int count) {
-        return type.label() + "  (" + count + ")";
     }
 
     private static UiList.Item migrationItem(PendingMigration p) {

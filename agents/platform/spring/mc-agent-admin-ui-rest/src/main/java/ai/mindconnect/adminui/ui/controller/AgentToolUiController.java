@@ -3,7 +3,7 @@ package ai.mindconnect.adminui.ui.controller;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.adminui.service.ToolTestService;
-import ai.mindconnect.adminui.ui.component.AgentSetting;
+import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.adminui.ui.component.ToolTestComponent;
 import ai.mindconnect.adminui.ui.page.ToolBundleFormPage;
 import ai.mindconnect.adminui.ui.page.ToolDetailPage;

@@ -1,14 +1,15 @@
 package ai.mindconnect.agent.command;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.llm.management.domain.LlmCost;
+import ai.mindconnect.llm.management.domain.LlmCostText;
+import ai.mindconnect.llm.management.domain.LlmUsage;
 
 /**
  * What {@code mc session show} says a session used and cost: the model calls of its own turns,
@@ -46,16 +47,13 @@ record SessionUsageSummary(Usage usage, Usage usageIncludingChildSessions, Map<S
         if (usageIncludingChildSessions.totalTokens() == 0) {
             return "none";
         }
-        String amounts = cost.isEmpty() ? "unknown" : cost.entrySet().stream().sorted(Map.Entry.comparingByKey())
-                .map(each -> each.getValue().setScale(4, RoundingMode.HALF_UP).toPlainString() + " " + each.getKey())
-                .collect(Collectors.joining(" + "));
-        if (unpriced.isEmpty()) {
-            return amounts;
-        }
-        return amounts + " (no price for " + unpriced.stream()
-                .map(each -> (each.llmConfigName() == null ? "an unnamed model" : each.llmConfigName() + "/" + each.modelName())
-                        + (each.day() == null ? "" : " on " + each.day()))
-                .distinct().collect(Collectors.joining(", ")) + ")";
+        return LlmCostText.of(new LlmCost(cost, unpriced.stream().map(SessionUsageSummary::usage).toList()));
+    }
+
+    private static LlmUsage usage(Unpriced unpriced) {
+        return new LlmUsage(unpriced.llmConfigName(), unpriced.modelName(),
+                unpriced.day() == null ? null : LocalDate.parse(unpriced.day()), unpriced.inputTokens(), 0,
+                unpriced.outputTokens());
     }
 
     /** The shares inside the totals are named only where the provider reported them. */

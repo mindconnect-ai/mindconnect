@@ -115,60 +115,26 @@ public class AdminLayoutFactory {
     }
 
     /**
-     * Beans' entries before the manifests', so a bean's entry wins over a
-     * manifest's with the same id. Off a bound scope the beans' entries stand as contributed.
+     * Beans' entries before the manifests', so a bean's entry wins over a manifest's with the same id.
+     * Off a bound scope the beans' entries stand as contributed.
      */
     private List<AdminMenuContribution.Entry> menuEntries(List<AdminMenuContribution.Entry> fromBeans, boolean admin) {
         ExtensionService known = extensions.getIfAvailable();
-        if (known == null) return distinct(fromBeans);
-        List<ExtensionService.Status> statuses;
+        if (known == null) return fromBeans;
         try {
-            statuses = known.list();
+            return menuEntries(fromBeans, known.list(), admin);
         } catch (IllegalStateException noScope) {
-            return distinct(fromBeans);
+            return fromBeans;
         }
+    }
+
+    /** The beans' entries, then the manifests', without those the extensions hide; the layout merges them. */
+    static List<AdminMenuContribution.Entry> menuEntries(List<AdminMenuContribution.Entry> fromBeans,
+                                                         List<ExtensionService.Status> statuses, boolean admin) {
         List<AdminMenuContribution.Entry> all = new ArrayList<>(fromBeans);
         all.addAll(ExtensionMenuContribution.entries(statuses, admin));
         java.util.Set<String> hidden = ExtensionService.hiddenMenuEntries(statuses);
-        return visible(distinct(all), hidden::contains);
-    }
-
-    /**
-     * Every id once, the first occurrence winning. A group keeps its first
-     * occurrence's label; later occurrences only add members.
-     */
-    static List<AdminMenuContribution.Entry> distinct(List<AdminMenuContribution.Entry> entries) {
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        java.util.Map<String, List<AdminMenuContribution.Entry>> groupMembers = new java.util.LinkedHashMap<>();
-        java.util.Map<String, AdminMenuContribution.Entry> groups = new java.util.LinkedHashMap<>();
-        List<Object> order = new ArrayList<>();   // links, and group ids, in first-seen order
-        for (AdminMenuContribution.Entry entry : entries) {
-            if (!entry.isGroup()) {
-                if (seen.add(entry.id())) order.add(entry);
-                continue;
-            }
-            if (!groups.containsKey(entry.id())) {
-                groups.put(entry.id(), entry);
-                order.add(entry.id());
-            }
-            List<AdminMenuContribution.Entry> members = groupMembers.computeIfAbsent(entry.id(), id -> new ArrayList<>());
-            for (AdminMenuContribution.Entry child : entry.children()) {
-                if (seen.add(child.id())) members.add(child);
-            }
-        }
-        List<AdminMenuContribution.Entry> kept = new ArrayList<>();
-        for (Object item : order) {
-            if (item instanceof AdminMenuContribution.Entry link) {
-                kept.add(link);
-            } else {
-                AdminMenuContribution.Entry group = groups.get((String) item);
-                List<AdminMenuContribution.Entry> members = groupMembers.get(group.id());
-                if (!members.isEmpty()) {
-                    kept.add(new AdminMenuContribution.Entry(group.id(), group.label(), null, group.icon(), members));
-                }
-            }
-        }
-        return kept;
+        return visible(all, hidden::contains);
     }
 
     /** A group whose children are all hidden goes as well. */

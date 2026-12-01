@@ -197,51 +197,77 @@ public final class AdminLayout {
     private UiMenu buildMenu(String navigate) {
         UiMenu menu = UiMenu.of("app-menu", null);
         menu.mode(UiMenu.Mode.RESPONSIVE);
-        menu.item(navItem("nav-chat", "Chat", "/chat", "chat", navigate));
-        if (chatOnly) {
-            // The friendly half only: the server refuses the admin routes as well.
-            contributed(menu, navigate);
-            version(menu);
-            return menu;
+        List<AdminMenuContribution.Entry> head = new ArrayList<>();
+        List<AdminMenuContribution.Entry> tail = new ArrayList<>();
+        head.add(AdminMenuContribution.Entry.of("nav-chat", "Chat", "/chat", "chat"));
+        if (!chatOnly) {
+            // A plain user gets the friendly half only: the server refuses the admin routes as well.
+            head.addAll(List.of(aiGroup(), toolsGroup(), dataGroup()));
+            tail.add(installGroup());
+            tail.add(AdminMenuContribution.Entry.of("nav-api", "API", "/admin/api-explorer", "code"));
         }
-        menu.item(aiGroup(navigate));
-        menu.item(toolsGroup(navigate));
-        menu.item(dataGroup(navigate));
-        contributed(menu, navigate);
-        menu.item(installGroup(navigate));
-        menu.item(navItem("nav-api", "API", "/admin/api-explorer", "code", navigate));
+        List<AdminMenuContribution.Entry> all = new ArrayList<>(head);
+        all.addAll(tail);
+        all.addAll(contributed);
+        // Contributions stand after the shipped sections and before the tail, unless they join a shipped group.
+        java.util.Set<String> tailIds = new java.util.HashSet<>(tail.stream().map(AdminMenuContribution.Entry::id).toList());
+        List<AdminMenuContribution.Entry> merged = distinct(all);
+        merged.stream().filter(entry -> !tailIds.contains(entry.id())).forEach(entry -> menu.item(item(entry, navigate)));
+        merged.stream().filter(entry -> tailIds.contains(entry.id())).forEach(entry -> menu.item(item(entry, navigate)));
         version(menu);
         return menu;
     }
 
-    /** A contribution to a group the menu already has joins it instead of standing beside it. */
-    private void contributed(UiMenu menu, String navigate) {
-        java.util.Map<String, UiMenuItem> groups = new java.util.LinkedHashMap<>();
-        for (UiMenuItem shipped : menu.getItems()) {
-            if (shipped.getChildren() != null && !shipped.getChildren().isEmpty()) groups.put(shipped.getId(), shipped);
-        }
-        java.util.Set<String> touched = new java.util.HashSet<>();
-        for (AdminMenuContribution.Entry entry : contributed) {
+    /**
+     * Every id once, the first occurrence winning. A group keeps its first occurrence's label and the
+     * first icon any occurrence names; later occurrences only add members.
+     */
+    static List<AdminMenuContribution.Entry> distinct(List<AdminMenuContribution.Entry> entries) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Map<String, List<AdminMenuContribution.Entry>> groupMembers = new java.util.LinkedHashMap<>();
+        java.util.Map<String, AdminMenuContribution.Entry> groups = new java.util.LinkedHashMap<>();
+        java.util.Map<String, String> groupIcons = new java.util.HashMap<>();
+        List<Object> order = new ArrayList<>();   // links, and group ids, in first-seen order
+        for (AdminMenuContribution.Entry entry : entries) {
             if (!entry.isGroup()) {
-                menu.item(navItem(entry.id(), entry.label(), entry.href(), entry.icon(), navigate));
+                if (seen.add(entry.id())) order.add(entry);
                 continue;
             }
-            UiMenuItem group = groups.get(entry.id());
-            if (group == null) {
-                group = UiMenuItem.group(entry.id(), entry.label());
-                if (entry.icon() != null) group.icon(entry.icon());
-                groups.put(entry.id(), group);
-                menu.item(group);
+            if (!groups.containsKey(entry.id())) {
+                groups.put(entry.id(), entry);
+                order.add(entry.id());
             }
-            touched.add(entry.id());
+            if (entry.icon() != null) groupIcons.putIfAbsent(entry.id(), entry.icon());
+            List<AdminMenuContribution.Entry> members = groupMembers.computeIfAbsent(entry.id(), id -> new ArrayList<>());
             for (AdminMenuContribution.Entry child : entry.children()) {
-                group.child(navItem(child.id(), child.label(), child.href(), child.icon(), navigate));
+                if (seen.add(child.id())) members.add(child);
             }
         }
-        for (String id : touched) {
-            UiMenuItem group = groups.get(id);
-            group.open(group.getChildren().stream().anyMatch(UiMenuItem::isSelected));
+        List<AdminMenuContribution.Entry> kept = new ArrayList<>();
+        for (Object item : order) {
+            if (item instanceof AdminMenuContribution.Entry link) {
+                kept.add(link);
+            } else {
+                AdminMenuContribution.Entry group = groups.get((String) item);
+                List<AdminMenuContribution.Entry> members = groupMembers.get(group.id());
+                if (!members.isEmpty()) {
+                    kept.add(new AdminMenuContribution.Entry(group.id(), group.label(), null,
+                            groupIcons.get(group.id()), members));
+                }
+            }
         }
+        return kept;
+    }
+
+    /** A group is open while one of its links is the current page, so the selected item is never hidden. */
+    private static UiMenuItem item(AdminMenuContribution.Entry entry, String navigate) {
+        if (!entry.isGroup()) return navItem(entry.id(), entry.label(), entry.href(), entry.icon(), navigate);
+        UiMenuItem group = UiMenuItem.group(entry.id(), entry.label());
+        if (entry.icon() != null) group.icon(entry.icon());
+        for (AdminMenuContribution.Entry child : entry.children()) {
+            group.child(navItem(child.id(), child.label(), child.href(), child.icon(), navigate));
+        }
+        return group.open(group.getChildren().stream().anyMatch(UiMenuItem::isSelected));
     }
 
     /** Everybody sees it: which build is running is not an administrator's secret. */
@@ -252,44 +278,37 @@ public final class AdminLayout {
         }
     }
 
-    private UiMenuItem aiGroup(String navigate) {
-        UiMenuItem ai = UiMenuItem.group("nav-group-ai", "AI").icon("bot");
-        ai.child(navItem("nav-agents", "Agents", "/admin/agents", "bot", navigate));
-        ai.child(navItem("nav-llm-configs", "LLM Configs", "/admin/llm-configs", "ai", navigate));
-        ai.child(navItem("nav-skills", "Skills", "/admin/skills", "graduation-cap", navigate));
-        return openWhenSelected(ai);
+    private static AdminMenuContribution.Entry aiGroup() {
+        return AdminMenuContribution.Entry.group("nav-group-ai", "AI", "bot", List.of(
+                AdminMenuContribution.Entry.of("nav-agents", "Agents", "/admin/agents", "bot"),
+                AdminMenuContribution.Entry.of("nav-llm-configs", "LLM Configs", "/admin/llm-configs", "ai"),
+                AdminMenuContribution.Entry.of("nav-skills", "Skills", "/admin/skills", "graduation-cap")));
     }
 
-    private UiMenuItem toolsGroup(String navigate) {
-        UiMenuItem toolGroup = UiMenuItem.group("nav-group-tools", "Tools").icon("tools");
-        toolGroup.child(navItem("nav-tools", "Tools", "/admin/tools", "tools", navigate));
+    private AdminMenuContribution.Entry toolsGroup() {
+        List<AdminMenuContribution.Entry> tools = new ArrayList<>();
+        tools.add(AdminMenuContribution.Entry.of("nav-tools", "Tools", "/admin/tools", "tools"));
         if (mcpGateway) {
-            toolGroup.child(navItem("nav-mcp", "MCP Servers", "/mcp-gateway", "plug", navigate));
+            tools.add(AdminMenuContribution.Entry.of("nav-mcp", "MCP Servers", "/mcp-gateway", "plug"));
         }
-        toolGroup.child(navItem("nav-workflows", "Workflows", "/workflow-admin", "branch", navigate));
-        return openWhenSelected(toolGroup);
+        tools.add(AdminMenuContribution.Entry.of("nav-workflows", "Workflows", "/workflow-admin", "branch"));
+        return AdminMenuContribution.Entry.group("nav-group-tools", "Tools", "tools", tools);
     }
 
-    private UiMenuItem dataGroup(String navigate) {
-        UiMenuItem data = UiMenuItem.group("nav-group-data", "Data").icon("database");
-        data.child(navItem("nav-vector-stores", "Vector Stores", "/admin/vector-stores", "database", navigate));
-        data.child(navItem("nav-memories", "Memory", "/admin/memories", "brain", navigate));
-        return openWhenSelected(data);
+    private static AdminMenuContribution.Entry dataGroup() {
+        return AdminMenuContribution.Entry.group("nav-group-data", "Data", "database", List.of(
+                AdminMenuContribution.Entry.of("nav-vector-stores", "Vector Stores", "/admin/vector-stores", "database"),
+                AdminMenuContribution.Entry.of("nav-memories", "Memory", "/admin/memories", "brain")));
     }
 
-    /** A group is open while one of its links is the current page, so the selected item is never hidden. */
-    private static UiMenuItem openWhenSelected(UiMenuItem group) {
-        return group.open(group.getChildren().stream().anyMatch(UiMenuItem::isSelected));
-    }
-
-    private UiMenuItem installGroup(String navigate) {
-        UiMenuItem install = UiMenuItem.group("nav-install", "Install").icon("download");
+    private AdminMenuContribution.Entry installGroup() {
+        List<AdminMenuContribution.Entry> install = new ArrayList<>();
         if (registry) {
-            install.child(navItem("nav-registry", "Registry", "/registry", "package", navigate));
+            install.add(AdminMenuContribution.Entry.of("nav-registry", "Registry", "/registry", "package"));
         }
-        install.child(navItem("nav-migrations", "Migrations", "/admin/migrations", "refresh", navigate));
-        install.child(navItem("nav-extensions", "Extensions", "/admin/extensions", "package", navigate));
-        return openWhenSelected(install);
+        install.add(AdminMenuContribution.Entry.of("nav-migrations", "Migrations", "/admin/migrations", "refresh"));
+        install.add(AdminMenuContribution.Entry.of("nav-extensions", "Extensions", "/admin/extensions", "package"));
+        return AdminMenuContribution.Entry.group("nav-install", "Install", "download", install);
     }
 
     /** Selected while the page's {@code navigate} path falls under the entry's section (a prefix match). */

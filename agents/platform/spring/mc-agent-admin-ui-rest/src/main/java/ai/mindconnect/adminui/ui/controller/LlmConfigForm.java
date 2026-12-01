@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
-import ai.mindconnect.adminui.ui.AdminPage;
+import ai.mindconnect.adminui.ui.view.SecretText;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.llm.management.domain.LlmCapability;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -22,7 +22,7 @@ import java.util.Map;
 final class LlmConfigForm {
 
     /** What the form shows in place of a stored key; sent back unchanged, it means "keep the key". */
-    static final String MASKED_KEY = AdminPage.MASKED_VALUE;
+    static final String MASKED_KEY = SecretText.MASKED;
 
     private LlmConfigForm() {
     }

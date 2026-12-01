@@ -968,10 +968,8 @@ public class CliRunner implements CommandLineRunner {
         // Index the results by the call they answer, so each call is shown with its result.
         java.util.Map<String, ManagedMessage> resultsByCallId = new java.util.HashMap<>();
         for (ManagedMessage m : history) {
-            if (m.message().type() == TurnMessage.Type.TOOL_RESULT
-                    && m.message().metadata().get("callId") instanceof String id) {
-                resultsByCallId.put(id, m);
-            }
+            if (m.message().type() != TurnMessage.Type.TOOL_RESULT) continue;
+            m.message().callId().ifPresent(id -> resultsByCallId.put(id, m));
         }
 
         // One entry per tool call, in the order they were made.
