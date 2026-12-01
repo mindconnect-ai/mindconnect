@@ -92,7 +92,11 @@ public class TaskMonitor implements TaskListener {
                     at);
         }
         public int runningCount() { return count(TaskStatus.RUNNING); }
-        public int queuedCount() { return count(TaskStatus.QUEUED); }
+        /** Queued and due: a task set for later, such as an approval's time limit, is no work waiting. */
+        public int queuedCount() {
+            Instant now = Instant.now();
+            return (int) active.stream().filter(v -> v.status() == TaskStatus.QUEUED && v.task().isDue(now)).count();
+        }
         public int suspendedCount() { return count(TaskStatus.SUSPENDED); }
         public Counts counts() { return new Counts(runningCount(), queuedCount() + suspendedCount()); }
         private int count(TaskStatus status) {
@@ -198,9 +202,11 @@ public class TaskMonitor implements TaskListener {
     }
 
     private int countIn(TaskStatus status, ai.mindconnect.agent.scope.Namespace namespace) {
-        List<TaskRecord> records = queue.byStatus(status, QUERY_LIMIT);
-        if (namespace == null) return records.size();
-        return (int) records.stream().filter(task -> inNamespace(task, namespace)).count();
+        Instant now = Instant.now();
+        return (int) queue.byStatus(status, QUERY_LIMIT).stream()
+                .filter(task -> status != TaskStatus.QUEUED || task.isDue(now))
+                .filter(task -> namespace == null || inNamespace(task, namespace))
+                .count();
     }
 
     /** Whether {@code task} belongs to {@code namespace} — or to nobody, which every namespace sees. */
