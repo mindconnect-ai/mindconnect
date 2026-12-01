@@ -305,9 +305,7 @@ public final class AgentLoopBuilder {
     private ModelGateway model(ModelChoice choice, List<AutoCloseable> closing) {
         if (modelGateway != null) return modelGateway;
         if (chatGateway != null) return LoopAdapterFactory.chatGateway(chatGateway, choice.defaultConfig());
-        ModelGateway llm = LoopAdapterFactory.llmModel(configs, choice.defaultConfig());
-        closing.add((AutoCloseable) llm);
-        return llm;
+        return LoopAdapterFactory.llmModel(configs, choice.defaultConfig(), closing);
     }
 
     private static Map<String, Object> valuesOf(Map<String, Supplier<?>> variables) {

@@ -31,7 +31,7 @@
             <artifactId>mc-llm-gateway-api</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- LlmModel: one config with the runtime behind it. Our modules only (mc-plugin, mc-common). -->
+        <!-- LlmModelRequestMapper, for SingleConfigLlmChatGateway. Our modules only (mc-plugin, mc-common). -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-gateway</artifactId>
@@ -44,12 +44,6 @@
             <version>${project.version}</version>
         </dependency>
 
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-builder</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

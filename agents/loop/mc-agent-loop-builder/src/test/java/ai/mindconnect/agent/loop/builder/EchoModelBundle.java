@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.loop.adapter.llm;
+package ai.mindconnect.agent.loop.builder;
 
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -14,7 +14,7 @@ import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
  * A model bundle that answers every OpenAI call with the model and key it was called with, and
  * counts its closes.
  */
-public final class EchoModelBundle implements LlmModelBundle {
+final class EchoModelBundle implements LlmModelBundle {
 
     static final AtomicInteger closes = new AtomicInteger();
 
