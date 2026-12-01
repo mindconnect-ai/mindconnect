@@ -3,7 +3,6 @@ package ai.mindconnect.agent.plugin.toolregistry;
 import java.util.ArrayList;
 import ai.mindconnect.plugin.Setting;
 import java.util.List;
-import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
@@ -13,7 +12,6 @@ import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.tool.service.ConfiguredToolRegistry;
-import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -74,18 +72,7 @@ public final class ToolRegistryPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
-        // The installation's settings under the tools' own keys, unless the host says otherwise.
-        registry.provideDefault(ToolSettingSource.class, () -> key -> ToolSetting.of(registry, key));
-        registry.provideDefault(HostServiceSource.class, () -> type -> Optional.empty());
-        // Asked at call time, not now: services arrive after this plugin is installed.
-        registry.provide(ToolEnvironment.class, () -> MapToolEnvironment.builder()
-                .services(type -> {
-                    Optional<?> own = registry.find(type);
-                    return own.isPresent() ? own : registry.get(HostServiceSource.class).find(type);
-                })
-                .strings(key -> registry.get(ToolSettingSource.class).get(key))
-                .settings(registry::setting)
-                .build());
+        RegistryToolEnvironment.install(registry);
         registry.provide(ToolRegistryPlugin.class, () -> this);
         registry.provide(ToolRegistryRef.class, ToolRegistryRef::new);
         registry.provide(ToolRegistry.class, () -> {
