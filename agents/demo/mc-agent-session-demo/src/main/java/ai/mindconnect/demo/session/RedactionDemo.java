@@ -81,7 +81,12 @@ public final class RedactionDemo {
 
             System.out.println("\nstored in the session:");
             for (TurnMessage stored : runtime.messages(session.id())) {
-                System.out.println("  " + stored.type() + ": " + stored.text());
+                // A tool call stores its calls rather than text; the dispatch marker stores nothing to show.
+                String shown = stored.toolCalls().isEmpty() ? stored.text() : stored.toolCalls().stream()
+                        .map(call -> call.toolName() + " " + call.arguments()).toList().toString();
+                if (!shown.isEmpty()) {
+                    System.out.println("  " + stored.type() + ": " + shown);
+                }
             }
         }
     }

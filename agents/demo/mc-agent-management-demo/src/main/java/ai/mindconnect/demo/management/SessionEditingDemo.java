@@ -94,7 +94,7 @@ public final class SessionEditingDemo {
 
     private static void print(SessionManagement sessions) {
         System.out.println("ada's sessions:");
-        sessions.list(ADA).forEach(managed -> System.out.printf("  %-20s %s%n", managed.title(), managed.status()));
+        sessions.list(ADA).forEach(managed -> System.out.printf("  %-20s %s%n", managed.title().orElse(""), managed.status()));
     }
 
     private static void printMessages(SessionManagement sessions, SessionId session) {

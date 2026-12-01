@@ -3,10 +3,10 @@ package ai.mindconnect.demo.session;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
@@ -14,7 +14,8 @@ import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
@@ -86,16 +87,24 @@ public final class SubAgentDemo {
             String question = "How many desks do we have in stock, and who invented the standing desk? "
                     + "Look the second up on the web.";
             System.out.println("> " + question);
-            Turn turn = runtime.start(session.id(), question, SubAgentDemo::print);
-            System.out.printf("%n[%s]%n", turn.status());
-        }
-    }
-
-    private static void print(SessionEvent event) {
-        switch (event.event()) {
-            case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
-            case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName() + " " + call.arguments());
-            default -> { }
+            // The sub-agents' sessions lie under the assistant's: one subscription hears all of them.
+            try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+                boolean fromAssistant = event.sessionId().equals(session.id());
+                switch (event.event()) {
+                    case TurnStreamEvent.TextDelta delta when fromAssistant -> System.out.print(delta.text());
+                    case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
+                            System.out.println("  calls " + call.toolName() + " " + call.arguments());
+                    case TurnStreamEvent.ToolCallStarted call -> System.out.println("    [session "
+                            + runtime.session(event.sessionId()).metadata().get(Session.SUB_AGENT_SESSION_NAME)
+                            + "] calls " + call.toolName() + " " + call.arguments());
+                    case SessionStreamEvent.SubAgentDone done ->
+                            System.out.println("    [" + done.agentName() + "] answers: " + done.text());
+                    default -> { }
+                }
+            })) {
+                runtime.start(session.id(), question);
+                System.out.printf("%n[session %s]%n", runtime.awaitIdle(session.id(), Duration.ofMinutes(2)));
+            }
         }
     }
 }

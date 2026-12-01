@@ -45,7 +45,7 @@ public final class SessionStatusDemo {
     public static void main(String[] args) throws IOException {
         UserId ada = UserId.of("ada");
         AgentDefinition assistant = AgentDefinition.of("assistant", "Helps with operations.",
-                "Use your tools. Ask the user with ask_user what only the user knows. Answer in one sentence.")
+                "Use your tools. Ask the user with ask_user only when the task tells you to ask. Answer in one sentence.")
                 .withTools(List.of("restart_service", "ask_user"));
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
