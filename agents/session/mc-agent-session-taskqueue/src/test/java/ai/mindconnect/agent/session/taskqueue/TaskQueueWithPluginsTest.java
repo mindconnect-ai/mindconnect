@@ -423,7 +423,7 @@ class TaskQueueWithPluginsTest {
         // Its session stands under the caller's and names the call that opened it.
         Session called = sessions.find(turns.find(TurnId.of(model.requestIds.get(1))).orElseThrow().sessionId()).orElseThrow();
         assertThat(called.parentId()).contains(session.id());
-        assertThat(called.metadata()).containsEntry(Session.OPENED_BY_CALL, "c1");
+        assertThat(called.metadata()).containsEntry(Session.PARENT_TOOL_CALL_ID, "c1");
     }
 
     @Test
@@ -457,7 +457,7 @@ class TaskQueueWithPluginsTest {
                 .containsExactly("Capital of France?", "Paris.", "And of Germany?");
         Session called = sessions.find(turns.find(second).orElseThrow().sessionId()).orElseThrow();
         assertThat(called.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "geo")
-                .containsEntry(Session.OPENED_BY_CALL, "c1");
+                .containsEntry(Session.PARENT_TOOL_CALL_ID, "c1");
     }
 
     @Test

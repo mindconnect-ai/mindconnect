@@ -131,7 +131,7 @@ class ConnectionBoundToolTest {
         Connections available = connections(connection("privat", true), connection("arbeit", false));
         RecordingTool recording = new RecordingTool();
 
-        ToolBinding binding = ToolBinding.of("email_arbeit_list").withOverrides(Map.of("tool", "email_list", "params", Map.of("account", "arbeit")));
+        ToolBinding binding = ToolBinding.of("email_arbeit_list").withOverrides(Map.of("tool", "email_list", "fixedParameters", Map.of("account", "arbeit")));
         Tool tool = SpiToolRegistry.decorate(binding,
                 ConnectionBoundTool.wrap(recording, MAIL, available, Optional.of(SCOPE)));
 

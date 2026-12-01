@@ -77,7 +77,7 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 |---|---|---|---|---|---|
 | Sub-agents (`withSubAgents(...)`, tool `run_agent`) | `agent(...)`, `agentDirectory(...)`, `agentResolver(...)`; each runs as a loop of its own, its conversation in memory | same, each in a session of its own under the caller's; `send_to_agent` continues it | same, plus `<home>/agents` and the project's `.mindconnect/agents` | `agent(...)`, stored agents, `userAgents(dir)`, `projectAgents()` | stored agents, `AgentDefinition` beans |
 | Sub-agents in the background (`"background": true`) | — | yes | yes | yes | yes |
-| Reviewer of the final answer | — (the program may pass an `AgentRoundAdvisor` in `TurnContext`) | agents named in the metadata `responseReviewers` (`ResponseReviewPlugin`, default) | same | same | same; the Admin UI's agent form |
+| Reviewer of the final answer | — (the program may pass an `AgentRoundAdvisor` in `TurnContext`) | agents named in the metadata `reviewers` (`ResponseReviewPlugin`, default) | same | same | same; the Admin UI's agent form |
 
 ## Skills
 

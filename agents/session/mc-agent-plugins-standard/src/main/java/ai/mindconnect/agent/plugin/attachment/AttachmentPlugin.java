@@ -44,7 +44,7 @@ public final class AttachmentPlugin implements Plugin {
      * of entries with {@code id}, {@code name}, {@code mediaType},
      * {@code sizeBytes} and {@code path}, see {@link Attachment}.
      */
-    public static final String ATTACHMENTS = "attachedFiles";
+    public static final String ATTACHMENTS = "attachments";
 
     /** The name of the tool that shows the model an attached file again. */
     public static final String VIEW_TOOL = "view_attachment";

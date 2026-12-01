@@ -73,7 +73,7 @@ class ToolBindingTest {
                 .withFixedParameter("collection", "invoices");
 
         assertThat(fixed.fixedParameters()).isEqualTo(Map.of("collection", "invoices", "limit", 5));
-        assertThat(fixed.overrides()).isEqualTo(Map.of("params", Map.of("collection", "invoices", "limit", 5)));
+        assertThat(fixed.overrides()).isEqualTo(Map.of("fixedParameters", Map.of("collection", "invoices", "limit", 5)));
         assertThat(ToolBinding.of("glob").fixedParameters()).isEmpty();
     }
 
@@ -83,7 +83,7 @@ class ToolBindingTest {
                 .withRequiredParameter("query");
 
         assertThat(required.requiredParameters()).containsExactly("query", "site");
-        assertThat(required.overrides()).isEqualTo(Map.of("requiredParams", List.of("query", "site")));
+        assertThat(required.overrides()).isEqualTo(Map.of("requiredParameters", List.of("query", "site")));
         assertThat(ToolBinding.of("glob").requiredParameters()).isEmpty();
     }
 
@@ -97,15 +97,40 @@ class ToolBindingTest {
                 .withMaxResultChars(2000);
 
         assertThat(configured.overrides()).isEqualTo(Map.of("baseDir", "docs", "tool", "search_archive",
-                "params", Map.of("collection", "contracts"), "requiredParams", List.of("query")));
+                "fixedParameters", Map.of("collection", "contracts"), "requiredParameters", List.of("query")));
         assertThat(configured.maxResultChars()).hasValue(2000);
     }
 
     @Test
     void the_readers_read_the_overrides_as_a_stored_agent_keeps_them() {
         ToolBinding stored = new ToolBinding("search_invoices", false, Map.of("overrides", Map.of(
+                "tool", "search_archive", "fixedParameters", Map.of("collection", "invoices"),
+                "requiredParameters", List.of("query", " ", "query"))));
+
+        assertThat(stored.tool()).contains("search_archive");
+        assertThat(stored.fixedParameters()).isEqualTo(Map.of("collection", "invoices"));
+        assertThat(stored.requiredParameters()).containsExactly("query");
+    }
+
+    @Test
+    void the_keys_before_0_9_are_still_read_and_written_over() {
+        ToolBinding earlier = new ToolBinding("search_invoices", false, Map.of("overrides", Map.of(
                 "tool", "search_archive", "params", Map.of("collection", "invoices"),
                 "requiredParams", List.of("query", " ", "query"))));
+
+        assertThat(earlier.fixedParameters()).isEqualTo(Map.of("collection", "invoices"));
+        assertThat(earlier.requiredParameters()).containsExactly("query");
+        assertThat(earlier.withFixedParameter("year", 2026).withRequiredParameter("year").overrides())
+                .isEqualTo(Map.of("tool", "search_archive",
+                        "fixedParameters", Map.of("collection", "invoices", "year", 2026),
+                        "requiredParameters", List.of("query", "year")));
+    }
+
+    @Test
+    void the_readers_take_a_stored_agent_apart() {
+        ToolBinding stored = new ToolBinding("search_invoices", false, Map.of("overrides", Map.of(
+                "tool", "search_archive", "fixedParameters", Map.of("collection", "invoices"),
+                "requiredParameters", List.of("query", " ", "query"))));
 
         assertThat(stored.tool()).contains("search_archive");
         assertThat(stored.fixedParameters()).isEqualTo(Map.of("collection", "invoices"));

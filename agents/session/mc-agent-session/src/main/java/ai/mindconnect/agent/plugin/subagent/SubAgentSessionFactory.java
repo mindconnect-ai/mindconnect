@@ -136,7 +136,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
         });
         // The caller's names are the caller's: the sub-agent names sessions of its own.
         metadata.remove(Session.SUB_AGENT_SESSION_NAMES);
-        metadata.put(Session.OPENED_BY_CALL, callId);
+        metadata.put(Session.PARENT_TOOL_CALL_ID, callId);
         metadata.put(Session.SUB_AGENT_SESSION_NAME, name);
         return metadata;
     }

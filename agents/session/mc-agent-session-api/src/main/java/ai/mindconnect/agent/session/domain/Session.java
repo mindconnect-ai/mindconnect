@@ -45,7 +45,7 @@ public record Session(
      * that opened it: whoever shows a conversation finds under a call the
      * sessions of the agents it ran.
      */
-    public static final String OPENED_BY_CALL = "parentToolCallId";
+    public static final String PARENT_TOOL_CALL_ID = "parentToolCallId";
 
     /**
      * The key in a sub-agent's session metadata for the name its caller
@@ -68,10 +68,10 @@ public record Session(
      * a path: a file tool's base, where a project's instructions, skills and
      * agents are read from. A session without it works where its runtime says.
      */
-    public static final String WORKING_DIRECTORY = "workingDir";
+    public static final String WORKING_DIRECTORY = "workingDirectory";
 
     /** The key in a session's metadata for the further directories its tools may reach: a list of paths. */
-    public static final String ADDITIONAL_DIRECTORIES = "additionalDirs";
+    public static final String ADDITIONAL_DIRECTORIES = "additionalDirectories";
 
     public Session {
         metadata = Map.copyOf(metadata);

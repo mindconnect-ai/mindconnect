@@ -99,13 +99,13 @@ class AgentUiControllerTest {
 
     @Test
     void theFormSwitchesOffThatOtherAgentsMayCallTheAgent_andOnAgain() {
-        controller.update(scout.id().value(), Map.of("name", "Scout", "callableByAgents", false), user("alice"));
+        controller.update(scout.id().value(), Map.of("name", "Scout", "callable", false), user("alice"));
         assertThat(agents.find(scout.id()).orElseThrow().definition().metadata())
-                .containsEntry("callableByAgents", false);
+                .containsEntry("callable", false);
 
-        controller.update(scout.id().value(), Map.of("name", "Scout", "callableByAgents", true), user("alice"));
+        controller.update(scout.id().value(), Map.of("name", "Scout", "callable", true), user("alice"));
         assertThat(agents.find(scout.id()).orElseThrow().definition().metadata())
-                .doesNotContainKey("callableByAgents");
+                .doesNotContainKey("callable");
     }
 
     @Test

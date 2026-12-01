@@ -75,7 +75,7 @@ public record ManagedSession(
      * with the fields of a {@link SessionAttachment}. What tells a model
      * about them reads the same entry.
      */
-    public static final String ATTACHMENTS = "attachedFiles";
+    public static final String ATTACHMENTS = "attachments";
 
     /** The files attached to the session, in the order they were attached. */
     public List<SessionAttachment> attachments() {

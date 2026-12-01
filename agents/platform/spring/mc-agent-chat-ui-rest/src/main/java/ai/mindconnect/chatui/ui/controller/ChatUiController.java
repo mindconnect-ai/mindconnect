@@ -1227,7 +1227,7 @@ public class ChatUiController {
         List<ManagedSession> children;
         try {
             children = sessionManagement.children(parentSessionId).stream()
-                    .filter(s -> toolCallId.equals(s.metadata().get(Session.OPENED_BY_CALL)))
+                    .filter(s -> toolCallId.equals(s.metadata().get(Session.PARENT_TOOL_CALL_ID)))
                     .sorted(java.util.Comparator.comparing(
                             ManagedSession::createdAt))
                     .toList();

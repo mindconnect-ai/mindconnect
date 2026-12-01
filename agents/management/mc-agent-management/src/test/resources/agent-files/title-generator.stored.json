@@ -17,7 +17,7 @@
       "memory" : {
         "strategy" : "none"
       },
-      "callableByAgents" : false,
+      "callable" : false,
       "skills" : [ ],
       "id" : "00000002-0000-0000-0000-000000000002",
       "subAgents" : [ ]

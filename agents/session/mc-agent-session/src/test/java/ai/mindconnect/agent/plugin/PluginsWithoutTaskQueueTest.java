@@ -281,7 +281,7 @@ class PluginsWithoutTaskQueueTest {
         Tool sendToAgent = tools.forSession(LEAD, SESSION).resolve("send_to_agent").orElseThrow();
 
         assertThat(own.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "researcher-1")
-                .containsEntry(Session.OPENED_BY_CALL, "c1");
+                .containsEntry(Session.PARENT_TOOL_CALL_ID, "c1");
         assertThat(sendToAgent.execute(new ToolCall("c3", "send_to_agent",
                 Map.of("session", "Researcher-1", "message", "Shorter, please."))))
                 .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Shorter, please.", "Researcher-1", true, false)));

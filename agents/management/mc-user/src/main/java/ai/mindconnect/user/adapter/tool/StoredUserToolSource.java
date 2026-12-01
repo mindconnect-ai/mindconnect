@@ -137,8 +137,8 @@ public class StoredUserToolSource implements UserToolSource {
      */
     private static Map<String, Object> pinned(ToolBinding base, UserTool mine) {
         Map<String, Object> merged = new LinkedHashMap<>(mine.params());
-        if (base != null && base.overrides().get(PinnedParamsTool.OVERRIDE_KEY) instanceof Map<?, ?> existing) {
-            existing.forEach((key, value) -> merged.put(String.valueOf(key), value));
+        if (base != null) {
+            merged.putAll(base.fixedParameters());
         }
         return merged;
     }

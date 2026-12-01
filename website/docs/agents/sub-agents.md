@@ -110,7 +110,7 @@ in such a directory is offered `run_agent` — and on the session level
 `list_agents` shows them first, and a project agent shadows a registered one
 of the same name for that session. A program opens a session in a directory
 with `SessionSpec.of(agent).inDirectory(path)`; the directory is kept under
-`Session.WORKING_DIRECTORY` (`workingDir`).
+`Session.WORKING_DIRECTORY` (`workingDirectory`).
 
 They are read from the directory each time a call resolves one, so an edit
 lands on the next call. A sub-agent already running keeps the definition it

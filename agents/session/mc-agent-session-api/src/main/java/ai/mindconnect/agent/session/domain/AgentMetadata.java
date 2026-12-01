@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.domain;
 
+import java.util.Map;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 
@@ -17,7 +18,10 @@ public final class AgentMetadata {
      * generator: no agent is offered them as a sub-agent and a call to them is
      * refused. Absent means yes.
      */
-    public static final String CALLABLE = "callableByAgents";
+    public static final String CALLABLE = "callable";
+
+    /** The key of {@link #CALLABLE} before 0.9: still read, as queued turns and hand-written agent files carry it. */
+    private static final String EARLIER_CALLABLE = "callableByAgents";
 
     /**
      * The key in the metadata of an agent's tool entry that says a call of
@@ -31,11 +35,12 @@ public final class AgentMetadata {
 
     /** Whether other agents may call this one. */
     public static boolean callable(AgentDefinition agent) {
-        return !Boolean.FALSE.equals(agent.metadata().get(CALLABLE));
+        Map<String, Object> metadata = agent.metadata();
+        return !Boolean.FALSE.equals(metadata.containsKey(CALLABLE) ? metadata.get(CALLABLE) : metadata.get(EARLIER_CALLABLE));
     }
 
     /** The agent, callable by others or not. Absent means callable, and most agents are: only "no" is written down. */
     public static AgentDefinition withCallable(AgentDefinition agent, boolean callable) {
-        return agent.withMetadata(CALLABLE, callable ? null : false);
+        return agent.withMetadata(EARLIER_CALLABLE, null).withMetadata(CALLABLE, callable ? null : false);
     }
 }

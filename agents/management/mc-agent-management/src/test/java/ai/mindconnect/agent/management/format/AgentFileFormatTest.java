@@ -125,8 +125,8 @@ class AgentFileFormatTest {
     @Test
     void a_stored_tool_with_a_result_limit_is_stored_as_it_was_after_its_readers_took_it_apart() throws Exception {
         String stored = """
-                {"name": "web_read", "deferred": false, "metadata": {"agentToolId": "t7",
-                 "overrides": {"params": {"site": "example.org"}}, "description": "Reads one page.",
+                {"name": "web_read", "deferred": false, "metadata": {"toolBindingId": "t7",
+                 "overrides": {"fixedParameters": {"site": "example.org"}}, "description": "Reads one page.",
                  "maxResultChars": 4000, "needsApproval": true}}
                 """;
         ToolBinding read = json.readValue(stored, ToolBinding.class);
@@ -141,8 +141,8 @@ class AgentFileFormatTest {
             throws Exception {
         String stored = """
                 {"name": "search_contracts", "deferred": false, "metadata": {
-                 "overrides": {"tool": "search_archive", "params": {"collection": "contracts"},
-                               "requiredParams": ["query"]},
+                 "overrides": {"tool": "search_archive", "fixedParameters": {"collection": "contracts"},
+                               "requiredParameters": ["query"]},
                  "description": "Searches the contracts.", "maxResultChars": 2000}}
                 """;
         ToolBinding named = ToolBinding.of("search_contracts").forTool("search_archive")
