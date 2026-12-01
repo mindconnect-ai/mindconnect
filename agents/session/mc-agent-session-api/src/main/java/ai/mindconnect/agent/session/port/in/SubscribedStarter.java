@@ -100,6 +100,7 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
             followed.release();
             throw e;
         }
+        turnId.ifPresent(own -> followed.seenStopping = seenStopping(own));
         followed.started.complete(turnId.orElse(null));
         if (turnId.isEmpty()) {
             followed.release();
@@ -110,6 +111,16 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
             turnService.find(turnId.get()).filter(Turn::standsStill).ifPresent(followed::standStill);
         }
         return Optional.of(followed.stopped);
+    }
+
+    /** The turn service's wait for the turn, which outlasts the queue forgetting it; failed for a turn gone already. */
+    private CompletableFuture<Turn> seenStopping(TurnId turnId) {
+        try {
+            return turnService.whenStopped(turnId);
+        } catch (IllegalArgumentException e) {
+            return CompletableFuture.failedFuture(new IllegalStateException(
+                    "The turn " + turnId.value() + " was forgotten under the task queue's retention before it was read", e));
+        }
     }
 
     private void refuseWhenClosed() {
@@ -137,6 +148,8 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
         private final CompletableFuture<Turn> stopped = new CompletableFuture<>();
         private final AtomicBoolean over = new AtomicBoolean();
         private volatile Subscription subscription;
+        /** The turn service's wait for the turn: what it saw stop, where the queue forgot the turn before it was read. */
+        private volatile CompletableFuture<Turn> seenStopping;
 
         Following(SessionEventListener listener) {
             this.listener = listener;
@@ -155,11 +168,19 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
                 // As for any listener: one that throws loses its event, the turn goes on.
             }
             if (event.endsTurn() && event.turnId().filter(own::equals).isPresent()) {
-                Optional<Turn> ended = turnService.find(own).filter(turn -> turn.status().isFinal());
-                if (ended.isPresent()) {
+                Optional<Turn> ended = turnService.find(own);
+                if (ended.isPresent() && ended.get().status().isFinal()) {
                     standStill(ended.get());
-                } else {
+                } else if (ended.isPresent()) {
                     turnService.whenStopped(own).thenAccept(this::standStill);
+                } else {
+                    seenStopping.whenComplete((seen, failure) -> {
+                        if (failure == null) {
+                            standStill(seen);
+                        } else {
+                            stopped.completeExceptionally(failure);
+                        }
+                    });
                 }
                 release();
             } else if (event.is(EventType.WAITING) && !stopped.isDone()) {
@@ -177,6 +198,10 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
 
         void release() {
             over.set(true);
+            CompletableFuture<Turn> wait = seenStopping;
+            if (wait != null && stopped.isDone()) {
+                wait.cancel(false);
+            }
             following.remove(this);
             Subscription subscribed = subscription;
             if (subscribed != null) {

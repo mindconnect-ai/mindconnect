@@ -155,12 +155,14 @@ public final class PluginSessionRuntime implements SessionRuntime {
      * Follows the session's stream while {@code starting} sets the turn going and returns it once it
      * stands still; a stop on the stream wakes the wait, decided on the stream's thread so every
      * event is handed on first. A turn that nothing sets going — a resume with no answer — may stand
-     * still already, and no stop will come: it is looked at once.
+     * still already, and no stop will come: it is looked at once. A turn the queue forgot under its
+     * retention before its stop was heard here is taken as the turn service's wait saw it stop.
      */
     private Turn untilItStops(SessionId sessionId, SessionEventListener listener, boolean setsGoing,
                               Supplier<TurnId> starting) {
         CompletableFuture<Turn> stopped = new CompletableFuture<>();
         AtomicReference<TurnId> started = new AtomicReference<>();
+        AtomicReference<CompletableFuture<Turn>> seenStopping = new AtomicReference<>();
         Object beingStarted = new Object();
         try (Subscription following = sessionService().subscribeIncludingChildSessions(sessionId, event -> {
             if (event.sessionId().equals(sessionId) && !event.ofSubAgent()
@@ -173,13 +175,25 @@ public final class PluginSessionRuntime implements SessionRuntime {
                 synchronized (beingStarted) {
                     // A turn below that ends is no stop of this one; one that asks leaves it waiting too.
                     if (event.is(EventType.WAITING) || event.turnId().filter(started.get()::equals).isPresent()) {
-                        standingStill(started.get()).ifPresent(stopped::complete);
+                        Optional<Turn> turn = turnService().find(started.get());
+                        if (turn.isPresent()) {
+                            turn.filter(Turn::standsStill).ifPresent(stopped::complete);
+                        } else {
+                            seenStopping.get().whenComplete((seen, failure) -> {
+                                if (failure == null) {
+                                    stopped.complete(seen);
+                                } else {
+                                    stopped.completeExceptionally(failure);
+                                }
+                            });
+                        }
                     }
                 }
             }
         })) {
             synchronized (beingStarted) {
                 started.set(starting.get());
+                seenStopping.set(seenStopping(started.get()));
                 if (!setsGoing) {
                     standingStill(started.get()).ifPresent(stopped::complete);
                 }
@@ -190,6 +204,18 @@ public final class PluginSessionRuntime implements SessionRuntime {
             throw new IllegalStateException("Interrupted while waiting for the turn", e);
         } catch (ExecutionException e) {
             throw new IllegalStateException("The wait for the turn failed", e.getCause());
+        } finally {
+            Optional.ofNullable(seenStopping.get()).ifPresent(wait -> wait.cancel(false));
+        }
+    }
+
+    /** The turn service's wait for the turn, which outlasts the queue forgetting it; failed for a turn gone already. */
+    private CompletableFuture<Turn> seenStopping(TurnId turnId) {
+        try {
+            return turnService().whenStopped(turnId);
+        } catch (IllegalArgumentException e) {
+            return CompletableFuture.failedFuture(new IllegalStateException(
+                    "The turn " + turnId.value() + " was forgotten under the task queue's retention before it was read", e));
         }
     }
 

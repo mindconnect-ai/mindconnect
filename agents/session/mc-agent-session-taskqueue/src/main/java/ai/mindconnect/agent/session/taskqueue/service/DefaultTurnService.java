@@ -74,7 +74,7 @@ public final class DefaultTurnService implements TurnService {
         this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper);
         this.answerDispatcher = queueing.answerDispatcher();
         this.childSessions = childSessions;
-        this.stopWaiters = new StopWaiters(this, queue, order::last, childSessions, scopeSupplier);
+        this.stopWaiters = new StopWaiters(this, turnTaskMapper, queue, order::last, childSessions, scopeSupplier);
     }
 
     @Override
@@ -168,9 +168,6 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public CompletableFuture<Turn> whenStopped(TurnId turnId) {
-        if (find(turnId).isEmpty()) {
-            throw new IllegalArgumentException("There is no turn " + turnId);
-        }
         return stopWaiters.whenStopped(turnId);
     }
 
