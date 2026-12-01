@@ -45,7 +45,7 @@ public class ProcessListTool implements Tool {
     }
 
     /** The session's background processes, one per line, or a sentence saying there are none. */
-    static String listing(SessionId sessionId) {
+    private static String listing(SessionId sessionId) {
         List<BackgroundProcesses.Entry> running = BackgroundProcesses.list(sessionId);
         return running.isEmpty() ? "No background processes in this session."
                 : running.stream().map(BackgroundProcesses.Entry::describe).collect(Collectors.joining("\n"));

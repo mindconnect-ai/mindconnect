@@ -13,9 +13,13 @@ import java.util.stream.Collectors;
 /**
  * Ends a process {@code bash} started in the background — the whole tree,
  * so a dev server's port is free again. Only this session's processes:
- * one started elsewhere is not the model's to kill. Without a pid it lists.
+ * one started elsewhere is not the model's to kill.
  */
 public class ProcessKillTool implements Tool {
+
+    /** What a call without a pid is answered: listing is {@code process_list}'s, not this tool's. */
+    static final String NO_PID = "Error: process_kill needs the pid of the process to end. "
+            + "To see what is running, call process_list.";
 
     private final SessionId sessionId;
 
@@ -39,7 +43,7 @@ public class ProcessKillTool implements Tool {
                         "pid", Map.of("type", "integer",
                                 "description", "The pid of the background process to end, as bash or process_list reported it.")
                 ),
-                "required", new String[]{}
+                "required", new String[]{"pid"}
         ));
     }
 
@@ -50,10 +54,10 @@ public class ProcessKillTool implements Tool {
 
     public String execute(Map<String, Object> arguments) {
         Object raw = arguments.get("pid");
-        List<BackgroundProcesses.Entry> running = BackgroundProcesses.list(sessionId);
         if (raw == null || raw.toString().isBlank()) {
-            return ProcessListTool.listing(sessionId);
+            return NO_PID;
         }
+        List<BackgroundProcesses.Entry> running = BackgroundProcesses.list(sessionId);
         long pid;
         try {
             pid = raw instanceof Number n ? n.longValue() : Long.parseLong(raw.toString().trim());

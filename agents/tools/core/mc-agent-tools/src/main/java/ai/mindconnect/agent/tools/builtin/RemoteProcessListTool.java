@@ -42,7 +42,7 @@ public class RemoteProcessListTool implements Tool {
         return listing(runner);
     }
 
-    static String listing(CommandRunner runner) {
+    private static String listing(CommandRunner runner) {
         try {
             String output = runner.run(LISTING_SCRIPT, null, Map.of(), Duration.ofSeconds(20)).output().stripTrailing();
             return output.isEmpty() ? "(no output)" : output;
