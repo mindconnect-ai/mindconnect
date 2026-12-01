@@ -28,8 +28,7 @@ import ai.mindconnect.llm.adapter.pg.PgLlmStorePlugin;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.taskqueue.local.LocalTaskQueue;
-import ai.mindconnect.taskqueue.LoggingTaskListener;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.taskqueue.SharedStateStore;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskStore;
@@ -87,11 +86,7 @@ public final class PostgresPersistence {
                         environment.getProperty("mindconnect.task-queue.lease", Duration.class, Duration.ofSeconds(30)),
                         registry.get(JsonMapperFactory.class))
                         .initSchema();
-                LocalTaskQueue queue = new LocalTaskQueue(store);
-                queue.addListener(LoggingTaskListener.failuresOnly());
-                queue.withRetention(registry.setting(InstallationSetting.TASK_QUEUE_RETENTION));
-                queue.withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL));
-                return queue;
+                return TaskQueuePlugin.localQueue(store, registry);
             });
             registry.provide(SharedStateStore.class, () -> new JdbcSharedStateStore(registry.get(DataSource.class),
                     registry.get(JsonMapperFactory.class)).initSchema());

@@ -24,9 +24,12 @@ import java.util.Map;
 public final class ResponsesMapper {
 
     private final ObjectMapper json;
+    private final UrlFetcher fetcher;
 
-    public ResponsesMapper(ObjectMapper json) {
+    /** @param fetcher fetches the URLs a request names, see {@link UrlFetcher} */
+    public ResponsesMapper(ObjectMapper json, UrlFetcher fetcher) {
         this.json = json;
+        this.fetcher = fetcher;
     }
 
     // ── Request ─────────────────────────────────────────────────────────────
@@ -69,7 +72,7 @@ public final class ResponsesMapper {
             // Text, images and files, as OpenAI defines the parts; the
             // runtime attaches a file to the session and sends an image
             // with the message, so the model sees what the client sent.
-            return new ConversationItem.Message(ai.mindconnect.agent.protocol.item.Role.USER, InputParts.parse(node.get("content")));
+            return new ConversationItem.Message(ai.mindconnect.agent.protocol.item.Role.USER, InputParts.parse(node.get("content"), fetcher));
         }
         if ("function_call_output".equals(type)) {
             return new ConversationItem.FunctionCallOutput(

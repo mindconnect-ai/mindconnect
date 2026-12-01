@@ -6,8 +6,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import ai.mindconnect.agentrest.auth.CurrentUser;
+import ai.mindconnect.agent.UserId;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,7 +45,7 @@ public class StreamController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> list(@AuthenticationPrincipal OidcUser user) {
+    public ResponseEntity<List<Map<String, Object>>> list(@CurrentUser UserId user) {
         var streams = activeStreams.snapshot().stream()
                 .filter(h -> owned(h.channelId(), user))
                 .map(StreamController::serialize)
@@ -55,7 +55,7 @@ public class StreamController {
 
     @GetMapping("/{channelId}")
     public ResponseEntity<Map<String, Object>> get(@PathVariable String channelId,
-                                                   @AuthenticationPrincipal OidcUser user) {
+                                                   @CurrentUser UserId user) {
         if (!owned(channelId, user)) return ResponseEntity.notFound().build();
         return activeStreams.findHandle(channelId)
                 .map(h -> ResponseEntity.ok(serialize(h)))
@@ -65,7 +65,7 @@ public class StreamController {
     /** Cooperative: 204 once the cancel is dispatched, 404 if no such stream is registered. */
     @DeleteMapping("/{channelId}")
     public ResponseEntity<Void> cancel(@PathVariable String channelId,
-                                       @AuthenticationPrincipal OidcUser user) {
+                                       @CurrentUser UserId user) {
         if (!owned(channelId, user)) return ResponseEntity.notFound().build();
         return activeStreams.cancel(channelId)
                 ? ResponseEntity.noContent().build()
@@ -81,7 +81,7 @@ public class StreamController {
             @PathVariable String channelId,
             @RequestParam(name = "lastSeq", defaultValue = "0") long lastSeq,
             @RequestParam(name = "from", required = false) Long from,
-            @AuthenticationPrincipal OidcUser user) {
+            @CurrentUser UserId user) {
         if (!owned(channelId, user)) return ResponseEntity.notFound().build();
         // `from` wins: the renderer knows what its page shows, while the
         // client appends lastSeq=0 blindly and would replay APPENDs.
@@ -135,7 +135,7 @@ public class StreamController {
         return ResponseEntity.ok().headers(headers).body(emitter);
     }
 
-    private boolean owned(String channelId, OidcUser user) {
+    private boolean owned(String channelId, UserId user) {
         return ownership.ownedByChannel(channelId, user).isPresent();
     }
 

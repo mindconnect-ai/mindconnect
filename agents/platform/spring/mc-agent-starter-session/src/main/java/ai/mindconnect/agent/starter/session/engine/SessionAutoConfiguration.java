@@ -81,7 +81,6 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.SettingSource;
-import ai.mindconnect.taskqueue.LoggingTaskListener;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
@@ -95,6 +94,7 @@ import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.InstallationSetting;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 
 /**
  * Builds the one {@link ApplicationRuntime} of the application from its
@@ -256,11 +256,7 @@ public class SessionAutoConfiguration {
 
     /** The queue in memory; finished tasks are kept for the task monitor as long as {@code mindconnect.task-queue.retention} says. */
     private static LocalTaskQueue taskQueue(PluginRegistry registry) {
-        LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
-        queue.addListener(LoggingTaskListener.failuresOnly());
-        queue.withRetention(registry.setting(InstallationSetting.TASK_QUEUE_RETENTION));
-        queue.withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL));
-        return queue;
+        return TaskQueuePlugin.localQueue(new InMemoryTaskStore(), registry);
     }
 
     private static String blankToNull(String value) {

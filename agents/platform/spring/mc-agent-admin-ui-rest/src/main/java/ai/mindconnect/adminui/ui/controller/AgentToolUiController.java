@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agentrest.auth.CurrentUser;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.adminui.ui.component.AgentSetting;
 import ai.mindconnect.adminui.ui.component.ToolTestComponent;
@@ -21,8 +23,6 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -80,7 +80,7 @@ public class AgentToolUiController {
     @PostMapping("/{id}/tools/bundle")
     public ResponseEntity<UiPage> addToolBundle(@PathVariable("id") String idValue,
                                                 @RequestBody Map<String, Object> raw,
-                                                @AuthenticationPrincipal OidcUser user) {
+                                                @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
         FormBody body = new FormBody(raw);
         List<String> names = bundles().expand(body.strList("bundles"));
@@ -179,7 +179,7 @@ public class AgentToolUiController {
     @PostMapping("/{id}/tools")
     public ResponseEntity<UiPage> addTool(@PathVariable("id") String idValue,
                                           @RequestBody Map<String, Object> raw,
-                                          @AuthenticationPrincipal OidcUser user) {
+                                          @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
         return agentManagement.find(id)
                 .map(a -> {
@@ -198,7 +198,7 @@ public class AgentToolUiController {
     public ResponseEntity<UiPage> updateTool(@PathVariable("id") String idValue,
                                              @PathVariable("toolId") String toolIdValue,
                                              @RequestBody Map<String, Object> raw,
-                                             @AuthenticationPrincipal OidcUser user) {
+                                             @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
         ToolBindingId toolId = ToolBindingId.of(toolIdValue);
         return agentManagement.find(id)
@@ -215,10 +215,10 @@ public class AgentToolUiController {
     @DeleteMapping("/{id}/tools/{toolId}")
     public ResponseEntity<UiPatch> deleteTool(@PathVariable("id") String idValue,
                                               @PathVariable("toolId") String toolIdValue,
-                                              @AuthenticationPrincipal OidcUser user) {
+                                              @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
         ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        String userId = user.getPreferredUsername();
+        String userId = user.value();
         return agentManagement.find(id)
                 .map(a -> {
                     ManagedAgent updated = updateTools(id, tools -> tools.stream()

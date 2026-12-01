@@ -54,12 +54,13 @@ final class RegistrySourceFormView {
                 .asEditable()
                 .hint("For a private repository: the name of the environment variable holding the "
                         + "token — the name, not the token. This installation reads it at request "
-                        + "time, so nothing secret is ever stored here."));
+                        + "time, so nothing secret is ever stored here. The operator lists the "
+                        + "variables a registry may name."));
 
         form.field(UiField.text("baseUrl", "Raw content URL", draft.baseUrl())
                 .asEditable()
                 .placeholder(RegistrySource.GITHUB_RAW_BASE_URL)
-                .hint("Only for GitHub Enterprise. Leave empty for github.com."));
+                .hint("Only for GitHub Enterprise, on a host the operator allows. Leave empty for github.com."));
 
         form.field(UiField.bool("enabled", "Enabled", draft.enabled())
                 .asEditable()

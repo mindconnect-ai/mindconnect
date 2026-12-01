@@ -335,7 +335,7 @@ after start (all existing namespaces are used at start), before anything else
 works there; `mindconnect.migrations.enabled=false` switches that off. Another
 module adds one by contributing a `Migration` to the plugin registry.
 
-The first migration, `earlier-runtime` (0.8.5), takes over what the earlier
+The first migration, `earlier-runtime` (0.9.0), takes over what the earlier
 runtime kept: its agents (`mc_agent_definition`, `system/agents/`) become
 managed agents, its sessions (`mc_agent_session`, `sessions/<id>/session.json`)
 sessions of the runtime with the same ids, and each conversation the session's

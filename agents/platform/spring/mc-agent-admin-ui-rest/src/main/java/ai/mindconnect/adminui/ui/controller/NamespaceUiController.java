@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.adminui.service.NamespaceMembers;
 import ai.mindconnect.adminui.ui.page.NamespacesPage;
 import ai.mindconnect.agent.scope.Namespace;
@@ -7,7 +8,6 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
-import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -22,8 +22,6 @@ import ai.mindconnect.user.port.in.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -70,15 +68,14 @@ public class NamespaceUiController {
     }
 
     @GetMapping
-    public UiPage page(@AuthenticationPrincipal OidcUser user) {
-        return page(userId(user));
+    public UiPage page(@CurrentUser UserId me) {
+        return pageFor(me);
     }
 
     /** Enters {@code id} for the rest of the browser session — a POST: it changes what the user works in. */
     @PostMapping("/switch/{id}")
-    public ResponseEntity<Void> switchTo(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public ResponseEntity<Void> switchTo(@CurrentUser UserId me, @PathVariable("id") String id,
                                          HttpServletRequest request) {
-        UserId me = userId(user);
         Namespace target;
         try {
             target = new Namespace(id);
@@ -99,16 +96,16 @@ public class NamespaceUiController {
 
     /** Creates the namespace, makes it the session's, and lands on its (empty) agents list. */
     @PostMapping
-    public ResponseEntity<Object> create(@AuthenticationPrincipal OidcUser user, @RequestBody Map<String, Object> raw,
+    public ResponseEntity<Object> create(@CurrentUser UserId user, @RequestBody Map<String, Object> raw,
                                          HttpServletRequest request) {
         FormBody body = new FormBody(raw);
         NamespaceDefinition created;
         try {
-            created = namespaceService.create(body.str("id"), body.str("displayName"), userId(user));
+            created = namespaceService.create(body.str("id"), body.str("displayName"), user);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.ok(dialog(CREATE_DIALOG_ID, "New namespace", NamespacesPage.createForm(e.getMessage())));
         }
-        enter(request, userId(user), created.id());
+        enter(request, user, created.id());
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(AFTER_SWITCH).build();
     }
 
@@ -121,8 +118,7 @@ public class NamespaceUiController {
 
     /** Opens the "Add variable" dialog for {@code id}; its admins set variables, anyone else is told so. */
     @GetMapping("/{id}/environment/new")
-    public UiPatch newVariable(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public UiPatch newVariable(@CurrentUser UserId me, @PathVariable("id") String id) {
         Namespace namespace = new Namespace(id);
         return namespaceService.find(namespace)
                 .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
@@ -133,9 +129,8 @@ public class NamespaceUiController {
 
     /** Replaces the value of a variable with that name; a refused name keeps the dialog open with the reason. */
     @PostMapping("/{id}/environment")
-    public UiPatch addVariable(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public UiPatch addVariable(@CurrentUser UserId me, @PathVariable("id") String id,
                                @RequestBody Map<String, Object> raw) {
-        UserId me = userId(user);
         Namespace namespace = new Namespace(id);
         FormBody body = new FormBody(raw);
         String name = body.str("name") == null ? null : body.str("name").strip();
@@ -152,9 +147,8 @@ public class NamespaceUiController {
     }
 
     @DeleteMapping("/{id}/environment/{name}")
-    public UiPatch removeVariable(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public UiPatch removeVariable(@CurrentUser UserId me, @PathVariable("id") String id,
                                   @PathVariable("name") String name) {
-        UserId me = userId(user);
         Namespace namespace = new Namespace(id);
         NamespaceDefinition updated;
         try {
@@ -176,9 +170,8 @@ public class NamespaceUiController {
     }
 
     @PostMapping("/{id}/members")
-    public UiPage invite(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public UiPage invite(@CurrentUser UserId me, @PathVariable("id") String id,
                          @RequestBody Map<String, Object> raw) {
-        UserId me = userId(user);
         FormBody body = new FormBody(raw);
         ai.mindconnect.namespace.domain.Email invitee;
         NamespaceRole role;
@@ -186,61 +179,57 @@ public class NamespaceUiController {
             role = NamespaceRole.of(body.str("role"));
             invitee = members.invite(new Namespace(id), me, body.str("email"), role);
         } catch (IllegalArgumentException e) {
-            return page(me).toast(UiToast.error(e.getMessage()).title("Not invited"));
+            return pageFor(me).toast(UiToast.error(e.getMessage()).title("Not invited"));
         }
         String may = role == NamespaceRole.ADMIN ? "may now shape" : "may now work in";
-        return page(me).toast(UiToast.success(invitee + " " + may + " '" + id + "'.").title("Invited"));
+        return pageFor(me).toast(UiToast.success(invitee + " " + may + " '" + id + "'.").title("Invited"));
     }
 
     @DeleteMapping("/{id}/members/{member}")
-    public UiPage remove(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public UiPage remove(@CurrentUser UserId me, @PathVariable("id") String id,
                          @PathVariable("member") String member) {
-        UserId me = userId(user);
         try {
             members.remove(new Namespace(id), me, member);
         } catch (IllegalArgumentException e) {
-            return page(me).toast(UiToast.error(e.getMessage()).title("Not removed"));
+            return pageFor(me).toast(UiToast.error(e.getMessage()).title("Not removed"));
         }
-        return page(me).toast(UiToast.success(member + " is no longer in '" + id + "'.").title("Removed"));
+        return pageFor(me).toast(UiToast.success(member + " is no longer in '" + id + "'.").title("Removed"));
     }
 
     /** Makes {@code member} an admin of {@code id} — they shape it from now on, except deleting it. */
     @PostMapping("/{id}/members/{member}/promote")
-    public UiPage promote(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public UiPage promote(@CurrentUser UserId me, @PathVariable("id") String id,
                           @PathVariable("member") String member) {
-        UserId me = userId(user);
         try {
             members.promote(new Namespace(id), me, member);
         } catch (IllegalArgumentException e) {
-            return page(me).toast(UiToast.error(e.getMessage()).title("Not promoted"));
+            return pageFor(me).toast(UiToast.error(e.getMessage()).title("Not promoted"));
         }
-        return page(me).toast(UiToast.success(member + " shapes '" + id + "' now.").title("Admin"));
+        return pageFor(me).toast(UiToast.success(member + " shapes '" + id + "' now.").title("Admin"));
     }
 
     /** Makes {@code member} a user of {@code id} again; the creator stays an admin. */
     @PostMapping("/{id}/members/{member}/demote")
-    public UiPage demote(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public UiPage demote(@CurrentUser UserId me, @PathVariable("id") String id,
                          @PathVariable("member") String member) {
-        UserId me = userId(user);
         try {
             members.demote(new Namespace(id), me, member);
         } catch (IllegalArgumentException e) {
-            return page(me).toast(UiToast.error(e.getMessage()).title("Not demoted"));
+            return pageFor(me).toast(UiToast.error(e.getMessage()).title("Not demoted"));
         }
-        return page(me).toast(UiToast.success(member + " uses '" + id + "' now — chat and running workflows.")
+        return pageFor(me).toast(UiToast.success(member + " uses '" + id + "' now — chat and running workflows.")
                 .title("User"));
     }
 
     /** The caller leaves {@code id}; leaving the current namespace lands in the default one. */
     @PostMapping("/{id}/leave")
-    public ResponseEntity<Object> leave(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public ResponseEntity<Object> leave(@CurrentUser UserId me, @PathVariable("id") String id,
                                         HttpServletRequest request) {
-        UserId me = userId(user);
         Namespace namespace = new Namespace(id);
         try {
             members.leave(namespace, me);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.ok(page(me).toast(UiToast.error(e.getMessage()).title("Not left")));
+            return ResponseEntity.ok(pageFor(me).toast(UiToast.error(e.getMessage()).title("Not left")));
         }
         return afterLeaving(request, me, namespace,
                 UiToast.success("You are no longer a member of '" + id + "'.").title("Left"));
@@ -248,14 +237,13 @@ public class NamespaceUiController {
 
     /** Only its creator may delete a namespace. */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Object> delete(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public ResponseEntity<Object> delete(@CurrentUser UserId me, @PathVariable("id") String id,
                                          HttpServletRequest request) {
-        UserId me = userId(user);
         Namespace namespace = new Namespace(id);
         try {
             members.delete(namespace, me);
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.ok(page(me).toast(UiToast.error(e.getMessage()).title("Not deleted")));
+            return ResponseEntity.ok(pageFor(me).toast(UiToast.error(e.getMessage()).title("Not deleted")));
         }
         return afterLeaving(request, me, namespace,
                 UiToast.success("Namespace '" + id + "' and everything in it are gone.").title("Deleted"));
@@ -266,7 +254,7 @@ public class NamespaceUiController {
             enter(request, me, namespaceService.defaultNamespace());
             return ResponseEntity.status(HttpStatus.SEE_OTHER).location(AFTER_SWITCH).build();
         }
-        return ResponseEntity.ok(page(me).toast(toast));
+        return ResponseEntity.ok(pageFor(me).toast(toast));
     }
 
     /** For this session, and remembered on the user for the next one and the next restart. */
@@ -275,15 +263,12 @@ public class NamespaceUiController {
         userService.selectNamespace(me, namespace);
     }
 
-    private UiPage page(UserId me) {
+    private UiPage pageFor(UserId me) {
         return new NamespacesPage(namespaceService.actor(me), scope.namespace(), namespaceService.defaultNamespace(),
                 namespaceService.defaultIsOpen(), namespaceService.forUser(me), userRepository.findAll()).render();
     }
 
 
-    private static UserId userId(OidcUser user) {
-        return UserId.of(SessionOwnership.userIdOf(user));
-    }
 
     private static UiPatch dialog(String id, String title, UiNode body) {
         UiDialog dialog = UiDialog.of(title, null, body);

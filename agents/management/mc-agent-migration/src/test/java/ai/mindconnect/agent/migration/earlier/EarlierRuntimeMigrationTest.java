@@ -174,6 +174,11 @@ class EarlierRuntimeMigrationTest {
     }
 
     @Test
+    void it_runs_with_the_migrations_of_0_9_0() {
+        assertThat(migration.version()).isEqualTo("0.9.0");
+    }
+
+    @Test
     void a_second_run_finds_everything_there() {
         migration.migrate();
 

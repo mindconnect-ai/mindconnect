@@ -133,6 +133,14 @@ class RuntimeAgentInvokerTest {
         assertThat(stored.tools()).as("the tools are the ones the spec names").isEmpty();
     }
 
+    @Test
+    void an_inline_agent_gets_the_default_round_limit() {
+        invoker.upsertAgent(Map.of("name", "rounds", "systemPrompt", "Work."));
+
+        assertThat(pluginRegistry.get(AgentManagement.class).findByName("rounds").orElseThrow()
+                .definition().maxRounds()).isEqualTo(AgentDefinition.DEFAULT_MAX_ROUNDS).isEqualTo(20);
+    }
+
     private static AgentDefinition agent(String name, List<ToolBinding> tools) {
         return new AgentDefinition(name, "", "You work.", ModelSettings.ofModel("any"), tools, 5, Map.of());
     }

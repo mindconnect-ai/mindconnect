@@ -25,7 +25,7 @@ class ResponsesMapperTest {
                         new ConversationItem.AgentCall("call_1", "explorer", null, null))),
                 null, null, Map.of(), Instant.EPOCH, Instant.EPOCH);
 
-        var dto = new ResponsesMapper(new ObjectMapper()).toDto(response, "default-chat");
+        var dto = new ResponsesMapper(new ObjectMapper(), UrlFetcher.publicOnly()).toDto(response, "default-chat");
 
         assertThat(new ObjectMapper().valueToTree(dto).toString())
                 .contains("function_call", "run_agent", "explorer");

@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.adminui.ui.component.UserMemoryComponent;
 import ai.mindconnect.adminui.ui.component.UserMemoryComponent.Row;
 import ai.mindconnect.agent.AgentId;
@@ -7,7 +8,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
@@ -15,8 +15,6 @@ import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiToast;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -65,8 +63,7 @@ public class UserMemoryUiController {
     }
 
     @GetMapping("/{row}")
-    public UiPatch view(@AuthenticationPrincipal OidcUser user, @PathVariable("row") String row) {
-        UserId me = userId(user);
+    public UiPatch view(@CurrentUser UserId me, @PathVariable("row") String row) {
         return own(me, row)
                 .flatMap(r -> memory.read(r.userId(), r.agentId(), r.name()))
                 .map(entry -> dialog(entry.name(), UserMemoryComponent.detail(entry, agentNames())))
@@ -74,8 +71,7 @@ public class UserMemoryUiController {
     }
 
     @DeleteMapping("/{row}")
-    public UiPatch delete(@AuthenticationPrincipal OidcUser user, @PathVariable("row") String row) {
-        UserId me = userId(user);
+    public UiPatch delete(@CurrentUser UserId me, @PathVariable("row") String row) {
         boolean deleted = own(me, row).map(r -> memory.delete(r.userId(), r.agentId(), r.name())).orElse(false);
         UiPatch patch = UiPatch.of()
                 .patch(UiPatch.Operation.replace(UserMemoryComponent.PROFILE_TABLE_ID, table(me)));
@@ -119,7 +115,4 @@ public class UserMemoryUiController {
                 .patch(UiPatch.Operation.append("sui-dialogs", dialog));
     }
 
-    private static UserId userId(OidcUser user) {
-        return UserId.of(SessionOwnership.userIdOf(user));
-    }
 }

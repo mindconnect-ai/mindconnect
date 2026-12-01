@@ -61,6 +61,17 @@ class VectorStoreFileDownloadTest {
         assertThat(body(old)).isEqualTo("before creators");
     }
 
+    @Test
+    void aMalformedIdIsAnsweredLikeAnUnknownFile() throws Exception {
+        FilesystemFileStore store = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
+        StoredFileUiController controller = new StoredFileUiController(store, currentUsers(), null, null);
+        actAs("alice");
+
+        assertThat(controller.downloadStoredFile("Not An Id").getStatusCode().value()).isEqualTo(404);
+        assertThat(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(controller.fileUsage("../x")))
+                .contains("There is no file");
+    }
+
     private void actAs(String user) {
         caller.set(UserId.of(user));
     }

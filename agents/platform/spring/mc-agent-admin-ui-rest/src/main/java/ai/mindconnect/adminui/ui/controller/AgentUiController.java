@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agentrest.auth.CurrentUser;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.adminui.ui.component.AgentFormComponent;
 import ai.mindconnect.adminui.ui.page.AgentFormPage;
 import ai.mindconnect.adminui.ui.page.AgentListPage;
@@ -20,8 +22,6 @@ import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ConcurrentModificationException;
@@ -92,14 +92,14 @@ public class AgentUiController {
     public ResponseEntity<UiPage> detail(@PathVariable("id") String idValue,
                                          @RequestParam(required = false) String section,
                                          @RequestParam(required = false) String row,
-                                         @AuthenticationPrincipal OidcUser user) {
+                                         @CurrentUser UserId user) {
         return detail.page(idValue, section, row, user);
     }
 
     @DeleteMapping("/{id}/sessions/{sessionId}")
     public ResponseEntity<UiPatch> deleteSession(@PathVariable("id") String idValue,
                                                  @PathVariable("sessionId") String sessionIdValue,
-                                                 @AuthenticationPrincipal OidcUser user) {
+                                                 @CurrentUser UserId user) {
         var sessionId = SessionId.of(sessionIdValue);
         // The tab lists the caller's sessions only; someone else's is answered like a missing one.
         if (sessionManagement.find(sessionId).filter(session -> SessionOwnership.owns(session, user)).isEmpty()) {
@@ -121,7 +121,7 @@ public class AgentUiController {
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody Map<String, Object> raw,
-                                    @AuthenticationPrincipal OidcUser user) {
+                                    @CurrentUser UserId user) {
         var body = new FormBody(raw);
         String name = body.str("name");
         if (name == null || name.isBlank()) {
@@ -133,7 +133,7 @@ public class AgentUiController {
         ManagedAgent created;
         try {
             created = agentManagement.create(form.agent(ManagedAgent.of(new AgentDefinition(name, "", "",
-                    ModelSettings.NONE, List.of(), 10, Map.of())), body));
+                    ModelSettings.NONE, List.of(), AgentDefinition.DEFAULT_MAX_ROUNDS, Map.of())), body));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -146,7 +146,7 @@ public class AgentUiController {
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable("id") String idValue,
                                     @RequestBody Map<String, Object> raw,
-                                    @AuthenticationPrincipal OidcUser user) {
+                                    @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
         var body = new FormBody(raw);
         ManagedAgent existing = agentManagement.find(id).orElse(null);

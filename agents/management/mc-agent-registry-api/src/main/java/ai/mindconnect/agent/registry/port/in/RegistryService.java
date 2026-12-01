@@ -61,6 +61,10 @@ public interface RegistryService {
 
     Optional<RegistrySource> findSource(RegistrySourceId id);
 
+    /**
+     * @throws ai.mindconnect.agent.registry.domain.RegistryException when the client refuses the
+     *         source's host or token variable
+     */
     RegistrySource saveSource(RegistrySource source);
 
     void deleteSource(RegistrySourceId id);

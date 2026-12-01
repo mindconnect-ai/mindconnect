@@ -11,8 +11,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import ai.mindconnect.agentrest.auth.CurrentUser;
+import ai.mindconnect.agent.UserId;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -57,7 +57,7 @@ public class ChatVoiceUiController {
     public ResponseEntity<UiPatch> transcribe(@PathVariable("sessionId") String sessionIdValue,
                                               @RequestParam("audio") MultipartFile audio,
                                               @RequestParam(value = "message", required = false) String typed,
-                                              @AuthenticationPrincipal OidcUser user) {
+                                              @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         if (!ownsSession(sessionId, user)) {
             return ResponseEntity.notFound().build();
@@ -98,7 +98,7 @@ public class ChatVoiceUiController {
                 "message", ChatFormComponent.messageField(join(typed, spoken)))));
     }
 
-    private boolean ownsSession(SessionId sessionId, OidcUser user) {
+    private boolean ownsSession(SessionId sessionId, UserId user) {
         return ownership.owned(sessionId, user).isPresent();
     }
 

@@ -58,6 +58,23 @@ class RegistryServiceTest {
     // ------------------------------------------------------------------ cases
 
     @Test
+    void saving_a_source_asks_the_client_with_what_is_stored_under_its_id() {
+        List<RegistrySource> checked = new ArrayList<>();
+        FakeClient refusing = new FakeClient() {
+            @Override
+            public void check(RegistrySource source, RegistrySource stored) {
+                checked.add(stored);
+                throw new RegistryException("refused");
+            }
+        };
+        DefaultRegistryService guarded = new DefaultRegistryService(new FixedSources(), refusing, List.of());
+
+        assertThatThrownBy(() -> guarded.saveSource(SOURCE.withEnabled(false)))
+                .isInstanceOf(RegistryException.class).hasMessage("refused");
+        assertThat(checked).containsExactly(SOURCE);
+    }
+
+    @Test
     void installs_what_an_entry_requires_before_the_entry() {
         entry("default-llm", RegistryItemType.LLM_CONFIG);
         entry("researcher", RegistryItemType.AGENT, "default-llm");
@@ -423,7 +440,7 @@ class RegistryServiceTest {
     }
 
     /** The index and the files, straight out of the test's maps. */
-    private final class FakeClient implements RegistryClient {
+    private class FakeClient implements RegistryClient {
         @Override
         public RegistryIndex fetchIndex(RegistrySource source) {
             return new RegistryIndex(1, "Fake", null, new ArrayList<>(entries.values()));

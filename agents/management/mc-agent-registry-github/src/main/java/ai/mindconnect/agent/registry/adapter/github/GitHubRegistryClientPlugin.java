@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.registry.adapter.github;
 
 import java.time.Duration;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import ai.mindconnect.agent.registry.port.out.RegistryClient;
@@ -20,6 +21,16 @@ public final class GitHubRegistryClientPlugin implements Plugin {
     public static final Setting<Duration> TIMEOUT = Setting.duration("registry.timeout",
             "how long a request to GitHub may take").defaultsTo(Duration.ofSeconds(20));
 
+    /** Hosts a registry may be read from, over https; github.com's raw host unless the operator lists others. */
+    public static final Setting<List<String>> ALLOWED_HOSTS = Setting.of("registry.allowed-hosts",
+            "comma-separated hosts a registry may be read from, over https only", RegistryAccess::list)
+            .defaultsTo(List.of(RegistryAccess.GITHUB_RAW_HOST));
+
+    /** Environment variables a registry source may name as its token; none unless the operator lists them. */
+    public static final Setting<List<String>> TOKEN_ENV_VARS = Setting.of("registry.token-env-vars",
+            "comma-separated environment variables a registry source may name as its token", RegistryAccess::list)
+            .defaultsTo(List.of());
+
     @Override
     public String name() {
         return "registry-client-github";
@@ -27,12 +38,15 @@ public final class GitHubRegistryClientPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(CACHE_TTL, TIMEOUT);
+        return List.of(CACHE_TTL, TIMEOUT, ALLOWED_HOSTS, TOKEN_ENV_VARS);
     }
 
     @Override
     public void install(PluginRegistry registry) {
         registry.provide(RegistryClient.class, () -> new GitHubRegistryClient(registry.setting(CACHE_TTL),
-                registry.setting(TIMEOUT), registry.get(JsonMapperFactory.class)));
+                registry.setting(TIMEOUT), System::getenv,
+                new RegistryAccess(new LinkedHashSet<>(registry.setting(ALLOWED_HOSTS)),
+                        new LinkedHashSet<>(registry.setting(TOKEN_ENV_VARS))),
+                registry.get(JsonMapperFactory.class)));
     }
 }

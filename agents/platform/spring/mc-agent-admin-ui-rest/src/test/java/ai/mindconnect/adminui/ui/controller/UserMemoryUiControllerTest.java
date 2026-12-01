@@ -20,11 +20,6 @@ import ai.mindconnect.agent.tools.usermemory.NewMemory;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.core.authority.AuthorityUtils;
-import org.springframework.security.oauth2.core.oidc.OidcIdToken;
-import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 import java.time.Instant;
 
@@ -116,11 +111,8 @@ class UserMemoryUiControllerTest {
         assertThat(new UserMemoryUiController((UserMemoryService) null, null).tab(ALICE)).isEmpty();
     }
 
-    static OidcUser user(String name) {
-        OidcIdToken idToken = OidcIdToken.withTokenValue("id").subject("sub-" + name)
-                .claim(StandardClaimNames.PREFERRED_USERNAME, name)
-                .issuedAt(NOW).expiresAt(NOW.plusSeconds(60)).build();
-        return new DefaultOidcUser(AuthorityUtils.createAuthorityList("ROLE_USER"), idToken);
+    static ai.mindconnect.agent.UserId user(String name) {
+        return ai.mindconnect.agent.UserId.of(name);
     }
 
     static String json(Object node) throws Exception {

@@ -8,8 +8,7 @@ import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -85,7 +84,7 @@ public class ChatFilesUiController {
     @org.springframework.web.bind.annotation.GetMapping("/{fileId}/content")
     public org.springframework.http.ResponseEntity<org.springframework.core.io.InputStreamResource> content(
             @PathVariable("sessionId") String sessionIdValue, @PathVariable String fileId,
-            @AuthenticationPrincipal OidcUser user) throws IOException {
+            @CurrentUser UserId user) throws IOException {
         SessionId sessionId = SessionId.of(sessionIdValue);
         if (!referencedBySession(sessionId, user, fileId)) {
             return org.springframework.http.ResponseEntity.notFound().build();
@@ -98,7 +97,7 @@ public class ChatFilesUiController {
     }
 
     /** As an attachment, or as a part of one of its messages. */
-    private boolean referencedBySession(SessionId sessionId, OidcUser user, String fileId) {
+    private boolean referencedBySession(SessionId sessionId, UserId user, String fileId) {
         var session = ownership.owned(sessionId, user).orElse(null);
         if (session == null) return false;
         if (session.attachments().stream().anyMatch(f -> f.id().filter(fileId::equals).isPresent())) return true;
@@ -114,10 +113,10 @@ public class ChatFilesUiController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public UiPatch attach(@PathVariable("sessionId") String sessionIdValue,
                           @RequestParam("chat-attach") List<MultipartFile> files,
-                          @AuthenticationPrincipal OidcUser user) throws IOException {
+                          @CurrentUser UserId user) throws IOException {
         SessionId sessionId = SessionId.of(sessionIdValue);
         requireOwned(sessionId, user);
-        UserId owner = UserId.of(SessionOwnership.userIdOf(user));
+        UserId owner = user;
         UiPatch patch = UiPatch.of();
         for (MultipartFile file : files) {
             StoredFile stored;
@@ -147,7 +146,7 @@ public class ChatFilesUiController {
     /** Detaches a file by name: its chunks leave the session store, an image leaves the record. */
     @org.springframework.web.bind.annotation.DeleteMapping
     public UiPatch remove(@PathVariable("sessionId") String sessionIdValue, @RequestParam("file") String fileName,
-                          @AuthenticationPrincipal OidcUser user) {
+                          @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         requireOwned(sessionId, user);
         sessionFileService.deleteAttachment(sessionId, fileName);
@@ -158,7 +157,7 @@ public class ChatFilesUiController {
                 .toast(UiToast.success("Removed from the conversation.").title("File removed"));
     }
 
-    private void requireOwned(SessionId sessionId, OidcUser user) {
+    private void requireOwned(SessionId sessionId, UserId user) {
         if (ownership.owned(sessionId, user).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }

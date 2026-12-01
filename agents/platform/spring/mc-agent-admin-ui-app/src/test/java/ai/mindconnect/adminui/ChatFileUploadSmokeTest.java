@@ -9,7 +9,6 @@ import ai.mindconnect.agentrest.service.ChatOpening;
 import ai.mindconnect.agentrest.service.SessionFileService;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -116,10 +115,10 @@ class ChatFileUploadSmokeTest {
         // Any seeded agent will do — the upload path is agent-agnostic. The
         // session has to be the caller's: the chat endpoints refuse anyone
         // else's, and with authentication off every request runs as the dev
-        // user.
+        // user (mindconnect.auth.dev-user, mc_user by default).
         ManagedAgent agent = agents.list().stream().findFirst().orElseThrow();
         ManagedSession session = chats.open(agent.id(),
-                UserId.of(SessionOwnership.ANONYMOUS_USER), null, null, java.util.List.of());
+                UserId.of("mc_user"), null, null, java.util.List.of());
 
         String text = "Mindconnect upload smoke test.\n"
                 + "The secret ingredient of the test soup is paprika.\n".repeat(40);
