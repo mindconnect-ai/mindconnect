@@ -33,4 +33,15 @@ class ProbeMessageTest {
 
         assertThat(LocalMcpRegistryAdmin.rootMessage(failure)).isEqualTo("java.nio.channels.UnresolvedAddressException");
     }
+
+    @Test
+    void theGatewaysOwnSentenceWinsAlsoWhenSomethingWrappedIt() {
+        var gateway = new ai.mindconnect.mcp.gateway.domain.McpGatewayException(
+                "The MCP server 'files' did not start: its command is not installed",
+                new java.io.IOException("error=2, No such file or directory"));
+        var failure = new java.util.concurrent.CompletionException(gateway);
+
+        assertThat(LocalMcpRegistryAdmin.rootMessage(failure))
+                .isEqualTo("The MCP server 'files' did not start: its command is not installed");
+    }
 }
