@@ -144,4 +144,27 @@ class AgentRuntimeBackendOwnershipTest {
                 .extracting(part -> ((ai.mindconnect.agent.protocol.item.ContentPart.Text) part).text())
                 .containsExactly("Hi", "Hello.");
     }
+
+    @Test
+    void anEndedResponseIsForgottenAnHourAfterItWasCreated() {
+        java.util.concurrent.atomic.AtomicReference<java.time.Instant> now =
+                new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.parse("2026-12-01T10:00:00Z"));
+        java.time.Clock clock = new java.time.Clock() {
+            @Override public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+            @Override public java.time.Clock withZone(java.time.ZoneId zone) { return this; }
+            @Override public java.time.Instant instant() { return now.get(); }
+        };
+        AgentRuntimeBackend timed = backend.withClock(clock);
+        Session session = timed.open("helper");
+        Response first = timed.create(ResponseRequest.text(session.id(), "Hi"));
+
+        now.set(now.get().plus(AgentRuntimeBackend.KEPT_FOR).minusSeconds(1));
+        Response second = timed.create(ResponseRequest.text(session.id(), "Again"));
+        assertThat(timed.responses().get(first.id())).as("not an hour old yet").isPresent();
+
+        now.set(now.get().plusSeconds(2));
+        timed.create(ResponseRequest.text(session.id(), "Once more"));
+        assertThat(timed.responses().get(first.id())).as("over an hour old and ended").isEmpty();
+        assertThat(timed.responses().get(second.id())).isPresent();
+    }
 }
