@@ -42,7 +42,8 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     private final PluginRegistry registry;
     private final Runnable stopWorkers;
-    private final SubscribedStarter starter;
+    /** Made on first use: the services it follows are not asked for while the runtime is built. */
+    private SubscribedStarter starter;
 
     /**
      * @param registry    the started registry the runtime's plugins were installed in
@@ -52,7 +53,6 @@ public final class PluginSessionRuntime implements SessionRuntime {
     PluginSessionRuntime(PluginRegistry registry, Runnable stopWorkers) {
         this.registry = registry;
         this.stopWorkers = stopWorkers;
-        this.starter = new SubscribedStarter(registry.get(SessionService.class), registry.get(TurnService.class));
     }
 
     @Override
@@ -102,20 +102,27 @@ public final class PluginSessionRuntime implements SessionRuntime {
         return turnService().find(TurnId.of(turnId)).map(turn -> turn.sessionId().equals(sessionId)).orElse(true);
     }
 
+    private synchronized SubscribedStarter starter() {
+        if (starter == null) {
+            starter = new SubscribedStarter(sessionService(), turnService());
+        }
+        return starter;
+    }
+
     @Override
     public SubscribedSession openSession(SessionSpec spec, SessionEventListener listener) {
-        return starter.openSession(spec, listener);
+        return starter().openSession(spec, listener);
     }
 
     @Override
     public CompletableFuture<Turn> submit(SessionId sessionId, List<ContentPart> content, SessionEventListener listener) {
-        return starter.submit(sessionId, content, listener);
+        return starter().submit(sessionId, content, listener);
     }
 
     @Override
     public CompletableFuture<Turn> submitAnswer(TurnId turnId, List<InterruptionAnswer> answers,
                                                 SessionEventListener listener) {
-        return starter.submitAnswer(turnId, answers, listener);
+        return starter().submitAnswer(turnId, answers, listener);
     }
 
     @Override
@@ -206,7 +213,11 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public void close() {
-        starter.close();
+        synchronized (this) {
+            if (starter != null) {
+                starter.close();
+            }
+        }
         stopWorkers.run();
         registry.close();
     }

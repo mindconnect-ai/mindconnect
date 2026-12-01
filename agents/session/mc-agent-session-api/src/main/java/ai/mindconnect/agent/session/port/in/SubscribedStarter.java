@@ -90,8 +90,8 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
                                                      boolean setsGoing, Supplier<Optional<TurnId>> starting) {
         refuseWhenClosed();
         Following followed = new Following(listener);
-        following.add(followed);
         followed.subscription = sessionService.subscribeIncludingChildSessions(sessionId, followed);
+        following.add(followed);
         Optional<TurnId> turnId;
         try {
             turnId = starting.get();
