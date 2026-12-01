@@ -84,4 +84,33 @@ class FileEntryStoreTest {
                     .singleElement().satisfies(f -> assertThat(Files.readString(f)).contains("\"owner\":\"alice\""));
         }
     }
+
+    @Test
+    void files_written_before_are_read_and_replaced_under_their_names() throws Exception {
+        String hash = ai.mindconnect.common.util.Sha256.hex(INBOX.type() + "\u001f" + INBOX.source() + "\u001f"
+                + INBOX.container() + "\u001f" + INBOX.id() + "\u001f" + MODEL);
+        Path entry = dir.resolve("entries").resolve(hash.substring(0, 2)).resolve(hash + ".json");
+        Files.createDirectories(entry.getParent());
+        Files.writeString(entry, """
+                {"ref":{"type":"mail","source":"email.freemail","container":"INBOX","id":"7-1"},
+                 "embeddingModel":"nomic","owner":"alice","version":"v1",
+                 "chunks":[{"id":"c0","ordinal":0,"text":"invoice","metadata":{},"embedding":[1.0,0.0]}]}""");
+        Path fields = dir.resolve("fields.json");
+        Files.writeString(fields, """
+                [ {"type":"mail","key":"received_at","kind":"TIMESTAMP"} ]""");
+
+        EmbeddingIndex index = FileEntryStore.index(dir, new JsonMapperFactory(List.of()));
+        assertThat(index.indexedVersion(INBOX, MODEL)).contains("v1");
+        assertThat(index.fields()).hasSize(1);
+
+        index.replace(INBOX, ALICE, "v2", MODEL, List.of(new EmbeddingChunk("c0", 0, "invoice", Map.of(),
+                new float[]{1f, 0f})));
+        index.declareField(new MetadataField(EntityType.MAIL, "sender", MetadataField.Kind.TEXT));
+
+        assertThat(Files.readString(entry)).contains("\"version\":\"v2\"");
+        assertThat(Files.readString(fields)).contains("sender");
+        try (var files = Files.walk(dir)) {
+            assertThat(files.filter(Files::isRegularFile).toList()).containsExactlyInAnyOrder(entry, fields);
+        }
+    }
 }

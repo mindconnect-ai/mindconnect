@@ -1,5 +1,6 @@
 package ai.mindconnect.filerepo;
 
+import ai.mindconnect.common.util.AtomicFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *       directory itself is never locked: processes serving different
  *       partitions share it freely;</li>
  *   <li>deletes, in the background, the temporary files of writes that a
- *       crash interrupted ({@link FileWrites#isTemporary}), leaving any younger
+ *       crash interrupted ({@link AtomicFiles#isTemporary}), leaving any younger
  *       than a minute alone because they may belong to a write in progress.</li>
  * </ul>
  *
@@ -196,7 +197,7 @@ public class FileRepo {
             Files.walkFileTree(root, new SimpleFileVisitor<>() {
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                    if (FileWrites.isTemporary(file) && attrs.lastModifiedTime().toInstant().isBefore(cutoff)) {
+                    if (AtomicFiles.isTemporary(file) && attrs.lastModifiedTime().toInstant().isBefore(cutoff)) {
                         try {
                             if (Files.deleteIfExists(file)) deleted[0]++;
                         } catch (IOException e) {

@@ -10,7 +10,7 @@ import java.util.stream.Stream;
 
 import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
 import ai.mindconnect.filerepo.FileRepo;
-import ai.mindconnect.filerepo.FileWrites;
+import ai.mindconnect.common.util.AtomicFiles;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -58,7 +58,7 @@ public final class FileNamespaceDocuments implements NamespaceDocuments {
     public void replace(String id, ObjectNode document) {
         Path file = directory().resolve(id + ".json");
         try {
-            FileWrites.writeString(file, json.writerWithDefaultPrettyPrinter().writeValueAsString(document));
+            AtomicFiles.writeString(file, json.writerWithDefaultPrettyPrinter().writeValueAsString(document));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write " + file, e);
         }
@@ -66,6 +66,6 @@ public final class FileNamespaceDocuments implements NamespaceDocuments {
 
     private static boolean isDocument(Path file) {
         String name = file.getFileName().toString();
-        return name.endsWith(".json") && !name.startsWith(".") && Files.isRegularFile(file) && !FileWrites.isTemporary(file);
+        return name.endsWith(".json") && !name.startsWith(".") && Files.isRegularFile(file) && !AtomicFiles.isTemporary(file);
     }
 }

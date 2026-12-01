@@ -1,6 +1,6 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.filerepo.FileWrites;
+import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.filerepo.PathLocks;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
@@ -242,7 +242,7 @@ public final class FileVectorStoreRegistry implements VectorStoreRegistry {
     }
 
     private void store(Path file, Object value) throws IOException {
-        FileWrites.write(file, out -> json.writerWithDefaultPrettyPrinter().writeValue(out, value));
+        AtomicFiles.write(file, out -> json.writerWithDefaultPrettyPrinter().writeValue(out, value));
     }
 
     private static <T> T locked(Path file, PathLocks.Action<T> action) {

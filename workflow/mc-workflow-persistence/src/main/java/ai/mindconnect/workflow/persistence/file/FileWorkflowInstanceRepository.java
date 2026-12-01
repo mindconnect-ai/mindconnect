@@ -1,5 +1,6 @@
 package ai.mindconnect.workflow.persistence.file;
 
+import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.persist.WorkflowInstanceSnapshot;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
@@ -9,7 +10,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -73,10 +73,7 @@ public class FileWorkflowInstanceRepository implements WorkflowInstanceRepositor
         String json = serializer.toJson(snapshot);
         Path target = fileFor(snapshot.getInstanceId());
         try {
-            Path temp = Files.createTempFile(instancesDir(), "snapshot", ".tmp");
-            Files.writeString(temp, json, StandardCharsets.UTF_8);
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+            AtomicFiles.writeString(target, json);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write " + target, e);
         }
