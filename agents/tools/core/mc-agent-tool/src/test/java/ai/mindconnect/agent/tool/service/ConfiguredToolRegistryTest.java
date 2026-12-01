@@ -92,6 +92,16 @@ class ConfiguredToolRegistryTest {
         assertThat(inner.knownToolNames()).contains("bash");
     }
 
+    @Test
+    void the_root_is_the_registry_beneath_every_layer() {
+        FakeRegistry spi = new FakeRegistry();
+        ToolRegistry registry = ConfiguredToolRegistry.of(ConfiguredToolRegistry.of(spi, "bash"), "web_search");
+
+        assertThat(registry.source().knownToolNames()).doesNotContain("bash");
+        assertThat(registry.root()).isSameAs(spi);
+        assertThat(spi.root()).isSameAs(spi);
+    }
+
     /** Three tools in three groups. */
     private static final class FakeRegistry implements ToolRegistry {
 

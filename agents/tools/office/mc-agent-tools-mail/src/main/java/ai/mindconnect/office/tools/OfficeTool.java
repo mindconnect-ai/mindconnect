@@ -56,6 +56,30 @@ public final class OfficeTool implements Tool {
         this.work = Objects.requireNonNull(work, "work");
     }
 
+    /**
+     * {@code tool} as a catalog shows it, made for no user: its definition and whether it asks first,
+     * while a call is refused, since it reaches a user's own accounts.
+     */
+    public static Tool toLookAt(Tool tool) {
+        return new Tool() {
+            @Override
+            public ToolDefinition definition() {
+                return tool.definition();
+            }
+
+            @Override
+            public boolean needsApproval() {
+                return tool.needsApproval();
+            }
+
+            @Override
+            public ToolOutput execute(ToolCall call) {
+                return ToolOutput.failed("Error: " + tool.definition().name()
+                        + " runs for a signed-in user, and this call has none.");
+            }
+        };
+    }
+
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition(name, description, schema);

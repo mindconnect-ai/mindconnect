@@ -16,6 +16,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -27,6 +28,7 @@ public final class ToolTableComponent implements UiComponent {
     private final ToolBindingId selectedToolId;
     private final ObjectMapper mapper;
     private Predicate<String> asksByDefault = name -> false;
+    private Function<ToolBinding, String> availability = tool -> "";
 
     public ToolTableComponent(ManagedAgent agent, ObjectMapper json) {
         this(agent, null, json);
@@ -47,6 +49,12 @@ public final class ToolTableComponent implements UiComponent {
         return this;
     }
 
+    /** Whether each tool is there in this installation: blank, or a marker such as "missing" or "switched off". */
+    public ToolTableComponent availability(Function<ToolBinding, String> tool) {
+        this.availability = tool;
+        return this;
+    }
+
     @Override
     public String id() {
         return "tool-table-" + agent.id().value();
@@ -60,6 +68,7 @@ public final class ToolTableComponent implements UiComponent {
                 .action(UiAction.secondary("add-tools", "Add a group…").icon("add")
                         .onClick(trigger(on(AgentToolUiController.class).newToolBundleForm(agent.id().value()))))
                 .column(UiTable.Column.text("name", "Name"))
+                .column(UiTable.Column.text("availability", "Availability"))
                 .column(UiTable.Column.text("description", "Description"))
                 .column(UiTable.Column.text("overrides", "Overrides"))
                 .column(UiTable.Column.text("deferred", "Deferred"))
@@ -76,6 +85,7 @@ public final class ToolTableComponent implements UiComponent {
             table.row(Map.of(
                 "id",          ToolBindingId.ofOrRandom(t).value(),
                 "name",        t.name(),
+                "availability", availability.apply(t),
                 "description", t.description().orElse(""),
                 "overrides",   overridesSummary(t),
                 "deferred",    t.deferred() ? "✓" : "—",

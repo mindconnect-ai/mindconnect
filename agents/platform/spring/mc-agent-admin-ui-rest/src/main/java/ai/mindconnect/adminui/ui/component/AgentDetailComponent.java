@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+
 import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
@@ -62,6 +64,14 @@ public final class AgentDetailComponent implements UiComponent {
         return this;
     }
 
+    private java.util.function.Function<ToolBinding, String> availability = tool -> "";
+
+    /** Whether each tool is there in this installation, for the Tools tab ({@link ToolTableComponent#availability}). */
+    public AgentDetailComponent availability(java.util.function.Function<ToolBinding, String> tool) {
+        this.availability = tool;
+        return this;
+    }
+
     /** Adds the "Memory" tab; {@code null} leaves it out. */
     public AgentDetailComponent memoryTab(UiNode memory) {
         this.memoryTab = memory;
@@ -83,7 +93,8 @@ public final class AgentDetailComponent implements UiComponent {
         SessionId selectedSessId = "sessions".equals(initialSection) && isIdValue(selectedRowId)
                 ? SessionId.of(selectedRowId) : null;
 
-        var toolTable    = new ToolTableComponent(agent, selectedToolId, json).asksByDefault(asksByDefault).render();
+        var toolTable    = new ToolTableComponent(agent, selectedToolId, json).asksByDefault(asksByDefault)
+                .availability(availability).render();
         var sessionTable = new SessionTableComponent(agent.id(), userId,
                 sessionManagement, selectedSessId).render();
 

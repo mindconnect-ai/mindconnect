@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import java.util.Map;
 
@@ -17,6 +18,7 @@ import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -78,6 +80,21 @@ class SessionRuntimeWithBuiltInToolsTest {
     }
 
     @Test
+    void a_file_tool_reaches_the_sessions_additional_directories_by_absolute_path(@TempDir Path library)
+            throws IOException {
+        Files.writeString(library.resolve("lib.txt"), "from the library");
+        PluginRegistry registry = new DefaultPluginRegistry();
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
+                .builtInTools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(READER).withDirectories(
+                    new SessionDirectories(Optional.of(project), List.of(library))));
+
+            assertThat(read(registry, session, library.resolve("lib.txt").toString())).contains("from the library");
+        }
+    }
+
+    @Test
     void the_built_in_tools_that_change_things_need_approval_and_the_ones_that_read_do_not() {
         List<String> changing = List.of("bash", "file_write", "file_edit", "process_kill");
         List<String> reading = List.of("file_read", "file_list", "glob", "grep", "process_list");
@@ -118,9 +135,13 @@ class SessionRuntimeWithBuiltInToolsTest {
     }
 
     private static String read(PluginRegistry registry, Session session) {
+        return read(registry, session, "notes.txt");
+    }
+
+    private static String read(PluginRegistry registry, Session session, String path) {
         ToolOutput output = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                 .forSession(READER, session).resolve("file_read").orElseThrow()
-                .execute(new ToolCall("c1", "file_read", Map.of("path", "notes.txt")));
+                .execute(new ToolCall("c1", "file_read", Map.of("path", path)));
         return ((ToolOutput.Completed) output).text();
     }
 }

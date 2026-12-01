@@ -3,11 +3,15 @@ package ai.mindconnect.agent.session.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.lang.reflect.Proxy;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -35,6 +39,7 @@ class ToolBindingCheckTest {
             Tool.of("fetch_tool_result", "Reads on.", Schema.object(), arguments -> "").definition());
 
     private final AtomicInteger asked = new AtomicInteger();
+    private final List<String> lines = new CopyOnWriteArrayList<>();
     private final SessionToolResolver resolver = (agent, session) -> {
         asked.incrementAndGet();
         return ToolResolver.of(LOOKUP);
@@ -48,12 +53,8 @@ class ToolBindingCheckTest {
 
     @Test
     void with_a_registry_a_missing_tool_leaves_the_offer_as_it_is_and_is_checked_once_per_agent() {
-        ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), () -> Optional.of(new ToolRegistry() {
-            @Override
-            public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
-                return Optional.empty();
-            }
-        }));
+        ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), () -> Optional.of(registry(Optional.empty())),
+                logger());
         AgentContext context = new AgentContext(null, AGENT, null);
 
         assertThat(check.check(context, OFFERED)).isSameAs(OFFERED);
@@ -63,9 +64,55 @@ class ToolBindingCheckTest {
 
     @Test
     void without_a_registry_a_shaping_binding_to_an_unknown_tool_fails() {
-        ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), Optional::empty);
+        ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), Optional::empty, logger());
 
         assertThatThrownBy(() -> check.check(new AgentContext(null, AGENT, null), OFFERED))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("'mail_send'");
+    }
+
+    @Test
+    void a_missing_tool_is_told_once_per_agent_name_and_tool_though_the_agents_settings_change() {
+        ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), () -> Optional.of(registry(Optional.empty())),
+                logger());
+
+        check.check(new AgentContext(null, AGENT, null), OFFERED);
+        check.check(new AgentContext(null, AGENT.withMaxRounds(3), null), OFFERED);
+
+        assertThat(lines).singleElement().asString().contains("clerk, mail_send");
+    }
+
+    @Test
+    void a_tool_the_registry_cannot_make_for_a_reason_of_its_own_is_left_to_the_registry_to_tell() {
+        ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver),
+                () -> Optional.of(registry(Optional.of("mail.host is not set"))), logger());
+
+        check.check(new AgentContext(null, AGENT, null), OFFERED);
+
+        assertThat(lines).isEmpty();
+    }
+
+    private static ToolRegistry registry(Optional<String> unavailableBecause) {
+        return new ToolRegistry() {
+            @Override
+            public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<String> unavailableBecause(String toolName) {
+                return unavailableBecause;
+            }
+        };
+    }
+
+    /** A logger that keeps the info and warn lines it is given, by their arguments. */
+    private Logger logger() {
+        return (Logger) Proxy.newProxyInstance(Logger.class.getClassLoader(), new Class<?>[] {Logger.class},
+                (proxy, method, arguments) -> {
+                    if ((method.getName().equals("info") || method.getName().equals("warn")) && arguments != null) {
+                        lines.add(Arrays.toString(arguments));
+                    }
+                    return method.getReturnType() == boolean.class ? Boolean.TRUE : null;
+                });
     }
 }

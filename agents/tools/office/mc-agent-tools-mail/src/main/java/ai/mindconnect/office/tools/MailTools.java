@@ -83,8 +83,9 @@ final class MailTools {
         this.index = index;
     }
 
+    /** The tool of this name for {@code user}; for no user, one with no mailbox to choose, to look at. */
     Optional<Tool> create(String name, UserId user) {
-        Accounts<ConnectedMailbox> accounts = new Accounts<>(mail.of(user), ConnectedMailbox::id,
+        Accounts<ConnectedMailbox> accounts = new Accounts<>(user == null ? List.of() : mail.of(user), ConnectedMailbox::id,
                 ConnectedMailbox::key, ConnectedMailbox::describe, ConnectedMailbox::usable);
         return Optional.ofNullable(switch (name) {
             case FOLDERS -> folders(user, accounts);

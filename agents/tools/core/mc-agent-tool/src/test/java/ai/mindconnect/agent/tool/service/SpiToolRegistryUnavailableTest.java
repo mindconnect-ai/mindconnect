@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -59,6 +60,21 @@ class SpiToolRegistryUnavailableTest {
         assertThat(lines("WARN")).singleElement().asString()
                 .contains("keyless_search").contains("'searchKey' is not set");
         assertThat(lines("ERROR")).isEmpty();
+        assertThat(ConfiguredToolRegistry.of(registry, "bash").unavailableBecause("keyless_search"))
+                .as("asked through a layer").contains("'searchKey' is not set");
+    }
+
+    @Test
+    void a_tool_that_needs_a_user_is_made_for_none_without_an_error_and_a_provider_that_fails_one_is_an_error() {
+        SpiToolRegistry registry = new SpiToolRegistry(MapToolEnvironment.builder().build(), new ServicesClassLoader(
+                MultiToolProvider.class.getName(), UsersMail.class.getName()));
+
+        assertThat(registry.resolve(ToolBinding.of("users_mail"), Optional.of(ToolCallScope.NONE))).isEmpty();
+        assertThat(lines("ERROR")).isEmpty();
+
+        assertThat(registry.resolve(ToolBinding.of("users_mail"),
+                Optional.of(ToolCallScope.detached(UserId.of("alice"))))).isEmpty();
+        assertThat(lines("ERROR")).singleElement().asString().contains("users_mail");
     }
 
     private List<String> lines(String level) {
@@ -86,6 +102,20 @@ class SpiToolRegistryUnavailableTest {
         @Override
         public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             throw new AssertionError("an unavailable tool is never made");
+        }
+    }
+
+    /** A mail tool that is made for a user only, and here for none at all. */
+    public static final class UsersMail implements MultiToolProvider {
+
+        @Override
+        public java.util.Set<String> toolNames() {
+            return java.util.Set.of("users_mail");
+        }
+
+        @Override
+        public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
+            return Optional.empty();
         }
     }
 

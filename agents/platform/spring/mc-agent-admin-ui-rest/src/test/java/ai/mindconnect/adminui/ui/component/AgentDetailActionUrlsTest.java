@@ -81,6 +81,19 @@ class AgentDetailActionUrlsTest {
     }
 
     @Test
+    void each_tool_carries_whether_this_installation_has_it() throws Exception {
+        ManagedAgent agent = agent().withDefinition(agent().definition().withToolBindings(List.of(
+                ai.mindconnect.agent.loop.domain.ToolBinding.of("file_read"),
+                ai.mindconnect.agent.loop.domain.ToolBinding.of("file_raed"))));
+
+        String out = json(new ToolTableComponent(agent, new JsonMapperFactory(List.of()).create())
+                .availability(tool -> tool.name().equals("file_raed") ? "missing" : "").render());
+
+        assertThat(new ObjectMapper().readTree(out).findValues("rows").get(0).findValuesAsText("availability"))
+                .containsExactly("", "missing");
+    }
+
+    @Test
     void aRowActionRendersThePlaceholderTheClientFillsIn() throws Exception {
         String out = json(new ToolTableComponent(agent(), new JsonMapperFactory(List.of()).create()).render());
 

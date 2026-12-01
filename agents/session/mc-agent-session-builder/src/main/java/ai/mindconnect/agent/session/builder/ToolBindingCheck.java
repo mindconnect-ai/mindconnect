@@ -7,7 +7,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -24,19 +23,24 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
  * source of the runtime. Without a tool registry the tools handed to the builder are the whole truth: a
  * binding that shapes a tool none has fails the turn, since what it says would be lost without a word.
  * With a registry the installation decides which tools there are: a tool it switched off is left out
- * with an info line, a tool no source knows at all with a warning, and the agent runs with the rest.
+ * with an info line, a tool no source knows at all with a warning, and the agent runs with the rest. Each
+ * is said once per agent name and tool, however often the agent's settings change; a tool the registry
+ * cannot make for a reason of its own, such as a key nobody set, the registry says itself.
  */
 final class ToolBindingCheck {
 
-    private static final Logger log = LoggerFactory.getLogger(ToolBindingCheck.class);
-
     private final Supplier<List<SessionToolResolver>> toolResolvers;
     private final Supplier<Optional<ToolRegistry>> toolRegistry;
+    private final Logger log;
     private final Set<AgentDefinition> checked = ConcurrentHashMap.newKeySet();
+    /** Agent name and tool name of each line said. */
+    private final Set<List<String>> told = ConcurrentHashMap.newKeySet();
 
-    ToolBindingCheck(Supplier<List<SessionToolResolver>> toolResolvers, Supplier<Optional<ToolRegistry>> toolRegistry) {
+    ToolBindingCheck(Supplier<List<SessionToolResolver>> toolResolvers, Supplier<Optional<ToolRegistry>> toolRegistry,
+                     Logger log) {
         this.toolResolvers = toolResolvers;
         this.toolRegistry = toolRegistry;
+        this.log = log;
     }
 
     /** {@code offered} as it is, once the agent's bindings are checked. */
@@ -67,23 +71,17 @@ final class ToolBindingCheck {
                 .toList();
     }
 
-    private static void tellLeftOut(AgentDefinition agent, ToolBinding binding, ToolRegistry registry) {
+    private void tellLeftOut(AgentDefinition agent, ToolBinding binding, ToolRegistry registry) {
         String toolName = AliasTool.registryName(binding);
-        if (root(registry).knownToolNames().contains(toolName)) {
+        if (registry.root().unavailableBecause(toolName).isPresent() || !told.add(List.of(agent.name(), toolName))) {
+            return;
+        }
+        if (registry.root().knownToolNames().contains(toolName)) {
             log.info("The agent '{}' goes without the tool '{}': the installation does not offer it here",
                     agent.name(), toolName);
         } else {
             log.warn("The agent '{}' binds the tool '{}', which no tool source of this runtime provides;"
                     + " the agent runs without it", agent.name(), toolName);
         }
-    }
-
-    /** The registry beneath every layer: it knows the tools that a layer above switches off. */
-    private static ToolRegistry root(ToolRegistry registry) {
-        ToolRegistry root = registry;
-        while (root.source() != root) {
-            root = root.source();
-        }
-        return root;
     }
 }

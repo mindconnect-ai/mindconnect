@@ -410,6 +410,11 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     @Override
+    public Optional<String> unavailableBecause(String toolName) {
+        return Optional.ofNullable(unavailableByName.get(toolName));
+    }
+
+    @Override
     public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
         if ("run_agent".equals(binding.name())) {
             return Optional.empty();
@@ -430,8 +435,12 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
                 continue;
             }
             Optional<Tool> built = provider.create(registryName, binding, caller);
-            if (built.isEmpty()) {
+            if (built.isEmpty() && caller.flatMap(ToolCallScope::userId).isPresent()) {
                 log.error("MultiToolProvider {} claimed '{}' but returned empty on create — tool will be unavailable",
+                        provider.getClass().getSimpleName(), registryName);
+            } else if (built.isEmpty()) {
+                // A tool may need a user, and the session says once per agent that it goes without it.
+                log.debug("MultiToolProvider {} made no '{}' for a caller without a user",
                         provider.getClass().getSimpleName(), registryName);
             }
             Optional<ConnectionSpec> spec = provider.connectionSpec();

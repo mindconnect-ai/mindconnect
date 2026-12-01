@@ -32,7 +32,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * installation does: under the binding's name, with fixed parameters out of sight and set on every
  * call, required ones required, in the binding's description and asking when the binding says so.
  * A binding that shapes a tool the loop was not handed fails the build. A loop does not page tool
- * results, so {@code withMaxResultChars} takes effect in a session only.
+ * results, so a binding with {@code withMaxResultChars} fails the build too.
  */
 class ToolBindingInLoopTest {
 
@@ -101,6 +101,16 @@ class ToolBindingInLoopTest {
         assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("'search_orders'").hasMessageContaining("'orders_search'")
                 .hasMessageContaining("[archive_search]");
+    }
+
+    @Test
+    void a_binding_that_pages_its_results_fails_the_build_since_a_loop_does_not_page() {
+        AgentLoopBuilder builder = new AgentLoopBuilder().modelGateway(new CallingModel("x", Map.of()))
+                .tool(archiveSearch).turnAgent(agent(ToolBinding.of("archive_search").withMaxResultChars(500)));
+
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'archive_search'").hasMessageContaining("'clerk'")
+                .hasMessageContaining("withMaxResultChars");
     }
 
     @Test

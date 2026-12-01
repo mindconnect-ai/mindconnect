@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Timeout;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -23,6 +24,7 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.session.domain.Session;
@@ -127,6 +129,19 @@ class ToolBindingInSessionTest {
             assertThat(turn.failure()).hasValueSatisfying(failure -> assertThat(failure.message())
                     .contains("'search_orders'").contains("'orders_search'"));
         }
+    }
+
+    @Test
+    void a_binding_describes_a_tool_a_plugin_offers_in_its_own_words_too() {
+        try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
+                .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days.")))) {
+            Session session = runtime.openSession(agent(SEARCH_ORDERS,
+                    ToolBinding.of(SkillToolResolver.TOOL).withDescription("Loads a playbook of the shop.")));
+
+            runtime.ask(session.id(), "Find it.");
+        }
+        assertThat(prompts.getFirst().tools()).filteredOn(tool -> tool.name().equals(SkillToolResolver.TOOL))
+                .singleElement().extracting(ToolDefinition::description).isEqualTo("Loads a playbook of the shop.");
     }
 
     private SessionRuntime runtime(SessionRuntimeBuilder builder) {
