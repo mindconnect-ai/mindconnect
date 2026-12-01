@@ -1,9 +1,7 @@
 package ai.mindconnect.agent.management.directory;
 
+import ai.mindconnect.common.util.FileTrees;
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.util.Comparator;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,15 +32,9 @@ public final class SessionDirectoryCleanup implements SessionCleanup {
     public void deleted(Session session) {
         userHome.existingSessionDirOf(session.userId().value(),
                 session.id().value()).ifPresent(directory -> {
-            try (var paths = Files.walk(directory)) {
-                paths.sorted(Comparator.reverseOrder()).forEach(path -> {
-                    try {
-                        Files.deleteIfExists(path);
-                    } catch (IOException e) {
-                        throw new UncheckedIOException(e);
-                    }
-                });
-            } catch (IOException | UncheckedIOException e) {
+            try {
+                FileTrees.deleteRecursively(directory);
+            } catch (IOException e) {
                 log.warn("The directory of deleted session {} could not be removed entirely: {}",
                         session.id().value(), e.getMessage());
             }

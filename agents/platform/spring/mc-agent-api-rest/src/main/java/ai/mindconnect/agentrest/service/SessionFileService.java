@@ -1,5 +1,6 @@
 package ai.mindconnect.agentrest.service;
 
+import ai.mindconnect.common.util.FileTrees;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -181,10 +182,8 @@ public class SessionFileService {
 
     private static void deleteTree(Path root) {
         if (!Files.isDirectory(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
-        try (var paths = Files.walk(root)) {
-            for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
-                Files.deleteIfExists(path);
-            }
+        try {
+            FileTrees.deleteRecursively(root);
         } catch (java.io.IOException e) {
             log.warn("Removing {} of a deleted session failed: {}", root, e.getMessage());
         }

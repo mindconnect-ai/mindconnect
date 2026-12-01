@@ -1,15 +1,12 @@
 package ai.mindconnect.user.adapter.file;
 
+import ai.mindconnect.common.util.Sha256;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.out.UserRepository;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -55,15 +52,6 @@ public class FileUserRepository implements UserRepository {
         if (readable.length() > 64) {
             readable = readable.substring(0, 64);
         }
-        return readable + "-" + sha256(id.value()).substring(0, 12);
-    }
-
-    private static String sha256(String value) {
-        try {
-            return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
-        }
+        return readable + "-" + Sha256.hex(id.value()).substring(0, 12);
     }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.vectorstore.pgvector;
 
+import ai.mindconnect.common.util.Sha256;
 import ai.mindconnect.jdbc.Row;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -18,12 +19,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import javax.sql.DataSource;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -422,7 +419,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
     /** At most 63 characters, and unique per type and key even where sanitising would collide. */
     private String indexName(MetadataField field) {
         String readable = (field.type().value() + "_" + field.key()).replaceAll("[^a-z0-9_]", "_");
-        String hash = sha256(table + "\u001f" + field.type().value() + "\u001f" + field.key()).substring(0, 8);
+        String hash = Sha256.hex(table + "\u001f" + field.type().value() + "\u001f" + field.key()).substring(0, 8);
         String name = table + "_f_" + readable;
         return (name.length() > 54 ? name.substring(0, 54) : name) + "_" + hash;
     }
@@ -496,14 +493,6 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
         return sb.append(']').toString();
     }
 
-    private static String sha256(String text) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(text.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
 
     private void loadFields(Sql db) {
         MetadataFields loaded = new MetadataFields();

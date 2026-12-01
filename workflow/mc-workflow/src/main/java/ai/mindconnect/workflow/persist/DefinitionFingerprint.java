@@ -1,14 +1,11 @@
 package ai.mindconnect.workflow.persist;
 
+import ai.mindconnect.common.util.Sha256;
 import ai.mindconnect.workflow.domain.IfData;
 import ai.mindconnect.workflow.domain.StepContainerData;
 import ai.mindconnect.workflow.domain.StepData;
 import ai.mindconnect.workflow.domain.WorkflowData;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -24,7 +21,7 @@ public final class DefinitionFingerprint {
     public static String of(WorkflowData workflow) {
         StringBuilder shape = new StringBuilder();
         appendSteps(shape, workflow.getSteps());
-        return sha256(shape.toString());
+        return Sha256.hex(shape.toString());
     }
 
     private static void appendSteps(StringBuilder out, List<StepData> steps) {
@@ -53,15 +50,6 @@ public final class DefinitionFingerprint {
                     ? null : ifData.getElseBlock().getSteps());
         } else if (step instanceof StepContainerData container) {
             appendSteps(out, container.getSteps());
-        }
-    }
-
-    private static String sha256(String text) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(text.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required by the JDK", e);
         }
     }
 }

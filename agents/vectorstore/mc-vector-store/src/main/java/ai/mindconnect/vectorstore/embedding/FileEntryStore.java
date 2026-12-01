@@ -1,20 +1,17 @@
 package ai.mindconnect.vectorstore.embedding;
 
+import ai.mindconnect.common.util.Sha256;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -118,7 +115,7 @@ public final class FileEntryStore implements EntryStore {
     }
 
     private Path file(EntityRef ref, String embeddingModel) {
-        String hash = sha256(ref.type() + "\u001f" + ref.source() + "\u001f" + ref.container() + "\u001f"
+        String hash = Sha256.hex(ref.type() + "\u001f" + ref.source() + "\u001f" + ref.container() + "\u001f"
                 + ref.id() + "\u001f" + embeddingModel);
         return dir.resolve("entries").resolve(hash.substring(0, 2)).resolve(hash + ".json");
     }
@@ -138,12 +135,4 @@ public final class FileEntryStore implements EntryStore {
         }
     }
 
-    private static String sha256(String text) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(text.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
 }

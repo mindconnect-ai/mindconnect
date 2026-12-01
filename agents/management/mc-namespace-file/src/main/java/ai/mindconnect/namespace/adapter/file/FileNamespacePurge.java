@@ -1,5 +1,6 @@
 package ai.mindconnect.namespace.adapter.file;
 
+import ai.mindconnect.common.util.FileTrees;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
@@ -11,9 +12,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Objects;
-import java.util.stream.Stream;
 
 /**
  * Removes a namespace's directory: with file persistence everything of a
@@ -48,16 +47,10 @@ public class FileNamespacePurge implements NamespacePurge {
         // again under this id, must open fresh and take a lock of its own.
         FileRepo.close(baseDir, id);
         if (!Files.exists(dir)) return;
-        try (Stream<Path> walk = Files.walk(dir)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
-                try {
-                    Files.deleteIfExists(path);
-                } catch (IOException e) {
-                    throw new UncheckedIOException("Could not delete " + path, e);
-                }
-            });
+        try {
+            FileTrees.deleteRecursively(dir);
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not walk " + dir, e);
+            throw new UncheckedIOException("Could not delete " + dir, e);
         }
         log.info("Deleted the directory of namespace '{}': {}", id, dir);
     }
