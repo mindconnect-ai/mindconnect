@@ -3,11 +3,15 @@ package ai.mindconnect.office.tools;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.mail.MailAccounts;
@@ -31,5 +35,23 @@ class MailToolApprovalTest {
             assertThat(provider.create(name, null, Optional.of(ToolCallScope.detached(ALICE))).orElseThrow()
                     .needsApproval()).as(name).isFalse();
         }
+    }
+
+    @Test
+    void a_catalog_asking_for_nobody_in_particular_sees_each_tool_without_a_user_but_cannot_run_it() {
+        MailToolProvider provider = new MailToolProvider();
+        provider.bind(MapToolEnvironment.builder().service(MailAccounts.class, new MemoryMail().box("work").accounts())
+                .build());
+
+        for (String name : provider.toolNames()) {
+            Tool tool = provider.create(name, null, Optional.empty()).orElseThrow();
+            assertThat(tool.definition().name()).isEqualTo(name);
+            assertThat(tool.definition().description()).isNotBlank();
+            assertThat(tool.execute(new ToolCall("c1", name, Map.of()))).isInstanceOfSatisfying(ToolOutput.Completed.class,
+                    done -> assertThat(done.failed()).isTrue());
+        }
+        assertThat(provider.create("mail_send", null, Optional.empty()).orElseThrow().needsApproval()).isTrue();
+        assertThat(provider.create("mail_list", null, Optional.of(ToolCallScope.NONE))).as("a call without a user")
+                .isEmpty();
     }
 }

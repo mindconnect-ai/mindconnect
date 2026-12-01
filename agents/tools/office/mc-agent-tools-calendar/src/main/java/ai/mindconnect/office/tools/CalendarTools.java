@@ -67,8 +67,9 @@ final class CalendarTools {
         this.userTimeZone = userTimeZone;
     }
 
+    /** The tool of this name for {@code user}; for no user, one with no calendar to choose, to look at. */
     Optional<Tool> create(String name, UserId user) {
-        Accounts<ConnectedCalendar> accounts = new Accounts<>(calendars.of(user), ConnectedCalendar::id,
+        Accounts<ConnectedCalendar> accounts = new Accounts<>(user == null ? List.of() : calendars.of(user), ConnectedCalendar::id,
                 ConnectedCalendar::key, ConnectedCalendar::describe, ConnectedCalendar::usable);
         // Reading runs; what changes an appointment — and may tell its attendees — asks first.
         return Optional.ofNullable(switch (name) {

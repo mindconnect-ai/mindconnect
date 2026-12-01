@@ -113,11 +113,11 @@ public class MailToolProvider implements MultiToolProvider {
     @Override
     public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
         UserId user = caller.flatMap(ToolCallScope::userId).orElse(null);
-        if (mail == null || user == null) return Optional.empty();
-        if (lists != null && MailListTools.NAMES.contains(toolName)) {
-            return lists.create(toolName, user,
-                    caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null));
-        }
-        return mail.create(toolName, user).map(tool -> CHANGING.contains(toolName) ? Tool.needingApproval(tool) : tool);
+        if (mail == null || (user == null && caller.isPresent())) return Optional.empty();
+        Optional<Tool> made = lists != null && MailListTools.NAMES.contains(toolName)
+                ? lists.create(toolName, user, caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null))
+                : mail.create(toolName, user).map(tool -> CHANGING.contains(toolName) ? Tool.needingApproval(tool) : tool);
+        // Asked by nobody in particular, a catalog wants to look at the tool: it runs for a user only.
+        return user == null ? made.map(OfficeTool::toLookAt) : made;
     }
 }

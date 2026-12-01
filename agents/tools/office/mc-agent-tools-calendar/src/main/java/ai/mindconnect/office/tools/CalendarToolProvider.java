@@ -77,7 +77,8 @@ public class CalendarToolProvider implements MultiToolProvider {
     @Override
     public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
         UserId user = caller.flatMap(ToolCallScope::userId).orElse(null);
-        if (calendar == null || user == null) return Optional.empty();
-        return calendar.create(toolName, user);
+        if (calendar == null || (user == null && caller.isPresent())) return Optional.empty();
+        // Asked by nobody in particular, a catalog wants to look at the tool: it runs for a user only.
+        return user == null ? calendar.create(toolName, null).map(OfficeTool::toLookAt) : calendar.create(toolName, user);
     }
 }
