@@ -37,7 +37,7 @@ tool-result ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin
 todo ai.mindconnect.agent.tools.todo.plugin.TodoPlugin
 user-memory ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin
 postgres ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence$Database
-llm-store-pg ai.mindconnect.llm.adapter.pg.PgLlmStorePlugin
+llm-repository-pg ai.mindconnect.llm.adapter.pg.PgLlmRepositoryPlugin
 session-repository-pg ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin
 agent-repository-pg ai.mindconnect.agent.management.adapter.pg.PgAgentRepositoryPlugin
 skill-repository-pg ai.mindconnect.agent.skill.adapter.pg.PgSkillRepositoryPlugin
@@ -104,7 +104,7 @@ ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway <- llm-gateway
 ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway <- llm-gateway
 ai.mindconnect.llm.management.port.out.LlmConfigRepository <- llm-repository
 ai.mindconnect.llm.management.port.out.LlmPriceRepository <- llm-repository
-ai.mindconnect.llm.management.port.out.LlmRepositoryFactory <- llm-store-pg
+ai.mindconnect.llm.management.port.out.LlmRepositoryFactory <- llm-repository-pg
 ai.mindconnect.llm.management.port.out.LlmScopeSupplier <- namespace-scope
 ai.mindconnect.llm.model.port.out.LlmEmbeddingModel <- llm-gateway
 ai.mindconnect.llm.model.port.out.LlmModelBundle <- application

@@ -2,7 +2,7 @@ package ai.mindconnect.agent.starter.session.engine;
 
 import java.util.List;
 
-import ai.mindconnect.llm.adapter.file.FileLlmStorePlugin;
+import ai.mindconnect.llm.adapter.file.FileLlmRepositoryPlugin;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.workflow.persistence.file.FileWorkflowRepositoryPlugin;
 
@@ -16,6 +16,6 @@ final class FilePersistence {
     }
 
     static List<Plugin> plugins() {
-        return List.of(new FileLlmStorePlugin(), new FileWorkflowRepositoryPlugin());
+        return List.of(new FileLlmRepositoryPlugin(), new FileWorkflowRepositoryPlugin());
     }
 }

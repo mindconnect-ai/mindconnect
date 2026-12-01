@@ -35,7 +35,9 @@ class LlmGatewayApplicationTest {
         mvc.perform(get("/api/ns/alpha/configs/chat"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.model").value("gpt-5.4-mini"));
-        mvc.perform(get("/api/ns/beta/configs/chat")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/ns/beta/configs/chat"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("LlmConfig not found: chat"));
     }
 
     @Test

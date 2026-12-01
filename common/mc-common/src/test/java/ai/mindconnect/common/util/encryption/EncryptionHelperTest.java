@@ -82,6 +82,16 @@ class EncryptionHelperTest {
         assertThat(ENCRYPTION.decryptValues(Map.of("KEY", earlier), "test")).isEqualTo(Map.of("KEY", "sk-secret"));
     }
 
+    /** Both values were written by the class as it was before the charset was named, on a UTF-8 platform. */
+    @Test
+    void values_stored_before_the_charset_was_named_still_read() {
+        String plain = "sk-geheim-äöü-€";
+
+        assertThat(ENCRYPTION.resolve("enc:v2:mSb8g6BL90behjpr8VxB/Md2b4s5+Y7pPsLBrlJJmoJ+69TuPcVV8ERpzIpA5Unc"))
+                .isEqualTo(plain);
+        assertThat(ENCRYPTION.resolve("enc:1KDF7CthBXRvuWDUQzikMS/MXja9LjdNNIAhaOVUskY=")).isEqualTo(plain);
+    }
+
     @Test
     void a_value_of_the_earlier_scheme_is_rewritten_in_the_current_one() throws Exception {
         String rewritten = ENCRYPTION.reencryptEarlierScheme(writtenByTheEarlierScheme("sk-secret"));

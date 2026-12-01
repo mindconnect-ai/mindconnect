@@ -2,7 +2,7 @@ package ai.mindconnect.filestore.adapter.pg;
 
 import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.filestore.domain.FileId;
-import ai.mindconnect.filestore.port.out.FileStoreBackend;
+import ai.mindconnect.filestore.SpiFileStoreFactory;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.jdbc.Sql;
 import org.junit.jupiter.api.BeforeEach;
@@ -120,22 +120,22 @@ class PgFileStoreTest {
 
     @Test
     void theBackendIsDiscoverableByTypeAndWorksInTheNamespaceOfItsScope() throws IOException {
-        assertThat(FileStoreBackend.byType("postgres")).isPresent();
+        assertThat(SpiFileStoreFactory.backend("postgres")).isPresent();
         StoredFile mine = store.save("notes.txt", "text/plain", new ByteArrayInputStream(new byte[] {1}));
 
-        var opened = FileStoreBackend.byType("postgres").orElseThrow().open(Map.of(
-                "url", url(), "user", user(), "password", password()), TenantScope.fixed("another"));
+        var opened = new SpiFileStoreFactory("postgres", Map.of(
+                "url", url(), "user", user(), "password", password()), TenantScope.fixed("another")).fileStore();
         assertThat(opened).isInstanceOf(PgFileStore.class);
         assertThat(opened.list()).isEmpty();
 
-        var sameNamespace = FileStoreBackend.byType("postgres").orElseThrow().open(Map.of(
+        var sameNamespace = SpiFileStoreFactory.backend("postgres").orElseThrow().open(Map.of(
                 "url", url(), "user", user(), "password", password()), TenantScope.fixed(NS));
         assertThat(sameNamespace.list()).containsExactly(mine);
     }
 
     @Test
     void theBackendRefusesAMissingScope() {
-        var backend = FileStoreBackend.byType("postgres").orElseThrow();
+        var backend = SpiFileStoreFactory.backend("postgres").orElseThrow();
         assertThatThrownBy(() -> backend.open(Map.of("url", url(), "user", user(), "password", password()), null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("scope");
     }

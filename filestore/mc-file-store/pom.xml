@@ -15,8 +15,8 @@
     <name>mc-file-store</name>
     <packaging>jar</packaging>
     <description>
-        Picks a file store by backend type: SpiFileStoreFactory opens whatever
-        FileStoreBackend a further module registers through the ServiceLoader,
+        Picks a file store by backend type: SpiFileStoreFactory finds and opens
+        the FileStoreBackend a further module registers through the ServiceLoader,
         such as "postgres" from mc-file-store-pg.
     </description>
 
@@ -30,6 +30,16 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-scope</artifactId>
             <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

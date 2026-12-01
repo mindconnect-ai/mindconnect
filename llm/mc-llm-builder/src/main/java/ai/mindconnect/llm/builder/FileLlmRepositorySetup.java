@@ -16,9 +16,9 @@ import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
  * needs only when it calls here, after asking whether they are there. The mapper knows the
  * time module, as the mapper of every host that keeps these files does.
  */
-final class FileLlmStoreFactory {
+final class FileLlmRepositorySetup {
 
-    private FileLlmStoreFactory() {
+    private FileLlmRepositorySetup() {
     }
 
     static LlmRepositoryFactory create(Path directory, LlmScopeSupplier scope) {

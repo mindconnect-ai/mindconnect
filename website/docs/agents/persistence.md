@@ -27,7 +27,7 @@ plugins of the backend it wants (the starter picks a list by `mindconnect.persis
 everything else asks the plugin registry for the repository: the host hands the builder its own
 `registry(PluginRegistry)` and calls `registry.get(LlmConfigRepository.class)`.
 The LLM configurations come from `LlmRepositoryPlugin` with a store plugin
-(`FileLlmStorePlugin`, …) beside it, and keep their credentials encrypted when the host
+(`FileLlmRepositoryPlugin`, …) beside it, and keep their credentials encrypted when the host
 has a key. The LLM configurations and the workflows know no agent scope: the starter
 derives their `LlmScopeSupplier` and `WorkflowPartition` from the agent's namespace. The domain modules with several
 repositories keep a **repository factory** per backend the plugins use —
@@ -286,7 +286,7 @@ stores move into the database on first use — see
 Each area brings a repository plugin per place it can keep things in, for the
 builder of a plain-Java host: `PgSessionRepositoryPlugin`, `PgAgentRepositoryPlugin`,
 `PgSkillRepositoryPlugin`, `PgLlmCallTraceRepositoryPlugin`, `PgTodoListRepositoryPlugin`,
-`PgUserMemoryRepositoryPlugin`, `PgLlmStorePlugin` (with `LlmRepositoryPlugin`) and
+`PgUserMemoryRepositoryPlugin`, `PgLlmRepositoryPlugin` (with `LlmRepositoryPlugin`) and
 `PgWorkflowRepositoryPlugin` (with `WorkflowRepositoryPlugin`), beside their `File…`
 counterparts; without one, an area keeps its things in memory. The Postgres ones work on
 the `Sql` the host provides. The starter picks the set `mindconnect.persistence` names.

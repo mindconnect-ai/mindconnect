@@ -24,7 +24,7 @@ import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.adapter.pg.PgFileStoreFactory;
 import ai.mindconnect.jdbc.Json;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.llm.adapter.pg.PgLlmStorePlugin;
+import ai.mindconnect.llm.adapter.pg.PgLlmRepositoryPlugin;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -52,7 +52,7 @@ public final class PostgresPersistence {
      * where {@code mindconnect.task-queue.persistence=postgres} says so.
      */
     public static PostgresStores stores(Environment environment) {
-        return new PostgresStores(List.of(new Database(), new PgLlmStorePlugin(), new PgSessionRepositoryPlugin(),
+        return new PostgresStores(List.of(new Database(), new PgLlmRepositoryPlugin(), new PgSessionRepositoryPlugin(),
                 new PgAgentRepositoryPlugin(), new PgSkillRepositoryPlugin(), new PgLlmCallTraceRepositoryPlugin(),
                 new PgTodoListRepositoryPlugin(), new PgUserMemoryRepositoryPlugin(), new PgWorkflowRepositoryPlugin(),
                 new PgMigrationPlugin()), new JdbcTaskQueue(environment));

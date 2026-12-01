@@ -21,7 +21,7 @@ import javax.sql.DataSource;
  */
 @Configuration
 @Conditional(LlmPersistence.InPostgres.class)
-class PgLlmStoreConfiguration {
+class PgLlmRepositoryConfiguration {
 
     @Bean
     PgLlmRepositoryFactory pgLlmRepositoryFactory(DataSource dataSource, LlmScopeSupplier scope) {

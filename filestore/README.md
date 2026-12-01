@@ -10,7 +10,7 @@ records who stored it, so a host can let only that user read it by its id
 | Module | What |
 |---|---|
 | `mc-file-store-api` | `FileStore`, `StoredFile`, `FileId`, `FileStoreFactory` and the `FileStoreBackend` SPI; no implementation |
-| `mc-file-store` | `SpiFileStoreFactory`: opens the backend that a further module registers through the `ServiceLoader`, by its type name |
+| `mc-file-store` | `SpiFileStoreFactory`: finds the backend that a further module registers through the `ServiceLoader` by its type name, and opens it |
 | `mc-file-store-file` | the store on the filesystem (`<namespace>/files/`), files written whole or not at all |
 | `mc-file-store-pg` | the store in Postgres (`mc_file`, content as `bytea`), registered as the `postgres` backend |
 
