@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
-import java.util.stream.IntStream;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
@@ -18,6 +17,16 @@ import ai.mindconnect.agent.session.domain.TurnId;
 /**
  * Where sessions are kept, each with its messages — a session is the
  * conversation that can be continued, so the two are stored as one.
+ *
+ * <p>The runtime provides it, put together from a {@link SessionRepository}
+ * and a {@link SessionMessageRepository}; plugins read and write sessions
+ * through it. A program does not implement it: a store of one's own
+ * implements the two repositories. Its verbs are theirs — {@code find…}
+ * and {@code update} answer empty where they do, {@link #findSteering},
+ * {@link #deleteRange} — and what it adds is done once for every
+ * repository: a message gets its id before it is appended, a history comes
+ * in the order of its sequence, and a change to the messages or steering of
+ * a session that does not exist is refused.
  *
  * <p>Every message belongs to the turn that wrote it and says so in its
  * {@code turnId}. That and the metadata go in and come back unchanged: the
@@ -34,11 +43,11 @@ public interface SessionStore {
     String COMPRESSED = "compressed";
 
     /**
-     * Keeps a new session.
+     * Keeps a new session and returns it as kept.
      *
      * @throws IllegalStateException if a session of that id exists already
      */
-    void create(Session session);
+    Session create(Session session);
 
     Optional<Session> find(SessionId sessionId);
 
@@ -46,11 +55,9 @@ public interface SessionStore {
      * Changes a session where it is kept and returns it as it then stands.
      * The store reads, applies the change and writes as one step, so two
      * plugins that each add something to the metadata do not overwrite each
-     * other — which reading and saving on their own would.
-     *
-     * @throws IllegalArgumentException if there is no such session
+     * other — which reading and saving on their own would. Empty when there is no such session.
      */
-    Session update(SessionId sessionId, UnaryOperator<Session> change);
+    Optional<Session> update(SessionId sessionId, UnaryOperator<Session> change);
 
     /** The session's messages, oldest first. */
     List<TurnMessage> messages(SessionId sessionId);
@@ -67,31 +74,20 @@ public interface SessionStore {
                 .toList();
     }
 
-    /**
-     * The session's messages with their place in it, oldest first. A store
-     * that keeps places of its own answers with those; this one counts.
-     */
-    default List<StoredMessage> history(SessionId sessionId) {
-        List<TurnMessage> all = messages(sessionId);
-        return IntStream.range(0, all.size())
-                .mapToObj(index -> new StoredMessage(all.get(index), index + 1, null))
-                .toList();
-    }
+    /** The session's messages with their sequence, oldest first. */
+    List<StoredMessage> history(SessionId sessionId);
 
     /**
-     * Removes the messages whose place lies between {@code from} and
+     * Removes the messages whose sequence lies between {@code from} and
      * {@code to}, both included — what undoing the end of a session means.
      *
      * @return how many were removed
+     * @throws IllegalArgumentException if there is no such session
      */
-    default int deleteMessages(SessionId sessionId, long from, long to) {
-        throw new UnsupportedOperationException(getClass().getSimpleName() + " removes no messages");
-    }
+    int deleteRange(SessionId sessionId, long from, long to);
 
     /** Removes every message of the session, before the session itself goes. */
-    default void deleteMessages(SessionId sessionId) {
-        throw new UnsupportedOperationException(getClass().getSimpleName() + " removes no messages");
-    }
+    void deleteMessages(SessionId sessionId);
 
     /**
      * Copies what was said in one session into another, in one append, and returns the copies: the
@@ -127,9 +123,7 @@ public interface SessionStore {
                                UnaryOperator<Map<String, Object>> change);
 
     /** The steering messages waiting in the session; none when nothing was ever kept for it. */
-    default SessionSteering steering(SessionId sessionId) {
-        throw new UnsupportedOperationException(getClass().getSimpleName() + " keeps no steering messages");
-    }
+    SessionSteering findSteering(SessionId sessionId);
 
     /**
      * Changes the session's steering messages and returns them as they then stand, read, changed
@@ -138,7 +132,5 @@ public interface SessionStore {
      *
      * @throws IllegalArgumentException if there is no such session
      */
-    default SessionSteering updateSteering(SessionId sessionId, UnaryOperator<SessionSteering> change) {
-        throw new UnsupportedOperationException(getClass().getSimpleName() + " keeps no steering messages");
-    }
+    SessionSteering updateSteering(SessionId sessionId, UnaryOperator<SessionSteering> change);
 }

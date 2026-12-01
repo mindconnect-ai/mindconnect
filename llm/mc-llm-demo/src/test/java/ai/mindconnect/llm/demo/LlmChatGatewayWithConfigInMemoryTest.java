@@ -82,7 +82,7 @@ class LlmChatGatewayWithConfigInMemoryTest {
     void the_caller_names_only_the_config_and_the_stored_config_supplies_model_endpoint_and_key() {
         configs.save(new LlmConfig(LlmConfigId.random(), "agent-default", StandardLlmModelProvider.OPENAI, "gpt-test",
                 "http://127.0.0.1:" + server.getAddress().getPort(), "${DEMO_OPENAI_KEY:sk-test}", 0.2, 256,
-                Map.of(), null, false, null, null, null, null, null));
+                Map.of(), null, false, null, null, null, null, null, List.of(), null));
         List<LlmChatStreamChunk> chunks = new ArrayList<>();
 
         chat.chatStreaming(LlmChatGatewayRequest.of("agent-default", List.of(LlmMessage.user("A river in Germany?"))),

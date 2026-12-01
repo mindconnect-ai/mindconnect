@@ -95,8 +95,7 @@ final class LlmConfigPropertyReader {
             if (!entry.equals(aliasOnly(entry.delegatesTo()))) {
                 throw new IllegalStateException(key + ".delegates-to makes an alias, which sets nothing else");
             }
-            return new LlmConfig(id, name, null, null, null, null, 0.0, 0, Map.of(), null, true,
-                    entry.delegatesTo(), null, null, null, null);
+            return LlmConfig.alias(name, entry.delegatesTo()).withId(id);
         }
         StandardLlmModelProvider provider = provider(key, entry.provider());
         if (entry.model() == null || entry.model().isBlank()) {
@@ -118,11 +117,7 @@ final class LlmConfigPropertyReader {
         Optional.ofNullable(entry.rateLimit()).ifPresent(limit -> builder.rateLimit(RateLimitConfig.of(
                 limit.maxConcurrentRequests() != null ? limit.maxConcurrentRequests()
                         : RateLimitConfig.DEFAULT_MAX_CONCURRENT_REQUESTS)));
-        LlmConfig built = builder.build();
-        return new LlmConfig(id, built.name(), built.provider(), built.model(), built.baseUrl(), built.apiKey(),
-                built.defaultTemperature(), built.maxOutputTokens(), built.additionalParams(),
-                built.contextWindowTokens(), false, null, built.retry(), built.rateLimit(), built.type(),
-                built.capabilities(), built.fallbackModels(), null);
+        return builder.build().withId(id);
     }
 
     private static Entry aliasOnly(String delegatesTo) {

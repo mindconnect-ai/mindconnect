@@ -113,7 +113,7 @@ class AgentFileFormatTest {
         ToolBinding outline = tools.stream().filter(tool -> tool.name().equals("document_outline")).findFirst()
                 .orElseThrow();
 
-        assertThat(ToolBindingId.of(bash)).isEqualTo(ToolBindingId.of("00000003-0000-0000-0000-000000000005"));
+        assertThat(ToolBindingId.ofOrRandom(bash)).isEqualTo(ToolBindingId.of("00000003-0000-0000-0000-000000000005"));
         assertThat(bash.needsApproval()).isTrue();
         assertThat(bash.description()).contains("Executes a bash command and returns the output.");
         assertThat(bash.maxResultChars()).isEmpty();

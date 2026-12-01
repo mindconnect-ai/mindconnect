@@ -114,7 +114,7 @@ public class AgentDefinitionInstaller implements RegistryInstaller {
         } else {
             // A new agent gets an id of this installation: the author's may be taken here.
             agents.create(new ManagedAgent(null, incoming.definition(), incoming.group(), incoming.icon(),
-                    incoming.welcomeMessage(), incoming.status(), null, null, 0));
+                    incoming.welcomeMessage(), incoming.status(), Optional.empty(), Optional.empty(), 0));
         }
         log.info("Imported agent '{}' from registry entry '{}'", name, entry.id());
 

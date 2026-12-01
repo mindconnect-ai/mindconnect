@@ -63,7 +63,7 @@ public final class BackgroundApprovalDemo {
                         .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .subAgent(operator)
+                .agent(operator)
                 .tool(MethodTool.of(BackgroundApprovalDemo::restartService))
                 .permissionRule(PermissionRule.ask("restart_service"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, Duration.ofMinutes(10))

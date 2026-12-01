@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +30,7 @@ class MessageComponentMediaTest {
     private static ManagedMessage userMessage(int sequence, java.util.Map<String, Object> metadata,
                                               ContentPart... parts) {
         return new ManagedMessage(UUID.randomUUID().toString(), sequence, java.time.Instant.now(),
-                new TurnMessage(null, null, TurnMessage.Type.USER, List.of(parts), List.of(), metadata), null, null);
+                new TurnMessage(null, null, TurnMessage.Type.USER, List.of(parts), List.of(), metadata), OptionalLong.empty(), OptionalInt.empty());
     }
 
     @Test

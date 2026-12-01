@@ -90,7 +90,7 @@ class ChangingToolPermissionTest {
                 plain.modelSettings(), List.of(new ToolBinding("clock", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
                 plain.maxRounds(), plain.metadata());
         var loop = new AgentLoopBuilder().tool(clock).unruledTools(PermissionEffect.ALLOW)
-                .modelGateway(new CallingModel("clock")).agent(agent).build();
+                .modelGateway(new CallingModel("clock")).turnAgent(agent).build();
 
         TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
 

@@ -146,7 +146,7 @@ class SessionFileServiceWorkingDirTest {
 
     private static String pathOf(ManagedSession session, String fileName) {
         return session.attachments().stream().filter(file -> file.name().equals(fileName))
-                .map(SessionAttachment::path).findFirst().orElseThrow();
+                .findFirst().flatMap(SessionAttachment::path).orElseThrow();
     }
 
     // ── Stubs ──────────────────────────────────────────────────────────────

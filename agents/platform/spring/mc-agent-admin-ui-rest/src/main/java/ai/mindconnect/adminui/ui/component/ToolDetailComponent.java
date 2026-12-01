@@ -46,7 +46,7 @@ public final class ToolDetailComponent implements UiComponent {
 
     @Override
     public String id() {
-        return "tool-detail-" + ToolBindingId.of(tool).value();
+        return "tool-detail-" + ToolBindingId.ofOrRandom(tool).value();
     }
 
     @Override
@@ -74,11 +74,11 @@ public final class ToolDetailComponent implements UiComponent {
                 .field(UiField.text("description", "Description", tool.description().orElse(null)))
                 .field(UiField.textarea("overrides", "Overrides (JSON)", overridesJson))
                 .action(UiAction.primary("edit", "Edit").icon("edit")
-                        .onClick(trigger(on(AgentToolUiController.class).editToolForm(agent.id().value(), ToolBindingId.of(tool).value()))))
+                        .onClick(trigger(on(AgentToolUiController.class).editToolForm(agent.id().value(), ToolBindingId.ofOrRandom(tool).value()))))
                 .action(UiAction.secondary("test", "Test").icon("flash")
-                        .onClick(trigger(on(AgentToolUiController.class).testToolDialog(agent.id().value(), ToolBindingId.of(tool).value()))))
+                        .onClick(trigger(on(AgentToolUiController.class).testToolDialog(agent.id().value(), ToolBindingId.ofOrRandom(tool).value()))))
                 .link(UiLink.of("back",
-                        "/admin/agents/" + agent.id().value() + "?section=tools&row=" + ToolBindingId.of(tool).value(),
+                        "/admin/agents/" + agent.id().value() + "?section=tools&row=" + ToolBindingId.ofOrRandom(tool).value(),
                         "← Back to Agent"));
 
         // The parameters the LLM will actually be offered (pinned params are

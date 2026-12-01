@@ -63,7 +63,7 @@ package tool {
     -delegate: Tool
     -pinned: Map<String, Object>
     -PinnedParamsTool(delegate: Tool, pinned: Map<String, Object>)
-    {static} +wrap(agentTool: AgentTool, delegate: Tool): Tool
+    {static} +wrap(binding: ToolBinding, delegate: Tool): Tool
     +definition(): ToolDefinition
     +execute(call: ToolCall): ToolOutput
   }
@@ -72,8 +72,8 @@ package tool {
     -delegate: Tool
     -name: String
     -AliasTool(delegate: Tool, name: String)
-    {static} +registryName(agentTool: AgentTool): String
-    {static} +wrap(agentTool: AgentTool, delegate: Tool): Tool
+    {static} +registryName(binding: ToolBinding): String
+    {static} +wrap(binding: ToolBinding, delegate: Tool): Tool
     +definition(): ToolDefinition
     +execute(call: ToolCall): ToolOutput
   }
@@ -96,7 +96,7 @@ package tool {
     -delegate: Tool
     -required: Set<String>
     -RequiredParamsTool(delegate: Tool, required: Set<String>)
-    {static} +wrap(agentTool: AgentTool, delegate: Tool): Tool
+    {static} +wrap(binding: ToolBinding, delegate: Tool): Tool
     +definition(): ToolDefinition
     +execute(call: ToolCall): ToolOutput
   }
@@ -124,9 +124,9 @@ package tool {
     +isAvailable(): boolean
     +releaseSession(sessionId: SessionId): void
     +userVariables(): java.util.List<ToolVariable>
-    +connectionSpec(): ConnectionSpec
+    +connectionSpec(): Optional<ConnectionSpec>
     +connectionTester(): Optional<ConnectionTester>
-    +create(toolName: String, agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
+    +create(toolName: String, binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
   }
   class FileRoots {
     -base: Path
@@ -176,7 +176,7 @@ package tool {
     {static} +of(delegate: ToolRegistry, disabledNames: String): ToolRegistry
     {static} ~parse(disabledNames: String): Set<String>
     +disabled(): Set<String>
-    +resolve(agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
+    +resolve(binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
     +knownToolNames(): Set<String>
     +toolNamesByGroup(): Map<String, Set<String>>
     +declaredVariables(): java.util.List<ToolVariable>
@@ -254,44 +254,26 @@ package tool {
     +value(field: String): String
     +usable(): boolean
   }
-  class AgentTool {
-    -id: ToolBindingId
-    -name: String
-    -description: String
-    -overrides: Map<String, Object>
-    -enabled: boolean
-    -deferred: boolean
-    -needsApproval: boolean
-    -maxResultChars: Integer
-    +AgentTool(id: ToolBindingId, name: String, description: String, overrides: Map<String, Object>)
-    {static} +of(name: String): AgentTool
-    {static} +of(name: String, description: String): AgentTool
-    {static} +of(name: String, description: String, overrides: Map<String, Object>): AgentTool
-    +toJson(): Json
-    {static} +fromJson(tools: List<Json>): List<AgentTool>
-    {static} +toJson(tools: List<AgentTool>): List<Json>
-  }
-  class Json {
-    -id: String
-    -name: String
-    -description: String
-    -overrides: Map<String, Object>
-    -enabled: Boolean
-    -deferred: Boolean
-    -needsApproval: Boolean
-    -maxResultChars: Integer
-    +toTool(): AgentTool
+  class ToolBinding <<record, mc-agent-loop-api>> {
+    +name: String
+    +deferred: boolean
+    +metadata: Map<String, Object>
+    {static} +of(name: String): ToolBinding
+    {static} +deferred(name: String): ToolBinding
+    {static} +allOf(names: String...): List<ToolBinding>
   }
   interface ToolFactory {
     +name(): String
     +group(): String
     +bind(env: ToolEnvironment): void
     +isAvailable(): boolean
+    +unavailableBecause(): String
     +overridesSchema(): java.util.Map<String, Object>
     +userVariables(): java.util.List<ToolVariable>
     +connectionSpec(): ConnectionSpec
     +connectionTester(): java.util.Optional<ConnectionTester>
-    +create(agentTool: AgentTool, caller: Optional<ToolCallScope>): Tool
+    {static} +of(tool: Tool): ToolFactory
+    +create(binding: ToolBinding, caller: Optional<ToolCallScope>): Tool
   }
   interface ConnectedTool {
     +execute(call: ToolCall, connections: BoundConnections): ToolOutput
@@ -312,8 +294,8 @@ package tool {
     +isEmpty(): boolean
   }
   interface ToolRegistry {
-    +resolve(agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
-    +resolveAll(agentTools: List<AgentTool>, scope: ToolCallScope): List<Tool>
+    +resolve(binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
+    +resolveAll(bindings: List<ToolBinding>, scope: ToolCallScope): List<Tool>
     +knownToolNames(): Set<String>
     +toolNamesByGroup(): Map<String, Set<String>>
     +overridesSchema(toolName: String): Map<String, Object>
@@ -330,8 +312,8 @@ package tool {
     -repository: ToolRepository
     -snapshot: Snapshot
     +OverlayToolRegistry(delegate: ToolRegistry, repository: ToolRepository)
-    +resolve(agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
-    {static} -agentSpeaksForItself(agentTool: AgentTool): boolean
+    +resolve(binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
+    {static} -agentSpeaksForItself(binding: ToolBinding): boolean
     +knownToolNames(): Set<String>
     +toolNamesByGroup(): Map<String, Set<String>>
     +declaredVariables(): java.util.List<ToolVariable>
@@ -384,11 +366,11 @@ package tool {
     +overridesSchema(toolName: String): Map<String, Object>
     +subgroupOf(toolName: String): String
     +releaseSession(sessionId: SessionId): void
-    +resolve(agentTool: AgentTool, caller: Optional<ToolCallScope>): Optional<Tool>
-    {static} ~decorate(agentTool: AgentTool, tool: Tool): Tool
+    +resolve(binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
+    {static} ~decorate(binding: ToolBinding, tool: Tool): Tool
   }
   interface UserToolSource {
-    +apply(userId: UserId, agentId: AgentId, agentRefs: List<AgentTool>): List<AgentTool>
+    +apply(userId: UserId, agentId: AgentId, bindings: List<ToolBinding>): List<ToolBinding>
     {static} +none(): UserToolSource
   }
   class DescribedTool {
@@ -452,8 +434,8 @@ package tool {
       +close(): void
     }
     interface WorkspaceProvider {
-      +files(scope: ToolCallScope, tool: AgentTool, localRoots: FileRoots): WorkspaceFiles
-      +commands(scope: ToolCallScope, tool: AgentTool): Optional<CommandRunner>
+      +files(scope: ToolCallScope, binding: ToolBinding, localRoots: FileRoots): WorkspaceFiles
+      +commands(scope: ToolCallScope, binding: ToolBinding): Optional<CommandRunner>
     }
     class LocalWorkspaceFiles {
       -roots: FileRoots
@@ -559,9 +541,6 @@ LocalWorkspaceFiles ..> WorkspaceEntry
 LocalWorkspaceFiles ..> LocalFile
 CommandRunner ..> Result2
 WorkspaceWalker ..> Step
-AgentTool --> ToolBindingId : id
-AgentTool ..> Json
-Json ..> AgentTool
 ToolFactory ..> ToolVariable
 ToolFactory ..> ConnectionSpec
 ToolFactory ..> ConnectionTester
@@ -588,7 +567,7 @@ SpiToolRegistry ..> ConnectionSpec
 SpiToolRegistry ..> ConnectionTester
 SpiToolRegistry ..> Tool
 SpiToolRegistry ..> ToolVariable
-UserToolSource ..> AgentTool
+UserToolSource ..> ToolBinding
 DescribedTool --> Tool : delegate
 ToolBundles --> "*" Bundle : bundles
 ' @code:begin
@@ -631,8 +610,7 @@ ToolBundles --> "*" Bundle : bundles
 ' WorkspaceWalker mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceWalker.java#WorkspaceWalker
 ' Step mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceWalker.java#Step
 ' ToolConnection mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolConnection.java#ToolConnection
-' AgentTool mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/AgentTool.java#AgentTool
-' Json mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/AgentTool.java#Json
+' ToolBinding mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/ToolBinding.java#ToolBinding
 ' ToolFactory mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolFactory.java#ToolFactory
 ' ConnectedTool mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ConnectedTool.java#ConnectedTool
 ' ToolRepository mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolRepository.java#ToolRepository

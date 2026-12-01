@@ -76,9 +76,9 @@ final class AgentForm {
         String group = body.str("group");
         String icon = body.str("icon");
         return agent.withDefinition(definition).shownAs(
-                group == null ? agent.group() : AgentSetting.machineName(group),
-                icon == null ? agent.icon() : AgentSetting.machineName(icon),
-                sent(body.str("welcomeMessage"), agent.welcomeMessage()));
+                group == null ? agent.group() : Optional.ofNullable(AgentSetting.machineName(group)),
+                icon == null ? agent.icon() : Optional.ofNullable(AgentSetting.machineName(icon)),
+                Optional.ofNullable(body.str("welcomeMessage")).or(agent::welcomeMessage));
     }
 
     private static String sent(String value, String otherwise) {

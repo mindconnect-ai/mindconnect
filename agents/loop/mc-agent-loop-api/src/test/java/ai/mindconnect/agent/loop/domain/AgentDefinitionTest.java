@@ -42,4 +42,11 @@ class AgentDefinitionTest {
                 Map.of("subAgents", List.of("researcher"), "skills", List.of("citations"))).skills())
                 .isEqualTo(Optional.of(List.of("citations")));
     }
+
+    @Test
+    void tools_given_one_by_one_are_the_same_as_tools_given_as_a_list() {
+        assertThat(LEAD.withTools("file_read", "bash", "file_read").tools())
+                .isEqualTo(LEAD.withTools(List.of("file_read", "bash")).tools());
+        assertThat(LEAD.withTools("bash").withTools().tools()).isEmpty();
+    }
 }

@@ -22,7 +22,7 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
  * message repository: a session's messages are kept as the turns wrote them.
  * What every repository would otherwise repeat is done here once: a message
  * gets its id before it is appended, and a history is put in the order of its
- * places after it is read.
+ * sequence after it is read.
  */
 public final class DefaultSessionStore implements SessionStore {
 
@@ -35,8 +35,8 @@ public final class DefaultSessionStore implements SessionStore {
     }
 
     @Override
-    public void create(Session session) {
-        sessions.create(session);
+    public Session create(Session session) {
+        return sessions.create(session);
     }
 
     @Override
@@ -45,8 +45,8 @@ public final class DefaultSessionStore implements SessionStore {
     }
 
     @Override
-    public Session update(SessionId sessionId, UnaryOperator<Session> change) {
-        return sessions.update(sessionId, change).orElseThrow(() -> missing(sessionId));
+    public Optional<Session> update(SessionId sessionId, UnaryOperator<Session> change) {
+        return sessions.update(sessionId, change);
     }
 
     @Override
@@ -80,7 +80,7 @@ public final class DefaultSessionStore implements SessionStore {
     }
 
     @Override
-    public int deleteMessages(SessionId sessionId, long from, long to) {
+    public int deleteRange(SessionId sessionId, long from, long to) {
         existing(sessionId);
         return messages.deleteRange(sessionId, from, to);
     }
@@ -91,7 +91,7 @@ public final class DefaultSessionStore implements SessionStore {
     }
 
     @Override
-    public SessionSteering steering(SessionId sessionId) {
+    public SessionSteering findSteering(SessionId sessionId) {
         return sessions.findSteering(sessionId);
     }
 

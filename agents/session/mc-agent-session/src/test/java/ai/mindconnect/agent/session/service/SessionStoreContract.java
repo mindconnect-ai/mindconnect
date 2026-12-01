@@ -67,7 +67,7 @@ public abstract class SessionStoreContract {
         Session session = aSession("s1");
         store.create(session);
 
-        Session changed = store.update(session.id(), s -> s.withMetadata("title", "Pictures"));
+        Session changed = store.update(session.id(), s -> s.withMetadata("title", "Pictures")).orElseThrow();
 
         assertThat(changed.metadata()).containsEntry("title", "Pictures").containsEntry("cwd", "/tmp/project");
         assertThat(store.find(session.id())).contains(changed);
@@ -204,7 +204,7 @@ public abstract class SessionStoreContract {
                 TurnMessage.assistant("three")));
         long second = store.history(session.id()).get(1).sequence();
 
-        int removed = store.deleteMessages(session.id(), second, Long.MAX_VALUE);
+        int removed = store.deleteRange(session.id(), second, Long.MAX_VALUE);
         store.append(session.id(), List.of(TurnMessage.assistant("four")));
 
         assertThat(removed).isEqualTo(2);
@@ -223,7 +223,7 @@ public abstract class SessionStoreContract {
                 TurnMessage.assistant("three")));
         long second = store.history(session.id()).get(1).sequence();
 
-        assertThat(store.deleteMessages(session.id(), second, second)).isEqualTo(1);
+        assertThat(store.deleteRange(session.id(), second, second)).isEqualTo(1);
 
         assertThat(store.messages(session.id())).extracting(TurnMessage::text).containsExactly("one", "three");
     }
@@ -256,7 +256,7 @@ public abstract class SessionStoreContract {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> store.updateMessageMetadata(missing, "m1", metadata -> metadata))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> store.update(missing, s -> s)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(store.update(missing, s -> s)).isEmpty();
     }
 
     @Test
@@ -280,15 +280,15 @@ public abstract class SessionStoreContract {
         Session session = aSession("s1");
         store.create(session);
 
-        assertThat(store.steering(session.id()).waiting()).isEmpty();
+        assertThat(store.findSteering(session.id()).waiting()).isEmpty();
         store.updateSteering(session.id(), steering -> steering.with(aSteering("m1", "t1", "Skip vendor C.")));
         store.updateSteering(session.id(), steering -> steering.with(aSteering("m2", "t1", "And vendor D.")));
 
-        assertThat(store.steering(session.id()).waiting()).extracting(WaitingMessage::text)
+        assertThat(store.findSteering(session.id()).waiting()).extracting(WaitingMessage::text)
                 .containsExactly("Skip vendor C.", "And vendor D.");
         SessionSteering taken = store.updateSteering(session.id(), steering -> steering.without(message -> true));
         assertThat(taken.waiting()).isEmpty();
-        assertThat(store.steering(session.id()).waiting()).isEmpty();
+        assertThat(store.findSteering(session.id()).waiting()).isEmpty();
     }
 
     @Test
@@ -303,7 +303,7 @@ public abstract class SessionStoreContract {
 
         assertThat(closed.accepts(TurnId.of("t1"))).isFalse();
         assertThat(closed.accepts(TurnId.of("t2"))).isTrue();
-        assertThat(store.steering(session.id()).waiting()).extracting(WaitingMessage::id).containsExactly("m2");
+        assertThat(store.findSteering(session.id()).waiting()).extracting(WaitingMessage::id).containsExactly("m2");
     }
 
     @Test
@@ -339,7 +339,7 @@ public abstract class SessionStoreContract {
         }
 
         assertThat(taken).hasSize(16).doesNotHaveDuplicates();
-        assertThat(store.steering(session.id()).waiting()).hasSize(4);
+        assertThat(store.findSteering(session.id()).waiting()).hasSize(4);
     }
 
     @Test
@@ -352,7 +352,7 @@ public abstract class SessionStoreContract {
         assertThat(sessions().delete(session.id())).isTrue();
         store.create(session);
 
-        assertThat(store.steering(session.id()).waiting()).isEmpty();
+        assertThat(store.findSteering(session.id()).waiting()).isEmpty();
     }
 
     @Test

@@ -262,7 +262,7 @@ public final class AgentRuntimeBackend {
             }
             if (event.turnId().filter(turnId::equals).isPresent()) {
                 assembler.accept(event);
-                if (event.is(EventType.DONE) || event.is(EventType.ERROR)) {
+                if (event.is(EventType.DONE) || event.is(EventType.ERROR) || event.is(EventType.CANCELLED)) {
                     settled.complete(null);
                 }
                 return;
@@ -272,7 +272,7 @@ public final class AgentRuntimeBackend {
                 case SessionStreamEvent.SubAgentStarted started -> assembler.subAgentStarted(event.turnId().orElseThrow().value(),
                         started.agentName(), event.sessionId().value());
                 case SessionStreamEvent.SubAgentDone ended ->
-                        assembler.subAgentEnded(event.turnId().orElseThrow().value(), ended.finalText());
+                        assembler.subAgentEnded(event.turnId().orElseThrow().value(), ended.text());
                 default -> { }
             }
         }

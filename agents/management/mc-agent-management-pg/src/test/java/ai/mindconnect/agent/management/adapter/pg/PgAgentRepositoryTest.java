@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.sql.Connection;
 import java.util.ConcurrentModificationException;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -61,10 +62,11 @@ class PgAgentRepositoryTest {
     void an_agent_comes_back_as_it_was_stored_and_is_changed_under_its_version() {
         AgentManagement agents = in("a");
         ManagedAgent created = agents.create(
-                ManagedAgent.of(definition("researcher")).shownAs("assistants", "telescope", "What shall I look up?"));
+                ManagedAgent.of(definition("researcher")).shownAs(Optional.of("assistants"), Optional.of("telescope"),
+                        Optional.of("What shall I look up?")));
 
         assertThat(agents.find(created.id()).orElseThrow().definition()).isEqualTo(definition("researcher"));
-        assertThat(agents.find(created.id()).orElseThrow().group()).isEqualTo("assistants");
+        assertThat(agents.find(created.id()).orElseThrow().group()).contains("assistants");
 
         ManagedAgent renamed = agents.update(created.id(), 1, agent -> agent.withDefinition(definition("scout")));
 

@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -30,7 +31,8 @@ class AgentDetailActionUrlsTest {
                 new ai.mindconnect.agent.loop.domain.AgentDefinition("Scout", "A test agent", "prompt",
                         ai.mindconnect.agent.loop.domain.ModelSettings.ofModel("cfg"), List.of(), 5,
                         java.util.Map.of()),
-                "assistants", "bot", null, ManagedAgent.Status.ACTIVE, null, null, 0);
+                Optional.of("assistants"), Optional.of("bot"), Optional.empty(), ManagedAgent.Status.ACTIVE,
+                Optional.empty(), Optional.empty(), 0);
     }
 
     /** Renders without a runtime: the detail header only asks for the session list. */

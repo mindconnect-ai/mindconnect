@@ -49,9 +49,9 @@ public final class RepositoryAgentManagement implements AgentManagement {
         // An agent that comes with an id — from a file — keeps it: what refers to it elsewhere still does.
         AgentId id = agent.id() != null ? agent.id() : AgentId.of(UUID.randomUUID().toString());
         requireFreeName(agent.definition().name(), id);
-        Instant now = Instant.now();
-        return agents.create(new ManagedAgent(id, identified(agent.definition(), id), agent.group(), agent.icon(),
-                agent.welcomeMessage(), agent.status(), now, now, 1));
+        Optional<Instant> now = Optional.of(Instant.now());
+        return agents.create(new ManagedAgent(id, identified(agent.definition(), id), agent.group(),
+                agent.icon(), agent.welcomeMessage(), agent.status(), now, now, 1));
     }
 
     @Override
@@ -64,9 +64,9 @@ public final class RepositoryAgentManagement implements AgentManagement {
             ManagedAgent changed = change.apply(stored);
             requireFreeName(changed.definition().name(), id);
             // The identity, the time of creation and the count of changes are not the caller's to set.
-            return new ManagedAgent(id, identified(changed.definition(), id), changed.group(), changed.icon(),
-                    changed.welcomeMessage(), changed.status(), stored.createdAt(), Instant.now(),
-                    stored.version() + 1);
+            return new ManagedAgent(id, identified(changed.definition(), id), changed.group(),
+                    changed.icon(), changed.welcomeMessage(), changed.status(), stored.createdAt(),
+                    Optional.of(Instant.now()), stored.version() + 1);
         }).orElseThrow(() -> new IllegalArgumentException("There is no agent " + id.value()));
     }
 
@@ -78,7 +78,8 @@ public final class RepositoryAgentManagement implements AgentManagement {
         return create(new ManagedAgent(null, new AgentDefinition(freeNameLike(definition.name()),
                 definition.description(), definition.instructions(), definition.modelSettings(),
                 definition.tools(), definition.maxRounds(), definition.metadata()),
-                original.group(), original.icon(), original.welcomeMessage(), original.status(), null, null, 0));
+                original.group(), original.icon(), original.welcomeMessage(), original.status(), Optional.empty(),
+                Optional.empty(), 0));
     }
 
     @Override

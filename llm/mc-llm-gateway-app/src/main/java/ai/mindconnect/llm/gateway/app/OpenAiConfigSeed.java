@@ -62,7 +62,7 @@ class OpenAiConfigSeed implements ApplicationRunner {
                         .build(),
                 new LlmConfig(LlmConfigId.random(), "openai-embedding", StandardLlmModelProvider.OPENAI,
                         "text-embedding-3-small", baseUrl, KEY, 0.0, 0, Map.of(), null, false, null,
-                        null, null, LlmConfigType.EMBEDDING, null),
+                        null, null, LlmConfigType.EMBEDDING, null, List.of(), null),
                 LlmConfig.builder()
                         .name("openai-transcription")
                         .provider(StandardLlmModelProvider.OPENAI)

@@ -28,6 +28,6 @@ type `AgentDefinition.tools()` lists) and an `Optional<ToolCallScope>`: the
 caller it works for, empty where nobody calls in particular (a bare loop, a
 catalog).
 
-Dependencies: `mc-agent-loop-api` (JDK only), `mc-agent-domain`, `mc-common`, `mc-schema`.
+Dependencies: `mc-agent-loop-api` (JDK only), `mc-agent-domain`, `mc-common`, `mc-plugin` (`Setting`), `mc-schema`.
 
 `diagrams/spi-tools-classes.puml` draws the classes of both modules.

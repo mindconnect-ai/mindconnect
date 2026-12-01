@@ -7,7 +7,7 @@ or empty for every module with main or test sources changed on this branch
 against `origin/next` (`git diff --name-only origin/next...HEAD`, the module
 is the nearest directory with a `pom.xml`).
 
-1. Per module, in dependency order (a `-core` before its sibling, `common/`
+1. Per module, in dependency order (an `-api` module before its base module and adapters, `common/`
    before the areas):
 
    ```bash

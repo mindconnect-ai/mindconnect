@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -38,9 +39,9 @@ public final class AgentFieldMapper {
     public ObjectNode toFields(ManagedAgent agent) {
         ObjectNode fields = objectMapper.valueToTree(agent.definition());
         ObjectNode metadata = (ObjectNode) fields.remove("metadata");
-        fields.put("group", agent.group());
-        fields.put("icon", agent.icon());
-        fields.put("welcomeMessage", agent.welcomeMessage());
+        fields.put("group", agent.group().orElse(null));
+        fields.put("icon", agent.icon().orElse(null));
+        fields.put("welcomeMessage", agent.welcomeMessage().orElse(null));
         fields.put("status", agent.status().name());
         metadata.fields().forEachRemaining(entry -> {
             // No reviewers is no reviewers, whether the agent says so with an empty list or not at all.
@@ -69,7 +70,8 @@ public final class AgentFieldMapper {
         try {
             return new ManagedAgent(stored.id(),
                     objectMapper.treeToValue(definition, AgentDefinition.class),
-                    text(fields, "group"), text(fields, "icon"), text(fields, "welcomeMessage"),
+                    Optional.ofNullable(text(fields, "group")), Optional.ofNullable(text(fields, "icon")),
+                    Optional.ofNullable(text(fields, "welcomeMessage")),
                     ManagedAgent.Status.valueOf(fields.get("status").asText()),
                     stored.createdAt(), stored.updatedAt(), stored.version());
         } catch (JsonProcessingException e) {

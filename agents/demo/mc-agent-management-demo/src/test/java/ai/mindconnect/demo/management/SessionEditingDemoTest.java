@@ -3,6 +3,7 @@ package ai.mindconnect.demo.management;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -17,7 +18,7 @@ import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 /**
  * What {@link SessionEditingDemo} claims, with a model the test speaks for: the rename shows in the
  * list, the answer after {@code changeAgent} comes from the German agent, and after
- * {@code deleteMessagesFrom} the first German answer is neither kept nor told to the model again.
+ * {@code deleteFrom} the first German answer is neither kept nor told to the model again.
  */
 class SessionEditingDemoTest {
 
@@ -40,7 +41,7 @@ class SessionEditingDemoTest {
             SessionId kitchen = SessionEditingDemo.run(runtime);
 
             assertThat(runtime.sessionManagement().list(SessionEditingDemo.ADA)).extracting(ManagedSession::title)
-                    .containsExactlyInAnyOrder("Shopping list", "Household questions");
+                    .containsExactlyInAnyOrder(Optional.of("Shopping list"), Optional.of("Household questions"));
             assertThat(english.requests()).hasSize(1);
             assertThat(german.requests()).hasSize(2);
             assertThat(german.requests().get(0).messages()).extracting(TurnMessage::text).contains(THERMOS);

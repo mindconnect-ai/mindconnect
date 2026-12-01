@@ -24,7 +24,8 @@ provides its repositories as services, each built once, on first use. Every repo
 plugin has an empty constructor and reads the data directory (`mindconnect.data.base-dir`)
 as a setting and the `Sql` from the registry. Whoever assembles a runtime installs the
 plugins of the backend it wants (the starter picks a list by `mindconnect.persistence`);
-everything else asks the runtime for the repository (`runtime.service(LlmConfigRepository.class)`).
+everything else asks the plugin registry for the repository: the host hands the builder its own
+`registry(PluginRegistry)` and calls `registry.get(LlmConfigRepository.class)`.
 The LLM configurations come from `LlmRepositoryPlugin` with a store plugin
 (`FileLlmStorePlugin`, …) beside it, and keep their credentials encrypted when the host
 has a key. The LLM configurations and the workflows know no agent scope: the starter
@@ -158,7 +159,7 @@ own:
 UserStore store = new UserStore();     // implements SessionRepository, SessionMessageRepository
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
         .model(config)
-        .plugin(Plugin.provides("user-store", registry -> {
+        .plugin(Plugin.of("user-store", registry -> {
             registry.provide(SessionRepository.class, () -> store);
             registry.provide(SessionMessageRepository.class, () -> store);
         }))
@@ -257,7 +258,7 @@ adapters are the `*-pg` modules beside their core module (`agents/platform/`, `a
 `mc-agent-starter-postgres`.
 
 One list is read without touching a document at all:
-`LlmCallTraceRepository.findHeadersByConversation` returns
+`LlmCallTraceRepository.findHeadersBySession` returns
 `LlmCallTraceHeader` — a view the aggregate implements itself — straight
 from the columns.
 

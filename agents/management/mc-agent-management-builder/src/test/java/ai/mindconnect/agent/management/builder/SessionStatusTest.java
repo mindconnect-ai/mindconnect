@@ -107,7 +107,7 @@ class SessionStatusTest {
 
     private void assemble() {
         runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .registryTool(hold, deploy).subAgent(LEAD).subAgent(OPERATOR).build();
+                .tool(hold, deploy).agent(LEAD).agent(OPERATOR).build();
         turns = runtime.sessionRuntime().turnService();
         lead = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD));
     }

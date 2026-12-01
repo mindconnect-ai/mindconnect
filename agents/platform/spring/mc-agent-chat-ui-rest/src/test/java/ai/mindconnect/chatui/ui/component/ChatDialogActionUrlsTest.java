@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -131,6 +132,6 @@ class ChatDialogActionUrlsTest {
     }
 
     private static final List<SessionAttachment> FILES = List.of(
-            new SessionAttachment("f-1", "a.pdf", "application/pdf", 10, null),
-            new SessionAttachment("f-2", "photo.png", "image/png", 20, null));
+            new SessionAttachment(Optional.of("f-1"), "a.pdf", Optional.of("application/pdf"), 10, Optional.empty()),
+            new SessionAttachment(Optional.of("f-2"), "photo.png", Optional.of("image/png"), 20, Optional.empty()));
 }

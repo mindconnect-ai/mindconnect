@@ -121,7 +121,8 @@ tools: file_read, vector_search
 
 Within a chat, the agent's memory strategy decides what of the conversation
 the model sees: the full history, a window, or summaries of older turns
-(`memoryConfig` on the agent).
+(the `memory` object in the agent's metadata, `MemoryPlugin.MEMORY`; agent files of the flat
+shape still call it `memoryConfig`, see [memory](../website/docs/agents/memory.md)).
 
 Across chats, an agent remembers the user through **user memory**: small
 entries per user and namespace — who they are, how they want things done,

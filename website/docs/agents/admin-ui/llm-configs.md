@@ -97,7 +97,7 @@ lists each model's periods together, oldest first.
 Each period has
 
 - **Model** — the model as the provider names it, the name a call reports:
-  `gpt-5.4-mini`, `claude-sonnet-4-6`. It is compared ignoring case. The dialog
+  `gpt-6-luna`, `claude-sonnet-4-6`. It is compared ignoring case. The dialog
   prefills it with the model the config serves now, a `${VAR:default}`
   placeholder resolved exactly as the server resolves it for a call; any other
   name may be typed — a model the config served before, or one it is about to;

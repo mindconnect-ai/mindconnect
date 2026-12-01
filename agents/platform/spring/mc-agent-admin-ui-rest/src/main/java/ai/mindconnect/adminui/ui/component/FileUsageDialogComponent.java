@@ -58,9 +58,8 @@ public final class FileUsageDialogComponent implements UiComponent {
         for (ManagedSession chat : chatsOfFile) {
             chats.row(Map.of(
                     "id", chat.id().value(),
-                    "title", chat.title() == null || chat.title().isBlank()
-                            ? "Chat " + chat.id().value().substring(0, Math.min(8, chat.id().value().length()))
-                            : chat.title(),
+                    "title", chat.title().filter(title -> !title.isBlank()).orElseGet(() ->
+                            "Chat " + chat.id().value().substring(0, Math.min(8, chat.id().value().length()))),
                     "started", chat.createdAt() == null ? ""
                             : chat.createdAt().toString().replace("T", " ").substring(0, 16)));
         }

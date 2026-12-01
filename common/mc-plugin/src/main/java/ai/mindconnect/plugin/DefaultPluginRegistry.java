@@ -159,6 +159,12 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     }
 
     @Override
+    public <T> Optional<T> findSetting(Setting<T> setting) {
+        settings.putIfAbsent(setting.key(), setting);
+        return read(setting).or(() -> Optional.ofNullable(setting.defaultValue()));
+    }
+
+    @Override
     public <T> void set(Setting<T> setting, T value) {
         settings.putIfAbsent(setting.key(), setting);
         values.put(setting.key(), value);

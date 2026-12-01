@@ -39,7 +39,8 @@ class AgentFormActionUrlsTest {
                 new ai.mindconnect.agent.loop.domain.AgentDefinition("Scout", "A test agent", "prompt",
                         ai.mindconnect.agent.loop.domain.ModelSettings.ofModel("cfg"), List.of(), 5,
                         java.util.Map.of()),
-                "assistants", "bot", null, ManagedAgent.Status.ACTIVE, null, null, 0);
+                Optional.of("assistants"), Optional.of("bot"), Optional.empty(), ManagedAgent.Status.ACTIVE,
+                Optional.empty(), Optional.empty(), 0);
     }
 
     private static String render(ManagedAgent agent) throws Exception {

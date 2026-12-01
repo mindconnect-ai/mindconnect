@@ -288,7 +288,7 @@ class TurnAfterRestartTest {
 
     private ManagementRuntime installation(Path dataDirectory, Duration approvalTimeLimit) {
         return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(dataDirectory)
-                .registryTool(deploy).subAgent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
+                .tool(deploy).agent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit).build();
     }
 

@@ -40,7 +40,7 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
      *
      * @param calls the calls a tool call requests, or the one a dispatch or a result is about; empty otherwise
      */
-    record Message(int sequence, String type, String text, List<CalledTool> calls) {
+    record Message(long sequence, String type, String text, List<CalledTool> calls) {
 
         static Message of(ManagedMessage stored, Map<String, ToolCall> callsById) {
             TurnMessage message = stored.message();

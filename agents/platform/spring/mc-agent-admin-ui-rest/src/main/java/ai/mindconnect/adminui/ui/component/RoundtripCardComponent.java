@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 
 import static ai.mindconnect.chatui.ui.SessionUiCommons.codeBlock;
 
@@ -197,9 +198,9 @@ public final class RoundtripCardComponent implements UiComponent {
                     + "\n\n[trimmed " + (originalLength - TOOL_RESULT_MAX_CHARS) + " chars]";
         }
 
-        Long durationMs = resultMsg.durationMillis();
+        OptionalLong durationMs = resultMsg.durationMillis();
         String summary = "Tool result"
-                + (durationMs != null ? " · " + durationMs + "ms" : "")
+                + (durationMs.isPresent() ? " · " + durationMs.getAsLong() + "ms" : "")
                 + (trimmed ? " · " + originalLength + " chars total" : "");
 
         // Heuristic: looks-like-JSON → folded viewer, else plain text fence.

@@ -73,7 +73,7 @@ public final class ManagedSubAgentDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .dataDirectory(Files.createTempDirectory("managed-sub-agent-demo"))
-                .registryTool(ARCHIVE_SEARCH)
+                .tool(ARCHIVE_SEARCH)
                 .build()) {
             runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher",
                     "Looks things up in the archive of the company Nordlicht.",
@@ -88,13 +88,13 @@ public final class ManagedSubAgentDemo {
                             + "Answer in one sentence.")
                     .withSubAgents(List.of("researcher"))));
 
-            SessionRuntime sessions = runtime.sessionRuntime();
+            SessionRuntime sessionRuntime = runtime.sessionRuntime();
             ManagedSession managed = runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
-            Session session = sessions.session(managed.id());
+            Session session = sessionRuntime.session(managed.id());
             Map<SessionId, String> labels = new ConcurrentHashMap<>();
-            try (Subscription events = sessions.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription events = sessionRuntime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 // A sub-agent's session, in the foreground or the background, names its agent and its session.
-                String who = labels.computeIfAbsent(event.sessionId(), id -> labelOf(sessions.session(id)));
+                String who = labels.computeIfAbsent(event.sessionId(), id -> labelOf(sessionRuntime.session(id)));
                 switch (event.event()) {
                     case TurnStreamEvent.ToolCallStarted call ->
                             System.out.println("  [" + who + "] calls " + call.toolName() + " " + call.arguments());
@@ -107,13 +107,13 @@ public final class ManagedSubAgentDemo {
             })) {
                 String alone = "When was Nordlicht founded, and by whom?";
                 System.out.println("> " + alone);
-                sessions.ask(session.id(), alone);
+                sessionRuntime.ask(session.id(), alone);
 
                 String withOther = "What was Nordlicht's first product, and how many sold in its first year? "
                         + "And what is 17 times 23?";
                 System.out.println("> " + withOther);
-                sessions.start(session.id(), withOther);
-                System.out.println("[session " + sessions.awaitIdle(session.id(), Duration.ofMinutes(2)) + "]");
+                sessionRuntime.start(session.id(), withOther);
+                System.out.println("[session " + sessionRuntime.awaitIdle(session.id(), Duration.ofMinutes(2)) + "]");
             }
         }
     }

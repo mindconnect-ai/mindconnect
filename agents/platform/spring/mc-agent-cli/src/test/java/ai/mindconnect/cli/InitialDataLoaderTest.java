@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -113,7 +114,7 @@ class InitialDataLoaderTest {
         load();
         ManagedAgent poet = agents.findByName("Poet").orElseThrow();
         agents.update(poet.id(), poet.version(), stored -> new ManagedAgent(stored.id(), stored.definition(),
-                stored.group(), "changed-icon", stored.welcomeMessage(), stored.status(),
+                stored.group(), Optional.of("changed-icon"), stored.welcomeMessage(), stored.status(),
                 stored.createdAt(), stored.updatedAt(), stored.version()));
 
         List<String> diffs = new ArrayList<>();
@@ -123,7 +124,7 @@ class InitialDataLoaderTest {
         });
 
         assertThat(diffs).containsExactly("  icon: changed-icon → feather\n");
-        assertThat(agents.findByName("Poet").orElseThrow().icon()).isEqualTo("feather");
+        assertThat(agents.findByName("Poet").orElseThrow().icon()).contains("feather");
         assertThat(agents.findByName("Poet").orElseThrow().id()).isEqualTo(poet.id());
     }
 }

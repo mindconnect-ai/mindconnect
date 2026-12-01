@@ -14,10 +14,11 @@ import java.util.function.Function;
  * host can say which exist, check them once when it starts and tell a
  * misspelt key from a known one.
  *
- * <p>A setting has a default or it is required — there is no "maybe". The
- * one exception is a setting only one case needs, a data directory when
- * things are kept on files: it is {@link #whenNeeded()}, not checked at the
- * start and an error where it is read and missing.
+ * <p>A setting has a default or it is required — with one exception: a
+ * setting only one case needs, or whose absence has a meaning, is
+ * {@link #whenNeeded()}, not checked at the start, an error where it is read
+ * with {@code setting} and missing, and read as {@code Optional} with
+ * {@code findSetting} where unset means something.
  *
  * <p>A setting can stand in for a shared one: {@code skills.persistence}
  * {@link #sharedWith shared with} {@code persistence} is its own value where

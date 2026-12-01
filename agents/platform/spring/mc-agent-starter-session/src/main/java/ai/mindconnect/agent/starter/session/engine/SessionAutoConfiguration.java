@@ -178,7 +178,7 @@ public class SessionAutoConfiguration {
         // uploads, the models, the workflows. The model plugins take the application's model bundle while
         // they install; a Postgres installation keeps uploads in the database unless another file store
         // is named, and the store plugin's answer is the later one.
-        List.of(Plugin.provides("application", into -> {
+        List.of(Plugin.of("application", into -> {
                     // Asked only by the stores in Postgres.
                     into.provide(DataSource.class, dataSource::getObject);
                     // The application's JSON, as its customizers say; Spring's ObjectMapper is the runtime's.
@@ -228,13 +228,13 @@ public class SessionAutoConfiguration {
                 .plugin(new JtokkitTokenizerPlugin());
         // Where the stores keep what they keep; every area keeps it in memory where none says otherwise.
         switch (persistence) {
-            case "postgres" -> builder.stores(PostgresPersistence.plugins().toArray(Plugin[]::new));
-            case "memory" -> builder.stores();
+            case "postgres" -> builder.store(PostgresPersistence.plugins().toArray(Plugin[]::new));
+            case "memory" -> builder.store();
             default -> FilePersistence.plugins().forEach(builder::plugin);
         }
         // Off unless the installation says so: deleting a chat must not take files with it.
         if (environment.getProperty("mindconnect.sessions.delete-directory", Boolean.class, false)) {
-            builder.plugin(Plugin.provides("session-directory-cleanup", into -> into.contribute(
+            builder.plugin(Plugin.of("session-directory-cleanup", into -> into.contribute(
                     SessionCleanup.class,
                     session -> new SessionDirectoryCleanup(into.get(UserHome.class)).deleted(session))));
         }

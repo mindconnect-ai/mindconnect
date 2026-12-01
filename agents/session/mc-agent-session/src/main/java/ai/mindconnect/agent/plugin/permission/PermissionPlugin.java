@@ -45,11 +45,11 @@ public final class PermissionPlugin implements Plugin {
      * {@link PermissionEffect#ASK} asks for every one, {@link PermissionEffect#ASK_EVERY_TIME} does
      * so without counting a remembered approval, {@link PermissionEffect#DENY} offers none.
      */
-    public static final Setting<Optional<PermissionEffect>> UNRULED = Setting.of("agent.tools.unruled",
+    public static final Setting<PermissionEffect> UNRULED = Setting.of("agent.tools.unruled",
             "what holds for a tool no permission rule covers: ALLOW, ASK, ASK_EVERY_TIME or DENY; unset, a tool that "
                     + "changes things asks and every other runs",
-            text -> Optional.of(PermissionEffect.valueOf(text.strip().toUpperCase(Locale.ROOT))))
-            .defaultsTo(Optional.empty());
+            text -> PermissionEffect.valueOf(text.strip().toUpperCase(Locale.ROOT)))
+            .whenNeeded();
 
     /**
      * How long a tool approval waits for an answer before the call is rejected as by a user, with a
@@ -143,7 +143,7 @@ public final class PermissionPlugin implements Plugin {
         boolean bindingAsks = context.agent().binding(toolName).map(ToolBinding::needsApproval).orElse(false);
         PermissionEffect effect = PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(context.session()).stream())
-                .toList(), toolName, registry.setting(UNRULED), toolAsks);
+                .toList(), toolName, registry.findSetting(UNRULED), toolAsks);
         return effect == PermissionEffect.ALLOW && bindingAsks ? PermissionEffect.ASK : effect;
     }
 }

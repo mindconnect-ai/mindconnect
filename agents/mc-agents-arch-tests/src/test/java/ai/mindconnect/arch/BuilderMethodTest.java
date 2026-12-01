@@ -43,7 +43,7 @@ class BuilderMethodTest {
     @Test
     void the_management_builder_offers_every_method_of_the_session_builder_but_the_ones_it_leaves_out() {
         assertEquals(Set.of(), missing(MANAGEMENT, Set.of(
-                "tool(Tool[])", "toolResolver(ToolResolver)", "toolResolver(SessionToolResolver[])",
+                "toolResolver(ToolResolver)", "toolResolver(SessionToolResolver[])",
                 "tools(BuiltInTools)", "mcpServer(McpServer[])", "skillDirectory(Path)",
                 "skillResolver(SkillResolver)", "agentDirectory(Path)", "agentResolver(AgentResolver)")));
     }

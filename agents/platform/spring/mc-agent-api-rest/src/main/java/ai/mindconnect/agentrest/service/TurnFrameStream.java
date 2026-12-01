@@ -69,7 +69,9 @@ public class TurnFrameStream {
                 if (untilAsked && over.complete(null)) {
                     sink.ended(null);
                 }
-            } else if (event.turnId().filter(turnId::equals).isPresent() && event.is(EventType.DONE)) {
+            } else if (event.turnId().filter(turnId::equals).isPresent()
+                    && (event.is(EventType.DONE) || event.is(EventType.CANCELLED))) {
+                // A cancelled turn ends as one that came to its end: no failure, what was asked for.
                 if (over.complete(null)) {
                     sink.ended(null);
                 }

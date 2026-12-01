@@ -162,7 +162,7 @@ class EarlierRuntimeMigrationTest {
         assertThat(new SessionSummaryStore(() -> moved).find(SessionId.of("s1")).orElseThrow()
                 .throughMessageId()).isEqualTo(second);
 
-        assertThat(agent.createdAt()).isEqualTo(Instant.ofEpochSecond(1735689600));
+        assertThat(agent.createdAt()).contains(Instant.ofEpochSecond(1735689600));
         assertThat(sessions.find(SessionId.of("s2")).orElseThrow().parentId()).contains(SessionId.of("s1"));
         assertThat(sessions.find(SessionId.of("s2")).orElseThrow().createdAt())
                 .isEqualTo(Instant.ofEpochSecond(1788433200, 250_000_000));

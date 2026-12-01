@@ -69,8 +69,8 @@ public final class DefaultSessionService implements SessionService {
 
     @Override
     public Session changeAgent(SessionId sessionId, AgentDefinition agent) {
-        existing(sessionId);
-        return sessions.update(sessionId, session -> session.withAgent(agent));
+        return sessions.update(sessionId, session -> session.withAgent(agent)).orElseThrow(() ->
+                new IllegalArgumentException("There is no session " + sessionId));
     }
 
     @Override

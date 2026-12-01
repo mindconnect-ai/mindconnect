@@ -29,11 +29,14 @@ import ai.mindconnect.agent.session.domain.BackgroundModel;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSteering;
+import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.agent.scope.Namespace;
@@ -76,7 +79,7 @@ class MemoryPluginTest {
 
             @Override
             public OptionalInt contextWindowTokens(ModelSettings settings) {
-                return OptionalInt.of(100);
+                return OptionalInt.of("large".equals(settings.model()) ? 1000 : 100);
             }
 
             @Override
@@ -91,7 +94,7 @@ class MemoryPluginTest {
             }
 
             @Override
-            public void create(Session session) {
+            public Session create(Session session) {
                 throw new UnsupportedOperationException();
             }
 
@@ -101,10 +104,35 @@ class MemoryPluginTest {
             }
 
             @Override
-            public Session update(SessionId sessionId, UnaryOperator<Session> change) {
+            public Optional<Session> update(SessionId sessionId, UnaryOperator<Session> change) {
                 // Where the summary is kept: with the session — the turn's own where no other is stored.
                 stored = change.apply(stored == null ? SESSION : stored);
-                return stored;
+                return Optional.of(stored);
+            }
+
+            @Override
+            public List<StoredMessage> history(SessionId sessionId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public int deleteRange(SessionId sessionId, long from, long to) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void deleteMessages(SessionId sessionId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public SessionSteering findSteering(SessionId sessionId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public SessionSteering updateSteering(SessionId sessionId, UnaryOperator<SessionSteering> change) {
+                throw new UnsupportedOperationException();
             }
 
             @Override
@@ -143,6 +171,21 @@ class MemoryPluginTest {
         assertThat(summaryRequests).isEmpty();
         assertThat(remembered).isEmpty();
         assertThat(memory.summary()).isEmpty();
+    }
+
+    @Test
+    void the_working_memory_measures_against_the_model_the_turn_runs_on_also_one_only_a_resolver_names() {
+        stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
+                new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE, List.of(), 5,
+                        Map.of(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.9))),
+                Map.of(), Instant.EPOCH);
+        registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.ofModel("large")));
+
+        WorkingMemory memory = registry.get(MemoryInspection.class).inspect(SessionId.of("s1"));
+
+        assertThat(memory.contextWindowTokens()).hasValue(1000);
+        // In a window ten times as large the whole history fits.
+        assertThat(memory.messages()).allMatch(WorkingMemory.Entry::sent);
     }
 
     @Test

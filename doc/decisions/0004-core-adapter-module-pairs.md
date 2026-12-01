@@ -1,5 +1,10 @@
 # 0004: Hexagonal per module pair: -core holds domain and ports, the sibling holds adapters
 
+> Amended 2026-12: the modules are now named differently. `mc-<x>-api` holds the
+> domain and `port.in`/`port.out`; `mc-<x>` the service and the in-memory
+> adapters; `mc-<x>-file` and `mc-<x>-pg` sit beside it. Spring lives under
+> `agents/platform/spring/`. The decision below is kept as it was taken.
+
 Status: accepted · 2026-09 · Concept: mc-sandbox/agents/doc/concepts/06-slim-core.md, 15-module-split.md
 
 ## Decision

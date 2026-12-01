@@ -48,10 +48,10 @@ public final class ChatAgent {
                 : chat.agentId().map(named -> named.value()).orElse(null);
         Optional<ManagedAgent> origin = id == null ? Optional.empty()
                 : agents.find(AgentId.of(id));
-        Instant now = Instant.now();
+        Optional<Instant> now = Optional.of(Instant.now());
         return new ManagedAgent(id == null ? null : AgentId.of(id), runs,
-                origin.map(ManagedAgent::group).orElse(null), origin.map(ManagedAgent::icon).orElse(null),
-                origin.map(ManagedAgent::welcomeMessage).orElse(null), ManagedAgent.Status.ACTIVE, now, now, 1);
+                origin.flatMap(ManagedAgent::group), origin.flatMap(ManagedAgent::icon),
+                origin.flatMap(ManagedAgent::welcomeMessage), ManagedAgent.Status.ACTIVE, now, now, 1);
     }
 
     /**
@@ -75,11 +75,11 @@ public final class ChatAgent {
     public static final String DEFAULT_GROUP = "general";
 
     public static String group(ManagedAgent agent) {
-        return agent.group() == null || agent.group().isBlank() ? DEFAULT_GROUP : agent.group();
+        return agent.group().filter(group -> !group.isBlank()).orElse(DEFAULT_GROUP);
     }
 
     public static String icon(ManagedAgent agent) {
-        return agent.icon() == null || agent.icon().isBlank() ? DEFAULT_ICON : agent.icon();
+        return agent.icon().filter(icon -> !icon.isBlank()).orElse(DEFAULT_ICON);
     }
 
     /** The name of the LLM configuration the agent runs on; {@code null} for the installation's default. */

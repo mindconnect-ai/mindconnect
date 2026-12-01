@@ -49,6 +49,7 @@ const sidebars = {
             'agents/vector-store',
             'agents/persistence',
             'agents/embedding',
+            'agents/spring-starter',
             'agents/registry',
             'agents/creating-a-tool',
           ],

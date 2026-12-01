@@ -5,11 +5,26 @@ sidebar_position: 5
 
 # Creating a tool
 
-A tool is a function the LLM can call. The usual way to add one is a small
-module that contributes two things: a `Tool` (what runs) and a `ToolFactory`
-(how the runtime discovers and builds it). Factories are found at startup via
-the Java `ServiceLoader`, so **no central registry edit is needed** — drop the
-module on the classpath and the tool shows up.
+A tool is a function the LLM can call. In one's own program the usual way is
+to write it in place and hand it to the builder's `tool(…)`:
+
+- `Tool.of(name, description, schema, arguments -> …)`, a function from the
+  arguments to the text the model reads;
+- or an annotated method: `@ToolMethod` on a method, handed over as
+  `MethodTool.of(obj::method)`, or every `@ToolMethod` of an object at once
+  with `MethodToolResolver.of(obj)` (module `mc-agent-loop-tool-annotation`,
+  package `ai.mindconnect.agent.loop.tool.annotation`).
+
+In Spring a `Tool` bean or a bean with a `@ToolMethod` is enough; the
+[Spring starter](./spring-starter.md) reads it. A tool that changes things
+asks first: `@ToolMethod(needsApproval = true)`, or `Tool.needingApproval(tool)`
+for a `Tool`.
+
+A tool shipped as a module, for any installation, contributes two things: a
+`Tool` (what runs) and a `ToolFactory` (how the runtime discovers and builds
+it). Factories are found at startup via the Java `ServiceLoader`, so **no
+central registry edit is needed** — drop the module on the classpath and the
+tool shows up. The rest of this page is about that path.
 
 (For *dynamic bundles* — many tools from one source, like an MCP server —
 there is a second SPI, [`MultiToolProvider`](#many-tools-from-one-source-multitoolprovider);
@@ -32,11 +47,15 @@ public interface Tool {
 
 ```java
 public interface ToolFactory {
+    static ToolFactory of(Tool tool) { … }      // a factory that always returns this tool
     String name();                              // the tool name this factory owns
     default String group() { return "general"; } // catalog rubric
     default void bind(ToolEnvironment env) {}   // grab dependencies once at startup
     default boolean isAvailable() { return true; } // disable when config is missing
+    default String unavailableBecause() { … }   // why not, shown where the tool is listed
     default Map<String, Object> overridesSchema() { return Map.of(); } // per-agent config knobs
+    default List<ToolVariable> userVariables() { return List.of(); }   // see below
+    default Optional<ConnectionSpec> connectionSpec() { return Optional.empty(); } // see below
     Tool create(ToolBinding binding, Optional<ToolCallScope> caller);
 }
 ```
@@ -78,7 +97,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import java.util.Map;
+import ai.mindconnect.schema.Schema;
 
 public final class WordCountTool implements Tool {
 
@@ -86,16 +105,9 @@ public final class WordCountTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition(NAME, "Count the number of words in a piece of text.", Map.of(
-            "type", "object",
-            "properties", Map.of(
-                "text", Map.of(
-                    "type", "string",
-                    "description", "The text whose words should be counted."
-                )
-            ),
-            "required", new String[]{"text"}
-        ));
+        return ToolDefinition.of(NAME, "Count the number of words in a piece of text.", Schema.object()
+                .prop("text", Schema.string().description("The text whose words should be counted."))
+                .require("text"));
     }
 
     @Override
@@ -505,11 +517,13 @@ missing) makes the entire bundle disappear.
    dependencies in `bind(...)`. (Several tools from one source? Implement
    `MultiToolProvider` instead.)
 3. Add `META-INF/services/ai.mindconnect.agent.tool.port.out.ToolFactory` (or
-   `…tool.MultiToolProvider`) with the class name.
+   `…tool.port.out.MultiToolProvider`) with the class name.
 4. Needs something only the user can supply? Declare it — a value with
    [`userVariables()`](#asking-the-user-for-something-uservariables), a whole
    account with [`connectionSpec()`](#running-on-the-users-own-account-connectionspec).
-5. Put the module on the agent runtime's classpath.
+5. Test it without a model: [`ScriptedModel`](./embedding.md#testing-an-agent-without-a-model)
+   makes the model call the tool and checks what the model read back.
+6. Put the module on the agent runtime's classpath.
 
 The new tool now appears in the **[Tools](./admin-ui/tools.md)** catalogue and can be
 assigned to any agent.

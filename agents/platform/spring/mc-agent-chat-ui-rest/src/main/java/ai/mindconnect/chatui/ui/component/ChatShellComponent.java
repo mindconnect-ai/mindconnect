@@ -170,7 +170,7 @@ public final class ChatShellComponent implements UiComponent {
         SessionId activeId = active == null ? null : active.id();
         for (ManagedSession s : sessions) {
             SessionId id = s.id();
-            String label = s.title() != null && !s.title().isBlank() ? s.title() : "New chat";
+            String label = s.title().filter(title -> !title.isBlank()).orElse("New chat");
             String badge = badge(s, running, unseen);
             menu.item(UiMenuItem.link("chat-" + id.value(), label, history.href().apply(id))
                     .icon(iconFor(s))

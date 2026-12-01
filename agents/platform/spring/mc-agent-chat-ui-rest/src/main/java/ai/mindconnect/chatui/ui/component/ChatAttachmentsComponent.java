@@ -88,7 +88,7 @@ public final class ChatAttachmentsComponent {
                     "id", java.net.URLEncoder.encode(f.name(), java.nio.charset.StandardCharsets.UTF_8),
                     "file", f.name(),
                     "kind", kind(f),
-                    "reach", reach(f, chunks.getOrDefault(f.id(), 0L))));
+                    "reach", reach(f, f.id().map(id -> chunks.getOrDefault(id, 0L)).orElse(0L))));
         }
         panel.child(table);
         return panel;
@@ -97,7 +97,7 @@ public final class ChatAttachmentsComponent {
     private static String kind(SessionAttachment f) {
         if (f.isImage()) return "image";
         if (f.isPdf()) return "PDF";
-        return f.mediaType() != null && !f.mediaType().isBlank() ? f.mediaType() : "file";
+        return f.mediaType().filter(type -> !type.isBlank()).orElse("file");
     }
 
     /** How the file reaches the model — with the next message, or through vector_search. */

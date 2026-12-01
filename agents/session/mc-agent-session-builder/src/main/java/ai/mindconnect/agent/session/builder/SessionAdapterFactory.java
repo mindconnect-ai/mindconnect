@@ -95,12 +95,12 @@ final class SessionAdapterFactory {
 
     /** The model behind the loop's own port, as the plugin that provides it. */
     static List<Plugin> modelGateway(ModelGateway gateway) {
-        return List.of(Plugin.provides("model", registry -> registry.provide(ModelGateway.class, () -> gateway)));
+        return List.of(Plugin.of("model", registry -> registry.provide(ModelGateway.class, () -> gateway)));
     }
 
     /** The model through the LLM gateway, with no traces of its calls and the configs the gateway knows. */
     static List<Plugin> llmChat(LlmChatGateway chat) {
-        return List.of(Plugin.provides("chat-gateway", registry -> registry.provide(LlmChatGateway.class, () -> chat)),
+        return List.of(Plugin.of("chat-gateway", registry -> registry.provide(LlmChatGateway.class, () -> chat)),
                 new ModelGatewayPlugin());
     }
 

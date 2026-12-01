@@ -28,7 +28,7 @@ class ThrottlingLlmChatModelTest {
     private static LlmConfig config(String name, RateLimitConfig rateLimit) {
         return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.OPENAI,
                 "model", "http://x", "key", 0.7, 4096, Map.of(), null,
-                false, null, null, rateLimit, null, null);
+                false, null, null, rateLimit, null, null, List.of(), null);
     }
 
     private static final LlmModelEndpoint ENDPOINT = new LlmModelEndpoint("http://x", "key");

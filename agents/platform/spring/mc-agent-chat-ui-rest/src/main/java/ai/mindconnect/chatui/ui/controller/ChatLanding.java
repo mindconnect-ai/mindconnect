@@ -48,6 +48,6 @@ final class ChatLanding {
 
     /** A title comes with the first answer, or from the user: a titled chat was used, no need to look. */
     private static boolean titled(ManagedSession chat) {
-        return chat.title() != null && !chat.title().isBlank();
+        return chat.title().filter(title -> !title.isBlank()).isPresent();
     }
 }

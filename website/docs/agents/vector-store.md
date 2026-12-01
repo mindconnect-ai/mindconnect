@@ -106,7 +106,7 @@ index, and a file listed by three stores, or attached to three chats, is
 embedded once. `VectorStores.open(…)` returns a `VectorStore` handle:
 
 ```java
-VectorStore store = stores.open(ns, "handbook", "knowledge", Scope.GLOBAL, null);
+VectorStore store = stores.open("handbook", "knowledge", VectorStoreInstance.Scope.GLOBAL, null);   // name, template, scope, scope ref
 store.put(EntityRef.file(fileId), owner, "1", chunks);   // embeds unless indexed already, then lists it
 store.add(EntityRef.file(otherFileId));                  // lists an entity that is indexed
 store.search("cancellation period", 5, onlyTheseFiles, List.of(filter));

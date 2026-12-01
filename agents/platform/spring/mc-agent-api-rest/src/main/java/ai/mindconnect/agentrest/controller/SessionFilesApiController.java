@@ -113,11 +113,11 @@ public class SessionFilesApiController {
         var files = sessionFiles.attachments(id).stream()
                 .map(f -> {
                     Map<String, Object> entry = new java.util.LinkedHashMap<>();
-                    entry.put("fileId", f.id());
+                    entry.put("fileId", f.id().orElse(null));
                     entry.put("name", f.name());
-                    entry.put("mediaType", f.mediaType());
+                    entry.put("mediaType", f.mediaType().orElse(null));
                     entry.put("sizeBytes", f.sizeBytes());
-                    entry.put("chunks", chunksByFile.getOrDefault(f.id(), 0L));
+                    entry.put("chunks", f.id().map(chunksByFile::get).orElse(0L));
                     return entry;
                 })
                 .toList();

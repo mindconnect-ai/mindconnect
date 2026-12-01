@@ -20,7 +20,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * are listed and one is renamed; the session's agent is changed in the middle of the conversation
  * ({@code changeAgent}) and the next answer comes from the other agent — one answers in English and
  * signs "(E)", the other in German and signs "(D)"; then the messages from the second question on are
- * deleted ({@code deleteMessagesFrom}) and the question is asked again — the German answer that was
+ * deleted ({@code deleteFrom}) and the question is asked again — the German answer that was
  * given first is gone from what the session keeps and from what the model is told.
  *
  * <p>Prints the list before and after the rename, the two answers with the agent that gave them, the
@@ -58,30 +58,30 @@ public final class SessionEditingDemo {
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
     static SessionId run(ManagementRuntime runtime) {
-        SessionManagement sessions = runtime.sessionManagement();
-        sessions.rename(sessions.open(SessionSpec.of(ADA, ENGLISH)).id(), "Shopping list");
-        SessionId kitchen = sessions.open(SessionSpec.of(ADA, ENGLISH)).id();
-        sessions.rename(kitchen, "Kitchen");
-        print(sessions);
+        SessionManagement sessionManagement = runtime.sessionManagement();
+        sessionManagement.rename(sessionManagement.open(SessionSpec.of(ADA, ENGLISH)).id(), "Shopping list");
+        SessionId kitchen = sessionManagement.open(SessionSpec.of(ADA, ENGLISH)).id();
+        sessionManagement.rename(kitchen, "Kitchen");
+        print(sessionManagement);
 
-        sessions.rename(kitchen, "Household questions");
-        print(sessions);
+        sessionManagement.rename(kitchen, "Household questions");
+        print(sessionManagement);
 
         ask(runtime, kitchen, FIRST_QUESTION);
-        sessions.changeAgent(kitchen, GERMAN);
+        sessionManagement.changeAgent(kitchen, GERMAN);
         ask(runtime, kitchen, SECOND_QUESTION);
-        printMessages(sessions, kitchen);
+        printMessages(sessionManagement, kitchen);
 
         // The API deletes by sequence; which sequence the second question has is looked up in the messages.
-        int secondQuestion = sessions.messages(kitchen).stream()
+        long secondQuestion = sessionManagement.messages(kitchen).stream()
                 .filter(message -> message.message().type() == TurnMessage.Type.USER
                         && SECOND_QUESTION.equals(message.message().text()))
-                .mapToInt(ManagedMessage::sequence)
+                .mapToLong(ManagedMessage::sequence)
                 .findFirst().orElseThrow();
-        sessions.deleteMessagesFrom(kitchen, secondQuestion);
+        sessionManagement.deleteFrom(kitchen, secondQuestion);
         System.out.println("deleted from sequence " + secondQuestion + ", asked again:");
         ask(runtime, kitchen, SECOND_QUESTION);
-        printMessages(sessions, kitchen);
+        printMessages(sessionManagement, kitchen);
         return kitchen;
     }
 

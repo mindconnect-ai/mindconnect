@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -37,18 +38,37 @@ class AgentJsonTest {
                 new AgentDefinition("owl", "Knows owls.", "You know owls.", ModelSettings.ofModel("small"),
                         List.of(new ToolBinding("bash", true, Map.of("needsApproval", true))), 7,
                         Map.of("subAgents", List.of("mouse"))),
-                "birds", "feather", "Hoot.", ManagedAgent.Status.DRAFT,
-                Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-02-01T00:00:00Z"), 3);
+                Optional.of("birds"), Optional.of("feather"), Optional.of("Hoot."), ManagedAgent.Status.DRAFT,
+                Optional.of(Instant.parse("2026-01-01T00:00:00Z")), Optional.of(Instant.parse("2026-02-01T00:00:00Z")),
+                3);
 
         assertThat(files.read(files.write(owl))).isEqualTo(owl);
+        assertThat(files.write(owl)).contains("\"group\" : \"birds\"", "\"welcomeMessage\" : \"Hoot.\"",
+                "\"createdAt\" : \"2026-01-01T00:00:00Z\"");
+    }
+
+    @Test
+    void what_an_agent_does_not_say_is_written_as_null_and_read_as_empty_also_when_it_is_missing() {
+        ManagedAgent plain = new ManagedAgent(AgentId.of("a1"),
+                new AgentDefinition("plain", "", "", ModelSettings.NONE, List.of(), 5, Map.of()),
+                Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE,
+                Optional.empty(), Optional.empty(), 1);
+
+        String written = files.write(plain);
+
+        assertThat(written).contains("\"group\" : null", "\"icon\" : null", "\"welcomeMessage\" : null",
+                "\"createdAt\" : null", "\"updatedAt\" : null");
+        assertThat(files.read(written)).isEqualTo(plain);
+        assertThat(files.read(written.replace("\"group\" : null,", "").replace("\"createdAt\" : null,", "")))
+                .isEqualTo(plain);
     }
 
     @Test
     void anIdIsItsPlainValue_andTheWrappedOneOfAnOlderStoreIsStillRead() {
         ManagedAgent owl = ManagedAgent.of(new AgentDefinition("owl", "", "", ModelSettings.NONE, List.of(), 5,
                 Map.of()));
-        String written = files.write(new ManagedAgent(AgentId.of("a1"), owl.definition(), null, null, null,
-                ManagedAgent.Status.ACTIVE, null, null, 1));
+        String written = files.write(new ManagedAgent(AgentId.of("a1"), owl.definition(), Optional.empty(),
+                Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 1));
 
         assertThat(written).contains("\"id\" : \"a1\"");
         assertThat(files.read(written.replace("\"id\" : \"a1\"", "\"id\" : {\"value\" : \"a1\"}")).id())
@@ -72,11 +92,11 @@ class AgentJsonTest {
                 """);
 
         assertThat(read.id()).isEqualTo(AgentId.of("a1"));
-        assertThat(read.group()).isEqualTo("birds");
-        assertThat(read.icon()).isEqualTo("feather");
-        assertThat(read.welcomeMessage()).isEqualTo("Hoot.");
+        assertThat(read.group()).contains("birds");
+        assertThat(read.icon()).contains("feather");
+        assertThat(read.welcomeMessage()).contains("Hoot.");
         assertThat(read.status()).isEqualTo(ManagedAgent.Status.DEPRECATED);
-        assertThat(read.createdAt()).isEqualTo(Instant.parse("2025-01-01T00:00:00Z"));
+        assertThat(read.createdAt()).contains(Instant.parse("2025-01-01T00:00:00Z"));
         assertThat(read.version()).isEqualTo(4);
         AgentDefinition definition = read.definition();
         assertThat(definition.name()).isEqualTo("owl");

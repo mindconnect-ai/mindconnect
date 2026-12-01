@@ -31,18 +31,18 @@ public final class ChatFixture {
 
     public static ManagedAgent agent(String name, String description, String prompt, String model,
                                      List<ToolBinding> tools) {
-        Instant now = Instant.now();
+        Optional<Instant> now = Optional.of(Instant.now());
         return new ManagedAgent(AgentId.of(UUID.randomUUID().toString()),
                 new AgentDefinition(name, description, prompt,
                         model == null ? ModelSettings.NONE : ModelSettings.ofModel(model), tools, 5, Map.of()),
-                null, null, null, ManagedAgent.Status.ACTIVE, now, now, 1);
+                Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, now, now, 1);
     }
 
     /** A chat of {@code user} on {@code agent}, in those directories. */
     public static ManagedSession session(String user, ManagedAgent agent, String workingDirectory,
                                          List<String> additionalDirectories) {
         return new ManagedSession(SessionId.of(UUID.randomUUID().toString()), UserId.of(user), Optional.empty(),
-                agent == null ? null : new SessionAgent.Ref(agent.id()), null, ManagedSession.CHAT,
+                agent == null ? Optional.empty() : Optional.of(new SessionAgent.Ref(agent.id())), Optional.empty(), ManagedSession.CHAT,
                 ManagedSession.Status.IDLE, new SessionDirectories(workingDirectory, additionalDirectories),
                 Instant.now(), agent == null ? Map.of() : Map.of(ManagedSession.AGENT_ID, agent.id().value()));
     }

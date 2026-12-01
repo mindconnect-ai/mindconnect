@@ -135,7 +135,7 @@ class SessionUsageComponentTest {
     }
 
     private static ManagedSession managed(SessionId id) {
-        return new ManagedSession(id, UserId.of("u"), Optional.empty(), null, null, null, null, null, Instant.EPOCH, Map.of());
+        return new ManagedSession(id, UserId.of("u"), Optional.empty(), Optional.empty(), Optional.empty(), null, null, null, Instant.EPOCH, Map.of());
     }
 
     private static UiStack render(SessionCost cost) {

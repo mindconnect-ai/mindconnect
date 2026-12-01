@@ -71,7 +71,7 @@ Live example: `OpenAiSubAgentsExampleTest`.
 2. **code execution** — `withHostedTool({type: code_interpreter, container: auto})`;
    Python runs hosted, the result lands in the answer.
 3. **upload + ask** — `backend.files().upload(...)` (new `Files` surface), then a
-   message with `ContentPart.Document(MediaSource.FileId(id))` asks against the PDF.
+   message with `ContentPart.Document(MediaSource.FileId(id), name)` asks against the PDF.
 4. **upload + analyze with code** — a CSV handed to the code_interpreter container
    via `file_ids`; the model computes over the file.
 

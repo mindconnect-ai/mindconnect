@@ -149,7 +149,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
                     || calledByIt(event, started, beingStarted)) {
                 listener.onEvent(event);
             }
-            boolean stops = event.is(EventType.DONE) || event.is(EventType.ERROR) || event.is(EventType.WAITING);
+            boolean stops = event.is(EventType.DONE) || event.is(EventType.ERROR) || event.is(EventType.CANCELLED) || event.is(EventType.WAITING);
             if (stops) {
                 // Waits while the turn is set going: a stop heard before its id is known is not lost.
                 synchronized (beingStarted) {

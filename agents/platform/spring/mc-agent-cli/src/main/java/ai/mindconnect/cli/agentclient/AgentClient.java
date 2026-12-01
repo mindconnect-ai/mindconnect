@@ -1,7 +1,6 @@
 package ai.mindconnect.cli.agentclient;
 
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.EventType;
@@ -128,7 +127,7 @@ public class AgentClient {
         if (fromSeq > toSeq) {
             throw new IllegalArgumentException("fromSeq must be <= toSeq");
         }
-        return sessions().deleteMessages(sessionId, fromSeq, toSeq);
+        return sessions().deleteRange(sessionId, fromSeq, toSeq);
     }
 
     // ── Chat ────────────────────────────────────────────────────────────────
@@ -169,10 +168,10 @@ public class AgentClient {
                         stopped.complete(null);
                     }
                 });
-                event.as(EventType.ERROR).ifPresent(error ->
-                        stopped.completeExceptionally(error instanceof SessionStreamEvent.Cancelled
-                                ? new CancellationException("The turn was cancelled")
-                                : new RuntimeException(error.message())));
+                event.as(EventType.CANCELLED).ifPresent(cancelled ->
+                        stopped.completeExceptionally(new CancellationException("The turn was cancelled")));
+                event.as(EventType.ERROR).ifPresent(failed ->
+                        stopped.completeExceptionally(new RuntimeException(failed.message())));
             }
         });
         try {

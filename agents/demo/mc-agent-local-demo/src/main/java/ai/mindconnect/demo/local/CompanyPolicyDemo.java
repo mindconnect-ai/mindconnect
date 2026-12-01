@@ -6,8 +6,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import ai.mindconnect.agent.local.LocalSessionRuntimeBuilder;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -22,8 +20,8 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.BeforeOutcome;
@@ -55,13 +53,11 @@ public final class CompanyPolicyDemo {
     /** The company's rules, weighed with those of the settings files. */
     static final class CompanyPolicy implements Plugin {
 
-        private final List<PermissionRule> rules = new ArrayList<>();
+        private final List<PermissionRule> rules;
 
-        /** Reads the {@code deny} and {@code askEveryTime} lists of a file shaped like {@code settings.json}. */
-        CompanyPolicy(Path file) throws IOException {
-            JsonNode permissions = new JsonMapperFactory(List.of()).create().readTree(file.toFile()).path("permissions");
-            permissions.path("deny").forEach(tool -> rules.add(PermissionRule.deny(tool.asText())));
-            permissions.path("askEveryTime").forEach(tool -> rules.add(PermissionRule.askEveryTime(tool.asText())));
+        /** Reads the permission lists of a file shaped like {@code settings.json}. */
+        CompanyPolicy(Path file) {
+            rules = SettingsFilePlugin.permissionRules(file);
         }
 
         @Override

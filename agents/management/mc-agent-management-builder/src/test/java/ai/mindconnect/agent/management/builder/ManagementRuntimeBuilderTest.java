@@ -131,7 +131,7 @@ class ManagementRuntimeBuilderTest {
             Thread.sleep(300);
 
             assertThat(titleCalls).hasValue(0);
-            assertThat(runtime.sessionManagement().find(session.id()).orElseThrow().title()).isNull();
+            assertThat(runtime.sessionManagement().find(session.id()).orElseThrow().title()).isEmpty();
         }
     }
 

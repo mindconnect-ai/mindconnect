@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -79,11 +80,13 @@ final class EarlierAgentJson {
                 rounds > 0 ? rounds : DEFAULT_MAX_ROUNDS,
                 metadata);
         definition = withSkills(agent.get("skills"), definition.withSubAgents(names(agent.get("callableAgents"))));
-        return new ManagedAgent(AgentId.of(id), definition, text(agent, "group"), text(agent, "icon"),
-                text(agent, "welcomeMessage"),
+        return new ManagedAgent(AgentId.of(id), definition,
+                Optional.ofNullable(text(agent, "group")), Optional.ofNullable(text(agent, "icon")),
+                Optional.ofNullable(text(agent, "welcomeMessage")),
                 text(agent, "status") == null ? ManagedAgent.Status.ACTIVE
                         : ManagedAgent.Status.valueOf(text(agent, "status").toUpperCase(Locale.ROOT)),
-                instant(agent, "createdAt"), instant(agent, "updatedAt"), agent.path("version").asLong(0));
+                Optional.ofNullable(instant(agent, "createdAt")), Optional.ofNullable(instant(agent, "updatedAt")),
+                agent.path("version").asLong(0));
     }
 
     private static ToolBinding binding(JsonNode tool, ObjectMapper json) {

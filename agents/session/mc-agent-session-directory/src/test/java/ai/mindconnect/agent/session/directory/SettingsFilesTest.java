@@ -167,6 +167,18 @@ class SettingsFilesTest {
     }
 
     @Test
+    void the_permission_rules_of_a_file_shaped_like_settings_json_are_read_for_a_program_of_its_own() throws IOException {
+        Path company = home.resolve("company-policy.json");
+        write(company, """
+                {"permissions": {"allow": ["grep"], "deny": ["bash"], "askEveryTime": ["file_write"]},
+                 "projects": {"/srv/shop": {"permissions": {"allow": ["bash"]}}}}""");
+
+        assertThat(SettingsFilePlugin.permissionRules(company)).containsExactly(PermissionRule.deny("bash"),
+                PermissionRule.askEveryTime("file_write"), PermissionRule.allow("grep"));
+        assertThat(SettingsFilePlugin.permissionRules(home.resolve("missing.json"))).isEmpty();
+    }
+
+    @Test
     void the_default_home_is_dot_mindconnect_in_the_accounts_home() {
         assertThat(SettingsFilePlugin.DEFAULT_HOME).isEqualTo(Path.of(System.getProperty("user.home"), ".mindconnect"));
     }

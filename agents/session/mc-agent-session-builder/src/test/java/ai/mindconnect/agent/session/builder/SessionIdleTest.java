@@ -120,7 +120,7 @@ class SessionIdleTest {
 
     private Session open(Function<Path, List<Plugin>> stores) {
         SessionRuntimeBuilder builder = new SessionRuntimeBuilder().modelGateway(model)
-                .subAgent(OPERATOR)
+                .agent(OPERATOR)
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"))
                 .setting(InstallationSetting.DATA_DIRECTORY, directory)

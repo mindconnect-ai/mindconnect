@@ -75,7 +75,7 @@ public final class UserToolDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .dataDirectory(data)
-                .registryTool(ORDER_STATUS)
+                .tool(ORDER_STATUS)
                 .build();
     }
 

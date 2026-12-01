@@ -24,6 +24,8 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSteering;
+import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.BackgroundWorker;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
@@ -103,7 +105,7 @@ class SessionTitleGeneratorPluginTest {
         registry.provide(SessionEventPublisher.class, () -> event -> { });
         registry.provide(SessionStore.class, () -> new SessionStore() {
             @Override
-            public void create(Session session) {
+            public Session create(Session session) {
                 throw new UnsupportedOperationException();
             }
 
@@ -113,9 +115,34 @@ class SessionTitleGeneratorPluginTest {
             }
 
             @Override
-            public Session update(SessionId sessionId, UnaryOperator<Session> change) {
+            public Optional<Session> update(SessionId sessionId, UnaryOperator<Session> change) {
                 stored = change.apply(stored);
-                return stored;
+                return Optional.of(stored);
+            }
+
+            @Override
+            public List<StoredMessage> history(SessionId sessionId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public int deleteRange(SessionId sessionId, long from, long to) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void deleteMessages(SessionId sessionId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public SessionSteering findSteering(SessionId sessionId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public SessionSteering updateSteering(SessionId sessionId, UnaryOperator<SessionSteering> change) {
+                throw new UnsupportedOperationException();
             }
 
             @Override

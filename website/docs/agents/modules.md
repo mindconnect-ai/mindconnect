@@ -263,11 +263,11 @@ Not published; each runs with `mvn exec:java`. What each class shows is in the
 
 | Module | Shows |
 |--------|-------|
-| `mc-agent-loop-demo` | The bare loop on `AgentLoopBuilder`: a tool from a method, an image, approvals, a question. |
+| `mc-agent-loop-demo` | The bare loop on `AgentLoopBuilder`: a tool from a method, approvals, a question. |
 | `mc-agent-loop-tools-demo` | The loop with the shipped tools. |
 | `mc-agent-mcp-demo` | MCP servers in a loop and in a session runtime. |
-| `mc-agent-session-demo` | Sessions on `SessionRuntimeBuilder`: approvals, steering, guards, hooks, streaming, sessions across a restart. |
-| `mc-agent-local-demo` | `LocalSessionRuntimeBuilder`: a coding agent in a project directory. |
+| `mc-agent-session-demo` | Sessions on `SessionRuntimeBuilder`: approvals, steering, guards, hooks, streaming, an image in a question, sessions across a restart. |
+| `mc-agent-local-demo` | `LocalSessionRuntimeBuilder`: a coding agent in a project directory, a company's harness and rules, parallel sessions. |
 | `mc-agent-management-demo` | `ManagementRuntimeBuilder`: a user's own tool, namespaces, stored agents and sub-agents, a user's session list with its status, and a session renamed, given another agent and cut back to ask again. |
 | `mc-agent-spring-demo` | The smallest Spring Boot application on `mc-agent-starter-bundle`: one runner asks one question. |
 | `mc-extension-demo` | The worked example of an [extension](./admin-ui/extensions.md). |

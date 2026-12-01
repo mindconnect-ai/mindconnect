@@ -19,8 +19,12 @@ try (AgentLoop loop = new AgentLoopBuilder()
                 + "then answer in one sentence.")
         .mcpServer(McpServer.process("fs", "npx", "-y", "@modelcontextprotocol/server-filesystem",
                 workspace.toString()))
+        .permissionRule(PermissionRule.allow("fs_read_text_file"), PermissionRule.allow("fs_write_file"))
         .build()) {
 ```
+
+Every MCP tool asks before it runs unless a rule allows it; the program allows the two its task needs
+([what asks for approval by default](../../../website/docs/agents/embedding.md#which-calls-ask)).
 
 ```
 > Read todo.txt and write its first item to done.txt.
@@ -60,3 +64,9 @@ mvn -q -f agents/demo/mc-agent-mcp-demo/pom.xml compile exec:exec -Dexec.executa
 
 The first needs `npx`. No Spring at run time: the loop builder, the LLM gateway, and for MCP the
 gateway, its proxy and the MCP SDK.
+
+## What it pulls in
+
+Two dependencies, both type pom with their versions from `mc-bom`: `mc-agent-bundle` (loop, sessions,
+model, built-in tools) and `mc-agent-mcp-bundle` (the MCP tools, the MCP gateway, the tool registry and
+the user's tools on files); plus `slf4j-simple` at run time.

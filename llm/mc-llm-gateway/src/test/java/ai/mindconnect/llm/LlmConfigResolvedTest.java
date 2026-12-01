@@ -9,6 +9,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.*;
@@ -17,7 +18,7 @@ class LlmConfigResolvedTest {
 
     private static LlmConfig config(String model, String baseUrl, String apiKey) {
         return new LlmConfig(LlmConfigId.random(), "test", StandardLlmModelProvider.OPENAI,
-                model, baseUrl, apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
+                model, baseUrl, apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null, List.of(), null);
     }
 
     @Test

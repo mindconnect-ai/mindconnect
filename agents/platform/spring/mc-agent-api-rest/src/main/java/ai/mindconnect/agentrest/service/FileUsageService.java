@@ -62,8 +62,8 @@ public class FileUsageService {
         Map<String, ManagedSession> ownChats = new HashMap<>();
         for (ManagedSession session : pluginRegistry.get(SessionManagement.class).list(caller)) {
             ownChats.put(session.id().value(), session);
-            session.attachments().forEach(attached -> chats
-                    .computeIfAbsent(attached.id(), id -> new LinkedHashMap<>()).put(session.id().value(), session));
+            session.attachments().forEach(attached -> attached.id().ifPresent(fileId -> chats
+                    .computeIfAbsent(fileId, id -> new LinkedHashMap<>()).put(session.id().value(), session)));
         }
         Map<String, List<VectorStoreInstance>> inStores = new HashMap<>();
         try {

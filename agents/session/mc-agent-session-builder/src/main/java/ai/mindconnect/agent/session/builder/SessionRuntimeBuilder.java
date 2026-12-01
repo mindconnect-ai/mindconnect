@@ -97,13 +97,12 @@ public final class SessionRuntimeBuilder {
     }
 
     /**
-     * An agent the session's agents can find by name: one an agent may hand a task to as a
-     * sub-agent when it names it, and one an agent may name as its reviewer. It is not what
-     * answers in a session — that is the agent a session is opened with ({@code SessionSpec}),
-     * which needs no giving here; hence not {@code agent}, which on {@code AgentLoopBuilder} is
-     * the agent the loop runs.
+     * An agent other agents can find by name: one an agent may hand a task to when it names it
+     * ({@code AgentDefinition.withSubAgents}), or name as its reviewer; from a directory:
+     * {@link #agentDirectory}. It is not what answers — that is the turn agent
+     * ({@code AgentLoopBuilder.turnAgent}) or the agent a session is opened with.
      */
-    public SessionRuntimeBuilder subAgent(AgentDefinition... agent) {
+    public SessionRuntimeBuilder agent(AgentDefinition... agent) {
         part.agents.addAll(List.of(agent));
         return this;
     }

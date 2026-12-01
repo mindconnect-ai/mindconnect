@@ -36,7 +36,7 @@ public final class ToolFormPage extends AdminPage {
     public UiPage render() {
         String url = tool == null
                 ? "/admin/agents/" + agent.id().value() + "/tools/new"
-                : "/admin/agents/" + agent.id().value() + "/tools/" + ToolBindingId.of(tool).value() + "/edit";
+                : "/admin/agents/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value() + "/edit";
         return UiPage.of(url,
                 new ToolFormComponent(agent, tool, toolRegistry, json).render());
     }

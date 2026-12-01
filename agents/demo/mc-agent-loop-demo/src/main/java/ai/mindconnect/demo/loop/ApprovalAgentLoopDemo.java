@@ -60,7 +60,7 @@ public final class ApprovalAgentLoopDemo {
                         .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .agent(AgentDefinition.of("cleaner", "Cleans up a folder.", "You keep a folder tidy. Use the tools. "
+                .turnAgent(AgentDefinition.of("cleaner", "Cleans up a folder.", "You keep a folder tidy. Use the tools. "
                                 + "Report only what the tool results say: a deletion that was refused deleted nothing.")
                         .withTools(List.of("list_files", "delete_file")))
                 .toolResolver(MethodToolResolver.of(new Folder()))

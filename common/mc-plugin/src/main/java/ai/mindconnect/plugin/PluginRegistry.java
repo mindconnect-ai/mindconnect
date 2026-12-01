@@ -69,6 +69,15 @@ public interface PluginRegistry extends AutoCloseable {
     <T> T setting(Setting<T> setting);
 
     /**
+     * The value of a setting as {@link #setting} finds it, empty where nothing is set and it has no
+     * default: for a {@link Setting#whenNeeded() whenNeeded} setting whose absence has a meaning of
+     * its own.
+     *
+     * @throws IllegalStateException when what is set cannot be read
+     */
+    <T> Optional<T> findSetting(Setting<T> setting);
+
+    /**
      * A setting's value from code, ahead of every {@link SettingSource}: how a program sets what an
      * installation sets in its properties, without typing the key.
      */

@@ -18,10 +18,10 @@ import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 /**
  * The parts of a runtime an application declares as beans, handed to the builder method of each:
  * a {@link Tool} and every {@link ToolMethod} of a bean as a registry tool
- * ({@link ManagementRuntimeBuilder#registryTool}), so that tool settings and permission rules apply to
+ * ({@link ManagementRuntimeBuilder#tool}), so that tool settings and permission rules apply to
  * them as to every tool of the installation; a {@link PermissionRule}; a {@link SkillDefinition}; and an
  * {@link AgentDefinition} as a sub-agent every session's agents may call by name
- * ({@link ManagementRuntimeBuilder#subAgent}) — code, like the configs of the properties, and so never
+ * ({@link ManagementRuntimeBuilder#agent}) — code, like the configs of the properties, and so never
  * written to the agent store, where an edit in a screen would part it from its source. An application
  * without such beans gets the runtime it had.
  */
@@ -34,11 +34,11 @@ final class ApplicationPartReader {
     }
 
     void readInto(ManagementRuntimeBuilder builder) {
-        context.getBeanProvider(Tool.class).orderedStream().forEach(builder::registryTool);
+        context.getBeanProvider(Tool.class).orderedStream().forEach(builder::tool);
         toolMethodBeans(builder);
         context.getBeanProvider(PermissionRule.class).orderedStream().forEach(builder::permissionRule);
         context.getBeanProvider(SkillDefinition.class).orderedStream().forEach(builder::skill);
-        context.getBeanProvider(AgentDefinition.class).orderedStream().forEach(builder::subAgent);
+        context.getBeanProvider(AgentDefinition.class).orderedStream().forEach(builder::agent);
     }
 
     /** The tools of every bean whose class has a {@link ToolMethod}, asked by type first so no other bean is made. */
@@ -54,7 +54,7 @@ final class ApplicationPartReader {
             if (type != null && hasToolMethod(ClassUtils.getUserClass(type))) {
                 MethodToolResolver tools = MethodToolResolver.of(factory.getBean(name));
                 tools.toolDefinitions().forEach(definition ->
-                        builder.registryTool(tools.resolve(definition.name()).orElseThrow()));
+                        builder.tool(tools.resolve(definition.name()).orElseThrow()));
             }
         }
     }

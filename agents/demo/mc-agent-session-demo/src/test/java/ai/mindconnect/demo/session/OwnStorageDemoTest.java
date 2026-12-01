@@ -66,7 +66,7 @@ class OwnStorageDemoTest extends SessionStoreContract {
         UserStore store = new UserStore();
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(new FixedModel())
                 .without(SessionTitleGeneratorPlugin.class)
-                .plugin(Plugin.provides("user-store", registry -> {
+                .plugin(Plugin.of("user-store", registry -> {
                     registry.provide(SessionRepository.class, () -> store);
                     registry.provide(SessionMessageRepository.class, () -> store);
                 }))

@@ -14,7 +14,7 @@ method:
 - grep for the noun and the verb you are about to use (`grep -rn "class .*Price" --include=*.java`);
   a `LlmPriceList` next to an `LlmPricing` is a finding;
 - read "Patterns with a name" in [architecture.md](architecture.md): typed ids,
-  the `ScopeSupplier` at the adapter, `RuntimeFeature`, installers in the owning module, one
+  the `ScopeSupplier` at the adapter, `Plugin`, installers in the owning module, one
   injected `ObjectMapper`;
 - when two modules need the same ten lines, extract the one class they both
   wanted; do not copy "so each module stays independent";
@@ -34,7 +34,7 @@ method:
   Serializer/Writer or a Parser/Reader; object to object is a Mapper; object
   to something a person looks at is a Renderer.
 - **Definition : Instance** is the pair for "what is configured" and "what
-  runs" (`WorkflowDefinition` / `WorkflowInstance`). Not `Data`, not `Info`.
+  runs" (`AgentDefinition` is configured, a `WorkflowInstance` runs). Not `Data`, not `Info`.
 - **One constructor.** A second one needs a real second caller; "for tests"
   and "backward compatibility" are not callers.
 
@@ -43,7 +43,7 @@ method:
 | `ThreadBoundScopeSupplier` | says what it is: the port it implements, and where its answer lives — the thread |
 | `TaskStore`, `JdbcTaskStore`, `InMemoryTaskStore` | the port and its adapters, one noun |
 | `CronExpression`, `TaskSchedule` | the thing itself, not `ScheduleInfo` or `CronData` |
-| `ToolCallWorker`, `PromptRenderer`, `LlmMessageMapper` | the pattern names the responsibility |
+| `ToolCallWorker`, `PromptRenderer`, `LlmModelRequestMapper` | the pattern names the responsibility |
 
 | Bad | What the name hides | Better |
 | --- | --- | --- |
@@ -132,8 +132,8 @@ parts by hand. The builders are `LlmGatewayBuilder` (`llm/mc-llm-builder`),
 3. **The same part has the same name in every builder:** `model`, `tool`,
    `toolResolver`, `skill`, `skillResolver`, `agentResolver`, `permissionRule`, `unruledTools`,
    `promptRenderer`, `mcpServer`. A part there is one of is set, one there are many of is added.
-   A different part gets a different name: `agent` is the agent a loop runs, `subAgent` an agent
-   the sessions' agents find by name. The local and the management builder offer the session
+   A different part gets a different name: `turnAgent` is the agent a loop runs, `agent` an agent
+   other agents find by name (a sub-agent, a reviewer), as `agentDirectory` gives them from files. The local and the management builder offer the session
    builder's methods but the few each class comment leaves out, which `BuilderMethodTest` of
    `mc-agents-arch-tests` holds them to.
 4. **Convenience lives in the builder, not in the ports:** `model(LlmConfig...)`,

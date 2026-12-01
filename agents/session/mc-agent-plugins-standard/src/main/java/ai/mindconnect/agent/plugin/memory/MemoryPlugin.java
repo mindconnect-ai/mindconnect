@@ -24,6 +24,7 @@ import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
+import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.plugin.BeforeOutcome;
@@ -81,7 +82,7 @@ public final class MemoryPlugin implements Plugin {
         ConversationSummarizer summarizer = new ConversationSummarizer(registry,
                 () -> registry.find(BackgroundModel.class));
         Supplier<SessionStore> sessions = registry.supplier(SessionStore.class);
-        registry.provide(MemoryCompaction.class, () -> sessionId -> compact(sessions.get(), sessionId, summarizer));
+        registry.provide(MemoryCompaction.class, () -> sessionId -> compact(registry, sessions.get(), sessionId, summarizer));
         registry.provide(MemoryInspection.class, () -> sessionId -> inspect(registry, sessionId));
         registry.before(SessionHook.MODEL_CALL, call -> BeforeOutcome.proceed(call.with(fitted(call,
                 registry.get(TokenCounter.class), registry.get(ModelGateway.class), summarizer,
@@ -94,7 +95,8 @@ public final class MemoryPlugin implements Plugin {
                         })))));
     }
 
-    private int compact(SessionStore sessions, SessionId sessionId, ConversationSummarizer summarizer) {
+    private int compact(PluginRegistry registry, SessionStore sessions, SessionId sessionId,
+                        ConversationSummarizer summarizer) {
         Session session = sessions.find(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId.value()));
         if (session.agent() == null
@@ -110,7 +112,7 @@ public final class MemoryPlugin implements Plugin {
         }
         summaries.get().save(sessionId, new ConversationSummary(
                 summarizer.summarize(new AgentContext(session, session.agent(), null), "compaction-" + UUID.randomUUID(),
-                        session.agent().modelSettings(), summary, left),
+                        effectiveSettings(registry, session, session.agent()), summary, left),
                 left.get(left.size() - 1).id()));
         return left.size();
     }
@@ -222,7 +224,8 @@ public final class MemoryPlugin implements Plugin {
             }
             return asSent;
         }).toList();
-        Fit fit = fit(new Conversation(sessionId, MemoryConfig.of(agent), agent.modelSettings(), said), counter, model,
+        ModelSettings settings = effectiveSettings(registry, session, agent);
+        Fit fit = fit(new Conversation(sessionId, MemoryConfig.of(agent), settings, said), counter, model,
                 (message, note) -> { });
         // What would be summarised first is not sent as said either.
         Map<String, TurnMessage> sent = new HashMap<>();
@@ -237,7 +240,12 @@ public final class MemoryPlugin implements Plugin {
         int instructionTokens = counter.count(instructions);
         return new WorkingMemory(instructions, instructionTokens, summary, entries,
                 instructionTokens + summary.map(counter::count).orElse(0) + counter.count(fit.sent()),
-                model.contextWindowTokens(agent.modelSettings()));
+                model.contextWindowTokens(settings));
+    }
+
+    /** The model a turn of {@code session} runs on: the agent's settings over the resolvers' layers, as the turn takes them. */
+    private static ModelSettings effectiveSettings(PluginRegistry registry, Session session, AgentDefinition agent) {
+        return ModelSettingsResolver.effective(agent.modelSettings(), session, registry.all(ModelSettingsResolver.class));
     }
 
     /** What the summary does not cover; everything, when there is none or its last message is not in the history. */

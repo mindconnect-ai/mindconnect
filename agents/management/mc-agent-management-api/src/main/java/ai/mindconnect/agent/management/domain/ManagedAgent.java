@@ -3,6 +3,7 @@ package ai.mindconnect.agent.management.domain;
 import ai.mindconnect.agent.AgentId;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 
@@ -16,10 +17,13 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
  *                       instructions, model, tools, and in its metadata what
  *                       the capabilities read
  * @param group          the heading an agent is filed under in lists and
- *                       pickers; {@code null} for none
+ *                       pickers; empty for none
  * @param icon           the name of the symbol shown with the agent;
- *                       {@code null} to let the surface pick
- * @param welcomeMessage what an empty chat with this agent shows
+ *                       empty to let the surface pick
+ * @param welcomeMessage what an empty chat with this agent shows; empty for
+ *                       the surface's own greeting
+ * @param createdAt      when the management stored it; empty until then
+ * @param updatedAt      when it was last changed; empty until it is stored
  * @param version        counts the changes; a change says which version it
  *                       was made from, and is refused when that is not the
  *                       one stored any more
@@ -27,12 +31,12 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 public record ManagedAgent(
         AgentId id,
         AgentDefinition definition,
-        String group,
-        String icon,
-        String welcomeMessage,
+        Optional<String> group,
+        Optional<String> icon,
+        Optional<String> welcomeMessage,
         Status status,
-        Instant createdAt,
-        Instant updatedAt,
+        Optional<Instant> createdAt,
+        Optional<Instant> updatedAt,
         long version
 ) {
 
@@ -51,7 +55,8 @@ public record ManagedAgent(
 
     /** A new active agent around a definition, to be handed to {@code AgentManagement.create}. */
     public static ManagedAgent of(AgentDefinition definition) {
-        return new ManagedAgent(null, definition, null, null, null, Status.ACTIVE, null, null, 0);
+        return new ManagedAgent(null, definition, Optional.empty(), Optional.empty(), Optional.empty(),
+                Status.ACTIVE, Optional.empty(), Optional.empty(), 0);
     }
 
     public ManagedAgent withDefinition(AgentDefinition changed) {
@@ -62,8 +67,8 @@ public record ManagedAgent(
         return new ManagedAgent(id, definition, group, icon, welcomeMessage, changed, createdAt, updatedAt, version);
     }
 
-    /** How the agent is shown: its group, its symbol and what an empty chat with it says. */
-    public ManagedAgent shownAs(String group, String icon, String welcomeMessage) {
+    /** How the agent is shown: its group, its symbol and what an empty chat with it says; empty for none. */
+    public ManagedAgent shownAs(Optional<String> group, Optional<String> icon, Optional<String> welcomeMessage) {
         return new ManagedAgent(id, definition, group, icon, welcomeMessage, status, createdAt, updatedAt, version);
     }
 }

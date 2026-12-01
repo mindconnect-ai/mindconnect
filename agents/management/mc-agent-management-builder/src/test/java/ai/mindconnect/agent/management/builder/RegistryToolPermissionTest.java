@@ -121,7 +121,7 @@ class RegistryToolPermissionTest {
             @TempDir Path home) throws IOException, InterruptedException {
         Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"allow\": [\"deploy\"]}}");
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .settingsFiles(home).registryTool(deploy).subAgent(OPERATOR)
+                .settingsFiles(home).tool(deploy).agent(OPERATOR)
                 .permissionRule(PermissionRule.askEveryTime("deploy")).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
@@ -136,7 +136,7 @@ class RegistryToolPermissionTest {
             @TempDir Path home) throws IOException, InterruptedException {
         Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"allow\": [\"deploy\"]}}");
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .settingsFiles(home).registryTool(deploy).subAgent(OPERATOR)
+                .settingsFiles(home).tool(deploy).agent(OPERATOR)
                 .permissionRule(PermissionRule.ask("deploy")).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
@@ -160,7 +160,7 @@ class RegistryToolPermissionTest {
             @TempDir Path home) throws IOException, InterruptedException {
         Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"ask\": [\"deploy\"]}}");
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .settingsFiles(home).registryTool(deploy).subAgent(OPERATOR)
+                .settingsFiles(home).tool(deploy).agent(OPERATOR)
                 .permissionRule(PermissionRule.allow("deploy")).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
@@ -174,7 +174,7 @@ class RegistryToolPermissionTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.contribute(ToolFactory.class, ToolFactory.of(deploy));
         try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).modelGateway(model)
-                .plugin(new ToolRegistryPlugin()).subAgent(OPERATOR)
+                .plugin(new ToolRegistryPlugin()).agent(OPERATOR)
                 .permissionRule(PermissionRule.ask("deploy")).build()) {
             Turn turn = deployOnce(runtime);
 
@@ -233,7 +233,7 @@ class RegistryToolPermissionTest {
                 List.of(new ToolBinding("deploy", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
                 OPERATOR.maxRounds(), OPERATOR.metadata());
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .registryTool(deploy).subAgent(asking).unruledTools(PermissionEffect.ALLOW).build()) {
+                .tool(deploy).agent(asking).unruledTools(PermissionEffect.ALLOW).build()) {
             Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));
             Turn turn = deployOnce(runtime.sessionRuntime(), session);
 
@@ -250,12 +250,12 @@ class RegistryToolPermissionTest {
 
     private ManagementRuntimeBuilder installationOf(Tool tool) {
         return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .registryTool(tool).subAgent(OPERATOR);
+                .tool(tool).agent(OPERATOR);
     }
 
     private ManagementRuntime installation(PermissionRule... rule) {
         return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .registryTool(deploy).subAgent(OPERATOR).permissionRule(rule).build();
+                .tool(deploy).agent(OPERATOR).permissionRule(rule).build();
     }
 
     /** One turn in which the model calls deploy; the turn as it stands once it ended or waits. */

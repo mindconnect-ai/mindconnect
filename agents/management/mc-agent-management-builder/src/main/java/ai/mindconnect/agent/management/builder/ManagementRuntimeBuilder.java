@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -65,7 +66,7 @@ import ai.mindconnect.plugin.Setting;
  *
  * <p>Some methods of {@link SessionRuntimeBuilder} are not here, each for a reason. The tools of an
  * installation are the tool registry's, so that tool settings, permission rules and each user's own
- * tools apply to them: {@link #registryTool} stands for {@code tool}, and there is no
+ * tools apply to them: {@link #tool} stands for {@code tool}, and there is no
  * {@code toolResolver}, {@code tools(BuiltInTools)} — the built-in tools are on unless
  * {@link #userHomes} — or {@code mcpServer}. Directories of skills and agents are
  * {@link #skillFiles} and {@link #userAgents} in place of {@code skillDirectory} and
@@ -191,9 +192,9 @@ public final class ManagementRuntimeBuilder {
         return this;
     }
 
-    /** As {@link SessionRuntimeBuilder#subAgent}: an agent the sessions' agents find by name, beside stored ones. */
-    public ManagementRuntimeBuilder subAgent(AgentDefinition... agent) {
-        sessions.subAgent(agent);
+    /** As {@link SessionRuntimeBuilder#agent}: an agent other agents can find by name, beside stored ones. */
+    public ManagementRuntimeBuilder agent(AgentDefinition... agent) {
+        sessions.agent(agent);
         return this;
     }
 
@@ -204,14 +205,12 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
-     * Tools in the tool registry, beside the ones of the class path: offered to an agent that names
-     * one, and switched on for one user alone through the user's own tools; tool settings and
-     * permission rules apply to them as to any registry tool. Unlike {@link SessionRuntimeBuilder#tool},
-     * which offers a tool to the agents that name it and nothing more.
-     *
-     * <p>{@link #build()} fails when a tool of the class path has the same name.
+     * A tool of the program, as {@link SessionRuntimeBuilder#tool}: offered to an agent that names it.
+     * In a managed runtime it is a tool of the tool registry like the ones of the class path, so tool
+     * settings and permission rules apply to it and it can be switched on for one user alone (the
+     * user's own tools). {@link #build()} fails when a tool of the class path has the same name.
      */
-    public ManagementRuntimeBuilder registryTool(Tool... tool) {
+    public ManagementRuntimeBuilder tool(Tool... tool) {
         part.registryTools.addAll(List.of(tool));
         return this;
     }
@@ -256,11 +255,15 @@ public final class ManagementRuntimeBuilder {
      * Where the installation keeps its data in place of the files under the data directory: plugins
      * that provide the stores of sessions, agents, skills, tool settings, traces, todo lists, user
      * memories and the migration log — and of the users and the namespaces, which are otherwise kept
-     * on files beside them. Installed where the file stores would be. None: everything in memory.
-     * The turns' task queue is then in memory too, unless a plugin provides another.
+     * on files beside them. Installed where the file stores would be, in the order added. Called
+     * without a plugin: everything in memory. The turns' task queue is then in memory too, unless a
+     * plugin provides another. The {@link #dataDirectory data directory} is required all the same.
      */
-    public ManagementRuntimeBuilder stores(Plugin... store) {
-        part.stores = List.of(store);
+    public ManagementRuntimeBuilder store(Plugin... store) {
+        if (part.stores == null) {
+            part.stores = new ArrayList<>();
+        }
+        part.stores.addAll(List.of(store));
         return this;
     }
 
@@ -318,7 +321,7 @@ public final class ManagementRuntimeBuilder {
 
     /**
      * @throws IllegalStateException without a data directory, or when nothing provides a model
-     * @throws IllegalArgumentException when a {@link #registryTool} has the name of a tool of the class path
+     * @throws IllegalArgumentException when a {@link #tool} has the name of a tool of the class path
      */
     public ManagementRuntime build() {
         return ManagementRuntimeFactory.create(sessions, part);

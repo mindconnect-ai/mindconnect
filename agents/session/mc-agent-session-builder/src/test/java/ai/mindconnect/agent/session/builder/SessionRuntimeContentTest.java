@@ -18,6 +18,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /** A message with an image beside its text, in one call: the model is asked with both parts. */
@@ -55,6 +56,26 @@ class SessionRuntimeContentTest {
                 new ContentPart.Image(new ContentPart.MediaSource.Inline(
                         Base64.getEncoder().encodeToString(PIXEL), "image/png"), ContentPart.Image.Detail.AUTO,
                         "chart.png"));
+    }
+
+    @Test
+    void start_without_a_listener_takes_the_content_and_returns_the_ended_turn() throws Exception {
+        Path report = Files.write(directory.resolve("report.pdf"), PIXEL);
+        model.answer("Two pages.");
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("a", "Reads", "Read.")));
+
+            Turn turn = runtime.start(session.id(),
+                    List.of(ContentPart.text("How long is it?"), ContentPart.Document.of(report)));
+
+            assertThat(turn.outcome()).hasValueSatisfying(outcome -> assertThat(outcome.text()).isEqualTo("Two pages."));
+        }
+        TurnMessage asked = model.requests().get(0).messages().stream()
+                .filter(message -> message.type() == TurnMessage.Type.USER).reduce((first, second) -> second)
+                .orElseThrow();
+        assertThat(asked.content()).containsExactly(ContentPart.text("How long is it?"),
+                ContentPart.Document.of(PIXEL, "application/pdf", "report.pdf"));
     }
 
     @Test

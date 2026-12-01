@@ -60,7 +60,7 @@ class DefaultLlmChatGatewayFallbackTest {
     /** A config that names its fallbacks, plus a stub chat model behind it. */
     private LlmConfig config(String name, LlmChatModel chatModel, String... fallbacks) {
         LlmConfig config = new LlmConfig(LlmConfigId.random(), name, LlmModelProvider.of(name), name + "-model",
-                "http://localhost:1234", "key", 0.7, 2048, Map.of(), null, false, null, null, null, null, null)
+                "http://localhost:1234", "key", 0.7, 2048, Map.of(), null, false, null, null, null, null, null, List.of(), null)
                 .withFallbackModels(List.of(fallbacks));
         store.put(config.id(), config);
         chatModelByProvider.put(new LlmModelProviderId(name), (endpoint, request, handler, cancellation, listener) -> {

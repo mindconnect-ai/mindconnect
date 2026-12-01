@@ -104,18 +104,15 @@ public sealed interface SessionStreamEvent extends StreamEvent {
     }
 
     /**
-     * The turn broke off before it came to an outcome: it {@linkplain Failed failed}, or it was
-     * {@linkplain Cancelled cancelled}. Both are one kind on a stream, {@code error}, told apart by
-     * the {@code status} it is kept with.
+     * The turn broke off before it came to an outcome: it {@linkplain Failed failed} (kind
+     * {@code error}), or it was {@linkplain Cancelled cancelled} (kind {@code cancelled}). An event
+     * kept before cancelling had a kind of its own — {@code error} with the status
+     * {@code CANCELLED} — still reads as {@link Cancelled}.
      */
     sealed interface BrokenOff extends SessionStreamEvent {
 
         /** What happened, for a person. */
         String message();
-
-        @Override default String kind() {
-            return "error";
-        }
     }
 
     /**
@@ -125,6 +122,10 @@ public sealed interface SessionStreamEvent extends StreamEvent {
      * {@code failureKind}; an event kept without one reads back as {@code OTHER}.
      */
     record Failed(TurnFailure failure) implements BrokenOff {
+        @Override public String kind() {
+            return "error";
+        }
+
         @Override public String message() {
             return failure.message();
         }
@@ -139,8 +140,16 @@ public sealed interface SessionStreamEvent extends StreamEvent {
         }
     }
 
-    /** The turn was cancelled before it could end itself ({@link TurnStatus#CANCELLED}). */
+    /**
+     * The turn was cancelled before it could end itself ({@link TurnStatus#CANCELLED}): no failure,
+     * what whoever cancelled it asked for. Kept with the status {@code CANCELLED} and the
+     * {@code message}.
+     */
     record Cancelled(String message) implements BrokenOff {
+        @Override public String kind() {
+            return "cancelled";
+        }
+
         @Override public Map<String, Object> toDetails() {
             return StreamEvent.detailsOf("status", TurnStatus.CANCELLED.name(), "message", message);
         }
@@ -182,14 +191,19 @@ public sealed interface SessionStreamEvent extends StreamEvent {
         }
     }
 
-    /** A turn another turn started is over. */
-    record SubAgentDone(String agentName, String finalText) implements SessionStreamEvent {
+    /**
+     * A turn another turn started is over.
+     *
+     * @param text the sub-agent's answer, as {@link Done#text()} is a turn's; sent and kept under
+     *             {@code finalText}
+     */
+    record SubAgentDone(String agentName, String text) implements SessionStreamEvent {
         @Override public String kind() {
             return "sub_agent_done";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("agentName", agentName, "finalText", finalText);
+            return StreamEvent.detailsOf("agentName", agentName, "finalText", text);
         }
     }
 

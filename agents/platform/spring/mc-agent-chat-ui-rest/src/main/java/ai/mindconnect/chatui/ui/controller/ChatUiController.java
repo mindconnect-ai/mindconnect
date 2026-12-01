@@ -514,7 +514,7 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        String current = sessionOpt.get().title();
+        String current = sessionOpt.get().title().orElse(null);
 
         var form = ai.mindconnect.ui.model.UiForm.of("chat-rename-" + sessionId.value(), "Rename chat")
                 .field(ai.mindconnect.ui.model.UiField.text("title", "Title", current)
@@ -803,7 +803,7 @@ public class ChatUiController {
      * it no longer follows that agent, and the header must not claim it does.
      */
     private static boolean ownSettings(ManagedSession session) {
-        return session.agent() instanceof SessionAgent.Own own && own.origin() != null;
+        return session.agent().orElse(null) instanceof SessionAgent.Own own && own.origin() != null;
     }
 
     /**
@@ -812,7 +812,7 @@ public class ChatUiController {
      * stored agent and changed since.
      */
     private AgentId boundAgentId(ManagedSession session) {
-        return session.agent() instanceof SessionAgent.Ref ref ? ref.id() : null;
+        return session.agent().orElse(null) instanceof SessionAgent.Ref ref ? ref.id() : null;
     }
 
     /**
@@ -1337,8 +1337,7 @@ public class ChatUiController {
         // framework must not guess: it has no idea it is streaming a chat.
         // The session's own title first, the agent's name while the chat is
         // still untitled.
-        String returnLabel = session.title() != null && !session.title().isBlank()
-                ? session.title() : agentLabel;
+        String returnLabel = session.title().filter(title -> !title.isBlank()).orElse(agentLabel);
         page.withActiveStreams(java.util.List.of(
                 ai.mindconnect.ui.model.UiPage.ActiveStream.of(
                         channelId,
@@ -1511,7 +1510,7 @@ public class ChatUiController {
     private static String firstUserText(List<ai.mindconnect.agent.management.domain.ManagedMessage> history) {
         return history.stream()
                 .filter(m -> m.message().type() == ai.mindconnect.agent.loop.domain.TurnMessage.Type.USER)
-                .min(java.util.Comparator.comparingInt(ai.mindconnect.agent.management.domain.ManagedMessage::sequence))
+                .min(java.util.Comparator.comparingLong(ai.mindconnect.agent.management.domain.ManagedMessage::sequence))
                 .map(m -> m.message().text())
                 .orElse(null);
     }
@@ -1567,8 +1566,8 @@ public class ChatUiController {
      */
     @DeleteMapping("/sessions/{sessionId}/messages")
     public ResponseEntity<UiPatch> deleteMessages(@PathVariable("sessionId") String sessionIdValue,
-                                                   @RequestParam int fromSeq,
-                                                   @RequestParam int toSeq,
+                                                   @RequestParam long fromSeq,
+                                                   @RequestParam long toSeq,
                                                    @AuthenticationPrincipal OidcUser user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         log.info("DELETE /chat/api/sessions/{}/messages fromSeq={} toSeq={}", sessionId.value(), fromSeq, toSeq);
@@ -1580,7 +1579,7 @@ public class ChatUiController {
         if (toSeq != Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Messages are deleted from one on to the end of the conversation");
         }
-        sessionManagement.deleteMessagesFrom(sessionId, fromSeq);
+        sessionManagement.deleteFrom(sessionId, fromSeq);
 
         return ResponseEntity.ok(
                 buildChatPage(sessionOpt.get(), agentOpt.get()).headerOnly());
@@ -1648,7 +1647,7 @@ public class ChatUiController {
      */
     @PostMapping(value = "/sessions/{sessionId}/messages/{seq}/regenerate")
     public ResponseEntity<ai.mindconnect.ui.model.UiPatch> regenerate(@PathVariable("sessionId") String sessionIdValue,
-                                                 @PathVariable int seq,
+                                                 @PathVariable long seq,
                                                  @AuthenticationPrincipal OidcUser user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
@@ -1678,7 +1677,7 @@ public class ChatUiController {
         // Drop this message and everything after it; the turn below re-adds
         // the user message fresh, so deleting from `seq` inclusive avoids a
         // duplicate. toSeq = MAX_VALUE → delete to the end.
-        sessionManagement.deleteMessagesFrom(sessionId, seq);
+        sessionManagement.deleteFrom(sessionId, seq);
         log.info("Regenerate session={} from seq={} (deleted to end, re-running turn)", sessionId, seq);
 
         // initialRefresh=true: push the trimmed conversation to the client
@@ -1907,7 +1906,7 @@ public class ChatUiController {
                         drawToolMessage(appended.message(), taskId, live);
                     case SessionStreamEvent.SubAgentDone ended -> {
                         log.info("sub-agent done: {}", agentName);
-                        finishSubAgentCard(live, taskId, ended.finalText() == null ? "" : ended.finalText());
+                        finishSubAgentCard(live, taskId, ended.text() == null ? "" : ended.text());
                     }
                     default -> { }
                 }

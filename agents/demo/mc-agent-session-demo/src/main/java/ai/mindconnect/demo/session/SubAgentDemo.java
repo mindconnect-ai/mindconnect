@@ -23,7 +23,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * An agent that hands tasks to others: the assistant has neither web access nor the stock list and
- * names two sub-agents, which gives it {@code run_agent}. One comes from code: {@code subAgent(...)}
+ * names two sub-agents, which gives it {@code run_agent}. One comes from code: {@code agent(...)}
  * makes the web researcher known by name, with the shipped web tools. The other comes from a file:
  * {@code agentDirectory(path)} reads {@code stock-keeper.md}, whose front matter gives the description
  * and the tool, an annotated method the runtime was given; the file name is the agent's name. Each runs
@@ -75,7 +75,7 @@ public final class SubAgentDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 // One in code, one from a file: to the assistant they are the same.
-                .subAgent(researcher)
+                .agent(researcher)
                 .agentDirectory(agents)
                 .tools(BuiltInTools.in(Files.createTempDirectory("sub-agent-demo")))
                 .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))

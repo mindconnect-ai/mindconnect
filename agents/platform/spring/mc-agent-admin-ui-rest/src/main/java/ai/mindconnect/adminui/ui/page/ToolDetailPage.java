@@ -29,7 +29,7 @@ public final class ToolDetailPage extends AdminPage {
 
     @Override
     public UiPage render() {
-        return UiPage.of("/admin/agents/" + agent.id().value() + "/tools/" + ToolBindingId.of(tool).value(),
+        return UiPage.of("/admin/agents/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value(),
                 new ToolDetailComponent(agent, tool, toolRegistry, json).render());
     }
 }

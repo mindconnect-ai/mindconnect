@@ -57,7 +57,7 @@ class AgentLoopBuilderAgentTest {
 
         TurnOutcome outcome = new AgentLoopBuilder()
                 .modelGateway(model)
-                .agent(lead)
+                .turnAgent(lead)
                 .tool(tool("search"))
                 .tool(tool("bash"))
                 .skill(SkillDefinition.of("citations", "Use when citing.", "Cite."))

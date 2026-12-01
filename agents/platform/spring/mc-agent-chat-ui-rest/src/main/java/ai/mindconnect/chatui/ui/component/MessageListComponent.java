@@ -227,7 +227,7 @@ public final class MessageListComponent implements UiComponent {
         // Sort by sequenceNum to be safe — persisted ordering should already
         // be correct but the component does not trust upstream.
         List<ManagedMessage> sorted = history.stream()
-                .sorted(Comparator.comparingInt(ManagedMessage::sequence))
+                .sorted(Comparator.comparingLong(ManagedMessage::sequence))
                 .toList();
 
         List<ManagedMessage> chatMessages = sorted.stream()
@@ -245,7 +245,7 @@ public final class MessageListComponent implements UiComponent {
         // that came after the previous CHAT and before this one as their
         // own collapsible task card BEFORE the agent message — so the flow
         // reads top-to-bottom (user → tools → answer), Claude-style.
-        int prevAgentSeq = -1;
+        long prevAgentSeq = -1;
         for (ManagedMessage m : chatMessages) {
             boolean isUser = m.message().type() == TurnMessage.Type.USER;
             // Before a user message too: a turn that was cancelled or failed has
@@ -464,7 +464,7 @@ public final class MessageListComponent implements UiComponent {
 
 
     private void addWelcomeOrEmpty(UiList list) {
-        String welcome = agent.welcomeMessage();
+        String welcome = agent.welcomeMessage().orElse(null);
         if (welcome != null && !welcome.isBlank()) {
             list.item(UiList.Item.of("welcome", agent.definition().name())
                     .content(UiMarkdown.of("welcome-md", welcome)));
@@ -487,7 +487,7 @@ public final class MessageListComponent implements UiComponent {
      */
     public List<TaskCardComponent> allHistoricTaskCards() {
         List<ManagedMessage> sorted = history.stream()
-                .sorted(Comparator.comparingInt(ManagedMessage::sequence))
+                .sorted(Comparator.comparingLong(ManagedMessage::sequence))
                 .toList();
         return toolCallHistory().buildHistoricTaskCards(sorted, Integer.MIN_VALUE, Integer.MAX_VALUE);
     }
@@ -509,7 +509,7 @@ public final class MessageListComponent implements UiComponent {
     private java.util.Optional<ManagedMessage> lastAssistantMessage() {
         return history.stream()
                 .filter(m -> m.message().type() == TurnMessage.Type.ASSISTANT)
-                .max(Comparator.comparingInt(ManagedMessage::sequence));
+                .max(Comparator.comparingLong(ManagedMessage::sequence));
     }
 
     // ── Internal: the pieces this list is assembled from ───────────────────

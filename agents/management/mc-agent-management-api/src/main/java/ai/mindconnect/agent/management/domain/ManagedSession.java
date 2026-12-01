@@ -22,9 +22,9 @@ import ai.mindconnect.agent.loop.domain.Interruption;
  * through the runtime can set them from the start.
  *
  * @param parentId  the session this one stands under; empty at the top
- * @param agent     the agent the session runs on; {@code null} for a
- *                  session whose turns each bring their own
- * @param title     {@code null} until one was found or given
+ * @param agent     the agent the session runs on; empty for a session
+ *                  whose turns each bring their own
+ * @param title     empty until one was found or given
  * @param type      what kind of session it is, for a client that keeps
  *                  several kinds apart; {@link #CHAT} unless it says otherwise
  * @param metadata  everything the session's metadata holds, the entries
@@ -35,8 +35,8 @@ public record ManagedSession(
         SessionId id,
         UserId userId,
         Optional<SessionId> parentId,
-        SessionAgent agent,
-        String title,
+        Optional<SessionAgent> agent,
+        Optional<String> title,
         String type,
         Status status,
         SessionDirectories directories,
@@ -68,7 +68,6 @@ public record ManagedSession(
     /** The type of a session that names none: a conversation with a person. */
     public static final String CHAT = "chat";
 
-    /** The stored agent the session was opened with, where it was opened with one. */
     /**
      * Metadata key of the files attached to a session: a list of entries
      * with the fields of a {@link SessionAttachment}. What tells a model
@@ -85,11 +84,11 @@ public record ManagedSession(
                 .filter(Map.class::isInstance)
                 .map(entry -> (Map<?, ?>) entry)
                 .map(entry -> new SessionAttachment(
-                        entry.get("id") instanceof String id ? id : null,
+                        entry.get("id") instanceof String id ? Optional.of(id) : Optional.empty(),
                         String.valueOf(entry.get("name")),
-                        entry.get("mediaType") instanceof String mediaType ? mediaType : null,
+                        entry.get("mediaType") instanceof String mediaType ? Optional.of(mediaType) : Optional.empty(),
                         entry.get("sizeBytes") instanceof Number size ? size.longValue() : 0,
-                        entry.get("path") instanceof String path ? path : null))
+                        entry.get("path") instanceof String path ? Optional.of(path) : Optional.empty()))
                 .toList();
     }
 

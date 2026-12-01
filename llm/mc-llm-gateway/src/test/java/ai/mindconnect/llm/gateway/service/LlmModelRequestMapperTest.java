@@ -23,7 +23,7 @@ class LlmModelRequestMapperTest {
 
     private static LlmConfig claude(Map<String, Object> additionalParams) {
         return new LlmConfig(LlmConfigId.random(), "claude", StandardLlmModelProvider.ANTHROPIC, "claude-opus-4-8",
-                null, "sk-secret", 0.7, 8192, additionalParams, 200_000, false, null, null, null, null, null);
+                null, "sk-secret", 0.7, 8192, additionalParams, 200_000, false, null, null, null, null, null, List.of(), null);
     }
 
     @Test
@@ -71,7 +71,7 @@ class LlmModelRequestMapperTest {
         LlmConfig whisper = new LlmConfig(LlmConfigId.random(), "whisper", StandardLlmModelProvider.OPENAI,
                 "whisper-1", null, "key", 0.0, 0,
                 Map.of("language", "en", "prompt", "Mindconnect", "temperature", "0.2"),
-                null, false, null, null, null, LlmConfigType.SPEECH_TO_TEXT, null);
+                null, false, null, null, null, LlmConfigType.SPEECH_TO_TEXT, null, List.of(), null);
         LlmTranscriptionGatewayRequest recording = LlmTranscriptionGatewayRequest.of(
                 "audio".getBytes(StandardCharsets.UTF_8), "speech.webm", "audio/webm").withLanguage("de");
 

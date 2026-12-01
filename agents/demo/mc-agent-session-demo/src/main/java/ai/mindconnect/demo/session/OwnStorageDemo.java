@@ -26,7 +26,7 @@ import ai.mindconnect.plugin.Plugin;
  * Sessions and their messages in a store of the program's own instead of the shipped ones. The reader
  * learns the two ports to implement — {@code SessionRepository} for the sessions, {@code
  * SessionMessageRepository} for their messages, twelve methods in all — and the one builder call that
- * hands them over: a plugin made with {@code Plugin.provides} that provides both. The store here is a few maps; a real one
+ * hands them over: a plugin made with {@code Plugin.of} that provides both. The store here is a few maps; a real one
  * makes the same calls on its database, and makes each of them one transaction where the comment of
  * the port asks for "one step". The runtime gives each message its id and sorts what it reads; the
  * store gives the places and never gives one twice.
@@ -146,7 +146,7 @@ public final class OwnStorageDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 // In place of the sessions in memory: the program's own store, for both ports.
-                .plugin(Plugin.provides("user-store", registry -> {
+                .plugin(Plugin.of("user-store", registry -> {
                     registry.provide(SessionRepository.class, () -> store);
                     registry.provide(SessionMessageRepository.class, () -> store);
                 }))

@@ -77,7 +77,7 @@ public final class ToolTableComponent implements UiComponent {
 
         for (ToolBinding t : AgentSetting.tools(agent)) {
             table.row(Map.of(
-                "id",          ToolBindingId.of(t).value(),
+                "id",          ToolBindingId.ofOrRandom(t).value(),
                 "name",        t.name(),
                 "description", t.description().orElse(""),
                 "overrides",   overridesSummary(t),

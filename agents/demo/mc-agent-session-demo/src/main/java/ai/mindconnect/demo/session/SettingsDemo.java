@@ -3,7 +3,6 @@ package ai.mindconnect.demo.session;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Map;
-import java.util.Optional;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
@@ -66,8 +65,6 @@ public final class SettingsDemo {
                 String value;
                 try {
                     Object read = registry.setting(setting);
-                    // A setting that may stay unset reads as an Optional: its value, or nothing.
-                    read = read instanceof Optional<?> optional ? optional.map(String::valueOf).orElse("") : read;
                     // A key or a password is said to be set, never shown.
                     value = setting.key().matches(".*(key|password|secret).*")
                             ? (read.toString().isBlank() ? "(not set)" : "(set)")

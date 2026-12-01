@@ -136,7 +136,7 @@ public final class AgentFormComponent implements UiComponent {
                         .asEditable())
                 // A Lucide name. js/icon-picker.js grows a searchable grid out
                 // of this field; typed by hand it works just the same.
-                .field(UiField.text("icon", "Icon", isNew ? null : agent.icon())
+                .field(UiField.text("icon", "Icon", isNew ? null : agent.icon().orElse(null))
                         .asEditable()
                         .placeholder("bot, telescope, wand-sparkles, …")
                         .hint("Shown next to the agent in the list, the chat and the history"))
@@ -144,7 +144,7 @@ public final class AgentFormComponent implements UiComponent {
                         isNew ? null : definition.instructions())
                         .asEditable())
                 .field(UiField.text("welcomeMessage", "Welcome Message",
-                        isNew ? null : agent.welcomeMessage())
+                        isNew ? null : agent.welcomeMessage().orElse(null))
                         .asEditable())
                 .field(UiField.select("llmConfigName", "LLM Config",
                         isNew ? null : definition.modelSettings().model(), llmOptions)

@@ -81,7 +81,7 @@ public final class SessionTableComponent implements UiComponent {
         for (ManagedSession session : ofAgent) {
             table.row(Map.of(
                 "id",        session.id().value(),
-                "title",     session.title() != null ? session.title() : "(untitled)",
+                "title",     session.title().orElse("(untitled)"),
                 "status",    status(session.status()),
                 "userId",    session.userId() != null ? session.userId().value() : "",
                 "startedAt", session.createdAt() != null ? DT_FMT.format(session.createdAt()) : ""

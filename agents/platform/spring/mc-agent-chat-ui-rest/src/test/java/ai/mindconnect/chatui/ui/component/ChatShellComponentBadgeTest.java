@@ -18,7 +18,7 @@ class ChatShellComponentBadgeTest {
     /** A chat as the management API lists it. */
     private static ManagedSession chat(SessionId id, ManagedSession.Status status, Instant startedAt) {
         return new ManagedSession(id,
-                ai.mindconnect.agent.UserId.of("ada"), Optional.empty(), null, null, ManagedSession.CHAT,
+                ai.mindconnect.agent.UserId.of("ada"), Optional.empty(), Optional.empty(), Optional.empty(), ManagedSession.CHAT,
                 status, SessionDirectories.NONE, startedAt, java.util.Map.of());
     }
 

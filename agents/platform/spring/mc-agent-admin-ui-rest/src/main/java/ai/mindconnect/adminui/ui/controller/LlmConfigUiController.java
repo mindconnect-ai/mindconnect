@@ -33,6 +33,7 @@ import okhttp3.OkHttpClient;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -313,7 +314,7 @@ public class LlmConfigUiController {
      */
     private ModelListing<ProviderModelCatalog.Model> remoteModels(LlmModelProvider provider, String baseUrl, String apiKey) {
         LlmConfig probe = new LlmConfig(LlmConfigId.random(), "probe", provider, null, baseUrl, apiKey,
-                0, 0, Map.of(), null, false, null, null, null, LlmConfigType.CHAT, null);
+                0, 0, Map.of(), null, false, null, null, null, LlmConfigType.CHAT, null, List.of(), null);
         LlmConfig asked = probe;
         try {
             asked = LlmConfigResolver.resolved(probe, environment, encryption);

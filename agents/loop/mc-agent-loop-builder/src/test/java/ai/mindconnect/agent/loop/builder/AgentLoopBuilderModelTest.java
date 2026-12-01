@@ -71,7 +71,7 @@ class AgentLoopBuilderModelTest {
         String answer = new AgentLoopBuilder()
                 .chatGateway(chatGateway)
                 .defaultModel("fast")
-                .agent(lead)
+                .turnAgent(lead)
                 .agentResolver(AgentResolver.of(researcher))
                 .build()
                 .ask(new InMemoryTurnJournal(), "Go.");

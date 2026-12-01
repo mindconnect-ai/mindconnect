@@ -79,7 +79,7 @@ class FileSessionStoreContractTest extends SessionStoreContract {
                 "Skip vendor C.", Instant.parse("2026-11-29T10:01:00Z"));
         before.updateSteering(id, steering -> steering.with(message).closedFor(TurnId.of("t0")));
 
-        SessionSteering after = store().steering(id);
+        SessionSteering after = store().findSteering(id);
 
         assertThat(after.waiting()).containsExactly(message);
         assertThat(after.accepts(TurnId.of("t0"))).isFalse();

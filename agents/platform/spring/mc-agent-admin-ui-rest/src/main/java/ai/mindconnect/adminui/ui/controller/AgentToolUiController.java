@@ -121,7 +121,7 @@ public class AgentToolUiController {
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.of(t).equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(new ToolDetailPage(a, tool, toolRegistry, json).render());
     }
@@ -134,7 +134,7 @@ public class AgentToolUiController {
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.of(t).equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(new ToolFormPage(a, tool, toolRegistry, json).render());
     }
@@ -152,7 +152,7 @@ public class AgentToolUiController {
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.of(t).equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(toolTestDialog(a, tool, null, null));
     }
@@ -171,7 +171,7 @@ public class AgentToolUiController {
         var agentOpt = agents.find(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
-        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.of(t).equals(toolId)).findFirst().orElse(null);
+        var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
         var body = new FormBody(raw);
         String argsJson = body.str("arguments");
@@ -209,7 +209,7 @@ public class AgentToolUiController {
                         next.add(tool);
                         return next;
                     });
-                    return detail.page(idValue, "tools", ToolBindingId.of(tool).value(), user);
+                    return detail.page(idValue, "tools", ToolBindingId.ofOrRandom(tool).value(), user);
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -225,7 +225,7 @@ public class AgentToolUiController {
                 .map(a -> {
                     ToolBinding updated = form.tool(toolId, new FormBody(raw));
                     updateTools(id, tools -> tools.stream()
-                            .map(t -> ToolBindingId.of(t).equals(toolId) ? updated : t)
+                            .map(t -> ToolBindingId.ofOrRandom(t).equals(toolId) ? updated : t)
                             .toList());
                     return detail.page(idValue, "tools", toolId.value(), user);
                 })
@@ -242,7 +242,7 @@ public class AgentToolUiController {
         return agents.find(id)
                 .map(a -> {
                     ManagedAgent updated = updateTools(id, tools -> tools.stream()
-                            .filter(t -> !ToolBindingId.of(t).equals(toolId)).toList());
+                            .filter(t -> !ToolBindingId.ofOrRandom(t).equals(toolId)).toList());
                     return ResponseEntity.ok(detail.of(updated, user).refreshTools());
                 })
                 .orElse(ResponseEntity.notFound().build());

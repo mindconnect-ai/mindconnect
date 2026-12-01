@@ -6,17 +6,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.file.Path;
 import java.util.ConcurrentModificationException;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.io.TempDir;
+
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepository;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -41,7 +43,7 @@ class RepositoryAgentManagementTest {
         return Stream.of(
                 new InMemoryAgentRepository(NAMESPACES),
                 new FileAgentRepository(directory.resolve(String.valueOf(System.nanoTime())),
-                        new ObjectMapper().registerModule(new JavaTimeModule()), NAMESPACES));
+                        new JsonMapperFactory(List.of()).create().registerModule(new JavaTimeModule()), NAMESPACES));
     }
 
     private static AgentDefinition definition(String name) {
@@ -56,11 +58,12 @@ class RepositoryAgentManagementTest {
         AgentManagement agents = new RepositoryAgentManagement(repository);
 
         ManagedAgent created = agents.create(
-                ManagedAgent.of(definition("researcher")).shownAs("assistants", "telescope", "What shall I look up?"));
+                ManagedAgent.of(definition("researcher")).shownAs(Optional.of("assistants"), Optional.of("telescope"),
+                        Optional.of("What shall I look up?")));
 
         assertThat(created.id()).isNotNull();
         assertThat(created.version()).isEqualTo(1);
-        assertThat(created.createdAt()).isNotNull();
+        assertThat(created.createdAt()).isPresent();
         assertThat(agents.find(created.id())).contains(created);
         assertThat(agents.findByName("researcher")).contains(created);
         assertThat(created.definition()).as("as given, and saying whose it is")

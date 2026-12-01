@@ -197,11 +197,11 @@ public final class RepositorySessionManagement implements SessionManagement {
         return changed(sessionId, session -> {
             List<Object> attached = new ArrayList<>(without(session, file.name()));
             Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("id", file.id());
+            entry.put("id", file.id().orElse(null));
             entry.put("name", file.name());
-            entry.put("mediaType", file.mediaType());
+            entry.put("mediaType", file.mediaType().orElse(null));
             entry.put("sizeBytes", file.sizeBytes());
-            entry.put("path", file.path());
+            entry.put("path", file.path().orElse(null));
             // An entry cannot hold nothing: a file without an id, a media type or a path has no such field.
             entry.values().removeIf(java.util.Objects::isNull);
             attached.add(entry);
@@ -248,7 +248,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     @Override
     public Optional<AgentDefinition> agentOf(SessionId sessionId) {
         Session session = existing(sessionId);
-        if (agentOf(session) instanceof SessionAgent.Ref ref) {
+        if (agentOf(session).orElse(null) instanceof SessionAgent.Ref ref) {
             Optional<AgentDefinition> current = agents.find(ref.id()).map(ManagedAgent::definition);
             if (current.isPresent()) {
                 return current;
@@ -257,13 +257,13 @@ public final class RepositorySessionManagement implements SessionManagement {
         return Optional.ofNullable(session.agent());
     }
 
-    private static SessionAgent agentOf(Session session) {
+    private static Optional<SessionAgent> agentOf(Session session) {
         AgentId id = session.metadata().get(ManagedSession.AGENT_ID) instanceof String stored
                 ? AgentId.of(stored) : null;
         if (id != null && ManagedSession.REF.equals(session.metadata().get(ManagedSession.AGENT))) {
-            return new SessionAgent.Ref(id);
+            return Optional.of(new SessionAgent.Ref(id));
         }
-        return session.agent() == null ? null : new SessionAgent.Own(session.agent(), id);
+        return session.agent() == null ? Optional.empty() : Optional.of(new SessionAgent.Own(session.agent(), id));
     }
 
     @Override
@@ -298,15 +298,15 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public void deleteMessagesFrom(SessionId sessionId, int sequence) {
+    public void deleteFrom(SessionId sessionId, long sequence) {
         existing(sessionId);
-        store.deleteMessages(sessionId, sequence, Long.MAX_VALUE);
+        store.deleteRange(sessionId, sequence, Long.MAX_VALUE);
     }
 
     @Override
-    public int deleteMessages(SessionId sessionId, int from, int to) {
+    public int deleteRange(SessionId sessionId, long from, long to) {
         existing(sessionId);
-        return store.deleteMessages(sessionId, from, to);
+        return store.deleteRange(sessionId, from, to);
     }
 
     private ManagedSession changed(SessionId sessionId, UnaryOperator<Session> change) {
@@ -337,7 +337,8 @@ public final class RepositorySessionManagement implements SessionManagement {
                 session.userId(),
                 session.parentId(),
                 agentOf(session),
-                session.metadata().get(ManagedSession.TITLE) instanceof String title ? title : null,
+                session.metadata().get(ManagedSession.TITLE) instanceof String title ? Optional.of(title)
+                        : Optional.empty(),
                 session.metadata().get(ManagedSession.TYPE) instanceof String type ? type : ManagedSession.CHAT,
                 status,
                 new SessionDirectories(

@@ -20,8 +20,13 @@ try (AgentLoop loop = new AgentLoopBuilder()
                 .build())
         .instructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
         .tools(BuiltInTools.in(workspace).only("file_write", "file_read", "bash"))
+        .permissionRule(PermissionRule.allow("file_write"), PermissionRule.allow("bash"))
         .build()) {
 ```
+
+A tool that changes something (writing files, running commands) asks before it runs unless a rule
+allows it ([what asks for approval by default](../../../website/docs/agents/embedding.md#which-calls-ask));
+this demo works in a directory of its own, so it allows the two.
 
 ```
   calls file_write {path=numbers.txt, content=1 2 3 4 5}
@@ -52,8 +57,9 @@ mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.
 
 ## What it pulls in
 
-The loop of `mc-agent-loop-demo`, plus `mc-agent-loop-tools` (the tools from the tool SPI),
-`mc-agent-tools` (files, bash) and `mc-agent-tools-web` (web search and read; it brings the document
-converter, see `doc/known-gaps.md`).
+One dependency, `mc-agent-bundle` (type pom, version from `mc-bom`): the loop of
+`mc-agent-loop-demo` with `mc-agent-loop-tools` (the tools from the tool SPI), `mc-agent-tools`
+(files, bash) and `mc-agent-tools-web` (web search and read; it brings the document converter, see
+`doc/known-gaps.md`).
 
 Tools from an MCP server: [`mc-agent-mcp-demo`](../mc-agent-mcp-demo/README.md).

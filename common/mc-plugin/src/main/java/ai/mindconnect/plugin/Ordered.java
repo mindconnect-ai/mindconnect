@@ -6,7 +6,9 @@ package ai.mindconnect.plugin;
  * installed first stays first, so nothing moves where nobody states an order. A lambda cannot
  * implement it — {@link PluginRegistry#contribute(Class, Object, int)} and the hook methods that take
  * an {@code order} give it one. What "first" means is the contributed type's business and said
- * there: the first rule source asked, the first resolver that knows a name, the first hook to run.
+ * there: the first resolver that knows a name answers for it, the first hook runs outermost. Where
+ * the type decides on its own, order changes nothing: of the permission rules that cover a tool the
+ * strongest holds, whichever source it came from.
  *
  * <p>Services are not ordered: a later {@link PluginRegistry#provide provide} replaces an
  * earlier one.
@@ -16,7 +18,7 @@ package ai.mindconnect.plugin;
  */
 public interface Ordered {
 
-    /** Ahead of everything at the default: a company's rules a developer's settings cannot loosen. */
+    /** Ahead of everything at the default: a company's agent resolver whose names nobody else may answer. */
     int FIRST = -1000;
 
     /** Where a contribution or hook stands that states no order. */

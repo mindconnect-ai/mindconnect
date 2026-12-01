@@ -154,7 +154,7 @@ public final class SessionEventHub implements SessionEventPublisher {
                         case Happened happened -> {
                             SessionEvent said = happened.event();
                             boolean itsEnd = said.turnId().filter(turnId::equals).isPresent()
-                                    && (said.is(EventType.DONE) || said.is(EventType.ERROR));
+                                    && (said.is(EventType.DONE) || said.is(EventType.ERROR) || said.is(EventType.CANCELLED));
                             if (itsEnd ? over.compareAndSet(false, true) : !over.get()) {
                                 listener.onEvent(said);
                             }

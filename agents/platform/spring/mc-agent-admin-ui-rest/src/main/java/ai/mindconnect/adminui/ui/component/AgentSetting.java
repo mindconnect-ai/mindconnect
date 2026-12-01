@@ -45,11 +45,11 @@ public final class AgentSetting {
     }
 
     public static String group(ManagedAgent agent) {
-        return agent.group() == null || agent.group().isBlank() ? DEFAULT_GROUP : agent.group();
+        return agent.group().filter(group -> !group.isBlank()).orElse(DEFAULT_GROUP);
     }
 
     public static String icon(ManagedAgent agent) {
-        return agent.icon() == null || agent.icon().isBlank() ? DEFAULT_ICON : agent.icon();
+        return agent.icon().filter(icon -> !icon.isBlank()).orElse(DEFAULT_ICON);
     }
 
     /**

@@ -63,7 +63,7 @@ public final class TurnEventViewMapper {
                     : Optional.of(new TurnEventView.SubAgentStarted(task, started.agentName(), event.sessionId()));
             case SessionStreamEvent.SubAgentDone ended -> own ? Optional.empty()
                     : Optional.of(new TurnEventView.SubAgentDone(task, ended.agentName(), event.sessionId(),
-                            ended.finalText()));
+                            ended.text()));
             // How a turn broke off is told where its stream ends; the rest — a question that is no
             // approval, a whole message, a plugin's event — is nothing a client shows.
             default -> Optional.empty();

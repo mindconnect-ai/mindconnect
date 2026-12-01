@@ -140,7 +140,7 @@ class ChangingToolPermissionTest {
 
     private static Turn once(SessionRuntimeBuilder builder, AgentDefinition agent, CallingModel model)
             throws InterruptedException {
-        try (SessionRuntime runtime = builder.subAgent(agent).modelGateway(model).build()) {
+        try (SessionRuntime runtime = builder.agent(agent).modelGateway(model).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(agent));
             TurnService turns = runtime.turnService();
             TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."));

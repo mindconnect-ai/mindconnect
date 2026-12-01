@@ -107,7 +107,7 @@ class AgentClientTest {
         }
         registry = new DefaultPluginRegistry();
         runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
-                .registryTool(deploy).subAgent(LEAD).subAgent(OPERATOR)
+                .tool(deploy).agent(LEAD).agent(OPERATOR)
                 .without(SessionTitleGeneratorPlugin.class).build();
         return new AgentClient(registry);
     }

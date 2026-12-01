@@ -2,19 +2,21 @@ package ai.mindconnect.agent.management.domain;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * A file attached to a session.
  *
- * @param id        its id in the file store; {@code null} for a file that
- *                  is only named
+ * @param id        its id in the file store; empty for a file that is only
+ *                  named
  * @param name      what the file is called in the session; a session holds
  *                  one file of a name
- * @param mediaType as it was recorded; {@code null} where it is not known
- * @param path      where a copy lies on disk for the session's tools;
- *                  {@code null} for a file without one
+ * @param mediaType as it was recorded; empty where it is not known
+ * @param path      where a copy lies on disk for the session's tools; empty
+ *                  for a file without one
  */
-public record SessionAttachment(String id, String name, String mediaType, long sizeBytes, String path) {
+public record SessionAttachment(Optional<String> id, String name, Optional<String> mediaType, long sizeBytes,
+                                Optional<String> path) {
 
     /**
      * By media type, or by extension when the upload recorded none or only
@@ -22,21 +24,22 @@ public record SessionAttachment(String id, String name, String mediaType, long s
      * drag-and-drop sources send for anything.
      */
     public boolean isImage() {
-        return says() ? mediaType.toLowerCase(Locale.ROOT).startsWith("image/")
+        return says() ? mediaType.orElseThrow().toLowerCase(Locale.ROOT).startsWith("image/")
                 : List.of("png", "jpg", "jpeg", "gif", "webp").contains(extension());
     }
 
     /** The one document kind the vision-capable providers read inline. */
     public boolean isPdf() {
-        return says() ? mediaType.equalsIgnoreCase("application/pdf") : extension().equals("pdf");
+        return says() ? mediaType.orElseThrow().equalsIgnoreCase("application/pdf") : extension().equals("pdf");
     }
 
     public SessionAttachment withPath(String path) {
-        return new SessionAttachment(id, name, mediaType, sizeBytes, path);
+        return new SessionAttachment(id, name, mediaType, sizeBytes, Optional.of(path));
     }
 
     private boolean says() {
-        return mediaType != null && !mediaType.isBlank() && !mediaType.equalsIgnoreCase("application/octet-stream");
+        return mediaType.filter(type -> !type.isBlank() && !type.equalsIgnoreCase("application/octet-stream"))
+                .isPresent();
     }
 
     private String extension() {

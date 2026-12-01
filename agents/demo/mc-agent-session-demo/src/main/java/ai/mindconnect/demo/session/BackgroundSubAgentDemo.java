@@ -70,7 +70,7 @@ public final class BackgroundSubAgentDemo {
                         .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .subAgent(researcher)
+                .agent(researcher)
                 // Offered only to the agent that names it: the researcher.
                 .tool(MethodTool.of(BackgroundSubAgentDemo::archiveSearch))
                 .build()) {

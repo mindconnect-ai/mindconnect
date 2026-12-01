@@ -68,9 +68,9 @@ class StoredUserToolSourceTest {
         assertThat(refs.get(0).needsApproval()).isFalse();
         assertThat(refs.get(1).needsApproval()).isTrue();
         // Two rows, two ids — and stable across calls.
-        assertThat(refs).extracting(ref -> ToolBindingId.of(ref).value()).doesNotHaveDuplicates()
+        assertThat(refs).extracting(ref -> ToolBindingId.ofOrRandom(ref).value()).doesNotHaveDuplicates()
                 .containsExactlyElementsOf(withSets.apply(ALICE, ASSISTANT, List.of()).stream()
-                        .map(ref -> ToolBindingId.of(ref).value()).toList());
+                        .map(ref -> ToolBindingId.ofOrRandom(ref).value()).toList());
     }
 
     @Test
@@ -253,8 +253,8 @@ class StoredUserToolSourceTest {
         // anything keyed by it meaningless.
         service.add(ALICE, NewUserTool.of("web_search").build());
 
-        assertThat(ToolBindingId.of(source.apply(ALICE, ASSISTANT, List.of()).get(0)))
-                .isEqualTo(ToolBindingId.of(source.apply(ALICE, ASSISTANT, List.of()).get(0)));
+        assertThat(ToolBindingId.ofOrRandom(source.apply(ALICE, ASSISTANT, List.of()).get(0)))
+                .isEqualTo(ToolBindingId.ofOrRandom(source.apply(ALICE, ASSISTANT, List.of()).get(0)));
     }
 
     /** The in-memory adapter lives in mc-user; this module's tests bring their own. */

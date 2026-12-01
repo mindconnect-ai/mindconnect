@@ -49,7 +49,7 @@ public final class LoopAndSessionDemo {
                 "You answer questions about the warehouse in one sentence. Use the tools.").withTools(List.of("in_stock"));
         String question = "How many desks are in stock?";
 
-        try (AgentLoop loop = new AgentLoopBuilder().model(model).agent(assistant)
+        try (AgentLoop loop = new AgentLoopBuilder().model(model).turnAgent(assistant)
                 .toolResolver(MethodToolResolver.of(new Warehouse())).build()) {
             System.out.println("loop:    " + loop.ask(new InMemoryTurnJournal(), question));
         }

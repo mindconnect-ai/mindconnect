@@ -55,7 +55,7 @@ public final class SessionStatusDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .dataDirectory(Files.createTempDirectory("session-status-demo"))
-                .registryTool(RESTART_SERVICE, new AskUserTool())
+                .tool(RESTART_SERVICE, new AskUserTool())
                 .build()) {
             String[][] work = {
                     {"Greeting", "Say hello."},
@@ -70,17 +70,17 @@ public final class SessionStatusDemo {
             print(runtime, ada);
 
             TurnService turns = runtime.sessionRuntime().turnService();
-            for (ManagedSession managed : runtime.sessionManagement().list(ada)) {
-                for (Interruption open : turns.openInterruptions(managed.id())) {
+            for (ManagedSession managedSession : runtime.sessionManagement().list(ada)) {
+                for (Interruption open : turns.openInterruptions(managedSession.id())) {
                     if (Interruption.TOOL_APPROVAL.equals(open.kind())) {
-                        System.out.println(managed.title() + ": allow " + open.call().toolName() + "? yes");
-                        turns.answer(managed.id(), InterruptionAnswer.approve(open.id()));
+                        System.out.println(managedSession.title().orElse("") + ": allow " + open.call().toolName() + "? yes");
+                        turns.answer(managedSession.id(), InterruptionAnswer.approve(open.id()));
                     } else {
-                        System.out.println(managed.title() + ": " + open.question().orElseThrow() + " Grace");
-                        turns.answer(managed.id(), InterruptionAnswer.text(open.id(), "Grace"));
+                        System.out.println(managedSession.title().orElse("") + ": " + open.question().orElseThrow() + " Grace");
+                        turns.answer(managedSession.id(), InterruptionAnswer.text(open.id(), "Grace"));
                     }
                 }
-                runtime.sessionRuntime().awaitIdle(managed.id(), Duration.ofMinutes(1));
+                runtime.sessionRuntime().awaitIdle(managedSession.id(), Duration.ofMinutes(1));
             }
             print(runtime, ada);
         }
@@ -89,6 +89,6 @@ public final class SessionStatusDemo {
     private static void print(ManagementRuntime runtime, UserId user) {
         System.out.println("ada's sessions:");
         runtime.sessionManagement().list(user).forEach(managed ->
-                System.out.printf("  %-16s %s%n", managed.title(), managed.status()));
+                System.out.printf("  %-16s %s%n", managed.title().orElse(""), managed.status()));
     }
 }

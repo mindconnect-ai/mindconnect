@@ -94,7 +94,7 @@ public final class ChatPage {
         this.sessionId = session.id();
         this.json = json;
         this.messages = new MessageListComponent(sessionId, agent, history, memory, subAgentTree, json)
-                .withSessionTitle(session.title())
+                .withSessionTitle(session.title().orElse(null))
                 .withParentSession(session.parentId().orElse(null));
         this.chatForm = new ChatFormComponent(sessionId, ChatAgent.id(agent), streaming)
                 .withModelLabel(ChatAgent.model(agent))
@@ -151,7 +151,7 @@ public final class ChatPage {
         // Only a chat that references a registry agent has an agent to go
         // back to. An inline session agent's id resolves to nothing, so the
         // link would land on an agent page for an agent that does not exist.
-        boolean registryAgent = session.agent() == null || session.agent() instanceof SessionAgent.Ref;
+        boolean registryAgent = session.agent().map(SessionAgent.Ref.class::isInstance).orElse(true);
         if (registryAgent && session.agentId().isPresent()) {
             String back = links.backHref(
                     session.agentId().get(), sessionId);

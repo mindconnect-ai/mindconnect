@@ -27,7 +27,7 @@ public final class AgentToolBinding {
      */
     public static ToolBinding of(ToolBinding binding) {
         return binding
-                .withMetadata(ToolBindingId.METADATA_KEY, ToolBindingId.of(binding).value())
+                .withMetadata(ToolBindingId.METADATA_KEY, ToolBindingId.ofOrRandom(binding).value())
                 .withOverrides(binding.overrides());
     }
 }

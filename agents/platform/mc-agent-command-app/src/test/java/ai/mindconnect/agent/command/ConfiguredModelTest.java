@@ -98,6 +98,7 @@ class ConfiguredModelTest {
             assertThat(config.model()).isEqualTo(ConfiguredModel.DEFAULT_MODEL);
             assertThat(config.provider()).isEqualTo(StandardLlmModelProvider.OPENAI);
             assertThat(config.apiKey()).isEqualTo("${OPENAI_API_KEY}");
+            assertThat(config.contextWindowTokens()).isEqualTo(922_000);
         }
     }
 

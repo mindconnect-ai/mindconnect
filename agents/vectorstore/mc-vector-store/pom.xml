@@ -14,9 +14,9 @@
     <artifactId>mc-vector-store</artifactId>
     <name>mc-vector-store</name>
     <packaging>jar</packaging>
-    <description>Vector store SPI (chunks, similarity search, backends via ServiceLoader) plus the
-        built-in file-persisted in-memory backend with lazy per-store loading and idle eviction.
-        Heavier backends (pgvector, ...) live in sibling modules.</description>
+    <description>The embedding index (chunks, metadata filters, similarity search) and its
+        in-memory backend, with its entries kept on files. Heavier backends (pgvector, ...) live in
+        sibling modules.</description>
 
     <dependencies>
         <dependency>

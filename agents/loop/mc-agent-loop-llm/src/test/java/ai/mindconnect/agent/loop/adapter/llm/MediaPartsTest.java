@@ -29,7 +29,7 @@ class MediaPartsTest {
 
     private static LlmConfig model(Set<LlmCapability> capabilities) {
         return new LlmConfig(LlmConfigId.random(), "model", StandardLlmModelProvider.OPENAI, "some-model", "https://example",
-                "key", 0.7, 4096, Map.of(), null, false, null, null, null, null, capabilities);
+                "key", 0.7, 4096, Map.of(), null, false, null, null, null, null, capabilities, List.of(), null);
     }
 
     private static TurnMessage inTurn(String turnId) {

@@ -26,10 +26,10 @@ public record ToolBindingId(String value) implements EntityId {
     }
 
     /**
-     * The id {@code binding} carries; a fresh one when it carries none, as a binding written by
-     * hand or by a program may not.
+     * The id {@code binding} carries; a fresh one on every call when it carries none, as a binding
+     * written by hand or by a program may not — so two calls on such a binding never agree.
      */
-    public static ToolBindingId of(ToolBinding binding) {
+    public static ToolBindingId ofOrRandom(ToolBinding binding) {
         return binding.metadata().get(METADATA_KEY) instanceof String id ? of(id) : random();
     }
 

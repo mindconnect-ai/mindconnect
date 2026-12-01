@@ -196,7 +196,7 @@ public class DungeonController {
                 throw new IllegalStateException(turn.failure().map(TurnFailure::message)
                         .orElse("the turn ended " + turn.status().name().toLowerCase(java.util.Locale.ROOT)));
             }
-            return turn.outcome().get().text();
+            return turn.outcome().orElseThrow().text();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             registry.get(TurnService.class).cancel(turnId);

@@ -54,12 +54,7 @@ final class SettingsFiles implements PermissionRuleSource, ModelSettingsResolver
             if (project != null && !"allow".equals(list)) {
                 tools.addAll(project.permissions(list));
             }
-            tools.forEach(tool -> rules.add(switch (list) {
-                case "deny" -> PermissionRule.deny(tool);
-                case "askEveryTime" -> PermissionRule.askEveryTime(tool);
-                case "ask" -> PermissionRule.ask(tool);
-                default -> PermissionRule.allow(tool);
-            }));
+            tools.forEach(tool -> rules.add(SettingsFile.rule(list, tool)));
         }
         return rules;
     }

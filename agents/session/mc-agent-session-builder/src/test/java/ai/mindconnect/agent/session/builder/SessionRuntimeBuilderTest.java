@@ -70,7 +70,7 @@ class SessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .modelGateway(model)
-                .subAgent(ASSISTANT)
+                .agent(ASSISTANT)
                 .tool(weather())
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
@@ -98,7 +98,7 @@ class SessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .modelGateway(model)
-                .subAgent(ASSISTANT)
+                .agent(ASSISTANT)
                 .toolResolver(resolver)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
@@ -143,7 +143,7 @@ class SessionRuntimeBuilderTest {
 
     @Test
     void a_runtime_without_a_model_is_not_built() {
-        assertThatThrownBy(() -> new SessionRuntimeBuilder().subAgent(ASSISTANT).build())
+        assertThatThrownBy(() -> new SessionRuntimeBuilder().agent(ASSISTANT).build())
                 .isInstanceOf(IllegalStateException.class).hasMessageStartingWith("A runtime needs a model");
     }
 

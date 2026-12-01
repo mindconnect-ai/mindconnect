@@ -14,8 +14,8 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -51,15 +51,18 @@ public final class ImageDemo {
             Session session = runtime.openSession(assistant);
             System.out.println("> " + QUESTION + " [image attached]");
             Turn turn = askWithImage(runtime, session.id(), triangle());
-            Usage usage = turn.outcome().orElseThrow().usage();
+            Usage usage = runtime.usage(session.id()).total();
             System.out.printf("%n[%s, %d tokens in, %d out]%n", turn.status(), usage.inputTokens(), usage.outputTokens());
         }
     }
 
     /** Asks {@link #QUESTION} with {@code image} beside it and waits for the turn, printing the answer as it streams. */
     static Turn askWithImage(SessionRuntime runtime, SessionId session, ContentPart.Image image) {
-        return runtime.start(session, List.of(new ContentPart.Text(QUESTION), image), event ->
-                event.as(EventType.TEXT_DELTA).ifPresent(delta -> System.out.print(delta.text())));
+        return runtime.start(session, List.of(ContentPart.text(QUESTION), image), event -> {
+            if (event.event() instanceof TurnStreamEvent.TextDelta delta) {
+                System.out.print(delta.text());
+            }
+        });
     }
 
     /** A green triangle with a white "73" on it, as an inline PNG. */

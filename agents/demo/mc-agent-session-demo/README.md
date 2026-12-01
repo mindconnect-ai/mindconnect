@@ -45,7 +45,7 @@ may stop to ask.
 | [`ApprovalDemo`](src/main/java/ai/mindconnect/demo/session/ApprovalDemo.java) | `permissionRule(PermissionRule.ask("bash"))`: each bash call waits for `y`/`n`, `runtime.resume` carries the answers |
 | [`BackgroundApprovalDemo`](src/main/java/ai/mindconnect/demo/session/BackgroundApprovalDemo.java) | a background sub-agent's approval heard on the lead's session stream (`ApprovalRequested`); `awaitIdle(session, timeout)` returns `NEEDS_ANSWER`, the program answers the session with `turnService().answer(session, …)` and waits again until `IDLE`; `setting(PermissionPlugin.APPROVAL_TIME_LIMIT, …)` |
 | [`SkillDemo`](src/main/java/ai/mindconnect/demo/session/SkillDemo.java) | a skill from a `SKILL.md` file, `skillDirectory(path)`, and one written in code, `skill(...)`; the agent loads the one it needs |
-| [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `withSubAgents(List.of(...))`: a web researcher given in code, `subAgent(...)`, and a stock keeper from an agent file, `agentDirectory(path)`, whose tool is an annotated method; each in a session of its own |
+| [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `withSubAgents(List.of(...))`: a web researcher given in code, `agent(...)`, and a stock keeper from an agent file, `agentDirectory(path)`, whose tool is an annotated method; each in a session of its own |
 | [`LeadAgentDemo`](src/main/java/ai/mindconnect/demo/session/LeadAgentDemo.java) | a lead agent plans, hands the parts to sub-agents, hears from one while it works (`send_to_parent`), checks the copywriter's text with a tool only the lead has (`MethodTool`), which holds the house rules, and asks for rework; printed from the events of the lead's session and its sub-agents'; `awaitIdle` waits for the lead's further turns |
 | [`SteeringDemo`](src/main/java/ai/mindconnect/demo/session/SteeringDemo.java) | a listener of `start` steers the running turn with `steer(session, …)` when the first tool call starts; the turn takes the message up once that call is done, and the session stream tells when |
 | [`FollowUpDemo`](src/main/java/ai/mindconnect/demo/session/FollowUpDemo.java) | `followUp` queues a second question as the next turn while the first runs, `attach` follows each |
@@ -56,7 +56,7 @@ may stop to ask.
 | [`ModelCallHookDemo`](src/main/java/ai/mindconnect/demo/session/ModelCallHookDemo.java) | a hook on `SessionHook.MODEL_CALL`, `plugin(Plugin.before(...))`, changes what the model reads, not what the session stores |
 | [`BashGuardDemo`](src/main/java/ai/mindconnect/demo/session/BashGuardDemo.java) | a plugin of its own steps in before every tool call (`SessionHook.TOOL_CALL`) and refuses bash commands with a forbidden pattern; the refusal is the tool's result, and the agent carries on |
 | [`RedactionDemo`](src/main/java/ai/mindconnect/demo/session/RedactionDemo.java) + [`RedactionPlugin`](src/main/java/ai/mindconnect/demo/session/RedactionPlugin.java) | names (and the session owner's), e-mail addresses and phone numbers as placeholders for every model call of the session — turn, title, summary — the originals for tools, session and user, also in the streamed answer |
-| [`OwnStorageDemo`](src/main/java/ai/mindconnect/demo/session/OwnStorageDemo.java) | the program's own store for sessions and messages: the two ports `SessionRepository` and `SessionMessageRepository`, twelve methods, provided by one `Plugin.provides(…)` given to `plugin(…)`; after the turn the program's map holds the conversation. Its test runs `SessionStoreContract` (the `mc-agent-session` test-jar) against the store, as a program would test its own |
+| [`OwnStorageDemo`](src/main/java/ai/mindconnect/demo/session/OwnStorageDemo.java) | the program's own store for sessions and messages: the two ports `SessionRepository` and `SessionMessageRepository`, twelve methods, provided by one `Plugin.of(…)` given to `plugin(…)`; after the turn the program's map holds the conversation. Its test runs `SessionStoreContract` (the `mc-agent-session` test-jar) against the store, as a program would test its own |
 | [`RestartDemo`](src/main/java/ai/mindconnect/demo/session/RestartDemo.java) | `FileSessionRepositoryPlugin` and a data directory: a second runtime resumes the session with `session(sessionId)` |
 | [`SettingsDemo`](src/main/java/ai/mindconnect/demo/session/SettingsDemo.java) | plugin and tool settings in code (`setting(SubAgentPlugin.MAX_DEPTH, 3)`, `setting(WebSearchToolFactory.API_KEY, …)`) and from a `SettingSource`, and the list of every setting the runtime has; no model call |
 | [`LoopAndSessionDemo`](src/main/java/ai/mindconnect/demo/session/LoopAndSessionDemo.java) | one `AgentDefinition` on the bare loop and in a session |
@@ -77,11 +77,11 @@ printf 'y\n' | mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:
 
 ```
 mc-agent-session-demo
-+- mc-agent-session-builder       -> the session runtime, the task queue, the default plugins, mc-agent-loop-builder
-+- mc-llm-builder, mc-llm-model-standard, mc-agent-loop-llm   (the model, optional in the builders)
-+- mc-agent-loop-tool-annotation  (@ToolMethod)
-+- mc-agent-loop-tools, mc-agent-tools, mc-agent-tools-web    (BuiltInTools and the shipped tools)
-+- mc-agent-session-file          (RestartDemo)
++- mc-agent-bundle (type pom)     -> the loop and the session builder, the model (mc-llm-builder,
+|                                    mc-llm-model-standard, mc-agent-loop-llm), the built-in tools,
+|                                    @ToolMethod, sessions and turns on files (RestartDemo)
 +- mc-agent-session test-jar      (test scope: SessionStoreContract, for OwnStorageDemoTest)
 \- slf4j-simple (runtime; simplelogger.properties keeps the libraries at WARN)
 ```
+
+Outside this repository, import `mc-bom` and leave the version out.

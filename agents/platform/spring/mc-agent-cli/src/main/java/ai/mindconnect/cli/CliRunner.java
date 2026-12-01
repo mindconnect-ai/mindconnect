@@ -341,7 +341,7 @@ public class CliRunner implements CommandLineRunner {
 
     private String sessionLabel(ManagedSession session) {
         String date = DATE_FMT.format(session.createdAt());
-        String title = session.title() != null ? session.title() : "(untitled)";
+        String title = session.title().orElse("(untitled)");
         return title + "  [" + date + "]  " + session.id().value().substring(0, 8) + "…";
     }
 
@@ -423,7 +423,7 @@ public class CliRunner implements CommandLineRunner {
                                 List<ManagedMessage> history, Integer pairLimit) {
         if (history.isEmpty()) {
             String welcome = session.agentId().flatMap(client::findAgent)
-                    .map(ManagedAgent::welcomeMessage).orElse(null);
+                    .flatMap(ManagedAgent::welcomeMessage).orElse(null);
             if (welcome != null && !welcome.isBlank()) {
                 System.out.println("\nAgent:\n" + welcome);
             } else {
@@ -433,7 +433,7 @@ public class CliRunner implements CommandLineRunner {
         }
 
         // If a pair limit is set, find the sequence number from which onwards we render.
-        int minSeqToShow = Integer.MIN_VALUE;
+        long minSeqToShow = Long.MIN_VALUE;
         if (pairLimit != null) {
             // Walk backwards over CHAT messages, count user→agent pairs.
             int pairsCounted = 0;
@@ -880,7 +880,7 @@ public class CliRunner implements CommandLineRunner {
         java.util.function.IntSupplier lastSeq = () -> {
             if (cachedLast[0] == Integer.MIN_VALUE) {
                 java.util.List<ManagedMessage> hist = client.loadHistory(session.id());
-                cachedLast[0] = hist.stream().mapToInt(ManagedMessage::sequence).max().orElse(0);
+                cachedLast[0] = Math.toIntExact(hist.stream().mapToLong(ManagedMessage::sequence).max().orElse(0));
             }
             return cachedLast[0];
         };
@@ -995,20 +995,20 @@ public class CliRunner implements CommandLineRunner {
         }
 
         // One entry per tool call, in the order they were made.
-        record Entry(int seq, String resultMessageId, String time, String toolName,
+        record Entry(long seq, String resultMessageId, String time, String toolName,
                      java.util.Map<String, Object> arguments, String result, Long durationMs) {}
         java.util.List<Entry> entries = new java.util.ArrayList<>();
         for (ManagedMessage m : history) {
             for (ToolCall call : m.message().toolCalls()) {
                 ManagedMessage resultMsg = call.callId() != null ? resultsByCallId.get(call.callId()) : null;
                 String resultText = "(no result yet)";
-                int seq = m.sequence();
+                long seq = m.sequence();
                 String resultMessageId = null;
                 Long durationMs = null;
                 if (resultMsg != null) {
                     seq = resultMsg.sequence();
                     resultMessageId = resultMsg.id();
-                    durationMs = resultMsg.durationMillis();
+                    durationMs = resultMsg.durationMillis().isPresent() ? resultMsg.durationMillis().getAsLong() : null;
                     resultText = resultMsg.message().text();
                 }
                 entries.add(new Entry(seq, resultMessageId, time(m),
@@ -1028,9 +1028,9 @@ public class CliRunner implements CommandLineRunner {
         if (arg == null || arg.isEmpty()) {
             // Default: tool calls executed for the current turn — i.e. since the
             // last USER chat message. If there's no user message yet, show all.
-            int lastUserSeq = history.stream()
+            long lastUserSeq = history.stream()
                     .filter(CliRunner::isFromUser)
-                    .mapToInt(ManagedMessage::sequence)
+                    .mapToLong(ManagedMessage::sequence)
                     .max().orElse(0);
             shown = entries.stream().filter(e -> e.seq() >= lastUserSeq).toList();
             title = lastUserSeq > 0
@@ -1101,9 +1101,9 @@ public class CliRunner implements CommandLineRunner {
         java.util.List<ManagedMessage> shown;
         String title;
         if (arg == null || arg.isEmpty()) {
-            int lastUserSeq = history.stream()
+            long lastUserSeq = history.stream()
                     .filter(CliRunner::isFromUser)
-                    .mapToInt(ManagedMessage::sequence)
+                    .mapToLong(ManagedMessage::sequence)
                     .max().orElse(0);
             shown = history.stream().filter(m -> m.sequence() >= lastUserSeq).toList();
             title = lastUserSeq > 0
@@ -1137,8 +1137,8 @@ public class CliRunner implements CommandLineRunner {
             String role = isFromUser(m) ? "USER" : "AGENT";
             String type = m.message().type().name();
             String time = time(m);
-            String tokens = m.tokens() != null ? m.tokens() + "t" : "—";
-            String dur = m.durationMillis() != null ? "  (" + m.durationMillis() + "ms)" : "";
+            String tokens = m.tokens().isPresent() ? m.tokens().getAsInt() + "t" : "—";
+            String dur = m.durationMillis().isPresent() ? "  (" + m.durationMillis().getAsLong() + "ms)" : "";
             String compressedTag = shownAs(m) != null ? "  \033[33m[compressed]\033[0m" : "";
             System.out.printf("  seq=%-3d %-12s %-6s [%s]  %s%s%s%n",
                     m.sequence(), type, role, time, tokens, dur, compressedTag);
@@ -1306,8 +1306,8 @@ public class CliRunner implements CommandLineRunner {
             meta.put("type",           msg.message().type());
             meta.put("sequence",       msg.sequence());
             meta.put("sentAt",         msg.sentAt() == null ? null : msg.sentAt().toString());
-            meta.put("tokens",         msg.tokens());
-            meta.put("durationMillis", msg.durationMillis());
+            meta.put("tokens",         msg.tokens().isPresent() ? msg.tokens().getAsInt() : null);
+            meta.put("durationMillis", msg.durationMillis().isPresent() ? msg.durationMillis().getAsLong() : null);
             if (!msg.message().toolCalls().isEmpty()) {
                 meta.put("toolCalls", msg.message().toolCalls());
             }

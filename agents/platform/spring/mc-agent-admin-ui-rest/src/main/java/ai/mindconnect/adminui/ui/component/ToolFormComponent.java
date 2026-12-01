@@ -58,7 +58,7 @@ public final class ToolFormComponent implements UiComponent {
 
     @Override
     public String id() {
-        return tool == null ? "tool-new-" + agent.id().value() : "tool-" + ToolBindingId.of(tool).value();
+        return tool == null ? "tool-new-" + agent.id().value() : "tool-" + ToolBindingId.ofOrRandom(tool).value();
     }
 
     @Override
@@ -164,13 +164,13 @@ public final class ToolFormComponent implements UiComponent {
                                 + "nothing is lost. Leave blank for the agent's limit"));
 
         String backHref = "/admin/agents/" + agent.id().value() + "?section=tools"
-                + (isNew ? "" : "&row=" + ToolBindingId.of(tool).value());
+                + (isNew ? "" : "&row=" + ToolBindingId.ofOrRandom(tool).value());
 
         form.action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
                                 ? trigger(on(AgentToolUiController.class).addTool(agent.id().value(), null, null), id())
                                 : trigger(on(AgentToolUiController.class)
-                                          .updateTool(agent.id().value(), ToolBindingId.of(tool).value(), null, null), id())))
+                                          .updateTool(agent.id().value(), ToolBindingId.ofOrRandom(tool).value(), null, null), id())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
                         .dispatch("GET", backHref))
                 .link(UiLink.of("back", backHref, "← Back to Agent"));

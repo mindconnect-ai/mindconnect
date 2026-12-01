@@ -66,7 +66,7 @@ public final class SessionInfoComponent implements UiComponent {
                         session.createdAt() != null
                                 ? STARTED_AT_FMT.format(session.createdAt())
                                 : ""))
-                .field(UiField.text("title",     "Title",      session.title()))
+                .field(UiField.text("title",     "Title",      session.title().orElse(null)))
                 .link(backLink());
     }
 

@@ -58,8 +58,8 @@ public final class NamespaceDemo {
                 });
             }
             for (Scope scope : List.of(acme, globex, Scope.local())) {
-                int sessions = runtime.runIn(scope, () -> runtime.sessionManagement().list(anna).size());
-                System.out.println("anna's sessions in " + scope.namespace().value() + ": " + sessions);
+                int numberOfSessions = runtime.runIn(scope, () -> runtime.sessionManagement().list(anna).size());
+                System.out.println("anna's sessions in " + scope.namespace().value() + ": " + numberOfSessions);
             }
         }
     }

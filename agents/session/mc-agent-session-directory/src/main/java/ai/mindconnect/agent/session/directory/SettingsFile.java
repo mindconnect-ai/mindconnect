@@ -13,6 +13,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 
 /**
  * One {@code settings.json}: the model settings and the tool permissions of one place — a user's
@@ -84,6 +85,25 @@ final class SettingsFile {
      */
     List<String> permissions(String list) {
         return names(content, "permissions", list);
+    }
+
+    /** The rules of the top-level permission lists, the strongest list first. */
+    List<PermissionRule> rules() {
+        List<PermissionRule> rules = new ArrayList<>();
+        for (String list : List.of("deny", "askEveryTime", "ask", "allow")) {
+            permissions(list).forEach(tool -> rules.add(rule(list, tool)));
+        }
+        return rules;
+    }
+
+    /** The rule one entry of a permission list stands for. */
+    static PermissionRule rule(String list, String tool) {
+        return switch (list) {
+            case "deny" -> PermissionRule.deny(tool);
+            case "askEveryTime" -> PermissionRule.askEveryTime(tool);
+            case "ask" -> PermissionRule.ask(tool);
+            default -> PermissionRule.allow(tool);
+        };
     }
 
     /** The tool names of one permission list of the project in {@code project}; none for {@code null}. */

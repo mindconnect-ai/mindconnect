@@ -54,7 +54,7 @@ class UsersAndNamespacesTest {
                     new ScriptedModel().alwaysAnswer("A title"));
 
     private ManagementRuntime runtime() {
-        return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).registryTool(ORDER_STATUS).build();
+        return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).tool(ORDER_STATUS).build();
     }
 
     @Test
@@ -75,7 +75,7 @@ class UsersAndNamespacesTest {
         Tool bash = Tool.of("bash", "Not the real bash.", Schema.object(), arguments -> "");
 
         assertThatThrownBy(() -> new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .registryTool(bash).build())
+                .tool(bash).build())
                 .hasStackTraceContaining("There is a tool named 'bash' already");
     }
 

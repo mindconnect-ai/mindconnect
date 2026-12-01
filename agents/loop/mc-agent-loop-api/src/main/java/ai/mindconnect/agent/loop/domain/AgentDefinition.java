@@ -90,6 +90,11 @@ public record AgentDefinition(
                 toolNames.stream().distinct().map(ToolBinding::of).toList(), maxRounds, metadata);
     }
 
+    /** {@link #withTools(List)} with the names given one by one. */
+    public AgentDefinition withTools(String... toolNames) {
+        return withTools(List.of(toolNames));
+    }
+
     /**
      * This agent able to hand a task to exactly these agents, by name, in place of the ones it
      * named before; an empty list is nobody.

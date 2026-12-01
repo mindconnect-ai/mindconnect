@@ -13,7 +13,13 @@ import ai.mindconnect.agent.UserId;
 /**
  * Where the sessions themselves are kept — who it belongs to, its agent,
  * its metadata. Not its messages: those go to the message repository, and
- * a {@code SessionStore} is the two put together.
+ * the runtime's {@link SessionStore} is the two put together.
+ *
+ * <p>The steering messages waiting in a session are kept here, with the
+ * session and not with its messages: they are not yet part of the
+ * conversation, a round takes each exactly once, and they go when the
+ * session goes — so they are read and changed as one step beside the
+ * session's own record, not appended at a sequence.
  *
  * <p>A store of one's own writes seven methods; {@link #findByUser} and
  * {@link #findByParent} are read from {@link #findAll}, and a store that can

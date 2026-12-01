@@ -137,7 +137,7 @@ public class AgentApiController {
                         req.systemPrompt() == null ? "" : req.systemPrompt(),
                         req.llmConfigName() == null ? ModelSettings.NONE : ModelSettings.ofModel(req.llmConfigName()),
                         List.of(), DEFAULT_MAX_ROUNDS, Map.of()))
-                .shownAs(null, null, req.welcomeMessage()));
+                .shownAs(Optional.empty(), Optional.empty(), Optional.ofNullable(req.welcomeMessage())));
         log.info("Created agent: {} ({})", agent.definition().name(), agent.id());
         return agent;
     }
@@ -193,7 +193,7 @@ public class AgentApiController {
                             req.maxIterations() != null ? req.maxIterations() : definition.maxRounds(),
                             settings.metadata()))
                     .shownAs(stored.group(), stored.icon(),
-                            req.welcomeMessage() != null ? req.welcomeMessage() : stored.welcomeMessage());
+                            Optional.ofNullable(req.welcomeMessage()).or(stored::welcomeMessage));
         });
     }
 
@@ -602,7 +602,7 @@ public class AgentApiController {
         SessionId id = owned(sessionId, caller);
         log.info("DELETE /api/sessions/{}/messages fromSeq={} toSeq={}", sessionId, fromSeq, toSeq);
         if (fromSeq > toSeq) throw new IllegalArgumentException("fromSeq must be <= toSeq");
-        int deleted = management.deleteMessages(id, fromSeq, toSeq);
+        int deleted = management.deleteRange(id, fromSeq, toSeq);
         return ResponseEntity.ok(Map.of(
                 "sessionId", sessionId,
                 "deletedMessages", deleted));

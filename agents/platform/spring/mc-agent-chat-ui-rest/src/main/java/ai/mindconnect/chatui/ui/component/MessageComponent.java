@@ -136,7 +136,7 @@ public final class MessageComponent {
         String time    = timeFormat.format(m.sentAt());
         String label   = speaker + "  [" + time + "]" + messageTokenSuffix(m);
         String css     = isUser ? "user-message" : "bot-message";
-        int seq        = m.sequence();
+        long seq       = m.sequence();
 
         var item = UiList.Item.of(m.id(), label)
                 .content(UiMarkdown.of("msg-" + m.id(), withAttachmentChip(m)).withCssClass(css));
@@ -179,7 +179,7 @@ public final class MessageComponent {
 
     /** " · 42 tok" for a single message; empty when not counted. */
     private String messageTokenSuffix(ManagedMessage m) {
-        Integer t = m.tokens();
-        if (t == null || t <= 0) return "";
+        int t = m.tokens().orElse(0);
+        if (t <= 0) return "";
         return "  ·  " + String.format("%,d", t) + " tok";
     }}

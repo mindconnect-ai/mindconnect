@@ -87,15 +87,11 @@ public record LlmConfig(
          */
         Long version
 ) {
-    /** Without a version: the config saves without a version check. */
-    public LlmConfig(LlmConfigId id, String name, LlmModelProvider provider, String model, String baseUrl,
-                     String apiKey, double defaultTemperature, int maxOutputTokens,
-                     Map<String, Object> additionalParams, Integer contextWindowTokens, boolean isAlias,
-                     String delegatesTo, RetryConfig retry, RateLimitConfig rateLimit, LlmConfigType type,
-                     Set<LlmCapability> capabilities) {
-        this(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
-                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type,
-                capabilities, List.of(), null);
+    /** This config under {@code id} — nothing else changes; a config made by {@link #builder} has a random one. */
+    public LlmConfig withId(LlmConfigId id) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey,
+                defaultTemperature, maxOutputTokens, additionalParams, contextWindowTokens, isAlias, delegatesTo,
+                retry, rateLimit, type, capabilities, fallbackModels, version);
     }
 
     /** This config as read with, or to be saved against, {@code version} — nothing else changes. */
@@ -174,7 +170,7 @@ public record LlmConfig(
      */
     public static LlmConfig alias(String name, String delegatesTo) {
         return new LlmConfig(LlmConfigId.random(), name, null, null, null, null,
-                0.0, 0, Map.of(), null, true, delegatesTo, null, null, null, null);
+                0.0, 0, Map.of(), null, true, delegatesTo, null, null, null, null, List.of(), null);
     }
 
     /**

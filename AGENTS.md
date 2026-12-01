@@ -3,17 +3,22 @@
 Maven monorepo for building LLM-powered agents. Java 21; the deployable apps use
 Spring Boot 3.5, the libraries are plain Java. Packages: `ai.mindconnect.*`.
 
-Four areas, each usable without the others; only `common/` is shared:
+Seven areas (plus `mc-java-parent` and `mc-bom` at the root); `common/` is
+shared, and `agents/` builds on the others:
 
 | Area | What it is |
 |------|------------|
-| `common/` | dependency-light shared libraries (domain primitives, JSON-Schema subset, files, web scraping, MiniScript, seeding) |
+| `common/` | dependency-light shared libraries (domain primitives, JSON-Schema subset, files, web scraping, MiniScript, seeding, plugins) |
 | `taskqueue/` | dependency-free task queue: virtual-thread workers, suspend/resume, retries, cron, optional Postgres store |
 | `workflow/` | small workflow engine, embeddable as a library: typed steps, scoped variables, script steps, admin UI |
-| `agents/` | the agent runtime: turn loop, tool dispatch, sub-agents, approvals, LLM gateway, vector store, REST and admin UI apps |
+| `llm/` | the LLM gateway: talking to a model by the name of its config, and managing those configs |
+| `conversation/` | conversations between people and bots, on the own chat page or in a channel |
+| `filestore/` | uploaded files addressed by id |
+| `agents/` | the agent runtime: turn loop, tool dispatch, sub-agents, approvals, vector store, REST and admin UI apps |
 
-`agents/` splits along a core/adapter seam: `-core` modules hold domain and
-ports, their siblings the adapters. Each area has a README; read it before
+`agents/` splits along an api/adapter seam: `mc-<x>-api` modules hold domain
+and ports, the base module `mc-<x>` the service and in-memory adapters, and
+`mc-<x>-file` / `mc-<x>-pg` the stores beside it. Each area has a README; read it before
 working there. How the areas fit, the seams and the patterns with a name:
 `doc/agent/architecture.md`. Decisions that would otherwise be made again:
 `doc/decisions/`.
@@ -22,7 +27,7 @@ working there. How the areas fit, the seams and the patterns with a name:
 
 - Everything that lands in the repository is English: code, comments, javadoc,
   docs, commit messages, PR titles and bodies. Conversation can be German.
-- No framework in a `-core` module or an engine. In `agents/`, Spring lives
+- No framework in an `-api` or base module or an engine. In `agents/`, Spring lives
   under `agents/platform/spring/` and nowhere else (the few known exceptions are
   listed in `LevelDependencyTest`); elsewhere Spring wiring only in a starter,
   an `-app`, `-rest` or `-ui` module. Controllers are thin.
@@ -58,7 +63,7 @@ mvn -f agents/pom.xml clean install    # one area, incl. its parent
 mvn clean install -DskipTests          # everything, from the root aggregator
 ```
 
-Build parent POMs and core modules before what depends on them; after changing
+Build parent POMs and `-api` modules before what depends on them; after changing
 a shared module, rebuild it before its dependents. Some tests skip themselves
 without their service (pgvector Postgres on 5433, an LM Studio model): a green
 run may mean "skipped", read the `Tests run:` and `Skipped:` counts. Tests

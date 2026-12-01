@@ -62,10 +62,10 @@ class AgentDefinitionInstallerTest {
         assertThat(item.status()).isEqualTo(ImportStatus.IMPORTED);
         ManagedAgent saved = repository.findByName("web-researcher").orElseThrow();
         assertThat(saved.definition().instructions()).isEqualTo("You research.");
-        assertThat(saved.group()).isEqualTo("sub-agents");
+        assertThat(saved.group()).contains("sub-agents");
         assertThat(saved.definition().maxRounds()).isEqualTo(20);
         assertThat(saved.status()).isEqualTo(ManagedAgent.Status.ACTIVE);
-        assertThat(saved.createdAt()).isNotNull();
+        assertThat(saved.createdAt()).isPresent();
     }
 
     @Test

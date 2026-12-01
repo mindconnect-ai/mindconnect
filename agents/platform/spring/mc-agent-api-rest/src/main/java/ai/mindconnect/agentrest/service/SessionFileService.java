@@ -29,6 +29,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Optional;
 import java.util.List;
 import java.util.Map;
 import ai.mindconnect.agent.SessionId;
@@ -170,7 +171,7 @@ public class SessionFileService {
             List<SessionAttachment> attached = attachments(sessionId);
             Map<String, Long> chunks = new java.util.LinkedHashMap<>();
             for (var entity : stores.store(storeName).entities()) {
-                String fileId = attachedFileOf(entity.ref(), attached).map(SessionAttachment::id).orElse(entity.ref().id());
+                String fileId = attachedFileOf(entity.ref(), attached).flatMap(SessionAttachment::id).orElse(entity.ref().id());
                 chunks.merge(fileId, entity.chunks(), Long::sum);
             }
             return chunks;
@@ -186,7 +187,7 @@ public class SessionFileService {
     private static java.util.Optional<SessionAttachment> attachedFileOf(EntityRef ref, List<SessionAttachment> attached) {
         return attached.stream()
                 .filter(f -> ref.type().equals(EntityType.FILE)
-                        ? f.id().equals(ref.id())
+                        ? f.id().filter(ref.id()::equals).isPresent()
                         : f.name().equals(Path.of(ref.id()).getFileName().toString()))
                 .findFirst();
     }
@@ -201,7 +202,7 @@ public class SessionFileService {
      */
     public void deleteAttachment(SessionId sessionId, String fileIdOrName) {
         List<SessionAttachment> attached = attachments(sessionId);
-        String fileName = attached.stream().filter(f -> f.id().equals(fileIdOrName)).map(SessionAttachment::name)
+        String fileName = attached.stream().filter(f -> f.id().filter(fileIdOrName::equals).isPresent()).map(SessionAttachment::name)
                 .findFirst().orElse(Path.of(fileIdOrName).getFileName().toString());
         VectorStores stores = storesProvider.getIfAvailable();
         String storeName = "session-" + sessionId.value();
@@ -277,8 +278,8 @@ public class SessionFileService {
     }
 
     private AttachResult ingest(SessionId sessionId, StoredFile stored) {
-        SessionAttachment attached = new SessionAttachment(stored.id().value(), stored.name(), stored.contentType(),
-                stored.size(), null);
+        SessionAttachment attached = new SessionAttachment(Optional.of(stored.id().value()), stored.name(),
+                Optional.ofNullable(stored.contentType()), stored.size(), Optional.empty());
         var sessionOpt = sessions().find(sessionId);
         if (sessionOpt.isEmpty()) {
             return new AttachResult(stored, null, false, stored.name() + ": unknown session " + sessionId);

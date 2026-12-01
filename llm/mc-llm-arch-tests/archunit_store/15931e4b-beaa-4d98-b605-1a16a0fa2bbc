@@ -1,3 +1,2 @@
-ai.mindconnect.llm.management.domain.LlmConfig has 2 constructors
 ai.mindconnect.llm.model.domain.LlmChatStreamChunk$ToolCallDelta has 2 constructors
 ai.mindconnect.llm.model.domain.ToolCall has 2 constructors

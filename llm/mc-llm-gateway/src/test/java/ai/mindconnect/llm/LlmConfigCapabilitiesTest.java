@@ -10,6 +10,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -29,7 +30,7 @@ class LlmConfigCapabilitiesTest {
     private static LlmConfig config(LlmModelProvider provider, Set<LlmCapability> capabilities) {
         return new LlmConfig(LlmConfigId.random(), "test", provider,
                 "some-model", "https://example", "key", 0.7, 4096, Map.of(), null,
-                false, null, null, null, null, capabilities);
+                false, null, null, null, null, capabilities, List.of(), null);
     }
 
     private static LlmConfig config(Set<LlmCapability> capabilities) {

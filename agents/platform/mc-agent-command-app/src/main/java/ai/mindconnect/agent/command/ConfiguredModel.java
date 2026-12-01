@@ -37,6 +37,8 @@ final class ConfiguredModel implements ModelSource {
     static final String CONFIG_DIRECTORY = "llm-configs";
     static final String DEFAULT_MODEL = "gpt-6-luna";
     private static final int MAX_OUTPUT_TOKENS = 16_000;
+    /** {@link #DEFAULT_MODEL}'s input window, as the seeded {@code openai-default} config states it. */
+    private static final int CONTEXT_WINDOW_TOKENS = 922_000;
 
     private final EnvVarResolver environment;
 
@@ -139,7 +141,7 @@ final class ConfiguredModel implements ModelSource {
 
     private static LlmConfig builtIn() {
         return new LlmConfig(LlmConfigId.random(), DEFAULT_MODEL, StandardLlmModelProvider.OPENAI, DEFAULT_MODEL,
-                null, "${OPENAI_API_KEY}", 0.0, MAX_OUTPUT_TOKENS, Map.of(), null, false, null, null, null,
-                LlmConfigType.CHAT, null);
+                null, "${OPENAI_API_KEY}", 0.0, MAX_OUTPUT_TOKENS, Map.of(), CONTEXT_WINDOW_TOKENS, false, null, null, null,
+                LlmConfigType.CHAT, null, List.of(), null);
     }
 }

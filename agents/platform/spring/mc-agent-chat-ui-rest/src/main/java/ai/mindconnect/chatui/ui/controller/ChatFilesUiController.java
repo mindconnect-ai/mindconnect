@@ -110,7 +110,7 @@ public class ChatFilesUiController {
     private boolean referencedBySession(SessionId sessionId, OidcUser user, String fileId) {
         var session = ownership.owned(sessionId, user).orElse(null);
         if (session == null) return false;
-        if (session.attachments().stream().anyMatch(f -> fileId.equals(f.id()))) return true;
+        if (session.attachments().stream().anyMatch(f -> f.id().filter(fileId::equals).isPresent())) return true;
         return sessionManagement.messages(sessionId).stream()
                 .flatMap(m -> m.message().content().stream())
                 .map(part -> part instanceof ai.mindconnect.agent.loop.domain.ContentPart.Image image ? image.source()

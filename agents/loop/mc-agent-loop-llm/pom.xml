@@ -15,7 +15,7 @@
     <name>mc-agent-loop-llm</name>
     <packaging>jar</packaging>
     <description>
-        The agent loop's model on the LLM gateway: an LlmProvider that asks an LlmChat,
+        The agent loop's model on the LLM gateway: a ModelGateway that asks an LlmChatGateway,
         either the routing gateway by config name or a single provider's LlmChatModel with
         a config in hand. Depends on the loop's API and the LLM APIs only, never on a provider.
     </description>

@@ -11,27 +11,32 @@ The decisions behind the protocol are recorded in [doc/decisions](../../../doc/d
 ai.mindconnect.agent.protocol
 │  Response            one execution: lifecycle + output items (+ parent/spawnedBy for sub-agents)
 │  ResponseStatus      QUEUED → IN_PROGRESS → COMPLETED | INCOMPLETE | FAILED | CANCELLED
-│  IncompleteReason    WAITING_FOR_APPROVAL | MAX_ROUNDS | CONTEXT_OVERFLOW
+│  IncompleteReason    WAITING_FOR_APPROVAL | WAITING_FOR_TOOL_OUTPUT | MAX_ROUNDS
+│                      | MAX_OUTPUT_TOKENS | CONTEXT_OVERFLOW
 │  Conversation        durable append-only item log (the state behind responses)
 │  Session             the binding: conversation ↔ named agent (definition stays admin-domain)
+│  StoredFile          an uploaded file, as Files returns it
 │  Usage, ResponseError
 │
 ├─ item                the atom — turn, storage, stream and API format in one
-│    Item              sealed: Message · Reasoning · FunctionCall · FunctionCallDispatched
+│    ConversationItem  sealed: Message · Reasoning · FunctionCall · FunctionCallDispatched
 │                              FunctionCallOutput · AgentCall · ApprovalRequest
-│                              ApprovalResponse · Deleted
-│    ItemRef           durable identity (opaque String id + per-conversation seq)
-│    ItemEnvelope      ItemRef + Item
-│    Role
-    ContentPart        sealed: Text · Image(detail) · Audio · Document
-    MediaSource        sealed: Url · FileId · Inline(base64)   — one choice, shared by all media parts
+│                              ApprovalResponse
+│    ConversationItemRecord  id (opaque String) + per-conversation seq + item
+│    Role              USER · ASSISTANT · SYSTEM
+│    ContentPart       sealed: Text · Image(detail) · Audio · Document
+│      MediaSource     sealed: Url · FileId · Inline(base64)   — one choice, shared by all media parts
 │
 ├─ event               projections of the transcript, per-response seq
 │    ResponseEvent     sealed: Created · InProgress · Completed · Incomplete · Failed · Cancelled
 │                              OutputItemAdded · OutputItemDone
 │                              OutputTextDelta · ArgumentsDelta · ReasoningDelta   (live only)
 │
-└─ api                 the two port interfaces every transport adapts
+├─ client              protocol-only client helpers, for any backend
+│    ToolHandler       a client-side tool: its definition plus the code that runs it
+│    ToolLoop          answers WAITING_FOR_TOOL_OUTPUT with the handlers until the response ends
+│
+└─ api                 the port interfaces every transport adapts
      Sessions          open · openOn · get                      (bind a conversation to an agent)
      Files             upload · get                             (files that content and tools reference)
      AgentResponses    create · get · cancel · subscribe        (commands — the only inbound surface)

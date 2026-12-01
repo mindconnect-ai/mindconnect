@@ -124,10 +124,10 @@ class RepositorySessionManagementTest {
                 Session.ADDITIONAL_DIRECTORIES, List.of("/srv/shared")));
 
         assertThat(management.find(SessionId.of("plain"))).contains(new ManagedSession(SessionId.of("plain"), ADA,
-                Optional.empty(), new SessionAgent.Own(HELPER, null), null, ManagedSession.CHAT, ManagedSession.Status.IDLE, SessionDirectories.NONE,
+                Optional.empty(), Optional.of(new SessionAgent.Own(HELPER, null)), Optional.empty(), ManagedSession.CHAT, ManagedSession.Status.IDLE, SessionDirectories.NONE,
                 Instant.parse("2026-11-01T00:00:00Z"), Map.of()));
         assertThat(management.find(SessionId.of("set-up"))).contains(new ManagedSession(SessionId.of("set-up"), ADA,
-                Optional.empty(), new SessionAgent.Own(HELPER, null), "Owls", "research", ManagedSession.Status.IDLE,
+                Optional.empty(), Optional.of(new SessionAgent.Own(HELPER, null)), Optional.of("Owls"), "research", ManagedSession.Status.IDLE,
                 new SessionDirectories("/srv/owls", List.of("/srv/shared")), Instant.parse("2026-11-02T00:00:00Z"),
                 Map.of(ManagedSession.TITLE, "Owls", ManagedSession.TYPE, "research",
                         Session.WORKING_DIRECTORY, "/srv/owls",
@@ -145,8 +145,8 @@ class RepositorySessionManagementTest {
         management.setMetadata(id, "chat.pinned", true);
         ManagedSession changed = management.changeAgent(id, other);
 
-        assertThat(changed.title()).isEqualTo("Owls");
-        assertThat(changed.agent()).isEqualTo(new SessionAgent.Own(other, null));
+        assertThat(changed.title()).contains("Owls");
+        assertThat(changed.agent()).contains(new SessionAgent.Own(other, null));
         assertThat(changed.metadata()).containsEntry("chat.pinned", true);
         Session found = runtime.find(id).orElseThrow();
         assertThat(found.agent()).isEqualTo(other);
@@ -165,9 +165,9 @@ class RepositorySessionManagementTest {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
         ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl", "Owls.", "You know owls.",
                 ModelSettings.NONE, List.of(), 5, Map.of())));
-        assertThat(management.find(id).orElseThrow().agent()).isEqualTo(new SessionAgent.Own(HELPER, null));
+        assertThat(management.find(id).orElseThrow().agent()).contains(new SessionAgent.Own(HELPER, null));
 
-        assertThat(management.useAgent(id, owl.id()).agent()).isEqualTo(new SessionAgent.Ref(owl.id()));
+        assertThat(management.useAgent(id, owl.id()).agent()).contains(new SessionAgent.Ref(owl.id()));
         assertThat(management.agentOf(id)).contains(owl.definition());
         AgentDefinition edited = new AgentDefinition("owl", "Owls.", "You know barn owls.", ModelSettings.NONE,
                 List.of(), 5, Map.of());
@@ -175,7 +175,7 @@ class RepositorySessionManagementTest {
         assertThat(management.agentOf(id)).as("the agent as it stands now").contains(edited);
 
         // A definition of its own: the managed agent is where it came from, and no longer followed.
-        assertThat(management.changeAgent(id, HELPER).agent()).isEqualTo(new SessionAgent.Own(HELPER, owl.id()));
+        assertThat(management.changeAgent(id, HELPER).agent()).contains(new SessionAgent.Own(HELPER, owl.id()));
         assertThat(management.agentOf(id)).contains(HELPER);
 
         // An agent that is gone leaves the session what it last ran on.
@@ -208,7 +208,7 @@ class RepositorySessionManagementTest {
         assertThat(submitted).containsExactly(request);
         // The runtime finds the edited agent, and the session still follows the stored one.
         assertThat(runtime.find(id).orElseThrow().agent()).isEqualTo(edited);
-        assertThat(submitting.find(id).orElseThrow().agent()).isEqualTo(new SessionAgent.Ref(owl.id()));
+        assertThat(submitting.find(id).orElseThrow().agent()).contains(new SessionAgent.Ref(owl.id()));
         assertThatThrownBy(() -> submitting.submitOnCurrentAgent(TurnRequest.text(SessionId.of("gone"), "?")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
@@ -243,7 +243,7 @@ class RepositorySessionManagementTest {
                 request -> { throw new UnsupportedOperationException("no turns here"); }));
 
         ManagedSession referring = placing.open(placing.specOn(ADA, owl.id()));
-        assertThat(referring.agent()).isEqualTo(new SessionAgent.Ref(owl.id()));
+        assertThat(referring.agent()).contains(new SessionAgent.Ref(owl.id()));
         assertThat(referring.type()).isEqualTo(ManagedSession.CHAT);
         assertThat(referring.directories().working()).isEqualTo("/home/ada/" + referring.id().value());
         // The runtime finds it, with the agent's definition to run on.
@@ -256,7 +256,7 @@ class RepositorySessionManagementTest {
         ManagedSession ofItsOwn = placing.open(SessionSpec.of(ADA, HELPER)
                 .withMetadata(ManagedSession.TYPE, "research").inDirectory(Path.of("/srv/owls"))
                 .withAdditionalDirectories(List.of(Path.of("/srv/mice"))));
-        assertThat(ofItsOwn.agent()).isEqualTo(new SessionAgent.Own(HELPER, null));
+        assertThat(ofItsOwn.agent()).contains(new SessionAgent.Own(HELPER, null));
         assertThat(ofItsOwn.type()).isEqualTo("research");
         assertThat(ofItsOwn.directories()).isEqualTo(new SessionDirectories("/srv/owls", List.of("/srv/mice")));
 
@@ -275,12 +275,12 @@ class RepositorySessionManagementTest {
     @Test
     void a_session_holds_one_file_of_a_name_and_gives_it_up_again() {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
-        SessionAttachment owl = new SessionAttachment("f-1", "owl.png", "image/png", 3, null);
-        SessionAttachment notes = new SessionAttachment("f-2", "notes.docx", null, 9, "/srv/ada/notes.docx");
+        SessionAttachment owl = new SessionAttachment(Optional.of("f-1"), "owl.png", Optional.of("image/png"), 3, Optional.empty());
+        SessionAttachment notes = new SessionAttachment(Optional.of("f-2"), "notes.docx", Optional.empty(), 9, Optional.of("/srv/ada/notes.docx"));
 
         management.attachFile(id, owl);
         assertThat(management.attachFile(id, notes).attachments()).containsExactly(owl, notes);
-        SessionAttachment larger = new SessionAttachment("f-3", "owl.png", "image/png", 30, null);
+        SessionAttachment larger = new SessionAttachment(Optional.of("f-3"), "owl.png", Optional.of("image/png"), 30, Optional.empty());
         assertThat(management.attachFile(id, larger).attachments()).containsExactly(notes, larger);
         // The runtime finds them where it reads a session's attachments.
         assertThat(runtime.find(id).orElseThrow().metadata().get(ManagedSession.ATTACHMENTS))
@@ -341,12 +341,12 @@ class RepositorySessionManagementTest {
                 TurnMessage.assistant("Second answer")));
 
         List<ManagedMessage> said = management.messages(id);
-        assertThat(said).extracting(ManagedMessage::sequence).containsExactly(1, 2, 3, 4);
+        assertThat(said).extracting(ManagedMessage::sequence).containsExactly(1L, 2L, 3L, 4L);
         assertThat(said).extracting(message -> message.message().text())
                 .containsExactly("First question", "First answer", "Second question", "Second answer");
         assertThat(said).allSatisfy(message -> assertThat(message.sentAt()).isNotNull());
 
-        management.deleteMessagesFrom(id, 3);
+        management.deleteFrom(id, 3);
 
         assertThat(runtime.messages(id)).extracting(TurnMessage::text).containsExactly("First question", "First answer");
     }
@@ -356,9 +356,9 @@ class RepositorySessionManagementTest {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
         runtime.append(id, List.of(TurnMessage.assistant("one"), TurnMessage.assistant("two"),
                 TurnMessage.assistant("three")));
-        int second = management.messages(id).get(1).sequence();
+        long second = management.messages(id).get(1).sequence();
 
-        assertThat(management.deleteMessages(id, second, second)).isEqualTo(1);
+        assertThat(management.deleteRange(id, second, second)).isEqualTo(1);
 
         assertThat(runtime.messages(id)).extracting(TurnMessage::text).containsExactly("one", "three");
     }

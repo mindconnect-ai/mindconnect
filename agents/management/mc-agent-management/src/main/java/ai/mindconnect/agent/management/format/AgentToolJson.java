@@ -20,7 +20,7 @@ public record AgentToolJson(String id, String name, String description, Map<Stri
                             Boolean enabled, Boolean deferred, Boolean needsApproval, Integer maxResultChars) {
 
     public static AgentToolJson of(ToolBinding tool) {
-        return new AgentToolJson(ToolBindingId.of(tool).value(), tool.name(), tool.description().orElse(null),
+        return new AgentToolJson(ToolBindingId.ofOrRandom(tool).value(), tool.name(), tool.description().orElse(null),
                 tool.overrides(), true, tool.deferred(), tool.needsApproval(),
                 tool.maxResultChars().isPresent() ? tool.maxResultChars().getAsInt() : null);
     }

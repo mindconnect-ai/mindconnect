@@ -18,7 +18,7 @@ class SeenChatsTest {
     /** A chat as the management API lists it. */
     private static ManagedSession chat(SessionId id, String title, Instant startedAt) {
         return new ManagedSession(id,
-                ai.mindconnect.agent.UserId.of("ada"), Optional.empty(), null, title, ManagedSession.CHAT,
+                ai.mindconnect.agent.UserId.of("ada"), Optional.empty(), Optional.empty(), Optional.ofNullable(title), ManagedSession.CHAT,
                 ManagedSession.Status.IDLE, SessionDirectories.NONE, startedAt, java.util.Map.of());
     }
 

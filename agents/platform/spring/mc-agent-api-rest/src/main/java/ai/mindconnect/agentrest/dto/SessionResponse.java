@@ -31,7 +31,7 @@ public record SessionResponse(String id, String userId, String parentId, String 
                 session.userId() == null ? null : session.userId().value(),
                 session.parentId().map(SessionId::value).orElse(null),
                 session.agentId().map(AgentId::value).orElse(null),
-                session.title(), session.type(),
+                session.title().orElse(null), session.type(),
                 session.status() == null ? null : session.status().name(),
                 session.directories().working(), session.directories().additional(), session.createdAt(),
                 running.map(turn -> turn.id().value()).orElse(null),

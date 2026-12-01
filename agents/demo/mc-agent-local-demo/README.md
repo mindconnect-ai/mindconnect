@@ -26,6 +26,8 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build())
         .home(home)
+        .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),
+                PermissionRule.allow("file_edit"))
         .build()) {
     Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
     ...
@@ -37,6 +39,9 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
 | standing instructions | the home's `AGENTS.md`, then the working directory's, into the system prompt |
 | skills | the home's `skills/` and the working directory's `.mindconnect/skills`; the project's win |
 | a project's agents | the working directory's `.mindconnect/agents/<name>.md` as sub-agents the coder need not name, their tools cut from the caller's |
+
+Commands and file changes ask before they run unless a rule allows them; the demo's project is a
+temporary directory, so it allows `bash`, `file_write` and `file_edit`.
 
 The output names, each line with the agent it is of, each tool called, each skill loaded and each
 sub-agent started, with where it came from — read off the events (`SkillPlugin.SKILL_LOADED`,
@@ -50,6 +55,13 @@ opens three sessions for the local user and sets a question going in each withou
 (`followUp`). One subscription for the user, `runtime.subscribe(SessionSpec.LOCAL_USER, listener)`,
 hears all three; each line is an event prefixed with the first characters of its session's id, so the
 turns are seen to interleave, and each session's answer is printed as one line when its turn ends. It ends once the subscription has heard each turn end.
+
+## The company's harness
+
+[`CompanyHarnessDemo`](src/main/java/ai/mindconnect/demo/local/CompanyHarnessDemo.java) adds a
+department's parts in one builder chain: a company agent with house instructions, an own tool that
+looks a ticket up, a skill given in code, a permission rule that takes `bash` away, and a plugin that
+writes every tool call to an audit line (`SessionHook.TOOL_CALL`).
 
 ## Company rules a developer cannot loosen
 
@@ -90,6 +102,7 @@ The demos make paid calls to OpenAI. From the repository root:
 export OPENAI_API_KEY=...
 mvn -q -f agents/demo/mc-agent-local-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.local.ProjectDirectoryDemo
 mvn -q -f agents/demo/mc-agent-local-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.local.ParallelSessionsDemo
+mvn -q -f agents/demo/mc-agent-local-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.local.CompanyHarnessDemo
 mvn -q -f agents/demo/mc-agent-local-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.local.CompanyPolicyDemo
 ```
 
@@ -97,8 +110,8 @@ mvn -q -f agents/demo/mc-agent-local-demo/pom.xml compile exec:java -Dexec.mainC
 
 ```
 mc-agent-local-demo
-+- mc-agent-local    -> the session builder, the directory adapters, the sessions on files,
-|                       BuiltInTools and the shipped files and bash tools
-+- mc-llm-builder, mc-llm-model-standard   (the model, optional in the builders)
++- mc-agent-local              -> the local builder, the directory adapters
++- mc-agent-bundle (type pom)  -> the session builder, the model, the sessions on files,
+|                                 BuiltInTools and the shipped files, bash and web tools
 \- slf4j-simple (runtime; simplelogger.properties keeps the libraries at WARN)
 ```

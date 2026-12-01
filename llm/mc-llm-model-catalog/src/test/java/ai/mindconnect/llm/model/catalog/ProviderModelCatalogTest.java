@@ -149,7 +149,7 @@ class ProviderModelCatalogTest {
             var config = new ai.mindconnect.llm.management.domain.LlmConfig(
                     ai.mindconnect.llm.management.domain.LlmConfigId.random(), "g", StandardLlmModelProvider.GOOGLE_GEMINI,
                     "gemini-2.5-flash", baseUrl, "AIzaSECRET", 0.7, 8192, java.util.Map.of(), null,
-                    false, null, null, null, null, null);
+                    false, null, null, null, null, null, java.util.List.of(), null);
 
             var answer = catalog.fetch(config);
 

@@ -29,6 +29,8 @@ new AgentLoopBuilder().model(...).toolResolver(MethodToolResolver.of(clock)).bui
   `@ToolParameter("...")` is the description; the argument's name is the Java parameter's name, or
   `@ToolParameter(name = ..., description = ...)`. A description given both as value and as
   description fails.
+- `@ToolMethod(needsApproval = true)` marks a method that changes something: a call asks before it
+  runs unless a permission rule allows it (`needsApproval()` of the `Tool`).
 - The schema is what the signature says. Arguments may be `String`, `int`/`long` (boxed too),
   `double`, `boolean`, an enum (a string of its constants), or a `List` of those; `Optional<T>` makes an
   argument optional, every other one is required, a boxed one too. A parameter of type `ToolCall` is

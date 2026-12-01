@@ -19,11 +19,11 @@ public interface Plugin {
 
     /**
      * A plugin without a class of its own: {@code name} and what it installs, such as
-     * {@code Plugin.provides("my-clock", registry -> registry.provide(Clock.class, Clock::systemUTC))}.
+     * {@code Plugin.of("my-clock", registry -> registry.provide(Clock.class, Clock::systemUTC))}.
      * One install may provide several services, offer defaults or contribute; what needs settings,
      * dependencies or a start of its own is a class.
      */
-    static Plugin provides(String name, Consumer<PluginRegistry> install) {
+    static Plugin of(String name, Consumer<PluginRegistry> install) {
         return new Plugin() {
             @Override
             public String name() {

@@ -114,7 +114,7 @@ class SessionForkTest {
         assertThat(fork.userId()).isEqualTo(ADA);
         assertThat(fork.parentId()).isEmpty();
         assertThat(fork.directories()).isEqualTo(new SessionDirectories("/work/project", List.of("/work/docs")));
-        assertThat(fork.title()).isEqualTo("Vendor review (fork)");
+        assertThat(fork.title()).contains("Vendor review (fork)");
         await(SessionLifecycleEvent.Opened.class::isInstance);
         assertThat(told).singleElement().isInstanceOf(SessionLifecycleEvent.Opened.class);
     }
@@ -166,13 +166,13 @@ class SessionForkTest {
 
     @Test
     void a_fork_of_a_session_on_a_stored_agent_stays_on_that_agent() {
-        ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, null, null, null,
-                ManagedAgent.Status.ACTIVE, null, null, 0));
+        ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
+                Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0));
         ManagedSession source = management.open(management.specOn(ADA, stored.id()));
 
         ManagedSession fork = management.fork(source.id());
 
-        assertThat(fork.agent()).isEqualTo(new SessionAgent.Ref(stored.id()));
+        assertThat(fork.agent()).contains(new SessionAgent.Ref(stored.id()));
         assertThat(fork.agentId()).contains(stored.id());
     }
 
@@ -220,7 +220,7 @@ class SessionForkTest {
 
         ManagedSession fork = management.fork(source.id());
 
-        assertThat(store.steering(fork.id()).waiting()).isEmpty();
-        assertThat(store.steering(source.id()).waiting()).hasSize(1);
+        assertThat(store.findSteering(fork.id()).waiting()).isEmpty();
+        assertThat(store.findSteering(source.id()).waiting()).hasSize(1);
     }
 }

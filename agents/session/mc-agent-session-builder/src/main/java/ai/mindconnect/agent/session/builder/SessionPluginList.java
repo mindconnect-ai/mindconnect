@@ -48,7 +48,7 @@ final class SessionPluginList {
         ApprovalMemory approvalMemory = part.approvalMemory;
         List<Plugin> plugins = new ArrayList<>(List.of(
                 // A queue in this process unless a plugin brings one: a host's, on a database.
-                Plugin.provides("host", into -> into.provideDefault(TaskQueue.class, queue)),
+                Plugin.of("host", into -> into.provideDefault(TaskQueue.class, queue)),
                 // The mappers, made when first asked for: after every plugin has contributed its modules.
                 new JacksonPlugin(),
                 new IdJsonPlugin(),
@@ -57,7 +57,7 @@ final class SessionPluginList {
         plugins.addAll(model);
         plugins.add(new TaskQueuePlugin());
         if (approvalMemory != null) {
-            plugins.add(Plugin.provides("approval-memory", into -> into.provide(ApprovalMemory.class, () -> approvalMemory)));
+            plugins.add(Plugin.of("approval-memory", into -> into.provide(ApprovalMemory.class, () -> approvalMemory)));
         }
         // Agents, skills, tools and guards handed over in code: a resolver each, beside those of other sources.
         AgentResolver agents = AgentResolver.of(part.agents.toArray(AgentDefinition[]::new));
@@ -68,7 +68,7 @@ final class SessionPluginList {
         UnnamedToolWarning unnamed = new UnnamedToolWarning(
                 () -> tools.toolDefinitions().stream().map(ToolDefinition::name).toList());
         List<AgentDefinition> subAgents = List.copyOf(part.agents);
-        plugins.add(Plugin.provides("source-in-memory", into -> {
+        plugins.add(Plugin.of("source-in-memory", into -> {
             into.listen(SessionHook.TOOL_OFFER, (context, offered) -> unnamed.check(
                     Stream.concat(Stream.of(context.agent()), subAgents.stream()).toList()));
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(agents));
@@ -76,7 +76,7 @@ final class SessionPluginList {
             into.contribute(SessionToolResolver.class, SessionToolResolver.of(tools));
             into.contribute(GuardResolver.class, guards);
         }));
-        plugins.add(Plugin.provides("prompt-renderer", into -> into.provide(PromptRenderer.class, () -> renderer)));
+        plugins.add(Plugin.of("prompt-renderer", into -> into.provide(PromptRenderer.class, () -> renderer)));
         plugins.addAll(DefaultPlugin.of());
         List<Plugin> replacing = part.plugins.stream()
                 // Only a kind with a name of its own: the nameless ones installed here are each something else.

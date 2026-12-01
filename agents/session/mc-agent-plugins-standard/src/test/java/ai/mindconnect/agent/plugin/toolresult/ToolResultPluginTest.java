@@ -23,6 +23,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSteering;
+import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AgentContext;
@@ -190,7 +192,7 @@ class ToolResultPluginTest {
     private static SessionStore store() {
         return new SessionStore() {
             @Override
-            public void create(Session session) {
+            public Session create(Session session) {
                 throw new UnsupportedOperationException();
             }
 
@@ -200,7 +202,32 @@ class ToolResultPluginTest {
             }
 
             @Override
-            public Session update(SessionId sessionId, UnaryOperator<Session> change) {
+            public Optional<Session> update(SessionId sessionId, UnaryOperator<Session> change) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public List<StoredMessage> history(SessionId sessionId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public int deleteRange(SessionId sessionId, long from, long to) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void deleteMessages(SessionId sessionId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public SessionSteering findSteering(SessionId sessionId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public SessionSteering updateSteering(SessionId sessionId, UnaryOperator<SessionSteering> change) {
                 throw new UnsupportedOperationException();
             }
 

@@ -22,7 +22,7 @@ parts:
    the scope in `../known-gaps.md`; `/rule` adds or sharpens a criterion, as an
    ArchUnit rule when a tool can decide it; `/adr` records a decision.
 
-Next: the first `/tidy` run on a small `-core` module, then decide from its
+Next: the first `/tidy` run on a small `-api` module, then decide from its
 diff what is missing. The fuller harness (hooks, reviewer subagents, a spec
 loop, Jacoco, a numbered quality catalog) is parked on the branch
 `chore/harness-skeleton`; its `doc/agent/README.md` says when each piece

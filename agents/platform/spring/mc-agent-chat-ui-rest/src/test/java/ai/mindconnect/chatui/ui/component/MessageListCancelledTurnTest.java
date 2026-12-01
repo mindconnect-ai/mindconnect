@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import java.util.List;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,6 +49,6 @@ class MessageListCancelledTurnTest {
 
     private static ManagedMessage stored(int sequence, TurnMessage message) {
         return new ManagedMessage(java.util.UUID.randomUUID().toString(), sequence, java.time.Instant.now(),
-                message, null, null);
+                message, OptionalLong.empty(), OptionalInt.empty());
     }
 }

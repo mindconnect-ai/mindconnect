@@ -45,12 +45,22 @@ public record SessionEvent(String kind, SessionId sessionId, Optional<TurnId> tu
         return new SessionEvent(event.kind(), sessionId, turnId, parentTurnId, event.toDetails());
     }
 
-    /** Whether the event is of this kind. */
+    /**
+     * Whether the event is of this kind. An event kept as {@code error} with the status
+     * {@code CANCELLED} — a cancelled turn, as it was told before {@link EventType#CANCELLED} — is of
+     * that kind, not {@link EventType#ERROR}.
+     */
     public boolean is(EventType<?> type) {
-        return type.kind().equals(kind);
+        boolean cancelledAsError = EventType.ERROR.kind().equals(kind)
+                && TurnStatus.CANCELLED.name().equals(details.get("status"));
+        return type.kind().equals(cancelledAsError ? EventType.CANCELLED.kind() : kind);
     }
 
-    /** The event in its typed form; empty when it is of another kind. */
+    /**
+     * The event in its typed form; empty when it is of another kind. Meant for a plugin's own events
+     * and their {@link EventType} constants; the runtime's own kinds read best with a {@code switch}
+     * over {@link #event()}.
+     */
     public <T extends StreamEvent> Optional<T> as(EventType<T> type) {
         return is(type) ? Optional.of(type.read(details)) : Optional.empty();
     }

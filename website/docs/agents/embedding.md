@@ -159,6 +159,30 @@ that asks for more than sessions and turns — what its plugins provide — hand
 the builder a registry of its own, `registry(PluginRegistry)`, and asks that:
 `registry.get(X.class)`.
 
+### Images and documents in a turn
+
+A message can carry more than text: `start`, `ask` and `followUp` also take a
+`List<ContentPart>` in place of the string —
+`start(sessionId, List<ContentPart>, listener)`, `ask(sessionId, List<ContentPart>)`,
+`followUp(sessionId, List<ContentPart>)`. From
+[`ImageDemo`](https://github.com/mindconnect-ai/mindconnect/blob/main/agents/demo/mc-agent-session-demo/src/main/java/ai/mindconnect/demo/session/ImageDemo.java):
+
+```java
+ContentPart.Image image = ContentPart.Image.of(Path.of("triangle.png"));   // or Image.of(bytes, "image/png")
+Turn turn = runtime.start(session, List.of(
+        ContentPart.text("What number is written on the triangle?"), image), listener);
+```
+
+The parts are `ContentPart.Text`, `Image`, `Audio` and `Document` (`mc-agent-loop-api`), with
+`ContentPart.text(…)` as the short form of a text part. The media parts have `of` factories that
+carry the bytes inline: `Image.of(bytes, mediaType)` and `Image.of(path)` (png, jpg, gif, webp),
+`Document.of(bytes, mediaType, name)` and `Document.of(path)` (pdf, txt, md, csv, html, json),
+`Audio.of(bytes, mediaType)` and `Audio.of(path)` (mp3, wav, m4a, ogg, webm, flac). A part that
+lives elsewhere is built with its record constructor and a `MediaSource` — `Url(url)` or
+`FileId(id)` of the [file store](./persistence.md):
+`new ContentPart.Document(new ContentPart.MediaSource.FileId(id), "offer.pdf")`. Whether a model
+reads a part depends on the model; the session keeps every part with the message.
+
 ### Listing and forking sessions
 
 A harness that shows its user's earlier sessions, or tries a second approach
@@ -166,8 +190,8 @@ from where a session stands, needs no management:
 
 ```java
 List<Session> mine = runtime.sessionService().list(user);           // newest first
-Session fork = runtime.sessionService().fork(session.id());          // a copy that goes its own way
-Session child = runtime.sessionService().forkAsChild(session.id());  // the same, under the session
+Session fork = runtime.sessionService().fork(session);               // a copy that goes its own way
+Session child = runtime.sessionService().forkAsChild(session);       // the same, under the session
 ```
 
 - `list(user)` returns the user's sessions that stand under no other, newest
@@ -279,7 +303,7 @@ too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
 | Call | What it sets |
 |---|---|
 | `model(LlmConfig...)` / `chatGateway(LlmChatGateway)` with `defaultModel(String)` / `modelGateway(ModelGateway)` | the model the turns ask, one of the three ways; needed unless a plugin provides one. Configs in code through our models, a gateway built elsewhere, or the loop's port written by the program. An agent whose model settings name none runs on the default model (the first config, or the one `defaultModel` names), so it is stated once. Two of the three ways together, or `defaultModel` with `modelGateway`, fail at `build()` |
-| `subAgent(…)`, `tool(…)`, `skill(…)` | agents the session's agents find by name — a sub-agent a caller names, a reviewer — tools and skills, handed over in code. The agent that answers in a session is the one it is opened with (`SessionSpec.of(agent)`), which needs no `subAgent(…)`; `agent(…)` is only on `AgentLoopBuilder`, where it is the agent the loop runs |
+| `agent(…)`, `tool(…)`, `skill(…)` | agents the session's agents find by name — a sub-agent a caller names, a reviewer — tools and skills, handed over in code. The agent that answers in a session is the one it is opened with (`SessionSpec.of(agent)`), which needs no `agent(…)`; `agent(…)` is only on `AgentLoopBuilder`, where it is the agent the loop runs |
 | `toolResolver(…)` | where tools come from besides the ones handed over one by one: the same `ToolResolver` a bare loop takes, or a `SessionToolResolver` for tools that depend on the session; closed with the runtime |
 | `tools(BuiltInTools.in(workspace))` | our tools — bash, files, web — below a working directory; an agent is offered the ones it names. In a session opened with a working directory (`SessionSpec.of(agent).inDirectory(path)`) they work there instead, so `tools(BuiltInTools.all())` is enough when every session names its own; without one they work below the user's home. What they read is a `setting(…)` like any plugin's: `setting(WebSearchToolFactory.API_KEY, key)`; without it `web_search` is not offered. Needs `mc-agent-loop-tools` and the tool modules |
 | `mcpServer(McpServer…)` | the tools of MCP servers; needs `mc-agent-tools-mcp` |
@@ -290,9 +314,13 @@ too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
 | `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
 | `setting(Setting, value)` | a plugin's or tool's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source; `null` leaves it to the sources and the default. Many values at once come from a `SettingSource` (`SettingSource.of(map)`) provided in the registry handed to `registry(…)`; `registry.settings()` lists every setting the plugins declared or the tools read (`SettingsDemo`) |
-| `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`, and services without one with `Plugin.provides(name, registry -> registry.provide(type, factory))`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`) or in a store of the program's own (see [a store of your own](./persistence.md#a-store-of-your-own)), or the turns' queue on files (`FileTaskQueuePlugin`): each is a service a plugin provides in place of the in-memory default |
+| `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`, and services without one with `Plugin.of(name, registry -> registry.provide(type, factory))`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`) or in a store of the program's own (see [a store of your own](./persistence.md#a-store-of-your-own)), or the turns' queue on files (`FileTaskQueuePlugin`): each is a service a plugin provides in place of the in-memory default |
 | `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for what they provide; started and closed by the runtime |
 | `without(Class)` | leaves a default capability out |
+
+An agent is offered only the tools it names, so a tool handed to `tool(…)` that no agent names would
+be left out without a word; the builder logs one warning at the first turn naming such tools
+(`UnnamedToolWarning`), with the `withTools(…)` line that fixes it.
 
 The default capabilities, each a plugin: skills, tool search, sub-agents
 (`run_agent`, `run_agents`, `list_agents`), permissions and input and output
@@ -406,16 +434,16 @@ user below the data directory, sessions within it, the instruction files, skill 
 project's agents read where the settings say — with the registry's tools alone.
 
 Beside these it takes the session builder's `model(…)`, `chatGateway(…)`, `defaultModel(…)`,
-`modelGateway(…)`, `subAgent(…)`, `skill(…)`, `permissionRule(…)`, `unruledTools(…)`,
+`modelGateway(…)`, `agent(…)`, `skill(…)`, `permissionRule(…)`, `unruledTools(…)`,
 `approvalMemory(…)`, `inputGuard(…)`, `outputGuard(…)`, `promptRenderer(…)`, `promptVariable(…)` and
 `setting(…)`, with the same meaning. It leaves out what an installation does another way: the tools are
-the registry's (`registryTool`, below), so there is no `tool(…)`, `toolResolver(…)`, `tools(…)` or
+the registry's (`tool(…)`, below), so there is no `toolResolver(…)`, `tools(…)` or
 `mcpServer(…)`; directories of skills and agents are `skillFiles(…)` and `userAgents(…)`, so there is
 no `skillDirectory(…)` or `agentDirectory(…)`; and skills or agents from elsewhere come from a
 `plugin(…)` that contributes a `SessionSkillResolver` or `SessionAgentResolver`, not from
 `skillResolver(…)` or `agentResolver(…)`.
 
-`registryTool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: unlike the session builder's `tool(…)`, which only offers it to the agents that name it, a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. An agent naming a registry tool is what offers it; whether a call runs, asks or is refused is decided as for any other tool ([which calls ask](#which-calls-ask)) — the registry states no permission rule of its own, so `permissionRule(…)`, the settings files and `unruledTools(…)` (in the Spring starter `mindconnect.agent.tools.unruled`) hold for a registry tool as for any other.
+`tool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: as with the session builder's `tool(…)`, an agent that names it is offered it, and beyond that a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. An agent naming a registry tool is what offers it; whether a call runs, asks or is refused is decided as for any other tool ([which calls ask](#which-calls-ask)) — the registry states no permission rule of its own, so `permissionRule(…)`, the settings files and `unruledTools(…)` (in the Spring starter `mindconnect.agent.tools.unruled`) hold for a registry tool as for any other.
 
 On its own files the installation goes on in the next runtime over the same data directory — the
 next process of a command-line tool that runs one command per process: the sessions and their
@@ -478,10 +506,10 @@ below the files: project over user over stored.
 home (`~/.mindconnect` unless `home(path)` says otherwise) — `AGENTS.md`, `skills/`, `agents/`,
 `settings.json`, the sessions on files in `data/` — every file of the working directory read, the
 built-in tools working there, for `SessionSpec.LOCAL_USER`. There are no stored agents: agents come
-from code (`subAgent(…)`), the project and the home.
+from code (`agent(…)`), the project and the home.
 
 ```java
-try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).subAgent(coder).build()) {
+try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).agent(coder).build()) {
     SessionId session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project)).id();
     try (Subscription events = runtime.subscribe(SessionSpec.LOCAL_USER, event ->
             System.out.println(event.sessionId().value() + " " + event.kind()))) {
@@ -495,7 +523,7 @@ try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).sub
 #### A harness of one's own
 
 A department that ships its own harness adds its parts on top, with the names and meaning of
-`SessionRuntimeBuilder`: `subAgent(…)`, `tool(Tool…)`, `toolResolver(…)`, `skill(SkillDefinition…)`,
+`SessionRuntimeBuilder`: `agent(…)`, `tool(Tool…)`, `toolResolver(…)`, `skill(SkillDefinition…)`,
 `skillDirectory(Path)`, `agentDirectory(Path)`, `plugin(Plugin…)`, `without(Class)`,
 `setting(setting, value)`, `inputGuard(…)`, `outputGuard(…)`, `permissionRule(…)`,
 `unruledTools(effect)`, `promptRenderer(…)`, `promptVariable(…)`. How they combine with what the
@@ -523,7 +551,7 @@ one of those puts its runtime together with `SessionRuntimeBuilder`.
 ```java
 try (SessionRuntime runtime = new LocalSessionRuntimeBuilder()
         .model(config)
-        .subAgent(companyCoder)
+        .agent(companyCoder)
         .tool(Tool.of("look_up_ticket", "Looks a ticket up by its key.", schema, arguments -> tracker.find(arguments)))
         .skill(SkillDefinition.of("customer-reply", "How we answer a customer.", "Two sentences, name the ticket."))
         .permissionRule(PermissionRule.deny("bash"))
@@ -583,10 +611,16 @@ field. Read on every tool call, so an edit holds from the next one.
   `model(LlmConfig...)` is called, naming the file.
 
 The user's agents in `<home>/agents/<name>.md` (the format of a project's `.mindconnect/agents`) are
-offered to every agent as sub-agents, their tools cut from the caller's; the local CLI's
-`--agent NAME` finds them too, after the project's agent of that name.
+offered to every agent as sub-agents, their tools cut from the caller's; `mc session open --agent NAME`
+finds them too, after the project's agent of that name.
 
-## Which calls ask
+## What asks for approval by default {#which-calls-ask}
+
+In short: a tool that changes something — `bash`, `file_write`, `file_edit`, `mail_send` — and
+every MCP tool ask before they run; reading tools run. A rule decides first, and of the rules that
+cover a tool the strongest holds: deny > ask every time > ask > allow. In the Spring starter
+`mindconnect.agent.tools.unruled=ALLOW` (in code `unruledTools(PermissionEffect.ALLOW)`) restores
+the earlier behaviour, where every tool no rule covers runs unasked. The whole rule:
 
 One rule decides, the same for a bare loop, a session, a managed installation and the Spring
 starter, like Claude Code: a tool that only reads runs, a tool that changes something outside the
@@ -733,7 +767,7 @@ An event is a `SessionEvent`: a `kind`, the session and the turn it is from,
 the turn that started that one (`parentTurnId`, set for what a sub-agent
 does), and `details` — plain values, so the event is the same on a channel,
 in a buffer and on the wire. `event.event()` gives the runtime's own kinds in
-their typed form, `event.as(EventType.TEXT_DELTA)` one of them. The typed forms are
+their typed form, read with a `switch`; `event.as(…)` with a plugin's own `EventType` constant reads a plugin's event. The typed forms are
 `StreamEvent`s of two families: what the agent loop reports of a turn
 (`TurnStreamEvent` — the model is asked, the answer, tool calls, messages,
 cost, and as a `TurnInterruptionEvent` a question the turn stops for) and
@@ -751,7 +785,7 @@ names its `kind()` and writes its values itself (`toDetails()`).
 | `waiting` | the turn has asked everything of this stop and stands still |
 | `resumed` | something the turn stood still for has been answered: it goes on |
 | `turn_usage` | what the turn has cost |
-| `done`, `error` | the turn came to its end, or broke off |
+| `done`, `error`, `cancelled` | the turn came to its end, failed, or was cancelled; an event kept as `error` with the status `CANCELLED` (before `cancelled` existed) still reads as `Cancelled` |
 | `sub_agent_started`, `sub_agent_done` | a turn another turn started begins (with the agent's `origin` — `this project`, `the user's home` — where it has one) and ends |
 | `message` | a whole message is in the conversation |
 
@@ -904,7 +938,8 @@ public final class AuditPlugin implements Plugin {
 
 ## The same runtime in Spring Boot
 
-The server applications build their runtime the same way.
+The server applications build their runtime the same way; the beans the starter reads and exports
+are listed on [Spring Boot starter](./spring-starter.md).
 `mc-agent-starter-session` is a Spring Boot starter whose
 auto-configuration runs `ManagementRuntimeBuilder`, which holds the plugin list
 and its order; the starter hands in what is Spring's — the settings source, the
@@ -927,16 +962,20 @@ An application contributes to the runtime with a bean:
 @Bean Plugin audit() { return new AuditPlugin(); }      // installed after the starter's own
 ```
 
+The application reaches what its plugin provides through the beans `PluginRegistry` —
+`registry.get(AuditLog.class)` — and `SessionRuntime` — `runtime.sessionService()`,
+`runtime.turnService()`.
+
 The parts the builder takes are beans too, each handed to its builder method; an application without
 such beans gets the runtime it had:
 
 | Bean | Becomes |
 |------|---------|
-| a `Tool` | a registry tool (`registryTool`): offered to an agent that names it; tool settings and permission rules apply |
+| a `Tool` | a registry tool (`tool`): offered to an agent that names it; tool settings and permission rules apply |
 | a bean with `@ToolMethod` methods | each method a registry tool, as `MethodToolResolver.of(bean)` reads it |
 | a `PermissionRule` | a permission rule of every session (`permissionRule`) |
 | a `SkillDefinition` | a skill beside the stored ones (`skill`) |
-| an `AgentDefinition` | a sub-agent every session's agents may call by name (`subAgent`) — not a stored agent: code is not written to the agent store, where an edit in the admin UI would part it from its source |
+| an `AgentDefinition` | a sub-agent every session's agents may call by name (`agent`) — not a stored agent: code is not written to the agent store, where an edit in the admin UI would part it from its source |
 
 A tool that changes things asks before it runs; an application without anybody to answer — a
 `CommandLineRunner` — uses read-only tools or a permission rule.
@@ -956,6 +995,3 @@ mindconnect:
 A stored config of the same name wins; one from the file is read-only in the admin UI; an agent that
 names no model runs on `mindconnect.llm.default-config`, else on the only config of the file. Every key,
 and how the reference resolves: [LLM configuration reference](./llm-configs-reference.md#in-a-spring-boot-application).
-
-and reaches it through the beans `PluginRegistry` — `registry.get(AuditLog.class)` —
-and `SessionRuntime` — `runtime.sessionService()`, `runtime.turnService()`.

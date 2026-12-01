@@ -2,13 +2,13 @@ package ai.mindconnect.demo.session;
 
 import java.util.List;
 
-import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -72,8 +72,11 @@ public final class RedactionDemo {
             String again = "Repeat my e-mail address and phone number, each on a line of its own.";
             System.out.println("\nuser wrote:     " + again);
             System.out.println("user sees, as it streams:");
-            runtime.start(session.id(), again, event ->
-                    event.as(EventType.TEXT_DELTA).ifPresent(delta -> System.out.print(delta.text())));
+            runtime.start(session.id(), again, event -> {
+                if (event.event() instanceof TurnStreamEvent.TextDelta delta) {
+                    System.out.print(delta.text());
+                }
+            });
             System.out.println("\nmodel was sent: " + redaction.lastUserMessage());
 
             System.out.println("\nstored in the session:");

@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,7 +34,8 @@ class AgentFormReviewerOptionsTest {
                 new ai.mindconnect.agent.loop.domain.AgentDefinition(name, "d", "prompt",
                         ai.mindconnect.agent.loop.domain.ModelSettings.ofModel("cfg"), List.of(), 5,
                         java.util.Map.of(ResponseReviewPlugin.REVIEWERS, reviewers)),
-                group, null, null, status, null, null, 0);
+                Optional.ofNullable(group), Optional.empty(), Optional.empty(), status, Optional.empty(),
+                Optional.empty(), 0);
     }
 
     /** The values the picker offers, read off the rendered form. */

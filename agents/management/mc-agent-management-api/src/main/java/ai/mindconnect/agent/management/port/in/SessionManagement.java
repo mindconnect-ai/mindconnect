@@ -172,16 +172,16 @@ public interface SessionManagement {
      * Deletes the message at {@code sequence} and everything after it: how
      * an answer is thrown away to be given again.
      */
-    void deleteMessagesFrom(SessionId sessionId, int sequence);
+    void deleteFrom(SessionId sessionId, long sequence);
 
     /**
-     * Deletes the messages whose place lies between {@code from} and
+     * Deletes the messages whose sequence lies between {@code from} and
      * {@code to}, both included.
      *
      * @return how many were deleted
      * @throws IllegalArgumentException if there is no such session
      */
-    int deleteMessages(SessionId sessionId, int from, int to);
+    int deleteRange(SessionId sessionId, long from, long to);
 
     /**
      * Hears what changes about this user's sessions, in whichever namespace

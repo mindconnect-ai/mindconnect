@@ -19,13 +19,15 @@ import ai.mindconnect.agent.management.domain.ManagedMessage;
  * @param durationMillis how long producing it took; {@code null} where nothing was measured
  * @param tokens         what it takes of a model's context; {@code null} where it was not counted
  */
-public record SessionMessageResponse(String id, int sequence, Instant sentAt, Map<String, Object> message,
+public record SessionMessageResponse(String id, long sequence, Instant sentAt, Map<String, Object> message,
                                      Long durationMillis, Integer tokens) {
 
     private static final TurnMessageConverter MESSAGES = new TurnMessageConverter();
 
     public static SessionMessageResponse of(ManagedMessage stored) {
         return new SessionMessageResponse(stored.id(), stored.sequence(), stored.sentAt(),
-                MESSAGES.toJson(stored.message()), stored.durationMillis(), stored.tokens());
+                MESSAGES.toJson(stored.message()),
+                stored.durationMillis().isPresent() ? stored.durationMillis().getAsLong() : null,
+                stored.tokens().isPresent() ? stored.tokens().getAsInt() : null);
     }
 }

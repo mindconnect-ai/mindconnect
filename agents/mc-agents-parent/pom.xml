@@ -114,11 +114,6 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-agent-starter-runtime</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-agent-starter-registry</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -280,11 +275,6 @@
             <dependency>
                 <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-credentials-pg</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-agent-memory-strategies</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

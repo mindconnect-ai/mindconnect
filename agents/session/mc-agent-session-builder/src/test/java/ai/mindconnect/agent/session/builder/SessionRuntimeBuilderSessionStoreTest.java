@@ -27,7 +27,7 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 
-/** A store of the program's own, provided by a plugin made with {@code Plugin.provides}, is the one the runtime keeps its sessions in. */
+/** A store of the program's own, provided by a plugin made with {@code Plugin.of}, is the one the runtime keeps its sessions in. */
 class SessionRuntimeBuilderSessionStoreTest {
 
     private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "Answers.", "You answer.");
@@ -52,7 +52,7 @@ class SessionRuntimeBuilderSessionStoreTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model)
                 .without(SessionTitleGeneratorPlugin.class)
-                .plugin(Plugin.provides("own-store", into -> {
+                .plugin(Plugin.of("own-store", into -> {
                     into.provide(SessionRepository.class, () -> sessions);
                     into.provide(SessionMessageRepository.class, () -> messages);
                 }))

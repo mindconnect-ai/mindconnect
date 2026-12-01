@@ -5,7 +5,6 @@ import ai.mindconnect.plugin.Setting;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.Map;
-import java.util.Optional;
 import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -83,7 +82,7 @@ final class SessionPart {
 
     /** What holds for a tool no rule covers: the permission plugin's setting. */
     void unruledTools(PermissionEffect effect) {
-        settingValues.put(PermissionPlugin.UNRULED, Optional.of(effect));
+        settingValues.put(PermissionPlugin.UNRULED, effect);
     }
 
     /** Closes {@code resolver} with the runtime where it can be closed. */

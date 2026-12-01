@@ -95,8 +95,8 @@ public final class LeadAgentDemo {
                         .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .subAgent(copywriter)
-                .subAgent(translator)
+                .agent(copywriter)
+                .agent(translator)
                 // Offered only to the agent that names it: the lead.
                 .tool(MethodTool.of(LeadAgentDemo::houseRuleViolations))
                 .build()) {
@@ -132,7 +132,7 @@ public final class LeadAgentDemo {
                                     call.arguments().get("message"));
                     case SessionStreamEvent.SubAgentDone done ->
                             System.out.printf("%n[result] %s: %s%n", roleBySession.getOrDefault(event.sessionId(),
-                                    "sub-agent " + done.agentName()), done.finalText());
+                                    "sub-agent " + done.agentName()), done.text());
                     case SessionStreamEvent.Done done when fromLead && event.turnId().isPresent() ->
                             System.out.printf("%n[lead's turn %d %s]%n", leadTurns.get(event.turnId().get()), done.status());
                     default -> { }

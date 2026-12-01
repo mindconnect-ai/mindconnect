@@ -30,7 +30,7 @@ class SessionUsageTest {
 
     private final ScriptedModel researcher = new ScriptedModel().usage(50, 5).answer("Found it.");
     private final ScriptedModel model = new ScriptedModel().forAgent("You research", researcher);
-    private final SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).subAgent(RESEARCHER)
+    private final SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).agent(RESEARCHER)
             .without(SessionTitleGeneratorPlugin.class).build();
 
     @AfterEach

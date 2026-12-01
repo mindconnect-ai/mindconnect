@@ -62,7 +62,7 @@ class StoredSteeringInboxTest {
             assertThat(message.metadata()).containsEntry(SessionStreamEvent.Steered.STEERING, true);
         });
         assertThat(inbox.drain()).isEmpty();
-        assertThat(store.steering(SESSION).waiting()).extracting(WaitingMessage::id).containsExactly("m2");
+        assertThat(store.findSteering(SESSION).waiting()).extracting(WaitingMessage::id).containsExactly("m2");
     }
 
     @Test
@@ -70,11 +70,11 @@ class StoredSteeringInboxTest {
         said("m1", TURN.id(), "Late, but in time.");
 
         assertThat(inbox.closeUnlessWaiting()).isFalse();
-        assertThat(store.steering(SESSION).accepts(TURN.id())).isTrue();
+        assertThat(store.findSteering(SESSION).accepts(TURN.id())).isTrue();
 
         inbox.drain();
         assertThat(inbox.closeUnlessWaiting()).isTrue();
-        assertThat(store.steering(SESSION).accepts(TURN.id())).isFalse();
+        assertThat(store.findSteering(SESSION).accepts(TURN.id())).isFalse();
     }
 
     @Test
@@ -83,7 +83,7 @@ class StoredSteeringInboxTest {
 
         inbox.discard();
 
-        assertThat(store.steering(SESSION).waiting()).isEmpty();
-        assertThat(store.steering(SESSION).accepts(TURN.id())).isFalse();
+        assertThat(store.findSteering(SESSION).waiting()).isEmpty();
+        assertThat(store.findSteering(SESSION).accepts(TURN.id())).isFalse();
     }
 }

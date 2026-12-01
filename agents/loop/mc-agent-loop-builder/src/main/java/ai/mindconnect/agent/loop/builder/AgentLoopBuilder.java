@@ -129,7 +129,7 @@ public final class AgentLoopBuilder {
     }
 
     /** The agent the loop runs: its instructions, model settings, tools, skills and sub-agents. */
-    public AgentLoopBuilder agent(AgentDefinition agent) {
+    public AgentLoopBuilder turnAgent(AgentDefinition agent) {
         this.agent = agent;
         return this;
     }
@@ -194,10 +194,12 @@ public final class AgentLoopBuilder {
     }
 
     /**
-     * An agent the loop's agent can hand a task to as a sub-agent when it names it
-     * ({@code AgentDefinition.withSubAgents}); not the agent the loop runs, which is {@link #agent}.
+     * An agent other agents can find by name: one an agent may hand a task to when it names it
+     * ({@code AgentDefinition.withSubAgents}), or name as its reviewer; from a directory:
+     * {@link #agentDirectory}. It is not what answers — that is the turn agent
+     * ({@link #turnAgent}) or the agent a session is opened with.
      */
-    public AgentLoopBuilder subAgent(AgentDefinition... agent) {
+    public AgentLoopBuilder agent(AgentDefinition... agent) {
         return agentResolver(AgentResolver.of(agent));
     }
 

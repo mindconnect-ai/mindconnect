@@ -222,6 +222,11 @@ public interface SessionRuntime extends AutoCloseable {
         return start(sessionId, message, event -> { });
     }
 
+    /** As {@link #start(SessionId, List, SessionEventListener)}, for a program that reads the answer when the turn is over. */
+    default Turn start(SessionId sessionId, List<ContentPart> content) {
+        return start(sessionId, content, event -> { });
+    }
+
     /** As {@link #resume(TurnId, List, SessionEventListener)}, nobody watching. */
     default Turn resume(TurnId turnId, InterruptionAnswer... answers) {
         return resume(turnId, List.of(answers), event -> { });

@@ -52,7 +52,7 @@ import ai.mindconnect.plugin.Setting;
  * together with {@code SessionRuntimeBuilder}.
  *
  * <pre>{@code
- * try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).subAgent(reviewer).build()) {
+ * try (SessionRuntime runtime = new LocalSessionRuntimeBuilder().model(config).agent(reviewer).build()) {
  *     Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
  * }
  * }</pre>
@@ -103,9 +103,9 @@ public final class LocalSessionRuntimeBuilder {
         return this;
     }
 
-    /** As {@link SessionRuntimeBuilder#subAgent}: an agent the sessions' agents find by name. */
-    public LocalSessionRuntimeBuilder subAgent(AgentDefinition... agent) {
-        sessions.subAgent(agent);
+    /** As {@link SessionRuntimeBuilder#agent}: an agent other agents can find by name. */
+    public LocalSessionRuntimeBuilder agent(AgentDefinition... agent) {
+        sessions.agent(agent);
         return this;
     }
 

@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -70,6 +71,18 @@ public final class SettingsFilePlugin implements Plugin {
     public static Optional<String> model(Path userDirectory) {
         return Optional.ofNullable(SettingsFile.read(userDirectory.resolve(FILE_NAME),
                 new JsonMapperFactory(List.of()).create()).modelSettings().model());
+    }
+
+    /**
+     * The permission rules of the top-level {@code permissions} lists of {@code file}, a file shaped
+     * like {@code settings.json} — for a program that adds rules of its own, such as a company's file
+     * a developer cannot change, as a {@code PermissionRuleSource}. Its {@code projects} are not read.
+     * None for a file that is not there.
+     *
+     * @throws IllegalStateException if the file is malformed or a list has the wrong type
+     */
+    public static List<PermissionRule> permissionRules(Path file) {
+        return SettingsFile.read(file, new JsonMapperFactory(List.of()).create()).rules();
     }
 
     /**

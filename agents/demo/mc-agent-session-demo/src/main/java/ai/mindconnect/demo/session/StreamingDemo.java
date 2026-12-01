@@ -1,8 +1,8 @@
 package ai.mindconnect.demo.session;
 
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -36,9 +36,12 @@ public final class StreamingDemo {
 
             String question = "Name the eight planets of the solar system in order from the sun, one per line.";
             System.out.println("> " + question);
-            Turn turn = runtime.start(session.id(), question, event ->
-                    event.as(EventType.TEXT_DELTA).ifPresent(delta -> System.out.print(delta.text())));
-            Usage usage = turn.outcome().orElseThrow().usage();
+            Turn turn = runtime.start(session.id(), question, event -> {
+                if (event.event() instanceof TurnStreamEvent.TextDelta delta) {
+                    System.out.print(delta.text());
+                }
+            });
+            Usage usage = runtime.usage(session.id()).total();
             System.out.printf("%n[%s, %d tokens in, %d out]%n", turn.status(), usage.inputTokens(), usage.outputTokens());
         }
     }

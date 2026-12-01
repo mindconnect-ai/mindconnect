@@ -67,7 +67,7 @@ import org.junit.jupiter.api.Timeout;
 @Timeout(20)
 class TurnStopEventTest {
 
-    private static final List<String> STOP = List.of("done", "error", "waiting");
+    private static final List<String> STOP = List.of("done", "error", "cancelled", "waiting");
     private static final AgentDefinition AGENT = new AgentDefinition("assistant", "Helps.", "You help.",
             ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
 
@@ -247,10 +247,10 @@ class TurnStopEventTest {
 
         turns.cancel(turnId);
 
-        assertThat(stopsOf(turnId, 2)).containsExactly("waiting", "error");
+        assertThat(stopsOf(turnId, 2)).containsExactly("waiting", "cancelled");
         assertThat(statusAtStop).containsExactly(TurnStatus.INTERRUPTED, TurnStatus.CANCELLED);
-        // Told in the shape it always had, kind error with the status CANCELLED, and read as a cancellation.
-        assertThat(heard).filteredOn(event -> event.is(EventType.ERROR)).singleElement()
+        // Told under a kind of its own, with the status CANCELLED it was always kept with.
+        assertThat(heard).filteredOn(event -> event.is(EventType.CANCELLED)).singleElement()
                 .satisfies(event -> {
                     assertThat(event.details()).containsOnlyKeys("status", "message")
                             .containsEntry("status", "CANCELLED");
@@ -267,7 +267,7 @@ class TurnStopEventTest {
 
         turns.cancel(second);
 
-        assertThat(stopsOf(second, 1)).containsExactly("error");
+        assertThat(stopsOf(second, 1)).containsExactly("cancelled");
         assertThat(turns.find(second).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
     }
 

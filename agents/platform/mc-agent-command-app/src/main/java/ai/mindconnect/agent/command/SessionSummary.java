@@ -18,7 +18,7 @@ record SessionSummary(String id, String title, String status, String agent, Stri
                       String parentId, String createdAt) {
 
     static SessionSummary of(ManagedSession session, SessionManagement sessions) {
-        return new SessionSummary(session.id().value(), session.title(),
+        return new SessionSummary(session.id().value(), session.title().orElse(null),
                 session.status().name().toLowerCase(Locale.ROOT),
                 sessions.agentOf(session.id()).map(AgentDefinition::name).orElse(null),
                 session.directories().working(),

@@ -356,7 +356,7 @@ class TaskQueueWithPluginsTest {
                 .satisfies(event -> assertThat(event.as(EventType.TOOL_CALL_STARTED).orElseThrow())
                         .isEqualTo(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of(), 0)));
         // A turn that waits has not finished.
-        assertThat(heard).noneMatch(event -> event.is(EventType.DONE) || event.is(EventType.ERROR));
+        assertThat(heard).noneMatch(event -> event.is(EventType.DONE) || event.is(EventType.ERROR) || event.is(EventType.CANCELLED));
         turns.cancel(turnId);
     }
 

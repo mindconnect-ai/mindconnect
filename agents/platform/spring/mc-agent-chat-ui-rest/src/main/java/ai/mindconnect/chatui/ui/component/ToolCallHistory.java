@@ -54,7 +54,7 @@ public final class ToolCallHistory {
      * output-only cards.
      */
     public List<TaskCardComponent> buildHistoricTaskCards(List<ManagedMessage> sorted,
-                                                           int fromSeq, int toSeq) {
+                                                           long fromSeq, long toSeq) {
         // Insertion order is render order; a slot reserved here keeps its
         // place when a later pass fills it (LinkedHashMap.put on a known key).
         LinkedHashMap<String, List<TaskCardComponent>> byCallId = new LinkedHashMap<>();
@@ -89,7 +89,7 @@ public final class ToolCallHistory {
                 String toolName = metadata.get("toolName") instanceof String name && !name.isEmpty()
                         ? name : nameByCallId.getOrDefault(callId, "tool");
                 String result   = m.message().text();
-                long   duration = m.durationMillis() != null ? m.durationMillis() : 0L;
+                long   duration = m.durationMillis().orElse(0L);
 
                 boolean isSubAgent = "run_agent".equals(toolName) || "run_agents".equals(toolName);
                 // The flag is what the runtime records (a cancel stub, a denied

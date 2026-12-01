@@ -4,7 +4,8 @@
 
 The agent loop as a plain library: a Java program that calls a model with tools and keeps the
 conversation itself. No server, no storage. Every demo is one class with a `main`; nothing else is
-written by the user. Every dependency in `pom.xml` is one this user has to take.
+written by the user. The one dependency in `pom.xml` is `mc-agent-bundle` (type pom, version from
+`mc-bom`), which brings the loop, the model and annotated tools.
 
 ## The shortest program
 
@@ -56,6 +57,7 @@ There are 15 chairs and desks together in stock.
 |-------|---------------|
 | [`ApprovalAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/ApprovalAgentLoopDemo.java) | `PermissionRule.ask`: each deletion waits for `y`/`n` on `System.in`, the same turn resumes |
 | [`AskUserAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/AskUserAgentLoopDemo.java) | `AskUserTool`: the agent asks the person, the turn resumes with the answer |
+
 The same agents in sessions, which the runtime keeps: [`mc-agent-session-demo`](../mc-agent-session-demo/README.md),
 where also skills and sub-agents are shown, from code and from files (`SkillDemo`, `SubAgentDemo`). The
 loop builder takes the same `skillDirectory(path)` and `agentDirectory(path)`. Which demo answers which
@@ -75,10 +77,10 @@ printf 'y\nn\n' | mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:
 
 ```
 mc-agent-loop-demo
-+- mc-agent-loop-builder          -> mc-agent-loop -> mc-agent-loop-api
-+- mc-agent-loop-tool-annotation  (@ToolMethod, MethodTool, MethodToolResolver)
-+- mc-agent-loop-llm              -> mc-llm-gateway   (what model(LlmConfig...) needs, optional in the builder)
-+- mc-llm-builder
-+- mc-llm-model-standard          -> okhttp, jackson-databind
++- mc-agent-bundle (type pom)
+|  +- mc-agent-loop-builder          -> mc-agent-loop -> mc-agent-loop-api
+|  +- mc-agent-loop-tool-annotation  (@ToolMethod, MethodTool, MethodToolResolver)
+|  +- mc-agent-loop-llm, mc-llm-builder, mc-llm-model-standard   (what model(LlmConfig...) needs)
+|  \- the session builder, the built-in tools and the stores on files, unused here
 \- slf4j-simple (runtime; simplelogger.properties keeps the libraries at WARN)
 ```

@@ -216,7 +216,7 @@
                  of the exec jar alike - repackaging keeps META-INF at the
                  root. -->
             <resource>
-                <directory>${project.basedir}/../../..</directory>
+                <directory>${project.basedir}/../../../..</directory>
                 <includes>
                     <include>CHANGELOG.md</include>
                 </includes>

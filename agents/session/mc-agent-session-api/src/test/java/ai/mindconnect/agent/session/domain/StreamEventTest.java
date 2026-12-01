@@ -52,7 +52,7 @@ class StreamEventTest {
                         Optional.of(TurnOutcome.IncompleteReason.MAX_ROUNDS))),
                 new Told<>(EventType.ERROR, new SessionStreamEvent.Failed(
                         new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "The model did not answer"))),
-                new Told<>(EventType.ERROR, new SessionStreamEvent.Cancelled("The turn was cancelled")),
+                new Told<>(EventType.CANCELLED, new SessionStreamEvent.Cancelled("The turn was cancelled")),
                 new Told<>(EventType.STEERED, new SessionStreamEvent.Steered("m7", "Skip vendor C.")),
                 new Told<>(EventType.SUB_AGENT_STARTED,new SessionStreamEvent.SubAgentStarted("researcher", Optional.of("this project"))),
                 new Told<>(EventType.SUB_AGENT_DONE, new SessionStreamEvent.SubAgentDone("researcher", "Paris.")));
@@ -111,10 +111,10 @@ class StreamEventTest {
                 .as(EventType.DONE).orElseThrow();
         SessionStreamEvent.Done readCompleted = new SessionEvent("done", SESSION, Optional.of(TURN), Optional.empty(), completed)
                 .as(EventType.DONE).orElseThrow();
-        SessionStreamEvent.BrokenOff readFailed = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(), failed)
+        SessionStreamEvent.Failed readFailed = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(), failed)
                 .as(EventType.ERROR).orElseThrow();
-        SessionStreamEvent.BrokenOff readCancelled = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(), cancelled)
-                .as(EventType.ERROR).orElseThrow();
+        SessionStreamEvent.Cancelled readCancelled = new SessionEvent("cancelled", SESSION, Optional.of(TURN), Optional.empty(), cancelled)
+                .as(EventType.CANCELLED).orElseThrow();
 
         assertThat(readIncomplete.incompleteReason()).contains(TurnOutcome.IncompleteReason.MAX_OUTPUT_TOKENS);
         assertThat(readIncomplete.toDetails()).isEqualTo(incomplete);
@@ -125,8 +125,41 @@ class StreamEventTest {
                 new TurnFailure(TurnFailure.Kind.OTHER, "The model did not answer")));
         assertThat(readFailed.toDetails()).isEqualTo(failed);
         assertThat(readCancelled).isEqualTo(new SessionStreamEvent.Cancelled("The turn was cancelled"));
-        assertThat(readCancelled.kind()).isEqualTo("error");
+        assertThat(readCancelled.kind()).isEqualTo("cancelled");
         assertThat(readCancelled.toDetails()).isEqualTo(cancelled);
+    }
+
+    @Test
+    void a_cancelled_turn_kept_as_an_error_before_it_had_a_kind_of_its_own_still_reads_as_cancelled() {
+        // As stored and sent before the kind cancelled: kind error, told apart by the status.
+        SessionEvent cancelledAsError = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(),
+                Map.of("status", "CANCELLED", "message", "The turn was cancelled"));
+        SessionEvent failed = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(),
+                Map.of("status", "FAILED", "message", "boom"));
+        SessionEvent failedWithoutStatus = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(),
+                Map.of("message", "boom"));
+
+        assertThat(cancelledAsError.event()).isEqualTo(new SessionStreamEvent.Cancelled("The turn was cancelled"));
+        assertThat(cancelledAsError.is(EventType.CANCELLED)).isTrue();
+        assertThat(cancelledAsError.is(EventType.ERROR)).isFalse();
+        assertThat(cancelledAsError.as(EventType.ERROR)).isEmpty();
+        assertThat(failed.event()).isEqualTo(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "boom")));
+        assertThat(failedWithoutStatus.event())
+                .isEqualTo(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "boom")));
+        assertThat(failedWithoutStatus.is(EventType.CANCELLED)).isFalse();
+    }
+
+    @Test
+    void a_cancelled_turn_is_told_under_its_own_kind_and_a_failed_one_under_error() {
+        SessionEvent cancelled = SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
+                new SessionStreamEvent.Cancelled("stopped"));
+        SessionEvent failed = SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
+                new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "boom")));
+
+        assertThat(cancelled.kind()).isEqualTo("cancelled");
+        assertThat(cancelled.details()).isEqualTo(Map.of("status", "CANCELLED", "message", "stopped"));
+        assertThat(failed.kind()).isEqualTo("error");
+        assertThat(failed.details()).isEqualTo(Map.of("status", "FAILED", "message", "boom"));
     }
 
     @Test
@@ -135,7 +168,7 @@ class StreamEventTest {
         Map<String, Object> rateLimited = Map.of("status", "FAILED", "message", "429 from the provider",
                 "failureKind", "RATE_LIMITED");
 
-        SessionStreamEvent.BrokenOff read = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(), rateLimited)
+        SessionStreamEvent.Failed read = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(), rateLimited)
                 .as(EventType.ERROR).orElseThrow();
 
         assertThat(read).isEqualTo(new SessionStreamEvent.Failed(

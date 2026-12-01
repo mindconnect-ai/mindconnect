@@ -85,7 +85,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
       the runtime take the `ScopeSupplier` in their constructor and ask it on every call for the namespace to
       work in — one adapter serves every namespace (`Scope` =
       namespace + optional `UserId` + host attributes; a library embeds with `ScopeSupplier.fixed`,
-      a server binds a `ThreadBoundScopeSupplier` per request and per queued task via `ScopeTaskAdvisor`;
+      a server binds a `ThreadBoundScopeSupplier` per request, and a queued task runs in its submitter's scope via `CallerBoundWorker`;
       `mindconnect.namespace` is only the fallback while not every entry point binds). Work a
       namespace needs once per process — the Admin UI's seeding of `initial-data/**` into every
       namespace, see `NamespaceSeeding` — is a `NamespaceFirstUse` (`mc-agent-scope`)
@@ -263,7 +263,7 @@ the thing to grep for.
   attributes); one adapter serves every namespace — an in-memory one keeps its entries in a
   `NamespaceMap` and reads the entry of `scope.namespace()`. A library embeds with
   `ScopeSupplier.fixed`; a server binds a `ThreadBoundScopeSupplier` (`mc-agent-scope`) per request and per queued task
-  via `ScopeTaskAdvisor`, which resumes a task through `ScopeSupplier.callIn` and so knows no thread binding. Work a namespace needs once per process is a `NamespaceFirstUse`
+  via `CallerBoundWorker` (`mc-agent-session-taskqueue`), which reads the namespace, user and attributes from the task's payload and runs the task through `ScopeSupplier.callIn`, and so knows no thread binding. Work a namespace needs once per process is a `NamespaceFirstUse`
   (`mc-agent-scope`) registered with `ThreadBoundScopeSupplier.onBind` (example: `NamespaceSeeding`);
   what a store does when a namespace is deleted is a `NamespacePurge` (`mc-namespace-api`). Decision: [0007](../decisions/0007-scope-supplier-per-call.md).
 - **Builders.** A component is assembled with one builder per level, a class of its own in a
@@ -291,7 +291,7 @@ the thing to grep for.
   or `mc-agent-starter-postgres`; both supply the `Persistence` plus users and tokens.
 - **One `ObjectMapper` per runtime**, injected; a class does not build its own.
 - **Definition : Instance** names the configured thing and the running thing
-  (`AgentDefinition`, `WorkflowDefinition` / `WorkflowInstance`).
+  (`AgentDefinition`, `SkillDefinition` for what is configured; `WorkflowInstance`, `StepInstance` for what runs).
 
 ## Key technologies
 
