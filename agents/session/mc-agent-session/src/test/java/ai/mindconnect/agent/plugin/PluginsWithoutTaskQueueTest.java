@@ -152,7 +152,7 @@ class PluginsWithoutTaskQueueTest {
     @Test
     void a_tool_the_agent_wants_approved_asks_although_no_rule_does() {
         AgentDefinition careful = new AgentDefinition("careful", "Asks first.", "You ask first.", ModelSettings.NONE,
-                List.of(new ToolBinding("web_search", false, Map.of(AgentMetadata.NEEDS_APPROVAL, true))),
+                List.of(new ToolBinding("web_search", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
                 5, Map.of());
         ToolCall call = new ToolCall("c1", "web_search", Map.of());
 
