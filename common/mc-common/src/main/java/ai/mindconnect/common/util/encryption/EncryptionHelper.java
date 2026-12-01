@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
@@ -39,6 +41,7 @@ public class EncryptionHelper {
     private static final int NONCE_BYTES = 12;
     private static final int AUTH_TAG_BITS = 128;
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Set<String> UNREADABLE_TOLD = ConcurrentHashMap.newKeySet();
 
     /** Returns an instance that resolves {@code plain:} prefixes but cannot decrypt {@code enc:} values. */
     public static EncryptionHelper noEncryption() {
@@ -105,7 +108,7 @@ public class EncryptionHelper {
 
     /**
      * Every value {@link #resolve resolved} to plaintext. A value that no longer
-     * decrypts — the key was rotated — is left out with a warning naming
+     * decrypts — the key was rotated — is left out with a warning, once per process, naming
      * {@code owner} and the entry, rather than failing everything else the
      * owner stored. A repository that saves such a record back keeps the
      * unreadable value with {@link #encryptValuesKeepingUnreadable}.
@@ -116,10 +119,22 @@ public class EncryptionHelper {
             try {
                 plain.put(name, resolve(value));
             } catch (RuntimeException e) {
-                log.warn("Cannot decrypt variable '{}' of {} — skipping it (was the encryption key rotated?)", name, owner);
+                if (firstTimeUnreadable(owner, name)) {
+                    log.warn("Cannot decrypt variable '{}' of {}: it was encrypted with another key than the current"
+                            + " encryption key, so it is left out until it is saved again; said once per process",
+                            name, owner);
+                }
             }
         });
         return plain;
+    }
+
+    /**
+     * Whether this is the first time in this process that the variable could not be decrypted: the
+     * stores are read on every request, and one unreadable variable must not fill the log.
+     */
+    static boolean firstTimeUnreadable(String owner, String name) {
+        return UNREADABLE_TOLD.add(owner + " / " + name);
     }
 
     /**

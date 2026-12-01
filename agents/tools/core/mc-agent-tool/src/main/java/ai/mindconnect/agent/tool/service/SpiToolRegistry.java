@@ -446,8 +446,9 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
             }
             return Optional.empty();
         }
-        log.error("Tool '{}' is configured on agent but has no registered implementation — tool will be unavailable",
-                binding.name());
+        // Not ours to judge: another source of the runtime may serve the name (fetch_tool_result comes from a
+        // plugin). The session says once per agent which bound tools no source serves.
+        log.debug("Tool '{}' has no implementation in the tool registry", registryName);
         return Optional.empty();
     }
 }

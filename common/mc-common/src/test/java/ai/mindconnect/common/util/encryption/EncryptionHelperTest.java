@@ -142,6 +142,23 @@ class EncryptionHelperTest {
     }
 
     @Test
+    void a_variable_that_does_not_decrypt_is_told_once_per_owner_and_name() {
+        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'told-once'", "API_KEY")).isTrue();
+        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'told-once'", "API_KEY")).isFalse();
+        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'told-once'", "OTHER_KEY")).isTrue();
+        assertThat(EncryptionHelper.firstTimeUnreadable("user 'told-once'", "API_KEY")).isTrue();
+    }
+
+    @Test
+    void reading_an_unreadable_variable_again_still_leaves_it_out() {
+        String stale = new EncryptionHelper("fedcba9876543210").encryptTagged("w");
+
+        assertThat(ENCRYPTION.decryptValues(Map.of("STALE", stale), "namespace 'again'")).isEmpty();
+        assertThat(ENCRYPTION.decryptValues(Map.of("STALE", stale), "namespace 'again'")).isEmpty();
+        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'again'", "STALE")).isFalse();
+    }
+
+    @Test
     void without_a_key_plain_values_resolve_and_encrypted_ones_are_refused() {
         EncryptionHelper none = EncryptionHelper.noEncryption();
 
