@@ -7,7 +7,6 @@ import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -23,10 +22,6 @@ public final class PgExtensionActivationRepository implements ExtensionActivatio
 
     private final DocumentTable<ExtensionActivation> activations;
     private final ScopeSupplier scope;
-
-    public PgExtensionActivationRepository(DataSource dataSource, ScopeSupplier scope) {
-        this(Sql.of(dataSource), scope);
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgExtensionActivationRepository(Sql sql, ScopeSupplier scope) {

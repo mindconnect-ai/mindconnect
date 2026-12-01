@@ -6,7 +6,6 @@ import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,10 +17,6 @@ import java.util.Optional;
 public class PgNamespaceRepository implements NamespaceRepository {
 
     private final DocumentTable<NamespaceDefinition> namespaces;
-
-    public PgNamespaceRepository(DataSource dataSource) {
-        this(Sql.of(dataSource));
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgNamespaceRepository(Sql sql) {

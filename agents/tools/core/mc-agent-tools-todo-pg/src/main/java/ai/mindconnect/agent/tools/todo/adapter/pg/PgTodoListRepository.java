@@ -7,7 +7,6 @@ import ai.mindconnect.agent.tools.todo.TodoListRepository;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 
-import javax.sql.DataSource;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -20,10 +19,6 @@ public final class PgTodoListRepository implements TodoListRepository {
 
     private final DocumentTable<TodoList> todos;
     private final ScopeSupplier scope;
-
-    public PgTodoListRepository(DataSource dataSource, ScopeSupplier scope) {
-        this(Sql.of(dataSource), scope);
-    }
 
     public PgTodoListRepository(Sql sql, ScopeSupplier scope) {
         this.scope = Objects.requireNonNull(scope, "scope");

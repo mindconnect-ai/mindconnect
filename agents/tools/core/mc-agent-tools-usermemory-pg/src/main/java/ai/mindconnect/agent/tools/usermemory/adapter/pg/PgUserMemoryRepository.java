@@ -8,7 +8,6 @@ import ai.mindconnect.agent.tools.usermemory.UserMemoryRepository;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -27,10 +26,6 @@ public final class PgUserMemoryRepository implements UserMemoryRepository {
 
     private final DocumentTable<MemoryEntry> entries;
     private final ScopeSupplier scope;
-
-    public PgUserMemoryRepository(DataSource dataSource, ScopeSupplier scope) {
-        this(Sql.of(dataSource), scope);
-    }
 
     public PgUserMemoryRepository(Sql sql, ScopeSupplier scope) {
         this.scope = Objects.requireNonNull(scope, "scope");

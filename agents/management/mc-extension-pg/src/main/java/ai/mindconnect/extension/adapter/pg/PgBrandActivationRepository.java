@@ -6,7 +6,6 @@ import ai.mindconnect.extension.port.out.BrandActivationRepository;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,10 +19,6 @@ import java.util.Optional;
 public final class PgBrandActivationRepository implements BrandActivationRepository {
 
     private final DocumentTable<BrandActivation> activations;
-
-    public PgBrandActivationRepository(DataSource dataSource) {
-        this(Sql.of(dataSource));
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgBrandActivationRepository(Sql sql) {

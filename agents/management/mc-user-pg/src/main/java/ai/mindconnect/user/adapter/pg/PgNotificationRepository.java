@@ -7,7 +7,6 @@ import ai.mindconnect.user.domain.Notification;
 import ai.mindconnect.user.domain.NotificationId;
 import ai.mindconnect.user.port.out.NotificationRepository;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -24,10 +23,6 @@ public class PgNotificationRepository implements NotificationRepository {
     private static final String TABLE = "mc_notification";
 
     private final DocumentTable<Notification> notifications;
-
-    public PgNotificationRepository(DataSource dataSource) {
-        this(Sql.of(dataSource));
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgNotificationRepository(Sql sql) {

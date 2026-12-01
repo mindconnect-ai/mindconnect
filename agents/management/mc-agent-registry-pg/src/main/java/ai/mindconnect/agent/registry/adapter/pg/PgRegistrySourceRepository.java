@@ -14,7 +14,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.sql.DataSource;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -45,10 +44,6 @@ public final class PgRegistrySourceRepository implements RegistrySourceRepositor
     private final DocumentTable<RegistrySource> sources;
     private final ScopeSupplier scope;
     private final ObjectMapper mapper;
-
-    public PgRegistrySourceRepository(DataSource dataSource, ScopeSupplier scope) {
-        this(Sql.of(dataSource), scope);
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgRegistrySourceRepository(Sql sql, ScopeSupplier scope) {

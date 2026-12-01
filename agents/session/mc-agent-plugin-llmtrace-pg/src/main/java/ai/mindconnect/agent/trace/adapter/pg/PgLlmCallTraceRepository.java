@@ -12,7 +12,6 @@ import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Row;
 import ai.mindconnect.jdbc.Sql;
 
-import javax.sql.DataSource;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
@@ -37,14 +36,6 @@ public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
     private final DocumentTable<LlmCallTrace> traces;
     private final int maxTracesPerSession;
     private final ScopeSupplier scope;
-
-    public PgLlmCallTraceRepository(DataSource dataSource, ScopeSupplier scope) {
-        this(Sql.of(dataSource), DEFAULT_MAX_PER_SESSION, scope);
-    }
-
-    public PgLlmCallTraceRepository(Sql sql, ScopeSupplier scope) {
-        this(sql, DEFAULT_MAX_PER_SESSION, scope);
-    }
 
     public PgLlmCallTraceRepository(Sql sql, int maxTracesPerSession, ScopeSupplier scope) {
         this.sql = sql;

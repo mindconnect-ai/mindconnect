@@ -7,7 +7,6 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -26,10 +25,6 @@ public class PgNamespacePurge implements NamespacePurge {
     private static final Logger log = LoggerFactory.getLogger(PgNamespacePurge.class);
 
     private final Sql sql;
-
-    public PgNamespacePurge(DataSource dataSource) {
-        this(Sql.of(dataSource));
-    }
 
     public PgNamespacePurge(Sql sql) {
         this.sql = Objects.requireNonNull(sql, "sql");

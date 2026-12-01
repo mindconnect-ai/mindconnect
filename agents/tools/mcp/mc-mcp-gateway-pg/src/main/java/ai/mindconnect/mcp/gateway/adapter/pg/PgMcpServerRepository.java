@@ -12,7 +12,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.sql.DataSource;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,10 +43,6 @@ public final class PgMcpServerRepository implements McpServerRepository {
     private final Sql sql;
     private final ScopeSupplier scope;
     private final DocumentTable<ObjectNode> servers;
-
-    public PgMcpServerRepository(DataSource dataSource, ScopeSupplier scope) {
-        this(Sql.of(dataSource), scope);
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgMcpServerRepository(Sql sql, ScopeSupplier scope) {

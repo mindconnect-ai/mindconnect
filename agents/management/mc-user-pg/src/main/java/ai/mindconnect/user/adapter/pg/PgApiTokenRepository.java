@@ -7,7 +7,6 @@ import ai.mindconnect.user.domain.ApiToken;
 import ai.mindconnect.user.domain.ApiTokenId;
 import ai.mindconnect.user.port.out.ApiTokenRepository;
 
-import javax.sql.DataSource;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -25,10 +24,6 @@ public class PgApiTokenRepository implements ApiTokenRepository {
 
     private final DocumentTable<ApiToken> tokens;
     private final Sql sql;
-
-    public PgApiTokenRepository(DataSource dataSource) {
-        this(Sql.of(dataSource));
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgApiTokenRepository(Sql sql) {

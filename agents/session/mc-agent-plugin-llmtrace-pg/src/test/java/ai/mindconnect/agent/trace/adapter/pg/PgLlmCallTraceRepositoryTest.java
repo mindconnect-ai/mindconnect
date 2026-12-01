@@ -28,7 +28,7 @@ class PgLlmCallTraceRepositoryTest {
     @BeforeEach
     void setUp() {
         sql = TestDb.fresh("mc_llm_call_trace");
-        repo = new PgLlmCallTraceRepository(sql, ScopeSupplier.fixed(NS)).initSchema();
+        repo = new PgLlmCallTraceRepository(sql, PgLlmCallTraceRepository.DEFAULT_MAX_PER_SESSION, ScopeSupplier.fixed(NS)).initSchema();
     }
 
     private LlmCallTrace trace(String turn, String parentTurn, long atMillis) {
