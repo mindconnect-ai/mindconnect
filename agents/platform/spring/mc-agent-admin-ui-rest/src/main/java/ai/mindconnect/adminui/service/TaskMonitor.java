@@ -281,8 +281,10 @@ public class TaskMonitor implements TaskListener {
         if (session != null) {
             session.title().filter(title -> !title.isBlank()).ifPresent(title -> out.append(" · ").append(title));
         }
-        Object rounds = task.state().get("rounds");
-        if (rounds != null) out.append(" · round ").append(rounds);
+        // Kept once the turn has finished, as the turn task's outcome.
+        if (task.state().get("outcome") instanceof Map<?, ?> outcome && outcome.get("rounds") instanceof Number rounds) {
+            out.append(" · ").append(rounds).append(rounds.intValue() == 1 ? " round" : " rounds");
+        }
         return out.toString();
     }
 

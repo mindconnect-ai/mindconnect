@@ -77,6 +77,8 @@ class TaskMonitorTest {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
+            // Where a finished turn keeps how many rounds it took.
+            ctx.updateState(Map.of("outcome", Map.of("rounds", 3)));
             return TaskOutcome.done("ok");
         });
 
@@ -128,6 +130,17 @@ class TaskMonitorTest {
         assertThat(view.detail()).contains("turn").contains("Alice asks");
         assertThat(monitor.counts().running()).isEqualTo(1);
         assertThat(monitor.counts().busy()).isTrue();
+    }
+
+    @Test
+    void aFinishedTurnSaysHowManyRoundsItTook() throws Exception {
+        String id = submitTurn();
+        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+        release.countDown();
+        assertThat(queue.await(id, Duration.ofSeconds(5)).status()).isEqualTo(TaskStatus.COMPLETED);
+
+        assertThat(monitor.snapshot().recent()).singleElement()
+                .satisfies(view -> assertThat(view.detail()).contains("Alice asks").endsWith(" · 3 rounds"));
     }
 
     @Test
