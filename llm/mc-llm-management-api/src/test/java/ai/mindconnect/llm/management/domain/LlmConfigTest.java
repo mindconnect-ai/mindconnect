@@ -22,4 +22,19 @@ class LlmConfigTest {
         assertThat(config.contextWindowTokens()).isNull();
         assertThat(config.isAlias()).isFalse();
     }
+
+    /** A picker named the alias agent-default "agent-default (null / null)". */
+    @Test
+    void a_config_is_labelled_by_provider_and_model_and_an_alias_by_what_it_points_at() {
+        LlmConfig openai = LlmConfig.builder()
+                .name("openai-default")
+                .provider(StandardLlmModelProvider.OPENAI)
+                .model("gpt-6-luna")
+                .build();
+
+        assertThat(openai.label()).isEqualTo("openai-default (" + StandardLlmModelProvider.OPENAI.id() + " / gpt-6-luna)");
+        assertThat(LlmConfig.alias("agent-default", "openai-default").label())
+                .isEqualTo("agent-default \u2192 openai-default");
+        assertThat(LlmConfig.alias("agent-default", null).label()).isEqualTo("agent-default");
+    }
 }

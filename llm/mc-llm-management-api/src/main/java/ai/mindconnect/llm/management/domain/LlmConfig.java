@@ -164,6 +164,25 @@ public record LlmConfig(
     }
 
     /**
+     * How a picker names this config: "name (provider / model)" — except an alias, which carries
+     * no provider settings of its own and reads as what it points at, "name → target". A part that
+     * is not set is left out, so a picker never reads "(null / null)".
+     */
+    public String label() {
+        if (isAlias) {
+            return delegatesTo == null || delegatesTo.isBlank() ? name : name + " → " + delegatesTo;
+        }
+        List<String> detail = new ArrayList<>();
+        if (provider != null) {
+            detail.add(provider.id());
+        }
+        if (model != null && !model.isBlank()) {
+            detail.add(model);
+        }
+        return detail.isEmpty() ? name : name + " (" + String.join(" / ", detail) + ")";
+    }
+
+    /**
      * Creates an alias config that delegates to another config by name. Aliases
      * carry no provider settings of their own — the routing layer follows
      * {@link #delegatesTo} to the target config at call time.

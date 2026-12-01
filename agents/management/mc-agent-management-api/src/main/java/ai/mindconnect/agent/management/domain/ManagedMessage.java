@@ -30,11 +30,18 @@ public record ManagedMessage(
 ) {
 
     /**
-     * The message as the session store keeps it. A store keeps no duration or token count of a
-     * message: nothing has measured them for a session.
+     * The message as the session store keeps it. A store keeps no token count of a message; its
+     * duration is the one the runtime wrote with a tool's result ({@code durationMs}), empty for
+     * every other message.
      */
     public static ManagedMessage of(StoredMessage stored) {
         return new ManagedMessage(stored.message().id(), stored.sequence(), stored.storedAt(),
-                stored.message(), OptionalLong.empty(), OptionalInt.empty());
+                stored.message(), durationOf(stored.message()), OptionalInt.empty());
+    }
+
+    private static OptionalLong durationOf(TurnMessage message) {
+        return message.metadata().get("durationMs") instanceof Number measured
+                ? OptionalLong.of(measured.longValue())
+                : OptionalLong.empty();
     }
 }

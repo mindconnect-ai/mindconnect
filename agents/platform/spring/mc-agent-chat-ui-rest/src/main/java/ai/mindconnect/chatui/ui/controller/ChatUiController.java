@@ -1969,7 +1969,13 @@ public class ChatUiController {
         answer.whenComplete((response, error) -> {
             if (error != null) {
                 Throwable cause = (error.getCause() != null) ? error.getCause() : error;
-                log.error("SSE chat error", cause);
+                // Stop is the user's choice: no error in the log, no failure in the chat.
+                boolean cancelled = cause instanceof java.util.concurrent.CancellationException;
+                if (cancelled) {
+                    log.info("SSE chat turn cancelled in session {}", chat.value());
+                } else {
+                    log.error("SSE chat error", cause);
+                }
                 // The SSE response is already committed (headers + initial events
                 // flushed), so we can't surface this as an HTTP 500 — Spring's
                 // exception resolver would crash on a content-type mismatch
@@ -1983,15 +1989,19 @@ public class ChatUiController {
                     synchronized (liveLock) {
                         for (LiveThinking open : thinkings.values()) closeThinking(open, liveView, bus, false);
                         failOpenTasks(live,
-                                cause instanceof java.util.concurrent.CancellationException
+                                cancelled
                                         ? "Cancelled by user before the tool finished"
                                         : "The turn failed before the tool finished: " + message);
                     }
-                    publishPatch(bus, liveView.streamError(message, typingId));
+                    publishPatch(bus, cancelled
+                            ? liveView.streamCancelled(typingId)
+                            : liveView.streamError(message, typingId));
                 } catch (Exception ignored) {}
-                try {
-                    bus.publish("error", message);
-                } catch (Exception ignored) {}
+                if (!cancelled) {
+                    try {
+                        bus.publish("error", message);
+                    } catch (Exception ignored) {}
+                }
                 try {
                     // "done" says the TURN is over, not that it succeeded. A
                     // failed turn is over too, and a subscriber that never
@@ -2240,8 +2250,10 @@ public class ChatUiController {
                 log.info("tool {}: {}", failed ? "failed" : "done", toolName);
                 // The session the result is kept in: the sub-agent's for one of its calls, else the chat's.
                 SessionId keptIn = parentTaskId == null ? live.view.sessionId() : live.taskToSession.get(parentTaskId);
-                finishToolCard(live, parentTaskId, toolName, new TaskCardComponent.ToolOutcome(message.text(), 0,
-                        failed, ToolResultDownloadController.url(keptIn, message.id())));
+                long durationMs = message.metadata().get("durationMs") instanceof Number measured
+                        ? measured.longValue() : 0;
+                finishToolCard(live, parentTaskId, toolName, new TaskCardComponent.ToolOutcome(message.text(),
+                        durationMs, failed, ToolResultDownloadController.url(keptIn, message.id())));
             }
             default -> { }
         }

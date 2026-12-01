@@ -100,11 +100,24 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
         }
         return switch (child.status()) {
             case QUEUED, RUNNING, SUSPENDED -> new ToolResult.Running();
-            case FAILED -> new ToolResult.Finished("Error: " + child.failure().message(), true, 0);
+            case FAILED -> new ToolResult.Finished("Error: " + child.failure().message(), true, durationOf(child));
             case CANCELLED -> new ToolResult.Lost("the call was cancelled");
             case COMPLETED -> new ToolResult.Finished(child.result(),
-                    Boolean.TRUE.equals(child.state().get(ToolCallWorker.FAILED)), 0);
+                    Boolean.TRUE.equals(child.state().get(ToolCallWorker.FAILED)), durationOf(child));
         };
+    }
+
+    /**
+     * How long the call took, from its task's submission to its end — a call that waits for a
+     * sub-agent is suspended in between and claimed anew, so the last start would leave the wait
+     * out. Kept with the result, so a tool card drawn from the history says what the live one
+     * said; 0 when the task does not tell.
+     */
+    static long durationOf(TaskRecord child) {
+        if (child.submittedAt() == null || child.endedAt() == null) {
+            return 0;
+        }
+        return Math.max(0, java.time.Duration.between(child.submittedAt(), child.endedAt()).toMillis());
     }
 
     /**

@@ -80,8 +80,7 @@ public final class AgentFormComponent implements UiComponent {
         boolean isNew = agent == null;
 
         List<UiField.Option> llmOptions = llmConfigRepository.findAll().stream()
-                .map(c -> UiField.Option.of(c.name(),
-                        c.name() + " (" + c.provider() + " / " + c.model() + ")"))
+                .map(c -> UiField.Option.of(c.name(), c.label()))
                 .toList();
 
         // The rubrics that exist, read off the agents themselves — there is no

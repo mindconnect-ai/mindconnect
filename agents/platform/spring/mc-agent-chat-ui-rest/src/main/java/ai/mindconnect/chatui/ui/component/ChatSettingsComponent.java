@@ -144,36 +144,11 @@ public final class ChatSettingsComponent implements UiComponent {
 
     private UiField modelField() {
         List<UiField.Option> options = llmConfigs.stream()
-                .map(c -> UiField.Option.of(c.name(), label(c)))
+                .map(c -> UiField.Option.of(c.name(), c.label()))
                 .toList();
         return UiField.select("llmConfigName", "Model", currentLlmConfigName, options)
                 .asEditable()
                 .hint("Provider, key and context window come with the config");
-    }
-
-    /**
-     * A config reads as "name (provider / model)" — except an alias, which
-     * carries no provider settings of its own and reads as what it points at.
-     * {@code agent-default} is exactly that, and it used to render as
-     * "agent-default (null / null)": the sort of thing a dialog shows once
-     * and is never trusted again.
-     */
-    private static String label(LlmConfig config) {
-        if (config.isAlias()) {
-            return config.delegatesTo() == null || config.delegatesTo().isBlank()
-                    ? config.name()
-                    : config.name() + " \u2192 " + config.delegatesTo();
-        }
-        var detail = new ArrayList<String>();
-        if (config.provider() != null) {
-            detail.add(config.provider().id());
-        }
-        if (config.model() != null && !config.model().isBlank()) {
-            detail.add(config.model());
-        }
-        return detail.isEmpty()
-                ? config.name()
-                : config.name() + " (" + String.join(" / ", detail) + ")";
     }
 
     private UiField promptField() {

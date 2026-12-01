@@ -21,3 +21,7 @@
 - **agents:** Deleting a session on files removes its `messages/` directory and, with the trace store on files, its `traces/` directory, not only their files.
 - **agents:** A rejected approval without a note tells the model "The user did not approve this call." instead of ending in an empty reason; `InterruptionAnswer.text()` is empty for a blank note. A failed turn in the chat says what failed (`TurnFailure.message`), not only "The turn failed".
 - **admin-ui:** The agent's Tools tab shows "asks by default" for a tool that asks before every call by its own declaration (such as `file_edit`, `process_kill`, MCP tools) where the agent sets no approval of its own; the tool's edit dialog says so in the approval field's hint.
+- **chat-ui:** Stopping a turn no longer shows "⚠️ The turn failed: The turn was cancelled" and an error toast, and no longer logs an error with a stack trace: the chat notes "The turn was cancelled." and is back to Send.
+- **admin-ui:** The agent form's LLM Config picker names an alias as "agent-default → openai-default" instead of "agent-default (null / null)" (`LlmConfig.label()`, shared with the chat settings dialog).
+- **agents:** A file whose attach to a chat fails (for example when the embeddings model is unreachable) no longer leaves its copy in the session's `uploads/` directory.
+- **agents:** A tool card drawn from the history shows how long the call took instead of "(0 ms)": the task-queue runtime keeps the call's duration with its result.

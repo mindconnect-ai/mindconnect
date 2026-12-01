@@ -140,6 +140,21 @@ class SessionFileServiceWorkingDirTest {
         assertThat(sessions.management().find(session.id()).orElseThrow().attachments()).isEmpty();
     }
 
+    /** A failed attach lists no file in the chat, so it must leave no copy behind either. */
+    @Test
+    void anAttachThatFailsLeavesNoCopyInTheUploads() throws Exception {
+        ManagedSession session = sessions.open("dave", null);
+
+        // Text to embed, and an embedding gateway that answers nothing: the ingestion fails.
+        var result = service.attach(id(session), files.save("notes.txt", "text/plain",
+                new ByteArrayInputStream("some text to index".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+
+        assertThat(result.success()).as(result.message()).isFalse();
+        Path copy = home.sessionDirOf("dave", session.id().value()).orElseThrow().resolve("uploads").resolve("notes.txt");
+        assertThat(copy).doesNotExist();
+        assertThat(sessions.management().find(session.id()).orElseThrow().attachments()).isEmpty();
+    }
+
     private static ai.mindconnect.agent.SessionId id(ManagedSession session) {
         return session.id();
     }

@@ -295,6 +295,19 @@ public final class MessageListComponent implements UiComponent {
         return UiPatch.Operation.append(id(), wrapper);
     }
 
+    /**
+     * APPEND the note that the user stopped the turn. A cancel is the user's own choice, not a
+     * failure, so it reads as a plain note, never as an error. Not persisted, as the error notice.
+     */
+    public UiPatch.Operation appendCancelledNotice() {
+        String id = "turn-cancelled-" + System.nanoTime();
+        var wrapper = UiList.of(id + "-wrapper", null);
+        wrapper.item(UiList.Item.of(id, "Cancelled")
+                .content(UiMarkdown.of(id + "-md", "The turn was cancelled.")
+                        .withCssClass("bot-message")));
+        return UiPatch.Operation.append(id(), wrapper);
+    }
+
     /** APPEND the live approval card — the stream-side twin of the historic render. */
     public UiPatch.Operation appendApprovalCard(UiList.Item card) {
         var wrapper = UiList.of("approval-wrapper-" + card.getId(), null);

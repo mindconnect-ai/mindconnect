@@ -90,7 +90,7 @@ class ChatPageTypingBubbleTest {
     /** A turn without a single token — tools only, a failure, Stop — still had the bubble. */
     @Test
     void everyEndOfTheTurnTakesTheBubbleAwayAndKeepsTheDraft() {
-        for (var patch : new Object[]{page.streamDone(TYPING), page.streamError("boom", TYPING)}) {
+        for (var patch : new Object[]{page.streamDone(TYPING), page.streamError("boom", TYPING), page.streamCancelled(TYPING)}) {
             var ops = ops(patch);
             assertThat(op(ops, "REMOVE", TYPING)).isNotNull();
             assertThat(op(ops, "MERGE", ChatFormComponent.formId(session.id())))
@@ -98,5 +98,18 @@ class ChatPageTypingBubbleTest {
                     .isNotNull();
             assertThat(op(ops, "REPLACE", ChatFormComponent.formId(session.id()))).isNull();
         }
+    }
+
+    /** Stop is the user's own choice: the chat notes it, it never calls it a failure. */
+    @Test
+    void aCancelledTurnIsNotedAsCancelledNotAsAFailure() {
+        String cancelled = JSON.valueToTree(page.streamCancelled(TYPING)).toString();
+
+        assertThat(cancelled).contains("The turn was cancelled.")
+                .doesNotContain("The turn failed")
+                .doesNotContain("error-message");
+        assertThat(JSON.valueToTree(page.streamError("boom", TYPING)).toString())
+                .as("a real failure still says so")
+                .contains("The turn failed").contains("error-message");
     }
 }

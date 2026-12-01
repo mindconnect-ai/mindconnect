@@ -116,6 +116,20 @@ public class SessionFileService {
         return target;
     }
 
+    /** Takes away the copy a failed attach put down; one an earlier attach made stays. */
+    private void discardCopy(java.util.Optional<Path> copy, boolean copiedBefore) {
+        if (copiedBefore) {
+            return;
+        }
+        copy.ifPresent(c -> {
+            try {
+                Files.deleteIfExists(c);
+            } catch (java.io.IOException e) {
+                log.warn("Removing the copy {} of a failed attach failed: {}", c, e.getMessage());
+            }
+        });
+    }
+
     /**
      * Records the file on the session and, when the copy landed in the
      * session's own directory, that directory as an additional one — the
@@ -330,10 +344,14 @@ public class SessionFileService {
         // once, then only listed in the next chat's store.
         EntityRef ref = EntityRef.file(stored.id().value());
 
+        // A copy this attach puts down goes again when the attach fails: the chat lists no file
+        // then, so nothing would ever take the copy away.
+        boolean copiedBefore = uploadsDir(session).map(dir -> Files.exists(dir.resolve(stored.name()))).orElse(false);
+        java.util.Optional<Path> copy = java.util.Optional.empty();
         try {
             // A copy in the session's own directory: the file tools read it
             // there, and the ingestion workflow below runs against it.
-            java.util.Optional<Path> copy = copyIntoUploads(session, stored);
+            copy = copyIntoUploads(session, stored);
             if (copy.isPresent()) {
                 attached = attached.withPath(copy.get().toString());
             }
@@ -350,6 +368,7 @@ public class SessionFileService {
             } else {
                 WorkflowDataRepository workflowDataRepository = workflowsProvider.getIfAvailable();
                 if (workflowDataRepository == null) {
+                    discardCopy(copy, copiedBefore);
                     return new AttachResult(stored, storeName, false,
                             stored.name() + ": the workflow engine is not configured in this application.");
                 }
@@ -386,6 +405,7 @@ public class SessionFileService {
                                     new ToolCallScope(session.userId(), sessionId, null)));
                 }
                 if (!result.isSuccess()) {
+                    discardCopy(copy, copiedBefore);
                     return new AttachResult(stored, storeName, false,
                             stored.name() + ": ingestion failed — " + result.failureMessage());
                 }
@@ -407,6 +427,7 @@ public class SessionFileService {
                     stored.name() + " attached — the agent can now search it.");
         } catch (Exception e) {
             log.debug("Attaching '{}' to session {} threw", stored.name(), sessionId.value(), e);
+            discardCopy(copy, copiedBefore);
             return new AttachResult(stored, storeName, false,
                     stored.name() + ": " + e.getMessage());
         }

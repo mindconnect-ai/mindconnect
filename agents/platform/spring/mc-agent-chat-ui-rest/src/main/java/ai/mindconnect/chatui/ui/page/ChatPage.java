@@ -459,12 +459,20 @@ public final class ChatPage {
     }
 
     /**
-     * Streaming failed or was cancelled. The typing bubble goes, an error
+     * Streaming failed. The typing bubble goes, an error
      * bubble says why, and the form is back to Send — keeping the draft. The
      * live partial state stays visible; the next page load rebuilds from
      * persisted history.
      */
     public UiPatch streamError(String message, String typingId) {
         return patch(removeTyping(typingId), messageListComponent.appendErrorNotice(message), chatForm.toIdle(json));
+    }
+
+    /**
+     * The user stopped the turn. As {@link #streamError}, but the note says the turn was
+     * cancelled and nothing about a failure: the user asked for it.
+     */
+    public UiPatch streamCancelled(String typingId) {
+        return patch(removeTyping(typingId), messageListComponent.appendCancelledNotice(), chatForm.toIdle(json));
     }
 }
