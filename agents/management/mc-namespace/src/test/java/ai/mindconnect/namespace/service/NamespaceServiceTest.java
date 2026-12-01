@@ -3,7 +3,6 @@ package ai.mindconnect.namespace.service;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
@@ -34,10 +33,6 @@ class NamespaceServiceTest {
 
         @Override public List<NamespaceDefinition> findAll() {
             return byId.values().stream().sorted(Comparator.comparing(n -> n.id().value())).toList();
-        }
-
-        @Override public List<NamespaceDefinition> findFor(Actor who) {
-            return findAll().stream().filter(n -> n.isMember(who)).toList();
         }
 
         @Override public void save(NamespaceDefinition namespace) { byId.put(namespace.id(), namespace); }
@@ -286,10 +281,6 @@ class NamespaceServiceTest {
         @Override public Optional<NamespaceDefinition> findById(Namespace id) { return Optional.ofNullable(byId.get(id)); }
 
         @Override public List<NamespaceDefinition> findAll() { return List.copyOf(byId.values()); }
-
-        @Override public List<NamespaceDefinition> findFor(Actor who) {
-            return findAll().stream().filter(n -> n.isMember(who)).toList();
-        }
 
         @Override public void save(NamespaceDefinition namespace) {
             if (namespace.environment().containsKey("RACE")) {

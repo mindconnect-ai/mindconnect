@@ -39,14 +39,6 @@ public class InMemorySkillRepository implements SkillRepository {
     }
 
     @Override
-    public Optional<Skill> findByName(String name) {
-        if (name == null) return Optional.empty();
-        return findAll().stream()
-                .filter(skill -> skill.name().equalsIgnoreCase(name.strip()))
-                .findFirst();
-    }
-
-    @Override
     public Skill save(Skill skill) {
         Skill valid = skill.validated();
         return skills.of(scope.namespace()).compute(valid.id(), (id, current) -> valid.withVersion(Versions.next(

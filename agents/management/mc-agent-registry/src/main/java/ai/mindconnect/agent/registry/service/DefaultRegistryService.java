@@ -215,29 +215,13 @@ public class DefaultRegistryService implements RegistryService {
                                     Set<String> excluded) {
         RegistrySource source = requireSource(sourceId);
         RegistryIndex index = client.fetchIndex(source);
-        RegistryEntry entry = index.find(entryId).orElseThrow(() -> new RegistryException(
-                "Registry '" + source.coordinates() + "' has no entry '" + entryId + "'"));
+        RegistryEntry entry = requireEntry(source, index, entryId);
         ImportMode effectiveMode = mode == null ? ImportMode.SKIP_EXISTING : mode;
         Set<String> leftOut = new HashSet<>(excluded == null ? Set.of() : excluded);
         leftOut.remove(entryId);
 
         List<ImportedItem> items = new ArrayList<>();
-        walk(entry, 0, false, new RegistryWalk(source, index, leftOut, new LinkedHashSet<>(), new Visitor() {
-            @Override
-            public void entity(RegistryEntry member, boolean required) {
-                items.add(installOne(source, member, required ? ImportMode.SKIP_EXISTING : effectiveMode));
-            }
-
-            @Override
-            public void excluded(RegistryEntry member) {
-                items.add(ImportedItem.skipped(member, member.name(), "left out of this import"));
-            }
-
-            @Override
-            public void report(ImportedItem item) {
-                items.add(item);
-            }
-        }));
+        walk(entry, 0, false, new RegistryWalk(source, index, leftOut, new LinkedHashSet<>(), installing(source, effectiveMode, items)));
         ImportReport report = new ImportReport(sourceId.value(), entryId, items);
         log.info("Imported '{}' from {}: {}", entryId, source.coordinates(), report.summary());
         return report;
@@ -251,23 +235,8 @@ public class DefaultRegistryService implements RegistryService {
 
         List<ImportedItem> items = new ArrayList<>();
         Set<String> visited = new LinkedHashSet<>();
-        Visitor visitor = new Visitor() {
-            @Override
-            public void entity(RegistryEntry member, boolean required) {
-                items.add(installOne(source, member, required ? ImportMode.SKIP_EXISTING : effectiveMode));
-            }
-
-            @Override
-            public void excluded(RegistryEntry member) {
-                items.add(ImportedItem.skipped(member, member.name(), "left out of this import"));
-            }
-
-            @Override
-            public void report(ImportedItem item) {
-                items.add(item);
-            }
-        };
-        RegistryWalk walk = new RegistryWalk(source, index, Set.of(), visited, visitor);
+        RegistryWalk walk = new RegistryWalk(source, index, Set.of(), visited,
+                installing(source, effectiveMode, items));
         for (String entryId : entryIds == null ? List.<String>of() : entryIds) {
             Optional<RegistryEntry> entry = index.find(entryId);
             if (entry.isEmpty()) {
@@ -287,8 +256,7 @@ public class DefaultRegistryService implements RegistryService {
     public ImportReport removeEntry(RegistrySourceId sourceId, String entryId, Set<String> kept) {
         RegistrySource source = requireSource(sourceId);
         RegistryIndex index = client.fetchIndex(source);
-        RegistryEntry entry = index.find(entryId).orElseThrow(() -> new RegistryException(
-                "Registry '" + source.coordinates() + "' has no entry '" + entryId + "'"));
+        RegistryEntry entry = requireEntry(source, index, entryId);
         if (entry.type() != RegistryItemType.PACKAGE) {
             throw new RegistryException("Only a package can be removed; '" + entryId + "' is a "
                     + entry.type().label().toLowerCase(Locale.ROOT));
@@ -440,6 +408,31 @@ public class DefaultRegistryService implements RegistryService {
             String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             return ImportedItem.failed(entry, message);
         }
+    }
+
+    /** Installs every entity the walk finds into {@code items}; a requirement only when it is missing. */
+    private Visitor installing(RegistrySource source, ImportMode mode, List<ImportedItem> items) {
+        return new Visitor() {
+            @Override
+            public void entity(RegistryEntry member, boolean required) {
+                items.add(installOne(source, member, required ? ImportMode.SKIP_EXISTING : mode));
+            }
+
+            @Override
+            public void excluded(RegistryEntry member) {
+                items.add(ImportedItem.skipped(member, member.name(), "left out of this import"));
+            }
+
+            @Override
+            public void report(ImportedItem item) {
+                items.add(item);
+            }
+        };
+    }
+
+    private static RegistryEntry requireEntry(RegistrySource source, RegistryIndex index, String entryId) {
+        return index.find(entryId).orElseThrow(() -> new RegistryException(
+                "Registry '" + source.coordinates() + "' has no entry '" + entryId + "'"));
     }
 
     private RegistrySource requireSource(RegistrySourceId id) {

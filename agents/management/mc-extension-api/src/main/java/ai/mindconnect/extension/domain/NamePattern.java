@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.domain;
 
+import java.util.Collection;
 import java.util.regex.Pattern;
 
 /**
@@ -20,5 +21,14 @@ public final class NamePattern {
             regex.append(Pattern.quote(part));
         }
         return Pattern.compile(regex.toString()).matcher(name).matches();
+    }
+
+    /** Whether the name matches any of the patterns. */
+    public static boolean matchesAny(Collection<String> patterns, String name) {
+        if (name == null) return false;
+        for (String pattern : patterns) {
+            if (matches(pattern, name)) return true;
+        }
+        return false;
     }
 }
