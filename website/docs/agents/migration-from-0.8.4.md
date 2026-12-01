@@ -169,7 +169,11 @@ Rename a service file of your own:
 | `com.fasterxml.jackson.databind.Module` (read by the runtime) | no longer read: a plugin calls `registry.contribute(Module.class, …)` |
 
 The workflow SPIs (`WorkflowConfigurer`, `DslStepBuilder`, `AdminStepPlugin`)
-are unchanged. New: `ai.mindconnect.agent.tool.port.out.DocumentTextReader`.
+are unchanged. New: `ai.mindconnect.agent.tool.port.out.DocumentTextReader`, and
+`ai.mindconnect.workflow.domain.StepData` for an own workflow step type: list its
+data class there, and override `getType()` with a fixed id, so a stored workflow
+names the step by that id instead of by its class name (see
+[Custom steps](../workflow/custom-steps.md#as-json)).
 
 In a Spring Boot application an extension's `Plugin` may also be a bean; an
 own `ObjectMapper` bean becomes a `JsonMapperCustomizer` bean
@@ -302,6 +306,7 @@ recorded in `mc_migration` (Postgres) or `<data>/<namespace>/system/migrations/`
 | `session-conversations` | moves the messages of sessions kept as conversations into the session's own repository |
 | `namespace-created-by-and-users` | rewrites stored namespaces from `owner` and `members` to `createdBy` and `users` |
 | `stored-keys-follow-java-names` | renames stored keys to the Java names: in a session's metadata `workingDir`, `additionalDirs`, `attachedFiles` to `workingDirectory`, `additionalDirectories`, `attachments`; in an agent's metadata (stored agents and sessions) `callableByAgents`, `responseReviewers` to `callable`, `reviewers`; in a tool binding `agentToolId` to `toolBindingId` and, in its overrides, `params`, `requiredParams` to `fixedParameters`, `requiredParameters`. Queued tasks are not rewritten; the old keys are still read |
+| `workflow-steps-by-type-id` | rewrites stored workflow definitions so each step names its type by its id in `"type"` (`toolcall`, `foreach`, …) instead of by its Java class in `"@class"`; a step class it does not know, such as one a plugin brings, keeps its class name as its `"type"`. Instances of halted runs hold no steps and stay as they are. The old form is still read, so workflows from a registry package or a file written by hand keep loading |
 
 Also at the first start: stored secrets (LLM keys, connection credentials,
 OAuth client secrets, index passwords, namespace and user variables) are
