@@ -12,11 +12,7 @@ import java.util.List;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.out.SessionCleanup;
-import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
@@ -50,10 +46,6 @@ final class SessionRuntimeFactory {
         PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
         Supplier<TaskQueue> queue = () -> local.updateAndGet(made -> made != null ? made
                 : TaskQueuePlugin.localQueue(new InMemoryTaskStore(), registry));
-        UserEventHub userEventHub = new UserEventHub(registry.supplier(SessionStore.class),
-                registry.supplier(ScopeSupplier.class));
-        registry.contribute(SessionEventListener.class, userEventHub);
-        registry.contribute(SessionCleanup.class, userEventHub::forget);
         // Before any plugin is installed: one may read its settings while it installs.
         part.settingValues.forEach((setting, value) -> set(registry, setting, value));
         SessionPluginList.of(part, model, queue).forEach(registry::install);
@@ -99,7 +91,7 @@ final class SessionRuntimeFactory {
             if (local.get() != null) local.get().close();
         });
         CloseableGroup closing = new CloseableGroup("the session runtime", owned);
-        return new PluginSessionRuntime(registry, closing::close, userEventHub);
+        return new PluginSessionRuntime(registry, closing::close);
     }
 
     @SuppressWarnings("unchecked")

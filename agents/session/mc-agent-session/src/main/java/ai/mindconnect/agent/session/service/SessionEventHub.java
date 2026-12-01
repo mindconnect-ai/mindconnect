@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.session.domain.Session;
@@ -87,6 +88,16 @@ public final class SessionEventHub implements SessionEventPublisher {
         Channel<Carried> channel = streamChannel(rootOf(sessionId));
         return channel.subscribe(channel.lastSeq(),
                 carried -> carried instanceof Happened happened && isUnder(happened, sessionId, includingChildSessions),
+                asSubscriber(event -> listener.onEvent(((Happened) event.value()).event())))::close;
+    }
+
+    /**
+     * Hears every session of this user as it happens — one opened later, a sub-agent's, which
+     * belongs to the caller's user — from now on.
+     */
+    public Subscription subscribe(UserId user, SessionEventListener listener) {
+        Channel<Carried> channel = userChannel(user);
+        return channel.subscribe(channel.lastSeq(), carried -> carried instanceof Happened,
                 asSubscriber(event -> listener.onEvent(((Happened) event.value()).event())))::close;
     }
 
@@ -196,6 +207,10 @@ public final class SessionEventHub implements SessionEventPublisher {
         Happened happened = new Happened(scope.namespace().value(), session, ancestorsOf(session),
                 List.copyOf(turns), event);
         streamChannel(rootOf(session)).publish(happened);
+        // Nobody listens to the user: no channel is made for them.
+        if (session.userId() != null) {
+            channelRegistry.<Carried>find(userKey(session.userId())).ifPresent(channel -> channel.publish(happened));
+        }
     }
 
     private static boolean isUnder(Happened happened, SessionId sessionId, boolean includingChildSessions) {
@@ -225,6 +240,15 @@ public final class SessionEventHub implements SessionEventPublisher {
     /** Keyed by the namespace: the same session id elsewhere is another session. */
     private Channel<Carried> streamChannel(SessionId root) {
         return channelRegistry.channel("stream/" + scope.namespace().value() + "/" + root.value());
+    }
+
+    /** Keyed by the user alone: a user hears their sessions in every namespace. */
+    private Channel<Carried> userChannel(UserId user) {
+        return channelRegistry.channel(userKey(user));
+    }
+
+    private static String userKey(UserId user) {
+        return "user/" + user.value();
     }
 
     /** The session at the top of the tree this one is in. */

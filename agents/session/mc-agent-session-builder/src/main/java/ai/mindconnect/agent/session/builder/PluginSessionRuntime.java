@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -38,18 +39,15 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     private final PluginRegistry registry;
     private final Runnable stopWorkers;
-    private final UserEventHub userEventHub;
 
     /**
      * @param registry    the started registry the runtime's plugins were installed in
      * @param stopWorkers stops the workers that run the turns, where they are this runtime's own,
      *                    and closes what the builder made for the runtime
-     * @param userEventHub  the listener contributed to the registry that hands each user their sessions' events
      */
-    PluginSessionRuntime(PluginRegistry registry, Runnable stopWorkers, UserEventHub userEventHub) {
+    PluginSessionRuntime(PluginRegistry registry, Runnable stopWorkers) {
         this.registry = registry;
         this.stopWorkers = stopWorkers;
-        this.userEventHub = userEventHub;
     }
 
     @Override
@@ -64,7 +62,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public Subscription subscribe(UserId user, SessionEventListener listener) {
-        return userEventHub.subscribe(user, listener);
+        return registry.get(SessionEventHub.class).subscribe(user, listener);
     }
 
     @Override
