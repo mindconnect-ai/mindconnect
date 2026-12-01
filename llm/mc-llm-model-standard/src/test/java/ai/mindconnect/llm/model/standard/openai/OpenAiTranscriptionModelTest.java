@@ -47,7 +47,8 @@ class OpenAiTranscriptionModelTest {
 
     @BeforeEach
     void startServer() throws Exception {
-        server = HttpServer.create(new InetSocketAddress(0), 0);
+        // Not on all interfaces: a process listening on 127.0.0.1 with the same port would get the calls.
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/audio/transcriptions", exchange -> {
             lastAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
@@ -71,7 +72,7 @@ class OpenAiTranscriptionModelTest {
     }
 
     private LlmModelEndpoint endpoint() {
-        return new LlmModelEndpoint("http://localhost:" + server.getAddress().getPort(), "test-key");
+        return new LlmModelEndpoint("http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
     }
 
     private OpenAiTranscriptionModel transcriptionModel() {
