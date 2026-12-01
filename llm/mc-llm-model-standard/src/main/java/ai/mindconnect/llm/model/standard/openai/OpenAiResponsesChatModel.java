@@ -135,7 +135,7 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
                 .post(RequestBody.create(body, JSON))
                 .build();
         Call call = httpClient.newCall(httpRequest);
-        cancellation.registerAbort(call::cancel);
+        Cancellation.Registration abort = cancellation.registerAbort(call::cancel);
         boolean cancelledClean = false;
 
         try (Response response = call.execute()) {
@@ -177,6 +177,8 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
         } catch (RuntimeException e) {
             report(listener, trace, state, errorStatus, errorBody != null ? errorBody : e.getMessage());
             throw e;
+        } finally {
+            abort.unregister();
         }
 
         report(listener, trace, state, null, null);

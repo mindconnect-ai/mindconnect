@@ -242,9 +242,13 @@ public final class AgentRuntimeBackend {
                         return Optional.of(turnId);
                     }).orElseThrow();
             stopped.whenComplete((turn, failure) -> {
-                // Whoever of the turns asked, the response is what waits: it ends with every question heard.
+                // The response waits for what its turn waits for — its own questions and those of the
+                // sub-agents it waits for — not for what a sub-agent in the background asked meanwhile.
                 if (turn != null && turn.waitsForAnswer()) {
-                    assembler.waitingForApproval(List.copyOf(asked));
+                    assembler.waitingForApproval(asked.stream()
+                            .filter(question -> turn.interruptions().stream()
+                                    .anyMatch(open -> open.id().equals(question.requestId())))
+                            .toList());
                 }
                 settled.complete(null);
             });

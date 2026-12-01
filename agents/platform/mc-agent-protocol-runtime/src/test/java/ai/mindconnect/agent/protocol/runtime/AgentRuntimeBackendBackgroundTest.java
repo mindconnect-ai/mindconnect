@@ -25,6 +25,8 @@ import ai.mindconnect.agent.protocol.Response;
 import ai.mindconnect.agent.protocol.ResponseStatus;
 import ai.mindconnect.agent.protocol.Session;
 import ai.mindconnect.agent.protocol.api.ResponseRequest;
+import ai.mindconnect.agent.protocol.item.ConversationItem;
+import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
@@ -86,6 +88,41 @@ class AgentRuntimeBackendBackgroundTest {
             assertThat(operatorWaits).isDone();
             assertThat(response.status()).isEqualTo(ResponseStatus.COMPLETED);
             assertThat(response.outputText()).isEqualTo("Started it.");
+        }
+    }
+
+    @Test
+    void a_response_whose_turn_waits_lists_only_what_its_turn_waits_for() throws Exception {
+        ToolBinding asking = new ToolBinding(ECHO, false, Map.of("needsApproval", true));
+        fixture.agent(new AgentDefinition("operator", "Operates.", OPERATES, ModelSettings.ofModel("any"),
+                List.of(asking), 5, Map.of()));
+        fixture.agent(new AgentDefinition("lead", "Delegates.", LEADS, ModelSettings.ofModel("any"),
+                List.of(asking), 5, Map.of()).withSubAgents(List.of("operator")));
+        AgentRuntimeBackend backend = fixture.backend(() -> UserId.of("alice"));
+        Session session = backend.sessions().open("lead");
+        CompletableFuture<Void> operatorWaits = new CompletableFuture<>();
+        try (Subscription watching = fixture.registry().get(SessionService.class).subscribeIncludingChildSessions(
+                SessionId.of(session.id()), event -> {
+                    if (event.is(EventType.WAITING) && !event.sessionId().value().equals(session.id())) {
+                        operatorWaits.complete(null);
+                    }
+                })) {
+            fixture.says(LEADS, () -> TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+                    Map.of("name", "operator", "message", "Echo it.", "background", true)))));
+            fixture.says(OPERATES, () -> TurnMessage.toolCalls(List.of(new ToolCall("b1", ECHO, Map.of()))));
+            // The lead asks for its own call only once its sub-agent in the background has asked.
+            fixture.says(LEADS, () -> {
+                operatorWaits.join();
+                return TurnMessage.toolCalls(List.of(new ToolCall("c2", ECHO, Map.of())));
+            });
+
+            Response response = backend.responses().create(ResponseRequest.text(session.id(), "Echo, both of you."));
+
+            assertThat(response.status()).isEqualTo(ResponseStatus.INCOMPLETE);
+            assertThat(response.output()).extracting(ConversationItemRecord::item)
+                    .filteredOn(ConversationItem.ApprovalRequest.class::isInstance)
+                    .extracting(item -> ((ConversationItem.ApprovalRequest) item).requestId())
+                    .containsExactly("c2");
         }
     }
 }

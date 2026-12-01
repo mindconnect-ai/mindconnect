@@ -297,6 +297,27 @@ class TaskQueueWithPluginsTest {
     }
 
     @Test
+    void the_same_call_asked_again_after_a_rejection_is_rejected_without_asking_the_user_again()
+            throws InterruptedException {
+        model.script.add(call("c1", "bash", Map.of("command", "rm -rf build")));
+        model.script.add(call("c2", "bash", Map.of("command", "rm -rf build")));
+        model.script.add(call("c3", "bash", Map.of("command", "ls")));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Clean up"));
+        Interruption first = awaitRest(turnId).interruptions().get(0);
+        turns.resume(turnId, List.of(InterruptionAnswer.reject(first.id(), "")));
+        Turn askedAgain = awaitRest(turnId);
+
+        // Only the call with other arguments asks; the repeated one has the rejection as its result at once.
+        assertThat(askedAgain.status()).isEqualTo(TurnStatus.INTERRUPTED);
+        assertThat(askedAgain.interruptions()).singleElement()
+                .satisfies(waiting -> assertThat(waiting.call().arguments()).containsEntry("command", "ls"));
+        assertThat(toolResults(turnId)).hasSize(2).allSatisfy(result -> assertThat(result).asString()
+                .contains("The user did not approve this call", "Do not request it again"));
+        turns.cancel(turnId);
+    }
+
+    @Test
     void a_question_to_the_user_interrupts_and_the_answer_is_the_tools_result() throws InterruptedException {
         model.script.add(call("c1", "ask_user", Map.of("question", "Which city?")));
         model.script.add(TurnMessage.assistant("Berlin it is."));

@@ -48,6 +48,14 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     private final Map<String, Interruption> waiting = new ConcurrentHashMap<>();
     /** The tools a person allowed for good: theirs is asked about no more while this executor lives. */
     private final Set<String> alwaysApproved = ConcurrentHashMap.newKeySet();
+    /** The calls a person refused, with the refusal: the same call again in the same turn is not asked about. */
+    private final Map<Refused, ToolResult> refused = new ConcurrentHashMap<>();
+
+    private record Refused(String turnId, String toolName, Map<String, Object> arguments) {
+        static Refused of(String turnId, ToolCall call) {
+            return new Refused(turnId, call.toolName(), call.arguments());
+        }
+    }
 
     /**
      * @param permissionRules which calls wait for a person to allow them, the strongest that covers a tool
@@ -65,6 +73,11 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
 
     @Override
     public void execute(String turnId, String sessionId, ToolCall call) {
+        ToolResult refusal = refused.get(Refused.of(turnId, call));
+        if (refusal != null) {
+            results.put(call.callId(), refusal);
+            return;
+        }
         PermissionEffect effect = effect(call.toolName());
         // "Allow always" counts for a tool that asks, never for one that asks every time.
         if (effect == PermissionEffect.ASK_EVERY_TIME
@@ -87,6 +100,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     public void cancel(String turnId) {
         // A call is over when execute returns; one that waits for an answer waits no longer.
         waiting.values().removeIf(interruption -> interruption.turnId().equals(turnId));
+        refused.keySet().removeIf(call -> call.turnId().equals(turnId));
     }
 
     @Override
@@ -109,8 +123,9 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
             }
             run(interruption.turnId(), interruption.sessionId(), interruption.call());
         } else {
-            results.put(interruption.id(), ToolResult.failed(
-                    "The user did not approve this call" + (said == null ? "." : ": " + said)));
+            ToolResult refusal = ToolResult.failed(answer.refusal());
+            refused.put(Refused.of(interruption.turnId(), interruption.call()), refusal);
+            results.put(interruption.id(), refusal);
         }
     }
 

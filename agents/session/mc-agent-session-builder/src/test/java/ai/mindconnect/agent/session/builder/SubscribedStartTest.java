@@ -160,33 +160,23 @@ class SubscribedStartTest {
     }
 
     @Test
-    void the_turns_own_question_completes_the_future_and_the_same_listener_hears_it_resumed_to_its_end()
-            throws Exception {
+    void the_turns_own_question_completes_the_future_and_lets_the_listener_go() throws Exception {
         Session session = open();
         say(LEADS, call("c1", "bash", Map.of()));
         say(LEADS, TurnMessage.assistant("Ran it."));
         List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-        CompletableFuture<Void> heardTheEnd = new CompletableFuture<>();
 
-        Turn waiting = runtime.submit(session.id(), "Run it.", event -> {
-            heard.add(event);
-            if (event.kind().equals("done")) {
-                heardTheEnd.complete(null);
-            }
-        }).get(10, TimeUnit.SECONDS);
+        Turn waiting = runtime.submit(session.id(), "Run it.", heard::add).get(10, TimeUnit.SECONDS);
 
         assertThat(waiting.waitsForAnswer()).isTrue();
         assertThat(waiting.text()).isEmpty();
         assertThat(heard).extracting(SessionEvent::kind).last().isEqualTo("waiting");
-
-        runtime.resume(waiting.id(), InterruptionAnswer.approve("c1"));
-        heardTheEnd.get(10, TimeUnit.SECONDS);
-
-        assertThat(heard).extracting(SessionEvent::kind).containsSubsequence("waiting", "approval_resolved", "done");
-        // The turn is over: the listener has been let go and hears the next turn no more.
+        // Nobody needs to answer for the subscription to end: whoever answers follows on with submitAnswer.
         int before = heard.size();
-        say(LEADS, TurnMessage.assistant("Again."));
-        runtime.start(session.id(), "Once more");
+        List<String> answered = new CopyOnWriteArrayList<>();
+        runtime.submitAnswer(waiting.id(), List.of(InterruptionAnswer.approve("c1")), event -> answered.add(event.kind()))
+                .get(10, TimeUnit.SECONDS);
+        assertThat(answered).contains("approval_resolved").last().isEqualTo("done");
         assertThat(heard).hasSize(before);
     }
 

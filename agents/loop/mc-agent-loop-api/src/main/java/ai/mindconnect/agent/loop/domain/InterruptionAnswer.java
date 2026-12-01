@@ -76,6 +76,15 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         return Boolean.TRUE.equals(answer.get(REMEMBER));
     }
 
+    /**
+     * What the model reads instead of a result when a tool approval was not given: that the user
+     * declined, the note if there is one, and that it is not to ask for the same call again.
+     */
+    public String refusal() {
+        return "The user did not approve this call" + text().map(note -> ": " + note).orElse("")
+                + ". Do not request it again; go on without it, or ask the user what to do instead.";
+    }
+
     /** What was said — the reply of {@link #text}, the note of {@link #reject}; empty where nothing, or only blanks, was. */
     public Optional<String> text() {
         return Optional.ofNullable(answer.get(TEXT)).map(String::valueOf).filter(said -> !said.isBlank());

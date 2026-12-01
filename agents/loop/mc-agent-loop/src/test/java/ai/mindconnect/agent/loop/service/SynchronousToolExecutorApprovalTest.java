@@ -74,8 +74,25 @@ class SynchronousToolExecutorApprovalTest {
         executor.answer(InterruptionAnswer.reject("c1", "keep it"));
 
         assertThat(executor.result("s1", "c1"))
-                .usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.failed("The user did not approve this call: keep it"));
+                .usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.failed(
+                        "The user did not approve this call: keep it. Do not request it again; go on without it, "
+                                + "or ask the user what to do instead."));
         assertThat(deletions).hasValue(0);
+    }
+
+    @Test
+    void the_same_call_again_in_the_same_turn_is_refused_without_asking() {
+        executor.execute("r1", "s1", call("c1", "delete_file"));
+        executor.answer(InterruptionAnswer.reject("c1", ""));
+
+        executor.execute("r1", "s1", call("c2", "delete_file"));
+        executor.execute("r1", "s1", new ToolCall("c3", "delete_file", Map.of("path", "b.tmp")));
+        executor.execute("r2", "s1", call("c4", "delete_file"));
+
+        assertThat(executor.result("s1", "c2")).usingRecursiveComparison().ignoringFields("durationMs")
+                .isEqualTo(executor.result("s1", "c1"));
+        assertThat(executor.waitingInterruptions("r1")).extracting(Interruption::id).containsExactly("c3");
+        assertThat(executor.waitingInterruptions("r2")).extracting(Interruption::id).containsExactly("c4");
     }
 
     @Test

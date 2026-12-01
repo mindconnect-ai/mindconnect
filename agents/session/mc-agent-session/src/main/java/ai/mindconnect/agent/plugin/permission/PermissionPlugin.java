@@ -122,8 +122,7 @@ public final class PermissionPlugin implements Plugin {
         }
         InterruptionAnswer answer = invocation.answer().get();
         if (!answer.approved()) {
-            return BeforeOutcome.stop(ToolOutput.failed(
-                    "The user did not approve this call" + answer.text().map(note -> ": " + note).orElse(".")));
+            return BeforeOutcome.stop(ToolOutput.failed(answer.refusal()));
         }
         if (rememberedCounts && answer.remember()) {
             approvals.get().remember(session.id(), toolName);

@@ -7,6 +7,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
@@ -137,9 +138,11 @@ class PurgedTurnRecordsTest {
 
         model.add(TurnMessage.assistant("Ran it."));
         model.add(TurnMessage.assistant("Did this."));
+        // Waited for before it can end: once ended, the queue may forget it before a wait asked later finds it.
+        CompletableFuture<Turn> nextStopped = turns().whenStopped(next.id());
         assertThat(turns().answer(session.id(), InterruptionAnswer.approve("c1"))).contains(waiting);
 
-        assertThat(turns().whenStopped(next.id()).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(nextStopped.get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(runtime.messages(session.id())).extracting(TurnMessage::text)
                 .containsSubsequence("Run it.", "Ran it.", "Now this.", "Did this.")
