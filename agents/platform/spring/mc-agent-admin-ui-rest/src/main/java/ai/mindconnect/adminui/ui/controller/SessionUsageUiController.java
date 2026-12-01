@@ -10,13 +10,12 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -73,11 +72,11 @@ public class SessionUsageUiController {
     /** All the caller's sessions of the agent, as the agent's Sessions tab lists them, counted together. */
     @GetMapping("/agents/{id}/usage")
     public ResponseEntity<?> agentUsage(@PathVariable("id") String agentIdValue,
-                                        @AuthenticationPrincipal OidcUser user) {
+                                        @CurrentUser UserId user) {
         AgentId agentId = AgentId.of(agentIdValue);
         return agentManagement.find(agentId)
                 .<ResponseEntity<?>>map(agent -> {
-                    List<ManagedSession> listed = sessionManagement.list(UserId.of(user.getPreferredUsername()), agentId);
+                    List<ManagedSession> listed = sessionManagement.list(user, agentId);
                     SessionCost cost = sessionCostService.costOf(listed);
                     UiPage page = page("/admin/agents/" + agentId.value() + "/usage",
                             new SessionUsageComponent("agent-usage-" + agentId.value(),
