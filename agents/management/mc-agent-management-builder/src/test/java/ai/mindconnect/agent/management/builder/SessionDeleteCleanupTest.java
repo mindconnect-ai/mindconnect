@@ -33,6 +33,7 @@ import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.schema.Schema;
@@ -75,38 +76,50 @@ class SessionDeleteCleanupTest {
     @Test
     void deleting_a_session_cancels_its_waiting_turn_and_forgets_its_line_and_another_sessions_line_stays()
             throws Exception {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .tool(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed"))
-                .agent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
-                .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)
-                .setting(InstallationSetting.TASK_QUEUE_RETENTION, Duration.ofMillis(1))
-                .setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL, Duration.ofMillis(50))
-                .without(SessionTitleGeneratorPlugin.class)
-                .build()) {
+        Session deleted;
+        TurnId waiting;
+        // The cancelled turn is read before any retention may forget it: the default one keeps it an hour.
+        try (ManagementRuntime runtime = runtime(InstallationSetting.TASK_QUEUE_RETENTION.defaultValue())) {
             TurnService turns = runtime.sessionRuntime().turnService();
-            Session deleted = runtime.sessionRuntime().openSession(SessionSpec.of(ADA, OPERATOR));
+            deleted = runtime.sessionRuntime().openSession(SessionSpec.of(ADA, OPERATOR));
             Session kept = runtime.sessionRuntime().openSession(SessionSpec.of(ADA, OPERATOR));
             model.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "deploy", Map.of()))));
-            Turn waiting = runtime.sessionRuntime().start(deleted.id(), "Deploy it.");
-            assertThat(waiting.waitsForAnswer()).isTrue();
+            Turn turn = runtime.sessionRuntime().start(deleted.id(), "Deploy it.");
+            waiting = turn.id();
+            assertThat(turn.waitsForAnswer()).isTrue();
             model.add(TurnMessage.assistant("Hello."));
             assertThat(runtime.sessionRuntime().ask(kept.id(), "Hi.")).isEqualTo("Hello.");
             assertThat(line(deleted.id())).exists();
 
             runtime.sessionManagement().delete(deleted.id());
 
-            assertThat(turns.find(waiting.id())).hasValueSatisfying(turn ->
-                    assertThat(turn.status()).isEqualTo(TurnStatus.CANCELLED));
+            assertThat(turns.find(waiting)).hasValueSatisfying(cancelled ->
+                    assertThat(cancelled.status()).isEqualTo(TurnStatus.CANCELLED));
             assertThat(line(deleted.id())).doesNotExist();
             assertThat(line(kept.id())).exists();
+        }
+        try (ManagementRuntime runtime = runtime(Duration.ofMillis(1))) {
+            TurnService turns = runtime.sessionRuntime().turnService();
             long deadline = System.currentTimeMillis() + 10_000;
-            while (turns.find(waiting.id()).isPresent() && System.currentTimeMillis() < deadline) {
+            while (turns.find(waiting).isPresent() && System.currentTimeMillis() < deadline) {
                 Thread.sleep(20);
             }
-            assertThat(turns.find(waiting.id())).as("forgotten after the retention").isEmpty();
+            assertThat(turns.find(waiting)).as("forgotten after the retention").isEmpty();
             assertThat(Files.list(data.resolve("task-queue/tasks")).map(Path::getFileName).map(Path::toString))
-                    .noneMatch(file -> file.startsWith(waiting.id().value()));
+                    .noneMatch(file -> file.startsWith(waiting.value()));
         }
+    }
+
+    /** A runtime on the test's data directory whose task queue forgets finished turns after {@code retention}. */
+    private ManagementRuntime runtime(Duration retention) {
+        return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .tool(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed"))
+                .agent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
+                .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)
+                .setting(InstallationSetting.TASK_QUEUE_RETENTION, retention)
+                .setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL, Duration.ofMillis(50))
+                .without(SessionTitleGeneratorPlugin.class)
+                .build();
     }
 
     /** The file of the session's line of turns in the namespace {@code local}. */
