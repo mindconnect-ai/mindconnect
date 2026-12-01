@@ -8,9 +8,11 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -20,7 +22,9 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
@@ -50,7 +54,8 @@ class PropertyLlmConfigTest {
     @TempDir
     Path dataDirectory;
 
-    private final List<String> asked = new ArrayList<>();
+    /** Written by the turn's thread and by the title's background worker. */
+    private final List<String> asked = new CopyOnWriteArrayList<>();
 
     /** OpenAI's chat model as a script: it notes the model and key it was called with and answers. */
     private final LlmChatModel openAi = (endpoint, request, handler, cancellation, listener) -> {
@@ -94,8 +99,12 @@ class PropertyLlmConfigTest {
             Session session = runtime.openSession(ASSISTANT);
 
             assertThat(runtime.ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
-            // The session's title, found in the background, may be asked for by now as well: on the same config.
-            assertThat(asked).isNotEmpty().allMatch("gpt-6-luna not-a-real-key https://api.openai.com"::equals);
+            // The first turn starts the title in the background; until it is stored, the model may still be
+            // asked and the session's file may still be written.
+            assertThat(titleOf(runtime, session.id())).isEqualTo("Canberra.");
+            assertThat(asked).as("the answer, then the title").containsExactly(
+                    "gpt-6-luna not-a-real-key https://api.openai.com",
+                    "gpt-6-luna not-a-real-key https://api.openai.com");
 
             LlmConfigRepository configs = context.getBean(LlmConfigRepository.class);
             assertThat(configs.findAll()).extracting(LlmConfig::name).containsExactly("luna");
@@ -126,6 +135,18 @@ class PropertyLlmConfigTest {
         application().withPropertyValues("mindconnect.llm.configs.luna.provider=openia")
                 .run(context -> assertThat(context).getFailure().rootCause()
                         .hasMessageStartingWith("mindconnect.llm.configs.luna.provider 'openia' is no provider"));
+    }
+
+    private static String titleOf(SessionRuntime runtime, SessionId sessionId) throws InterruptedException {
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(10));
+        while (Instant.now().isBefore(deadline)) {
+            Object title = runtime.session(sessionId).metadata().get(SessionTitleGeneratorPlugin.TITLE);
+            if (title != null) {
+                return title.toString();
+            }
+            Thread.sleep(10);
+        }
+        throw new AssertionError("no title within 10 s");
     }
 
     private List<Path> filesMentioning(String text) throws IOException {
