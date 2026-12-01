@@ -285,7 +285,6 @@ a listener, so those few places log directly at WARN.
 |---|---|
 | `TaskQueue` | submit · get · cancel (cascading) · await · register |
 | `SharedStateStore` | putIfAbsent (the atomic claim) · put · get · all · clear — the map several tasks working on one thing agree on |
-| `SharedLockStore` | acquire · renew · release · heldUntil — mutual exclusion across nodes, leased so a dead holder lets go |
 | `TaskStore` | save · find · byStatus · claimNext · requestCancel · suspend · **finish** (terminal write + wake, one atomic step) · notify · drainNotifications · retry · nextDueAt · updateState · byParent · sweepRunning · purgeTerminal |
 | `TaskChannelBridge` | listener → channel: the live task view (`TaskEvent`) |
 | `TaskWorker` / `TaskContext` | `execute(ctx)` → `TaskOutcome` (done / suspendUntil); `ctx.cancelRequested()`, `ctx.state()`, `ctx.updateState()` |

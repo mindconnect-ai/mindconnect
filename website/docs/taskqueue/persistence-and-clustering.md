@@ -38,9 +38,37 @@ suspend join.
 
 :::note Not (yet) in JDBC
 There is **no `JdbcScheduleStore`** (the schedule DDL ships, the implementation
-doesn't — the [cron addon](./scheduling.md) currently persists in-memory only)
-and **no JDBC `SharedLockStore`**.
+doesn't — the [cron addon](./scheduling.md) currently persists in-memory only).
 :::
+
+## Shared locks
+
+When work on several nodes must not overlap — one writer per output directory,
+one caller of an API that tolerates only one, a job that must not run twice —
+use `SharedLockStore`. It is not part of the task queue: it lives in the common
+library `mc-shared-lock` and needs no queue at all.
+
+```java
+Optional<String> token = locks.acquire("crawl-1", "out-dir", Duration.ofSeconds(30));
+if (token.isPresent()) {
+    try {
+        // … work, calling locks.renew("crawl-1", "out-dir", token.get(), lease) before the lease runs out
+    } finally {
+        locks.release("crawl-1", "out-dir", token.get());
+    }
+}   // else: someone else holds it — retry later, suspend, or give up; acquire never waits
+```
+
+A lock is held only for a **lease**, so a holder that dies lets go when the
+lease runs out, and `renew` / `release` demand the **token** `acquire` returned,
+so a holder whose lease expired cannot release the lock a second holder now
+owns. Three implementations, one contract test:
+
+| Module | Store | Excludes between |
+|--------|-------|------------------|
+| `mc-shared-lock` | `InMemorySharedLockStore(clock)` | threads of one process — tests, a single node |
+| `mc-shared-lock-file` | `FileSharedLockStore(dir, clock)` | processes on one machine: one file per lock, every change under an OS file lock on the directory; leases judged by the local clock, network file systems only where they lock reliably |
+| `mc-shared-lock-pg` | `PgSharedLockStore(dataSource).initSchema()` | nodes sharing a Postgres: one row in `mc_shared_lock`, each call one compare-and-set statement, leases judged by the database clock |
 
 ## The cluster demo
 
