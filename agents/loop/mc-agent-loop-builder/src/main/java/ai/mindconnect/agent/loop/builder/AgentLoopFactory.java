@@ -64,11 +64,6 @@ final class AgentLoopFactory {
      */
     AgentLoop loopFor(AgentDefinition runner) {
         ToolResolver ofRunner = toolsOf(runner);
-        Optional<List<String>> picks = runner.skills();
-        SkillResolver picked = () -> skillResolver.all().stream()
-                .filter(one -> picks.map(names -> names.stream().anyMatch(one.name()::equalsIgnoreCase)).orElse(true)).toList();
-        AgentResolver callable = () -> runner.subAgents().stream().map(agentResolver::resolve).flatMap(Optional::stream)
-                .toList();
         // A binding that says to ask makes a tool ask that would run; a denied one stays denied.
         List<PermissionRule> rules = new ArrayList<>();
         runner.tools().stream().filter(ToolBinding::needsApproval)
@@ -76,20 +71,31 @@ final class AgentLoopFactory {
                 .forEach(binding -> rules.add(PermissionRule.ask(binding.name())));
         rules.addAll(permissionRules);
         return loop(runner.instructions(), runner.modelSettings(), runner.maxRounds(),
-                new ToolChoice(ofRunner, runner::uses, rules), picked, callable);
+                new ToolChoice(ofRunner, runner::uses, rules, runner.tools()), pickedBy(runner), callableBy(runner));
+    }
+
+    private SkillResolver pickedBy(AgentDefinition agent) {
+        Optional<List<String>> picks = agent.skills();
+        return () -> skillResolver.all().stream()
+                .filter(one -> picks.map(names -> names.stream().anyMatch(one.name()::equalsIgnoreCase)).orElse(true)).toList();
+    }
+
+    private AgentResolver callableBy(AgentDefinition agent) {
+        return () -> agent.subAgents().stream().map(agentResolver::resolve).flatMap(Optional::stream).toList();
     }
 
     /** The loop of a program that names no agent: these instructions, and every tool, skill and agent there is. */
     AgentLoop loopFor(String instructions) {
         return loop(instructions, ModelSettings.NONE, AgentDefinition.DEFAULT_MAX_ROUNDS,
-                new ToolChoice(toolResolver, name -> true, permissionRules), skillResolver, agentResolver);
+                new ToolChoice(toolResolver, name -> true, permissionRules, List.of()), skillResolver, agentResolver);
     }
 
     private AgentLoop loop(String instructions, ModelSettings settings, int maxRounds, ToolChoice choice,
                            SkillResolver picked, AgentResolver callable) {
         SkillToolResolver skillTool = new SkillToolResolver(picked);
-        ToolResolver offered = ToolResolver.combined(allowed(choice.toolResolver(), choice.named()), skillTool,
-                new SubAgentToolResolver(callable, false));
+        ToolResolver own = ToolResolver.combined(skillTool, new SubAgentToolResolver(callable, false));
+        ToolResolver offered = ToolResolver.combined(allowed(choice.toolResolver(), choice.named()),
+                BoundToolResolver.of(choice.bindings(), own), own);
         // What a sub-agent leaves open of its model settings it runs with its caller's, as in a session.
         LoopAgentRunner runner = new LoopAgentRunner(callable,
                 subAgent -> loopFor(subAgent.withModelSettings(subAgent.modelSettings().over(settings))));
@@ -107,7 +113,11 @@ final class AgentLoopFactory {
      */
     ToolResolver toolsOf(AgentDefinition agent) {
         ToolResolver bound = ToolResolver.combined(BoundToolResolver.of(agent.tools(), toolResolver), toolResolver);
-        BoundToolResolver.requireTools(agent, bound, "the tools of the builder");
+        // A binding may also shape a tool the loop offers of its own: the skill tool, the sub-agent tools.
+        ToolResolver own = ToolResolver.combined(new SkillToolResolver(pickedBy(agent)),
+                new SubAgentToolResolver(callableBy(agent), false));
+        BoundToolResolver.requireTools(agent, ToolResolver.combined(bound, BoundToolResolver.of(agent.tools(), own)),
+                "the tools of the builder");
         agent.tools().stream().filter(binding -> binding.maxResultChars().isPresent()).findFirst().ifPresent(binding -> {
             throw new IllegalStateException("The binding '" + binding.name() + "' of the agent '" + agent.name()
                     + "' limits its results with withMaxResultChars, but a loop does not page tool results;"
@@ -139,9 +149,10 @@ final class AgentLoopFactory {
 
     /**
      * Which tools a loop takes and the rules its calls are asked by: the program's, behind what the
-     * agent's own bindings say.
+     * agent's own bindings say; {@code bindings} also shape the tools the loop offers of its own.
      */
-    private record ToolChoice(ToolResolver toolResolver, Predicate<String> named, List<PermissionRule> rules) { }
+    private record ToolChoice(ToolResolver toolResolver, Predicate<String> named, List<PermissionRule> rules,
+                              List<ToolBinding> bindings) { }
 
     private static String withListing(String instructions, String skillListing) {
         return skillListing.isBlank() ? instructions : instructions + "\n\n" + skillListing;

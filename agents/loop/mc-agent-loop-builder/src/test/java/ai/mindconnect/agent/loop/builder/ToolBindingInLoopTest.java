@@ -14,6 +14,7 @@ import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -123,6 +124,21 @@ class ToolBindingInLoopTest {
 
         assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("'notes'").hasMessageContaining("'clerk'");
+    }
+
+    @Test
+    void a_binding_describes_a_tool_the_loop_offers_of_its_own() {
+        AgentDefinition lead = AgentDefinition.of("lead", "Leads.", "You lead.").withSubAgents(List.of("clerk"))
+                .withToolBindings(ToolBinding.of("run_agent").withDescription("Hands a search to the clerk."),
+                        ToolBinding.of("skill").withDescription("Reads a how-to."));
+        new AgentLoopBuilder().modelGateway(new CallingModel("x", Map.of())).tool(archiveSearch)
+                .skill(SkillDefinition.of("citations", "How to cite.", "Cite like this."))
+                .agent(agent(ToolBinding.of("archive_search"))).turnAgent(lead).build()
+                .ask(new InMemoryTurnJournal(), "Find it.");
+
+        assertThat(prompts.getFirst().tools()).filteredOn(tool -> List.of("run_agent", "skill").contains(tool.name()))
+                .extracting(ToolDefinition::description)
+                .containsExactlyInAnyOrder("Hands a search to the clerk.", "Reads a how-to.");
     }
 
     @Test
