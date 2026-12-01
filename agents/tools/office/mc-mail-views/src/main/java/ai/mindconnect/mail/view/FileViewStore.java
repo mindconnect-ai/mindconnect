@@ -1,5 +1,6 @@
 package ai.mindconnect.mail.view;
 
+import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -8,10 +9,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -117,25 +116,9 @@ public final class FileViewStore implements ViewStore {
 
     private void write(UserId user, Map<String, Record> all) {
         Path file = file(user);
-        Path temporary = null;
         try {
-            Files.createDirectories(file.getParent());
-            temporary = Files.createTempFile(file.getParent(), file.getFileName().toString(), ".tmp");
-            Files.writeString(temporary, json.writerWithDefaultPrettyPrinter().writeValueAsString(all),
-                    StandardCharsets.UTF_8);
-            try {
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
-            }
+            AtomicFiles.writeString(file, json.writerWithDefaultPrettyPrinter().writeValueAsString(all));
         } catch (IOException e) {
-            if (temporary != null) {
-                try {
-                    Files.deleteIfExists(temporary);
-                } catch (IOException ignored) {
-                    // Only a leftover.
-                }
-            }
             throw new UncheckedIOException("Could not write the mail views of " + user.value(), e);
         }
     }

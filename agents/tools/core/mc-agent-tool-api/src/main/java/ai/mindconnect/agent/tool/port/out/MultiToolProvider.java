@@ -27,7 +27,7 @@ public interface MultiToolProvider {
      * The rubric its tools appear under in catalogs and, by convention, the
      * prefix of its tool names ({@code group() + "_" + localName}). Lowercase.
      */
-    default String group() { return "general"; }
+    default String group() { return ToolFactory.DEFAULT_GROUP; }
 
     /**
      * A finer rubric within {@link #group()} for a provider that speaks for

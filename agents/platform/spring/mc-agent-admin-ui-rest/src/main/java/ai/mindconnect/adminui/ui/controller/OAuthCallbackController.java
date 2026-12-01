@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.AdminLayout;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.adminui.setup.PendingAuthorization;
 import ai.mindconnect.adminui.setup.ToolConnections;
@@ -50,7 +51,6 @@ public class OAuthCallbackController {
 
     /** Where the provider sends the browser back. Registered with the app, so it must not move. */
     public static final String CALLBACK = "/admin/oauth/callback";
-    private static final String PROFILE = "/admin/profile";
 
     private final ToolConnections connections;
     private final ObjectProvider<OAuthConnections> oauth;
@@ -144,7 +144,7 @@ public class OAuthCallbackController {
 
     private static ResponseEntity<Void> back(String message) {
         String query = "?connected=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
-        return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(PROFILE + query)).build();
+        return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(AdminLayout.PROFILE_URL + query)).build();
     }
 
 }

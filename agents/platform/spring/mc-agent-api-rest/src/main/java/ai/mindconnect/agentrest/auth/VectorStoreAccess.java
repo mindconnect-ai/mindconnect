@@ -1,5 +1,6 @@
 package ai.mindconnect.agentrest.auth;
 
+import ai.mindconnect.vectorstore.tools.VectorTools;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
@@ -25,7 +26,7 @@ import java.util.Optional;
 public class VectorStoreAccess {
 
     /** The name prefix of a chat's upload store: {@code session-<sessionId>}. */
-    public static final String CHAT_STORE_PREFIX = "session-";
+    public static final String CHAT_STORE_PREFIX = VectorTools.SESSION_STORE_PREFIX;
 
     /** Why a store cannot be created under a chat upload store's name. */
     public static final String RESERVED_NAME =

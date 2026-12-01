@@ -72,7 +72,7 @@ public final class AttachmentPlugin implements Plugin {
         // Offered without the agent naming it: whoever is shown a file once must be able to ask for it again.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
             if (Attachment.of(context.session()).stream().noneMatch(Attachment::sendableAsPart)
-                    || tools.stream().anyMatch(tool -> ViewAttachmentTool.NAME.equals(tool.name()))) {
+                    || tools.stream().anyMatch(tool -> VIEW_TOOL.equals(tool.name()))) {
                 return tools;
             }
             List<ToolDefinition> offered = new ArrayList<>(tools);
@@ -232,7 +232,7 @@ public final class AttachmentPlugin implements Plugin {
                 shownAgain.clear();
             }
             if (message.type() == TurnMessage.Type.TOOL_CALL) {
-                message.toolCalls().stream().filter(asked -> ViewAttachmentTool.NAME.equals(asked.toolName()))
+                message.toolCalls().stream().filter(asked -> VIEW_TOOL.equals(asked.toolName()))
                         .forEach(asked -> askedFor.put(asked.callId(), String.valueOf(asked.arguments().get("name"))));
             }
             if (message.type() == TurnMessage.Type.TOOL_RESULT && turnId.equals(message.turnId())

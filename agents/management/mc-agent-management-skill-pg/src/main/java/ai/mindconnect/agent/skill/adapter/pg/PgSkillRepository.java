@@ -7,7 +7,6 @@ import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -25,10 +24,6 @@ public final class PgSkillRepository implements SkillRepository {
 
     private final DocumentTable<Skill> skills;
     private final ScopeSupplier scope;
-
-    public PgSkillRepository(DataSource dataSource, ScopeSupplier scope) {
-        this(Sql.of(dataSource), scope);
-    }
 
     public PgSkillRepository(Sql sql, ScopeSupplier scope) {
         this.scope = Objects.requireNonNull(scope, "scope");

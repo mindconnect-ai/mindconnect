@@ -1,5 +1,6 @@
 package ai.mindconnect.user.service;
 
+import ai.mindconnect.common.util.Sha256;
 import ai.mindconnect.user.port.in.ApiTokenService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.user.domain.ApiToken;
@@ -8,14 +9,12 @@ import ai.mindconnect.user.port.out.ApiTokenRepository;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -109,11 +108,6 @@ public class DefaultApiTokenService implements ApiTokenService {
 
     /** Hex SHA-256 of a secret, the form tokens are stored and looked up by. */
     public static String hash(String secret) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
-        }
+        return Sha256.hex(secret);
     }
 }

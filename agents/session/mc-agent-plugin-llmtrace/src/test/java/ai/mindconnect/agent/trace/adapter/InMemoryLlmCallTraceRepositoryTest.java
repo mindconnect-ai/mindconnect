@@ -2,6 +2,7 @@ package ai.mindconnect.agent.trace.adapter;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.trace.adapter.memory.InMemoryLlmCallTraceRepository;
+import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
 import ai.mindconnect.agent.trace.domain.TraceContext;
@@ -21,6 +22,7 @@ class InMemoryLlmCallTraceRepositoryTest {
 
     private static final SessionId SESSION = SessionId.of("s1");
     private static final SessionId OTHER = SessionId.of("s2");
+    private static final int CAP = LlmCallTracePlugin.MAX_PER_SESSION.defaultValue();
 
     @Test
     void keepsOnlyTheNewestTracesPerSession() {
@@ -42,16 +44,15 @@ class InMemoryLlmCallTraceRepositoryTest {
     }
 
     @Test
-    void theDefaultCapMatchesTheFileAdapter() {
-        var repo = new InMemoryLlmCallTraceRepository(ScopeSupplier.local());
+    void theSettingsDefaultCapIsKept() {
+        var repo = new InMemoryLlmCallTraceRepository(CAP, ScopeSupplier.local());
         for (int i = 0; i < 60; i++) repo.save(trace(SESSION, "t" + i, Instant.ofEpochSecond(i)));
-        assertThat(repo.findBySession(SESSION))
-                .hasSize(InMemoryLlmCallTraceRepository.DEFAULT_MAX_PER_SESSION);
+        assertThat(repo.findBySession(SESSION)).hasSize(50);
     }
 
     @Test
     void deleteBySessionForgetsThatSessionOnly() {
-        var repo = new InMemoryLlmCallTraceRepository(ScopeSupplier.local());
+        var repo = new InMemoryLlmCallTraceRepository(CAP, ScopeSupplier.local());
         repo.save(trace(SESSION, "t1", Instant.ofEpochSecond(1)));
         repo.save(trace(OTHER, "o1", Instant.ofEpochSecond(1)));
 

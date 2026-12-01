@@ -9,7 +9,6 @@ import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiTable;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -28,14 +27,14 @@ public final class ToolTableComponent implements UiComponent {
     private final ObjectMapper mapper;
     private Predicate<String> asksByDefault = name -> false;
 
-    public ToolTableComponent(ManagedAgent agent, JsonMapperFactory json) {
+    public ToolTableComponent(ManagedAgent agent, ObjectMapper json) {
         this(agent, null, json);
     }
 
-    public ToolTableComponent(ManagedAgent agent, ToolBindingId selectedToolId, JsonMapperFactory json) {
+    public ToolTableComponent(ManagedAgent agent, ToolBindingId selectedToolId, ObjectMapper json) {
         this.agent = agent;
         this.selectedToolId = selectedToolId;
-        this.mapper = json.create();
+        this.mapper = json;
     }
 
     /**

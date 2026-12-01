@@ -1,5 +1,6 @@
 package ai.mindconnect.filerepo;
 
+import ai.mindconnect.common.util.AtomicFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -276,7 +277,7 @@ public class RecordLog<P, R> {
         }
         if (gone.stream().anyMatch(e -> e.key() == state.highWater())) {
             // Written before the files go: a crash in between still remembers the key.
-            FileWrites.writeString(d.resolve(LogState.SEQUENCE_FILE), Long.toString(state.highWater()));
+            AtomicFiles.writeString(d.resolve(LogState.SEQUENCE_FILE), Long.toString(state.highWater()));
         }
         for (LogState.Entry e : gone) {
             Files.deleteIfExists(d.resolve(e.fileName()));

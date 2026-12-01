@@ -6,7 +6,6 @@ import ai.mindconnect.extension.port.out.InstalledSeedRepository;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 
-import javax.sql.DataSource;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -23,10 +22,6 @@ public final class PgInstalledSeedRepository implements InstalledSeedRepository 
 
     private final DocumentTable<InstalledSeed> seeds;
     private final ScopeSupplier scope;
-
-    public PgInstalledSeedRepository(DataSource dataSource, ScopeSupplier scope) {
-        this(Sql.of(dataSource), scope);
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgInstalledSeedRepository(Sql sql, ScopeSupplier scope) {

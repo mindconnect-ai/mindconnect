@@ -1,10 +1,7 @@
 package ai.mindconnect.agent.session.directory;
 
-import java.nio.charset.StandardCharsets;
+import ai.mindconnect.common.util.Sha256;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.regex.Pattern;
 
 /**
@@ -41,16 +38,6 @@ public final class UserPath {
         String safe = userId.trim().replaceAll("[^A-Za-z0-9._-]", "_");
         while (safe.startsWith(".")) safe = "_" + safe.substring(1);
         if (safe.isEmpty()) safe = "_";
-        return safe + "+" + digest(userId);
-    }
-
-    /** The first ten hex digits of the id's SHA-256. */
-    private static String digest(String userId) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(userId.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash, 0, 5);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
-        }
+        return safe + "+" + Sha256.hex(userId).substring(0, 10);
     }
 }

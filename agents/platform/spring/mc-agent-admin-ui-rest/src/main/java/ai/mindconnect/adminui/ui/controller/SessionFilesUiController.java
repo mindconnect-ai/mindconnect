@@ -2,6 +2,7 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.ui.page.SessionFilesPage;
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -34,6 +35,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -58,21 +60,22 @@ public class SessionFilesUiController {
      * the admin's origin — HTML, SVG, XML — is shown as its source; a type not
      * listed here is only downloaded.
      */
-    private static final Map<String, String> VIEWABLE = Map.ofEntries(
-            Map.entry("png", "image/png"), Map.entry("jpg", "image/jpeg"), Map.entry("jpeg", "image/jpeg"),
-            Map.entry("gif", "image/gif"), Map.entry("webp", "image/webp"),
-            Map.entry("bmp", "image/bmp"), Map.entry("ico", "image/x-icon"),
-            Map.entry("pdf", "application/pdf"),
-            Map.entry("json", "application/json"),
-            Map.entry("csv", "text/csv;charset=UTF-8"), Map.entry("tsv", "text/tab-separated-values;charset=UTF-8"),
-            Map.entry("md", "text/markdown;charset=UTF-8"),
-            Map.entry("txt", "text/plain;charset=UTF-8"), Map.entry("log", "text/plain;charset=UTF-8"),
-            Map.entry("html", "text/plain;charset=UTF-8"), Map.entry("htm", "text/plain;charset=UTF-8"),
-            Map.entry("svg", "text/plain;charset=UTF-8"), Map.entry("xml", "text/plain;charset=UTF-8"),
-            Map.entry("yaml", "text/plain;charset=UTF-8"), Map.entry("yml", "text/plain;charset=UTF-8"),
-            Map.entry("py", "text/plain;charset=UTF-8"), Map.entry("java", "text/plain;charset=UTF-8"),
-            Map.entry("js", "text/plain;charset=UTF-8"), Map.entry("ts", "text/plain;charset=UTF-8"),
-            Map.entry("sh", "text/plain;charset=UTF-8"), Map.entry("sql", "text/plain;charset=UTF-8"));
+    private static final Map<String, String> VIEWABLE = viewable();
+
+    private static Map<String, String> viewable() {
+        Map<String, String> viewable = new HashMap<>();
+        for (String ext : List.of("png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "pdf", "json")) {
+            viewable.put(ext, ContentPart.mediaTypeOf(Path.of("file." + ext)));
+        }
+        for (String ext : List.of("csv", "tsv", "md", "txt")) {
+            viewable.put(ext, ContentPart.mediaTypeOf(Path.of("file." + ext)) + ";charset=UTF-8");
+        }
+        for (String ext : List.of("log", "html", "htm", "svg", "xml", "yaml", "yml",
+                "py", "java", "js", "ts", "sh", "sql")) {
+            viewable.put(ext, "text/plain;charset=UTF-8");
+        }
+        return Map.copyOf(viewable);
+    }
 
     private final PluginRegistry registry;
     private final CurrentUsers currentUsers;

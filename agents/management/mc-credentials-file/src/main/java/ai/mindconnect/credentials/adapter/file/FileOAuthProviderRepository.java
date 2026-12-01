@@ -19,14 +19,12 @@ import java.util.UUID;
  */
 public class FileOAuthProviderRepository implements OAuthProviderRepository {
 
-    /** The installation's own partition, beside the namespaces. */
-    public static final String SYSTEM = "system";
     private static final String DIR = "oauth-providers";
 
     private final Documents<UUID, OAuthProvider> documents;
 
     public FileOAuthProviderRepository(Path storageDir, ObjectMapper objectMapper) {
-        FileRepo repo = FileRepo.open(storageDir, SYSTEM);
+        FileRepo repo = FileRepo.open(storageDir, FileRepo.SYSTEM_PARTITION);
         this.documents = Documents.of(OAuthProvider.class)
                 .path((UUID id) -> DIR + "/" + id + ".json")
                 .prettyPrint()

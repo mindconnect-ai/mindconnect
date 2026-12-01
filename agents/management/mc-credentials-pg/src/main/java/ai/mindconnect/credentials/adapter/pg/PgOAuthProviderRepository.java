@@ -5,7 +5,6 @@ import ai.mindconnect.credentials.port.out.OAuthProviderRepository;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -22,10 +21,6 @@ public class PgOAuthProviderRepository implements OAuthProviderRepository {
     private static final String TABLE = "mc_oauth_provider";
 
     private final DocumentTable<OAuthProvider> providers;
-
-    public PgOAuthProviderRepository(DataSource dataSource) {
-        this(Sql.of(dataSource));
-    }
 
     public PgOAuthProviderRepository(Sql sql) {
         Objects.requireNonNull(sql, "sql");

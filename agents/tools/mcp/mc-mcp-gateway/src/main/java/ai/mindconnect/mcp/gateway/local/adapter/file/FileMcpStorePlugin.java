@@ -1,6 +1,6 @@
 package ai.mindconnect.mcp.gateway.local.adapter.file;
 
-import java.nio.file.Path;
+import ai.mindconnect.plugin.SharedSetting;
 import java.util.List;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -15,9 +15,6 @@ import ai.mindconnect.plugin.Setting;
  */
 public final class FileMcpStorePlugin implements Plugin {
 
-    /** The installation's data directory: the key every store on files of an installation reads. */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
     @Override
     public String name() {
@@ -26,12 +23,12 @@ public final class FileMcpStorePlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(DATA_DIRECTORY);
+        return List.of(SharedSetting.DATA_DIRECTORY);
     }
 
     @Override
     public void install(PluginRegistry registry) {
         registry.provide(McpStoreFactory.class,
-                () -> new FileMcpStoreFactory(registry.setting(DATA_DIRECTORY), registry.get(JsonMapperFactory.class)));
+                () -> new FileMcpStoreFactory(registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(JsonMapperFactory.class)));
     }
 }

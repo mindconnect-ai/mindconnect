@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.service;
 
-import ai.mindconnect.jackson.JsonMapperFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -23,13 +23,13 @@ public final class JsonSchemaSample {
      * Returns a pretty-printed example JSON object for {@code schema}, or
      * {@code "{}\n"} when the schema is null/empty or has no properties.
      */
-    public static String example(Map<String, Object> schema, JsonMapperFactory json) {
+    public static String example(Map<String, Object> schema, ObjectMapper json) {
         Object value = sample(schema, 0);
         if (!(value instanceof Map<?, ?> m) || m.isEmpty()) {
             return "{}\n";
         }
         try {
-            return json.create().writerWithDefaultPrettyPrinter().writeValueAsString(value) + "\n";
+            return json.writerWithDefaultPrettyPrinter().writeValueAsString(value) + "\n";
         } catch (Exception e) {
             return "{}\n";
         }

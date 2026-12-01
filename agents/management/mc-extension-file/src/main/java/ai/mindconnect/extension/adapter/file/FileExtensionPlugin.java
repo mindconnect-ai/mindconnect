@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.adapter.file;
 
+import ai.mindconnect.plugin.SharedSetting;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -29,7 +30,7 @@ public final class FileExtensionPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(ExtensionPlugin.DATA_DIRECTORY);
+        return List.of(SharedSetting.DATA_DIRECTORY);
     }
 
     @Override
@@ -38,7 +39,7 @@ public final class FileExtensionPlugin implements Plugin {
     }
 
     private static ExtensionRepositoryFactory stores(PluginRegistry registry) {
-        Path dataDir = registry.setting(ExtensionPlugin.DATA_DIRECTORY);
+        Path dataDir = registry.setting(SharedSetting.DATA_DIRECTORY);
         ObjectMapper json = registry.get(ObjectMapper.class);
         ScopeSupplier scope = registry.get(ScopeSupplier.class);
         return new ExtensionRepositoryFactory() {

@@ -396,7 +396,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     private static String groupOrDefault(String group) {
-        return group == null || group.isBlank() ? "general" : group;
+        return group == null || group.isBlank() ? ToolFactory.DEFAULT_GROUP : group;
     }
 
     @Override

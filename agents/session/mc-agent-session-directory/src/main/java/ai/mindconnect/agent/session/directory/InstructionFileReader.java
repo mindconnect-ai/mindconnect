@@ -38,9 +38,6 @@ public final class InstructionFileReader {
     /** Tried in this order; the first that exists is the one that is read. */
     static final List<String> FILE_NAMES = List.of("AGENTS.md", "PROMPT.md", "CLAUDE.md");
 
-    /** The placeholder a per-user template carries. */
-    static final String USER_PLACEHOLDER = "{user}";
-
     /** The value that turns the user scope off. */
     public static final String OFF = "off";
 
@@ -60,7 +57,7 @@ public final class InstructionFileReader {
 
     /**
      * With the given user directory: a plain path, or one carrying
-     * {@link #USER_PLACEHOLDER} for a directory per user. Blank falls back
+     * {@link UserPath#USER_PLACEHOLDER} for a directory per user. Blank falls back
      * to {@link #defaultUserDir()}; {@link #OFF} means no user scope.
      */
     public static InstructionFileReader of(String userDirTemplate) {
@@ -74,7 +71,7 @@ public final class InstructionFileReader {
     /** {@code ~/.mindconnect}, or {@code null} for an account without a home. */
     public static String defaultUserDir() {
         String home = System.getProperty("user.home");
-        return home == null || home.isBlank() ? null : home + "/.mindconnect";
+        return home == null || home.isBlank() ? null : home + "/" + SettingsFilePlugin.DIRECTORY_NAME;
     }
 
     /** The user's standing instructions, or an empty string when there are none. */
@@ -104,12 +101,12 @@ public final class InstructionFileReader {
     /** {@code null} when the user scope is off or the user id cannot safely fill the placeholder. */
     public Path userDir(String userId) {
         if (userDirTemplate == null) return null;
-        if (!userDirTemplate.contains(USER_PLACEHOLDER)) return pathOf(userDirTemplate);
+        if (!userDirTemplate.contains(UserPath.USER_PLACEHOLDER)) return pathOf(userDirTemplate);
         if (!isSafeSegment(userId)) {
             log.debug("No user instructions: '{}' is not usable as a directory name", userId);
             return null;
         }
-        return pathOf(userDirTemplate.replace(USER_PLACEHOLDER, userId));
+        return pathOf(userDirTemplate.replace(UserPath.USER_PLACEHOLDER, userId));
     }
 
     /** A user id may name one directory, and must not climb out of it. */

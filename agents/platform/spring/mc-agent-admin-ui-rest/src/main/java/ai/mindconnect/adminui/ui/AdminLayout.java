@@ -22,6 +22,9 @@ import java.util.List;
  */
 public final class AdminLayout {
 
+    /** The page of the signed-in user, linked from the header. */
+    public static final String PROFILE_URL = "/admin/profile";
+
     private final String userName;
     private final boolean authEnabled;
     private final String versionLabel;
@@ -175,7 +178,7 @@ public final class AdminLayout {
             header.extra(UiLink.of("logout", "/admin/logout", "Logout"));
         }
 
-        header.user(UiHeader.User.of(userName, initials(userName), "/admin/profile"));
+        header.user(UiHeader.User.of(userName, initials(userName), PROFILE_URL));
         return header;
     }
 

@@ -38,16 +38,10 @@ public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
 
     private static final Logger log = LoggerFactory.getLogger(FileLlmCallTraceRepository.class);
 
-    public static final int DEFAULT_MAX_PER_SESSION = 50;
-
     private final Path dataDir;
     private final ScopeSupplier scope;
     private final int maxTracesPerSession;
     private final ObjectMapper mapper;
-
-    public FileLlmCallTraceRepository(Path dataDir, ObjectMapper mapper, ScopeSupplier scope) {
-        this(dataDir, mapper, DEFAULT_MAX_PER_SESSION, scope);
-    }
 
     public FileLlmCallTraceRepository(Path dataDir, ObjectMapper mapper, int maxTracesPerSession, ScopeSupplier scope) {
         this.dataDir = dataDir.toAbsolutePath().normalize();

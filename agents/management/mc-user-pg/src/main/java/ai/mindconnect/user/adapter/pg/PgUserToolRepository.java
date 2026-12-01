@@ -7,7 +7,6 @@ import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolId;
 import ai.mindconnect.user.port.out.UserToolRepository;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -23,10 +22,6 @@ public class PgUserToolRepository implements UserToolRepository {
     private static final String TABLE = "mc_user_tool";
 
     private final DocumentTable<UserTool> tools;
-
-    public PgUserToolRepository(DataSource dataSource) {
-        this(Sql.of(dataSource));
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgUserToolRepository(Sql sql) {

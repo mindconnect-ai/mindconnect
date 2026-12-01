@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.adminui.service.ToolTestService;
@@ -61,7 +62,8 @@ public class ToolCatalogUiController {
      * effective view no longer has.
      */
     private final ToolRegistry sourceRegistry;
-    private final JsonMapperFactory json;
+    /** The mapper the tool components write with, made once rather than on every render. */
+    private final ObjectMapper json;
 
     public ToolCatalogUiController(ToolRegistry toolRegistry,
                                  ToolTestService toolTestService,
@@ -74,7 +76,7 @@ public class ToolCatalogUiController {
         this.layoutFactory = layoutFactory;
         this.mcpRegistryAdmin = mcpRegistryAdmin;
         this.toolRepository = toolRepository;
-        this.json = json;
+        this.json = json.create();
         this.sourceRegistry = toolRegistry instanceof OverlayToolRegistry overlay
                 ? overlay.source()
                 : toolRegistry;

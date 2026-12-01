@@ -1,5 +1,6 @@
 package ai.mindconnect.workflow.persistence.pg;
 
+import ai.mindconnect.plugin.SharedSetting;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;
@@ -23,7 +24,7 @@ public final class PgWorkflowRepositoryPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.provide(WorkflowRepositoryFactory.class, () -> new PgWorkflowRepositoryFactory(registry.get(Sql.class),
-                registry.get(WorkflowPartition.class)::partition, registry.setting(WorkflowRepositoryPlugin.DATA_DIRECTORY),
+                registry.get(WorkflowPartition.class)::partition, registry.setting(SharedSetting.DATA_DIRECTORY),
                 registry.get(JsonMapperFactory.class)));
     }
 }

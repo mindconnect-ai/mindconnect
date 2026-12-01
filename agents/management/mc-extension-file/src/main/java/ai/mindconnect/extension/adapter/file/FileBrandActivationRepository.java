@@ -21,7 +21,6 @@ import java.util.regex.Pattern;
  */
 public class FileBrandActivationRepository implements BrandActivationRepository {
 
-    private static final String SYSTEM = "system";
     private static final String DIR = "extension-brands";
     /** A brand id is a namespace id; anything else is not a directory we write. */
     private static final Pattern BRAND = Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
@@ -33,7 +32,7 @@ public class FileBrandActivationRepository implements BrandActivationRepository 
     private final Documents<Key, BrandActivation> documents;
 
     public FileBrandActivationRepository(Path storageDir, ObjectMapper objectMapper) {
-        FileRepo repo = FileRepo.open(storageDir, SYSTEM);
+        FileRepo repo = FileRepo.open(storageDir, FileRepo.SYSTEM_PARTITION);
         this.documents = Documents.of(BrandActivation.class)
                 .path((Key key) -> DIR + "/" + checked(key.brand()) + "/" + key.id().value() + ".json")
                 .prettyPrint()

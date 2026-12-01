@@ -1,6 +1,6 @@
 package ai.mindconnect.user.plugin;
 
-import java.nio.file.Path;
+import ai.mindconnect.plugin.SharedSetting;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.function.Supplier;
@@ -51,10 +51,6 @@ public final class UserPlugin implements Plugin {
     public static final Setting<String> TIME_ZONE = Setting.text("time-zone",
             "the zone of a user without one of their own, such as Europe/Zurich; blank for the JVM's").defaultsTo("");
 
-    /** The installation's data directory: the key every store on files of an installation reads. */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it")
-            .defaultsTo(Path.of("data"));
 
     private PluginRegistry installedIn;
 

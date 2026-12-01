@@ -1,5 +1,6 @@
 package ai.mindconnect.credentials.adapter.file;
 
+import ai.mindconnect.plugin.SharedSetting;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -16,9 +17,6 @@ import ai.mindconnect.plugin.Setting;
 /** The credentials on files under the data directory; the {@link CredentialsPlugin} serves them. */
 public final class FileCredentialsPlugin implements Plugin {
 
-    /** The installation's data directory: the key every store on files of an installation reads. */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
     @Override
     public String name() {
@@ -27,13 +25,13 @@ public final class FileCredentialsPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(DATA_DIRECTORY);
+        return List.of(SharedSetting.DATA_DIRECTORY);
     }
 
     @Override
     public void install(PluginRegistry registry) {
         registry.provide(CredentialsRepositoryFactory.class, () -> {
-            Path dataDir = registry.setting(DATA_DIRECTORY);
+            Path dataDir = registry.setting(SharedSetting.DATA_DIRECTORY);
             ObjectMapper json = registry.get(ObjectMapper.class);
             return new CredentialsRepositoryFactory() {
                 @Override public ConnectionRepository connections() { return new FileConnectionRepository(dataDir, json); }

@@ -6,7 +6,6 @@ import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.out.UserRepository;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,10 +17,6 @@ import java.util.Optional;
 public class PgUserRepository implements UserRepository {
 
     private final DocumentTable<User> users;
-
-    public PgUserRepository(DataSource dataSource) {
-        this(Sql.of(dataSource));
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgUserRepository(Sql sql) {

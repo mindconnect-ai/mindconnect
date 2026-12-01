@@ -6,7 +6,7 @@ import ai.mindconnect.adminui.ui.component.SessionTableComponent;
 import ai.mindconnect.adminui.ui.component.ToolTableComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.jackson.JsonMapperFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 
@@ -22,17 +22,17 @@ public final class AgentDetailPage extends AdminPage {
     private final SessionManagement sessionManagement;
     private final String initialSection;
     private final String selectedRowId;
-    private final JsonMapperFactory json;
+    private final ObjectMapper json;
     private ai.mindconnect.ui.model.UiNode memoryTab;
 
     public AgentDetailPage(ManagedAgent agent, String userId,
-                           SessionManagement sessionManagement, JsonMapperFactory json) {
+                           SessionManagement sessionManagement, ObjectMapper json) {
         this(agent, userId, sessionManagement, null, null, json);
     }
 
     public AgentDetailPage(ManagedAgent agent, String userId,
                            SessionManagement sessionManagement,
-                           String initialSection, String selectedRowId, JsonMapperFactory json) {
+                           String initialSection, String selectedRowId, ObjectMapper json) {
         this.agent = agent;
         this.userId = userId;
         this.sessionManagement = sessionManagement;

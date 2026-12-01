@@ -7,7 +7,6 @@ import ai.mindconnect.credentials.port.out.ConnectionRepository;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -24,10 +23,6 @@ public class PgConnectionRepository implements ConnectionRepository {
     private static final String TABLE = "mc_connection";
 
     private final DocumentTable<Connection> connections;
-
-    public PgConnectionRepository(DataSource dataSource) {
-        this(Sql.of(dataSource));
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgConnectionRepository(Sql sql) {

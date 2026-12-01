@@ -9,7 +9,6 @@ import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -41,11 +40,11 @@ public final class ToolFormComponent implements UiComponent {
     private final ObjectMapper mapper;
 
     /** Pass {@code null} for the new-tool form. */
-    public ToolFormComponent(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, JsonMapperFactory json) {
+    public ToolFormComponent(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, ObjectMapper json) {
         this.agent = agent;
         this.tool = tool;
         this.toolRegistry = toolRegistry;
-        this.mapper = json.create();
+        this.mapper = json;
     }
 
     @Override

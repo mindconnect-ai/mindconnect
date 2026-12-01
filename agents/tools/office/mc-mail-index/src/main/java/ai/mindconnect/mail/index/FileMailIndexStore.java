@@ -1,5 +1,6 @@
 package ai.mindconnect.mail.index;
 
+import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mail.domain.Location;
@@ -14,7 +15,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -110,16 +110,10 @@ public final class FileMailIndexStore implements MailIndexStore {
         }
     }
 
-    /** Into a temporary file of this write's own, then over the real one in one move. */
     private void write(Path file, FolderWindow window) {
-        Path temporary = null;
         try {
-            Files.createDirectories(file.getParent());
-            temporary = Files.createTempFile(file.getParent(), file.getFileName().toString(), ".tmp");
-            json.writeValue(temporary.toFile(), window);
-            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            AtomicFiles.write(file, out -> json.writeValue(out, window));
         } catch (IOException e) {
-            deleteQuietly(temporary);
             throw new UncheckedIOException("Could not save the mail index for " + window.location(), e);
         }
     }
@@ -127,15 +121,6 @@ public final class FileMailIndexStore implements MailIndexStore {
     private java.util.concurrent.locks.ReentrantLock lockOf(Path file) {
         return locks.computeIfAbsent(file.toAbsolutePath().normalize(),
                 k -> new java.util.concurrent.locks.ReentrantLock());
-    }
-
-    private static void deleteQuietly(Path file) {
-        if (file == null) return;
-        try {
-            Files.deleteIfExists(file);
-        } catch (IOException ignored) {
-            // Only a leftover; the next write does not need it gone.
-        }
     }
 
     @Override

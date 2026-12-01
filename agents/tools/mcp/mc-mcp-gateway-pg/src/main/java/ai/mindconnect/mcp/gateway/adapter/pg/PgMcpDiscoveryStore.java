@@ -13,7 +13,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.sql.DataSource;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -33,10 +32,6 @@ public final class PgMcpDiscoveryStore implements McpDiscoveryStore {
     private final ScopeSupplier scope;
     private final DocumentTable<ObjectNode> discoveries;
     private final McpDiscoveryJson json;
-
-    public PgMcpDiscoveryStore(DataSource dataSource, ScopeSupplier scope, JsonMapperFactory json) {
-        this(Sql.of(dataSource), scope, json);
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgMcpDiscoveryStore(Sql sql, ScopeSupplier scope, JsonMapperFactory json) {

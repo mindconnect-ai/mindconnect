@@ -15,10 +15,10 @@ class AskUserToolTest {
     @Test
     void a_question_holds_the_call_open_as_user_input() {
         ToolOutput output = new AskUserTool().execute(new ToolCall("c1", AskUserTool.NAME,
-                Map.of(AskUserTool.QUESTION, "Which city?")));
+                Map.of(Interruption.QUESTION, "Which city?")));
 
         assertThat(output).isEqualTo(ToolOutput.interrupt(Interruption.USER_INPUT,
-                Map.of(AskUserTool.QUESTION, "Which city?")));
+                Map.of(Interruption.QUESTION, "Which city?")));
     }
 
     @Test

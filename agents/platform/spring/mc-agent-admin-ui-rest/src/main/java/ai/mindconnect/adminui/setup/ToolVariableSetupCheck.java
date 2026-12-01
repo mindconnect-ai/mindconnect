@@ -31,9 +31,6 @@ public class ToolVariableSetupCheck implements SetupCheck {
     /** Every key this check raises: {@code setup.tool-variable.MC_EMAIL_HOST}. */
     public static final String KEY_PREFIX = "setup.tool-variable.";
 
-    /** Where the user fills them in — the profile's own variables. */
-    static final String PROFILE_VARIABLES = "/admin/profile";
-
     private final ToolVariables variables;
 
     public ToolVariableSetupCheck(ToolVariables variables) {
@@ -67,6 +64,6 @@ public class ToolVariableSetupCheck implements SetupCheck {
                 "Still to set up: " + variable.title(),
                 body.toString(),
                 "Set it up",
-                PROFILE_VARIABLES);
+                ConnectionSetupCheck.PROFILE);
     }
 }

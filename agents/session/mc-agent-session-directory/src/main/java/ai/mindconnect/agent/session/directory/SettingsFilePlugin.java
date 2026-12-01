@@ -25,18 +25,21 @@ import ai.mindconnect.plugin.Setting;
  */
 public final class SettingsFilePlugin implements Plugin {
 
+    /** The name of the mindconnect directory, in a person's home as in a project. */
+    public static final String DIRECTORY_NAME = ".mindconnect";
+
     /**
      * The home of one person on their own machine, {@code ~/.mindconnect}, where a program is not
      * told another: the directory of their {@code settings.json}, {@code AGENTS.md}, skills and
      * agents, and the data of a local runtime.
      */
-    public static final Path DEFAULT_HOME = Path.of(System.getProperty("user.home"), ".mindconnect");
+    public static final Path DEFAULT_HOME = Path.of(System.getProperty("user.home"), DIRECTORY_NAME);
 
     /** The name of a settings file, in the user's directory. */
     public static final String FILE_NAME = "settings.json";
 
     /** Where a project keeps its settings, relative to the working directory. */
-    public static final String PROJECT_SETTINGS = ".mindconnect/" + FILE_NAME;
+    public static final String PROJECT_SETTINGS = DIRECTORY_NAME + "/" + FILE_NAME;
 
     /** The directory of the user's settings file. Required: "allow always" needs a file even outside a project. */
     public static final Setting<String> USER_SETTINGS = Setting.text("agent.settings.user-dir",

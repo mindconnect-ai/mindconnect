@@ -1,5 +1,6 @@
 package ai.mindconnect.workflow.persistence.file;
 
+import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
@@ -10,7 +11,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -83,10 +83,7 @@ public class FileWorkflowDataRepository implements WorkflowDataRepository {
     public void save(String id, WorkflowData workflow) {
         Path target = fileFor(id);
         try {
-            Path temp = Files.createTempFile(workflowsDir(), "wf", ".tmp");
-            serializer.write(workflow, temp);
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+            AtomicFiles.writeString(target, serializer.write(workflow));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write workflow " + id, e);
         }

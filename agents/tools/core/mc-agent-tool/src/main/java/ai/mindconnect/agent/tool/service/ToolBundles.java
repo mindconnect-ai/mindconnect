@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -55,7 +56,7 @@ public final class ToolBundles {
         Objects.requireNonNull(registry, "registry");
         Map<String, Set<String>> byGroup = new TreeMap<>();
         registry.toolNamesByGroup().forEach((group, names) -> names.stream().filter(offered).forEach(name ->
-                byGroup.computeIfAbsent(group == null ? "general" : group, g -> new LinkedHashSet<>()).add(name)));
+                byGroup.computeIfAbsent(group == null ? ToolFactory.DEFAULT_GROUP : group, g -> new LinkedHashSet<>()).add(name)));
 
         List<Bundle> sets = new ArrayList<>();
         List<Bundle> subgroupSets = new ArrayList<>();

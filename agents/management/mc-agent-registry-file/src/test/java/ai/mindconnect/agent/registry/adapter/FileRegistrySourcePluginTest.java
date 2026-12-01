@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.registry.adapter;
 
+import ai.mindconnect.plugin.SharedSetting;
 import ai.mindconnect.agent.registry.adapter.file.FileRegistrySourcePlugin;
 import ai.mindconnect.agent.registry.domain.RegistrySource;
 import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
@@ -27,7 +28,7 @@ class FileRegistrySourcePluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
-        registry.set(FileRegistrySourcePlugin.DATA_DIRECTORY, dir);
+        registry.set(SharedSetting.DATA_DIRECTORY, dir);
         registry.install(new FileRegistrySourcePlugin());
         registry.start();
         RegistrySourceRepository sources = registry.get(RegistrySourceRepository.class);

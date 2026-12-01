@@ -31,8 +31,11 @@ public interface ToolFactory {
 
     String name();
 
+    /** The rubric of a tool that names none. */
+    String DEFAULT_GROUP = "general";
+
     /** Rubric under which this tool is shown in catalogs and pickers; lowercase. */
-    default String group() { return "general"; }
+    default String group() { return DEFAULT_GROUP; }
 
     /** Called once after construction, before any {@link #create}. */
     default void bind(ToolEnvironment env) {}

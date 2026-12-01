@@ -10,7 +10,6 @@ import static org.springframework.web.servlet.mvc.method.annotation.MvcUriCompon
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
 import ai.mindconnect.ui.model.UiField;
@@ -33,11 +32,11 @@ public final class ToolDetailComponent implements UiComponent {
     private final ToolRegistry toolRegistry;
     private final ObjectMapper mapper;
 
-    public ToolDetailComponent(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, JsonMapperFactory json) {
+    public ToolDetailComponent(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, ObjectMapper json) {
         this.agent = agent;
         this.tool = tool;
         this.toolRegistry = toolRegistry;
-        this.mapper = json.create();
+        this.mapper = json;
     }
 
     @Override

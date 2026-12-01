@@ -51,7 +51,7 @@ public final class SkillFormComponent implements UiComponent {
                         isNew || skill.version() == null ? "0" : skill.version().toString()))
                 .field(UiField.text("group", "Group", isNew ? null : skill.group())
                         .asEditable()
-                        .placeholder("general")
+                        .placeholder(Skill.GENERAL)
                         .hint("Whose skill it is — \"office\" for the mail assistant's rules. A rubric "
                                 + "for this list and a filter for the skills tools, never a permission"))
                 .field(UiField.text("description", "Description", isNew ? null : skill.description())

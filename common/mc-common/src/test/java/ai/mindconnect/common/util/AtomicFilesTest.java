@@ -75,4 +75,12 @@ class AtomicFilesTest {
 
         assertThat(seen.get()).isNull();
     }
+
+    @Test
+    void recognisesItsOwnTemporaryFilesOnly() {
+        assertThat(AtomicFiles.isTemporary(Path.of("sessions/.session.json.4711.tmp"))).isTrue();
+        assertThat(AtomicFiles.isTemporary(Path.of("sessions/session.json"))).isFalse();
+        assertThat(AtomicFiles.isTemporary(Path.of("notes.tmp"))).isFalse();
+        assertThat(AtomicFiles.isTemporary(Path.of(".mc-partition.lock"))).isFalse();
+    }
 }

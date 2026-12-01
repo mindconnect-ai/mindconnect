@@ -6,7 +6,6 @@ import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.user.domain.Preferences;
 import ai.mindconnect.user.port.out.PreferenceRepository;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -22,10 +21,6 @@ public class PgPreferenceRepository implements PreferenceRepository {
     private static final String TABLE = "mc_user_preference";
 
     private final DocumentTable<Preferences> preferences;
-
-    public PgPreferenceRepository(DataSource dataSource) {
-        this(Sql.of(dataSource));
-    }
 
     /** Share a {@link Sql} — and with it the application's JSON mapper — with the other stores. */
     public PgPreferenceRepository(Sql sql) {

@@ -71,4 +71,21 @@ class ContentPartTest {
     private Path file(String name) throws IOException {
         return Files.write(directory.resolve(name), BYTES);
     }
+    @Test
+    void the_media_type_follows_from_the_extension_in_any_case() {
+        assertThat(ContentPart.mediaTypeOf(Path.of("dir/Report.PDF"))).isEqualTo("application/pdf");
+        assertThat(ContentPart.mediaTypeOf(Path.of("photo.jpeg"))).isEqualTo("image/jpeg");
+        assertThat(ContentPart.mediaTypeOf(Path.of("voice.m4a"))).isEqualTo("audio/mp4");
+        assertThat(ContentPart.mediaTypeOf(Path.of("notes"))).isEqualTo("application/octet-stream");
+        assertThat(ContentPart.mediaTypeOf(Path.of("archive.zip"))).isEqualTo("application/octet-stream");
+    }
+
+    @Test
+    void a_known_type_of_another_kind_is_not_read_as_an_image() throws IOException {
+        Path svg = Files.writeString(directory.resolve("logo.svg"), "<svg/>");
+
+        assertThatThrownBy(() -> ContentPart.Image.of(svg)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ContentPart.Audio.of(svg)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ContentPart.Document.of(svg)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.cli;
 
+import ai.mindconnect.common.util.AtomicFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -8,7 +9,6 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 
 /**
  * Reads and writes {@link CliState} to {@code ~/.mindconnect-cli/state.json}.
@@ -45,16 +45,7 @@ public class CliStateStore {
 
     public void save(CliState state) {
         try {
-            Files.createDirectories(stateFile.getParent());
-            Path tmp = stateFile.resolveSibling(FILE_NAME + ".tmp");
-            objectMapper.writeValue(tmp.toFile(), state);
-            try {
-                Files.move(tmp, stateFile, StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException atomicFailed) {
-                // Some filesystems don't support ATOMIC_MOVE — fall back to plain replace.
-                Files.move(tmp, stateFile, StandardCopyOption.REPLACE_EXISTING);
-            }
+            AtomicFiles.write(stateFile, out -> objectMapper.writeValue(out, state));
         } catch (IOException e) {
             log.warn("Could not save CLI state to {}: {}", stateFile, e.getMessage());
         }

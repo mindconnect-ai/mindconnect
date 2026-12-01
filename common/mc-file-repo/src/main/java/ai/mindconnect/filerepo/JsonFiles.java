@@ -1,5 +1,6 @@
 package ai.mindconnect.filerepo;
 
+import ai.mindconnect.common.util.AtomicFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.ObjectWriter;
@@ -45,7 +46,7 @@ final class JsonFiles<V> {
     }
 
     void write(Path file, V value) throws IOException {
-        FileWrites.write(file, out -> writer.writeValue(out, value));
+        AtomicFiles.write(file, out -> writer.writeValue(out, value));
     }
 
     <T> T locked(Path path, PathLocks.Action<T> action) {

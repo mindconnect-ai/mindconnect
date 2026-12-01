@@ -6,7 +6,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.jackson.JsonMapperFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.ui.model.UiPage;
 
 /**
@@ -17,12 +17,12 @@ public final class ToolFormPage extends AdminPage {
     private final ManagedAgent agent;
     private final ToolBinding tool;
     private final ToolRegistry toolRegistry;
-    private final JsonMapperFactory json;
+    private final ObjectMapper json;
 
     /**
      * @param tool {@code null} for the new-tool form
      */
-    public ToolFormPage(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, JsonMapperFactory json) {
+    public ToolFormPage(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, ObjectMapper json) {
         this.agent = agent;
         this.tool = tool;
         this.toolRegistry = toolRegistry;

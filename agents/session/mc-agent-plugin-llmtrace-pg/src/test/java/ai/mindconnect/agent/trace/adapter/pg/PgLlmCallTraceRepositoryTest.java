@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.trace.adapter.pg;
 
+import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
@@ -28,7 +29,7 @@ class PgLlmCallTraceRepositoryTest {
     @BeforeEach
     void setUp() {
         sql = TestDb.fresh("mc_llm_call_trace");
-        repo = new PgLlmCallTraceRepository(sql, ScopeSupplier.fixed(NS)).initSchema();
+        repo = new PgLlmCallTraceRepository(sql, LlmCallTracePlugin.MAX_PER_SESSION.defaultValue(), ScopeSupplier.fixed(NS)).initSchema();
     }
 
     private LlmCallTrace trace(String turn, String parentTurn, long atMillis) {

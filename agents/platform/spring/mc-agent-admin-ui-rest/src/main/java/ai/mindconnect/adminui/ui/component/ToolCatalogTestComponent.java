@@ -5,7 +5,6 @@ import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -28,20 +27,18 @@ public final class ToolCatalogTestComponent implements UiComponent {
     private final ToolRegistry toolRegistry;
     private final String previousJson;
     private final ToolTestService.Result result;
-    private final JsonMapperFactory json;
     private final ObjectMapper mapper;
 
     public ToolCatalogTestComponent(String toolName,
                                     ToolRegistry toolRegistry,
                                     String previousJson,
                                     ToolTestService.Result result,
-                                    JsonMapperFactory json) {
+                                    ObjectMapper json) {
         this.toolName = toolName;
         this.toolRegistry = toolRegistry;
         this.previousJson = previousJson;
         this.result = result;
-        this.json = json;
-        this.mapper = json.create();
+        this.mapper = json;
     }
 
     @Override
@@ -56,7 +53,7 @@ public final class ToolCatalogTestComponent implements UiComponent {
         // A skeleton from the schema beats an empty object.
         String initialJson = previousJson != null && !previousJson.isBlank()
                 ? previousJson
-                : JsonSchemaSample.example(schemaMap, json);
+                : JsonSchemaSample.example(schemaMap, mapper);
 
         var form = UiForm.of(id(), null);
         if (schema != null) {

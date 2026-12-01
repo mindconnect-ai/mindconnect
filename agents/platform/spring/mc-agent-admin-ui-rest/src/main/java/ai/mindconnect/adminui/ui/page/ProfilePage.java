@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.page;
 
+import ai.mindconnect.adminui.ui.AdminLayout;
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.ConnectionsComponent;
 import ai.mindconnect.adminui.ui.component.UserToolsComponent;
@@ -196,7 +197,7 @@ public class ProfilePage extends AdminPage {
                         .child(tokenTable(tokens))
                         .child(help));
         if (memoryTab != null) page.section("profile-tab-memory", "Memory", memoryTab);
-        return UiPage.of("/admin/profile", page);
+        return UiPage.of(AdminLayout.PROFILE_URL, page);
     }
 
     /**
