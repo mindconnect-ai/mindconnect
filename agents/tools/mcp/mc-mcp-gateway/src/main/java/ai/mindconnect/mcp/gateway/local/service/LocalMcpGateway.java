@@ -1,5 +1,6 @@
 package ai.mindconnect.mcp.gateway.local.service;
 
+import ai.mindconnect.common.util.ContainerRuntime;
 import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
 import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
 import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
@@ -88,8 +89,12 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
         this.discoveryCache = new McpDiscoveryCache(mcpDiscoveryStore);
         // Where containers may not start, no container runtime is looked for.
         String containerBinary = startPolicy.allowDocker()
-                ? ContainerBinary.detect(containerRuntime).orElse(null)
+                ? ContainerRuntime.detect(containerRuntime).orElse(null)
                 : null;
+        if (startPolicy.allowDocker() && containerBinary == null) {
+            log.info("no container runtime found (configured={}) — container-based MCP servers stay unavailable",
+                    containerRuntime);
+        }
         this.endpoints = new McpTargetEndpoints(containerBinary, startPolicy);
         log.info("MCP servers started on this machine: process targets {}, docker targets {}",
                 startPolicy.allowProcess() ? "allowed" : "switched off",

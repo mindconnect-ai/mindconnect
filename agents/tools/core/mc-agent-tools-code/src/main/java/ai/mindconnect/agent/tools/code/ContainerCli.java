@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
+import ai.mindconnect.common.util.ContainerRuntime;
+
 /**
  * Thin wrapper around a docker-CLI-compatible container binary: talking to the
  * CLI instead of the Docker Engine API keeps the backend swappable between
@@ -37,28 +39,9 @@ public final class ContainerCli {
         return binary;
     }
 
-    /**
-     * Finds a working container binary. {@code auto} (or blank) probes podman
-     * first — it is daemonless, rootless and licence-frictionless — then
-     * docker. Any other value is taken as the binary name or path to probe.
-     * Empty when nothing answers, which makes the tool unavailable rather
-     * than broken.
-     */
+    /** The container binary {@link ContainerRuntime#detect} finds; empty when nothing answers. */
     public static Optional<ContainerCli> detect(String configured) {
-        List<String> candidates = configured == null || configured.isBlank() || "auto".equals(configured)
-                ? List.of("podman", "docker")
-                : List.of(configured);
-        for (String candidate : candidates) {
-            try {
-                ContainerCli cli = new ContainerCli(candidate);
-                if (cli.run(Duration.ofSeconds(5), null, "--version").ok()) {
-                    return Optional.of(cli);
-                }
-            } catch (UncheckedIOException e) {
-                // Binary not on the PATH — try the next candidate.
-            }
-        }
-        return Optional.empty();
+        return ContainerRuntime.detect(configured).map(ContainerCli::new);
     }
 
     /**
