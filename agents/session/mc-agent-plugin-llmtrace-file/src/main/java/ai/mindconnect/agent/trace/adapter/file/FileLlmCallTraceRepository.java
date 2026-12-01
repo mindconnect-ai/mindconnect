@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * LLM call traces on files, one JSON document per trace.
@@ -136,36 +137,20 @@ public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
         return allTraces().stream().filter(t -> id.equals(t.id())).findFirst();
     }
 
+    /**
+     * The session's own folder of traces, without reading a trace: every trace is saved under the
+     * session it was recorded in. The conversation folder goes too once nothing else is in it.
+     */
     @Override
     public void deleteBySession(SessionId sessionId) {
-        if (!Files.isDirectory(conversationsDir())) return;
-        try (DirectoryStream<Path> convs = Files.newDirectoryStream(conversationsDir())) {
-            for (Path conv : convs) {
-                Path tracesRoot = conv.resolve("traces");
-                if (!Files.isDirectory(tracesRoot)) continue;
-                try (DirectoryStream<Path> turns = Files.newDirectoryStream(tracesRoot)) {
-                    for (Path turn : turns) {
-                        boolean turnHadAny = false;
-                        boolean turnNowEmpty = true;
-                        try (DirectoryStream<Path> files = Files.newDirectoryStream(turn, "*.json")) {
-                            for (Path f : files) {
-                                turnHadAny = true;
-                                LlmCallTrace t = readQuietly(f);
-                                if (t != null && sessionId.equals(t.context().sessionId())) {
-                                    Files.deleteIfExists(f);
-                                } else {
-                                    turnNowEmpty = false;
-                                }
-                            }
-                        }
-                        if (turnHadAny && turnNowEmpty) {
-                            try { Files.deleteIfExists(turn); } catch (IOException ignored) {}
-                        }
-                    }
-                }
-                deleteIfEmpty(tracesRoot);
-                deleteIfEmpty(conv);
+        Path conv = conversationsDir().resolve(sessionId.value());
+        Path tracesRoot = conv.resolve("traces");
+        if (!Files.isDirectory(tracesRoot)) return;
+        try (Stream<Path> below = Files.walk(tracesRoot)) {
+            for (Path path : below.sorted(Comparator.reverseOrder()).toList()) {
+                Files.deleteIfExists(path);
             }
+            deleteIfEmpty(conv);
         } catch (IOException e) {
             log.warn("Failed to delete traces for session {}: {}", sessionId, e.getMessage());
         }
