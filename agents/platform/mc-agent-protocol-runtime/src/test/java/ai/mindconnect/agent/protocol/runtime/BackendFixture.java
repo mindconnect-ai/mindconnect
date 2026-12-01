@@ -3,6 +3,9 @@ package ai.mindconnect.agent.protocol.runtime;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.UserId;
@@ -24,6 +27,8 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageReposit
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
@@ -40,6 +45,8 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 final class BackendFixture implements AutoCloseable {
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
+    /** Scripts of their own, for the agents whose instructions hold the key; the rest says {@link #script}. */
+    private final Map<String, Deque<Supplier<TurnMessage>>> scripts = new ConcurrentHashMap<>();
     private final PluginRegistry pluginRegistry = new DefaultPluginRegistry();
     private final SessionRuntime runtime;
 
@@ -53,9 +60,16 @@ final class BackendFixture implements AutoCloseable {
                 .modelGateway(new ModelGateway() {
                     @Override
                     public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+                        Optional<Supplier<TurnMessage>> own;
                         synchronized (script) {
-                            return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
+                            own = scripts.entrySet().stream()
+                                    .filter(entry -> request.instructions().contains(entry.getKey()))
+                                    .findFirst().map(entry -> entry.getValue().pop());
+                            if (own.isEmpty()) {
+                                return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
+                            }
                         }
+                        return LlmAnswer.of(List.of(own.get().get()), Usage.of(10, 1));
                     }
 
                     @Override
@@ -72,6 +86,9 @@ final class BackendFixture implements AutoCloseable {
                     public void install(PluginRegistry registry) {
                         registry.provide(SessionRepository.class, () -> sessions);
                         registry.provide(AgentRepository.class, () -> agents);
+                        // As the management builder has it: a sub-agent does not follow its caller's stored agent.
+                        registry.provide(SubAgentInheritance.class, () -> java.util.Set.of(Session.WORKING_DIRECTORY,
+                                Session.ADDITIONAL_DIRECTORIES)::contains);
                         registry.provide(SessionMessageRepository.class,
                                 () -> new InMemorySessionMessageRepository(namespaces, java.time.Clock.systemUTC()));
                     }
@@ -90,6 +107,13 @@ final class BackendFixture implements AutoCloseable {
     void says(TurnMessage... answers) {
         synchronized (script) {
             script.addAll(List.of(answers));
+        }
+    }
+
+    /** What the agent whose instructions hold {@code instructions} says next; it may wait first. */
+    void says(String instructions, Supplier<TurnMessage> answer) {
+        synchronized (script) {
+            scripts.computeIfAbsent(instructions, key -> new ArrayDeque<>()).add(answer);
         }
     }
 

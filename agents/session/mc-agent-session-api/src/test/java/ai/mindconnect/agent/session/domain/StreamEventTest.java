@@ -130,6 +130,17 @@ class StreamEventTest {
     }
 
     @Test
+    void a_sub_agents_answer_is_told_under_text_and_one_told_under_final_text_before_still_reads() {
+        SessionEvent told = SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
+                new SessionStreamEvent.SubAgentDone("researcher", "Paris."));
+        SessionEvent toldBefore = new SessionEvent("sub_agent_done", SESSION, Optional.of(TURN), Optional.empty(),
+                Map.of("agentName", "researcher", "finalText", "Paris."));
+
+        assertThat(told.details()).containsEntry("text", "Paris.").doesNotContainKey("finalText");
+        assertThat(toldBefore.event()).isEqualTo(new SessionStreamEvent.SubAgentDone("researcher", "Paris."));
+    }
+
+    @Test
     void a_cancelled_turn_kept_as_an_error_before_it_had_a_kind_of_its_own_still_reads_as_cancelled() {
         // As stored and sent before the kind cancelled: kind error, told apart by the status.
         SessionEvent cancelledAsError = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(),

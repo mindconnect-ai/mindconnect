@@ -9,6 +9,9 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
+import ai.mindconnect.agent.loop.domain.Usage;
 
 class TurnTest {
 
@@ -21,6 +24,17 @@ class TurnTest {
         assertThat(turn(TurnStatus.COMPLETED).standsStill()).isTrue();
         assertThat(turn(TurnStatus.FAILED).standsStill()).isTrue();
         assertThat(turn(TurnStatus.CANCELLED).standsStill()).isTrue();
+    }
+
+    @Test
+    void the_text_is_the_answer_of_a_completed_turn_and_empty_for_any_other() {
+        Turn completed = new Turn(TurnId.of("t1"), Optional.empty(), SessionId.of("s1"),
+                AgentDefinition.of("helper", "", "You help."), TurnStatus.COMPLETED, List.of(),
+                Optional.of(TurnOutcome.completed(Usage.ZERO, 1, TurnMessage.assistant("Hello."))), Optional.empty());
+
+        assertThat(completed.text()).isEqualTo("Hello.");
+        assertThat(turn(TurnStatus.RUNNING).text()).isEmpty();
+        assertThat(turn(TurnStatus.FAILED).text()).isEmpty();
     }
 
     private static Turn turn(TurnStatus status) {

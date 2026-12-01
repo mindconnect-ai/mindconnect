@@ -764,6 +764,37 @@ even while something else in the tree is still busy.
 The waits are woken by the task queue's transitions in this process; where several processes share a
 queue (Postgres), a wait also looks again every two seconds for work that ended elsewhere.
 
+### Starting and listening at once
+
+Whoever starts a turn and wants to hear it subscribes before the turn can say anything.
+`submit` does both in one call and returns at once:
+
+```java
+CompletableFuture<Turn> stopped = runtime.submit(session.id(), "Restart billing.", event -> show(event));
+Turn turn = stopped.join();
+if (turn.waitsForAnswer()) {
+    runtime.resume(turn.id(), InterruptionAnswer.approve(turn.interruptions().getFirst().id()));
+} else {
+    System.out.println(turn.text());   // empty for a turn that failed or was cancelled; its status says which
+}
+```
+
+The listener hears the session and every session beneath it, the sub-agents' too, from before the
+turn starts. The future completes at the turn's first standstill: it has ended — completed, failed or
+cancelled, all of them as a normal result — or the turn itself waits for an answer. A sub-agent in
+the background that asks does not count; the turn above it runs on. Every event up to the standstill
+has reached the listener by then. The same listener goes on hearing the turn after it is resumed,
+and is let go once the turn is over. A message a guard refuses is thrown by `submit` itself, and no
+listener stays behind.
+
+`submitAnswer(turnId, answers, listener)` answers a waiting turn where nobody listens any more — a
+new request, a process started again — and completes at its next standstill.
+`openSession(spec, listener)` opens a session with a listener on it and its child sessions and returns
+both as a `SubscribedSession`; that subscription is the caller's to close. A program that holds only
+the services (`SessionService`, `TurnService`) gets the same from `new SubscribedStarter(sessions, turns)`,
+whose `follow(sessionId, listener, starting)` follows a turn that something else sets going — the
+session-wide `turnService().answer(...)`, say.
+
 ### Following a session
 
 A session has one stream. It tells all of what happens in it — the answer as
@@ -808,7 +839,7 @@ names its `kind()` and writes its values itself (`toDetails()`).
 | `resumed` | something the turn stood still for has been answered: it goes on |
 | `turn_usage` | what the turn has cost |
 | `done`, `error`, `cancelled` | the turn came to its end, failed, or was cancelled; an event kept as `error` with the status `CANCELLED` (before `cancelled` existed) still reads as `Cancelled` |
-| `sub_agent_started`, `sub_agent_done` | a turn another turn started — or a sub-agent another turn started in the background — begins (with the agent's `origin` — `this project`, `the user's home` — where it has one) and ends; `parentTurnId` is the calling turn |
+| `sub_agent_started`, `sub_agent_done` | a turn another turn started — or a sub-agent another turn started in the background — begins (with the agent's `origin` — `this project`, `the user's home` — where it has one) and ends, with its answer under `text`; `parentTurnId` is the calling turn |
 | `message` | a whole message is in the conversation |
 
 A plugin tells of something of its own with an event of its own kind, through

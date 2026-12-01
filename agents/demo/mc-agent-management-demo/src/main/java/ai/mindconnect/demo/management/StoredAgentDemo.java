@@ -45,7 +45,7 @@ public final class StoredAgentDemo {
                 .build()) {
             ManagedAgent agent = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of(
                     "explainer", "Explains household things.", "Answer in one short sentence, in English.")));
-            SessionId sessionId = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ada, agent.id())).id();
+            SessionId sessionId = runtime.sessionManagement().openOn(ada, agent.id()).id();
 
             System.out.println("1. agent version " + agent.version() + ": " + runtime.sessionRuntime().ask(sessionId, question));
 

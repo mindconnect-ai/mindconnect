@@ -3,11 +3,11 @@ package ai.mindconnect.cli.agentclient;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
-import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -20,7 +20,7 @@ import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.SubscribedStarter;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
@@ -33,6 +33,7 @@ import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -143,47 +144,35 @@ public class AgentClient {
      * @throws RuntimeException      with the turn's error if it broke off
      */
     public void follow(SessionId sessionId, Supplier<Optional<TurnId>> starting, Consumer<TurnEventView> eventHandler) {
-        CompletableFuture<TurnId> started = new CompletableFuture<>();
-        CompletableFuture<Void> stopped = new CompletableFuture<>();
-        Subscription following = registry.get(SessionService.class).subscribeIncludingChildSessions(sessionId, event -> {
-            TurnId turnId = started.join();
-            if (turnId == null || stopped.isDone()) {
-                return;
+        AtomicReference<TurnId> followed = new AtomicReference<>();
+        AtomicReference<CompletableFuture<Turn>> stopping = new AtomicReference<>();
+        SubscribedStarter starter = new SubscribedStarter(registry.get(SessionService.class), turns());
+        Optional<CompletableFuture<Turn>> stopped = starter.follow(sessionId, event -> {
+            // Past the standstill the turn is another follow's: an answer sets it going again.
+            CompletableFuture<Turn> stop = stopping.get();
+            if (stop == null || !stop.isDone()) {
+                new TurnEventViewMapper(followed.get()).view(event).ifPresent(eventHandler);
             }
-            new TurnEventViewMapper(turnId).view(event).ifPresent(eventHandler);
-            if (event.is(EventType.WAITING)) {
-                // Something asks: a stop of this turn only where it waits for the answer too.
-                turns().find(turnId).filter(Turn::waitsForAnswer).ifPresent(turn -> stopped.complete(null));
-            } else if (event.turnId().filter(turnId::equals).isPresent()) {
-                event.as(EventType.DONE).ifPresent(done -> {
-                    if (done.status() == TurnStatus.CANCELLED) {
-                        stopped.completeExceptionally(new CancellationException("The turn was cancelled"));
-                    } else {
-                        stopped.complete(null);
-                    }
-                });
-                event.as(EventType.CANCELLED).ifPresent(cancelled ->
-                        stopped.completeExceptionally(new CancellationException("The turn was cancelled")));
-                event.as(EventType.FAILED).ifPresent(failed ->
-                        stopped.completeExceptionally(new RuntimeException(failed.message())));
-            }
+        }, () -> {
+            Optional<TurnId> turnId = starting.get();
+            turnId.ifPresent(followed::set);
+            return turnId;
         });
+        if (stopped.isEmpty()) {
+            return;
+        }
+        stopping.set(stopped.get());
+        Turn turn;
         try {
-            Optional<TurnId> turnId;
-            try {
-                turnId = starting.get();
-            } catch (RuntimeException e) {
-                started.complete(null);
-                throw e;
-            }
-            started.complete(turnId.orElse(null));
-            if (turnId.isPresent()) {
-                stopped.join();
-            }
+            turn = stopped.get().join();
         } catch (CompletionException e) {
             throw e.getCause() instanceof RuntimeException failure ? failure : e;
-        } finally {
-            following.close();
+        }
+        if (turn.status() == TurnStatus.CANCELLED) {
+            throw new CancellationException("The turn was cancelled");
+        }
+        if (turn.status() == TurnStatus.FAILED) {
+            throw new RuntimeException(turn.failure().map(TurnFailure::message).orElse("The turn failed"));
         }
     }
 

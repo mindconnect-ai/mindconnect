@@ -191,8 +191,7 @@ public sealed interface SessionStreamEvent extends StreamEvent {
     /**
      * A turn another turn started is over.
      *
-     * @param text the sub-agent's answer, as {@link Done#text()} is a turn's; sent and kept under
-     *             {@code finalText}
+     * @param text the sub-agent's answer, as {@link Done#text()} is a turn's; sent under {@code text}
      */
     record SubAgentDone(String agentName, String text) implements SessionStreamEvent {
         @Override public String kind() {
@@ -200,7 +199,7 @@ public sealed interface SessionStreamEvent extends StreamEvent {
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("agentName", agentName, "finalText", text);
+            return StreamEvent.detailsOf("agentName", agentName, "text", text);
         }
     }
 

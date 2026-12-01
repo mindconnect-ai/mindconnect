@@ -255,7 +255,7 @@ class BackgroundSubAgentTest {
             assertThat(subAgentEvents(heard)).extracting(SessionEvent::kind)
                     .containsExactly("sub_agent_started", "sub_agent_done");
             SessionEvent done = subAgentEvents(heard).get(1);
-            assertThat(done.details()).containsEntry("agentName", "operator").containsEntry("finalText", "Ran it.");
+            assertThat(done.details()).containsEntry("agentName", "operator").containsEntry("text", "Ran it.");
             assertThat(done.turnId()).contains(background.id());
             assertThat(done.parentTurnId()).contains(leadTurn);
         }

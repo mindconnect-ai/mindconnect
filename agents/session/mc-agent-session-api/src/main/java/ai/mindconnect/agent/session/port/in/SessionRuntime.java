@@ -38,10 +38,12 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
  * and wait for the answer, and close what runs the turns when done.
  *
  * <p>{@link #start}, {@link #ask}, {@link #resume} and {@link #attach} block until the turn stands
- * still; {@link #followUp} and {@link TurnService#submit} return at once. The parameters stand in
- * one order: the target — session or turn — then the input, then the listener.
+ * still; {@link #followUp} and {@link TurnService#submit} return at once, and so do
+ * {@link #submit(SessionId, List, SessionEventListener)} and {@link #submitAnswer}, which subscribe a
+ * listener first and hand back a future ({@link SubscribedStart}). The parameters stand in one
+ * order: the target — session or turn — then the input, then the listener.
  */
-public interface SessionRuntime extends AutoCloseable {
+public interface SessionRuntime extends SubscribedStart, AutoCloseable {
 
     SessionService sessionService();
 
@@ -279,7 +281,7 @@ public interface SessionRuntime extends AutoCloseable {
         if (turn.status() != TurnStatus.COMPLETED) {
             throw new TurnNotCompletedException(outcomeOf(turn));
         }
-        return turn.outcome().orElseThrow().text();
+        return turn.text();
     }
 
     /** As {@link #ask(SessionId, List)}, for a message that is text only. */

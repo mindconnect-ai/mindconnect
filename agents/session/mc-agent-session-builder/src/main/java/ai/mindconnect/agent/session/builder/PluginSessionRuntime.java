@@ -18,6 +18,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
@@ -25,6 +26,8 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.SubscribedSession;
+import ai.mindconnect.agent.session.port.in.SubscribedStarter;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
@@ -39,6 +42,8 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     private final PluginRegistry registry;
     private final Runnable stopWorkers;
+    /** Made on first use: the services it follows are not asked for while the runtime is built. */
+    private SubscribedStarter starter;
 
     /**
      * @param registry    the started registry the runtime's plugins were installed in
@@ -95,6 +100,29 @@ public final class PluginSessionRuntime implements SessionRuntime {
      */
     private boolean isTurnOf(SessionId sessionId, String turnId) {
         return turnService().find(TurnId.of(turnId)).map(turn -> turn.sessionId().equals(sessionId)).orElse(true);
+    }
+
+    private synchronized SubscribedStarter starter() {
+        if (starter == null) {
+            starter = new SubscribedStarter(sessionService(), turnService());
+        }
+        return starter;
+    }
+
+    @Override
+    public SubscribedSession openSession(SessionSpec spec, SessionEventListener listener) {
+        return starter().openSession(spec, listener);
+    }
+
+    @Override
+    public CompletableFuture<Turn> submit(SessionId sessionId, List<ContentPart> content, SessionEventListener listener) {
+        return starter().submit(sessionId, content, listener);
+    }
+
+    @Override
+    public CompletableFuture<Turn> submitAnswer(TurnId turnId, List<InterruptionAnswer> answers,
+                                                SessionEventListener listener) {
+        return starter().submitAnswer(turnId, answers, listener);
     }
 
     @Override
@@ -185,6 +213,11 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public void close() {
+        synchronized (this) {
+            if (starter != null) {
+                starter.close();
+            }
+        }
         stopWorkers.run();
         registry.close();
     }

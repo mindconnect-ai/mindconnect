@@ -92,6 +92,8 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
 | Events | `TurnStreamEvent` (`AskingLlm`, `TextDelta`, `Thinking`, `ToolCallStarted`, `ToolCallResult`, `ToolCallFailed`, `MessageWritten`, `TurnUsage`), `ApprovalRequested`, `InputRequested` — to the listener in `TurnContext` | also `SessionStreamEvent` (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, `SubAgentStarted`, `SubAgentDone`, `Done`, `Failed`, `Cancelled`, a plugin's `Other`): `start(…, listener)`, `subscribe(sessionId, …)`, `subscribe(userId, …)` | same | also `SessionLifecycleEvent` (`Opened`, `Renamed`, `StatusChanged`, `Deleted`): `sessionManagement().subscribe(user, …)` | same; over SSE in the REST API |
+| The answer's text | `TurnOutcome.text()`, `loop.ask(…)` | `Turn.text()` (empty without an answer), `ask(sessionId, …)` | same | same | same |
+| Start and listen at once | — | `submit(sessionId, …, listener)`, `submitAnswer(turnId, answers, listener)`, `openSession(spec, listener)`: the listener hears the session and its child sessions from before the start; the future completes when the turn ends or itself waits for an answer | same | same, through `sessionRuntime()` | same |
 | Steering a running turn | a `SteeringInbox` in `TurnContext`, filled by the program | `steer(sessionId, text)` | same | same | same |
 | Follow-up queued behind the running turn | — | `followUp(sessionId, …)` | same | same | same |
 | Cancel | `loop.cancel(turnId)` | `cancel(turnId)` | same | same | same |
@@ -103,11 +105,11 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Open | — | `openSession(agent)`, `openSession(SessionSpec)` | same; `SessionSpec.of(agent).inDirectory(project)` | same, and on a stored agent: `sessionManagement().open(specOn(user, agentId))` | same |
+| Open | — | `openSession(agent)`, `openSession(SessionSpec)` | same; `SessionSpec.of(agent).inDirectory(project)` | same, and on a stored agent: `sessionManagement().openOn(user, agentId)` | same |
 | List | — | `sessionService().list(userId)` | same | `sessionManagement().list(user)`, with title and status | same; REST, Admin UI |
 | Fork | — | `fork(id)`, `forkAsChild(id)` | same | same | same |
 | Child sessions | — | sub-agents' sessions and forks as children; `subscribeIncludingChildSessions`, `usageIncludingChildSessions` | same | also `sessionManagement().children(id)` | same |
-| Edit and delete | — | — (`messages(id)` reads) | — | `deleteFrom(id, sequence)`, `deleteRange(id, from, to)`, `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |
+| Edit and delete | — | — (`messages(id)` reads) | — | `deleteFrom(id, sequence)`, `deleteFrom(id, messageId)`, `deleteRange(id, from, to)`, `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |
 | Deleted after a time without activity | — | — (the session level has no delete) | — | `sessions.retention` (`SessionRetentionPlugin.RETENTION`); unset, 24 hours for sessions in memory, never for sessions on files or in Postgres | `mindconnect.sessions.retention`, same defaults |
 | Images and documents | `TurnMessage.user(List<ContentPart>)` | `start(sessionId, List<ContentPart>)`, `ask(…)` | same | same, and `attachFile(id, attachment)` for the whole session | same |
 | Usage and cost | `TurnOutcome.usage()`, the `TurnUsage` event | `usage(id)`, `usageIncludingChildSessions(id)`; cost with `LlmCostService` | same | same | same; the Admin UI shows usage and cost |
@@ -290,7 +292,7 @@ public final class ToolBindingDemo {
 
     static String run(ManagementRuntime runtime) {
         ManagedAgent clerk = runtime.agentManagement().create(ManagedAgent.of(CLERK));
-        ManagedSession session = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ADA, clerk.id()));
+        ManagedSession session = runtime.sessionManagement().openOn(ADA, clerk.id());
         System.out.println("> " + QUESTION);
         return runtime.sessionRuntime().ask(session.id(), QUESTION);
     }

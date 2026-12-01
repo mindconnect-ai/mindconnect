@@ -8,13 +8,21 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -47,10 +55,22 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 class RuntimeAgentInvokerTest {
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
+    /** Scripts of their own, for the agents whose instructions hold the key; each step is given the session. */
+    private final Map<String, Deque<Function<SessionId, TurnMessage>>> scripts = new ConcurrentHashMap<>();
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
-            return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
+        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+            Function<SessionId, TurnMessage> next;
+            synchronized (script) {
+                Optional<Deque<Function<SessionId, TurnMessage>>> own = scripts.entrySet().stream()
+                        .filter(entry -> request.instructions().contains(entry.getKey()))
+                        .map(Map.Entry::getValue).findFirst();
+                if (own.isEmpty()) {
+                    return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
+                }
+                next = own.get().pop();
+            }
+            return LlmAnswer.of(List.of(next.apply(SessionId.of(sessionId))), Usage.of(10, 1));
         }
 
         @Override
@@ -71,6 +91,7 @@ class RuntimeAgentInvokerTest {
                 .tool(sendMail())
                 // A tool nobody ruled on asks first: what the server does for a tool that needs approval.
                 .unruledTools(PermissionEffect.ASK)
+                .permissionRule(PermissionRule.allow("run_agent"))
                 .plugin(new Plugin() {
                     @Override
                     public String name() {
@@ -80,6 +101,9 @@ class RuntimeAgentInvokerTest {
                     @Override
                     public void install(PluginRegistry registry) {
                         registry.provide(ScopeSupplier.class, () -> scope);
+                        // As the management builder has it: a sub-agent does not follow its caller's stored agent.
+                        registry.provide(SubAgentInheritance.class, () -> java.util.Set.of(Session.WORKING_DIRECTORY,
+                                Session.ADDITIONAL_DIRECTORIES)::contains);
                     }
                 })
                 .plugin(new ManagementPlugin())
@@ -116,6 +140,26 @@ class RuntimeAgentInvokerTest {
     }
 
     @Test
+    void a_sub_agent_in_the_background_that_asks_for_an_approval_does_not_stop_the_step() {
+        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(new AgentDefinition("operator", "Operates.",
+                "You operate.", ModelSettings.ofModel("any"), ToolBinding.allOf("mail_send"), 5, Map.of())));
+        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(new AgentDefinition("lead", "Delegates.",
+                "You delegate.", ModelSettings.ofModel("any"), List.of(), 5, Map.of()).withSubAgents(List.of("operator"))));
+        says("You delegate.", session -> TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+                Map.of("name", "operator", "message", "Send it.", "background", true)))));
+        says("You operate.", session -> TurnMessage.toolCalls(List.of(new ToolCall("b1", "mail_send", Map.of()))));
+        // The lead answers only once its sub-agent waits for the approval, and its waiting has been told.
+        java.util.concurrent.atomic.AtomicBoolean operatorAsked = new java.util.concurrent.atomic.AtomicBoolean();
+        says("You delegate.", session -> {
+            operatorAsked.set(awaitOpenInterruption(session));
+            return TurnMessage.assistant("Started it.");
+        });
+
+        assertThat(invoker.call("lead", "Have it sent.", null)).isEqualTo("Started it.");
+        assertThat(operatorAsked).isTrue();
+    }
+
+    @Test
     void an_unknown_agent_is_named() {
         assertThatThrownBy(() -> invoker.call("nobody", "Hi", null)).hasMessageContaining("No agent named 'nobody'");
     }
@@ -139,6 +183,25 @@ class RuntimeAgentInvokerTest {
 
         assertThat(pluginRegistry.get(AgentManagement.class).findByName("rounds").orElseThrow()
                 .definition().maxRounds()).isEqualTo(AgentDefinition.DEFAULT_MAX_ROUNDS).isEqualTo(20);
+    }
+
+    private void says(String instructions, Function<SessionId, TurnMessage> answer) {
+        synchronized (script) {
+            scripts.computeIfAbsent(instructions, key -> new ArrayDeque<>()).add(answer);
+        }
+    }
+
+    /** Whether something waits for an answer in the session tree, within a few seconds; then waits a little longer. */
+    private boolean awaitOpenInterruption(SessionId session) {
+        try {
+            for (int i = 0; i < 200 && pluginRegistry.get(TurnService.class).openInterruptions(session).isEmpty(); i++) {
+                Thread.sleep(25);
+            }
+            Thread.sleep(300);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return !pluginRegistry.get(TurnService.class).openInterruptions(session).isEmpty();
     }
 
     private static AgentDefinition agent(String name, List<ToolBinding> tools) {

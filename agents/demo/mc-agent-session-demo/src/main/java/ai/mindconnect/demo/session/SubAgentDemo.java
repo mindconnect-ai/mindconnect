@@ -14,7 +14,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
@@ -86,8 +86,8 @@ public final class SubAgentDemo {
             String question = "How many desks do we have in stock, and who invented the standing desk? "
                     + "Look the second up on the web.";
             System.out.println("> " + question);
-            // The sub-agents' sessions lie under the assistant's: one subscription hears all of them.
-            try (Subscription subscription = runtime.subscribeIncludingChildSessions(session.id(), event -> {
+            // The sub-agents' sessions lie under the assistant's: the listener of submit hears all of them.
+            Turn turn = runtime.submit(session.id(), question, event -> {
                 boolean fromAssistant = event.sessionId().equals(session.id());
                 switch (event.event()) {
                     case TurnStreamEvent.TextDelta delta when fromAssistant -> System.out.print(delta.text());
@@ -100,10 +100,8 @@ public final class SubAgentDemo {
                             System.out.println("    [" + done.agentName() + "] answers: " + done.text());
                     default -> { }
                 }
-            })) {
-                runtime.start(session.id(), question);
-                System.out.printf("%n[session %s]%n", runtime.awaitIdle(session.id(), Duration.ofMinutes(2)));
-            }
+            }).join();
+            System.out.printf("%n[turn %s, session %s]%n", turn.status(), runtime.awaitIdle(session.id(), Duration.ofMinutes(2)));
         }
     }
 }

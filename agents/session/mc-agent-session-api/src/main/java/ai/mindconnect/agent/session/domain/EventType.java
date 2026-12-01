@@ -100,7 +100,9 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     public static final EventType<SessionStreamEvent.SubAgentDone> SUB_AGENT_DONE =
             new EventType<>("sub_agent_done", details -> new SessionStreamEvent.SubAgentDone(
-                    text(details, "agentName"), text(details, "finalText")));
+                    text(details, "agentName"),
+                    // Told under finalText before the key followed the component's name.
+                    details.containsKey("text") ? text(details, "text") : text(details, "finalText")));
 
     /** The runtime's own kinds: the loop's, then what the runtime adds. */
     public static final List<EventType<?>> TYPES = List.of(ASKING_LLM, TEXT_DELTA, THINKING, TOOL_CALL_STARTED,

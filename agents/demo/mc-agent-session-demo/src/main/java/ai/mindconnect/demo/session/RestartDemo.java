@@ -57,7 +57,7 @@ public final class RestartDemo {
             Turn waiting = runtime.start(sessionId, request);
             System.out.println("> " + request);
             if (!waiting.waitsForAnswer()) {
-                System.out.println("The model did not ask to deploy: " + waiting.outcome().orElseThrow().text());
+                System.out.println("The model did not ask to deploy: " + waiting.text());
                 return;
             }
             Interruption asked = waiting.interruptions().getFirst();
@@ -70,7 +70,7 @@ public final class RestartDemo {
             Turn open = runtime.unfinishedTurn(sessionId).orElseThrow();
             System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
             Turn ended = runtime.resume(open.id(), InterruptionAnswer.approve(open.interruptions().getFirst().id()));
-            System.out.println(ended.outcome().orElseThrow().text() + "\n[" + ended.status() + "]");
+            System.out.println(ended.text() + "\n[" + ended.status() + "]");
         }
     }
 

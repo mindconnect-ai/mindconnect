@@ -1266,9 +1266,9 @@ public class ChatUiController {
                 if (childInput == null || childInput.isBlank()) childInput = inputJson;
 
                 // While running, the live done patch appends the answer later.
-                String finalText = running ? null : childComp.lastAssistantText();
-                boolean failed = !running && (finalText == null || finalText.isBlank());
-                String answer = (finalText != null && !finalText.isBlank()) ? finalText : resultText;
+                String lastText = running ? null : childComp.lastAssistantText();
+                boolean failed = !running && (lastText == null || lastText.isBlank());
+                String answer = (lastText != null && !lastText.isBlank()) ? lastText : resultText;
                 // Must match the live stream's id, so a reload mid-run keeps receiving its patches.
                 String nodeId = "task-sub-" + SessionOwnership.idOf(child).value();
                 cards.add(TaskCardComponent.historicSubAgent(
@@ -2004,7 +2004,7 @@ public class ChatUiController {
         live.openTaskNodeId = node;
     }
 
-    private void finishSubAgentCard(LiveTurn live, java.util.UUID taskId, String finalText) {
+    private void finishSubAgentCard(LiveTurn live, java.util.UUID taskId, String text) {
         LiveTask lt = live.tasks.get("sub-" + taskId);
         if (lt == null) return;
         lt.done = true;
@@ -2012,7 +2012,7 @@ public class ChatUiController {
         SessionId subSession = live.taskToSession.get(taskId);
         String tid = subSession != null ? subSession.value() : taskId.toString();
         var summary = TaskCardComponent.doneSubAgentSummary(tid, lt.name, lt.durationMs);
-        var answer = TaskCardComponent.subAgentAnswer(tid, finalText);
+        var answer = TaskCardComponent.subAgentAnswer(tid, text);
         publishPatch(live.bus, live.view.streamSubAgentDone(summary, TaskCardComponent.stackId(tid), answer));
         if (lt.nodeId.equals(live.openTaskNodeId)) live.openTaskNodeId = null;
     }

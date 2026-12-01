@@ -15,7 +15,7 @@ public record TurnFrame(String type, String text, String toolName,
                         Map<String, Object> arguments, String result,
                         Long durationMs,
                         String reviewerName, String verdict,
-                        String finalText, String reason, Boolean blocked,
+                        String reason, Boolean blocked,
                         String taskId, String agentName, Integer depth,
                         String error, String subSessionId,
                         TurnFrame inner,
@@ -48,7 +48,7 @@ public record TurnFrame(String type, String text, String toolName,
             case TurnEventView.SubAgentStarted started ->
                     subAgentStarted(started.taskId(), started.agentName(), 1, started.subSessionId().value());
             case TurnEventView.SubAgentDone ended ->
-                    subAgentDone(ended.taskId(), ended.agentName(), ended.subSessionId().value(), ended.finalText());
+                    subAgentDone(ended.taskId(), ended.agentName(), ended.subSessionId().value(), ended.text());
             case TurnEventView.SubAgentEvent wrapped -> subAgentEvent(wrapped.taskId(), from(wrapped.inner()));
         };
     }
@@ -67,22 +67,22 @@ public record TurnFrame(String type, String text, String toolName,
     }
 
     private static TurnFrame toolCallStarted(String toolName, Map<String, Object> arguments) {
-        return new TurnFrame("tool_call_started", null, toolName, arguments, null, null, null, null, null, null,
+        return new TurnFrame("tool_call_started", null, toolName, arguments, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null);
     }
 
     private static TurnFrame toolCallResult(String toolName, String result, long durationMs) {
-        return new TurnFrame("tool_call_result", null, toolName, null, result, durationMs, null, null, null, null,
+        return new TurnFrame("tool_call_result", null, toolName, null, result, durationMs, null, null, null,
                 null, null, null, null, null, null, null, null, null, null);
     }
 
     private static TurnFrame toolCallFailed(String toolName, String error, long durationMs) {
-        return new TurnFrame("tool_call_failed", null, toolName, null, null, durationMs, null, null, null, null,
+        return new TurnFrame("tool_call_failed", null, toolName, null, null, durationMs, null, null, null,
                 null, null, null, null, error, null, null, null, null, null);
     }
 
     private static TurnFrame turnUsage(long inputTokens, long outputTokens) {
-        return new TurnFrame("turn_usage", null, null, null, null, null, null, null, null, null, null, null, null,
+        return new TurnFrame("turn_usage", null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, inputTokens, outputTokens, null);
     }
 
@@ -93,7 +93,7 @@ public record TurnFrame(String type, String text, String toolName,
 
     /** The turn was cancelled: a {@code done} frame whose {@code reason} is {@code CANCELLED}. */
     private static TurnFrame cancelled() {
-        return new TurnFrame("done", null, null, null, null, null, null, null, null, "CANCELLED", null, null, null,
+        return new TurnFrame("done", null, null, null, null, null, null, null, "CANCELLED", null, null, null,
                 null, null, null, null, null, null, null);
     }
 
@@ -112,7 +112,7 @@ public record TurnFrame(String type, String text, String toolName,
     private static TurnFrame approvalRequested(String requestId, String callId, String toolName,
                                               Map<String, Object> arguments, String originSessionId,
                                               String turnId) {
-        return new TurnFrame("approval_requested", callId, toolName, arguments, null, null, null, null, null, null,
+        return new TurnFrame("approval_requested", callId, toolName, arguments, null, null, null, null, null,
                 null, requestId, null, null, requestId, originSessionId, null, null, null, turnId);
     }
 
@@ -124,7 +124,7 @@ public record TurnFrame(String type, String text, String toolName,
      */
     private static TurnFrame approvalResolved(String requestId, String callId, String originSessionId,
                                              String turnId, String resolution) {
-        return new TurnFrame("approval_resolved", callId, null, null, null, null, null, resolution, null, null,
+        return new TurnFrame("approval_resolved", callId, null, null, null, null, null, resolution, null,
                 null, requestId, null, null, requestId, originSessionId, null, null, null, turnId);
     }
 
@@ -133,28 +133,28 @@ public record TurnFrame(String type, String text, String toolName,
      * {@code text} is what it said, {@code taskId} its id, as with the other ids a frame carries.
      */
     private static TurnFrame steered(String messageId, String text) {
-        return new TurnFrame("steered", text, null, null, null, null, null, null, null, null, null, messageId,
+        return new TurnFrame("steered", text, null, null, null, null, null, null, null, null, messageId,
                 null, null, null, null, null, null, null, null);
     }
 
     private static TurnFrame subAgentStarted(String taskId, String agentName, int depth, String subSessionId) {
-        return new TurnFrame("sub_agent_started", "", null, null, null, null, null, null, null, null, null, taskId,
+        return new TurnFrame("sub_agent_started", "", null, null, null, null, null, null, null, null, taskId,
                 agentName, depth, null, subSessionId, null, null, null, null);
     }
 
     /** What a sub-agent's turn reports, under the task it runs as. */
     private static TurnFrame subAgentEvent(String taskId, TurnFrame inner) {
-        return new TurnFrame("sub_agent_event", null, null, null, null, null, null, null, null, null, null, taskId,
+        return new TurnFrame("sub_agent_event", null, null, null, null, null, null, null, null, null, taskId,
                 null, null, null, null, inner, null, null, null);
     }
 
-    private static TurnFrame subAgentDone(String taskId, String agentName, String subSessionId, String finalText) {
-        return new TurnFrame("sub_agent_done", null, null, null, null, null, null, null, finalText, null, null,
+    private static TurnFrame subAgentDone(String taskId, String agentName, String subSessionId, String text) {
+        return new TurnFrame("sub_agent_done", text, null, null, null, null, null, null, null, null,
                 taskId, agentName, null, null, subSessionId, null, null, null, null);
     }
 
     private static TurnFrame of(String type, String text) {
-        return new TurnFrame(type, text, null, null, null, null, null, null, null, null, null, null, null, null,
+        return new TurnFrame(type, text, null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null);
     }
 }
