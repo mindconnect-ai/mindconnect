@@ -65,6 +65,10 @@ public final class TaskQueuePlugin implements Plugin {
      */
     private Supplier<TaskQueue> queue;
 
+    /** One line of turns for the turn service, its workers and the cleanup; made on first use. */
+    private SessionTurnOrder order;
+    private TurnTaskMapper turnTaskMapper;
+
 
     /**
      * The queue of one process on {@code store}, as every runtime builds it: failures logged, finished
@@ -103,14 +107,11 @@ public final class TaskQueuePlugin implements Plugin {
                 registry.get(SessionStore.class), registry.get(ScopeSupplier.class),
                 () -> registry.all(SessionEventListener.class)));
         registry.provide(SessionEventPublisher.class, () -> registry.get(SessionEventHub.class));
-        // One line of turns and one view of the turn tasks for the turn service, its workers and the cleanup.
-        registry.provide(SessionTurnOrder.class, () -> new SessionTurnOrder(
-                registry.get(SharedStateStore.class), registry.get(ScopeSupplier.class)));
-        registry.provide(TurnTaskMapper.class, () -> new TurnTaskMapper(queue.get(),
-                registry.get(ScopeSupplier.class), registry.get(SessionTurnOrder.class), registry.get(ObjectMapper.class)));
         // A session that is deleted takes its unfinished turns, its line of turns and what the hub kept for it along.
-        registry.contribute(SessionCleanup.class, session -> new SessionTurnCleanup(queue.get(),
-                registry.get(TurnTaskMapper.class), registry.get(SessionTurnOrder.class)).deleted(session));
+        registry.contribute(SessionCleanup.class, session -> {
+            TurnTaskMapper turns = turnTaskMapper(registry);
+            new SessionTurnCleanup(queue.get(), turns, order).deleted(session);
+        });
         registry.contribute(SessionCleanup.class, session -> registry.get(SessionEventHub.class).forget(session));
         // The turn service is asked at the time of a fork, when it is built: it is not needed to open one.
         registry.provide(SessionService.class, () -> new DefaultSessionService(
@@ -136,7 +137,7 @@ public final class TaskQueuePlugin implements Plugin {
             TurnAcceptor acceptor = new TurnAcceptor(sessionStore,
                     () -> registry.all(ModelSettingsResolver.class), hookRunner);
             ScopeSupplier scope = registry.get(ScopeSupplier.class);
-            TurnTaskMapper turnTaskMapper = registry.get(TurnTaskMapper.class);
+            TurnTaskMapper turnTaskMapper = turnTaskMapper(registry);
             InterruptionAnswerDispatcher answerDispatcher =
                     new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, sessionEventHub);
             ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
@@ -150,7 +151,7 @@ public final class TaskQueuePlugin implements Plugin {
                                     () -> registry.all(PromptVariableProvider.class))),
                     scope));
             DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue, turnTaskMapper,
-                    registry.get(SessionTurnOrder.class), answerDispatcher, sessionEventHub, scope,
+                    order, answerDispatcher, sessionEventHub, scope,
                     sessionId -> registry.get(SessionRepository.class).findByParent(sessionId).stream()
                             .map(Session::id).toList());
             BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);
@@ -163,5 +164,14 @@ public final class TaskQueuePlugin implements Plugin {
                     registry.get(QueuedBackgroundWork.class), scope));
             return turnService;
         });
+    }
+
+    private synchronized TurnTaskMapper turnTaskMapper(PluginRegistry registry) {
+        if (turnTaskMapper == null) {
+            ScopeSupplier scope = registry.get(ScopeSupplier.class);
+            order = new SessionTurnOrder(registry.get(SharedStateStore.class), scope);
+            turnTaskMapper = new TurnTaskMapper(queue.get(), scope, order, registry.get(ObjectMapper.class));
+        }
+        return turnTaskMapper;
     }
 }
