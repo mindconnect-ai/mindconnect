@@ -105,6 +105,12 @@
       "defaultValue": false
     },
     {
+      "name": "mindconnect.sessions.retention",
+      "type": "java.time.Duration",
+      "description": "How long a session tree (a session and the sessions under it) without activity is kept before it is deleted with everything kept of it; a tree with a running or waiting turn is kept; 0 keeps every session. Unset: 24h for sessions in memory, kept for good on files and in Postgres.",
+      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration"
+    },
+    {
       "name": "mindconnect.migrations.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether the data of every namespace is migrated to this version at start.",
@@ -309,14 +315,16 @@
     {
       "name": "mindconnect.task-queue.retention",
       "type": "java.time.Duration",
-      "description": "How long a finished task is kept; unset, kept.",
-      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration"
+      "description": "How long a finished turn's task records (the turn, its tool calls and sub-agents) stay in the task queue, in memory, on files and in Postgres alike; 0 keeps them forever. The turn's messages stay with the session.",
+      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
+      "defaultValue": "1h"
     },
     {
       "name": "mindconnect.task-queue.maintenance-interval",
       "type": "java.time.Duration",
-      "description": "How often the queue looks for expired leases and old tasks; unset, the queue's default.",
-      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration"
+      "description": "How often the task queue renews leases, reclaims expired ones and forgets records past the retention.",
+      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
+      "defaultValue": "20s"
     }
   ]
 }

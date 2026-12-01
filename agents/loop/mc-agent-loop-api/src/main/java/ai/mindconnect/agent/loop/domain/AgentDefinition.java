@@ -165,12 +165,19 @@ public record AgentDefinition(
     /**
      * This agent with exactly these bindings in place of the ones it had before: the way to name a
      * tool that asks first, is offered only after a search or carries a description of its own
-     * ({@code ToolBinding.of("deploy").withNeedsApproval(true)}, {@code ToolBinding.deferred("search")}).
-     * {@link #withTools} is the short
-     * form for tools offered at once.
+     * ({@code ToolBinding.of("deploy").withNeedsApproval(true)}, {@code ToolBinding.deferred("search")}),
+     * or one tool under another name with parameters fixed in advance
+     * ({@code ToolBinding.of("search_contracts").forTool("search_archive").withFixedParameter("collection", "contracts")}).
+     * {@link #withTools} is the short form for tools offered at once; it replaces the bindings as this
+     * does, so a plain tool beside a configured one is named here too, as {@code ToolBinding.of("glob")}.
      */
     public AgentDefinition withToolBindings(List<ToolBinding> bindings) {
         return new AgentDefinition(name, description, instructions, modelSettings, bindings, maxRounds, metadata);
+    }
+
+    /** {@link #withToolBindings(List)} with the bindings given one by one. */
+    public AgentDefinition withToolBindings(ToolBinding... bindings) {
+        return withToolBindings(List.of(bindings));
     }
 
     /**

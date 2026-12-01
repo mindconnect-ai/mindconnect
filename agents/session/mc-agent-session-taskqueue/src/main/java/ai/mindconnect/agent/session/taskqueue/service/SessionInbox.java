@@ -3,7 +3,6 @@ package ai.mindconnect.agent.session.taskqueue.service;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
@@ -26,13 +25,11 @@ final class SessionInbox {
     private final SessionStore sessionStore;
     private final TaskQueue queue;
     private final TurnTaskMapper turnTaskMapper;
-    private final SessionTurnOrder order;
 
-    SessionInbox(SessionStore sessionStore, TaskQueue queue, TurnTaskMapper turnTaskMapper, SessionTurnOrder order) {
+    SessionInbox(SessionStore sessionStore, TaskQueue queue, TurnTaskMapper turnTaskMapper) {
         this.sessionStore = sessionStore;
         this.queue = queue;
         this.turnTaskMapper = turnTaskMapper;
-        this.order = order;
     }
 
     /**
@@ -90,22 +87,11 @@ final class SessionInbox {
      * woken now and then to look whether its way is free, and reads as running meanwhile.
      */
     private List<WaitingMessage> followUps(SessionId sessionId) {
-        List<WaitingMessage> unfinished = new ArrayList<>();
-        Optional<TurnId> next = order.last(sessionId);
-        while (next.isPresent()) {
-            Optional<Turn> turn = turnTaskMapper.turn(next.get());
-            // A turn cancelled while it stood in line ended without being run: the turns before it may still run.
-            if (turn.isEmpty() || turn.get().status().isFinal() && !turnTaskMapper.cancelledInLine(next.get())) {
-                break;
-            }
-            if (!turn.get().status().isFinal()) {
-                queue.get(next.get().value()).ifPresent(task -> unfinished.addFirst(new WaitingMessage(task.id(),
-                        WaitingMessage.Kind.FOLLOW_UP, TurnId.of(task.id()), TurnTaskMapper.userMessage(task).text(),
-                        task.submittedAt())));
-            }
-            next = turnTaskMapper.before(next.get());
-        }
+        List<WaitingMessage> waiting = new ArrayList<>();
         // The first is the turn under way, or the one whose way is free: no follow-up any more.
-        return unfinished.isEmpty() ? unfinished : unfinished.subList(1, unfinished.size());
+        turnTaskMapper.unfinishedTurns(sessionId).stream().skip(1).forEach(turn -> queue.get(turn.id().value())
+                .ifPresent(task -> waiting.add(new WaitingMessage(task.id(), WaitingMessage.Kind.FOLLOW_UP,
+                        TurnId.of(task.id()), TurnTaskMapper.userMessage(task).text(), task.submittedAt()))));
+        return waiting;
     }
 }

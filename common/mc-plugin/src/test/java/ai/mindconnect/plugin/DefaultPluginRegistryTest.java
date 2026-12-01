@@ -516,6 +516,15 @@ class DefaultPluginRegistryTest {
     }
 
     @Test
+    void a_duration_without_a_unit_is_milliseconds_as_spring_reads_it() {
+        set(java.util.Map.of("retention", "0", "limit", "-1", "keep", "-1h"));
+
+        assertThat(registry.setting(Setting.duration("retention", ""))).isEqualTo(java.time.Duration.ZERO);
+        assertThat(registry.setting(Setting.duration("limit", ""))).isEqualTo(java.time.Duration.ofMillis(-1));
+        assertThat(registry.setting(Setting.duration("keep", ""))).isEqualTo(java.time.Duration.ofHours(-1));
+    }
+
+    @Test
     void a_setting_shared_with_another_takes_its_own_value_then_the_shared_one_then_its_default() {
         assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("memory");
 

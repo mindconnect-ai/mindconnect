@@ -27,9 +27,12 @@ final class RuntimeOpener {
     private static final Duration RETRY_PAUSE = Duration.ofMillis(200);
 
     private final ModelSource model;
+    private final Duration approvalTimeLimit;
 
-    RuntimeOpener(ModelSource model) {
+    /** @param approvalTimeLimit how long an approval waits for an answer, see {@link GlobalOptions#APPROVAL_TIME_LIMIT} */
+    RuntimeOpener(ModelSource model, Duration approvalTimeLimit) {
         this.model = model;
+        this.approvalTimeLimit = approvalTimeLimit;
     }
 
     /**
@@ -57,8 +60,9 @@ final class RuntimeOpener {
      * The runtime of the home's directories on the management's file stores. Switched off for a process that
      * lives for one command: the tools' providers are bound when a tool is used, not at the start,
      * and no title is generated in the background, since the end of the process would cut its
-     * model call off and the next process would start it again. An approval has no time limit: a
-     * script answers it when it answers, and no limit task is queued. A command that runs no turn
+     * model call off and the next process would start it again. An approval waits as long as the call
+     * says, seven days unless {@code MC_APPROVAL_TIME_LIMIT} says otherwise: a script answers it when it
+     * answers, in a later process. A command that runs no turn
      * runs no workers either: work an earlier call handed back stays queued for the next call that
      * runs turns, instead of being started here and cut off as the command ends. What cannot be taken
      * back by reading again asks first without a rule here: the file and bash tools say they change
@@ -68,7 +72,7 @@ final class RuntimeOpener {
     private ManagementRuntime build(Path home, boolean turn) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()
                 .home(home)
-                .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)
+                .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit)
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
                 .setting(TaskQueuePlugin.RUN_WORKERS, turn)
                 .without(SessionTitleGeneratorPlugin.class)

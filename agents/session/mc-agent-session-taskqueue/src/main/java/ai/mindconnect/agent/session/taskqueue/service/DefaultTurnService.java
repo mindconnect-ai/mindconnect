@@ -72,10 +72,10 @@ public final class DefaultTurnService implements TurnService {
         this.acceptor = acceptor;
         this.sessionStore = sessionStore;
         this.queue = queue;
-        this.turnTaskMapper = new TurnTaskMapper(queue, scopeSupplier);
         this.order = new SessionTurnOrder(sharedState, scopeSupplier);
+        this.turnTaskMapper = new TurnTaskMapper(queue, scopeSupplier, order);
         this.eventHub = eventHub;
-        this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper, order);
+        this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper);
         this.answerDispatcher = new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, eventHub);
         this.childSessions = childSessions;
         this.stopWaiters = new StopWaiters(this, queue, order::last, childSessions, scopeSupplier);
@@ -129,21 +129,7 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public Optional<Turn> unfinishedTurn(SessionId sessionId) {
-        // From the end of the session's line back to the first turn that has not ended.
-        Optional<Turn> running = Optional.empty();
-        Optional<TurnId> next = order.last(sessionId);
-        while (next.isPresent()) {
-            Optional<Turn> turn = turnTaskMapper.turn(next.get());
-            // A turn cancelled while it stood in line ended without being run: the turns before it may still run.
-            if (turn.isEmpty() || turn.get().status().isFinal() && !turnTaskMapper.cancelledInLine(next.get())) {
-                break;
-            }
-            if (!turn.get().status().isFinal()) {
-                running = turn;
-            }
-            next = turnTaskMapper.before(next.get());
-        }
-        return running;
+        return turnTaskMapper.unfinishedTurns(sessionId).stream().findFirst();
     }
 
     @Override

@@ -56,6 +56,11 @@ final class UserEventHub implements SessionEventListener {
         }
     }
 
+    /** Lets go of the user kept for a session that is gone, in the namespace current now. */
+    void forget(Session session) {
+        userOfSession.remove(scope.get().namespace().value() + "/" + session.id().value());
+    }
+
     /** {@code null} for a session nobody owns, which no user hears. */
     private UserId userOf(SessionId sessionId) {
         // Told in the namespace the event happened in: the same session id elsewhere is another session.

@@ -5,7 +5,6 @@ import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -172,7 +171,7 @@ public class SessionAutoConfiguration {
                     // On files the queue is FileTaskQueuePlugin's, installed below; in the database it is the
                     // one the Postgres stores bring (mc-agent-starter-postgres).
                     if (InstallationSetting.MEMORY.equals(taskQueue)) {
-                        into.provide(TaskQueue.class, () -> taskQueue(environment));
+                        into.provide(TaskQueue.class, () -> taskQueue(into));
                     }
                     // A sub-agent works where its caller works; what is kept of the caller's session alone —
                     // its conversation, its title, its attachments — stays the caller's.
@@ -276,16 +275,16 @@ public class SessionAutoConfiguration {
     }
 
     /**
-     * The queue in memory, finished tasks kept for the task monitor (retention
-     * unset = keep). On files ({@code persistence=file}) the queue is {@link FileTaskQueuePlugin}'s
-     * instead, in the database ({@code persistence=postgres}) the one of the {@link PostgresStores}.
+     * The queue in memory, finished tasks kept for the task monitor as long as
+     * {@code mindconnect.task-queue.retention} says, an hour unless set. On files
+     * ({@code task-queue.persistence=file}) the queue is {@link FileTaskQueuePlugin}'s instead, in the
+     * database ({@code task-queue.persistence=postgres}) the one of the {@link PostgresStores}.
      */
-    private static LocalTaskQueue taskQueue(Environment environment) {
+    private static LocalTaskQueue taskQueue(PluginRegistry registry) {
         LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
         queue.addListener(LoggingTaskListener.failuresOnly());
-        queue.withRetention(environment.getProperty("mindconnect.task-queue.retention", Duration.class));
-        Optional.ofNullable(environment.getProperty("mindconnect.task-queue.maintenance-interval", Duration.class))
-                .ifPresent(queue::withMaintenanceInterval);
+        queue.withRetention(registry.setting(InstallationSetting.TASK_QUEUE_RETENTION));
+        queue.withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL));
         return queue;
     }
 

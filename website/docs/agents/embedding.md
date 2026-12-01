@@ -455,8 +455,10 @@ fails it when its queue starts, and the session goes on with the next turn. One 
 when the runtime was closed is handed back and runs again from its start in the next runtime. A
 finished turn stays in the queue for an hour, so that whoever started it can read how it ended
 (`turnService().find`), and is removed after that — `find` then returns nothing; its messages stay
-with the session. An approval's time limit (`agent.approval.time-limit`, 10 minutes) is a task in
-the queue as well and holds across processes; a long one keeps that task on disk until it is due.
+with the session (`task-queue.retention`, an hour unless set; see
+[What is kept and what is cleaned up](./retention.md)). An approval's time limit
+(`agent.approval.time-limit`, 10 minutes) is a task in the queue as well and holds across processes;
+a long one keeps that task on disk until it is due.
 The data directory is one process's at a time: the task queue's `task-queue/*/.lock` is released
 by `close()`, the namespace folders' `.mc-partition.lock` only when the process ends.
 

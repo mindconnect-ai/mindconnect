@@ -128,13 +128,28 @@ class ApprovalCommandTest {
     }
 
     @Test
-    void no_time_limit_task_is_queued_for_an_approval() {
+    void an_approval_waits_seven_days_and_its_time_limit_task_is_due_then() throws IOException {
         String session = mc().open();
         model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
 
         assertThat(mc().run("ask", session, "Take a note.").exitCode()).isEqualTo(10);
 
+        assertThat(taskFiles()).filteredOn(name -> name.startsWith("approval-time-limit")).singleElement()
+                .satisfies(name -> assertThat(Files.readString(home.resolve("data/task-queue/tasks").resolve(name)))
+                        .contains("PT168H"));
+    }
+
+    @Test
+    void the_environment_sets_another_approval_time_limit_and_a_negative_one_queues_no_time_limit_task() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+
+        assertThat(mc().withEnvironment(Map.of("MC_APPROVAL_TIME_LIMIT", "-1s")).run("ask", session, "Take a note.")
+                .exitCode()).isEqualTo(10);
+
         assertThat(taskFiles()).isNotEmpty().noneMatch(name -> name.startsWith("approval-time-limit"));
+        assertThat(mc().withEnvironment(Map.of("MC_APPROVAL_TIME_LIMIT", "soon")).run("pending", session).exitCode())
+                .isEqualTo(2);
     }
 
     @Test

@@ -68,6 +68,7 @@ holds.
 - stored agents as each other's sub-agents → `ManagedSubAgentDemo` (management)
 - a user's sessions with what each waits for, answered by session → `SessionStatusDemo` (management)
 - a user's sessions listed, one renamed, its agent changed mid-conversation, messages deleted and a question asked again → `SessionEditingDemo` (management)
+- one tool under two names, each with a parameter fixed in advance, one with a description of its own and one with a parameter made required → `ToolBindingDemo` (management)
 - an extension jar that brings a tool, an agent and a page to the Admin UI → `mc-extension-demo`
 
 ## Skills and agents from files: three places

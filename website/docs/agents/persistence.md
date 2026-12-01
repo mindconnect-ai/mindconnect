@@ -133,9 +133,11 @@ memory and write through, which is right only for **one process per data directo
 each directory is held by its `.lock` while the runtime is open, and a second process is
 refused. Several nodes on one queue need the Postgres task store
 (`mindconnect.task-queue.persistence=postgres`). The queue on files removes a finished task tree an
-hour after it ended, when it opens and while it runs: it reads every task file when it opens,
-and a program started per command would otherwise get slower with its history. A turn
-removed so is no longer found by `turnService().find`; its messages stay with the session.
+hour after it ended (`task-queue.retention`, the same for every queue), when it opens and while it
+runs: it reads every task file when it opens, and a program started per command would otherwise get
+slower with its history. A turn removed so is no longer found by `turnService().find`; its messages
+stay with the session. What is kept how long, and what is cleaned up when, is on
+[What is kept and what is cleaned up](./retention.md).
 `ManagementRuntimeBuilder` installs this plugin with its stores on files. A Spring application gets it with `mindconnect.task-queue.persistence=file`, as the
 Spring CLI does by default; otherwise its queue is in memory (or in Postgres, `postgres`), whatever `mindconnect.persistence` says.
 

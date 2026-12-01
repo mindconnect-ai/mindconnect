@@ -94,7 +94,8 @@ class PropertyLlmConfigTest {
             Session session = runtime.openSession(ASSISTANT);
 
             assertThat(runtime.ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
-            assertThat(asked).containsExactly("gpt-6-luna not-a-real-key https://api.openai.com");
+            // The session's title, found in the background, may be asked for by now as well: on the same config.
+            assertThat(asked).isNotEmpty().allMatch("gpt-6-luna not-a-real-key https://api.openai.com"::equals);
 
             LlmConfigRepository configs = context.getBean(LlmConfigRepository.class);
             assertThat(configs.findAll()).extracting(LlmConfig::name).containsExactly("luna");

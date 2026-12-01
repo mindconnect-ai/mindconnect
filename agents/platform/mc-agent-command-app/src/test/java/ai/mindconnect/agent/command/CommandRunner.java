@@ -34,6 +34,7 @@ final class CommandRunner {
     private final Path home;
     private final Path workingDirectory;
     private final ModelSource model;
+    private Map<String, String> environment = Map.of();
 
     CommandRunner(Path home, Path workingDirectory, ModelSource model) {
         this.home = home;
@@ -46,12 +47,18 @@ final class CommandRunner {
         return new CommandRunner(home, workingDirectory, (builder, any, turn) -> builder.modelGateway(model));
     }
 
+    /** The calls from here on with these environment variables, as a shell that exported them. */
+    CommandRunner withEnvironment(Map<String, String> variables) {
+        environment = Map.copyOf(variables);
+        return this;
+    }
+
     Outcome run(String... args) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         List<String> call = new ArrayList<>(List.of("--home", home.toString()));
         call.addAll(List.of(args));
-        int exitCode = new CommandLine(model, Map.of(), workingDirectory, new PrintStream(out, true, StandardCharsets.UTF_8),
+        int exitCode = new CommandLine(model, environment, workingDirectory, new PrintStream(out, true, StandardCharsets.UTF_8),
                 new PrintStream(err, true, StandardCharsets.UTF_8)).run(call.toArray(String[]::new));
         return new Outcome(exitCode, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
     }

@@ -48,6 +48,7 @@ const sidebars = {
             'agents/prompt-renderer',
             'agents/vector-store',
             'agents/persistence',
+            'agents/retention',
             'agents/embedding',
             'agents/spring-starter',
             'agents/registry',

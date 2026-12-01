@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 
 /**
@@ -16,10 +17,21 @@ import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
  * @param lockWait how long to wait for a data directory another process holds
  * @param backgroundWait how long {@code ask} and {@code resume} wait, once their turn has stopped,
  *                       for the work it left running in the session tree; {@code null} for no limit
+ * @param approvalTimeLimit how long an approval waits for an answer: {@code MC_APPROVAL_TIME_LIMIT}, else
+ *                          {@link #APPROVAL_TIME_LIMIT}
  */
-record GlobalOptions(Path home, boolean json, Duration lockWait, Duration backgroundWait, List<String> rest) {
+record GlobalOptions(Path home, boolean json, Duration lockWait, Duration backgroundWait, Duration approvalTimeLimit,
+                     List<String> rest) {
 
     static final String HOME_VARIABLE = "MC_HOME";
+    static final String APPROVAL_TIME_LIMIT_VARIABLE = "MC_APPROVAL_TIME_LIMIT";
+
+    /**
+     * How long an approval waits by default: long, since the next call of {@code mc} — a person back
+     * the next day, a script run once a week — may answer it, and not for ever, since a turn that waits
+     * keeps its records and its place in the session's line until it ends.
+     */
+    static final Duration APPROVAL_TIME_LIMIT = Duration.ofDays(7);
 
     /** @param workingDirectory what a relative {@code --home} is taken from */
     static GlobalOptions read(String[] args, Map<String, String> environment, Path workingDirectory) {
@@ -40,7 +52,21 @@ record GlobalOptions(Path home, boolean json, Duration lockWait, Duration backgr
                 default -> rest.add(word);
             }
         }
-        return new GlobalOptions(workingDirectory.resolve(home).normalize(), json, lockWait, backgroundWait, rest);
+        return new GlobalOptions(workingDirectory.resolve(home).normalize(), json, lockWait, backgroundWait,
+                approvalTimeLimit(environment), rest);
+    }
+
+    /** As {@code agent.approval.time-limit} is written: {@code 7d}, {@code 12h}, {@code -1s} for no limit. */
+    private static Duration approvalTimeLimit(Map<String, String> environment) {
+        String text = environment.get(APPROVAL_TIME_LIMIT_VARIABLE);
+        if (text == null || text.isBlank()) {
+            return APPROVAL_TIME_LIMIT;
+        }
+        try {
+            return PermissionPlugin.APPROVAL_TIME_LIMIT.parser().apply(text);
+        } catch (IllegalArgumentException e) {
+            throw CommandException.wrongCall(APPROVAL_TIME_LIMIT_VARIABLE + " is '" + text + "': " + e.getMessage());
+        }
     }
 
     private static Duration seconds(String option, String text) {

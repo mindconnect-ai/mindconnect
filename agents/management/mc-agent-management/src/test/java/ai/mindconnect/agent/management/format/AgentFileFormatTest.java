@@ -136,6 +136,27 @@ class AgentFileFormatTest {
                 .isEqualTo(json.readTree(stored));
     }
 
+    @Test
+    void a_tool_under_another_name_with_fixed_and_required_parameters_is_stored_as_its_overrides_always_were()
+            throws Exception {
+        String stored = """
+                {"name": "search_contracts", "deferred": false, "metadata": {
+                 "overrides": {"tool": "search_archive", "params": {"collection": "contracts"},
+                               "requiredParams": ["query"]},
+                 "description": "Searches the contracts.", "maxResultChars": 2000}}
+                """;
+        ToolBinding named = ToolBinding.of("search_contracts").forTool("search_archive")
+                .withFixedParameter("collection", "contracts").withRequiredParameter("query")
+                .withDescription("Searches the contracts.").withMaxResultChars(2000);
+
+        assertThat(json.readTree(json.writeValueAsString(named))).isEqualTo(json.readTree(stored));
+        ToolBinding read = json.readValue(stored, ToolBinding.class);
+        assertThat(read).isEqualTo(named);
+        assertThat(read.tool()).contains("search_archive");
+        assertThat(read.fixedParameters()).containsExactly(java.util.Map.entry("collection", "contracts"));
+        assertThat(read.requiredParameters()).containsExactly("query");
+    }
+
     private static List<String> names(JsonNode list) {
         List<String> names = new ArrayList<>();
         list.forEach(name -> names.add(name.asText()));

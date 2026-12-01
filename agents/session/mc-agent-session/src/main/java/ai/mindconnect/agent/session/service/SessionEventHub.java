@@ -224,6 +224,11 @@ public final class SessionEventHub implements SessionEventPublisher {
         }
     }
 
+    /** Lets go of what is kept for a session that is gone, in the namespace current now. */
+    public void forget(Session session) {
+        ancestors.remove(scope.namespace().value() + "/" + session.id().value());
+    }
+
     /** Keyed by the namespace: the same session id elsewhere is another session. */
     private Channel<Carried> streamChannel(SessionId root) {
         return channelRegistry.channel("stream/" + scope.namespace().value() + "/" + root.value());

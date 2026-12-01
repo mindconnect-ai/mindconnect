@@ -21,6 +21,10 @@ the values there are. The keys and values of earlier releases (`task-queue.store
 `agent.task-queue.run-workers`) are still read in 0.9.0, each with one warning at start naming
 its replacement — see [Environment variables](./environment-variables.md).
 
+How long finished turns stay in the task queue (`mindconnect.task-queue.retention`, an hour) and
+how long idle sessions are kept (`mindconnect.sessions.retention`, a day in memory, for good on
+files and in Postgres) is on [What is kept and what is cleaned up](./retention.md).
+
 ## One dependency
 
 ```xml

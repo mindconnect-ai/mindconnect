@@ -13,8 +13,10 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.InstallationSetting;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
@@ -45,12 +47,15 @@ final class SessionRuntimeFactory {
         List<Plugin> model = part.modelPlugin();
         // Made only when no plugin brings a queue, and then the runtime's to close.
         AtomicReference<LocalTaskQueue> local = new AtomicReference<>();
-        Supplier<TaskQueue> queue = () -> local.updateAndGet(made -> made != null ? made
-                : new LocalTaskQueue(new InMemoryTaskStore()));
         PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
+        Supplier<TaskQueue> queue = () -> local.updateAndGet(made -> made != null ? made
+                : new LocalTaskQueue(new InMemoryTaskStore())
+                        .withRetention(registry.setting(InstallationSetting.TASK_QUEUE_RETENTION))
+                        .withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL)));
         UserEventHub userEventHub = new UserEventHub(registry.supplier(SessionStore.class),
                 registry.supplier(ScopeSupplier.class));
         registry.contribute(SessionEventListener.class, userEventHub);
+        registry.contribute(SessionCleanup.class, userEventHub::forget);
         // Before any plugin is installed: one may read its settings while it installs.
         part.settingValues.forEach((setting, value) -> set(registry, setting, value));
         SessionPluginList.of(part, model, queue).forEach(registry::install);

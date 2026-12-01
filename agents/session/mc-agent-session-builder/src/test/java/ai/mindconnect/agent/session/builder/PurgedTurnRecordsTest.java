@@ -1,0 +1,159 @@
+package ai.mindconnect.agent.session.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.TurnService;
+
+/**
+ * The task queue in memory forgets a finished turn's records after the retention, and the session
+ * goes on as before: its messages stay, the readers of turns and status answer from what is left,
+ * and a new turn, a follow-up and a wait for idle work. A turn withdrawn while it stood in line and
+ * forgotten since does not hide the turn before it that still waits for an approval.
+ */
+@Timeout(60)
+class PurgedTurnRecordsTest {
+
+    /** Answers from a script, then with "Done.". */
+    private static final class ScriptedGateway implements ModelGateway {
+        private final Deque<TurnMessage> script = new ArrayDeque<>();
+
+        synchronized void add(TurnMessage answer) {
+            script.add(answer);
+        }
+
+        @Override
+        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+            return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()), Usage.of(10, 1));
+        }
+
+        @Override
+        public void cancel(String requestId) {
+        }
+    }
+
+    private static final AgentDefinition AGENT = new AgentDefinition("worker", "Works.", "You work.",
+            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final Duration LONG_ENOUGH = Duration.ofSeconds(10);
+
+    private final ScriptedGateway model = new ScriptedGateway();
+    private final SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model)
+            .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
+            .permissionRule(PermissionRule.ask("bash"))
+            .setting(InstallationSetting.TASK_QUEUE_RETENTION, Duration.ofMillis(1))
+            .setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL, Duration.ofMillis(50))
+            .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)
+            .without(SessionTitleGeneratorPlugin.class)
+            .build();
+
+    @AfterEach
+    void close() {
+        runtime.close();
+    }
+
+    @Test
+    void a_session_whose_turn_records_were_forgotten_reads_and_goes_on_as_before() throws Exception {
+        Session session = runtime.openSession(AGENT);
+        model.add(TurnMessage.assistant("Hello."));
+        TurnId first = turns().submit(TurnRequest.text(session.id(), "Hi."));
+        assertThat(turns().whenStopped(first).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+
+        forgotten(first);
+
+        assertThat(runtime.messages(session.id())).extracting(TurnMessage::text).containsExactly("Hi.", "Hello.");
+        assertThat(turns().find(first)).isEmpty();
+        assertThat(turns().messages(first)).isEmpty();
+        assertThat(turns().unfinishedTurn(session.id())).isEmpty();
+        assertThat(turns().openInterruptions(session.id())).isEmpty();
+        assertThat(turns().waitingMessages(session.id())).isEmpty();
+        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+
+        model.add(TurnMessage.assistant("Again."));
+        assertThat(runtime.ask(session.id(), "Once more.")).isEqualTo("Again.");
+        model.add(TurnMessage.assistant("And on."));
+        Turn followUp = runtime.followUp(session.id(), "Go on.");
+        assertThat(turns().whenStopped(followUp.id()).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+        assertThat(runtime.messages(session.id())).extracting(TurnMessage::text)
+                .containsExactly("Hi.", "Hello.", "Once more.", "Again.", "Go on.", "And on.");
+    }
+
+    @Test
+    void a_forgotten_follow_up_that_was_withdrawn_does_not_hide_the_turn_before_it_that_waits() throws Exception {
+        Session session = runtime.openSession(AGENT);
+        model.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        TurnId waiting = turns().submit(TurnRequest.text(session.id(), "Run it."));
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        Turn withdrawn = runtime.followUp(session.id(), "And then this.");
+        assertThat(turns().withdraw(session.id(), withdrawn.id().value())).isTrue();
+
+        forgotten(withdrawn.id());
+
+        assertThat(turns().unfinishedTurn(session.id())).map(Turn::id).contains(waiting);
+        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turns().openInterruptions(session.id())).extracting(Interruption::id).containsExactly("c1");
+        // The next turn stands behind the one that waits, not beside it.
+        Turn next = runtime.followUp(session.id(), "Now this.");
+        assertThat(turns().waitingMessages(session.id())).extracting(message -> message.text()).containsExactly("Now this.");
+        assertThat(turns().find(next.id()).orElseThrow().status()).isNotIn(TurnStatus.RUNNING, TurnStatus.COMPLETED);
+
+        model.add(TurnMessage.assistant("Ran it."));
+        model.add(TurnMessage.assistant("Did this."));
+        assertThat(turns().answer(session.id(), InterruptionAnswer.approve("c1"))).contains(waiting);
+
+        assertThat(turns().whenStopped(next.id()).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+        assertThat(runtime.messages(session.id())).extracting(TurnMessage::text)
+                .containsSubsequence("Run it.", "Ran it.", "Now this.", "Did this.")
+                .doesNotContain("And then this.");
+    }
+
+    /** Waits until the queue has forgotten the turn's records. */
+    private void forgotten(TurnId turnId) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + LONG_ENOUGH.toMillis();
+        while (turns().find(turnId).isPresent() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20);
+        }
+        assertThat(turns().find(turnId)).as("forgotten after the retention").isEmpty();
+    }
+
+    private TurnService turns() {
+        return runtime.turnService();
+    }
+}

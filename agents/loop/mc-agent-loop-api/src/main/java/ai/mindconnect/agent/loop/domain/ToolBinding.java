@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,6 +23,16 @@ import java.util.OptionalInt;
  *                 read: parameters fixed in advance, a description of its
  *                 own, whether a call has to be approved. Whoever resolves
  *                 the tool or rules on it reads its own keys
+ *
+ * <p>Where it takes effect: whether a call asks first ({@link #withNeedsApproval}) and whether the tool is
+ * held back ({@link #deferred}) hold wherever the agent runs. The tool's own name for another
+ * ({@link #forTool}), parameters fixed or required ({@link #withFixedParameter},
+ * {@link #withRequiredParameter}) and a description of its own ({@link #withDescription}) are applied where
+ * the tool is made for the agent from the tool registry: in an installation ({@code ManagementRuntimeBuilder},
+ * the Spring starters) and in a session runtime with the tool registry plugin. A loop
+ * ({@code AgentLoopBuilder}) and a session runtime that is handed its tools as they are
+ * ({@code SessionRuntimeBuilder.tool}) offer each tool under its own name, as it is. A result limit
+ * ({@link #withMaxResultChars}) holds where the tool result plugin is installed, as in every installation.
  */
 public record ToolBinding(String name, boolean deferred, Map<String, Object> metadata) {
 
@@ -37,6 +50,12 @@ public record ToolBinding(String name, boolean deferred, Map<String, Object> met
     public static final String OVERRIDES = "overrides";
     /** The key in {@link #metadata()} of how many characters a result of this tool may have for this agent. */
     public static final String MAX_RESULT_CHARS = "maxResultChars";
+    /** The key in {@link #overrides()} of the tool behind this binding, when the binding shows it under another name. */
+    public static final String TOOL = "tool";
+    /** The key in {@link #overrides()} of the parameters fixed in advance: a map of name to value. */
+    public static final String FIXED_PARAMETERS = "params";
+    /** The key in {@link #overrides()} of the parameters a call has to set: a list of names. */
+    public static final String REQUIRED_PARAMETERS = "requiredParams";
 
     public ToolBinding {
         metadata = Map.copyOf(metadata);
@@ -64,6 +83,86 @@ public record ToolBinding(String name, boolean deferred, Map<String, Object> met
                 : OptionalInt.empty();
     }
 
+    /**
+     * The tool behind this binding, when the model sees it under this binding's {@link #name()} instead;
+     * empty when the binding is the tool's own name. See {@link #forTool}.
+     */
+    public Optional<String> tool() {
+        return overrides().get(TOOL) instanceof String tool && !tool.isBlank() ? Optional.of(tool) : Optional.empty();
+    }
+
+    /** The parameters this agent fixes in advance, by name; none when it fixes none. See {@link #withFixedParameter}. */
+    public Map<String, Object> fixedParameters() {
+        if (!(overrides().get(FIXED_PARAMETERS) instanceof Map<?, ?> fixed)) {
+            return Map.of();
+        }
+        Map<String, Object> parameters = new LinkedHashMap<>();
+        fixed.forEach((parameter, value) -> parameters.put(String.valueOf(parameter), value));
+        return Collections.unmodifiableMap(parameters);
+    }
+
+    /** The parameters a call of this agent has to set, in the order named; none when it requires none. */
+    public List<String> requiredParameters() {
+        if (!(overrides().get(REQUIRED_PARAMETERS) instanceof Iterable<?> names)) {
+            return List.of();
+        }
+        List<String> parameters = new ArrayList<>();
+        for (Object name : names) {
+            String parameter = String.valueOf(name).strip();
+            if (!parameter.isEmpty() && !parameters.contains(parameter)) {
+                parameters.add(parameter);
+            }
+        }
+        return List.copyOf(parameters);
+    }
+
+    /**
+     * This binding as another name for {@code toolName}: the model sees the tool under this binding's
+     * {@link #name()}, and the call runs {@code toolName}. So one tool can stand in an agent twice, each
+     * time under its own name, with parameters fixed its own way.
+     */
+    public ToolBinding forTool(String toolName) {
+        return withOverride(TOOL, toolName);
+    }
+
+    /**
+     * This binding with the parameter {@code name} fixed to {@code value}: set before every call, over
+     * whatever the model passed, and left out of the parameters the model is offered — it cannot set
+     * what it never sees. Named as the tool behind the binding names it.
+     */
+    public ToolBinding withFixedParameter(String name, Object value) {
+        Map<String, Object> fixed = new LinkedHashMap<>(fixedParameters());
+        fixed.put(name, value);
+        return withOverride(FIXED_PARAMETERS, fixed);
+    }
+
+    /** {@link #withFixedParameter} for several parameters at once, beside those fixed already. */
+    public ToolBinding withFixedParameters(Map<String, ?> parameters) {
+        Map<String, Object> fixed = new LinkedHashMap<>(fixedParameters());
+        fixed.putAll(parameters);
+        return withOverride(FIXED_PARAMETERS, fixed);
+    }
+
+    /**
+     * This binding requiring the parameters {@code name}: the model is offered them as required, and a
+     * call that leaves one out is refused before the tool runs, with a result that says which. A parameter
+     * the tool does not have is not required.
+     */
+    public ToolBinding withRequiredParameter(String... name) {
+        List<String> required = new ArrayList<>(requiredParameters());
+        for (String parameter : name) {
+            if (!required.contains(parameter)) {
+                required.add(parameter);
+            }
+        }
+        return withOverride(REQUIRED_PARAMETERS, required);
+    }
+
+    /** This binding showing the model a result of this tool {@code limit} characters at a time, where results are paged. */
+    public ToolBinding withMaxResultChars(int limit) {
+        return withMetadata(MAX_RESULT_CHARS, limit);
+    }
+
     /** This binding with {@code value} under {@code key} in its metadata; a {@code null} value removes the key. */
     public ToolBinding withMetadata(String key, Object value) {
         Map<String, Object> changed = new HashMap<>(metadata);
@@ -83,6 +182,13 @@ public record ToolBinding(String name, boolean deferred, Map<String, Object> met
     /** This binding with what this agent configures for the tool. */
     public ToolBinding withOverrides(Map<String, Object> overrides) {
         return withMetadata(OVERRIDES, overrides);
+    }
+
+    /** This binding with {@code value} under {@code key} in what it configures for the tool, the rest kept. */
+    private ToolBinding withOverride(String key, Object value) {
+        Map<String, Object> overrides = new LinkedHashMap<>(overrides());
+        overrides.put(key, value);
+        return withOverrides(overrides);
     }
 
     /** This binding asking for approval of every call, or leaving that to the tool and the rules. */

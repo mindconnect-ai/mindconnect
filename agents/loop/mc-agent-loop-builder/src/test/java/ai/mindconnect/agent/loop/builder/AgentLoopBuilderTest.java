@@ -51,7 +51,8 @@ class AgentLoopBuilderTest {
     @Test
     void a_loop_with_neither_an_agent_nor_instructions_is_not_built() {
         assertThatThrownBy(() -> new AgentLoopBuilder().modelGateway(echo).build())
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("instructions(...)");
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("turnAgent(...)")
+                .hasMessageContaining("instructions(...)");
     }
 
     @Test

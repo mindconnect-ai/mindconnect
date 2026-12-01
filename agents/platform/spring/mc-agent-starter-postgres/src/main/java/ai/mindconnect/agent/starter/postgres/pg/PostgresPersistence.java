@@ -62,8 +62,8 @@ public final class PostgresPersistence {
     /**
      * The turns' tasks in the database, which several nodes share, each claiming with a lease; and what
      * they share, each session's line of turns, beside them — a restart that kept the turns must not
-     * forget their order. Finished tasks are kept for the task monitor unless
-     * {@code mindconnect.task-queue.retention} says otherwise.
+     * forget their order. Finished tasks are kept for the task monitor as long as
+     * {@code mindconnect.task-queue.retention} says, an hour unless set.
      */
     private static final class JdbcTaskQueue implements Plugin {
 
@@ -89,9 +89,8 @@ public final class PostgresPersistence {
                         .initSchema();
                 LocalTaskQueue queue = new LocalTaskQueue(store);
                 queue.addListener(LoggingTaskListener.failuresOnly());
-                queue.withRetention(environment.getProperty("mindconnect.task-queue.retention", Duration.class));
-                Optional.ofNullable(environment.getProperty("mindconnect.task-queue.maintenance-interval", Duration.class))
-                        .ifPresent(queue::withMaintenanceInterval);
+                queue.withRetention(registry.setting(InstallationSetting.TASK_QUEUE_RETENTION));
+                queue.withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL));
                 return queue;
             });
             registry.provide(SharedStateStore.class, () -> new JdbcSharedStateStore(registry.get(DataSource.class),

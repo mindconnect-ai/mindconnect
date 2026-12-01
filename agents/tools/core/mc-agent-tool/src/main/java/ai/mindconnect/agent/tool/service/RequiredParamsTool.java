@@ -41,8 +41,8 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
  */
 public final class RequiredParamsTool implements Tool {
 
-    /** Key inside {@link ToolBinding#overrides()} holding the list of names. */
-    public static final String OVERRIDE_KEY = "requiredParams";
+    /** Key inside {@link ToolBinding#overrides()} holding the list of names: {@link ToolBinding#REQUIRED_PARAMETERS}. */
+    public static final String OVERRIDE_KEY = ToolBinding.REQUIRED_PARAMETERS;
 
     private final Tool delegate;
     private final Set<String> required;
@@ -57,14 +57,7 @@ public final class RequiredParamsTool implements Tool {
         if (binding == null || delegate == null) {
             return delegate;
         }
-        if (!(binding.overrides().get(OVERRIDE_KEY) instanceof Iterable<?> raw)) {
-            return delegate;
-        }
-        Set<String> names = new LinkedHashSet<>();
-        for (Object name : raw) {
-            String s = String.valueOf(name).strip();
-            if (!s.isEmpty()) names.add(s);
-        }
+        Set<String> names = new LinkedHashSet<>(binding.requiredParameters());
         return names.isEmpty() ? delegate : new RequiredParamsTool(delegate, names);
     }
 

@@ -66,6 +66,7 @@ final class ManagementRuntimeFactory {
         Namespace startup = new Namespace(registry.setting(NamespacePlugin.DEFAULT_NAMESPACE));
         SessionRuntime runtime = StartupScope.call(scope, startup, sessionRuntimeBuilder::build);
         StartupMigrations.prepare(registry, scope, startup);
+        SessionRetentionSchedule.prepare(registry, scope, startup);
         return new PluginManagementRuntime(runtime, registry, scope);
     }
 }

@@ -26,8 +26,7 @@ class ConfigurationMetadataTest {
     private static final List<String> READ_BY_THE_STARTER = List.of(
             LlmConfigPropertyReader.PREFIX, LlmConfigPropertyReader.DEFAULT_CONFIG,
             "mindconnect.agent.stateless.llm-config-name", "mindconnect.sessions.delete-directory",
-            "mindconnect.task-queue.node-id", "mindconnect.task-queue.lease",
-            "mindconnect.task-queue.retention", "mindconnect.task-queue.maintenance-interval");
+            "mindconnect.task-queue.node-id", "mindconnect.task-queue.lease");
 
     /** The keys of earlier releases that are still read, each with the key that replaces it. */
     private static final List<String> FORMER = List.of(

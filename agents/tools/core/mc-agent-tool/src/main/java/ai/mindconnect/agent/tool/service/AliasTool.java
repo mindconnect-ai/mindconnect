@@ -26,8 +26,8 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
  */
 public final class AliasTool implements Tool {
 
-    /** Override key naming the registry tool to resolve instead of the agent-tool name. */
-    public static final String OVERRIDE_KEY = "tool";
+    /** Override key naming the registry tool to resolve instead of the agent-tool name: {@link ToolBinding#TOOL}. */
+    public static final String OVERRIDE_KEY = ToolBinding.TOOL;
 
     private final Tool delegate;
     private final String name;
@@ -39,9 +39,7 @@ public final class AliasTool implements Tool {
 
     /** The registry name to resolve for this agent tool: alias target, else the tool's own name. */
     public static String registryName(ToolBinding binding) {
-        return binding.overrides().get(OVERRIDE_KEY) instanceof String target && !target.isBlank()
-                ? target
-                : binding.name();
+        return binding.tool().orElse(binding.name());
     }
 
     /** Wraps {@code delegate} under the agent tool's name when aliased; identity otherwise. */

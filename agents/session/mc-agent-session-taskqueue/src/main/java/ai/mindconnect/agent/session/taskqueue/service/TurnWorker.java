@@ -132,6 +132,7 @@ final class TurnWorker implements TaskWorker {
         TurnOutcome outcome;
         try {
             if (sessionStore.messages(turn.sessionId(), turnId).isEmpty()) {
+                turnTaskMapper.began(turn);
                 sessionEventTranslator.began();
                 outcome = loop.start(context, TurnTaskMapper.userMessage(taskContext.task()));
             } else {

@@ -28,19 +28,11 @@ import ai.mindconnect.taskqueue.local.LocalTaskQueue;
  * {@code .lock} — one process per data directory. A turn that was mid model call when the
  * process stopped is failed when the next one starts (see {@link FileTaskStore}).
  *
- * <p>A finished task tree is removed {@link #RETENTION} after it ended: the store reads every
- * task file when it opens, so a program started per command would otherwise get slower with
- * its history.
+ * <p>A finished task tree is removed {@link InstallationSetting#TASK_QUEUE_RETENTION} after it ended,
+ * an hour unless set: the store reads every task file when it opens, so a program started per command
+ * would otherwise get slower with its history.
  */
 public final class FileTaskQueuePlugin implements Plugin {
-
-    /**
-     * How long a finished task tree stays readable. What reads one is short-lived — the caller of a
-     * turn reading its outcome, a woken report of a background sub-agent — except the walk along a
-     * session's line of turns, which passes a turn withdrawn while it waited only as long as the
-     * turn before it still waits: an approval does so up to its time limit, 10 minutes by default.
-     */
-    static final Duration RETENTION = Duration.ofHours(1);
 
     private FileTaskStore fileTaskStore;
     private FileSharedStateStore sharedState;
@@ -58,7 +50,8 @@ public final class FileTaskQueuePlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(InstallationSetting.DATA_DIRECTORY);
+        return List.of(InstallationSetting.DATA_DIRECTORY, InstallationSetting.TASK_QUEUE_RETENTION,
+                InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL);
     }
 
     @Override
@@ -66,10 +59,14 @@ public final class FileTaskQueuePlugin implements Plugin {
         // Made on first use, when the data directory and the mapper's modules are known.
         registry.provide(TaskQueue.class, () -> {
             fileTaskStore = new FileTaskStore(directory(registry).resolve("tasks"), registry.get(JsonMapperFactory.class));
-            // Once here as well: the queue first purges after its first maintenance interval, which a
-            // process started for one command does not live to see.
-            fileTaskStore.purgeTerminal(Instant.now().minus(RETENTION));
-            queue = new LocalTaskQueue(fileTaskStore).withRetention(RETENTION);
+            Duration retention = registry.setting(InstallationSetting.TASK_QUEUE_RETENTION);
+            if (retention.isPositive()) {
+                // Once here as well: the queue first purges after its first maintenance interval, which a
+                // process started for one command does not live to see.
+                fileTaskStore.purgeTerminal(Instant.now().minus(retention));
+            }
+            queue = new LocalTaskQueue(fileTaskStore).withRetention(retention)
+                    .withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL));
             return queue;
         });
         registry.provide(SharedStateStore.class, () -> {

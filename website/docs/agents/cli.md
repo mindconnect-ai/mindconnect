@@ -153,7 +153,8 @@ approvals, the default `model`), `llm-configs/` and the data under `data/`
 working directory: `AGENTS.md`, `.mindconnect/skills`, `.mindconnect/agents`
 and `.mindconnect/settings.json`. `file_write`, `file_edit`, `bash` and every
 other tool that changes something ask first unless a permission rule allows
-them. An approval has no time limit.
+them. An approval waits seven days for an answer, then the call is rejected as
+by a user; `MC_APPROVAL_TIME_LIMIT` sets another limit (`12h`, `30d`; `-1s` for none).
 
 The built-in agent `assistant`, used when `session open` names none, has the
 tools of a coding harness: `file_read`, `file_write`, `file_edit`, `file_list`,

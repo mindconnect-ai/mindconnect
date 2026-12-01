@@ -26,6 +26,7 @@ import ai.mindconnect.taskqueue.TaskFailure;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskSubmission;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
+import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 
 /**
@@ -46,7 +47,8 @@ class StoredTurnShapeTest {
                         "outputTokens":2,"rounds":3,"answer":null}}""";
 
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
-    private final TurnTaskMapper turns = new TurnTaskMapper(queue, ScopeSupplier.fixed(new Namespace("test")));
+    private final TurnTaskMapper turns = new TurnTaskMapper(queue, ScopeSupplier.fixed(new Namespace("test")),
+            new SessionTurnOrder(new InMemorySharedStateStore(), ScopeSupplier.fixed(new Namespace("test"))));
 
     @AfterEach
     void close() {

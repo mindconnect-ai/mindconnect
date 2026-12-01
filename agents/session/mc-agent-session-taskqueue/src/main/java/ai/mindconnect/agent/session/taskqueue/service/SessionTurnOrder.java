@@ -22,6 +22,9 @@ final class SessionTurnOrder {
 
     private static final String FIRST = "first";
     private static final String LAST = "last";
+    private static final String AFTER = "after:";
+    /** The turn of the line that began to run last: every turn before it had ended by then. */
+    private static final String BEGUN = "begun";
 
     private final SharedStateStore state;
     private final ScopeSupplier scope;
@@ -40,7 +43,7 @@ final class SessionTurnOrder {
         Optional<String> next = last;
         while (next.isPresent()) {
             last = next;
-            next = state.get(line, "after:" + last.get()).map(String::valueOf);
+            next = state.get(line, AFTER + last.get()).map(String::valueOf);
         }
         return last.map(TurnId::of);
     }
@@ -51,11 +54,43 @@ final class SessionTurnOrder {
         // LAST is only a hint where the end is — it may lag behind, which
         // costs a few steps along the chain and never a wrong place.
         String previous = state.get(line, LAST).map(String::valueOf).orElse(FIRST);
-        while (!state.putIfAbsent(line, "after:" + previous, turnId.value())) {
-            previous = String.valueOf(state.get(line, "after:" + previous).orElseThrow());
+        while (!state.putIfAbsent(line, AFTER + previous, turnId.value())) {
+            previous = String.valueOf(state.get(line, AFTER + previous).orElseThrow());
         }
         state.put(line, LAST, turnId.value());
         return FIRST.equals(previous) ? Optional.empty() : Optional.of(TurnId.of(previous));
+    }
+
+    /** Notes that the turn has begun to run, which it does only once every turn before it has ended. */
+    void began(SessionId sessionId, TurnId turnId) {
+        state.put(lineOf(sessionId), BEGUN, turnId.value());
+    }
+
+    /**
+     * The turn of the line that began to run last; empty in a line where none has, or one kept before
+     * this was noted. A turn behind it in the line that is gone from the queue never ran: it was
+     * withdrawn while it stood in line, and the turns before it may still be unfinished.
+     */
+    Optional<TurnId> lastBegun(SessionId sessionId) {
+        return state.get(lineOf(sessionId), BEGUN).map(String::valueOf).map(TurnId::of);
+    }
+
+    /**
+     * The turn lined up right before {@code turnId}, read from the line itself, for a turn whose task
+     * the queue has forgotten; empty for the first turn of the line.
+     */
+    Optional<TurnId> before(SessionId sessionId, TurnId turnId) {
+        return state.all(lineOf(sessionId)).entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith(AFTER) && turnId.value().equals(String.valueOf(entry.getValue())))
+                .map(entry -> entry.getKey().substring(AFTER.length()))
+                .filter(previous -> !FIRST.equals(previous))
+                .map(TurnId::of)
+                .findFirst();
+    }
+
+    /** Forgets the session's line, for a session that is gone; how many entries it had. */
+    int clear(SessionId sessionId) {
+        return state.clear(lineOf(sessionId));
     }
 
     private String lineOf(SessionId sessionId) {

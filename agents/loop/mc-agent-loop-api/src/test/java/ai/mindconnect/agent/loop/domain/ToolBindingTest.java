@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -51,5 +52,63 @@ class ToolBindingTest {
         assertThat(written.withDescription(null).withNeedsApproval(false)
                 .withMetadata(ToolBinding.MAX_RESULT_CHARS, null).metadata())
                 .isEqualTo(Map.of("overrides", Map.of("baseDir", "docs")));
+    }
+
+    @Test
+    void a_binding_for_another_tool_names_that_tool_and_keeps_its_own_name() {
+        ToolBinding contracts = ToolBinding.of("search_contracts").forTool("search_archive");
+
+        assertThat(contracts.name()).isEqualTo("search_contracts");
+        assertThat(contracts.tool()).contains("search_archive");
+        assertThat(contracts.overrides()).isEqualTo(Map.of("tool", "search_archive"));
+        assertThat(ToolBinding.of("glob").tool()).isEmpty();
+        assertThat(ToolBinding.of("glob").withOverrides(Map.of("tool", " ")).tool()).isEmpty();
+    }
+
+    @Test
+    void fixed_parameters_add_up_and_a_later_value_of_one_replaces_the_earlier() {
+        ToolBinding fixed = ToolBinding.of("search_archive")
+                .withFixedParameter("collection", "contracts")
+                .withFixedParameters(Map.of("limit", 5))
+                .withFixedParameter("collection", "invoices");
+
+        assertThat(fixed.fixedParameters()).isEqualTo(Map.of("collection", "invoices", "limit", 5));
+        assertThat(fixed.overrides()).isEqualTo(Map.of("params", Map.of("collection", "invoices", "limit", 5)));
+        assertThat(ToolBinding.of("glob").fixedParameters()).isEmpty();
+    }
+
+    @Test
+    void required_parameters_add_up_once_each_in_the_order_named() {
+        ToolBinding required = ToolBinding.of("web_read").withRequiredParameter("query", "site")
+                .withRequiredParameter("query");
+
+        assertThat(required.requiredParameters()).containsExactly("query", "site");
+        assertThat(required.overrides()).isEqualTo(Map.of("requiredParams", List.of("query", "site")));
+        assertThat(ToolBinding.of("glob").requiredParameters()).isEmpty();
+    }
+
+    @Test
+    void the_named_withers_keep_what_else_is_configured_and_write_a_result_limit() {
+        ToolBinding configured = ToolBinding.of("search_contracts")
+                .withOverrides(Map.of("baseDir", "docs"))
+                .forTool("search_archive")
+                .withFixedParameter("collection", "contracts")
+                .withRequiredParameter("query")
+                .withMaxResultChars(2000);
+
+        assertThat(configured.overrides()).isEqualTo(Map.of("baseDir", "docs", "tool", "search_archive",
+                "params", Map.of("collection", "contracts"), "requiredParams", List.of("query")));
+        assertThat(configured.maxResultChars()).hasValue(2000);
+    }
+
+    @Test
+    void the_readers_read_the_overrides_as_a_stored_agent_keeps_them() {
+        ToolBinding stored = new ToolBinding("search_invoices", false, Map.of("overrides", Map.of(
+                "tool", "search_archive", "params", Map.of("collection", "invoices"),
+                "requiredParams", List.of("query", " ", "query"))));
+
+        assertThat(stored.tool()).contains("search_archive");
+        assertThat(stored.fixedParameters()).isEqualTo(Map.of("collection", "invoices"));
+        assertThat(stored.requiredParameters()).containsExactly("query");
     }
 }

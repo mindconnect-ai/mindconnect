@@ -32,8 +32,8 @@ import java.util.Map;
  */
 public final class PinnedParamsTool implements Tool {
 
-    /** Key inside {@link ToolBinding#overrides()} holding the pinned map. */
-    public static final String OVERRIDE_KEY = "params";
+    /** Key inside {@link ToolBinding#overrides()} holding the pinned map: {@link ToolBinding#FIXED_PARAMETERS}. */
+    public static final String OVERRIDE_KEY = ToolBinding.FIXED_PARAMETERS;
 
     private final Tool delegate;
     private final Map<String, Object> pinned;
@@ -48,12 +48,8 @@ public final class PinnedParamsTool implements Tool {
         if (binding == null || delegate == null) {
             return delegate;
         }
-        if (!(binding.overrides().get(OVERRIDE_KEY) instanceof Map<?, ?> map) || map.isEmpty()) {
-            return delegate;
-        }
-        Map<String, Object> pinned = new LinkedHashMap<>();
-        map.forEach((k, v) -> pinned.put(String.valueOf(k), v));
-        return new PinnedParamsTool(delegate, pinned);
+        Map<String, Object> pinned = binding.fixedParameters();
+        return pinned.isEmpty() ? delegate : new PinnedParamsTool(delegate, pinned);
     }
 
     @Override

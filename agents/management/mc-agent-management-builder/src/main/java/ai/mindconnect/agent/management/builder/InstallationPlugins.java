@@ -1,9 +1,11 @@
 package ai.mindconnect.agent.management.builder;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
 import ai.mindconnect.agent.management.ManagementPlugin;
+import ai.mindconnect.agent.management.retention.SessionRetentionPlugin;
 import ai.mindconnect.agent.migration.plugin.MigrationPlugin;
 import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
@@ -35,7 +37,10 @@ final class InstallationPlugins {
         List<Plugin> plugins = new ArrayList<>(List.of(new MigrationPlugin(), new LlmCallTracePlugin(),
                 new ToolRegistryPlugin()));
         plugins.addAll(DirectoryPlugins.of(sessionRuntimeBuilder, registry, part));
-        plugins.addAll(List.of(new ManagementPlugin(), new AttachmentPlugin(), new ToolResultPlugin(),
+        // Sessions in memory, kept a day unless set otherwise, where store() was called without a store.
+        Duration sessionRetention = part.stores != null && part.stores.isEmpty()
+                ? SessionRetentionPlugin.IN_MEMORY_RETENTION : Duration.ZERO;
+        plugins.addAll(List.of(new ManagementPlugin(), new SessionRetentionPlugin(sessionRetention), new AttachmentPlugin(), new ToolResultPlugin(),
                 new TodoPlugin(), new UserMemoryPlugin()));
         plugins.addAll(files ? FilePersistence.plugins() : part.stores);
         plugins.add(new NamespacePlugin());

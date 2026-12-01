@@ -195,7 +195,7 @@ public final class AgentLoopBuilder {
 
     /**
      * An agent other agents can find by name: one an agent may hand a task to when it names it
-     * ({@code AgentDefinition.withSubAgents}), or name as its reviewer; from a directory:
+     * ({@code AgentDefinition.withSubAgents}); from a directory:
      * {@link #agentDirectory}. It is not what answers — that is the turn agent
      * ({@link #turnAgent}) or the agent a session is opened with.
      */
@@ -261,7 +261,7 @@ public final class AgentLoopBuilder {
                     + "chatGateway(LlmChatGateway) or modelGateway(ModelGateway) before build()");
         }
         if (agent == null && instructions == null) {
-            throw new IllegalStateException("A loop needs an agent or instructions: call agent(...) or "
+            throw new IllegalStateException("A loop needs an agent or instructions: call turnAgent(...) or "
                     + "instructions(...) before build()");
         }
         builtInTools.forEach(made -> toolResolver(made.apply(setting ->

@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.agent.session.domain.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
@@ -18,6 +19,7 @@ import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -78,7 +80,9 @@ public final class TaskQueuePlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(RUN_WORKERS);
+        // The queue's own settings, read by whichever plugin makes the queue: declared here, where every runtime has them.
+        return List.of(RUN_WORKERS, InstallationSetting.TASK_QUEUE_RETENTION,
+                InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL);
     }
 
     @Override
@@ -90,6 +94,10 @@ public final class TaskQueuePlugin implements Plugin {
                 registry.get(SessionStore.class), registry.get(ScopeSupplier.class),
                 () -> registry.all(SessionEventListener.class)));
         registry.provide(SessionEventPublisher.class, () -> registry.get(SessionEventHub.class));
+        // A session that is deleted takes its unfinished turns, its line of turns and what the hub kept for it along.
+        registry.contribute(SessionCleanup.class, session -> new SessionTurnCleanup(queue.get(),
+                registry.get(SharedStateStore.class), registry.get(ScopeSupplier.class)).deleted(session));
+        registry.contribute(SessionCleanup.class, session -> registry.get(SessionEventHub.class).forget(session));
         // The turn service is asked at the time of a fork, when it is built: it is not needed to open one.
         registry.provide(SessionService.class, () -> new DefaultSessionService(
                 registry.get(SessionStore.class), registry.get(SessionRepository.class),
@@ -114,7 +122,8 @@ public final class TaskQueuePlugin implements Plugin {
             TurnAcceptor acceptor = new TurnAcceptor(sessionStore,
                     () -> registry.all(ModelSettingsResolver.class), hookRunner);
             ScopeSupplier scope = registry.get(ScopeSupplier.class);
-            TurnTaskMapper turnTaskMapper = new TurnTaskMapper(queue, scope);
+            TurnTaskMapper turnTaskMapper = new TurnTaskMapper(queue, scope,
+                    new SessionTurnOrder(registry.get(SharedStateStore.class), scope));
             ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
                     registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper,
                     new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, sessionEventHub));

@@ -158,6 +158,46 @@ com.example.tools.wordcount.WordCountToolFactory
 That's it. On startup the runtime loads every `ToolFactory`, and `word_count`
 becomes available to any agent that lists it.
 
+## One tool, several uses: names, fixed and required parameters
+
+An agent can use one tool under a name of its own, with parameters fixed in advance, with
+parameters made required, and with a description of its own — the tool itself stays as it is. The
+agent says so in its `ToolBinding`s:
+
+```java
+AgentDefinition clerk = AgentDefinition.of("clerk", "Finds contracts and invoices.",
+        "Answer from what the searches return, in one sentence.").withToolBindings(
+        ToolBinding.of("search_contracts").forTool("search_archive")
+                .withFixedParameter("collection", "contracts")
+                .withDescription("Searches the company's contracts."),
+        ToolBinding.of("search_invoices").forTool("search_archive")
+                .withFixedParameter("collection", "invoices")
+                .withRequiredParameter("year"));
+```
+
+| Method | What the model sees | What the tool gets |
+| --- | --- | --- |
+| `forTool("search_archive")` | the tool under the binding's name, `search_contracts` | the call, as `search_archive` |
+| `withFixedParameter("collection", "contracts")` | no `collection` parameter | `collection = contracts`, whatever the model sent |
+| `withRequiredParameter("year")` | `year` among the required parameters | nothing, when a call leaves `year` out: the model reads that it is required and calls again |
+| `withDescription("…")` | this description in place of the tool's | — |
+| `withNeedsApproval(true)` | — | the call only after a person approved it |
+| `withMaxResultChars(2000)` | a long result 2000 characters at a time, the rest with `fetch_tool_result` | — |
+
+`tool()`, `fixedParameters()` and `requiredParameters()` read them back. They are stored where a
+stored agent has always kept them, under the binding's `overrides` (`tool`, `params`,
+`requiredParams`), so an agent written as JSON reads the same. `withTools("a", "b")` and
+`withToolBindings(…)` each set all of an agent's tools: a plain tool beside configured ones is
+`ToolBinding.of("glob")` in the same list.
+
+The name, the fixed and required parameters and the description are applied where a tool is made for
+the agent from the **tool registry**: in an installation (`ManagementRuntimeBuilder`, the Spring
+starters, the Admin UI) and in a session runtime with the tool registry plugin. A loop
+(`AgentLoopBuilder`) and a `SessionRuntimeBuilder` that is handed its tools with `tool(…)` offer each
+tool under its own name, as it is; there a binding only picks the tool by its name, asks first
+(`withNeedsApproval`) or holds it back (`deferred`). `ToolBindingDemo` in `mc-agent-management-demo`
+runs the snippet above and prints what the model is offered and what the tool gets.
+
 ## A tool that changes things
 
 A tool that only reads — `word_count`, a search, a lookup — keeps the default and

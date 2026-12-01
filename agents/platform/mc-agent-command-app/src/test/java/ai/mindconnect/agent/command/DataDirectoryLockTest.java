@@ -34,7 +34,7 @@ class DataDirectoryLockTest {
     @Test
     void a_data_directory_held_by_another_runtime_ends_the_call_with_exit_three_before_any_work() {
         CommandRunner mc = new CommandRunner(home, project, scripted);
-        try (ManagementRuntime holder = new RuntimeOpener(scripted).open(home, Duration.ZERO, false)) {
+        try (ManagementRuntime holder = new RuntimeOpener(scripted, GlobalOptions.APPROVAL_TIME_LIMIT).open(home, Duration.ZERO, false)) {
             Outcome opened = mc.run("session", "open");
 
             assertThat(opened.exitCode()).isEqualTo(3);
@@ -48,7 +48,7 @@ class DataDirectoryLockTest {
     @Test
     void with_wait_the_call_goes_on_once_the_other_runtime_has_let_go() throws Exception {
         CommandRunner mc = new CommandRunner(home, project, scripted);
-        ManagementRuntime holder = new RuntimeOpener(scripted).open(home, Duration.ZERO, false);
+        ManagementRuntime holder = new RuntimeOpener(scripted, GlobalOptions.APPROVAL_TIME_LIMIT).open(home, Duration.ZERO, false);
         CompletableFuture<Void> released = CompletableFuture.runAsync(holder::close,
                 CompletableFuture.delayedExecutor(700, TimeUnit.MILLISECONDS));
 

@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.session.domain;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Locale;
 import java.util.Set;
 
@@ -36,6 +37,26 @@ public final class InstallationSetting {
             "where the turns' task queue keeps its tasks: memory, file or postgres; memory unless set, "
                     + "whatever persistence says", text -> oneOf(text, Set.of(MEMORY, FILE, POSTGRES), "a task queue"))
             .formerly("task-queue.store").formerValue("jdbc", POSTGRES).defaultsTo(MEMORY);
+
+    /**
+     * How long the record of a finished task tree — a turn with its tool calls and sub-agents — stays in the
+     * task queue before it is forgotten; zero or negative keeps it forever. Its messages stay with the session:
+     * the record only answers "how did this turn end" while somebody may still ask, and a queue that keeps
+     * every record grows by every turn and reads them all on every look. Read by every queue the runtime
+     * makes, in memory, on files and in Postgres.
+     */
+    public static final Setting<Duration> TASK_QUEUE_RETENTION = Setting.duration("task-queue.retention",
+            "how long a finished turn's task records stay in the task queue, e.g. 1h; 0 keeps them forever")
+            .defaultsTo(Duration.ofHours(1));
+
+    /**
+     * How often the task queue renews its leases, takes back expired ones and forgets what is past
+     * {@link #TASK_QUEUE_RETENTION}; well under the lease of a queue in Postgres.
+     */
+    public static final Setting<Duration> TASK_QUEUE_MAINTENANCE_INTERVAL = Setting.duration(
+            "task-queue.maintenance-interval",
+            "how often the task queue renews leases, reclaims expired ones and forgets old records, e.g. 20s")
+            .defaultsTo(Duration.ofSeconds(20));
 
     /**
      * Where the uploads go: {@code file} under the data directory, {@code postgres} or a backend registered

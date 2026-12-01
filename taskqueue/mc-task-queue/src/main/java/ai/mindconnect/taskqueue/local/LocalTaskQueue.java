@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -53,7 +54,8 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     private final TaskStore store;
     private final Semaphore semaphore;   // null = unbounded
     private final Map<String, TaskWorker> workers = new ConcurrentHashMap<>();
-    private final Map<String, CompletableFuture<TaskRecord>> awaiters = new ConcurrentHashMap<>();
+    /** Each await's own future, so one that gives up takes only itself away. */
+    private final Map<String, Set<CompletableFuture<TaskRecord>>> awaiters = new ConcurrentHashMap<>();
     private final List<TaskListener> listeners = new CopyOnWriteArrayList<>();
     private final List<TaskAdvisor> advisors = new CopyOnWriteArrayList<>();
     private final Map<String, Thread> runningThreads = new ConcurrentHashMap<>();
@@ -111,10 +113,11 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
      * forgets them ({@link TaskStore#purgeTerminal}). Off by default: the
      * record is the answer to "what happened", and throwing answers away is
      * the operator's call — this setting IS that call, made once instead of
-     * per sweep.
+     * per sweep. {@code null}, zero or a negative duration keeps them forever.
      */
     public LocalTaskQueue withRetention(Duration keepTerminal) {
-        this.retention = keepTerminal;
+        this.retention = keepTerminal == null || keepTerminal.isZero() || keepTerminal.isNegative()
+                ? null : keepTerminal;
         return this;
     }
 
@@ -196,15 +199,14 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                 .orElseThrow(() -> new TaskQueueException("Unknown task " + taskId
                         + " — never submitted here, or already forgotten under the retention setting"));
         if (current.status().terminal()) return current;
-        CompletableFuture<TaskRecord> future =
-                awaiters.computeIfAbsent(taskId, id -> new CompletableFuture<>());
-        // re-check after registering — the task may have finished in between
-        TaskRecord recheck = store.find(taskId).orElseThrow();
-        if (recheck.status().terminal()) {
-            awaiters.remove(taskId);
-            return recheck;
-        }
+        CompletableFuture<TaskRecord> future = new CompletableFuture<>();
+        awaiters.computeIfAbsent(taskId, id -> ConcurrentHashMap.newKeySet()).add(future);
         try {
+            // re-check after registering — the task may have finished in between
+            TaskRecord recheck = store.find(taskId).orElseThrow();
+            if (recheck.status().terminal()) {
+                return recheck;
+            }
             return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             throw new TaskQueueException("Timed out awaiting task " + taskId + " after " + timeout);
@@ -213,7 +215,18 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             throw new TaskQueueException("Interrupted awaiting task " + taskId);
         } catch (ExecutionException e) {
             throw new TaskQueueException("Await failed for task " + taskId + ": " + e.getMessage());
+        } finally {
+            // An await that gave up leaves nothing behind for a task that may never end.
+            awaiters.computeIfPresent(taskId, (id, futures) -> {
+                futures.remove(future);
+                return futures.isEmpty() ? null : futures;
+            });
         }
+    }
+
+    /** How many tasks somebody awaits right now; an await that returned or gave up is not counted. */
+    int awaitedTaskCount() {
+        return awaiters.size();
     }
 
     @Override
@@ -506,8 +519,8 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     }
 
     private void completeAwaiters(TaskRecord terminal) {
-        CompletableFuture<TaskRecord> future = awaiters.remove(terminal.id());
-        if (future != null) future.complete(terminal);
+        Set<CompletableFuture<TaskRecord>> futures = awaiters.remove(terminal.id());
+        if (futures != null) futures.forEach(future -> future.complete(terminal));
     }
 
     private void signal() {

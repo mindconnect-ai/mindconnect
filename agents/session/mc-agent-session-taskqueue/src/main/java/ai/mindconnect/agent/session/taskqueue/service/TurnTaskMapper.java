@@ -63,10 +63,13 @@ final class TurnTaskMapper {
 
     private final TaskQueue queue;
     private final ScopeSupplier scope;
+    private final SessionTurnOrder order;
 
-    TurnTaskMapper(TaskQueue queue, ScopeSupplier scope) {
+    /** @param order the sessions' lines of turns, which say where a turn whose task is forgotten stood */
+    TurnTaskMapper(TaskQueue queue, ScopeSupplier scope, SessionTurnOrder order) {
         this.queue = queue;
         this.scope = scope;
+        this.order = order;
     }
 
     // ── a turn as a task ────────────────────────────────────────────────────
@@ -116,11 +119,73 @@ final class TurnTaskMapper {
      * before it, which may still run.
      */
     Optional<TurnId> stillAhead(TaskRecord task) {
-        Optional<TaskRecord> ahead = Optional.ofNullable((String) task.payload().get(AFTER)).flatMap(queue::get);
-        while (ahead.isPresent() && cancelledInLine(ahead.get())) {
-            ahead = Optional.ofNullable((String) ahead.get().payload().get(AFTER)).flatMap(queue::get);
+        SessionId sessionId = SessionId.of((String) task.payload().get(SESSION_ID));
+        Optional<TurnId> lastBegun = order.lastBegun(sessionId);
+        if (lastBegun.filter(begun -> begun.value().equals(task.id())).isPresent()) {
+            return Optional.empty();                    // it has begun: whatever stood before it has ended
         }
-        return ahead.filter(previous -> !previous.status().terminal()).map(previous -> TurnId.of(previous.id()));
+        Optional<TurnId> aheadId = Optional.ofNullable((String) task.payload().get(AFTER)).map(TurnId::of);
+        while (aheadId.isPresent()) {
+            Optional<TaskRecord> ahead = queue.get(aheadId.get().value());
+            if (ahead.isEmpty()) {
+                // Forgotten, so it has ended; one that never ran held only its place in the line.
+                if (!neverRan(aheadId.get(), lastBegun)) {
+                    return Optional.empty();
+                }
+                aheadId = order.before(sessionId, aheadId.get());
+            } else if (cancelledInLine(ahead.get())) {
+                aheadId = Optional.ofNullable((String) ahead.get().payload().get(AFTER)).map(TurnId::of);
+            } else {
+                return ahead.filter(previous -> !previous.status().terminal()).map(previous -> TurnId.of(previous.id()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The turns of the session's line that have not ended, oldest first: the one underway, or whose way
+     * is free, then those that stand behind it. Read from the end of the line back to the first turn
+     * that ended after it ran; a turn cancelled while it stood in line is passed over, whether its task
+     * is still there or already forgotten.
+     */
+    List<Turn> unfinishedTurns(SessionId sessionId) {
+        List<Turn> unfinished = new ArrayList<>();
+        Optional<TurnId> lastBegun = order.lastBegun(sessionId);
+        boolean pastBegun = false;
+        Optional<TurnId> next = order.last(sessionId);
+        while (next.isPresent()) {
+            TurnId turnId = next.get();
+            Optional<Turn> turn = turn(turnId);
+            if (turn.isEmpty()) {
+                if (pastBegun || !neverRan(turnId, lastBegun)) {
+                    break;
+                }
+                next = order.before(sessionId, turnId);
+                continue;
+            }
+            if (turn.get().status().isFinal() && !cancelledInLine(turnId)) {
+                break;
+            }
+            if (!turn.get().status().isFinal()) {
+                unfinished.addFirst(turn.get());
+            }
+            pastBegun = pastBegun || lastBegun.filter(turnId::equals).isPresent();
+            next = before(turnId);
+        }
+        return unfinished;
+    }
+
+    /** Notes in its session's line that the turn begins to run. */
+    void began(Turn turn) {
+        order.began(turn.sessionId(), turn.id());
+    }
+
+    /**
+     * Whether a turn the queue has forgotten never ran: it stands behind the turn that began last.
+     * Without a turn that began — a line kept before that was noted — it is taken to have run.
+     */
+    private static boolean neverRan(TurnId forgotten, Optional<TurnId> lastBegun) {
+        return lastBegun.filter(begun -> !begun.equals(forgotten)).isPresent();
     }
 
     /** Whether the turn was cancelled before it ever ran — a follow-up withdrawn while it waited for its turn. */

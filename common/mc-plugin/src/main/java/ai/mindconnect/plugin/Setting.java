@@ -93,13 +93,19 @@ public record Setting<T>(String key, String description, Function<String, T> par
         return of(key, description, text -> Path.of(text.strip()));
     }
 
-    /** {@code PT10M}, or as properties are often written: {@code 10m}, {@code 20s}, {@code 500ms}, {@code 1h}, {@code 1d}. */
+    /**
+     * {@code PT10M}, or as properties are often written: {@code 10m}, {@code 20s}, {@code 500ms}, {@code 1h},
+     * {@code 1d}; a number without a unit is milliseconds, as Spring reads it, so {@code 0} is zero.
+     */
     public static Setting<Duration> duration(String key, String description) {
         return of(key, description, text -> {
             String value = text.strip().toLowerCase(Locale.ROOT);
             try {
-                if (value.startsWith("p")) {
+                if (value.startsWith("p") || value.startsWith("-p")) {
                     return Duration.parse(value.toUpperCase(Locale.ROOT));
+                }
+                if (value.matches("-?\\d+")) {
+                    return Duration.ofMillis(Long.parseLong(value));
                 }
                 if (value.endsWith("ms")) {
                     return Duration.ofMillis(Long.parseLong(value.substring(0, value.length() - 2)));
