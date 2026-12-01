@@ -15,8 +15,6 @@ import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpServerReposito
 import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
 import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
 import ai.mindconnect.mcp.gateway.port.in.McpGateway;
-import ai.mindconnect.mcp.proxy.McpProxy;
-import ai.mindconnect.mcp.proxy.McpSessionRegistry;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
 
 /**
@@ -49,12 +47,10 @@ public final class McpToolResolver implements ToolResolver, AutoCloseable {
     /** As {@link #of(McpServer...)}, for servers gathered at run time. */
     public static McpToolResolver of(List<McpServer> servers) {
         ScopeSupplier scope = ScopeSupplier.local();
-        McpProxy proxy = new SdkMcpProxy();
-        McpSessionRegistry mcpSessionRegistry = new McpSessionRegistry(proxy);
-        LocalMcpGateway gateway = new LocalMcpGateway(
+        LocalMcpGateway gateway = LocalMcpGateway.withOwnSessionRegistry(
                 new InMemoryMcpServerRepository(servers.stream().map(McpServer::registration).toList()),
-                proxy, mcpSessionRegistry, new InMemoryMcpDiscoveryStore(), scope, "none", new McpStartPolicy(true, false));
-        return over(gateway, scope, List.of(gateway, mcpSessionRegistry));
+                new SdkMcpProxy(), new InMemoryMcpDiscoveryStore(), scope, "none", new McpStartPolicy(true, false));
+        return over(gateway, scope, List.of(gateway));
     }
 
     /**

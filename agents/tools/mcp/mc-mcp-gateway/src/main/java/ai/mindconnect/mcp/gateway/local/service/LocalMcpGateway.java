@@ -57,6 +57,8 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
     private final ScopeSupplier scope;
     private final McpProxy proxy;
     private final McpSessionRegistry mcpSessionRegistry;
+    /** Whether {@link #close} shuts the session registry down: only when this gateway made it. */
+    private final boolean ownsSessionRegistry;
     private final McpDiscoveryCache discoveryCache;
     private final McpTargetEndpoints endpoints;
 
@@ -82,10 +84,36 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
                            ScopeSupplier scope,
                            String containerRuntime,
                            McpStartPolicy startPolicy) {
+        this(repository, proxy, mcpSessionRegistry, false, mcpDiscoveryStore, scope, containerRuntime, startPolicy);
+    }
+
+    /**
+     * A gateway with a session registry of its own over {@code proxy}; closing the gateway shuts that
+     * registry down as well.
+     */
+    public static LocalMcpGateway withOwnSessionRegistry(McpServerRepository repository,
+                                                         McpProxy proxy,
+                                                         McpDiscoveryStore mcpDiscoveryStore,
+                                                         ScopeSupplier scope,
+                                                         String containerRuntime,
+                                                         McpStartPolicy startPolicy) {
+        return new LocalMcpGateway(repository, proxy, new McpSessionRegistry(proxy), true, mcpDiscoveryStore, scope,
+                containerRuntime, startPolicy);
+    }
+
+    private LocalMcpGateway(McpServerRepository repository,
+                            McpProxy proxy,
+                            McpSessionRegistry mcpSessionRegistry,
+                            boolean ownsSessionRegistry,
+                            McpDiscoveryStore mcpDiscoveryStore,
+                            ScopeSupplier scope,
+                            String containerRuntime,
+                            McpStartPolicy startPolicy) {
         this.repository = repository;
         this.scope = scope;
         this.proxy = proxy;
         this.mcpSessionRegistry = mcpSessionRegistry;
+        this.ownsSessionRegistry = ownsSessionRegistry;
         this.discoveryCache = new McpDiscoveryCache(mcpDiscoveryStore);
         // Where containers may not start, no container runtime is looked for.
         String containerBinary = startPolicy.allowDocker()
@@ -151,6 +179,9 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
     public void close() {
         pooled.forEach(mcpSessionRegistry::closeServer);
         pooled.clear();
+        if (ownsSessionRegistry) {
+            mcpSessionRegistry.shutdown();
+        }
     }
 
     /**

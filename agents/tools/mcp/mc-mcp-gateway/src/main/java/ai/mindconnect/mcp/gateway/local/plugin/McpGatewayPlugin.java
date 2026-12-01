@@ -13,8 +13,6 @@ import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
 import ai.mindconnect.mcp.gateway.local.service.LocalMcpRegistryAdmin;
 import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
-import ai.mindconnect.mcp.proxy.McpProxy;
-import ai.mindconnect.mcp.proxy.McpSessionRegistry;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -40,7 +38,6 @@ public final class McpGatewayPlugin implements Plugin {
             "whether MCP servers registered as a container start on this machine").defaultsTo(false);
 
     private McpServerRepository repository;
-    private McpSessionRegistry mcpSessionRegistry;
     private LocalMcpGateway gateway;
 
     @Override
@@ -68,7 +65,6 @@ public final class McpGatewayPlugin implements Plugin {
     public synchronized void close() {
         if (gateway != null) {
             gateway.close();
-            mcpSessionRegistry.shutdown();
         }
     }
 
@@ -77,10 +73,9 @@ public final class McpGatewayPlugin implements Plugin {
         if (gateway == null) {
             ScopeSupplier scope = registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local);
             McpStoreFactory mcpStoreFactory = registry.get(McpStoreFactory.class);
-            McpProxy proxy = new SdkMcpProxy();
             repository = mcpStoreFactory.serverRepository(scope);
-            mcpSessionRegistry = new McpSessionRegistry(proxy);
-            gateway = new LocalMcpGateway(repository, proxy, mcpSessionRegistry, mcpStoreFactory.discoveryStore(scope), scope, "auto",
+            gateway = LocalMcpGateway.withOwnSessionRegistry(repository, new SdkMcpProxy(),
+                    mcpStoreFactory.discoveryStore(scope), scope, "auto",
                     new McpStartPolicy(registry.setting(ALLOW_PROCESS), registry.setting(ALLOW_DOCKER)));
         }
         return gateway;
