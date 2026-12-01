@@ -133,6 +133,11 @@ public final class AgentLoopBuilder {
         return this;
     }
 
+    /**
+     * Tools written by the program. An agent is offered the ones it names, each as its binding shapes
+     * it: under another name ({@code ToolBinding.forTool}), with parameters fixed or required, in a
+     * description of its own — as the tool registry of an installation does.
+     */
     public AgentLoopBuilder tool(Tool... tool) {
         this.tools.addAll(List.of(tool));
         return this;
@@ -250,7 +255,9 @@ public final class AgentLoopBuilder {
 
     /**
      * @throws IllegalStateException without a model or with it given more than one way (see {@link ModelChoice}),
-     *                               or with neither an agent nor instructions
+     *                               with neither an agent nor instructions, or when a binding of the agent or
+     *                               one of its sub-agents shapes a tool the builder does not have; a sub-agent
+     *                               found only when it is called fails then
      */
     public AgentLoop build() {
         ModelChoice choice = new ModelChoice(configs, chatGateway, defaultModel, modelGateway);
@@ -287,6 +294,7 @@ public final class AgentLoopBuilder {
             AgentResolver agentResolver = AgentResolver.combined(List.copyOf(agentResolvers));
             List<AgentDefinition> named = new ArrayList<>(List.of(agent));
             agent.subAgents().forEach(name -> agentResolver.resolve(name).ifPresent(named::add));
+            named.forEach(factory::toolsOf);
             new UnnamedToolWarning(() -> tools.stream().map(tool -> tool.definition().name()).toList()).check(named);
         }
         AgentLoop loop = agent != null ? factory.loopFor(agent) : factory.loopFor(instructions);

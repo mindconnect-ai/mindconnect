@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.loop.tool.DescribedTool;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -61,7 +63,7 @@ public final class OverlayToolRegistry extends ForwardingToolRegistry {
         ToolSettings effective = agentSpeaksForItself(binding)
                 ? settings.withoutDescription()
                 : settings;
-        return resolved.map(tool -> DescribedTool.wrap(tool, effective));
+        return resolved.map(tool -> DescribedTool.wrap(tool, effective.description(), effective.parameterDescriptions()));
     }
 
     private static boolean agentSpeaksForItself(ToolBinding binding) {

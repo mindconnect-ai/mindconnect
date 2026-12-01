@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -13,58 +14,146 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /**
- * A session runtime handed its tools as they are offers them so: a binding picks a tool by its name,
- * and the tool's own name for another tool, its fixed and required parameters and its own description
- * are applied by the tool registry of an installation, not here (see {@code ToolBinding}).
+ * A session runtime offers a tool handed to it as the agent's binding shapes it, as the tool registry
+ * of an installation does: under the binding's name, with fixed parameters out of sight and set on
+ * every call, required ones required, in the binding's description, asking when the binding says so
+ * and paged at the binding's size, for the tools of tool(...), toolResolver(...) and builtInTools(...). A
+ * binding that shapes a tool no source of the runtime has fails the agent's first turn.
  */
 @Timeout(30)
 class ToolBindingInSessionTest {
 
+    private static final ToolBinding SEARCH_ORDERS = ToolBinding.of("search_orders").forTool("archive_search")
+            .withFixedParameter("archive", "orders").withRequiredParameter("query")
+            .withDescription("Searches the orders.");
+
     private final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
-    private final ModelGateway model = new ModelGateway() {
+    private final List<ToolCall> received = new CopyOnWriteArrayList<>();
+    private final Tool archiveSearch = new Tool() {
+        @Override
+        public ToolDefinition definition() {
+            return new ToolDefinition("archive_search", "Searches an archive.", Map.of("type", "object",
+                    "properties", Map.of("archive", Map.of("type", "string"), "query", Map.of("type", "string"))));
+        }
+
+        @Override
+        public ToolOutput execute(ToolCall call) {
+            received.add(call);
+            return ToolOutput.ok("found in " + call.arguments().get("archive") + " " + "x".repeat(200));
+        }
+    };
+
+    @Test
+    void the_model_sees_the_binding_its_name_its_description_and_its_parameters_and_the_call_reaches_the_tool() {
+        try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder())) {
+            Session session = runtime.openSession(agent(SEARCH_ORDERS));
+
+            String answer = runtime.ask(session.id(), "Find it.");
+
+            assertThat(answer).isEqualTo("Done.");
+        }
+        assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name).contains("search_orders")
+                .doesNotContain("archive_search");
+        ToolDefinition offered = prompts.getFirst().tools().stream().filter(tool -> tool.name().equals("search_orders"))
+                .findFirst().orElseThrow();
+        assertThat(offered.description()).isEqualTo("Searches the orders.");
+        assertThat(offered.parametersSchema().get("properties")).isEqualTo(Map.of("query", Map.of("type", "string")));
+        assertThat(offered.parametersSchema().get("required")).isEqualTo(List.of("query"));
+        assertThat(received).singleElement().satisfies(call -> {
+            assertThat(call.toolName()).isEqualTo("archive_search");
+            assertThat(call.arguments()).containsEntry("archive", "orders").containsEntry("query", "late");
+        });
+    }
+
+    @Test
+    void a_binding_that_needs_approval_makes_its_call_ask() {
+        try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder())) {
+            Session session = runtime.openSession(agent(SEARCH_ORDERS.withNeedsApproval(true)));
+
+            Turn turn = runtime.start(session.id(), "Find it.");
+
+            assertThat(turn.waitsForAnswer()).isTrue();
+            assertThat(received).isEmpty();
+        }
+    }
+
+    @Test
+    void the_model_is_shown_a_result_at_the_size_the_binding_sets() {
+        try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder().plugin(new ToolResultPlugin()))) {
+            Session session = runtime.openSession(agent(SEARCH_ORDERS.withMaxResultChars(50)));
+
+            runtime.ask(session.id(), "Find it.");
+        }
+        String shown = prompts.get(1).history().getLast().text();
+        assertThat(shown).startsWith("found in orders").contains(ToolResultPlugin.FETCH_TOOL);
+        assertThat(shown).doesNotContain("x".repeat(60));
+    }
+
+    @Test
+    void a_binding_shapes_a_tool_of_a_resolver_handed_to_the_builder_too() {
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(new CallingModel())
+                .toolResolver(ToolResolver.of(archiveSearch)).without(SessionTitleGeneratorPlugin.class).build()) {
+            Session session = runtime.openSession(agent(SEARCH_ORDERS));
+
+            runtime.ask(session.id(), "Find it.");
+        }
+        assertThat(received).singleElement().satisfies(call -> assertThat(call.arguments())
+                .containsEntry("archive", "orders"));
+    }
+
+    @Test
+    void a_binding_that_shapes_a_tool_no_source_has_fails_the_agents_first_turn() {
+        try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder())) {
+            Session session = runtime.openSession(agent(ToolBinding.of("search_orders").forTool("orders_search")));
+
+            Turn turn = runtime.start(session.id(), "Find it.");
+
+            assertThat(turn.failure()).hasValueSatisfying(failure -> assertThat(failure.message())
+                    .contains("'search_orders'").contains("'orders_search'"));
+        }
+    }
+
+    private SessionRuntime runtime(SessionRuntimeBuilder builder) {
+        return builder.modelGateway(new CallingModel()).tool(archiveSearch).without(SessionTitleGeneratorPlugin.class)
+                .build();
+    }
+
+    private static AgentDefinition agent(ToolBinding... binding) {
+        return AgentDefinition.of("clerk", "Searches.", "You search.").withToolBindings(binding);
+    }
+
+    /** Calls {@code search_orders} in its first round, then answers. */
+    private final class CallingModel implements ModelGateway {
+        private final AtomicInteger round = new AtomicInteger();
+
         @Override
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             prompts.add(prompt);
-            return LlmAnswer.of(List.of(TurnMessage.assistant("Done.")), Usage.of(1, 1));
+            TurnMessage answer = round.getAndIncrement() == 0
+                    ? TurnMessage.toolCalls(List.of(new ToolCall("c1", "search_orders",
+                            Map.of("archive", "invoices", "query", "late"))))
+                    : TurnMessage.assistant("Done.");
+            return LlmAnswer.of(List.of(answer), Usage.of(1, 1));
         }
 
         @Override
         public void cancel(String requestId) {
         }
-    };
-    private final Tool searchArchive = Tool.of(new ToolDefinition("search_archive", "Searches the archive.",
-            Map.of("type", "object", "properties", Map.of("collection", Map.of("type", "string"),
-                    "query", Map.of("type", "string")))), call -> "found");
-
-    @Test
-    void a_binding_names_a_tool_and_what_it_configures_beyond_that_is_not_applied_to_a_tool_handed_over_as_it_is() {
-        AgentDefinition agent = AgentDefinition.of("clerk", "Searches.", "You search.").withToolBindings(
-                ToolBinding.of("search_archive").withFixedParameter("collection", "contracts")
-                        .withRequiredParameter("query").withDescription("Searches the contracts."),
-                ToolBinding.of("search_invoices").forTool("search_archive"));
-        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).tool(searchArchive)
-                .without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.openSession(agent);
-
-            runtime.ask(session.id(), "Find it.");
-        }
-
-        List<ToolDefinition> offered = prompts.getFirst().tools();
-        assertThat(offered).extracting(ToolDefinition::name).contains("search_archive").doesNotContain("search_invoices");
-        ToolDefinition archive = offered.stream().filter(tool -> tool.name().equals("search_archive")).findFirst()
-                .orElseThrow();
-        assertThat(archive.description()).isEqualTo("Searches the archive.");
-        assertThat(archive.parametersSchema()).isEqualTo(searchArchive.definition().parametersSchema());
     }
 }

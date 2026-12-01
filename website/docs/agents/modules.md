@@ -101,7 +101,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 | Module | What it holds | Brings |
 |--------|---------------|--------|
 | `mc-agent-loop-api` | The loop's API: the message a turn is made of, the loop and its round, `AgentDefinition`, skills, `PermissionRule`, and the ports for storage, the model, tools, skills, agents and tool execution. | — |
-| `mc-agent-loop` | The loop itself: rounds of model and tool calls, skills, `ask_user`, approval rules, sub-agents (`run_agent`, `run_agents`, `list_agents`), skill and agent files read from a directory. | — |
+| `mc-agent-loop` | The loop itself: rounds of model and tool calls, skills, `ask_user`, approval rules, sub-agents (`run_agent`, `run_agents`, `list_agents`), skill and agent files read from a directory, the tools an agent's bindings shape (`BoundToolResolver`). | — |
 | `mc-agent-loop-builder` | `AgentLoopBuilder`, the one way to put a loop together; takes the model of a config, our tool plugins and MCP servers from optional modules when present. | — |
 | `mc-agent-loop-llm` | The loop's model on the LLM gateway (`LlmChatModelGateway`, `SingleConfigLlmChatGateway`), for the loop and the session. | — |
 | `mc-agent-loop-tools` | The tools of a tool registry offered to a loop (`ToolRegistryResolver`). | — |
@@ -140,7 +140,7 @@ ones do: [Built-in tools](./built-in-tools.md).
 | Module | What it holds | Brings |
 |--------|---------------|--------|
 | `mc-agent-tool-api` | The tool SPI: how a tool is bound and registered, `ToolFactory`, `MultiToolProvider`, `ToolRegistry`, `WorkspaceFiles`. | — |
-| `mc-agent-tool` | Its implementation: `SpiToolRegistry`, the configured and overlay registries, the tool decorators, `LocalWorkspaceFiles`. | — |
+| `mc-agent-tool` | Its implementation: `SpiToolRegistry`, the configured and overlay registries, the connection decorator, `LocalWorkspaceFiles`. | — |
 | `mc-agent-tool-file` | The operator's tool settings on files, one JSON document per namespace. | Jackson |
 | `mc-agent-tools` | Files, workspace and bash; no network. | — |
 | `mc-agent-tools-web` | HTTP fetch, web search, HTML to Markdown; documents only with `mc-agent-tools-document`. | jsoup, OkHttp, Jackson |

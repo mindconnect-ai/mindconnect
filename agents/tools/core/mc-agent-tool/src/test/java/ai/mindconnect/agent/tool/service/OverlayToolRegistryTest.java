@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.loop.tool.BoundToolResolver;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -221,7 +223,7 @@ class OverlayToolRegistryTest {
             };
             // The same chain the real registry applies, so the agent-level
             // description is in play here exactly as it is in production.
-            return Optional.of(SpiToolRegistry.decorate(binding, tool));
+            return Optional.of(BoundToolResolver.bind(binding, tool));
         }
 
         @Override public Set<String> knownToolNames() {

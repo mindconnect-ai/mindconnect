@@ -8,6 +8,8 @@ import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import java.util.function.Supplier;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.jackson.IdJsonPlugin;
@@ -20,6 +22,7 @@ import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.loop.tool.BoundToolResolver;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.GuardResolver;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
@@ -72,12 +75,24 @@ final class SessionPluginList {
         UnnamedToolWarning unnamed = new UnnamedToolWarning(
                 () -> toolResolver.toolDefinitions().stream().map(ToolDefinition::name).toList());
         List<AgentDefinition> subAgents = List.copyOf(part.agents);
+        Set<AgentDefinition> bindingsChecked = ConcurrentHashMap.newKeySet();
         plugins.add(Plugin.of("source-in-memory", into -> {
             into.listen(SessionHook.TOOL_OFFER, (context, offered) -> unnamed.check(
                     Stream.concat(Stream.of(context.agent()), subAgents.stream()).toList()));
+            // The first point where both the agent and every tool source are known: a binding that shapes a
+            // tool no source has fails the agent's first turn instead of being lost without a word.
+            into.after(SessionHook.TOOL_OFFER, (context, offered) -> {
+                if (!bindingsChecked.contains(context.agent())) {
+                    BoundToolResolver.requireTools(context.agent(), SessionToolResolver.combinedEachTime(
+                            () -> into.all(SessionToolResolver.class)).forSession(context.agent(), context.session()),
+                            "the tools of the runtime");
+                    bindingsChecked.add(context.agent());
+                }
+                return offered;
+            });
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(agentResolver));
             into.contribute(SessionSkillResolver.class, SessionSkillResolver.of(skillResolver));
-            into.contribute(SessionToolResolver.class, SessionToolResolver.of(toolResolver));
+            into.contribute(SessionToolResolver.class, new BoundSessionToolResolver(SessionToolResolver.of(toolResolver)));
             into.contribute(GuardResolver.class, guardResolver);
         }));
         plugins.add(Plugin.of("prompt-renderer", into -> into.provide(PromptRenderer.class, () -> renderer)));

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.tool.service;
+package ai.mindconnect.agent.loop.tool;
 
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -94,7 +94,7 @@ class PinnedParamsToolTest {
         // The whole chain, as the registry builds it: the alias supplies the
         // name, the description wrapper the text. AliasTool alone would leave
         // the delegate's own description in place — that is its job now.
-        Tool tool = SpiToolRegistry.decorate(aliased, delegate);
+        Tool tool = BoundToolResolver.bind(aliased, delegate);
 
         assertThat(tool.definition().name()).isEqualTo("search_project_docs");
         assertThat(tool.definition().description()).isEqualTo("Searches the project knowledge base.");

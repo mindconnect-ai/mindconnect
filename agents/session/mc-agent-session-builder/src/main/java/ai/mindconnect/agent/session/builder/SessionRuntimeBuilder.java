@@ -108,6 +108,13 @@ public final class SessionRuntimeBuilder {
         return this;
     }
 
+    /**
+     * Tools written by the program, the same in every session. An agent is offered the ones it names,
+     * each as its binding shapes it — under another name, with parameters fixed or required, in a
+     * description of its own — as the tool registry of an installation does, and so for the tools of
+     * {@link #toolResolver} and {@link #builtInTools}. A binding that shapes a tool no source of the
+     * runtime has fails the agent's first turn, the first point where the agent and every tool are known.
+     */
     public SessionRuntimeBuilder tool(Tool... tool) {
         part.tools.addAll(List.of(tool));
         return this;
