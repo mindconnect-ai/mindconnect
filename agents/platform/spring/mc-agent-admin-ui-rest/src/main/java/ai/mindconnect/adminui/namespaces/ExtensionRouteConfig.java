@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui;
+package ai.mindconnect.adminui.namespaces;
 
 import ai.mindconnect.extension.port.in.ExtensionService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,10 +28,11 @@ public class ExtensionRouteConfig implements WebMvcConfigurer {
         registry.addInterceptor(new Guard(extensionService));
     }
 
-    static final class Guard implements HandlerInterceptor {
+    /** The interceptor itself, public for the tests that chain it with the other guards. */
+    public static final class Guard implements HandlerInterceptor {
         private final ExtensionService extensionService;
 
-        Guard(ExtensionService extensionService) {
+        public Guard(ExtensionService extensionService) {
             this.extensionService = extensionService;
         }
 
