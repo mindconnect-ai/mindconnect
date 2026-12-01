@@ -60,7 +60,7 @@ public class StepFormBuilder {
     }
 
     /**
-     * Saving replaces the whole step, children included, so {@code @class} decides the step type.
+     * Saving replaces the whole step, children included, so {@code type} decides the step type.
      *
      * @param json the step's current JSON, or after a parse failure the text the
      *             user submitted, so their edit survives
@@ -69,7 +69,7 @@ public class StepFormBuilder {
         String formId = "step-json-form";
         UiForm form = UiForm.of(formId, step.getType() + " step — JSON");
         form.field(UiField.textarea("json", "Step JSON", json).asEditable().asRequired()
-                .hint("The whole step, children included. \"@class\" selects the step type."));
+                .hint("The whole step, children included. \"type\" selects the step type."));
         form.action(UiAction.primary("save", "Save").icon("save").dispatch("POST", jsonSaveUrl, formId));
         form.action(UiAction.secondary("form", "Back to form").icon("back")
                 .onClick(UiTrigger.api("GET", editUrl)));

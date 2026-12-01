@@ -14,6 +14,14 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class FormStepData extends HaltData {
 
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "formstep";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
+
     /**
      * Typically a {@code UiForm} with the fields to collect; the admin appends the
      * "Continue" action, since only it knows the resume URL.

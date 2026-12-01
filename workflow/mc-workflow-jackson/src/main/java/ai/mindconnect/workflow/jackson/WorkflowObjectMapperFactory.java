@@ -2,9 +2,12 @@ package ai.mindconnect.workflow.jackson;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.domain.StepData;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.annotation.JsonTypeIdResolver;
+import com.fasterxml.jackson.databind.annotation.JsonTypeResolver;
 
 /**
  * Produces a Jackson {@link ObjectMapper} for workflow definitions. Annotations
@@ -30,12 +33,16 @@ public class WorkflowObjectMapperFactory {
     }
 
     /**
-     * Stores the step's class name as {@code "@class"}, so custom steps need no
-     * central subtype registry.
+     * Stores the step's type id as {@code "type"}, first, so a stored workflow
+     * does not depend on class or package names (see {@link StepTypeIdResolver}).
      */
     @JsonTypeInfo(
-            use = JsonTypeInfo.Id.CLASS,
-            property = "@class")
+            use = JsonTypeInfo.Id.CUSTOM,
+            include = JsonTypeInfo.As.PROPERTY,
+            property = "type")
+    @JsonTypeIdResolver(StepTypeIdResolver.class)
+    @JsonTypeResolver(StepTypeResolverBuilder.class)
+    @JsonIgnoreProperties("type")
     abstract static class StepDataMixin {
     }
 }

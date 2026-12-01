@@ -9,10 +9,16 @@ import ai.mindconnect.workflow.domain.BaseStepData;
  * <p>The agent runs its full chat turn — tools, sub-agents, reviewers — in a
  * fresh session opened for this call. The message may reference workflow
  * variables ({@code ${var}}), resolved before sending.
- *
- * <p>Shown as type {@code agentcall}.
  */
 public class AgentCallData extends BaseStepData {
+
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "agentcall";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
 
     /** Name of the {@code AgentDefinition} to call. */
     private String agent;

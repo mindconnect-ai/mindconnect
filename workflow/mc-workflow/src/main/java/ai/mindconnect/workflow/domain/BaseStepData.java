@@ -5,8 +5,9 @@ import lombok.Data;
 import java.util.Locale;
 
 /**
- * Base for {@link StepData}: derives the type from the class name ("FooData" →
- * "foo"), so subclasses need no explicit type field.
+ * Base for {@link StepData}. A subclass that does not declare its type id gets
+ * one from its class name ("FooData" → "foo"), which changes when the class is
+ * renamed; the built-in steps declare theirs.
  */
 @Data
 public abstract class BaseStepData implements StepData {
@@ -17,9 +18,5 @@ public abstract class BaseStepData implements StepData {
     @Override
     public String getType() {
         return this.getClass().getSimpleName().replace("Data", "").toLowerCase(Locale.ROOT);
-    }
-
-    /** No-op setter so serialization frameworks can round-trip the type field. */
-    public void setType(String type) {
     }
 }

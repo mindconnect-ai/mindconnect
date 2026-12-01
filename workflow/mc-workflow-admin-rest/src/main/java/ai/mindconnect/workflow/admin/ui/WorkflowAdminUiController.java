@@ -351,7 +351,7 @@ public class WorkflowAdminUiController {
 
     /** Step properties the dialog renders itself (or that are children). */
     private static final Set<String> STEP_DETAIL_SKIP =
-            Set.of("@class", "name", "type", "steps", "conditions", "elseBlock");
+            Set.of("name", "type", "steps", "conditions", "elseBlock");
 
     @GetMapping("/{wf}/step/{ref}")
     public UiPatch stepDetails(@PathVariable String wf, @PathVariable String ref) {
@@ -440,7 +440,7 @@ public class WorkflowAdminUiController {
     /**
      * Replaces the step named {@code ref} with the submitted JSON. The step is
      * swapped wholesale rather than field-patched, so the JSON may change the
-     * step's type (via {@code @class}) and its children.
+     * step's type (via {@code type}) and its children.
      */
     @PostMapping("/{wf}/step/{ref}/json")
     public UiPatch stepJsonSave(@PathVariable String wf, @PathVariable String ref,

@@ -12,6 +12,14 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class IfData extends BaseStepData {
 
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "if";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
+
     @Data
     public static class Condition {
         /** Boolean expression evaluated against the current variable scope. */

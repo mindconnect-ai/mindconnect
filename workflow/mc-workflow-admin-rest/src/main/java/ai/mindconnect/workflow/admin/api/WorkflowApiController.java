@@ -78,8 +78,8 @@ public class WorkflowApiController {
     }
 
     @Operation(summary = "Get a workflow definition",
-            description = "Returns the persisted workflow document verbatim (with its "
-                    + "@class step polymorphism) — the same JSON a PUT accepts.")
+            description = "Returns the persisted workflow document verbatim (each step "
+                    + "names its type in \"type\") — the same JSON a PUT accepts.")
     @GetMapping("/api/workflows/{id}")
     public ResponseEntity<JsonNode> get(@PathVariable String id) {
         return service.find(id)

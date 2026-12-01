@@ -10,10 +10,16 @@ import ai.mindconnect.workflow.domain.BaseStepData;
  *
  * <p>Arguments are given as a JSON object; the raw text is expression-resolved
  * first, so {@code ${var}} references inside it pick up workflow variables.
- *
- * <p>Shown as type {@code toolcall}.
  */
 public class ToolCallData extends BaseStepData {
+
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "toolcall";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
 
     /** Registry name of the tool to execute (e.g. {@code web_search}). */
     private String tool;

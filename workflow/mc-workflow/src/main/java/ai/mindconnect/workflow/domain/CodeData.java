@@ -12,6 +12,14 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class CodeData extends BaseStepData {
 
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "code";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
+
     /** JSR-223 engine name. */
     private String language = "javascript";
 

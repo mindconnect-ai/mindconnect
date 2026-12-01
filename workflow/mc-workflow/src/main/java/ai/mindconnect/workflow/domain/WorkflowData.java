@@ -16,6 +16,14 @@ import java.util.Map;
 @EqualsAndHashCode(callSuper = true)
 public class WorkflowData extends BaseStepContainerData {
 
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "workflow";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
+
     private String uid;
 
     /**

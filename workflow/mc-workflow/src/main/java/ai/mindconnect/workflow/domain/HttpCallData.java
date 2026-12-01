@@ -15,6 +15,14 @@ import java.util.List;
 @EqualsAndHashCode(callSuper = true)
 public class HttpCallData extends BaseStepData {
 
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "httpcall";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
+
     /** May contain {@code ${var}} placeholders. */
     private String url;
 

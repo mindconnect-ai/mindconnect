@@ -16,6 +16,14 @@ import ai.mindconnect.workflow.domain.BaseStepData;
  */
 public class SandboxCodeData extends BaseStepData {
 
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "sandboxcode";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
+
     /** {@code python} or {@code node} — what the sandbox runs. */
     private String language;
 

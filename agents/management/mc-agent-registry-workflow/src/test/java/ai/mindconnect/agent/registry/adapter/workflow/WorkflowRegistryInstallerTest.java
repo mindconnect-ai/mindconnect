@@ -22,7 +22,7 @@ class WorkflowRegistryInstallerTest {
     /** A workflow as the store writes it — the type id is part of the format. */
     private static final String JSON = """
             {
-              "@class" : "ai.mindconnect.workflow.domain.WorkflowData",
+              "type" : "workflow",
               "name" : "summarize",
               "steps" : [ ],
               "subWorkflows" : [ ]
@@ -74,6 +74,7 @@ class WorkflowRegistryInstallerTest {
         assertThat(repository.findById("summarize-text")).isPresent();
     }
 
+    /** The digest as a package written before steps had type ids names them by class. */
     @Test
     void references_are_found_in_steps_nested_anywhere_in_a_workflow() {
         installer.install(entry("digest"), """
@@ -105,6 +106,20 @@ class WorkflowRegistryInstallerTest {
         assertThat(installer.referencesTo(RegistryItemType.AGENT, "Summarizer")).containsExactly("digest");
         assertThat(installer.referencesTo(RegistryItemType.LLM_CONFIG, "agent-default")).containsExactly("digest");
         assertThat(installer.referencesTo(RegistryItemType.AGENT, "Poet")).isEmpty();
+    }
+
+    @Test
+    void a_workflow_calling_another_refers_to_it() {
+        installer.install(entry("outer"), """
+                {
+                  "type" : "workflow",
+                  "name" : "outer",
+                  "steps" : [ { "type" : "callworkflow", "name" : "call", "workflow" : "summarize" } ]
+                }
+                """, ImportMode.SKIP_EXISTING);
+        installer.install(entry("summarize"), JSON, ImportMode.SKIP_EXISTING);
+
+        assertThat(installer.referencesTo(RegistryItemType.WORKFLOW, "summarize")).containsExactly("outer");
     }
 
     @Test
