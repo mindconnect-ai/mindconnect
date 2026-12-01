@@ -50,9 +50,6 @@ public final class DirectoryAgentResolver implements AgentResolver {
 
     private static final String SUFFIX = ".md";
 
-    /** The rounds a turn may take where the file says nothing. */
-    static final int DEFAULT_MAX_ROUNDS = 10;
-
     /** A definition longer than this is a document, not an agent. */
     private static final int MAX_BYTES = 100_000;
 
@@ -104,14 +101,14 @@ public final class DirectoryAgentResolver implements AgentResolver {
         String name = file.get("name", "").isBlank() ? fileName : file.get("name", "").strip();
         String model = file.get("model", "").strip();
         String reasoningEffort = file.get("reasoningeffort", "").strip();
-        List<String> tool = file.list("tools");
-        List<String> subAgent = file.list("agents");
+        List<String> tools = file.list("tools");
+        List<String> subAgents = file.list("agents");
         AgentDefinition agent = new AgentDefinition(name, file.get("description", ""), instructions,
                 new ModelSettings(model.isEmpty() ? null : model, null, null,
                         reasoningEffort.isEmpty() ? null : reasoningEffort, Map.of()),
-                tool == null ? List.of() : tool.stream().map(ToolBinding::of).toList(),
-                Integer.parseInt(file.get("maxrounds", String.valueOf(DEFAULT_MAX_ROUNDS)).strip()),
+                tools == null ? List.of() : tools.stream().map(ToolBinding::of).toList(),
+                Integer.parseInt(file.get("maxrounds", String.valueOf(AgentDefinition.DEFAULT_MAX_ROUNDS)).strip()),
                 new HashMap<>(file.fields()));
-        return Optional.of(subAgent == null ? agent : agent.withSubAgents(subAgent));
+        return Optional.of(subAgents == null ? agent : agent.withSubAgents(subAgents));
     }
 }

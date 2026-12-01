@@ -83,11 +83,11 @@ public final class SessionEventHub implements SessionEventPublisher {
         this.contributed = contributed;
     }
 
-    /** Hears one session as it happens, and with {@code includingChildSession} every session under it, from now on. */
-    Subscription stream(SessionId sessionId, boolean includingChildSession, SessionEventListener listener) {
+    /** Hears one session as it happens, and with {@code includingChildSessions} every session under it, from now on. */
+    Subscription stream(SessionId sessionId, boolean includingChildSessions, SessionEventListener listener) {
         Channel<Carried> channel = streamChannel(rootOf(sessionId));
         return channel.subscribe(channel.lastSeq(),
-                carried -> carried instanceof Happened happened && isUnder(happened, sessionId, includingChildSession),
+                carried -> carried instanceof Happened happened && isUnder(happened, sessionId, includingChildSessions),
                 asSubscriber(event -> listener.onEvent(((Happened) event.value()).event())))::close;
     }
 
@@ -200,9 +200,9 @@ public final class SessionEventHub implements SessionEventPublisher {
         streamChannel(rootOf(session)).publish(happened);
     }
 
-    private static boolean isUnder(Happened happened, SessionId sessionId, boolean includingChildSession) {
+    private static boolean isUnder(Happened happened, SessionId sessionId, boolean includingChildSessions) {
         return happened.session().id().equals(sessionId)
-                || (includingChildSession && happened.sessionsAbove().contains(sessionId));
+                || (includingChildSessions && happened.sessionsAbove().contains(sessionId));
     }
 
     /** Runs what a listener is told as whoever subscribed, on the listener's own thread. */

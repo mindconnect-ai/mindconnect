@@ -34,21 +34,22 @@ import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 final class AgentLoopFactory {
 
     private final ModelGateway model;
-    private final ToolResolver tool;
-    private final SkillResolver skill;
-    private final AgentResolver agent;
+    private final ToolResolver toolResolver;
+    private final SkillResolver skillResolver;
+    private final AgentResolver agentResolver;
     private final List<PermissionRule> permissionRules;
     private final Optional<PermissionEffect> unruled;
     private final UnaryOperator<String> instructionRenderer;
 
     /** @param instructionRenderer turns an agent's instructions into what the model reads, asked on every call */
-    AgentLoopFactory(ModelGateway model, ToolResolver tool, SkillResolver skill, AgentResolver agent,
+    AgentLoopFactory(ModelGateway model, ToolResolver toolResolver, SkillResolver skillResolver,
+                     AgentResolver agentResolver,
                      List<PermissionRule> permissionRules, Optional<PermissionEffect> unruled,
                      UnaryOperator<String> instructionRenderer) {
         this.model = model;
-        this.tool = tool;
-        this.skill = skill;
-        this.agent = agent;
+        this.toolResolver = toolResolver;
+        this.skillResolver = skillResolver;
+        this.agentResolver = agentResolver;
         this.permissionRules = List.copyOf(permissionRules);
         this.unruled = unruled;
         this.instructionRenderer = instructionRenderer;
@@ -57,9 +58,9 @@ final class AgentLoopFactory {
     /** The loop of {@code runner}: the tools it names, the skills it picks and the sub-agents it names. */
     AgentLoop loopFor(AgentDefinition runner) {
         Optional<List<String>> picks = runner.skills();
-        SkillResolver picked = () -> skill.all().stream()
-                .filter(one -> picks.map(names -> names.contains(one.name())).orElse(true)).toList();
-        AgentResolver callable = () -> runner.subAgents().stream().map(agent::resolve).flatMap(Optional::stream)
+        SkillResolver picked = () -> skillResolver.all().stream()
+                .filter(one -> picks.map(names -> names.stream().anyMatch(one.name()::equalsIgnoreCase)).orElse(true)).toList();
+        AgentResolver callable = () -> runner.subAgents().stream().map(agentResolver::resolve).flatMap(Optional::stream)
                 .toList();
         // A binding that says to ask makes a tool ask that would run; a denied one stays denied.
         List<PermissionRule> rules = new ArrayList<>();
@@ -73,8 +74,8 @@ final class AgentLoopFactory {
 
     /** The loop of a program that names no agent: these instructions, and every tool, skill and agent there is. */
     AgentLoop loopFor(String instructions) {
-        return loop(instructions, ModelSettings.NONE, DefaultAgentLoop.DEFAULT_MAX_ROUNDS,
-                new ToolChoice(name -> true, permissionRules), skill, agent);
+        return loop(instructions, ModelSettings.NONE, AgentDefinition.DEFAULT_MAX_ROUNDS,
+                new ToolChoice(name -> true, permissionRules), skillResolver, agentResolver);
     }
 
     private AgentLoop loop(String instructions, ModelSettings settings, int maxRounds, ToolChoice choice,
@@ -97,12 +98,12 @@ final class AgentLoopFactory {
         return new ToolResolver() {
             @Override
             public List<ToolDefinition> toolDefinitions() {
-                return tool.toolDefinitions().stream().filter(definition -> offered.test(definition.name())).toList();
+                return toolResolver.toolDefinitions().stream().filter(definition -> offered.test(definition.name())).toList();
             }
 
             @Override
             public Optional<Tool> resolve(String name) {
-                return offered.test(name) ? tool.resolve(name) : Optional.empty();
+                return offered.test(name) ? toolResolver.resolve(name) : Optional.empty();
             }
         };
     }

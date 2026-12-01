@@ -99,7 +99,7 @@ public final class SkillPlugin implements Plugin {
     private static SkillResolver picked(AgentDefinition agent, SkillResolver skillResolver) {
         Optional<List<String>> picked = agent.skills();
         return () -> skillResolver.all().stream()
-                .filter(skill -> picked.map(names -> names.contains(skill.name())).orElse(true))
+                .filter(skill -> picked.map(names -> names.stream().anyMatch(skill.name()::equalsIgnoreCase)).orElse(true))
                 .toList();
     }
 }

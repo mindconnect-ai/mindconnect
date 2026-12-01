@@ -19,4 +19,13 @@ class SkillResolverTest {
         assertThat(resolver.resolve("commit-message")).contains(COMMIT);
         assertThat(resolver.resolve("release-notes")).isEmpty();
     }
+
+    @Test
+    void namesCompareWhateverTheirCaseAndTheFirstResolverWins() {
+        SkillDefinition shouted = SkillDefinition.of("Commit-Message", "Another style.", "Shout.");
+        SkillResolver resolver = SkillResolver.combined(SkillResolver.of(COMMIT), SkillResolver.of(shouted));
+
+        assertThat(resolver.all()).containsExactly(COMMIT);
+        assertThat(resolver.resolve("COMMIT-MESSAGE")).contains(COMMIT);
+    }
 }

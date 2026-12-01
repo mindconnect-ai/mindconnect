@@ -51,6 +51,8 @@ class DirectoryAgentResolverTest {
         Files.writeString(dir.resolve("reader.md"), "You read.");
 
         assertThat(new DirectoryAgentResolver(dir).all()).extracting(AgentDefinition::name).containsExactly("reader");
+        assertThat(new DirectoryAgentResolver(dir).resolve("reader").orElseThrow().maxRounds())
+                .isEqualTo(AgentDefinition.DEFAULT_MAX_ROUNDS);
         assertThat(new DirectoryAgentResolver(dir.resolve("nope")).all()).isEmpty();
         assertThat(new DirectoryAgentResolver(null).all()).isEmpty();
     }
