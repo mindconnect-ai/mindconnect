@@ -659,9 +659,9 @@ class TaskQueueWithPluginsTest {
                 .filteredOn(line -> line.startsWith("review."))
                 .containsExactly(
                         "review.started {reviewer=lenient}",
-                        "review.finished " + Map.of("reviewer", "lenient", "verdict", "PASSED"),
+                        "review.finished {reviewer=lenient, verdict=PASSED}",
                         "review.started {reviewer=editor}",
-                        "review.finished " + Map.of("reviewer", "editor", "verdict", "MODIFIED"));
+                        "review.finished {reviewer=editor, verdict=MODIFIED}");
     }
 
     @Test
