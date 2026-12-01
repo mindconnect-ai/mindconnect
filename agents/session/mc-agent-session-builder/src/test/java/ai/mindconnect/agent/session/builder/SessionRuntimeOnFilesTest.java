@@ -13,7 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;

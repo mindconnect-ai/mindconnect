@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.session.builder;
 
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;

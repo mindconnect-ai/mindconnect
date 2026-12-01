@@ -15,7 +15,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.management.retention.SessionRetentionPlugin;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.jackson.JsonMapperCustomizer;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;

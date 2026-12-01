@@ -15,7 +15,7 @@ import ai.mindconnect.agent.management.adapter.pg.PgAgentRepositoryPlugin;
 import ai.mindconnect.agent.migration.adapter.pg.PgMigrationPlugin;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.skill.adapter.pg.PgSkillRepositoryPlugin;
 import ai.mindconnect.agent.tools.todo.adapter.pg.PgTodoListRepositoryPlugin;
 import ai.mindconnect.agent.tools.usermemory.adapter.pg.PgUserMemoryRepositoryPlugin;

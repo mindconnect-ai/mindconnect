@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.plugin.filestore;
 
 import java.nio.file.Path;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import java.util.List;
 import ai.mindconnect.plugin.Setting;
 import java.util.Map;

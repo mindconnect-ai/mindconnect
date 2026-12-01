@@ -14,7 +14,7 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.InputGuard;
 import ai.mindconnect.agent.session.port.out.OutputGuard;

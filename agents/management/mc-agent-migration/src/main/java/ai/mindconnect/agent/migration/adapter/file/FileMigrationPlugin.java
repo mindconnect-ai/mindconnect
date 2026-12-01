@@ -9,7 +9,7 @@ import ai.mindconnect.agent.migration.earlier.EarlierRuntimeData;
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
 import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;

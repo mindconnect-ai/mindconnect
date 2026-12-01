@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.session.domain;
+package ai.mindconnect.agent.session.setting;
 
 import java.nio.file.Path;
 import java.time.Duration;

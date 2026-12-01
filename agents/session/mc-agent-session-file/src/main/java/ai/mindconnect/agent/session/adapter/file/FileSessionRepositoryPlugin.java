@@ -2,7 +2,7 @@ package ai.mindconnect.agent.session.adapter.file;
 
 import java.util.List;
 import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import java.time.Clock;
 
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
