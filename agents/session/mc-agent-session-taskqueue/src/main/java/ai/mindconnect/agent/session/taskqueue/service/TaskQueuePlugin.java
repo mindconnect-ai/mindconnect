@@ -109,8 +109,8 @@ public final class TaskQueuePlugin implements Plugin {
         registry.provide(SessionEventPublisher.class, () -> registry.get(SessionEventHub.class));
         // A session that is deleted takes its unfinished turns, its line of turns and what the hub kept for it along.
         registry.contribute(SessionCleanup.class, session -> {
-            TurnTaskMapper turns = turnTaskMapper(registry);
-            new SessionTurnCleanup(queue.get(), turns, order).deleted(session);
+            TurnTaskMapper mapper = turnTaskMapper(registry);
+            new SessionTurnCleanup(queue.get(), mapper, order).deleted(session);
         });
         registry.contribute(SessionCleanup.class, session -> registry.get(SessionEventHub.class).forget(session));
         // The turn service is asked at the time of a fork, when it is built: it is not needed to open one.
@@ -150,8 +150,8 @@ public final class TaskQueuePlugin implements Plugin {
                             new InstructionRenderer(registry.get(PromptRenderer.class),
                                     () -> registry.all(PromptVariableProvider.class))),
                     scope));
-            DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue, turnTaskMapper,
-                    order, answerDispatcher, sessionEventHub, scope,
+            DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue,
+                    new TurnQueueing(turnTaskMapper, order, answerDispatcher), sessionEventHub, scope,
                     sessionId -> registry.get(SessionRepository.class).findByParent(sessionId).stream()
                             .map(Session::id).toList());
             BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);

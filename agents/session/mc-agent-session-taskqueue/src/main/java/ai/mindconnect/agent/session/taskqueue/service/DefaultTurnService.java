@@ -56,24 +56,23 @@ public final class DefaultTurnService implements TurnService {
     private final StopWaiters stopWaiters;
 
     /**
-     * @param order       the line of a session's turns, kept in the queue's shared state so it
-     *                    holds for every process that works on the queue
+     * @param queueing    the mapper, the line of a session's turns and the answer dispatcher the
+     *                    plugin shares with the workers and the cleanup
      * @param eventHub      where the turns report; the same hubs the workers
      *                    publish to, which is where subscribers are heard
      * @param childSessions the sessions opened under a session — a sub-agent's, a fork taken as a child
      */
     DefaultTurnService(TurnAcceptor acceptor, SessionStore sessionStore, TaskQueue queue,
-                       TurnTaskMapper turnTaskMapper, SessionTurnOrder order,
-                       InterruptionAnswerDispatcher answerDispatcher, SessionEventHub eventHub, ScopeSupplier scopeSupplier,
+                       TurnQueueing queueing, SessionEventHub eventHub, ScopeSupplier scopeSupplier,
                        Function<SessionId, List<SessionId>> childSessions) {
         this.acceptor = acceptor;
         this.sessionStore = sessionStore;
         this.queue = queue;
-        this.order = order;
-        this.turnTaskMapper = turnTaskMapper;
+        this.order = queueing.order();
+        this.turnTaskMapper = queueing.turnTaskMapper();
         this.eventHub = eventHub;
         this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper);
-        this.answerDispatcher = answerDispatcher;
+        this.answerDispatcher = queueing.answerDispatcher();
         this.childSessions = childSessions;
         this.stopWaiters = new StopWaiters(this, queue, order::last, childSessions, scopeSupplier);
     }
