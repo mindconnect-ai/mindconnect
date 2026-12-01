@@ -156,6 +156,17 @@ class SynchronousToolExecutorApprovalTest {
     }
 
     @Test
+    void a_refusal_is_forgotten_when_its_turn_ends() {
+        executor.execute("r1", "s1", call("c1", "delete_file"));
+        executor.answer(InterruptionAnswer.reject("c1", ""));
+
+        executor.turnEnded("r1");
+        executor.execute("r1", "s1", call("c2", "delete_file"));
+
+        assertThat(executor.result("s1", "c2")).isInstanceOf(ToolResult.Running.class);
+    }
+
+    @Test
     void cancellingTheTurnDropsItsWaitingCalls() {
         executor.execute("r1", "s1", call("c1", "delete_file"));
 

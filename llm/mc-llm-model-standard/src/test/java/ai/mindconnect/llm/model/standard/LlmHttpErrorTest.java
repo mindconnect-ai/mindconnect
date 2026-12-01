@@ -75,11 +75,35 @@ class LlmHttpErrorsTest {
     @Test
     void aRejectedKeyIsAnErrorOfTheProvider_thatIsNotRetried() {
         RuntimeException failure = LlmHttpError.failure(new RecordingLogger(), "Anthropic", CLAUDE, 401, null,
-                "{\"error\":{\"type\":\"authentication_error\"}}");
+                "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\"}}");
 
         assertThat(failure).isInstanceOf(ai.mindconnect.llm.model.domain.LlmProviderException.class)
                 .isNotInstanceOf(ai.mindconnect.llm.model.domain.LlmTransientException.class)
-                .hasMessage("Anthropic stream error: 401");
+                .hasMessage("Anthropic stream error: 401 (authentication_error)");
+    }
+
+    @Test
+    void aRejectedKeyIsNoWarningHere_theFailureCarriesTheProvidersReasonToWhereItEndsTheTurn() {
+        RecordingLogger log = new RecordingLogger();
+
+        RuntimeException failure = LlmHttpError.failure(log, "Anthropic", CLAUDE, 401, null,
+                "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}");
+
+        assertThat(log.level).isEqualTo(Level.DEBUG);
+        assertThat(failure).hasMessage("Anthropic stream error: 401 (invalid x-api-key)");
+        assertThat(LlmHttpError.failure(log, "Anthropic", CLAUDE, 502, null, "<html>Bad gateway</html>"))
+                .hasMessage("Anthropic stream error: 502");
+        assertThat(LlmHttpError.reason("{\"error\":{\"message\":\"Incorrect key \\\"sk-...\\\"\"}}"))
+                .contains("Incorrect key \"sk-...\"");
+    }
+
+    @Test
+    void aRateLimitIsStillAWarning() {
+        RecordingLogger log = new RecordingLogger();
+
+        LlmHttpError.failure(log, "Anthropic", CLAUDE, 429, null, "");
+
+        assertThat(log.level).isEqualTo(Level.WARN);
     }
 
     /** A minimal slf4j logger that keeps the one line it was given. */
@@ -87,6 +111,7 @@ class LlmHttpErrorsTest {
 
         private String message;
         private Object[] arguments;
+        private Level level;
 
         String rendered() {
             return MessageFormatter.arrayFormat(message, arguments).getMessage();
@@ -98,12 +123,13 @@ class LlmHttpErrorsTest {
         protected void handleNormalizedLoggingCall(Level level,
                                                    Marker marker, String messagePattern,
                                                    Object[] arguments, Throwable throwable) {
+            this.level = level;
             this.message = messagePattern;
             this.arguments = arguments;
         }
 
         @Override public boolean isTraceEnabled() { return false; }
-        @Override public boolean isDebugEnabled() { return false; }
+        @Override public boolean isDebugEnabled() { return true; }
         @Override public boolean isInfoEnabled() { return true; }
         @Override public boolean isWarnEnabled() { return true; }
         @Override public boolean isErrorEnabled() { return true; }

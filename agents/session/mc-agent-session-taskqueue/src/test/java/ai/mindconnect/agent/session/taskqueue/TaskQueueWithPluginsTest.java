@@ -81,6 +81,8 @@ import ai.mindconnect.jackson.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.taskqueue.TaskSubmission;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import org.junit.jupiter.api.AfterEach;
@@ -255,6 +257,24 @@ class TaskQueueWithPluginsTest {
     }
 
     @Test
+    void a_report_still_underway_of_the_last_turn_that_ran_keeps_the_session_busy_behind_a_withdrawn_one()
+            throws InterruptedException {
+        model.script.add(call("c1", "bash", Map.of()));
+        TurnId ran = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        Interruption interruption = awaitRest(ran).interruptions().get(0);
+        TurnId withdrawn = turns.submit(TurnRequest.text(session.id(), "And then?"));
+        assertThat(turns.withdraw(session.id(), withdrawn.value())).isTrue();
+        // The report of the turn that ran, as it stands while it hands the end on: a task no worker claims here.
+        queue.submit(TaskSubmission.of("report-standing-in", Map.of()).withId("background-turn-report:" + ran.value()));
+
+        model.script.add(TurnMessage.assistant("Done."));
+        turns.resume(ran, List.of(InterruptionAnswer.approve(interruption.id())));
+        assertThat(awaitRest(ran).status()).isEqualTo(TurnStatus.COMPLETED);
+
+        assertThat(turns.sessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
+    }
+
+    @Test
     void a_sub_agents_turn_names_the_turn_that_called_it() throws InterruptedException {
         model.script.add(call("c1", "run_agent", Map.of("name", "researcher", "message", "Find the capital of France.")));
         model.script.add(call("c2", "bash", Map.of()));
@@ -315,6 +335,22 @@ class TaskQueueWithPluginsTest {
         assertThat(toolResults(turnId)).hasSize(2).allSatisfy(result -> assertThat(result).asString()
                 .contains("The user did not approve this call", "Do not request it again"));
         turns.cancel(turnId);
+    }
+
+    @Test
+    void the_same_call_with_its_numbers_read_back_in_another_type_is_still_the_same_call()
+            throws InterruptedException {
+        // The refused call's arguments as a store reads them back (a Long), the repeat as the model wrote it.
+        model.script.add(call("c1", "bash", Map.of("lines", 3L)));
+        model.script.add(call("c2", "bash", Map.of("lines", 3)));
+        model.script.add(TurnMessage.assistant("Then not."));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Show it"));
+        Interruption first = awaitRest(turnId).interruptions().get(0);
+        turns.resume(turnId, List.of(InterruptionAnswer.reject(first.id(), "")));
+
+        assertThat(awaitRest(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(toolResults(turnId)).hasSize(2);
     }
 
     @Test

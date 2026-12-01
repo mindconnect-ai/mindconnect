@@ -115,12 +115,15 @@ public final class DefaultAgentLoop implements AgentLoop {
         // A cancel that raced the end of an earlier call of this request is not this call's.
         cancelled.remove(turnId);
         running.add(turnId);
-        TurnOutcome outcome;
+        TurnOutcome outcome = null;
         try {
             outcome = turnRounds(turn, history);
         } finally {
             running.remove(turnId);
             cancelled.remove(turnId);
+            if (outcome == null || !outcome.waits()) {
+                round.turnEnded(turnId);
+            }
         }
         if (!outcome.waits()) {
             turn.events().onEvent(TurnStreamEvent.TurnUsage.of(outcome.usage()));

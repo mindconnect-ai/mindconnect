@@ -25,7 +25,7 @@ final class SessionStatusReader {
     private final Function<SessionId, List<SessionId>> childSessions;
 
     /**
-     * @param lastTurn      the turn at the end of a session's line, ended or not
+     * @param lastTurn      the turn of a session that began to run last, ended or not
      * @param childSessions the sessions opened under a session — a sub-agent's, a fork taken as a child
      */
     SessionStatusReader(TurnService turnService, TaskQueue queue, Function<SessionId, Optional<TurnId>> lastTurn,

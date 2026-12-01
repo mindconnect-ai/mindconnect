@@ -124,7 +124,7 @@ public abstract class LiveChatModelContract {
 
         assertThatThrownBy(() -> chatModel().chatStreaming(target.endpoint(), request, chunk -> { }, Cancellation.none(), events::add))
                 .isInstanceOf(RuntimeException.class)
-                .hasMessageMatching(".* stream error: 4\\d\\d");
+                .hasMessageMatching("(?s).* stream error: 4\\d\\d( \\(.*\\))?");
 
         assertThat(events).isNotEmpty();
         LlmCallEvent event = events.get(events.size() - 1);

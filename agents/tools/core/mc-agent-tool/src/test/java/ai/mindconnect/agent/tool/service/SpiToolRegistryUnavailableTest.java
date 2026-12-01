@@ -35,9 +35,15 @@ class SpiToolRegistryUnavailableTest {
 
     private final ByteArrayOutputStream log = new ByteArrayOutputStream();
     private PrintStream before;
+    /**
+     * The lines of the test's own thread: the warm-up of a registry another test class left behind may
+     * still write to the same stream ({@code [thread] LEVEL logger - message}, as slf4j-simple writes it).
+     */
+    private String ownLines;
 
     @BeforeEach
     void listen() {
+        ownLines = "[" + Thread.currentThread().getName() + "] ";
         before = System.err;
         System.setErr(new PrintStream(log, true, StandardCharsets.UTF_8));
     }
@@ -78,7 +84,8 @@ class SpiToolRegistryUnavailableTest {
     }
 
     private List<String> lines(String level) {
-        return log.toString(StandardCharsets.UTF_8).lines().filter(line -> line.contains(level)).toList();
+        return log.toString(StandardCharsets.UTF_8).lines()
+                .filter(line -> line.startsWith(ownLines) && line.contains(level)).toList();
     }
 
     /** A search that needs a key nobody set. */

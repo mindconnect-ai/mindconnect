@@ -53,7 +53,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
 
     private record Refused(String turnId, String toolName, Map<String, Object> arguments) {
         static Refused of(String turnId, ToolCall call) {
-            return new Refused(turnId, call.toolName(), call.arguments());
+            return new Refused(turnId, call.toolName(), call.canonicalArguments());
         }
     }
 
@@ -100,6 +100,11 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     public void cancel(String turnId) {
         // A call is over when execute returns; one that waits for an answer waits no longer.
         waiting.values().removeIf(interruption -> interruption.turnId().equals(turnId));
+        turnEnded(turnId);
+    }
+
+    @Override
+    public void turnEnded(String turnId) {
         refused.keySet().removeIf(call -> call.turnId().equals(turnId));
     }
 

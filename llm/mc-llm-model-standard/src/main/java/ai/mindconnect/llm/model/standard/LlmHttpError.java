@@ -1,5 +1,9 @@
 package ai.mindconnect.llm.model.standard;
 
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import ai.mindconnect.llm.model.domain.LlmProviderException;
 import ai.mindconnect.llm.model.domain.LlmTransientException;
 import org.slf4j.Logger;
@@ -17,6 +21,10 @@ public final class LlmHttpError {
 
     /** How much of the provider's error body reaches the log. */
     static final int MAX_BODY_CHARS = 500;
+    /** How much of the provider's reason an error message carries. */
+    private static final int MAX_REASON_CHARS = 200;
+    private static final Pattern MESSAGE = Pattern.compile("\"message\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+    private static final Pattern TYPE = Pattern.compile("\"type\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
 
     private LlmHttpError() {
     }
@@ -49,17 +57,44 @@ public final class LlmHttpError {
      * Logs a non-2xx provider response and returns the exception the chat model
      * throws for it: an {@link LlmTransientException} for a rate limit or an
      * overload, so the retry decorator can back off, an
-     * {@link LlmProviderException} for anything else, which fails fast.
+     * {@link LlmProviderException} for anything else, which fails fast. Such an
+     * error ends the call, and the failure it causes is logged once where it ends
+     * the turn: here it is only a debug line, and the exception carries the
+     * provider's reason (a rejected key, say) in its message.
      */
     public static LlmProviderException failure(Logger log, String provider, String model,
                                            int status, String retryAfterHeader, String body) {
-        logHttpError(log, provider, model, status, retryAfterHeader, body);
         if (isTransient(status)) {
+            logHttpError(log, provider, model, status, retryAfterHeader, body);
             long retryAfterMillis = parseRetryAfterMillis(retryAfterHeader);
             return new LlmTransientException(status, retryAfterMillis,
                     transientMessage(provider, model, status, retryAfterMillis));
         }
-        return new LlmProviderException(status, provider + " stream error: " + status);
+        log.debug("LLM call failed: HTTP {} from {} — model '{}' — body: {}",
+                status, provider, orUnknown(model), compact(body));
+        return new LlmProviderException(status, provider + " stream error: " + status
+                + reason(body).map(reason -> " (" + reason + ")").orElse(""));
+    }
+
+    /**
+     * What the provider's error body says went wrong: the first {@code "message"} it holds, else the
+     * first {@code "type"} other than {@code "error"}; empty for a body without either, which is not
+     * shown beyond the log. Read by pattern, not parsed: every provider's error JSON names its reason
+     * so, and a body that is no JSON has none.
+     */
+    static Optional<String> reason(String body) {
+        if (body == null || body.isBlank()) return Optional.empty();
+        Matcher said = MESSAGE.matcher(body);
+        if (!said.find()) {
+            said = TYPE.matcher(body);
+            // Anthropic's body is of the type "error" itself; the reason is the type of the error inside.
+            do {
+                if (!said.find()) return Optional.empty();
+            } while (said.group(1).equals("error"));
+        }
+        String oneLine = said.group(1).replace("\\\"", "\"").replace("\\\\", "\\").replaceAll("\\s+", " ").trim();
+        return oneLine.isEmpty() ? Optional.empty()
+                : Optional.of(oneLine.length() <= MAX_REASON_CHARS ? oneLine : oneLine.substring(0, MAX_REASON_CHARS) + "…");
     }
 
     /**

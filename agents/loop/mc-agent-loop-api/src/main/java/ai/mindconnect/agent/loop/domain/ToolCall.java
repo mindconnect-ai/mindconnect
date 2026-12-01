@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -15,5 +18,33 @@ public record ToolCall(String callId, String toolName, Map<String, Object> argum
 
     public ToolCall {
         arguments = Collections.unmodifiableMap(new LinkedHashMap<>(arguments));
+    }
+
+    /**
+     * The arguments in a form to compare by: every number as one {@link BigDecimal}, nested lists and
+     * maps alike. Two calls the same JSON would write have equal canonical arguments, however their
+     * numbers were read back — {@code 3} as an {@code Integer} from the model, as a {@code Long} from a store.
+     */
+    public Map<String, Object> canonicalArguments() {
+        return canonicalMap(arguments);
+    }
+
+    private static Map<String, Object> canonicalMap(Map<?, ?> map) {
+        Map<String, Object> canonical = new LinkedHashMap<>();
+        map.forEach((key, value) -> canonical.put(String.valueOf(key), canonical(value)));
+        return canonical;
+    }
+
+    private static Object canonical(Object value) {
+        return switch (value) {
+            case null -> null;
+            case Double number when number.isNaN() || number.isInfinite() -> number;
+            case Float number when number.isNaN() || number.isInfinite() -> number;
+            case Number number -> new BigDecimal(number.toString()).stripTrailingZeros();
+            case Map<?, ?> map -> canonicalMap(map);
+            case Collection<?> items -> items.stream().map(ToolCall::canonical).toList();
+            case Object[] items -> Arrays.stream(items).map(ToolCall::canonical).toList();
+            default -> value;
+        };
     }
 }

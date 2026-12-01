@@ -69,7 +69,9 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
                         && child.payload().get(ToolCallWorker.ANSWER) instanceof Map<?, ?> answer
                         && !new InterruptionAnswer("", (Map<String, Object>) answer).approved()
                         && call.toolName().equals(child.payload().get(ToolCallWorker.TOOL_NAME))
-                        && call.arguments().equals(child.payload().get(ToolCallWorker.ARGUMENTS)))
+                        && child.payload().get(ToolCallWorker.ARGUMENTS) instanceof Map<?, ?> arguments
+                        && call.canonicalArguments().equals(new ToolCall(call.callId(), call.toolName(),
+                                (Map<String, Object>) arguments).canonicalArguments()))
                 .findFirst();
     }
 
