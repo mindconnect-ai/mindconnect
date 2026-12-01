@@ -44,7 +44,7 @@ final class RunWorkflowTool implements Tool {
 
     RunWorkflowTool(ToolCallScope scope, CallerLimits limits, JsonMapperFactory json) {
         this.scope = scope;
-        this.workingDir = scope == null ? null : scope.workingDirectory().map(Path::toString).orElse(null);
+        this.workingDir = scope == null ? null : scope.directories().workingDirectory().map(Path::toString).orElse(null);
         this.limits = limits;
         this.json = json;
         this.listed = ProjectWorkflows.list(workingDir, json);

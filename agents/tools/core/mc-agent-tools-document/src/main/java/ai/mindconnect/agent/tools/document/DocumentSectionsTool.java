@@ -34,7 +34,7 @@ public final class DocumentSectionsTool implements Tool {
     private final ObjectMapper json;
 
     public DocumentSectionsTool(Path baseDir, DocumentReader reader, JsonMapperFactory json) {
-        this(FileRoots.of(baseDir), reader, json);
+        this(FileRoots.basedOn(baseDir), reader, json);
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */

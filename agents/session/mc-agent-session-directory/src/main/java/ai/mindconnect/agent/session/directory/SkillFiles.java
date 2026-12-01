@@ -46,6 +46,6 @@ final class SkillFiles implements SessionSkillResolver {
 
     /** {@code <workingDir>/.mindconnect/skills}, or {@code null} for a session that works nowhere in particular. */
     private static Path projectDirectory(Session session) {
-        return session.workingDirectory().map(working -> working.resolve(PROJECT_DIR)).orElse(null);
+        return session.directories().workingDirectory().map(working -> working.resolve(PROJECT_DIR)).orElse(null);
     }
 }

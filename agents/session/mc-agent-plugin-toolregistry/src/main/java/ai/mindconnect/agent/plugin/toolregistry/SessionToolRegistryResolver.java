@@ -57,7 +57,7 @@ public final class SessionToolRegistryResolver implements SessionToolResolver, A
     @Override
     public ToolResolver forSession(AgentDefinition agent, Session session) {
         Optional<ToolCallScope> caller =
-                Optional.of(ToolCallScope.ofSession(session.userId(), session.id(), Optional.of(workingDirectory), List.of()));
+                Optional.of(ToolCallScope.ofSession(session.userId(), session.id(), ai.mindconnect.agent.loop.domain.SessionDirectories.of(workingDirectory)));
         return new ToolResolver() {
             @Override
             public List<ToolDefinition> toolDefinitions() {

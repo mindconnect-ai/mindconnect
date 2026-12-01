@@ -7,7 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
-import ai.mindconnect.agent.management.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.port.out.ToolActivation;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -139,9 +139,9 @@ public class SessionFileService {
             copy.map(c -> c.getParent().getParent())
                     .filter(dir -> !reaches(session.directories(), dir))
                     .ifPresent(dir -> {
-                        List<Path> additional = new java.util.ArrayList<>(session.directories().additional());
+                        List<Path> additional = new java.util.ArrayList<>(session.directories().additionalDirectories());
                         additional.add(dir);
-                        sessions().changeDirectories(session.id(), session.directories().withAdditional(additional));
+                        sessions().changeDirectories(session.id(), session.directories().withAdditionalDirectories(additional));
                     });
             return true;
         } catch (IllegalArgumentException unknownSession) {
@@ -151,8 +151,8 @@ public class SessionFileService {
 
     /** Is the directory the working one or an additional one, or inside one of them? */
     private static boolean reaches(SessionDirectories directories, Path dir) {
-        return directories.working().filter(dir::startsWith).isPresent()
-                || directories.additional().stream().anyMatch(dir::startsWith);
+        return directories.workingDirectory().filter(dir::startsWith).isPresent()
+                || directories.additionalDirectories().stream().anyMatch(dir::startsWith);
     }
 
     /**
@@ -398,7 +398,7 @@ public class SessionFileService {
                 if (copy.isPresent()) {
                     Path sessionDir = copy.get().getParent().getParent();
                     String file = sessionDir.relativize(copy.get()).toString().replace('\\', '/');
-                    ToolCallScope scope = ToolCallScope.ofSession(session.userId(), sessionId, Optional.of(sessionDir), List.of());
+                    ToolCallScope scope = ToolCallScope.ofSession(session.userId(), sessionId, ai.mindconnect.agent.loop.domain.SessionDirectories.of(sessionDir));
                     result = executor.executeWorkflow(workflow,
                             Map.of("file", file, "store", storeName, "file_id", stored.id().value()),
                             Map.of(ToolCallScope.class.getName(), scope));

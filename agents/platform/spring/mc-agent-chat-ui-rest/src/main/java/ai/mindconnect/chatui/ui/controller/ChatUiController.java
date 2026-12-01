@@ -295,8 +295,8 @@ public class ChatUiController {
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         var session = sessionOpt.get();
         return ResponseEntity.ok(openDialog("Working directory",
-                session.directories().working().map(String::valueOf).orElse("The server's default directory"),
-                pickerForm(session, session.directories().working().map(String::valueOf).orElse(null))));
+                session.directories().workingDirectory().map(String::valueOf).orElse("The server's default directory"),
+                pickerForm(session, session.directories().workingDirectory().map(String::valueOf).orElse(null))));
     }
 
     /** At the root when {@code path} is none or cannot be listed: a vanished directory must not take the dialog down. */
@@ -335,13 +335,13 @@ public class ChatUiController {
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         sessionManagement.changeDirectories(sessionId,
-                sessionOpt.get().directories().withWorking(Optional.ofNullable(pathOf(raw)).map(Path::of)));
+                sessionOpt.get().directories().withWorkingDirectory(Optional.ofNullable(pathOf(raw)).map(Path::of)));
         var saved = sessionManagement.find(sessionId).orElseThrow();
         return ResponseEntity.ok(UiPatch.of()
                 .patch(UiPatch.Operation.remove("chat-dialog"))
                 .patch(composerRefresh(saved))
-                .toast(ai.mindconnect.ui.model.UiToast.success(saved.directories().working().isPresent()
-                        ? "Working directory: " + saved.directories().working().get()
+                .toast(ai.mindconnect.ui.model.UiToast.success(saved.directories().workingDirectory().isPresent()
+                        ? "Working directory: " + saved.directories().workingDirectory().get()
                         : "Working in the server's default directory.").title("Working directory")));
     }
 
@@ -368,8 +368,8 @@ public class ChatUiController {
         String path = pathOf(raw);
         if (path == null) throw new IllegalArgumentException("Type or pick a directory to add first");
         var session = sessionOpt.get();
-        sessionManagement.changeDirectories(sessionId, session.directories().withAdditional(
-                java.util.stream.Stream.concat(session.directories().additional().stream(), java.util.stream.Stream.of(Path.of(path)))
+        sessionManagement.changeDirectories(sessionId, session.directories().withAdditionalDirectories(
+                java.util.stream.Stream.concat(session.directories().additionalDirectories().stream(), java.util.stream.Stream.of(Path.of(path)))
                         .toList()));
         var saved = sessionManagement.find(sessionId).orElseThrow();
         return ResponseEntity.ok(redrawnPicker(saved, dirBrowser.list(saved.userId().value(), path))
@@ -383,11 +383,11 @@ public class ChatUiController {
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         var session = sessionOpt.get();
-        sessionManagement.changeDirectories(sessionId, session.directories().withAdditional(
-                session.directories().additional().stream().filter(d -> !d.toString().equals(path)).toList()));
+        sessionManagement.changeDirectories(sessionId, session.directories().withAdditionalDirectories(
+                session.directories().additionalDirectories().stream().filter(d -> !d.toString().equals(path)).toList()));
         var saved = sessionManagement.find(sessionId).orElseThrow();
         return ResponseEntity.ok(redrawnPicker(saved, dirBrowser.list(saved.userId().value(),
-                        saved.directories().working().map(String::valueOf).orElse(null)))
+                        saved.directories().workingDirectory().map(String::valueOf).orElse(null)))
                 .toast(ai.mindconnect.ui.model.UiToast.success("Removed " + path).title("Additional directories")));
     }
 
@@ -465,7 +465,7 @@ public class ChatUiController {
                         llmConfigRepository, environment, ChatAgent.model(agent)))
                 .withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)))
                 .withAgentCounts(agent, offeredToolNames())
-                .withWorkingDir(session.directories().working().map(String::valueOf).orElse(null))
+                .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null))
                 .withDirChoice(workingDirPolicy.allowsChoice());
         return UiPatch.Operation.replace(form.id(), form.render());
     }
@@ -1013,10 +1013,7 @@ public class ChatUiController {
         ManagedSession test = null;
         try {
             SessionSpec spec = sessionManagement.specOn(chat.userId(), def.id()).childOf(chat.id())
-                    .withAdditionalDirectories(chat.directories().additional());
-            if (chat.directories().working().isPresent()) {
-                spec = spec.inDirectory(chat.directories().working().get());
-            }
+                    .withDirectories(chat.directories());
             test = sessionManagement.open(spec);
             // Spares the title generator a call for a session that is gone in a minute.
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());

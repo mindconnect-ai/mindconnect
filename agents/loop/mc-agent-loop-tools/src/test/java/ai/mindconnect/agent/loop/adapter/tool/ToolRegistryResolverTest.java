@@ -73,7 +73,7 @@ class ToolRegistryResolverTest {
     @Test
     void toolsMadeForACallerAreResolvedForThatCaller() {
         ToolCallScope caller = new ToolCallScope(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.of(java.nio.file.Path.of("/work/owls")), List.of());
+                ai.mindconnect.agent.loop.domain.SessionDirectories.of(java.nio.file.Path.of("/work/owls")));
         ToolResolver forCaller = new ToolRegistryResolver(plugins, List.of("echo")::contains).forCaller(caller);
 
         assertThat(forCaller.toolDefinitions()).extracting(ToolDefinition::name).containsExactly("echo");

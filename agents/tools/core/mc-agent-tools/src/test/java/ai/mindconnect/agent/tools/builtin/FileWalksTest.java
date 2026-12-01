@@ -54,7 +54,7 @@ class FileWalksTest {
         Path latin = Files.write(tmp.resolve("latin.txt"), LATIN_1_LINE.getBytes(StandardCharsets.ISO_8859_1));
         Path utf8 = Files.write(tmp.resolve("utf8.txt"), LATIN_1_LINE.getBytes(StandardCharsets.UTF_8));
 
-        assertThat(FileWalks.readText(new LocalWorkspaceFiles(FileRoots.of(tmp)), latin)).isEqualTo(new FileWalks.Decoded(LATIN_1_LINE, StandardCharsets.ISO_8859_1));
-        assertThat(FileWalks.readText(new LocalWorkspaceFiles(FileRoots.of(tmp)), utf8)).isEqualTo(new FileWalks.Decoded(LATIN_1_LINE, StandardCharsets.UTF_8));
+        assertThat(FileWalks.readText(new LocalWorkspaceFiles(FileRoots.basedOn(tmp)), latin)).isEqualTo(new FileWalks.Decoded(LATIN_1_LINE, StandardCharsets.ISO_8859_1));
+        assertThat(FileWalks.readText(new LocalWorkspaceFiles(FileRoots.basedOn(tmp)), utf8)).isEqualTo(new FileWalks.Decoded(LATIN_1_LINE, StandardCharsets.UTF_8));
     }
 }

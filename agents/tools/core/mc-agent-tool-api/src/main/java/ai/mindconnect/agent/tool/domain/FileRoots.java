@@ -4,7 +4,10 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 
 /**
  * Where a file-rooted tool may go: one base directory — relative paths
@@ -18,48 +21,59 @@ import java.util.Optional;
  * user's home; an absolute path is taken as written, so a path into an
  * additional directory needs no relativising against the base.
  *
- * <p>{@code alias} is another name for the base, or {@code null}: an absolute
- * path under it is read as the same path under the base. A workspace that
- * lives elsewhere uses it, so the session directory the prompt names on this
- * machine still reaches the files that are now under {@code /workspace}.
+ * <p>{@code alias} is another name for the base, if any: an absolute path
+ * under it is read as the same path under the base. A workspace that lives
+ * elsewhere uses it, so the session directory the prompt names on this
+ * machine still reaches the files that are now under {@link #WORKSPACE}.
  */
-public record FileRoots(Path base, List<Path> extra, Path alias) {
+public record FileRoots(Path base, List<Path> extra, Optional<Path> alias) {
 
-    public FileRoots(Path base, List<Path> extra) {
-        this(base, extra, null);
-    }
+    /** Where a session's working directory appears inside a container that runs its code or commands. */
+    public static final Path WORKSPACE = Path.of("/workspace");
 
     public FileRoots {
-        alias = alias == null ? null : alias.toAbsolutePath().normalize();
+        alias = alias.map(other -> other.toAbsolutePath().normalize());
         Path root = base.toAbsolutePath().normalize();
         base = root;
-        extra = extra == null ? List.of() : extra.stream()
-                .filter(p -> p != null)
+        extra = extra.stream()
+                .filter(Objects::nonNull)
                 .map(p -> p.toAbsolutePath().normalize())
                 .filter(p -> !p.equals(root))
                 .distinct()
                 .toList();
     }
 
+    /**
+     * Where a session's tools may go: its working directory as the base, its additional
+     * directories beside it; empty when the session has no working directory, so the caller
+     * names the base itself with {@link #basedOn}.
+     */
+    public static Optional<FileRoots> of(SessionDirectories directories) {
+        return directories.workingDirectory()
+                .map(working -> basedOn(working, directories.additionalDirectories()));
+    }
+
+    /** {@code base} as the base directory, with {@code extra} reachable by absolute path. */
+    public static FileRoots basedOn(Path base, List<Path> extra) {
+        return new FileRoots(base, extra, Optional.empty());
+    }
+
+    /** {@code base} alone. */
+    public static FileRoots basedOn(Path base) {
+        return basedOn(base, List.of());
+    }
+
     /** These roots, with {@code other} as a second name for the base. */
     public FileRoots withAlias(Path other) {
-        return new FileRoots(base, extra, other);
+        return new FileRoots(base, extra, Optional.of(other));
     }
 
-    /** The base alone. */
-    public static FileRoots of(Path base) {
-        return new FileRoots(base, List.of());
-    }
-
-    /** The base and the additional directories, as strings ({@code null} and blank entries ignored). */
-    public static FileRoots of(String base, List<String> extra) {
-        List<Path> paths = new ArrayList<>();
-        if (extra != null) {
-            for (String e : extra) {
-                if (e != null && !e.isBlank()) paths.add(Path.of(e.trim()));
-            }
-        }
-        return new FileRoots(Path.of(base), paths);
+    /** Every root: the base first, then the additional directories. */
+    public List<Path> all() {
+        List<Path> all = new ArrayList<>();
+        all.add(base);
+        all.addAll(extra);
+        return List.copyOf(all);
     }
 
     /**
@@ -75,8 +89,9 @@ public record FileRoots(Path base, List<Path> extra, Path alias) {
         try {
             Path asPath = Path.of(s);
             target = (asPath.isAbsolute() ? asPath : base.resolve(asPath)).normalize();
-            if (alias != null && asPath.isAbsolute() && target.startsWith(alias) && !target.startsWith(base)) {
-                target = base.resolve(alias.relativize(target)).normalize();
+            if (alias.isPresent() && asPath.isAbsolute() && target.startsWith(alias.get())
+                    && !target.startsWith(base)) {
+                target = base.resolve(alias.get().relativize(target)).normalize();
             }
         } catch (InvalidPathException e) {
             return Optional.empty();
@@ -102,13 +117,11 @@ public record FileRoots(Path base, List<Path> extra, Path alias) {
         return path.toString();
     }
 
-    /** "/home/me/app" or "/home/me/app (also /home/me/lib, /srv/data)". */
+    /** "/home/me/app (base directory)" or "/home/me/app (base directory; also /home/me/lib, /srv/data)". */
     public String describe() {
-        if (extra.isEmpty()) return base.toString();
-        StringBuilder out = new StringBuilder(base.toString()).append(" (also ");
+        StringBuilder out = new StringBuilder(base.toString()).append(" (base directory");
         for (int i = 0; i < extra.size(); i++) {
-            if (i > 0) out.append(", ");
-            out.append(extra.get(i));
+            out.append(i == 0 ? "; also " : ", ").append(extra.get(i));
         }
         return out.append(')').toString();
     }

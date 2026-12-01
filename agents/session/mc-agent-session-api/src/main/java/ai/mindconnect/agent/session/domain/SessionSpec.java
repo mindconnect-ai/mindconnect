@@ -4,10 +4,10 @@ import ai.mindconnect.agent.UserId;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 
 import java.nio.file.Path;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -58,22 +58,34 @@ public record SessionSpec(
         return new SessionSpec(userId, Optional.of(parent), agent, metadata);
     }
 
-    /**
-     * This session working in {@code directory}: its tools work there and what the directory
-     * brings — instructions, skills, agents — is read from there, by whichever plugin reads it.
-     * Kept in the metadata under {@link Session#WORKING_DIRECTORY}.
-     */
-    public SessionSpec inDirectory(Path directory) {
-        return withMetadata(Session.WORKING_DIRECTORY, directory.toString());
+    /** Where this session's tools work, as its metadata says. */
+    public SessionDirectories directories() {
+        return Session.directoriesOf(metadata);
     }
 
     /**
-     * Further directories this session's tools may reach beside the one it works in. Kept in the
-     * metadata under {@link Session#ADDITIONAL_DIRECTORIES}.
+     * This session working in {@code directory}: its tools work there and what the directory
+     * brings — instructions, skills, agents — is read from there, by whichever plugin reads it.
+     * Further directories it was given stay.
      */
-    public SessionSpec withAdditionalDirectories(List<Path> directories) {
-        return withMetadata(Session.ADDITIONAL_DIRECTORIES,
-                directories.stream().map(Path::toString).toList());
+    public SessionSpec inDirectory(Path directory) {
+        return withDirectories(directories().withWorkingDirectory(Optional.of(directory)));
+    }
+
+    /**
+     * This session working in these directories, kept in the metadata under
+     * {@link Session#WORKING_DIRECTORY} and {@link Session#ADDITIONAL_DIRECTORIES}.
+     */
+    public SessionSpec withDirectories(SessionDirectories directories) {
+        Map<String, Object> changed = new HashMap<>(metadata);
+        Session.metadataOf(directories).forEach((key, value) -> {
+            if (value == null) {
+                changed.remove(key);
+            } else {
+                changed.put(key, value);
+            }
+        });
+        return new SessionSpec(userId, parentId, agent, changed);
     }
 
     /** This session with one entry of metadata more, or changed, such as what kind of session it is. */

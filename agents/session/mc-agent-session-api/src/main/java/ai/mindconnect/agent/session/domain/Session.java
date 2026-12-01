@@ -4,6 +4,7 @@ import ai.mindconnect.agent.UserId;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -82,19 +83,32 @@ public record Session(
                 ? Optional.of(name) : Optional.empty();
     }
 
-    /**
-     * The directory the session's tools work in ({@link #WORKING_DIRECTORY}); empty when it has none, or one
-     * that is no path on this machine — metadata is written by whoever opened the session.
-     */
-    public Optional<Path> workingDirectory() {
-        return metadata.get(WORKING_DIRECTORY) instanceof String directory ? path(directory) : Optional.empty();
+    /** Where the session's tools work, as its metadata says. */
+    public SessionDirectories directories() {
+        return directoriesOf(metadata);
     }
 
-    /** The further directories the session's tools may reach ({@link #ADDITIONAL_DIRECTORIES}); those that are no path left out. */
-    public List<Path> additionalDirectories() {
-        return metadata.get(ADDITIONAL_DIRECTORIES) instanceof List<?> directories
+    /**
+     * The directories {@code metadata} names under {@link #WORKING_DIRECTORY} and
+     * {@link #ADDITIONAL_DIRECTORIES}; an entry that is no path on this machine is left out, as
+     * metadata is written by whoever opened the session.
+     */
+    static SessionDirectories directoriesOf(Map<String, Object> metadata) {
+        Optional<Path> working = metadata.get(WORKING_DIRECTORY) instanceof String directory
+                ? path(directory) : Optional.empty();
+        List<Path> additional = metadata.get(ADDITIONAL_DIRECTORIES) instanceof List<?> directories
                 ? directories.stream().map(String::valueOf).map(Session::path).flatMap(Optional::stream).toList()
                 : List.of();
+        return new SessionDirectories(working, additional);
+    }
+
+    /** {@code directories} as the metadata entries {@link #directoriesOf} reads; {@code null} for an absent entry. */
+    static Map<String, Object> metadataOf(SessionDirectories directories) {
+        Map<String, Object> entries = new HashMap<>();
+        entries.put(WORKING_DIRECTORY, directories.workingDirectory().map(Path::toString).orElse(null));
+        entries.put(ADDITIONAL_DIRECTORIES, directories.additionalDirectories().isEmpty() ? null
+                : directories.additionalDirectories().stream().map(Path::toString).toList());
+        return entries;
     }
 
     private static Optional<Path> path(String directory) {

@@ -12,7 +12,7 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -91,7 +91,7 @@ public class AgentClient {
                 new IllegalArgumentException("There is no session " + sessionId.value()));
         return sessions().changeDirectories(sessionId, new SessionDirectories(
                 workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),
-                additionalDirs == null ? current.directories().additional()
+                additionalDirs == null ? current.directories().additionalDirectories()
                         : additionalDirs.stream().map(Path::of).toList()));
     }
 
@@ -103,7 +103,7 @@ public class AgentClient {
      * @throws IllegalArgumentException if there is no such directory
      */
     public String directory(ManagedSession session, String input) {
-        return WorkingDirPolicy.unrestricted().validateRelativeTo(input, session.directories().working().orElse(null));
+        return WorkingDirPolicy.unrestricted().validateRelativeTo(input, session.directories().workingDirectory().orElse(null));
     }
 
     public List<ManagedSession> listSessions(AgentId agentId, UserId userId) {

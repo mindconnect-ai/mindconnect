@@ -80,7 +80,7 @@ class RunWorkflowToolTest {
         ToolBinding binding = ToolBinding.of(ProjectWorkflowFiles.TOOL).withOverrides(Map.of(
                 ProjectWorkflowFiles.CALLER_TOOLS, callerTools.stream().map(ProjectWorkflowFiles::callerTool).toList(),
                 ProjectWorkflowFiles.CALLER_AGENTS, List.of()));
-        ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.of("s"), Optional.of(project), List.of());
+        ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.of("s"), ai.mindconnect.agent.loop.domain.SessionDirectories.of(project));
         RunWorkflowToolFactory factory = new RunWorkflowToolFactory();
         factory.bind(MapToolEnvironment.builder().service(JsonMapperFactory.class, new JsonMapperFactory(List.of())).build());
         return factory.create(binding, Optional.of(scope));

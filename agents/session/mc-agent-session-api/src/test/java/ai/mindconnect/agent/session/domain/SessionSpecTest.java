@@ -47,9 +47,12 @@ class SessionSpecTest {
 
         SessionSpec spec = SessionSpec.of(UserId.of("u1"), agent)
                 .childOf(ai.mindconnect.agent.SessionId.of("parent"))
-                .inDirectory(Path.of("/work/owls"))
-                .withAdditionalDirectories(List.of(Path.of("/work/mice"), Path.of("/work/voles")));
+                .withDirectories(new ai.mindconnect.agent.loop.domain.SessionDirectories(java.util.Optional.of(Path.of("/work/owls")),
+                        List.of(Path.of("/work/mice"), Path.of("/work/voles"))))
+                .inDirectory(Path.of("/work/owls"));
 
+        assertThat(spec.directories().additionalDirectories()).as("moving keeps the further directories")
+                .containsExactly(Path.of("/work/mice"), Path.of("/work/voles"));
         assertThat(spec.parentId()).contains(ai.mindconnect.agent.SessionId.of("parent"));
         assertThat(spec.agent()).isEqualTo(agent);
         // What a stored session holds: "workingDir" and "additionalDirs" as strings.

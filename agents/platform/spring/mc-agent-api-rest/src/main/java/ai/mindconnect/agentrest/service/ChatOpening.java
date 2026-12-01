@@ -3,6 +3,7 @@ package ai.mindconnect.agentrest.service;
 import java.nio.file.Path;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -33,11 +34,9 @@ public class ChatOpening {
     public ManagedSession open(AgentId agent, UserId user, String type, String workingDirectory,
                                List<String> additionalDirectories) {
         SessionManagement sessionManagement = registry.get(SessionManagement.class);
-        SessionSpec spec = sessionManagement.specOn(user, agent).withAdditionalDirectories(
-                additionalDirectories == null ? List.of() : additionalDirectories.stream().map(Path::of).toList());
-        if (workingDirectory != null) {
-            spec = spec.inDirectory(Path.of(workingDirectory));
-        }
+        SessionSpec spec = sessionManagement.specOn(user, agent).withDirectories(new ai.mindconnect.agent.loop.domain.SessionDirectories(
+                Optional.ofNullable(workingDirectory).map(Path::of),
+                additionalDirectories == null ? List.of() : additionalDirectories.stream().map(Path::of).toList()));
         if (type != null) {
             spec = spec.withMetadata(ManagedSession.TYPE, type);
         }

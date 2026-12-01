@@ -191,10 +191,10 @@ public class CliRunner implements CommandLineRunner {
                     }
                     try {
                         java.util.List<String> dirs = new java.util.ArrayList<>(
-                                session.directories().additional().stream().map(String::valueOf).toList());
+                                session.directories().additionalDirectories().stream().map(String::valueOf).toList());
                         dirs.add(client.directory(session, dir));
                         session = client.changeWorkingDir(session.id(),
-                                session.directories().working().map(String::valueOf).orElse(null), dirs);
+                                session.directories().workingDirectory().map(String::valueOf).orElse(null), dirs);
                         printDirectories(session);
                     } catch (Exception e) {
                         System.out.println("[/add-dir failed: " + rootMessage(e) + "]");
@@ -212,8 +212,8 @@ public class CliRunner implements CommandLineRunner {
                     try {
                         session = client.changeWorkingDir(session.id(),
                                 dir.isEmpty() ? null : client.directory(session, dir));
-                        System.out.println(session.directories().working().isPresent()
-                                ? "[Working directory: " + session.directories().working().get() + "]"
+                        System.out.println(session.directories().workingDirectory().isPresent()
+                                ? "[Working directory: " + session.directories().workingDirectory().get() + "]"
                                 : "[Working directory cleared — the tools use the runtime's default.]");
                     } catch (Exception e) {
                         System.out.println("[/cd failed: " + rootMessage(e) + "]");
@@ -362,13 +362,13 @@ public class CliRunner implements CommandLineRunner {
 
     /** The session's directories, as the header and {@code /dirs} show them. */
     private static void printDirectories(ManagedSession session) {
-        if (session.directories().working().isPresent()) {
-            System.out.println("[Working directory: " + session.directories().working().get() + " — change with /cd <dir>]");
-        } else if (!session.directories().additional().isEmpty()) {
+        if (session.directories().workingDirectory().isPresent()) {
+            System.out.println("[Working directory: " + session.directories().workingDirectory().get() + " — change with /cd <dir>]");
+        } else if (!session.directories().additionalDirectories().isEmpty()) {
             System.out.println("[No working directory — the tools use the runtime's default; set one with /cd <dir>]");
         }
-        if (!session.directories().additional().isEmpty()) {
-            System.out.println("[Also reachable by absolute path: " + String.join(", ", session.directories().additional().stream().map(String::valueOf).toList())
+        if (!session.directories().additionalDirectories().isEmpty()) {
+            System.out.println("[Also reachable by absolute path: " + String.join(", ", session.directories().additionalDirectories().stream().map(String::valueOf).toList())
                     + " — extend with /add-dir <dir>]");
         }
     }

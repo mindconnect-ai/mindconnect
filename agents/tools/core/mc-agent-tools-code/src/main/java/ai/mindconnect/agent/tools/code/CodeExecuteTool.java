@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.code;
 
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -27,7 +29,7 @@ public final class CodeExecuteTool implements Tool {
     /** Host directory visible inside the container, or {@code null} for none. */
     private final HostMount mount;
     /** The chat's directories, mounted under their host paths; the working directory also at {@code /workspace}. */
-    private final SessionDirs dirs;
+    private final SessionDirectories dirs;
 
     public CodeExecuteTool(CodeExecutionService service, Map<String, CodeLanguage> languages,
                            String sessionKey, String network) {
@@ -36,13 +38,13 @@ public final class CodeExecuteTool implements Tool {
 
     public CodeExecuteTool(CodeExecutionService service, Map<String, CodeLanguage> languages,
                            String sessionKey, String network, HostMount mount) {
-        this(service, languages, sessionKey, network, mount, SessionDirs.none());
+        this(service, languages, sessionKey, network, mount, SessionDirectories.NONE);
     }
 
     public CodeExecuteTool(CodeExecutionService service, Map<String, CodeLanguage> languages,
-                           String sessionKey, String network, HostMount mount, SessionDirs dirs) {
+                           String sessionKey, String network, HostMount mount, SessionDirectories dirs) {
         this.mount = mount;
-        this.dirs = dirs == null ? SessionDirs.none() : dirs;
+        this.dirs = CodeExecutionService.mountable(dirs == null ? SessionDirectories.NONE : dirs);
         this.service = service;
         this.languages = languages;
         this.sessionKey = sessionKey;
@@ -74,16 +76,16 @@ public final class CodeExecuteTool implements Tool {
      * where the user looks and names the path they will find.
      */
     private String filesNote() {
-        Path working = dirs.workingDir();
-        if (working == null) {
+        if (dirs.workingDirectory().isEmpty()) {
             return "The current directory is /workspace, private to this chat; files there stay between "
                     + "calls, but nobody else can open them. ";
         }
+        Path working = dirs.workingDirectory().get();
         StringBuilder note = new StringBuilder("The current directory is the chat's working directory ")
                 .append(working).append(", mounted writable under that same path (also as /workspace)");
-        if (!dirs.additionalDirs().isEmpty()) {
+        if (!dirs.additionalDirectories().isEmpty()) {
             note.append("; so are the chat's other directories, each under its own path: ")
-                    .append(String.join(", ", dirs.additionalDirs().stream().map(Path::toString).toList()));
+                    .append(String.join(", ", dirs.additionalDirectories().stream().map(Path::toString).toList()));
         }
         return note.append(". Paths mean the same here as for the other file tools. Save a file the user "
                         + "should get there and give them its full path, e.g. ")

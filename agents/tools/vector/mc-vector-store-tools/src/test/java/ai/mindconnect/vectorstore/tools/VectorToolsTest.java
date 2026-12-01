@@ -218,7 +218,7 @@ class VectorToolsTest {
                 .contains("the finance report");
         // ... and a sub-agent his chat started searches it without naming it.
         ToolCallScope subAgent = new ToolCallScope(Optional.of(UserId.of("bob")), Optional.of(SessionId.random()), Optional.empty(),
-                Optional.of(bobsChat), Optional.empty(), List.of());
+                Optional.of(bobsChat), ai.mindconnect.agent.loop.domain.SessionDirectories.NONE);
         assertThat(answer(tool(new VectorTools.SearchFactory(), subAgent), Map.of("query", "finance")))
                 .contains("the finance report");
 
@@ -366,7 +366,7 @@ class VectorToolsTest {
         java.nio.file.Files.writeString(lib.resolve("guide.md"), "the finance guide\n");
         java.nio.file.Files.writeString(secret.resolve("key.md"), "the secret key\n");
         ToolCallScope scope = new ToolCallScope(Optional.of(UserId.of("alice")), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.of(project), List.of(lib));
+                Optional.empty(), new ai.mindconnect.agent.loop.domain.SessionDirectories(Optional.of(project), List.of(lib)));
         Tool ingest = tool(new VectorIngestFileTool.Factory(), scope);
 
         String guide = lib.resolve("guide.md").toString();

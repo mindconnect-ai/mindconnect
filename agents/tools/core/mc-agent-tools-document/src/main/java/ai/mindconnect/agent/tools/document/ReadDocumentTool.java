@@ -31,7 +31,7 @@ public class ReadDocumentTool implements Tool {
     private final DocumentReader reader;
 
     public ReadDocumentTool(Path baseDir, DocumentReader reader) {
-        this(FileRoots.of(baseDir), reader);
+        this(FileRoots.basedOn(baseDir), reader);
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */

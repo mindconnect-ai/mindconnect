@@ -37,7 +37,7 @@ public class FileReadTool implements Tool {
     private final WorkspaceFiles files;
 
     public FileReadTool(Path baseDir) {
-        this(FileRoots.of(baseDir));
+        this(FileRoots.basedOn(baseDir));
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */

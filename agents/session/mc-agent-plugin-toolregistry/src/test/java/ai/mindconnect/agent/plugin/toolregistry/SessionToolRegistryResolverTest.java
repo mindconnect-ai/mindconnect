@@ -73,7 +73,7 @@ class SessionToolRegistryResolverTest {
 
         assertThat(resolvedFor.get().orElseThrow().userId()).contains(UserId.of("u1"));
         assertThat(resolvedFor.get().orElseThrow().sessionId()).contains(SessionId.of("s1"));
-        assertThat(resolvedFor.get().orElseThrow().workingDirectory()).contains(java.nio.file.Path.of("/work"));
+        assertThat(resolvedFor.get().orElseThrow().directories().workingDirectory()).contains(java.nio.file.Path.of("/work"));
     }
 
     @Test

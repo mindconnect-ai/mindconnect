@@ -66,7 +66,7 @@ class FileEditToolTest {
         Files.writeString(tmp.resolve("outside/o.txt"), "x");
         Path project = Files.createDirectories(tmp.resolve("project"));
         Files.writeString(project.resolve("p.txt"), "hello\n");
-        FileEditTool edit = new FileEditTool(FileRoots.of(project.toString(), List.of()));
+        FileEditTool edit = new FileEditTool(FileRoots.basedOn(project));
 
         assertThat(edit.execute(Map.of("path", "p.txt", "old_string", "bye", "new_string", "x")))
                 .startsWith("Error: old_string was not found in p.txt.");

@@ -52,6 +52,6 @@ class FileToolsOnWorkspaceFilesTest {
     @Test
     void paths_outside_the_workspace_are_refused() {
         assertThat(new FileReadTool(workspace).execute(Map.of("path", "/etc/passwd")))
-                .startsWith("Error: path is outside the allowed directories (/workspace)");
+                .startsWith("Error: path is outside the allowed directories (/workspace (base directory))");
     }
 }

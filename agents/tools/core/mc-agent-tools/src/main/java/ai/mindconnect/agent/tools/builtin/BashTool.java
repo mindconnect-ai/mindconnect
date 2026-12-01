@@ -324,8 +324,7 @@ public class BashTool implements Tool {
     private Path logDir() {
         if (roots != null && sessionId != null) {
             String own = sessionId.value();
-            for (Path root : java.util.stream.Stream.concat(java.util.stream.Stream.of(roots.base()),
-                    roots.extra().stream()).toList()) {
+            for (Path root : roots.all()) {
                 if (root.getFileName() != null && root.getFileName().toString().equals(own)) {
                     return root.resolve("logs");
                 }

@@ -49,7 +49,7 @@ public class DocumentReader {
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
     public DocumentModel load(Path baseDir, Path absoluteFile) throws IOException {
-        return load(new LocalWorkspaceFiles(FileRoots.of(baseDir)), baseDir, absoluteFile);
+        return load(new LocalWorkspaceFiles(FileRoots.basedOn(baseDir)), baseDir, absoluteFile);
     }
 
     /**
