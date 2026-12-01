@@ -40,10 +40,6 @@ class AgentCliApplicationStartTest {
     @DynamicPropertySource
     static void dataUnderTemporaryDirectory(DynamicPropertyRegistry registry) {
         registry.add("mindconnect.data.base-dir", () -> dataDir.toString());
-        registry.add("mindconnect.agent.storage-dir", () -> dataDir.resolve("agents").toString());
-        registry.add("mindconnect.message.storage-dir", () -> dataDir.resolve("messages").toString());
-        registry.add("mindconnect.memory.storage-dir", () -> dataDir.resolve("memory").toString());
-        registry.add("mindconnect.workspace.base-dir", () -> dataDir.resolve("workspaces").toString());
         registry.add("mindconnect.tools.base-dir", () -> dataDir.toString());
     }
 
