@@ -13,7 +13,6 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
@@ -28,6 +27,7 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
@@ -49,9 +49,7 @@ final class SessionRuntimeFactory {
         AtomicReference<LocalTaskQueue> local = new AtomicReference<>();
         PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
         Supplier<TaskQueue> queue = () -> local.updateAndGet(made -> made != null ? made
-                : new LocalTaskQueue(new InMemoryTaskStore())
-                        .withRetention(registry.setting(InstallationSetting.TASK_QUEUE_RETENTION))
-                        .withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL)));
+                : TaskQueuePlugin.localQueue(new InMemoryTaskStore(), registry));
         UserEventHub userEventHub = new UserEventHub(registry.supplier(SessionStore.class),
                 registry.supplier(ScopeSupplier.class));
         registry.contribute(SessionEventListener.class, userEventHub);
