@@ -1,5 +1,9 @@
 package ai.mindconnect.mail.imap;
 
+import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailFile;
+import ai.mindconnect.mail.domain.MailPage;
+import ai.mindconnect.mail.domain.MailQuery;
 import ai.mindconnect.mail.domain.Location;
 import ai.mindconnect.mail.domain.MailMessage;
 import jakarta.mail.Transport;
@@ -269,7 +273,7 @@ public final class Mailbox implements AutoCloseable {
      * — headers only, no bodies: a listing of fifty mails must not pull fifty
      * bodies over the wire, and the model asks for the ones it wants.
      */
-    public Page list(MailFilter filter, int limit, int offset) {
+    public MailPage list(MailQuery filter, int limit, int offset) {
         try {
             Message[] found = search(filter);
             // Arrival order is the server's order; the newest are at the end.
@@ -283,18 +287,11 @@ public final class Mailbox implements AutoCloseable {
             for (Message message : wanted) {
                 out.add(summary(message));
             }
-            return new Page(out, found.length, offset);
+            return MailPage.of(out, found.length);
         } catch (MessagingException e) {
             throw new MailAccessException(explain(account, e), e);
         }
     }
-
-    /**
-     * One page of a listing: the messages, how many match in all, and where
-     * the page started — enough to say "41–60 of 1234" and where the next one
-     * begins.
-     */
-    public record Page(List<MailMessage> messages, int matching, int offset) { }
 
     /** How many messages the folder holds, for the line above a listing. */
     public int size() {
@@ -388,7 +385,7 @@ public final class Mailbox implements AutoCloseable {
     }
 
     /** The attachments of one message: names, types and sizes, no content. */
-    public List<MailText.Attached> attachments(String id) {
+    public List<MailAttachment> attachments(String id) {
         Message message = find(id);
         try {
             return MailText.describe(MailText.attachmentParts(message));
@@ -401,7 +398,7 @@ public final class Mailbox implements AutoCloseable {
      * One attachment's content, by its place among the message's attachments
      * — the {@code index} {@link #attachments} gave it.
      */
-    public MailText.AttachedFile attachment(String id, int index) {
+    public MailFile attachment(String id, int index) {
         Message message = find(id);
         try {
             List<jakarta.mail.Part> parts = MailText.attachmentParts(message);
@@ -645,13 +642,13 @@ public final class Mailbox implements AutoCloseable {
         return validity + "-" + uid;
     }
 
-    private Message[] search(MailFilter filter) throws MessagingException {
+    private Message[] search(MailQuery filter) throws MessagingException {
         String from = filter.from();
         String subject = filter.subject();
         Instant since = filter.since();
         Instant before = filter.before();
         List<SearchTerm> terms = new ArrayList<>();
-        if (filter.unseenOnly() && !account.isPop3()) {
+        if (filter.unreadOnly() && !account.isPop3()) {
             terms.add(new FlagTerm(new Flags(Flags.Flag.SEEN), false));
         }
         if (from != null && !from.isBlank()) terms.add(new FromStringTerm(from.strip()));
@@ -670,7 +667,7 @@ public final class Mailbox implements AutoCloseable {
         return folder.search(term);
     }
 
-    private static Message[] filterLocally(Message[] messages, MailFilter filter) {
+    private static Message[] filterLocally(Message[] messages, MailQuery filter) {
         String from = filter.from();
         String subject = filter.subject();
         Instant since = filter.since();

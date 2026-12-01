@@ -36,17 +36,13 @@ public final class ImapMailStore implements MailStore {
 
     @Override
     public List<MailFolder> folders() {
-        try {
-            List<String> names = Mailbox.folders(account);
-            List<MailFolder> folders = new ArrayList<>(names.size());
-            for (String name : names) {
-                folders.add(MailFolder.of(name, displayName(name)));
-            }
-            folders.sort(inboxFirst());
-            return folders;
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
+        List<String> names = Mailbox.folders(account);
+        List<MailFolder> folders = new ArrayList<>(names.size());
+        for (String name : names) {
+            folders.add(MailFolder.of(name, displayName(name)));
         }
+        folders.sort(inboxFirst());
+        return folders;
     }
 
     /**
@@ -69,21 +65,17 @@ public final class ImapMailStore implements MailStore {
                 // The plain case, and the only one with an exact total: SEARCH
                 // answers with message numbers, so the page and how many
                 // matched in all come back from one round trip.
-                Mailbox.Page found = mailbox.list(MailFilter.of().unseenOnly(unreadOnly)
-                        .from(from).subject(subject).since(since).before(before).build(), limit, skip);
-                return MailPage.of(found.messages(), found.matching());
+                return mailbox.list(query, limit, skip);
             }
             Map<String, MailMessage> merged = new LinkedHashMap<>();
             // The word in the subject (with the sender filter, if any), then in
             // the sender (with the subject filter); a filter on the field the
             // word already takes is checked afterwards.
-            for (MailMessage message : mailbox.list(MailFilter.of().unseenOnly(unreadOnly)
-                    .from(from).subject(search).since(since).before(before).build(), skip + limit, 0)
+            for (MailMessage message : mailbox.list(new MailQuery(unreadOnly, null, from, search, since, before), skip + limit, 0)
                     .messages()) {
                 if (contains(message.subject(), subject)) merged.put(message.id(), message);
             }
-            for (MailMessage message : mailbox.list(MailFilter.of().unseenOnly(unreadOnly)
-                    .from(search).subject(subject).since(since).before(before).build(), skip + limit, 0)
+            for (MailMessage message : mailbox.list(new MailQuery(unreadOnly, null, search, subject, since, before), skip + limit, 0)
                     .messages()) {
                 if (contains(message.from(), from)) merged.putIfAbsent(message.id(), message);
             }
@@ -96,8 +88,6 @@ public final class ImapMailStore implements MailStore {
             // No total for a search: the two counts would double-count every
             // message that matches both halves.
             return MailPage.uncounted(page);
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
@@ -112,8 +102,6 @@ public final class ImapMailStore implements MailStore {
     public MailMessage read(String folderId, String messageId) {
         try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
             return mailbox.read(messageId, MAX_BODY_CHARS);
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
@@ -131,8 +119,6 @@ public final class ImapMailStore implements MailStore {
                 }
             }
             return found;
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
@@ -142,8 +128,6 @@ public final class ImapMailStore implements MailStore {
         if (messageIds == null || messageIds.isEmpty()) return List.of();
         try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
             return mailbox.summaries(messageIds);
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
@@ -152,19 +136,13 @@ public final class ImapMailStore implements MailStore {
         try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
             MailText.Extract extract = mailbox.body(messageId);
             return new MailBody(extract.html(), extract.text());
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
     @Override
     public List<MailAttachment> attachments(String folderId, String messageId) {
         try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
-            return mailbox.attachments(messageId).stream()
-                    .map(a -> new MailAttachment(String.valueOf(a.index()), a.name(), a.contentType(), a.size()))
-                    .toList();
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
+            return mailbox.attachments(messageId);
         }
     }
 
@@ -177,10 +155,7 @@ public final class ImapMailStore implements MailStore {
             throw new MailStoreException("There is no attachment \"" + attachmentId + "\" on that message.");
         }
         try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
-            MailText.AttachedFile file = mailbox.attachment(messageId, index);
-            return new MailFile(file.name(), file.contentType(), file.data());
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
+            return mailbox.attachment(messageId, index);
         }
     }
 
@@ -227,8 +202,6 @@ public final class ImapMailStore implements MailStore {
                     outcomes.add(new Outcome.Failed(id, e.getMessage()));
                 }
             }
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
         return outcomes;
     }
@@ -243,8 +216,6 @@ public final class ImapMailStore implements MailStore {
             for (String header : receipts) {
                 mailbox.moveByMessageIdHeader(header, target);
             }
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
@@ -276,8 +247,6 @@ public final class ImapMailStore implements MailStore {
                     outcomes.add(new Outcome.Failed(id, e.getMessage()));
                 }
             }
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
         return outcomes;
     }
@@ -291,8 +260,6 @@ public final class ImapMailStore implements MailStore {
         }
         try (Mailbox mailbox = Mailbox.open(account, folderId, true)) {
             mailbox.setSeen(messageId, seen);
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
@@ -303,19 +270,7 @@ public final class ImapMailStore implements MailStore {
 
     @Override
     public String send(MailDraft draft) {
-        try {
-            return MailSender.send(account, OutgoingMail.of(draft.to())
-                    .cc(draft.cc())
-                    .subject(draft.subject())
-                    .body(draft.isHtml() ? draft.html() : draft.body())
-                    .html(draft.isHtml())
-                    .attachments(draft.attachments().stream()
-                            .map(f -> new OutgoingMail.Attachment(f.name(), f.contentType(), f.data()))
-                            .toList())
-                    .build());
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
-        }
+        return MailSender.send(account, draft);
     }
 
     @Override
