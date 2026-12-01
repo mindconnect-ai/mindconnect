@@ -35,6 +35,11 @@ class NamespaceCreatorAndUsersMigrationTest {
     }
 
     @Test
+    void it_runs_with_the_migrations_of_0_9_0() {
+        assertThat(migration().version()).isEqualTo("0.9.0");
+    }
+
+    @Test
     void owner_becomes_created_by_and_members_become_users() throws Exception {
         // What a version before the two lists wrote.
         stored("old", """

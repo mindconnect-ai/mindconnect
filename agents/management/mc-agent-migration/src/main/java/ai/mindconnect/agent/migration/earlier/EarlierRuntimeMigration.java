@@ -76,7 +76,7 @@ public final class EarlierRuntimeMigration implements Migration {
 
     @Override
     public String version() {
-        return "0.8.5";
+        return "0.9.0";
     }
 
     @Override

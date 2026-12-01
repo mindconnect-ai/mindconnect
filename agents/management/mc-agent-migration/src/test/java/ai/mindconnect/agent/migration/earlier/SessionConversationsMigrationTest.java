@@ -75,6 +75,7 @@ class SessionConversationsMigrationTest {
         SessionConversationsMigration migration = new SessionConversationsMigration(
                 new FileEarlierRuntimeData(data, json, SCOPE), sessions, target, json, NOW);
 
+        assertThat(migration.version()).isEqualTo("0.9.0");
         assertThat(migration.migrate()).isEqualTo("sessions: 3 moved, 0 moved before");
 
         DefaultSessionStore store = new DefaultSessionStore(sessions, target);
