@@ -42,11 +42,11 @@ public interface HostNamespaces {
      *
      * @param host the host name of the request; null off a request
      */
-    default boolean serves(String host, Namespace namespace, NamespaceService namespaces) {
+    default boolean serves(String host, Namespace namespace, NamespaceService namespaceService) {
         Namespace brand = namespaceOf(host).orElse(null);
         if (namespace.equals(brand)) return true;
         if (bound().contains(namespace)) return false;
-        return namespaces.find(namespace)
+        return namespaceService.find(namespace)
                 .map(definition -> definition.belongsTo(brand))
                 .orElseGet(() -> brand == null);
     }
