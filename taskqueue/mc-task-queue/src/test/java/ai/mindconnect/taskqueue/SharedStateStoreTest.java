@@ -71,6 +71,21 @@ class SharedStateStoreTest {
     }
 
     @Test
+    void removeForgetsOneKeyWhichCanThenBeClaimedAgain() {
+        shared.putIfAbsent("crawl-1", "https://a", "task-1");
+        shared.put("crawl-1", "https://b", "task-2");
+
+        assertThat(shared.remove("crawl-1", "https://a")).isTrue();
+        assertThat(shared.remove("crawl-1", "https://a")).isFalse();
+        assertThat(shared.all("crawl-1")).containsOnlyKeys("https://b");
+        assertThat(shared.putIfAbsent("crawl-1", "https://a", "task-3")).isTrue();
+        assertThat(shared.remove("crawl-1", "https://b")).isTrue();
+        assertThat(shared.remove("crawl-1", "https://a")).isTrue();
+        assertThat(shared.all("crawl-1")).isEmpty();
+        assertThat(shared.remove("crawl-9", "https://a")).isFalse();
+    }
+
+    @Test
     void clearForgetsTheWorkAndCountsIt() {
         shared.putIfAbsent("crawl-1", "https://a", true);
         shared.put("crawl-1", "https://b", true);

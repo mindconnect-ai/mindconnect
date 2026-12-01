@@ -56,6 +56,20 @@ public final class FileSharedStateStore implements SharedStateStore, AutoCloseab
     }
 
     @Override
+    public synchronized boolean remove(String id, String key) {
+        Map<String, Object> values = byId.get(id);
+        if (values == null || !values.containsKey(key)) return false;
+        values.remove(key);
+        if (values.isEmpty()) {
+            byId.remove(id);
+            jsonDirectory.delete(id);
+        } else {
+            jsonDirectory.write(id, Map.of(ID, id, VALUES, values));
+        }
+        return true;
+    }
+
+    @Override
     public synchronized int clear(String id) {
         Map<String, Object> gone = byId.remove(id);
         if (gone == null) return 0;

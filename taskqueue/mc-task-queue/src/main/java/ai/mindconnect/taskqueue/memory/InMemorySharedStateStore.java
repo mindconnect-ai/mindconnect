@@ -38,6 +38,11 @@ public final class InMemorySharedStateStore implements SharedStateStore {
     }
 
     @Override
+    public boolean remove(String id, String key) {
+        return scope(id).remove(key) != null;
+    }
+
+    @Override
     public int clear(String id) {
         Map<String, Object> gone = byId.remove(id);
         return gone == null ? 0 : gone.size();
