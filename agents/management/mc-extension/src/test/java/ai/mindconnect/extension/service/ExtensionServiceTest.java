@@ -6,6 +6,7 @@ import ai.mindconnect.extension.domain.ExtensionActivation;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.domain.ExtensionManifest;
 import ai.mindconnect.extension.domain.ExtensionRegistry;
+import ai.mindconnect.extension.domain.NamePattern;
 import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
 import org.junit.jupiter.api.Test;
 
@@ -93,12 +94,12 @@ class ExtensionServiceTest {
 
     @Test
     void patterns_are_literal_but_for_the_star() {
-        assertThat(DefaultExtensionService.matches("acme_*", "acme_x")).isTrue();
-        assertThat(DefaultExtensionService.matches("acme_*", "acme_")).isTrue();
-        assertThat(DefaultExtensionService.matches("acme_*", "acmex")).isFalse();
-        assertThat(DefaultExtensionService.matches("*_export", "crm_export")).isTrue();
-        assertThat(DefaultExtensionService.matches("a.b", "axb")).isFalse();
-        assertThat(DefaultExtensionService.matches("exact", "exact")).isTrue();
+        assertThat(NamePattern.matches("acme_*", "acme_x")).isTrue();
+        assertThat(NamePattern.matches("acme_*", "acme_")).isTrue();
+        assertThat(NamePattern.matches("acme_*", "acmex")).isFalse();
+        assertThat(NamePattern.matches("*_export", "crm_export")).isTrue();
+        assertThat(NamePattern.matches("a.b", "axb")).isFalse();
+        assertThat(NamePattern.matches("exact", "exact")).isTrue();
     }
 
     @Test

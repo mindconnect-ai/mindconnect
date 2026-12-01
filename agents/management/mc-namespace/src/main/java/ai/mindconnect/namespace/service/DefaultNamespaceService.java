@@ -4,7 +4,6 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -15,25 +14,18 @@ import ai.mindconnect.namespace.port.out.UserEmails;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.regex.Pattern;
 
 /** Keeps the rules of {@link NamespaceService} over a repository, changing one namespace at a time per process. */
 public class DefaultNamespaceService implements NamespaceService {
 
-    private final NamespaceRepository namespaceRepository;
-    private final Namespace defaultNamespace;
-    private final Clock clock;
+    private final NamespaceRecords records;
+    private final NamespaceMembership membership;
+    private final NamespaceVariables variables;
     private final List<NamespacePurge> purges;
-    private final UserEmails emails;
-    private final String emailDomain;
-    private final List<Email> defaultAdmins;
-    private final java.util.concurrent.ConcurrentHashMap<Namespace, Object> locks = new java.util.concurrent.ConcurrentHashMap<>();
 
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace) {
         this(namespaceRepository, defaultNamespace, Clock.systemUTC());
@@ -63,15 +55,11 @@ public class DefaultNamespaceService implements NamespaceService {
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
                             List<NamespacePurge> purges, UserEmails emails, String emailDomain,
                             List<Email> defaultAdmins) {
-        this.namespaceRepository = Objects.requireNonNull(namespaceRepository, "namespaceRepository");
-        this.defaultNamespace = Objects.requireNonNull(defaultNamespace, "defaultNamespace");
-        this.clock = Objects.requireNonNull(clock, "clock");
+        this.records = new NamespaceRecords(namespaceRepository, defaultNamespace, clock, emails, emailDomain,
+                defaultAdmins);
+        this.membership = new NamespaceMembership(records);
+        this.variables = new NamespaceVariables(records);
         this.purges = List.copyOf(Objects.requireNonNull(purges, "purges"));
-        this.emails = Objects.requireNonNull(emails, "emails");
-        String domain = emailDomain == null || emailDomain.isBlank() ? DEFAULT_EMAIL_DOMAIN : emailDomain.strip();
-        this.emailDomain = domain.startsWith("@") ? domain.substring(1) : domain;
-        this.defaultAdmins = defaultAdmins == null ? List.of()
-                : defaultAdmins.stream().filter(Objects::nonNull).toList();
     }
 
     /**
@@ -79,12 +67,12 @@ public class DefaultNamespaceService implements NamespaceService {
      * signed-in user, who is an admin there.
      */
     public List<Email> defaultAdmins() {
-        return defaultAdmins;
+        return records.defaultAdmins();
     }
 
     @Override
     public boolean defaultIsOpen() {
-        return defaultAdmins.isEmpty();
+        return records.defaultIsOpen();
     }
 
     /** The domain a bare name gets when the installation configures none. */
@@ -92,68 +80,46 @@ public class DefaultNamespaceService implements NamespaceService {
 
     /** What a bare name becomes an address with here. */
     public String emailDomain() {
-        return emailDomain;
+        return records.emailDomain();
     }
 
     @Override
     public Namespace defaultNamespace() {
-        return defaultNamespace;
+        return records.defaultNamespace();
     }
 
-    /**
-     * The default namespace's record, created on first use — with the admins the
-     * installation named, if it named any. A record that already exists gets the
-     * named admins it lacks: a record written while it was open lists nobody,
-     * and closing the namespace would otherwise lock everyone out.
-     */
+    /** The default namespace's record, created on first use with the admins the installation named. */
     public NamespaceDefinition defaultDefinition() {
-        NamespaceDefinition stored = namespaceRepository.findById(defaultNamespace).orElse(null);
-        if (stored != null && stored.admins().containsAll(defaultAdmins)) return stored;
-        synchronized (lockFor(defaultNamespace)) {
-            NamespaceDefinition current = namespaceRepository.findById(defaultNamespace).orElse(null);
-            NamespaceDefinition wanted;
-            if (current == null) {
-                wanted = NamespaceDefinition.create(defaultNamespace, null, defaultAdmins, Instant.now(clock), null);
-            } else {
-                wanted = current;
-                for (Email admin : defaultAdmins) wanted = wanted.withAdmin(admin);
-                if (wanted == current) return current;
-            }
-            namespaceRepository.save(wanted);
-            return wanted;
-        }
+        return records.defaultDefinition();
     }
 
     @Override
     public Optional<NamespaceDefinition> find(Namespace id) {
-        if (defaultNamespace.equals(id)) return Optional.of(defaultDefinition());
-        return namespaceRepository.findById(id);
+        return records.find(id);
     }
 
     @Override
     public List<NamespaceDefinition> all() {
-        defaultDefinition();
-        return namespaceRepository.findAll();
+        records.defaultDefinition();
+        return records.repository().findAll();
     }
 
     @Override
     public Actor actor(UserId user) {
-        Objects.requireNonNull(user, "user");
-        Email address = emails.emailOf(user)
-                .orElseGet(() -> Email.qualified(user.value(), emailDomain));
-        return Actor.of(user, address);
+        return records.actor(user);
     }
 
     @Override
     public Email address(String raw) {
-        return Email.qualified(raw, emailDomain);
+        return Email.qualified(raw, records.emailDomain());
     }
 
     @Override
     public List<NamespaceDefinition> forUser(UserId user) {
         List<NamespaceDefinition> out = new ArrayList<>();
-        if (canAccess(user, defaultNamespace)) out.add(defaultDefinition());
-        for (NamespaceDefinition ns : namespaceRepository.findFor(actor(user))) {
+        Namespace defaultNamespace = records.defaultNamespace();
+        if (canAccess(user, defaultNamespace)) out.add(records.defaultDefinition());
+        for (NamespaceDefinition ns : records.repository().findFor(actor(user))) {
             if (!ns.id().equals(defaultNamespace)) out.add(ns);
         }
         return out;
@@ -171,7 +137,7 @@ public class DefaultNamespaceService implements NamespaceService {
 
     @Override
     public Optional<NamespaceRole> role(UserId user, Namespace id) {
-        if (defaultNamespace.equals(id) && defaultIsOpen()) return Optional.of(NamespaceRole.ADMIN);
+        if (records.defaultNamespace().equals(id) && defaultIsOpen()) return Optional.of(NamespaceRole.ADMIN);
         Actor who = actor(user);
         return find(id).flatMap(ns -> ns.role(who));
     }
@@ -214,15 +180,16 @@ public class DefaultNamespaceService implements NamespaceService {
             throw new IllegalArgumentException("'" + value + "' is reserved; pick another id");
         }
         Namespace namespace = new Namespace(value);
-        if (defaultNamespace.equals(namespace) || namespaceRepository.findById(namespace).isPresent()) {
+        if (records.defaultNamespace().equals(namespace) || records.repository().findById(namespace).isPresent()) {
             throw new IllegalArgumentException("Namespace '" + value + "' already exists");
         }
         String label = displayName == null || displayName.isBlank() ? null : displayName.strip();
-        NamespaceDefinition created = NamespaceDefinition.create(namespace, label, admins, Instant.now(clock), brand);
+        NamespaceDefinition created = NamespaceDefinition.create(namespace, label, admins,
+                Instant.now(records.clock()), brand);
         if (created.admins().isEmpty()) {
             throw new IllegalArgumentException("A namespace needs at least one admin");
         }
-        if (!namespaceRepository.insert(created)) {
+        if (!records.repository().insert(created)) {
             throw new IllegalArgumentException("Namespace '" + value + "' already exists");
         }
         return created;
@@ -249,63 +216,27 @@ public class DefaultNamespaceService implements NamespaceService {
 
     @Override
     public NamespaceDefinition invite(Namespace id, UserId inviter, Email entry, NamespaceRole role) {
-        Objects.requireNonNull(entry, "entry");
-        Objects.requireNonNull(role, "role");
-        synchronized (lockFor(id)) {
-            NamespaceDefinition ns = adminOnly(id, inviter, "invite into");
-            NamespaceDefinition updated = ns.with(entry, role);
-            if (updated != ns) namespaceRepository.save(updated);
-            return updated;
-        }
+        return membership.invite(id, inviter, entry, role);
     }
 
     @Override
     public NamespaceDefinition promote(Namespace id, UserId actor, Email entry) {
-        Objects.requireNonNull(entry, "entry");
-        synchronized (lockFor(id)) {
-            NamespaceDefinition ns = adminOnly(id, actor, "promote in");
-            NamespaceDefinition updated = ns.withAdmin(entry);
-            if (updated != ns) namespaceRepository.save(updated);
-            return updated;
-        }
+        return membership.promote(id, actor, entry);
     }
 
     @Override
     public NamespaceDefinition demote(Namespace id, UserId actor, Email entry) {
-        Objects.requireNonNull(entry, "entry");
-        synchronized (lockFor(id)) {
-            NamespaceDefinition ns = adminOnly(id, actor, "demote in");
-            NamespaceDefinition updated = ns.demote(entry);
-            if (updated != ns) namespaceRepository.save(updated);
-            return updated;
-        }
+        return membership.demote(id, actor, entry);
     }
 
     @Override
     public NamespaceDefinition removeMember(Namespace id, UserId actor, Email entry) {
-        Objects.requireNonNull(entry, "entry");
-        synchronized (lockFor(id)) {
-            NamespaceDefinition ns = memberOnly(id, actor, "change");
-            Actor who = actor(actor);
-            if (!ns.isAdmin(who) && !who.matches(entry)) {
-                throw new IllegalArgumentException("Only an admin of '" + id.value() + "' removes other members");
-            }
-            NamespaceDefinition updated = ns.without(entry);
-            if (updated != ns) namespaceRepository.save(updated);
-            return updated;
-        }
+        return membership.removeMember(id, actor, entry);
     }
 
     @Override
     public NamespaceDefinition leave(Namespace id, UserId actor) {
-        synchronized (lockFor(id)) {
-            NamespaceDefinition ns = memberOnly(id, actor, "leave");
-            Email mine = ns.entryOf(actor(actor)).orElseThrow(
-                    () -> new IllegalArgumentException("'" + actor.value() + "' is not a member of '" + id + "'"));
-            NamespaceDefinition updated = ns.without(mine);
-            if (updated != ns) namespaceRepository.save(updated);
-            return updated;
-        }
+        return membership.leave(id, actor);
     }
 
     @Override
@@ -313,12 +244,12 @@ public class DefaultNamespaceService implements NamespaceService {
         // Under the namespace's lock like every other write: a variable or member change that
         // read the record before would otherwise save it back after the record was dropped,
         // and the namespace would return. A write waiting here reads again and finds nothing.
-        if (defaultNamespace.equals(id)) {
+        if (records.defaultNamespace().equals(id)) {
             throw new IllegalArgumentException("The default namespace '" + id + "' belongs to the installation"
                     + " and cannot be deleted");
         }
-        synchronized (lockFor(id)) {
-            NamespaceDefinition ns = memberOnly(id, actor, "delete");
+        synchronized (records.lockFor(id)) {
+            NamespaceDefinition ns = records.memberOnly(id, actor, "delete");
             if (!ns.isCreator(actor(actor))) {
                 throw new IllegalArgumentException("Only the creator deletes '" + id.value() + "'");
             }
@@ -329,100 +260,31 @@ public class DefaultNamespaceService implements NamespaceService {
                     throw new IllegalStateException("Could not remove the data of '" + id + "': " + e.getMessage(), e);
                 }
             }
-            namespaceRepository.deleteById(id);
+            records.repository().deleteById(id);
         }
     }
 
     public NamespaceDefinition rename(Namespace id, UserId actor, String displayName) {
-        synchronized (lockFor(id)) {
-            NamespaceDefinition ns = adminOnly(id, actor, "rename");
+        synchronized (records.lockFor(id)) {
+            NamespaceDefinition ns = records.adminOnly(id, actor, "rename");
             NamespaceDefinition updated = ns.withDisplayName(displayName == null || displayName.isBlank() ? null : displayName.strip());
-            namespaceRepository.save(updated);
+            records.repository().save(updated);
             return updated;
         }
     }
 
-    /**
-     * Replaces the variables of {@code id} with exactly {@code environment} —
-     * every name with a value; the caller has already merged an edit into the
-     * full set. Admins set them: they are the namespace's shared secrets, and
-     * whoever shapes the namespace works with them anyway.
-     */
+    /** Replaces the variables of {@code id} with exactly {@code environment}; the caller has merged an edit into the full set. */
     public NamespaceDefinition setEnvironment(Namespace id, UserId actor, Map<String, String> environment) {
-        EnvVarResolver.requireValid(environment);
-        synchronized (lockFor(id)) {
-            NamespaceDefinition updated = variablesOf(id, actor).withEnvironment(environment);
-            namespaceRepository.save(updated);
-            return updated;
-        }
+        return variables.setEnvironment(id, actor, environment);
     }
 
     @Override
     public NamespaceDefinition putVariable(Namespace id, UserId actor, String name, String value) {
-        EnvVarResolver.requireValid(name, value);
-        synchronized (lockFor(id)) {
-            NamespaceDefinition ns = variablesOf(id, actor);
-            Map<String, String> merged = new LinkedHashMap<>(ns.environment());
-            merged.put(name, value);
-            NamespaceDefinition updated = ns.withEnvironment(merged);
-            namespaceRepository.save(updated);
-            return updated;
-        }
+        return variables.put(id, actor, name, value);
     }
 
     @Override
     public Optional<NamespaceDefinition> removeVariable(Namespace id, UserId actor, String name) {
-        synchronized (lockFor(id)) {
-            NamespaceDefinition ns = variablesOf(id, actor);
-            Map<String, String> merged = new LinkedHashMap<>(ns.environment());
-            if (merged.remove(name) == null) return Optional.empty();
-            NamespaceDefinition updated = ns.withEnvironment(merged);
-            namespaceRepository.save(updated);
-            return Optional.of(updated);
-        }
-    }
-
-    /**
-     * The namespace, when {@code actor} may set its variables. The default
-     * namespace is refused: nobody created it and everyone works there, so it has
-     * no variables of its own and a {@code ${VAR}} there means the server's
-     * environment.
-     */
-    private NamespaceDefinition variablesOf(Namespace id, UserId actor) {
-        if (defaultNamespace.equals(id) && defaultIsOpen()) {
-            throw new IllegalArgumentException("The default namespace '" + id + "' has no variables of its own"
-                    + " — everyone works there, so set them in the server's environment");
-        }
-        return adminOnly(id, actor, "set the variables of");
-    }
-
-    /**
-     * Membership, name and variable changes are read-modify-write on one record, and deleting drops it:
-     * one at a time per namespace, in this process.
-     */
-    private Object lockFor(Namespace id) {
-        return locks.computeIfAbsent(id, n -> new Object());
-    }
-
-    /** The namespace, when {@code actor} shapes it. */
-    private NamespaceDefinition adminOnly(Namespace id, UserId actor, String verb) {
-        NamespaceDefinition ns = memberOnly(id, actor, verb);
-        if (!ns.isAdmin(actor(actor))) {
-            throw new IllegalArgumentException("Only an admin of '" + id.value() + "' may " + verb + " it");
-        }
-        return ns;
-    }
-
-    private NamespaceDefinition memberOnly(Namespace id, UserId actor, String verb) {
-        Objects.requireNonNull(actor, "actor");
-        if (defaultNamespace.equals(id) && defaultIsOpen()) {
-            throw new IllegalArgumentException("The default namespace '" + id + "' is open to everyone; there is nothing to " + verb);
-        }
-        NamespaceDefinition ns = find(id)
-                .orElseThrow(() -> new IllegalArgumentException("No namespace '" + id + "'"));
-        if (!ns.isMember(actor(actor))) {
-            throw new IllegalArgumentException("'" + actor.value() + "' is not a member of '" + id + "'");
-        }
-        return ns;
+        return variables.remove(id, actor, name);
     }
 }

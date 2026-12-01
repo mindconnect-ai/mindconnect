@@ -22,7 +22,12 @@ public interface SkillRepository {
     Optional<Skill> findById(SkillId id);
 
     /** Case-insensitive, like every other name lookup in the runtime. */
-    Optional<Skill> findByName(String name);
+    default Optional<Skill> findByName(String name) {
+        if (name == null) return Optional.empty();
+        return findAll().stream()
+                .filter(skill -> skill.name().equalsIgnoreCase(name.strip()))
+                .findFirst();
+    }
 
     /** Stores the skill and returns it with its new version. */
     Skill save(Skill skill);
@@ -34,7 +39,6 @@ public interface SkillRepository {
         return new SkillRepository() {
             @Override public List<Skill> findAll() { return List.of(); }
             @Override public Optional<Skill> findById(SkillId id) { return Optional.empty(); }
-            @Override public Optional<Skill> findByName(String name) { return Optional.empty(); }
             @Override public Skill save(Skill skill) {
                 throw new UnsupportedOperationException("This runtime stores no skills");
             }

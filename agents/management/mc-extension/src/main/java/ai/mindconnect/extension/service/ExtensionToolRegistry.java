@@ -9,6 +9,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.domain.ToolVariable;
+import ai.mindconnect.extension.domain.NamePattern;
 import ai.mindconnect.extension.port.in.ExtensionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,7 +45,7 @@ public final class ExtensionToolRegistry implements ToolRegistry {
 
     @Override
     public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
-        if (ExtensionService.hidden(hiddenPatterns(), AliasTool.registryName(binding))) {
+        if (NamePattern.matchesAny(hiddenPatterns(), AliasTool.registryName(binding))) {
             return Optional.empty();
         }
         return delegate.resolve(binding, caller);
@@ -54,7 +55,7 @@ public final class ExtensionToolRegistry implements ToolRegistry {
     public Set<String> knownToolNames() {
         Set<String> patterns = hiddenPatterns();
         return delegate.knownToolNames().stream()
-                .filter(name -> !ExtensionService.hidden(patterns, name))
+                .filter(name -> !NamePattern.matchesAny(patterns, name))
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 
@@ -63,7 +64,7 @@ public final class ExtensionToolRegistry implements ToolRegistry {
         Set<String> patterns = hiddenPatterns();
         Map<String, Set<String>> byGroup = new TreeMap<>();
         delegate.toolNamesByGroup().forEach((group, names) -> {
-            Set<String> kept = names.stream().filter(name -> !ExtensionService.hidden(patterns, name))
+            Set<String> kept = names.stream().filter(name -> !NamePattern.matchesAny(patterns, name))
                     .collect(Collectors.toCollection(TreeSet::new));
             if (!kept.isEmpty()) byGroup.put(group, kept);
         });

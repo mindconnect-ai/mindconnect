@@ -86,4 +86,28 @@ class FileUserRepositoryTest {
 
         assertThat(repo.findAll()).extracting(User::id).containsExactly(UserId.of("alice"));
     }
+
+    @Test
+    void aRecordAsTheEarlierStoreWroteItIsRead_andANewOneIsWrittenTheSameWay() throws Exception {
+        var repo = new FileUserRepository(dir, new JsonMapperFactory(List.of(new IdJsonModule())));
+        Path users = Files.createDirectories(dir.resolve("system/users"));
+        Files.writeString(users.resolve(FileUserRepository.fileKey(UserId.of("bob")) + ".json"), """
+                {
+                  "id" : "bob",
+                  "subject" : "sub-bob",
+                  "issuer" : "https://auth/realms/mc",
+                  "displayName" : "Name bob",
+                  "email" : "bob@example.com",
+                  "createdAt" : "2026-09-11T12:00:00Z",
+                  "lastLoginAt" : "2026-09-11T12:00:00Z",
+                  "someFieldOfALaterVersion" : true
+                }
+                """);
+
+        assertThat(repo.findById(UserId.of("bob"))).contains(user("bob"));
+
+        repo.save(user("alice"));
+        String written = Files.readString(users.resolve(FileUserRepository.fileKey(UserId.of("alice")) + ".json"));
+        assertThat(written).contains("\n  \"id\" : \"alice\"").contains("\"createdAt\" : \"2026-09-11T12:00:00Z\"");
+    }
 }

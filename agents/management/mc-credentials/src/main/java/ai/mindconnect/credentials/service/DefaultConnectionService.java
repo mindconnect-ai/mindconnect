@@ -71,17 +71,8 @@ public class DefaultConnectionService implements ConnectionService {
     @Override
     public Connection add(UserId userId, String provider, String label,
                           Map<String, String> values, Set<String> secretFields) {
-        Objects.requireNonNull(userId, "userId");
-        synchronized (lockFor(userId)) {
-            List<Connection> existing = of(userId, provider);
-            Split split = Split.of(values, secretFields, Map.of());
-            Connection created = Connection.of(userId, provider,
-                            uniqueKey(existing, Connection.keyFrom(label)), clock.instant())
-                    .label(label).credentials(split.credentials()).settings(split.settings())
-                    .isDefault(existing.isEmpty()).build();
-            connectionRepository.save(created);
-            return created;
-        }
+        Split split = Split.of(values, secretFields, Map.of());
+        return attach(userId, provider, label, split.credentials(), split.settings());
     }
 
     @Override

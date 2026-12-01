@@ -22,7 +22,9 @@ public interface NamespaceRepository {
     /**
      * The namespaces {@code who} is listed in, in either role, ordered by id.
      */
-    List<NamespaceDefinition> findFor(Actor who);
+    default List<NamespaceDefinition> findFor(Actor who) {
+        return findAll().stream().filter(ns -> ns.isMember(who)).toList();
+    }
 
     /** Creates or replaces. */
     void save(NamespaceDefinition namespace);

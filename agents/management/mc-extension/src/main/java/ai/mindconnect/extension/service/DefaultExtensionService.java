@@ -184,12 +184,16 @@ public class DefaultExtensionService implements ExtensionService {
 
     @Override
     public Set<String> hiddenToolPatterns() {
-        return ExtensionService.hiddenToolPatterns(list());
+        Set<String> patterns = new LinkedHashSet<>();
+        for (Status status : list()) {
+            if (!status.enabled()) patterns.addAll(status.manifest().contributes().tools().names());
+        }
+        return patterns;
     }
 
     /** Whether a tool of that name belongs to an extension that is off in the current namespace. */
     public boolean hidesTool(String toolName) {
-        return ExtensionService.hidden(hiddenToolPatterns(), toolName);
+        return NamePattern.matchesAny(hiddenToolPatterns(), toolName);
     }
 
     @Override
@@ -200,9 +204,5 @@ public class DefaultExtensionService implements ExtensionService {
     /** Whether a sidebar entry of that id belongs to an extension that is off in the current namespace. */
     public boolean hidesMenuEntry(String entryId) {
         return entryId != null && hiddenMenuEntries().contains(entryId);
-    }
-
-    static boolean matches(String pattern, String name) {
-        return NamePattern.matches(pattern, name);
     }
 }

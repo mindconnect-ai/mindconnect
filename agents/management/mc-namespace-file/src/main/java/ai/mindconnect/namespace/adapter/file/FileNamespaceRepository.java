@@ -3,7 +3,6 @@ package ai.mindconnect.namespace.adapter.file;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.filerepo.Documents;
 import ai.mindconnect.filerepo.FileRepo;
-import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,11 +45,6 @@ public class FileNamespaceRepository implements NamespaceRepository {
         return documents.findAll(DIR).stream()
                 .sorted(Comparator.comparing(ns -> ns.id().value()))
                 .toList();
-    }
-
-    @Override
-    public List<NamespaceDefinition> findFor(Actor who) {
-        return findAll().stream().filter(ns -> ns.isMember(who)).toList();
     }
 
     @Override

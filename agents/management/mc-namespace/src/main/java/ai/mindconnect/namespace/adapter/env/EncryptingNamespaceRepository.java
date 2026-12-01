@@ -2,7 +2,6 @@ package ai.mindconnect.namespace.adapter.env;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
 
@@ -36,11 +35,6 @@ public class EncryptingNamespaceRepository implements NamespaceRepository {
     @Override
     public List<NamespaceDefinition> findAll() {
         return delegate.findAll().stream().map(this::decrypted).toList();
-    }
-
-    @Override
-    public List<NamespaceDefinition> findFor(Actor who) {
-        return delegate.findFor(who).stream().map(this::decrypted).toList();
     }
 
     @Override

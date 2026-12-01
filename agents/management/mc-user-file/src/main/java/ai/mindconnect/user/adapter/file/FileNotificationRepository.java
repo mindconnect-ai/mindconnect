@@ -16,42 +16,33 @@ import java.util.Optional;
  * notification under {@code <storageDir>/system/notifications/<id>.json} —
  * installation-wide, beside the users and their tokens. A lookup by user reads
  * the directory: a person carries a handful of open notices, not millions.
- *
- * <p>Writes go through one lock, so that raising a notice and dismissing
- * another cannot interleave.
  */
 public class FileNotificationRepository implements NotificationRepository {
 
-    private final FileDocuments<Notification> notifications;
-    private final Object lock = new Object();
+    private final SystemDocuments<Notification> notifications;
 
     public FileNotificationRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.notifications = new FileDocuments<>(
-                storageDir.resolve("system").resolve("notifications"), Notification.class, json);
+        this.notifications = new SystemDocuments<>(storageDir, "notifications", Notification.class, json);
     }
 
     @Override
     public void save(Notification notification) {
-        synchronized (lock) {
-            notifications.write(notification.id().value(), notification);
-        }
+        notifications.put(notification.id().value(), notification);
     }
 
     @Override
     public Optional<Notification> findById(NotificationId id) {
-        return notifications.read(id.value()).filter(n -> n.id().equals(id));
+        return notifications.find(id.value()).filter(n -> n.id().equals(id));
     }
 
     @Override
     public List<Notification> findByUser(UserId userId) {
-        return notifications.readAll().stream().filter(n -> n.userId().equals(userId)).toList();
+        return notifications.findAll().stream().filter(n -> n.userId().equals(userId)).toList();
     }
 
     @Override
     public void deleteById(NotificationId id) {
-        synchronized (lock) {
-            notifications.delete(id.value());
-        }
+        notifications.delete(id.value());
     }
 }

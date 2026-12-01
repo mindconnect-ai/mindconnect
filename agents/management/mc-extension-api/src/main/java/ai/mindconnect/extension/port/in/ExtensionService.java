@@ -7,7 +7,6 @@ import ai.mindconnect.extension.domain.ExtensionActivation;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.domain.ExtensionManifest;
 import ai.mindconnect.extension.domain.ExtensionRegistry;
-import ai.mindconnect.extension.domain.NamePattern;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -90,24 +89,6 @@ public interface ExtensionService {
         public boolean canDecideHere() {
             return origin != Origin.OPERATOR && origin != Origin.BRAND_LOCKED;
         }
-    }
-
-    /** {@link #hiddenToolPatterns()}, from statuses already listed. */
-    static Set<String> hiddenToolPatterns(List<Status> statuses) {
-        Set<String> patterns = new LinkedHashSet<>();
-        for (Status status : statuses) {
-            if (!status.enabled()) patterns.addAll(status.manifest().contributes().tools().names());
-        }
-        return patterns;
-    }
-
-    /** Whether a tool name matches any of the patterns — {@link #hiddenToolPatterns()} resolved once by the caller. */
-    static boolean hidden(Set<String> patterns, String toolName) {
-        if (toolName == null) return false;
-        for (String pattern : patterns) {
-            if (NamePattern.matches(pattern, toolName)) return true;
-        }
-        return false;
     }
 
     /** {@link #hiddenMenuEntries()}, from statuses already listed. */
