@@ -35,7 +35,7 @@ class BearerAuthenticationTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final ApiTokenService tokens = new DefaultApiTokenService(new InMemoryApiTokenRepository());
-    private final UserRecorder recorder = new UserRecorder(new DefaultUserService(users));
+    private final UserRecorder recorder = new UserRecorder(new DefaultUserService(users), java.time.Clock.systemUTC());
     private final ApiTokenAuthenticationProvider provider = new ApiTokenAuthenticationProvider(tokens, recorder);
 
     @Test
@@ -106,7 +106,7 @@ class BearerAuthenticationTest {
         throttled.record(UserId.of("alice"), null, null, "Alice Smith", null);
         assertThat(counting.saves).isEqualTo(1);
 
-        var broken = new UserRecorder(new DefaultUserService(new CountingUsers(new InMemoryUserRepository(), true)));
+        var broken = new UserRecorder(new DefaultUserService(new CountingUsers(new InMemoryUserRepository(), true)), java.time.Clock.systemUTC());
         broken.record(UserId.of("alice"), null, null, null, null);
     }
 

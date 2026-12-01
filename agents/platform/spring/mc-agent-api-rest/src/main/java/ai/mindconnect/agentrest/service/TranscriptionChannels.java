@@ -26,15 +26,7 @@ public final class TranscriptionChannels {
     /** An idle job's channel is worth nothing after this; the result is in the task. */
     private static final Duration IDLE_EVICTION = Duration.ofMinutes(30);
 
-    private final ChannelRegistry registry;
-
-    public TranscriptionChannels() {
-        this(new ChannelRegistry().withIdleEviction(IDLE_EVICTION));
-    }
-
-    public TranscriptionChannels(ChannelRegistry registry) {
-        this.registry = registry;
-    }
+    private final ChannelRegistry registry = new ChannelRegistry().withIdleEviction(IDLE_EVICTION);
 
     /** The channel a job publishes on, derived from its task id. */
     public static String channelId(String taskId) {

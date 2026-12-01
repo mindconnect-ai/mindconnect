@@ -67,12 +67,7 @@ public class NamespaceOnboarding {
     private final BrandingProperties branding;
     private final HostNamespaces hosts;
 
-    /** Without a {@link HostNamespaces} no address binds anything — a host that embeds the UI plainly. */
-    public NamespaceOnboarding(NamespaceService namespaceService, UserService userService, BrandingProperties branding) {
-        this(namespaceService, userService, branding, null);
-    }
-
-    @org.springframework.beans.factory.annotation.Autowired
+    /** @param hosts which host stands for which namespace; {@code null} when no address binds anything */
     public NamespaceOnboarding(NamespaceService namespaceService, UserService userService, BrandingProperties branding,
                                HostNamespaces hosts) {
         this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");

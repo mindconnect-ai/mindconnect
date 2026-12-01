@@ -61,12 +61,6 @@ final class RegistryBrowseView {
 
     RegistryBrowseView(RegistrySource source, RegistryIndex index, List<RegistryEntry> entries,
                        String query, RegistryItemType type,
-                       Function<RegistryEntry, RegistryService.EntryStatus> status) {
-        this(source, index, entries, query, type, status, null);
-    }
-
-    RegistryBrowseView(RegistrySource source, RegistryIndex index, List<RegistryEntry> entries,
-                       String query, RegistryItemType type,
                        Function<RegistryEntry, RegistryService.EntryStatus> status,
                        RegistryOutcome outcome) {
         this.source = source;

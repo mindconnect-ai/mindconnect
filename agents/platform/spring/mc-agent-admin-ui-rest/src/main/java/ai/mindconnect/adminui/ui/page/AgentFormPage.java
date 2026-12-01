@@ -23,13 +23,6 @@ public final class AgentFormPage extends AdminPage {
     public AgentFormPage(ManagedAgent agent,
                           LlmConfigRepository llmConfigRepository,
                           java.util.List<ManagedAgent> all,
-                          com.fasterxml.jackson.databind.ObjectMapper objectMapper) {
-        this(agent, llmConfigRepository, all, objectMapper, null);
-    }
-
-    public AgentFormPage(ManagedAgent agent,
-                          LlmConfigRepository llmConfigRepository,
-                          java.util.List<ManagedAgent> all,
                           com.fasterxml.jackson.databind.ObjectMapper objectMapper,
                           ai.mindconnect.agent.skill.port.out.SkillRepository skillRepository) {
         this.agent = agent;

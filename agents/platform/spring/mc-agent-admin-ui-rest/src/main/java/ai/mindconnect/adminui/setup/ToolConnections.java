@@ -13,7 +13,6 @@ import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashSet;
@@ -40,17 +39,12 @@ public class ToolConnections {
     private final ObjectProvider<ConnectionService> connections;
     private final ObjectProvider<OAuthConnections> oauth;
 
-    @Autowired
+    /** @param oauth {@code null} for no OAuth side: a test then runs on the token as stored */
     public ToolConnections(ObjectProvider<ToolRegistry> tools, ObjectProvider<ConnectionService> connections,
                            ObjectProvider<OAuthConnections> oauth) {
         this.tools = Objects.requireNonNull(tools, "tools");
         this.connections = Objects.requireNonNull(connections, "connections");
         this.oauth = oauth;
-    }
-
-    /** Without the OAuth side: a test then runs on the token as stored. */
-    public ToolConnections(ObjectProvider<ToolRegistry> tools, ObjectProvider<ConnectionService> connections) {
-        this(tools, connections, null);
     }
 
     /** What the classpath asks to be connected, one entry per provider. */

@@ -8,7 +8,6 @@ import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.user.domain.NotificationId;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -20,8 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * The notification panel behind the header's bell. Everything here acts on
@@ -41,29 +38,15 @@ import java.util.function.Supplier;
 @RequestMapping(NotificationsComponent.API)
 public class NotificationUiController {
 
-    private final Supplier<NotificationService> notifications;
-    private final Clock clock;
+    private final ObjectProvider<NotificationService> notifications;
+    private final Clock clock = Clock.systemUTC();
 
-    @Autowired
     public NotificationUiController(ObjectProvider<NotificationService> notifications) {
-        this(notifications::getIfAvailable, Clock.systemUTC());
-    }
-
-    NotificationUiController(NotificationService notificationService, Clock clock) {
-        this(always(Objects.requireNonNull(notificationService, "notificationService")), clock);
-    }
-
-    private static Supplier<NotificationService> always(NotificationService notificationService) {
-        return () -> notificationService;
-    }
-
-    private NotificationUiController(Supplier<NotificationService> notifications, Clock clock) {
         this.notifications = notifications;
-        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     private NotificationService notifications() {
-        NotificationService service = notifications.get();
+        NotificationService service = notifications.getIfAvailable();
         if (service == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No notifications here");
         return service;
     }

@@ -122,7 +122,8 @@ class ExtensionApiRouteTest {
     @Test
     void what_an_api_route_answers_is_never_wrapped_in_the_admin_layout() {
         ExtensionPageAdvice advice = new ExtensionPageAdvice(new AdminLayoutFactory(false,
-                new BuildInfo(Optional.empty(), Optional.empty()), Optional.empty(), none(), none()), extensions);
+                new BuildInfo(Optional.empty(), Optional.empty()), Optional.empty(), none(), none(), none(), none(),
+                new ai.mindconnect.adminui.branding.BrandingProperties(), none(), none(), none(), none()), extensions);
 
         UiPage onApi = UiPage.of("/api/scheduler/jobs", UiStack.of("body"));
         assertThat(advice.beforeBodyWrite(onApi, null, null, null, request("/api/scheduler/jobs"), null))
@@ -157,10 +158,12 @@ class ExtensionApiRouteTest {
                 new UsernamePasswordAuthenticationToken(principal, "n/a", principal.getAuthorities()));
     }
 
-    /** An ObjectProvider with nothing in it — the factory asks it only {@code getIfAvailable}. */
+    /** An ObjectProvider with nothing in it. */
     private static <T> ObjectProvider<T> none() {
         return new ObjectProvider<>() {
             @Override public T getIfAvailable() { return null; }
+            @Override public java.util.stream.Stream<T> stream() { return java.util.stream.Stream.empty(); }
+            @Override public java.util.stream.Stream<T> orderedStream() { return java.util.stream.Stream.empty(); }
         };
     }
 }

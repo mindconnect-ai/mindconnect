@@ -47,7 +47,7 @@ class ConnectionUiControllerTest {
 
     private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
     private final ConnectionUiController controller = new ConnectionUiController(
-            new ToolConnections(provider(registry(EMAIL)), provider(service)));
+            new ToolConnections(provider(registry(EMAIL)), provider(service), null));
 
     @Test
     void the_edit_form_of_a_signed_in_connection_offers_the_name_only() throws Exception {

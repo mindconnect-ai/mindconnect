@@ -80,7 +80,8 @@ class TaskMonitorTest {
             return TaskOutcome.done("ok");
         });
 
-        monitor = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.fixed(new Namespace("test"))));
+        monitor = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.fixed(new Namespace("test"))),
+                provider(null), provider(null));
     }
 
     @AfterEach
@@ -195,7 +196,7 @@ class TaskMonitorTest {
         queue.await(live, Duration.ofSeconds(5));
         queue.await(orphan, Duration.ofSeconds(5));
 
-        TaskMonitor board = new TaskMonitor(queue, runtime, scope, namespaces);
+        TaskMonitor board = new TaskMonitor(queue, runtime, provider(scope), provider(namespaces));
         try {
             Snapshot snapshot = board.snapshot();
 
@@ -236,5 +237,12 @@ class TaskMonitorTest {
         assertThat(monitor.counts().running() + monitor.counts().waiting()).isEqualTo(3);
         assertThat(board.active().stream().filter(v -> v.id().equals(acme)).findFirst().orElseThrow().namespace())
                 .contains(ns);
+    }
+
+    /** An ObjectProvider that hands out {@code value}, null for none. */
+    static <T> org.springframework.beans.factory.ObjectProvider<T> provider(T value) {
+        return new org.springframework.beans.factory.ObjectProvider<>() {
+            @Override public T getIfAvailable() { return value; }
+        };
     }
 }

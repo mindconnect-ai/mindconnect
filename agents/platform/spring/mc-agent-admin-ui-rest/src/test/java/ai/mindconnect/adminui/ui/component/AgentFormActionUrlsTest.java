@@ -46,7 +46,7 @@ class AgentFormActionUrlsTest {
     private static String render(ManagedAgent agent) throws Exception {
         var mapper = new ObjectMapper();
         return mapper.writeValueAsString(
-                new AgentFormComponent(agent, NO_CONFIGS, List.of(), mapper).render());
+                new AgentFormComponent(agent, NO_CONFIGS, List.of(), mapper, null).render());
     }
 
     @Test

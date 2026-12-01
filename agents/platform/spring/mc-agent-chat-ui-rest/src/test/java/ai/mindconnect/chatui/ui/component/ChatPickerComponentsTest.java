@@ -118,7 +118,7 @@ class ChatPickerComponentsTest {
 
         String picker = json(ChatToolsPickerComponent.node(SESSION, byGroup,
                 ChatToolsPickerComponent.states(agent), Map.of()));
-        String composer = json(new ChatFormComponent(SESSION, ChatAgent.id(agent))
+        String composer = json(new ChatFormComponent(SESSION, ChatAgent.id(agent), false)
                 .withAgentCounts(agent, ChatToolsPickerComponent.offered(byGroup)).render());
 
         assertThat(picker).contains("Tools · 2 on, 1 by search, 3 available");

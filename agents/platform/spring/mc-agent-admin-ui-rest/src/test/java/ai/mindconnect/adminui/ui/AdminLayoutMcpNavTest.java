@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AdminLayoutMcpNavTest {
 
     private static String menuJson(boolean mcpGateway) throws Exception {
-        AdminLayout layout = new AdminLayout("mc_user", false, "0.6.1", null, null, mcpGateway);
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.6.1", null, null, mcpGateway, false);
         UiPage page = UiPage.of("/admin/agents", UiStack.of("body"));
         return new ObjectMapper().writeValueAsString(layout.withLayout(page));
     }

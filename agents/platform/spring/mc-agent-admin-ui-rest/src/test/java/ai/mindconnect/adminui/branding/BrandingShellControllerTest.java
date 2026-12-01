@@ -37,7 +37,7 @@ class BrandingShellControllerTest {
 
     @Test
     void without_a_registry_the_shell_is_served_as_before() {
-        String html = new BrandingShellController(new BrandingProperties())
+        String html = new BrandingShellController(new BrandingProperties(), null)
                 .index(new MockHttpServletRequest()).getBody();
 
         assertThat(html).doesNotContain("data-sui-asset");

@@ -14,10 +14,6 @@ public final class ToolListPage extends AdminPage {
     private final String query;
     private final List<UiAction> headerActions;
 
-    public ToolListPage(List<ToolCatalogComponent.Entry> entries, String query) {
-        this(entries, query, List.of());
-    }
-
     public ToolListPage(List<ToolCatalogComponent.Entry> entries, String query,
                         List<UiAction> headerActions) {
         this.entries = entries;

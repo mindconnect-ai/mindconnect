@@ -52,7 +52,7 @@ class NamespaceOnboardingFilterTest {
             id -> users.find(id).map(User::email).flatMap(Email::parse),
             "erni.example", List.of(Email.of("chief@erni.example")));
     private final NamespaceOnboardingFilter filter =
-            new NamespaceOnboardingFilter(new NamespaceOnboarding(namespaces, users, branding()));
+            new NamespaceOnboardingFilter(new NamespaceOnboarding(namespaces, users, branding(), null));
 
     private static BrandingProperties branding() {
         BrandingProperties properties = new BrandingProperties();

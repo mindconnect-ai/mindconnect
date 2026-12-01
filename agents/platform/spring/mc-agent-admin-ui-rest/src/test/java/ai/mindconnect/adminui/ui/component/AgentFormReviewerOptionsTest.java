@@ -41,7 +41,7 @@ class AgentFormReviewerOptionsTest {
     /** The values the picker offers, read off the rendered form. */
     private static List<String> reviewerOptions(ManagedAgent edited, ManagedAgent... all) {
         var rendered = (UiStack) new AgentFormComponent(edited, new InMemoryLlmConfigRepository(LlmScopeSupplier.local()),
-                List.of(all), new ObjectMapper()).render();
+                List.of(all), new ObjectMapper(), null).render();
         UiForm form = rendered.getChildren().stream()
                 .filter(UiForm.class::isInstance).map(UiForm.class::cast).findFirst().orElseThrow();
         UiField field = form.getFields().stream()

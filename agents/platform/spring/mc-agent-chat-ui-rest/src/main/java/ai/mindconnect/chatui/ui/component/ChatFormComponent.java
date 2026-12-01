@@ -35,10 +35,6 @@ public final class ChatFormComponent implements UiComponent {
     /** A page rendered during a live turn must show Stop, not a Send that would interfere. */
     private final boolean streaming;
 
-    public ChatFormComponent(SessionId sessionId, AgentId agentId) {
-        this(sessionId, agentId, false);
-    }
-
     public ChatFormComponent(SessionId sessionId, AgentId agentId, boolean streaming) {
         this.sessionId = sessionId;
         this.agentId = agentId;

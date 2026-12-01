@@ -39,7 +39,7 @@ class BrowserTimeZoneTest {
         }
     };
     private final UserService users = new DefaultUserService(store);
-    private final UserRecorder recorder = new UserRecorder(users);
+    private final UserRecorder recorder = new UserRecorder(users, java.time.Clock.systemUTC());
 
     @AfterEach
     void clear() {

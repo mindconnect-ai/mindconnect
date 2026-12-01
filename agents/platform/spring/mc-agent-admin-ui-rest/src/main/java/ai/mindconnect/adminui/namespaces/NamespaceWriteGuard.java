@@ -34,13 +34,6 @@ public class NamespaceWriteGuard {
     private final Supplier<NamespaceService> namespaces;
     private final Supplier<ScopeSupplier> scope;
 
-    public NamespaceWriteGuard(NamespaceService namespaceService, ScopeSupplier scope) {
-        Objects.requireNonNull(namespaceService, "namespaceService");
-        Objects.requireNonNull(scope, "scope");
-        this.namespaces = () -> namespaceService;
-        this.scope = () -> scope;
-    }
-
     private NamespaceWriteGuard(Supplier<NamespaceService> namespaces, Supplier<ScopeSupplier> scope) {
         this.namespaces = namespaces;
         this.scope = scope;

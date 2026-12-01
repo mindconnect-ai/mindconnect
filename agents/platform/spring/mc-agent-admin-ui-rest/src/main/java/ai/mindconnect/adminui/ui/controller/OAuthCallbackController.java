@@ -55,17 +55,11 @@ public class OAuthCallbackController {
 
     private final ToolConnections connections;
     private final ObjectProvider<OAuthConnections> oauth;
-    private final Clock clock;
+    private final Clock clock = Clock.systemUTC();
 
-    @org.springframework.beans.factory.annotation.Autowired
     public OAuthCallbackController(ToolConnections connections, ObjectProvider<OAuthConnections> oauth) {
-        this(connections, oauth, Clock.systemUTC());
-    }
-
-    OAuthCallbackController(ToolConnections connections, ObjectProvider<OAuthConnections> oauth, Clock clock) {
         this.connections = Objects.requireNonNull(connections, "connections");
         this.oauth = Objects.requireNonNull(oauth, "oauth");
-        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     @GetMapping("/admin/oauth/authorize/{provider}")

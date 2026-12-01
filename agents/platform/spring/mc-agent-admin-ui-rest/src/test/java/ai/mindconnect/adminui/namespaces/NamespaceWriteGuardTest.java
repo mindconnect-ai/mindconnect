@@ -88,7 +88,7 @@ class NamespaceWriteGuardTest {
 
     private AgentManagement guardedFor(Scope scope) {
         return new GuardedRepositories.ManagedAgents(store,
-                new NamespaceWriteGuard(namespaces, ScopeSupplier.fixed(scope)));
+                NamespaceWriteGuard.deferred(() -> namespaces, () -> ScopeSupplier.fixed(scope)));
     }
 
     private static ManagedAgent agent() {
@@ -152,7 +152,7 @@ class NamespaceWriteGuardTest {
             }
         };
         var guarded = new GuardedRepositories.ManagedAgents(managed,
-                new NamespaceWriteGuard(namespaces, ScopeSupplier.fixed(Scope.of(ACME, ALICE))));
+                NamespaceWriteGuard.deferred(() -> namespaces, () -> ScopeSupplier.fixed(Scope.of(ACME, ALICE))));
         var id = AgentId.of("a1");
 
         assertThat(guarded.list()).isEmpty();

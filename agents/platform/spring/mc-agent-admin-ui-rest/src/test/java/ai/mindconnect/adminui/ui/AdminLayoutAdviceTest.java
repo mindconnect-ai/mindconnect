@@ -23,13 +23,16 @@ class AdminLayoutAdviceTest {
 
     private static AdminLayoutAdvice advice() {
         return new AdminLayoutAdvice(new AdminLayoutFactory(false,
-                new BuildInfo(Optional.empty(), Optional.empty()), Optional.empty(), none(), none()));
+                new BuildInfo(Optional.empty(), Optional.empty()), Optional.empty(), none(), none(), none(), none(),
+                new ai.mindconnect.adminui.branding.BrandingProperties(), none(), none(), none(), none()));
     }
 
-    /** An ObjectProvider with nothing in it — the factory asks it only {@code getIfAvailable}. */
+    /** An ObjectProvider with nothing in it. */
     private static <T> ObjectProvider<T> none() {
         return new ObjectProvider<>() {
             @Override public T getIfAvailable() { return null; }
+            @Override public java.util.stream.Stream<T> stream() { return java.util.stream.Stream.empty(); }
+            @Override public java.util.stream.Stream<T> orderedStream() { return java.util.stream.Stream.empty(); }
         };
     }
 

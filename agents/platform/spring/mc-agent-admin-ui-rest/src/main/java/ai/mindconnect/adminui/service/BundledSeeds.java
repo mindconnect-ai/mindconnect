@@ -75,14 +75,9 @@ public final class BundledSeeds {
     /** Workflows carry {@code @class} type info: read with the workflow stores' mapper. */
     private final ObjectMapper workflowMapper;
 
-    /** The seeds of {@code initial-data/} on the classpath. */
-    public BundledSeeds(ObjectMapper objectMapper, JsonMapperFactory json) {
-        this(objectMapper, CLASSPATH, json);
-    }
-
     /**
      * @param location where the kind folders are, ending in {@code /} —
-     *                 {@code classpath*:initial-data/}, or another root a test ships
+     *                 {@link #CLASSPATH}, or another root a test ships
      */
     public BundledSeeds(ObjectMapper objectMapper, String location, JsonMapperFactory json) {
         Objects.requireNonNull(objectMapper, "objectMapper");

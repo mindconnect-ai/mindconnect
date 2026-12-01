@@ -25,25 +25,12 @@ public final class ToolCatalogComponent implements UiComponent {
     /** One catalog row; {@code subgroup} is the optional source within the group, an MCP server say. */
     public record Entry(String group, String subgroup, String name, String description,
                         Object schema, Object overridesSchema, boolean enabled) {
-
-        public Entry(String group, String subgroup, String name, String description,
-                     Object schema, Object overridesSchema) {
-            this(group, subgroup, name, description, schema, overridesSchema, true);
-        }
-
-        public Entry(String group, String name, String description, Object schema, Object overridesSchema) {
-            this(group, null, name, description, schema, overridesSchema, true);
-        }
     }
 
     private final List<Entry> entries;
     private final String query;
     /** Extra header actions a section contributes, e.g. "register an MCP server". */
     private final List<UiAction> headerActions;
-
-    public ToolCatalogComponent(List<Entry> entries, String query) {
-        this(entries, query, List.of());
-    }
 
     public ToolCatalogComponent(List<Entry> entries, String query, List<UiAction> headerActions) {
         this.entries = entries;

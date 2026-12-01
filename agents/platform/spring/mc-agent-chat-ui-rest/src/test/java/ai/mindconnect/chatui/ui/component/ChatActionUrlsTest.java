@@ -38,7 +38,7 @@ class ChatActionUrlsTest {
 
     @Test
     void theComposerKeepsItsRoutes() throws Exception {
-        String out = json(new ChatFormComponent(SESSION, AGENT).render());
+        String out = json(new ChatFormComponent(SESSION, AGENT, false).render());
 
         // The "+" is a menu now, so the composer carries all four of its
         // routes rather than the attach dialog alone.
@@ -55,8 +55,8 @@ class ChatActionUrlsTest {
     void theFolderButtonIsOnlyThereWhereUsersMayChooseADirectory() throws Exception {
         String dirsDialog = "\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/dirs-dialog\"";
 
-        assertThat(json(new ChatFormComponent(SESSION, AGENT).render())).contains(dirsDialog);
-        assertThat(json(new ChatFormComponent(SESSION, AGENT).withDirChoice(false).render()))
+        assertThat(json(new ChatFormComponent(SESSION, AGENT, false).render())).contains(dirsDialog);
+        assertThat(json(new ChatFormComponent(SESSION, AGENT, false).withDirChoice(false).render()))
                 .as("a shared server: every chat works in its own directory")
                 .doesNotContain(dirsDialog)
                 .contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/chat/stream\"");
@@ -71,7 +71,7 @@ class ChatActionUrlsTest {
      */
     @Test
     void sendIsNotAStream() throws Exception {
-        String out = json(new ChatFormComponent(SESSION, AGENT).render());
+        String out = json(new ChatFormComponent(SESSION, AGENT, false).render());
 
         assertThat(out).doesNotContain("\"behavior\":\"STREAM\"");
     }

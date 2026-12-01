@@ -41,17 +41,6 @@ public final class AgentFormComponent implements UiComponent {
     /** Null when this host wires no skill store. */
     private final SkillRepository skillRepository;
 
-    /**
-     * @param agent {@code null} for the new-agent form
-     * @param all   every agent there is, the edited one included
-     */
-    public AgentFormComponent(ManagedAgent agent,
-                              LlmConfigRepository llmConfigRepository,
-                              List<ManagedAgent> all,
-                              com.fasterxml.jackson.databind.ObjectMapper objectMapper) {
-        this(agent, llmConfigRepository, all, objectMapper, null);
-    }
-
     public AgentFormComponent(ManagedAgent agent,
                               LlmConfigRepository llmConfigRepository,
                               List<ManagedAgent> all,

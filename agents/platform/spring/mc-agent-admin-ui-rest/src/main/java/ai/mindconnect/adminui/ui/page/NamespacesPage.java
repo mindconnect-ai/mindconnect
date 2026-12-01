@@ -40,11 +40,6 @@ public final class NamespacesPage {
      */
     private final boolean defaultOpen;
 
-    public NamespacesPage(Actor me, Namespace active, Namespace defaultNamespace,
-                          List<NamespaceDefinition> namespaces, List<User> users) {
-        this(me, active, defaultNamespace, true, namespaces, users);
-    }
-
     public NamespacesPage(Actor me, Namespace active, Namespace defaultNamespace, boolean defaultOpen,
                           List<NamespaceDefinition> namespaces, List<User> users) {
         this.me = me;

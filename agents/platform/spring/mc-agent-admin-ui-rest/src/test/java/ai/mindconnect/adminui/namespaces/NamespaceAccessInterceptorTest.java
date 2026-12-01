@@ -47,7 +47,7 @@ class NamespaceAccessInterceptorTest {
             Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
             id -> Optional.of(Email.of(id.value() + "@acme.example")), "acme.example", List.of());
     private final NamespaceAccessInterceptor interceptor =
-            new NamespaceAccessInterceptor(namespaces, ScopeSupplier.fixed(Scope.of(ACME, DAVID)));
+            new NamespaceAccessInterceptor(namespaces, ScopeSupplier.fixed(Scope.of(ACME, DAVID)), path -> false);
 
     NamespaceAccessInterceptorTest() {
         namespaces.create("acme", "ACME", DAVID);

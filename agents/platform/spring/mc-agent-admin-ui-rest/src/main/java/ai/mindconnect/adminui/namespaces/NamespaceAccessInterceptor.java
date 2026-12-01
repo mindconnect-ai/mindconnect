@@ -80,10 +80,6 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
     private final ScopeSupplier scope;
     private final Predicate<String> userRoutes;
 
-    public NamespaceAccessInterceptor(NamespaceService namespaceService, ScopeSupplier scope) {
-        this(namespaceService, scope, path -> false);
-    }
-
     /**
      * @param userRoutes whether a path is a route an extension that is on in
      *                   the current namespace opens to its users

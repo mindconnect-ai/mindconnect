@@ -18,10 +18,6 @@ public final class DiceTool implements Tool {
     /** Where every rolled die goes — the extension's store, or nowhere. */
     private final Consumer<DiceRoll> rolls;
 
-    public DiceTool() {
-        this(new Random(), roll -> { });
-    }
-
     DiceTool(Random random, Consumer<DiceRoll> rolls) {
         this.random = random;
         this.rolls = rolls;
