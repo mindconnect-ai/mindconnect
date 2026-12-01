@@ -93,6 +93,7 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 |---|---|---|---|---|---|
 | Events | `TurnStreamEvent` (`AskingLlm`, `TextDelta`, `Thinking`, `ToolCallStarted`, `ToolCallResult`, `ToolCallFailed`, `MessageWritten`, `TurnUsage`), `ApprovalRequested`, `InputRequested` — to the listener in `TurnContext` | also `SessionStreamEvent` (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, `SubAgentStarted`, `SubAgentDone`, `Done`, `Failed`, `Cancelled`, a plugin's `Other`): `start(…, listener)`, `subscribe(sessionId, …)`, `subscribe(userId, …)` | same | also `SessionLifecycleEvent` (`Opened`, `Renamed`, `StatusChanged`, `Deleted`): `sessionManagement().subscribe(user, …)` | same; over SSE in the REST API |
 | The answer's text | `TurnOutcome.text()`, `loop.ask(…)` | `Turn.text()` (empty without an answer), `ask(sessionId, …)` | same | same | same |
+| Start and listen at once | — | `submit(sessionId, …, listener)`, `submitAnswer(turnId, answers, listener)`, `openSession(spec, listener)`: the listener hears the session and its child sessions from before the start; the future completes when the turn ends or itself waits for an answer | same | same, through `sessionRuntime()` | same |
 | Steering a running turn | a `SteeringInbox` in `TurnContext`, filled by the program | `steer(sessionId, text)` | same | same | same |
 | Follow-up queued behind the running turn | — | `followUp(sessionId, …)` | same | same | same |
 | Cancel | `loop.cancel(turnId)` | `cancel(turnId)` | same | same | same |
