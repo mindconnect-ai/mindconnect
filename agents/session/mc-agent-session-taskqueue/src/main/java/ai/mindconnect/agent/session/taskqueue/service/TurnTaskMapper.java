@@ -298,11 +298,7 @@ final class TurnTaskMapper {
         }
         // A turn a tool handed its call to hangs under that call's task, so
         // the way down leads through tasks that are no turns.
-        for (TaskRecord child : queue.children(task.id())) {
-            if (!child.status().terminal()) {
-                interruptions.addAll(TYPE.equals(child.type()) ? interruptions(child) : below(child));
-            }
-        }
+        interruptions.addAll(below(task));
         return interruptions;
     }
 

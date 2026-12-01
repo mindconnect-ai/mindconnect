@@ -45,14 +45,6 @@ public interface ScopeSupplier extends Supplier<Scope>, TenantScope {
         return new Tenant(scope.namespace().value(), scope.user() == null ? null : scope.user().value());
     }
 
-    /**
-     * Whether the scope is bound per thread, so that work leaving its thread has
-     * to carry the scope along and be resumed in it. A scope fixed for good says no.
-     */
-    default boolean bindsPerThread() {
-        return false;
-    }
-
     /** Runs {@code body} in {@code scope}: bound to the thread where scopes are bound, as it is otherwise. */
     default void runIn(Scope scope, Runnable body) {
         body.run();

@@ -71,11 +71,6 @@ public final class InstructionFileReader {
         return new InstructionFileReader(OFF.equalsIgnoreCase(template) ? null : template);
     }
 
-    /** Project instructions only. */
-    public static InstructionFileReader projectOnly() {
-        return new InstructionFileReader(null);
-    }
-
     /** {@code ~/.mindconnect}, or {@code null} for an account without a home. */
     public static String defaultUserDir() {
         String home = System.getProperty("user.home");
