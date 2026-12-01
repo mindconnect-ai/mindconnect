@@ -72,7 +72,7 @@ class AgentLoopWithoutLoopLlmTest {
     }
 
     private static void assertNotOnClassPath() {
-        List.of("ai.mindconnect.agent.loop.adapter.llm.LlmModel", "ai.mindconnect.llm.builder.LlmGatewayBuilder",
+        List.of("ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway", "ai.mindconnect.llm.builder.LlmGatewayBuilder",
                 "ai.mindconnect.agent.loop.adapter.tool.BuiltInTools", "ai.mindconnect.agent.tools.mcp.McpToolResolver",
                 "ai.mindconnect.llm.gateway.LlmGatewayPlugin").forEach(name ->
                 assertThatThrownBy(() -> Class.forName(name))

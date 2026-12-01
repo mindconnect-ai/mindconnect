@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.loop.tool.BoundToolResolver;
+import ai.mindconnect.agent.loop.tool.PinnedParamsTool;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -132,7 +135,7 @@ class ConnectionBoundToolTest {
         RecordingTool recording = new RecordingTool();
 
         ToolBinding binding = ToolBinding.of("email_arbeit_list").withOverrides(Map.of("tool", "email_list", "fixedParameters", Map.of("account", "arbeit")));
-        Tool tool = SpiToolRegistry.decorate(binding,
+        Tool tool = BoundToolResolver.bind(binding,
                 ConnectionBoundTool.wrap(recording, MAIL, available, Optional.of(SCOPE)));
 
         assertThat(tool.definition().name()).isEqualTo("email_arbeit_list");

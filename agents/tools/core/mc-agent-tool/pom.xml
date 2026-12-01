@@ -16,7 +16,7 @@
     <packaging>jar</packaging>
     <description>
         The implementation of the ports of mc-agent-tool-api: the ServiceLoader-based
-        SpiToolRegistry, the configured and overlay registries, the tool decorators,
+        SpiToolRegistry, the configured and overlay registries, the connection decorator,
         MapToolEnvironment and LocalWorkspaceFiles. A tool plugin depends on the API;
         whoever assembles tools into a runtime depends on this module.
     </description>
@@ -25,6 +25,12 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-api</artifactId>
+        </dependency>
+        <!-- The wrappers an agent's tool binding puts around a tool (BoundToolResolver), shared with the loop's builder. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

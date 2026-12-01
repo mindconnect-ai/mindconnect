@@ -24,6 +24,7 @@ import ai.mindconnect.agent.loop.service.DefaultAgentRound;
 import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
+import ai.mindconnect.agent.loop.tool.BoundToolResolver;
 
 /**
  * Makes a loop out of what the program said once — model, tools, skills, agents, rules — the way
@@ -55,8 +56,14 @@ final class AgentLoopFactory {
         this.instructionRenderer = instructionRenderer;
     }
 
-    /** The loop of {@code runner}: the tools it names, the skills it picks and the sub-agents it names. */
+    /**
+     * The loop of {@code runner}: the tools it names, as its bindings shape them, the skills it picks and
+     * the sub-agents it names.
+     *
+     * @throws IllegalStateException when a binding of the agent shapes a tool the builder does not have
+     */
     AgentLoop loopFor(AgentDefinition runner) {
+        ToolResolver ofRunner = toolsOf(runner);
         Optional<List<String>> picks = runner.skills();
         SkillResolver picked = () -> skillResolver.all().stream()
                 .filter(one -> picks.map(names -> names.stream().anyMatch(one.name()::equalsIgnoreCase)).orElse(true)).toList();
@@ -69,19 +76,19 @@ final class AgentLoopFactory {
                 .forEach(binding -> rules.add(PermissionRule.ask(binding.name())));
         rules.addAll(permissionRules);
         return loop(runner.instructions(), runner.modelSettings(), runner.maxRounds(),
-                new ToolChoice(runner::uses, rules), picked, callable);
+                new ToolChoice(ofRunner, runner::uses, rules), picked, callable);
     }
 
     /** The loop of a program that names no agent: these instructions, and every tool, skill and agent there is. */
     AgentLoop loopFor(String instructions) {
         return loop(instructions, ModelSettings.NONE, AgentDefinition.DEFAULT_MAX_ROUNDS,
-                new ToolChoice(name -> true, permissionRules), skillResolver, agentResolver);
+                new ToolChoice(toolResolver, name -> true, permissionRules), skillResolver, agentResolver);
     }
 
     private AgentLoop loop(String instructions, ModelSettings settings, int maxRounds, ToolChoice choice,
                            SkillResolver picked, AgentResolver callable) {
         SkillToolResolver skillTool = new SkillToolResolver(picked);
-        ToolResolver offered = ToolResolver.combined(allowed(choice.named()), skillTool,
+        ToolResolver offered = ToolResolver.combined(allowed(choice.toolResolver(), choice.named()), skillTool,
                 new SubAgentToolResolver(callable, false));
         // What a sub-agent leaves open of its model settings it runs with its caller's, as in a session.
         LoopAgentRunner runner = new LoopAgentRunner(callable,
@@ -92,18 +99,29 @@ final class AgentLoopFactory {
                 maxRounds);
     }
 
-    /** The program's tools as far as {@code named} lets them through and no rule forbids them. */
-    private ToolResolver allowed(Predicate<String> named) {
+    /**
+     * The tools {@code agent} works with: what its bindings make of the builder's tools, ahead of them.
+     *
+     * @throws IllegalStateException when a binding of the agent shapes a tool the builder does not have
+     */
+    ToolResolver toolsOf(AgentDefinition agent) {
+        ToolResolver bound = ToolResolver.combined(BoundToolResolver.of(agent.tools(), toolResolver), toolResolver);
+        BoundToolResolver.requireTools(agent, bound, "the tools of the builder");
+        return bound;
+    }
+
+    /** The tools as far as {@code named} lets them through and no rule forbids them. */
+    private ToolResolver allowed(ToolResolver given, Predicate<String> named) {
         Predicate<String> offered = name -> named.test(name) && !denied(name);
         return new ToolResolver() {
             @Override
             public List<ToolDefinition> toolDefinitions() {
-                return toolResolver.toolDefinitions().stream().filter(definition -> offered.test(definition.name())).toList();
+                return given.toolDefinitions().stream().filter(definition -> offered.test(definition.name())).toList();
             }
 
             @Override
             public Optional<Tool> resolve(String name) {
-                return offered.test(name) ? toolResolver.resolve(name) : Optional.empty();
+                return offered.test(name) ? given.resolve(name) : Optional.empty();
             }
         };
     }
@@ -117,7 +135,7 @@ final class AgentLoopFactory {
      * Which tools a loop takes and the rules its calls are asked by: the program's, behind what the
      * agent's own bindings say.
      */
-    private record ToolChoice(Predicate<String> named, List<PermissionRule> rules) { }
+    private record ToolChoice(ToolResolver toolResolver, Predicate<String> named, List<PermissionRule> rules) { }
 
     private static String withListing(String instructions, String skillListing) {
         return skillListing.isBlank() ? instructions : instructions + "\n\n" + skillListing;

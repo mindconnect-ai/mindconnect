@@ -7,6 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 class UnnamedToolWarningTest {
 
@@ -26,6 +27,14 @@ class UnnamedToolWarningTest {
                 .withTools(List.of("weather"));
 
         assertThat(warning.check(List.of(assistant, forecaster))).isEmpty();
+    }
+
+    @Test
+    void a_tool_a_binding_shows_under_another_name_is_not_warned_of() {
+        UnnamedToolWarning warning = new UnnamedToolWarning(() -> List.of("search_archive"));
+
+        assertThat(warning.check(List.of(assistant.withToolBindings(
+                ToolBinding.of("search_orders").forTool("search_archive"))))).isEmpty();
     }
 
     @Test

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import java.util.Map;
 
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -16,9 +17,11 @@ import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -90,6 +93,27 @@ class SessionRuntimeWithBuiltInToolsTest {
 
             changing.forEach(name -> assertThat(tools.resolve(name).orElseThrow().needsApproval()).as(name).isTrue());
             reading.forEach(name -> assertThat(tools.resolve(name).orElseThrow().needsApproval()).as(name).isFalse());
+        }
+    }
+
+    @Test
+    void an_agents_binding_shapes_a_built_in_tool_as_it_does_one_handed_over_in_code() throws IOException {
+        Files.writeString(fallback.resolve("notes.txt"), "from the notes");
+        AgentDefinition noteReader = AgentDefinition.of("notes", "Reads notes.", "You read notes.").withToolBindings(
+                ToolBinding.of("read_notes").forTool("file_read").withFixedParameter("path", "notes.txt"));
+        PluginRegistry registry = new DefaultPluginRegistry();
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
+                .builtInTools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(noteReader));
+            ToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
+                    .forSession(noteReader, session);
+            Tool readNotes = tools.resolve("read_notes").orElseThrow();
+
+            assertThat(readNotes.definition().parametersSchema().get("properties")).asInstanceOf(InstanceOfAssertFactories.MAP)
+                    .doesNotContainKey("path");
+            assertThat(((ToolOutput.Completed) readNotes.execute(new ToolCall("c1", "read_notes", Map.of()))).text())
+                    .contains("from the notes");
         }
     }
 

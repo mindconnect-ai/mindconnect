@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.tool.service;
+package ai.mindconnect.agent.loop.tool;
 
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;

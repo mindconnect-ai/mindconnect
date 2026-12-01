@@ -59,8 +59,8 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 |---|---|---|---|---|---|
 | Ask before every call (`withNeedsApproval(true)`) | yes, for the `turnAgent(...)` | yes (`PermissionPlugin`) | yes | yes | yes |
 | Deferred until searched for (`ToolBinding.deferred`) | — (offered like any other) | yes (`ToolSearchPlugin`, a default plugin) | yes | yes | yes |
-| A name of its own for another tool (`forTool`), fixed parameters (`withFixedParameter`), required parameters (`withRequiredParameter`), a description of its own (`withDescription`) | — (each tool is offered under its own name, as it is) | with `plugin(new ToolRegistryPlugin())`, for the tools the registry resolves; a tool handed over with `tool(...)` is offered as it is | same | yes (the tool registry resolves the tools) | yes |
-| Result limit (`withMaxResultChars`) | — | with `plugin(new ToolResultPlugin())` | same | yes | yes |
+| A name of its own for another tool (`forTool`), fixed parameters (`withFixedParameter`), required parameters (`withRequiredParameter`), a description of its own (`withDescription`) | yes, for every tool of the builder; `build()` fails when such a binding names a tool there is not | yes, for the tools of `tool(...)`, `toolResolver(...)`, `mcpServer(...)` and `builtInTools(...)`, and with `plugin(new ToolRegistryPlugin())` for the tools the registry resolves; a tool no source has fails the agent's first turn | same | yes (the tool registry resolves the tools) | yes |
+| Result limit (`withMaxResultChars`) | — (a loop does not page results) | with `plugin(new ToolResultPlugin())` | same | yes | yes |
 
 ## Approvals and questions
 

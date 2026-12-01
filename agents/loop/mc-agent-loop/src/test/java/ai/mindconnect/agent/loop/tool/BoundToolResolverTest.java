@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.tool.service;
+package ai.mindconnect.agent.loop.tool;
 
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -10,16 +10,18 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
 
 /**
- * The order every resolved tool passes through. Tested on
- * {@link SpiToolRegistry#decorate} directly: the chain is the contract, not
- * the ServiceLoader that happens to feed it.
+ * The order every bound tool passes through ({@link BoundToolResolver#bind}), and the tools an
+ * agent's bindings make of the tools there are.
  */
-class SpiToolRegistryDecorationTest {
+class BoundToolResolverTest {
 
     @Test
     void an_agents_description_reaches_the_model_for_a_plain_tool() {
@@ -28,7 +30,7 @@ class SpiToolRegistryDecorationTest {
         // looked effective on every other agent tool and did nothing.
         ToolBinding bound = ToolBinding.of("gmail_read_email").withDescription("Reads a mail by messageId — use the id from a prior search.");
 
-        Tool tool = SpiToolRegistry.decorate(bound, delegate("gmail_read_email"));
+        Tool tool = BoundToolResolver.bind(bound, delegate("gmail_read_email"));
 
         assertThat(tool.definition().description())
                 .isEqualTo("Reads a mail by messageId — use the id from a prior search.");
@@ -37,7 +39,7 @@ class SpiToolRegistryDecorationTest {
 
     @Test
     void without_a_description_the_sources_own_text_stands() {
-        Tool tool = SpiToolRegistry.decorate(ToolBinding.of("glob"), delegate("glob"));
+        Tool tool = BoundToolResolver.bind(ToolBinding.of("glob"), delegate("glob"));
 
         assertThat(tool.definition().description()).isEqualTo("description of glob");
     }
@@ -46,7 +48,7 @@ class SpiToolRegistryDecorationTest {
     void a_blank_description_is_not_an_override() {
         ToolBinding bound = ToolBinding.of("glob").withDescription("   ");
 
-        assertThat(SpiToolRegistry.decorate(bound, delegate("glob")).definition().description())
+        assertThat(BoundToolResolver.bind(bound, delegate("glob")).definition().description())
                 .isEqualTo("description of glob");
     }
 
@@ -54,7 +56,7 @@ class SpiToolRegistryDecorationTest {
     void an_aliased_tool_gets_the_agents_name_and_the_agents_description() {
         ToolBinding aliased = ToolBinding.of("search_project_docs").withOverrides(Map.of(AliasTool.OVERRIDE_KEY, "vector_search")).withDescription("Searches the handbook.");
 
-        Tool tool = SpiToolRegistry.decorate(aliased, delegate("vector_search"));
+        Tool tool = BoundToolResolver.bind(aliased, delegate("vector_search"));
 
         assertThat(tool.definition().name()).isEqualTo("search_project_docs");
         assertThat(tool.definition().description()).isEqualTo("Searches the handbook.");
@@ -64,7 +66,7 @@ class SpiToolRegistryDecorationTest {
     void an_aliased_tool_without_a_description_keeps_the_targets() {
         ToolBinding aliased = ToolBinding.of("search_project_docs").withOverrides(Map.of(AliasTool.OVERRIDE_KEY, "vector_search"));
 
-        Tool tool = SpiToolRegistry.decorate(aliased, delegate("vector_search"));
+        Tool tool = BoundToolResolver.bind(aliased, delegate("vector_search"));
 
         assertThat(tool.definition().name()).isEqualTo("search_project_docs");
         assertThat(tool.definition().description()).isEqualTo("description of vector_search");
@@ -74,7 +76,7 @@ class SpiToolRegistryDecorationTest {
     void execution_passes_through_every_layer_untouched() {
         ToolBinding bound = ToolBinding.of("glob").withDescription("new words");
 
-        assertThat(answer(SpiToolRegistry.decorate(bound, delegate("glob")), Map.of("path", ".")))
+        assertThat(answer(BoundToolResolver.bind(bound, delegate("glob")), Map.of("path", ".")))
                 .isEqualTo("ran glob");
     }
 
@@ -84,12 +86,34 @@ class SpiToolRegistryDecorationTest {
         // wrapper underneath it.
         ToolBinding pinned = ToolBinding.of("glob").withOverrides(Map.of(PinnedParamsTool.OVERRIDE_KEY, Map.of("path", "/projects"))).withDescription("with a pin");
 
-        Tool tool = SpiToolRegistry.decorate(pinned, delegate("glob"));
+        Tool tool = BoundToolResolver.bind(pinned, delegate("glob"));
 
         @SuppressWarnings("unchecked")
         Map<String, Object> properties = (Map<String, Object>) tool.definition().parametersSchema().get("properties");
         assertThat(properties).doesNotContainKey("path").containsKey("pattern");
         assertThat(tool.definition().description()).isEqualTo("with a pin");
+    }
+
+    @Test
+    void a_resolver_answers_the_names_of_the_bindings_that_shape_a_tool_and_leaves_the_others_to_the_tools() {
+        ToolResolver tools = ToolResolver.of(delegate("vector_search"), delegate("glob"));
+        ToolResolver bound = BoundToolResolver.of(List.of(
+                ToolBinding.of("search_project_docs").forTool("vector_search"), ToolBinding.of("glob")), tools);
+
+        assertThat(bound.toolDefinitions()).extracting(ToolDefinition::name).containsExactly("search_project_docs");
+        assertThat(bound.resolve("glob")).isEmpty();
+        assertThat(answer(bound.resolve("search_project_docs").orElseThrow(), Map.of())).isEqualTo("ran vector_search");
+    }
+
+    @Test
+    void a_binding_that_shapes_a_tool_there_is_not_fails_naming_the_tools_there_are() {
+        AgentDefinition agent = AgentDefinition.of("clerk", "Searches.", "You search.").withToolBindings(
+                ToolBinding.of("from_elsewhere"), ToolBinding.of("search_project_docs").forTool("vector_search"));
+
+        assertThatThrownBy(() -> BoundToolResolver.requireTools(agent, ToolResolver.of(delegate("glob")), "the tools"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'search_project_docs' of the agent 'clerk'")
+                .hasMessageContaining("'vector_search', which is not among the tools: [glob]");
     }
 
     private static Tool delegate(String name) {

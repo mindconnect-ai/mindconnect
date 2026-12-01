@@ -39,7 +39,7 @@ public final class UnnamedToolWarning {
             return List.of();
         }
         List<String> unnamed = toolNames.get().stream().distinct()
-                .filter(name -> agents.stream().noneMatch(agent -> agent.uses(name)))
+                .filter(name -> agents.stream().noneMatch(agent -> names(agent, name)))
                 .toList();
         if (!unnamed.isEmpty()) {
             log.warn("No agent names the tools {} handed to the builder, so none is offered them: an agent given "
@@ -47,5 +47,11 @@ public final class UnnamedToolWarning {
                     + "agent.withTools(List.of(\"{}\"))", unnamed, String.join("\", \"", unnamed));
         }
         return unnamed;
+    }
+
+    /** Whether the agent names the tool, by its own name or as the tool behind a binding of another name. */
+    private static boolean names(AgentDefinition agent, String toolName) {
+        return agent.uses(toolName)
+                || agent.tools().stream().anyMatch(binding -> binding.tool().filter(toolName::equals).isPresent());
     }
 }

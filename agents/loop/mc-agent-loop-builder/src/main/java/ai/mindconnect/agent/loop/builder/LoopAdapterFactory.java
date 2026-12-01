@@ -3,13 +3,15 @@ package ai.mindconnect.agent.loop.builder;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway;
-import ai.mindconnect.agent.loop.adapter.llm.LlmModel;
+import ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener;
+import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tools.mcp.McpServer;
 import ai.mindconnect.agent.tools.mcp.McpToolResolver;
 import ai.mindconnect.common.assembly.OptionalModule;
 import ai.mindconnect.llm.builder.LlmGatewayBuilder;
+import ai.mindconnect.llm.gateway.LlmGatewayBundle;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 
@@ -23,7 +25,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 public final class LoopAdapterFactory {
 
     private static final OptionalModule LOOP_LLM = OptionalModule.ours("mc-agent-loop-llm",
-            "ai.mindconnect.agent.loop.adapter.llm.LlmModel");
+            "ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway");
     private static final OptionalModule LLM_BUILDER = OptionalModule.ours("mc-llm-builder",
             "ai.mindconnect.llm.builder.LlmGatewayBuilder");
     private static final OptionalModule STANDARD_MODEL = OptionalModule.ours("mc-llm-model-standard",
@@ -37,12 +39,21 @@ public final class LoopAdapterFactory {
     /**
      * The models the configs describe, on an LLM runtime of its own with our models
      * ({@code mc-llm-model-standard}); an agent that names none runs on {@code defaultConfig}.
-     * Closing the model closes the runtime.
+     * The runtime's gateway bundle is added to {@code closing}, which the caller closes with what it built.
      */
-    public static LlmModel llmModel(List<LlmConfig> configs, String defaultConfig) {
+    public static ModelGateway llmModel(List<LlmConfig> configs, String defaultConfig, List<AutoCloseable> closing) {
         requireLlmModel();
-        return new LlmModel(new LlmGatewayBuilder().standardModelBundle().config(configs.toArray(LlmConfig[]::new))
-                .build(), configs, defaultConfig);
+        return llmModel(new LlmGatewayBuilder().standardModelBundle().config(configs.toArray(LlmConfig[]::new))
+                .build(), configs, defaultConfig, closing);
+    }
+
+    /** As {@link #llmModel(List, String, List)}, on a gateway bundle that knows every one of {@code configs}. */
+    static ModelGateway llmModel(LlmGatewayBundle bundle, List<LlmConfig> configs, String defaultConfig,
+                                 List<AutoCloseable> closing) {
+        closing.add(bundle);
+        List<LlmConfig> known = List.copyOf(configs);
+        return new LlmChatModelGateway(bundle.chatGateway(), defaultConfig, LlmCallTraceListener.NONE,
+                name -> known.stream().filter(one -> one.name().equals(name)).findFirst(), MediaReader.none());
     }
 
     /**

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.tool.service;
+package ai.mindconnect.agent.loop.tool;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -7,7 +7,6 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolSettings;
 
 /**
  * A tool wearing the description an operator gave it.
@@ -30,21 +29,21 @@ public final class DescribedTool implements Tool {
     }
 
     /**
-     * Wraps {@code delegate} when {@code settings} actually says something
-     * about its text; returns it unchanged otherwise, so a tool nobody
+     * Wraps {@code delegate} when the operator's {@code description} or {@code parameterDescriptions}
+     * actually say something about its text; returns it unchanged otherwise, so a tool nobody
      * touched carries no wrapper at all.
+     *
+     * @param description {@code null} or blank leaves the tool's own
      */
-    public static Tool wrap(Tool delegate, ToolSettings settings) {
-        if (delegate == null || settings == null) {
+    public static Tool wrap(Tool delegate, String description, Map<String, String> parameterDescriptions) {
+        if (delegate == null) {
             return delegate;
         }
-        boolean hasDescription = settings.description() != null && !settings.description().isBlank();
-        if (!hasDescription && settings.parameterDescriptions().isEmpty()) {
+        boolean hasDescription = description != null && !description.isBlank();
+        if (!hasDescription && parameterDescriptions.isEmpty()) {
             return delegate;
         }
-        return new DescribedTool(delegate,
-                hasDescription ? settings.description() : null,
-                settings.parameterDescriptions());
+        return new DescribedTool(delegate, hasDescription ? description : null, parameterDescriptions);
     }
 
     /**

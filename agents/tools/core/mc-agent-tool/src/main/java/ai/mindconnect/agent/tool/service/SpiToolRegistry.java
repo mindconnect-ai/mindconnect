@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.loop.tool.BoundToolResolver;
+import ai.mindconnect.agent.loop.tool.PinnedParamsTool;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -418,7 +421,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
 
         ToolFactory factory = factoriesByName.get(registryName);
         if (factory != null) {
-            return Optional.of(decorate(binding,
+            return Optional.of(BoundToolResolver.bind(binding,
                     bindConnection(factory.connectionSpec(), factory.create(binding, caller), caller)));
         }
 
@@ -432,7 +435,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
                         provider.getClass().getSimpleName(), registryName);
             }
             Optional<ConnectionSpec> spec = provider.connectionSpec();
-            return built.map(tool -> decorate(binding, bindConnection(spec, tool, caller)));
+            return built.map(tool -> BoundToolResolver.bind(binding, bindConnection(spec, tool, caller)));
         }
 
         String lacking = unavailableByName.get(registryName);
@@ -446,30 +449,5 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
         log.error("Tool '{}' is configured on agent but has no registered implementation — tool will be unavailable",
                 binding.name());
         return Optional.empty();
-    }
-
-    /**
-     * The single funnel every tool source passes through, innermost first:
-     *
-     * <ol>
-     *   <li><b>description</b> — what the agent definition says about this
-     *       tool, applied whether or not the tool is aliased. It sits
-     *       innermost so everything above sees the text the model will see.</li>
-     *   <li><b>alias</b> — the agent's own name for it, so pins below
-     *       reference the underlying tool's real parameter names;</li>
-     *   <li><b>required-parameter guard</b>;</li>
-     *   <li><b>pinning</b>, outermost: a pinned value must satisfy the
-     *       requirement it would otherwise trip, and pinning is what removes
-     *       the name from the schema again.</li>
-     * </ol>
-     *
-     * <p>Package-private and static so the order is stated once and can be
-     * tested without a registry.
-     */
-    static Tool decorate(ToolBinding binding, Tool tool) {
-        return PinnedParamsTool.wrap(binding,
-                RequiredParamsTool.wrap(binding,
-                        AliasTool.wrap(binding,
-                                DescribedTool.withDescription(tool, binding.description().orElse(null)))));
     }
 }

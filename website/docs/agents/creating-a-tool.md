@@ -189,13 +189,17 @@ the binding's `overrides` (`tool`, `fixedParameters`, `requiredParameters`; `par
 `withToolBindings(…)` each set all of an agent's tools: a plain tool beside configured ones is
 `ToolBinding.of("glob")` in the same list.
 
-The name, the fixed and required parameters and the description are applied where a tool is made for
-the agent from the **tool registry**: in an installation (`ManagementRuntimeBuilder`, the Spring
-starters, the Admin UI) and in a session runtime with the tool registry plugin. A loop
-(`AgentLoopBuilder`) and a `SessionRuntimeBuilder` that is handed its tools with `tool(…)` offer each
-tool under its own name, as it is; there a binding only picks the tool by its name, asks first
-(`withNeedsApproval`) or holds it back (`deferred`). `ToolBindingDemo` in `mc-agent-management-demo`
-runs the snippet above and prints what the model is offered and what the tool gets.
+The name, the fixed and required parameters and the description take effect on every level, with the
+same wrappers (`BoundToolResolver` in `mc-agent-loop`): where a tool is made for the agent from the
+**tool registry** — in an installation (`ManagementRuntimeBuilder`, the Spring starters, the Admin UI)
+and in a session runtime with the tool registry plugin — and for the tools a loop (`AgentLoopBuilder`)
+or a `SessionRuntimeBuilder` is handed (`tool(…)`, `toolResolver(…)`, `mcpServer(…)`, `builtInTools(…)`).
+A binding that renames, fixes, requires or describes a tool there is not fails: the loop's `build()`, or
+in a session the agent's first turn, where every source of tools is known; the message names the binding
+and the tools there are. A binding by name alone still picks any tool — one of an MCP server, say. A loop does
+not page results, so `withMaxResultChars` takes effect in a session with `ToolResultPlugin` and in an
+installation. `ToolBindingAgentLoopDemo` in `mc-agent-loop-demo` runs the snippet on a loop;
+`ToolBindingDemo` in `mc-agent-management-demo` runs the snippet above and prints what the model is offered and what the tool gets.
 
 ## A tool that changes things
 

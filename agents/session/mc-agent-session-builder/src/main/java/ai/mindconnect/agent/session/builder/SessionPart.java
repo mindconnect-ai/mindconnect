@@ -79,8 +79,8 @@ final class SessionPart {
         builtInTools.add(registry -> {
             ToolRegistryResolver resolver = tools.resolver(registry::setting);
             own(resolver);
-            return (agent, session) -> resolver.forCaller(ToolCallScope.ofSession(session.userId(), session.id(),
-                    session.directories().withAdditionalDirectories(List.of())));
+            return new BoundSessionToolResolver((agent, session) -> resolver.forCaller(ToolCallScope.ofSession(
+                    session.userId(), session.id(), session.directories().withAdditionalDirectories(List.of()))));
         });
     }
 

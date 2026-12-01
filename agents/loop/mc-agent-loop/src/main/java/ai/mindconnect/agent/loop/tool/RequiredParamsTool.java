@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.tool.service;
+package ai.mindconnect.agent.loop.tool;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

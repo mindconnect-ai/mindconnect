@@ -49,6 +49,7 @@ holds.
 - an agent loop with one annotated tool, the shortest loop program → `ToolAgentLoopDemo` (loop)
 - an approval on the loop, the turn resumed with the program's journal → `ApprovalAgentLoopDemo` (loop)
 - a question to the user on the loop → `AskUserAgentLoopDemo` (loop)
+- one tool under two names, each with a parameter fixed in advance, on the loop → `ToolBindingAgentLoopDemo` (loop)
 - the shipped tools on a loop without an agent, picked with `only(...)` → `BuiltInToolsAgentLoopDemo` (loop-tools)
 
 ## I build a coding harness for my team

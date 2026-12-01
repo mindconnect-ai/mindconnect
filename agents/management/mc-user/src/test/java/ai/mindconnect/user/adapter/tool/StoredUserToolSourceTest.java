@@ -5,8 +5,8 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
-import ai.mindconnect.agent.tool.service.AliasTool;
-import ai.mindconnect.agent.tool.service.PinnedParamsTool;
+import ai.mindconnect.agent.loop.tool.AliasTool;
+import ai.mindconnect.agent.loop.tool.PinnedParamsTool;
 import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolId;
@@ -64,7 +64,7 @@ class StoredUserToolSourceTest {
 
         assertThat(refs).extracting(ToolBinding::name).containsExactly("email_list_messages", "email_send_message");
         assertThat(refs).allSatisfy(ref -> assertThat(ref.overrides()).containsEntry(
-                ai.mindconnect.agent.tool.service.PinnedParamsTool.OVERRIDE_KEY, Map.of("account", "arbeit")));
+                ai.mindconnect.agent.loop.tool.PinnedParamsTool.OVERRIDE_KEY, Map.of("account", "arbeit")));
         assertThat(refs.get(0).needsApproval()).isFalse();
         assertThat(refs.get(1).needsApproval()).isTrue();
         // Two rows, two ids — and stable across calls.
