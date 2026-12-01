@@ -115,7 +115,7 @@ final class DelegatedCallDispatcher {
             taskContext.updateState(Map.of(DELEGATED_TO, names, DELEGATED_SESSIONS, sessionNames,
                     STEERED, List.copyOf(steered)));
             accepted.values().forEach(turn -> taskContext.submitChild(turnTaskMapper.submission(turn,
-                    turnService.lineUp(turn.turn()), CallerBoundWorker.callerOf(taskContext.task()))));
+                    turnService.lineUp(turn.turn()), CallerBoundWorker.callerOf(taskContext.task()), Optional.empty())));
             return accepted.isEmpty()
                     ? TaskOutcome.done(result(names, sessionNames, Set.copyOf(steered), List.of()))
                     : TaskOutcome.suspendUntilChildren();
@@ -131,8 +131,8 @@ final class DelegatedCallDispatcher {
      */
     private TaskOutcome inBackground(TaskContext taskContext, AgentTask task, Session child, AgentContext caller) {
         String sessionName = child.subAgentSessionName().orElse("null");
-        TurnId started = turnService.submit(new TurnRequest(child.id(),
-                List.of(new ContentPart.Text(task.task())), Map.of()));
+        TurnId started = turnService.submitInBackground(new TurnRequest(child.id(),
+                List.of(new ContentPart.Text(task.task())), Map.of()), caller.turnId());
         backgroundTurnReporter.watch(started, sessionName, caller.session().id(),
                 CallerBoundWorker.callerOf(taskContext.task()));
         return TaskOutcome.done(SESSION_HEADER.formatted(sessionName) + "\n\n" + STARTED_IN_BACKGROUND);

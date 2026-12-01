@@ -808,7 +808,7 @@ names its `kind()` and writes its values itself (`toDetails()`).
 | `resumed` | something the turn stood still for has been answered: it goes on |
 | `turn_usage` | what the turn has cost |
 | `done`, `error`, `cancelled` | the turn came to its end, failed, or was cancelled; an event kept as `error` with the status `CANCELLED` (before `cancelled` existed) still reads as `Cancelled` |
-| `sub_agent_started`, `sub_agent_done` | a turn another turn started begins (with the agent's `origin` — `this project`, `the user's home` — where it has one) and ends |
+| `sub_agent_started`, `sub_agent_done` | a turn another turn started — or a sub-agent another turn started in the background — begins (with the agent's `origin` — `this project`, `the user's home` — where it has one) and ends; `parentTurnId` is the calling turn |
 | `message` | a whole message is in the conversation |
 
 A plugin tells of something of its own with an event of its own kind, through

@@ -68,6 +68,15 @@ waits until the background sub-agent has ended and its answer has reached the le
 with, or returns `NEEDS_ANSWER` while it waits for an approval. Unanswered, it is
 rejected after the approval time limit (`agent.approval.time-limit`, 10
 minutes by default), and the sub-agent goes on with that result.
+Its start and end are told on the lead's stream as a waiting sub-agent's
+are: `sub_agent_started` when its turn begins and `sub_agent_done` with its
+answer when the turn comes to an outcome, both from the sub-agent's session
+and turn, with the lead turn that called it as `parentTurnId`. A turn that
+failed or was cancelled ends with its own `error` or `cancelled` instead,
+also as with a waiting sub-agent. Whoever subscribes with child sessions,
+to the user, or to the session's stream over SSE hears them; a turn that
+outlives a restart where the task queue survives one tells its end in the
+next process (its start was told in the one before).
 `run_agents` always waits. A bare agent loop refuses `background`.
 `BackgroundSubAgentDemo` shows it.
 

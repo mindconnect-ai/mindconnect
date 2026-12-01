@@ -50,6 +50,11 @@ final class TurnTaskMapper {
     private static final String AGENT = "agent";
     /** Payload: the turn of the same session this one has to wait for; absent for the first. */
     private static final String AFTER = "after";
+    /**
+     * Payload of a sub-agent's turn started in the background: the turn whose call started it.
+     * That turn is no parent of this one, which runs on alone once the call is over.
+     */
+    static final String STARTED_BY = "startedBy";
 
     /** State: what the turn decided about its calls, kept across parking. */
     static final String DECISIONS = "callDecisions";
@@ -83,23 +88,28 @@ final class TurnTaskMapper {
     /**
      * Puts the task that runs this turn on the queue, as whoever is current now.
      *
-     * @param after the turn of the same session that has to end first
+     * @param after     the turn of the same session that has to end first
+     * @param startedBy for a sub-agent's turn started in the background, the turn whose call started it
      */
-    void submit(TurnAcceptor.Accepted accepted, Optional<TurnId> after) {
+    void submit(TurnAcceptor.Accepted accepted, Optional<TurnId> after, Optional<TurnId> startedBy) {
         // Noted here, where the caller's namespace and user are current; the workers that run the turn bind them again.
-        queue.submit(submission(accepted, after, CallerBoundWorker.caller(scope)));
+        queue.submit(submission(accepted, after, CallerBoundWorker.caller(scope), startedBy));
     }
+
 
     /**
      * The task that runs this turn.
      *
      * @param after  the turn of the same session that has to end first
-     * @param caller in whose namespace and as whom the turn runs, see {@link CallerBoundWorker}
+     * @param caller    in whose namespace and as whom the turn runs, see {@link CallerBoundWorker}
+     * @param startedBy for a sub-agent's turn started in the background, the turn whose call started it
      */
-    TaskSubmission submission(TurnAcceptor.Accepted accepted, Optional<TurnId> after, Map<String, Object> caller) {
+    TaskSubmission submission(TurnAcceptor.Accepted accepted, Optional<TurnId> after, Map<String, Object> caller,
+                              Optional<TurnId> startedBy) {
         Turn turn = accepted.turn();
         Map<String, Object> payload = new LinkedHashMap<>();
         after.ifPresent(previous -> payload.put(AFTER, previous.value()));
+        startedBy.ifPresent(callerTurn -> payload.put(STARTED_BY, callerTurn.value()));
         payload.putAll(caller);
         payload.put(SESSION_ID, turn.sessionId().value());
         payload.put(USER_MESSAGE, MESSAGES.toJson(accepted.userMessage()));

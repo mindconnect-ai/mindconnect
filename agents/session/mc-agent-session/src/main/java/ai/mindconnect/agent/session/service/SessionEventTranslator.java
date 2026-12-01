@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.service;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
@@ -28,18 +29,26 @@ public final class SessionEventTranslator {
     private final Turn turn;
     /** The turn and the tasks it runs under, nearest first. */
     private final List<TurnId> turns;
+    /** The turn that started this one as a sub-agent; empty for a turn nobody else started. */
+    private final Optional<TurnId> caller;
 
-    public SessionEventTranslator(SessionEventHub hub, Session session, Turn turn, List<TurnId> turns) {
+    /**
+     * @param caller the turn that started this one as a sub-agent: its parent, or for a sub-agent
+     *               working in the background the turn whose call started it, which is no parent
+     */
+    public SessionEventTranslator(SessionEventHub hub, Session session, Turn turn, List<TurnId> turns,
+                                  Optional<TurnId> caller) {
         this.hub = hub;
         this.session = session;
         this.turn = turn;
         this.turns = List.copyOf(turns);
+        this.caller = caller;
     }
 
     /** The turn begins: a turn another turn started is told of as the agent that was called. */
     public void began() {
-        if (turn.parentId().isPresent()) {
-            publish(new SessionStreamEvent.SubAgentStarted(turn.agent().name(),
+        if (caller.isPresent()) {
+            publishForCaller(new SessionStreamEvent.SubAgentStarted(turn.agent().name(),
                     Optional.ofNullable(turn.agent().metadata().get(SubAgentToolResolver.ORIGIN) instanceof String origin
                             ? origin : null)));
         }
@@ -63,9 +72,8 @@ public final class SessionEventTranslator {
      * whoever watches the task — so whoever hears it and asks finds the turn ended.
      */
     public void ended(TurnOutcome outcome) {
-        if (turn.parentId().isPresent()) {
-            publish(new SessionStreamEvent.SubAgentDone(turn.agent().name(),
-                    outcome.text()));
+        if (caller.isPresent()) {
+            publishForCaller(new SessionStreamEvent.SubAgentDone(turn.agent().name(), outcome.text()));
         }
     }
 
@@ -99,5 +107,16 @@ public final class SessionEventTranslator {
 
     private void publish(StreamEvent event) {
         hub.publish(session, turns, SessionEvent.of(session.id(), Optional.of(turn.id()), turn.parentId(), event));
+    }
+
+    /**
+     * A sub-agent's start or end, for the turns above it and for its caller: a sub-agent working in the
+     * background runs under no task of its caller's, yet whoever follows the caller hears of it, and a
+     * replayed stream shows it under the caller's turn as a called agent's.
+     */
+    private void publishForCaller(StreamEvent event) {
+        List<TurnId> heardBy = turns.contains(caller.orElseThrow()) ? turns
+                : Stream.concat(turns.stream(), caller.stream()).toList();
+        hub.publish(session, heardBy, SessionEvent.of(session.id(), Optional.of(turn.id()), caller, event));
     }
 }

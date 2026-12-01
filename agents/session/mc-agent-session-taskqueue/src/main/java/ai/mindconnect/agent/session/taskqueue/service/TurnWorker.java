@@ -106,7 +106,8 @@ final class TurnWorker implements TaskWorker {
         Session session = sessionStore.find(turn.sessionId()).orElseThrow();
         CallDecisionLog callDecisionLog = CallDecisionLog.fromState(taskContext.task().state().get(TurnTaskMapper.DECISIONS));
         SessionEventTranslator sessionEventTranslator =
-                new SessionEventTranslator(sessionEventHub, session, turn, turnTaskMapper.withTurnsAbove(taskContext.task()));
+                new SessionEventTranslator(sessionEventHub, session, turn, turnTaskMapper.withTurnsAbove(taskContext.task()),
+                        turn.parentId().or(() -> startedBy(taskContext)));
 
         applyAnswers(taskContext, callDecisionLog, turn, session, sessionEventTranslator);
         // What still waits was asked and told before: a request is told once, however often the turn parks.
@@ -179,6 +180,12 @@ final class TurnWorker implements TaskWorker {
         sessionEventTranslator.ended(outcome);
         ended(agentContext, turn, statusOf(outcome), Optional.of(outcome), Optional.empty());
         return TaskOutcome.done(outcome.text());
+    }
+
+    /** The turn whose call started this one in the background; empty for any other turn. */
+    private static Optional<TurnId> startedBy(TaskContext taskContext) {
+        return taskContext.task().payload().get(TurnTaskMapper.STARTED_BY) instanceof String turnId
+                ? Optional.of(TurnId.of(turnId)) : Optional.empty();
     }
 
     /** Lets the plugins know the turn is over. The turn has ended by then; nothing here can change that. */
