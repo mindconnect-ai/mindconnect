@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
@@ -73,7 +74,7 @@ public final class ToolCatalogComponent implements UiComponent {
 
         Map<String, List<Entry>> byGroup = new LinkedHashMap<>();
         for (Entry e : entries) {
-            byGroup.computeIfAbsent(e.group() == null ? "general" : e.group(), g -> new ArrayList<>()).add(e);
+            byGroup.computeIfAbsent(e.group() == null ? ToolFactory.DEFAULT_GROUP : e.group(), g -> new ArrayList<>()).add(e);
         }
         byGroup.forEach((group, groupEntries) -> {
             String gid = "tool-group-" + group.toLowerCase().replaceAll("\\W+", "-");

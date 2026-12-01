@@ -30,8 +30,6 @@ final class SystemDocuments<T> {
 
     private static final Logger log = LoggerFactory.getLogger(SystemDocuments.class);
 
-    static final String SYSTEM = "system";
-
     private final FileRepo repo;
     private final String dir;
     private final Documents<String, T> documents;
@@ -41,7 +39,7 @@ final class SystemDocuments<T> {
         ObjectMapper mapper = json.create()
                 .registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        this.repo = FileRepo.open(storageDir, SYSTEM);
+        this.repo = FileRepo.open(storageDir, FileRepo.SYSTEM_PARTITION);
         this.dir = dir;
         this.documents = Documents.of(type)
                 .path((String key) -> dir + "/" + key + ".json")

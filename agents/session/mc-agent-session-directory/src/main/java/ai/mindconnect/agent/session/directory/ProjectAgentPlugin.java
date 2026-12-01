@@ -8,7 +8,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 public final class ProjectAgentPlugin implements Plugin {
 
     /** Where a project keeps its agents, one {@code <name>.md} each, relative to the working directory. */
-    public static final String AGENT_DIRECTORY = ".mindconnect/agents";
+    public static final String AGENT_DIRECTORY = SettingsFilePlugin.DIRECTORY_NAME + "/agents";
 
     @Override
     public String name() {

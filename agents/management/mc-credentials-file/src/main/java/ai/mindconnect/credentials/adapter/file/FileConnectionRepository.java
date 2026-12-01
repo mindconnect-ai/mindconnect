@@ -23,14 +23,12 @@ import java.util.Optional;
  */
 public class FileConnectionRepository implements ConnectionRepository {
 
-    /** The installation's own partition, beside the namespaces. */
-    public static final String SYSTEM = "system";
     private static final String DIR = "connections";
 
     private final Documents<ConnectionId, Connection> documents;
 
     public FileConnectionRepository(Path storageDir, ObjectMapper objectMapper) {
-        FileRepo repo = FileRepo.open(storageDir, SYSTEM);
+        FileRepo repo = FileRepo.open(storageDir, FileRepo.SYSTEM_PARTITION);
         this.documents = Documents.of(Connection.class)
                 .path((ConnectionId id) -> DIR + "/" + id.value() + ".json")
                 .prettyPrint()

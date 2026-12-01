@@ -17,8 +17,7 @@ import ai.mindconnect.agent.session.domain.Session;
  */
 final class ViewAttachmentTool implements Tool {
 
-    static final String NAME = AttachmentPlugin.VIEW_TOOL;
-    static final ToolDefinition DEFINITION = new ToolDefinition(NAME, """
+    static final ToolDefinition DEFINITION = new ToolDefinition(AttachmentPlugin.VIEW_TOOL, """
             Show an image or PDF attached to this chat again.
             An attached image or PDF is shown to you with the message it came with, once. \
             In later turns a note names it instead. Call this tool with the file's name when you need \

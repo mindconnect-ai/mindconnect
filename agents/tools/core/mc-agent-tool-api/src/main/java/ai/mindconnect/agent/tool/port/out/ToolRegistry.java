@@ -39,7 +39,7 @@ public interface ToolRegistry {
      */
     default Map<String, Set<String>> toolNamesByGroup() {
         Set<String> names = knownToolNames();
-        return names.isEmpty() ? Map.of() : Map.of("general", names);
+        return names.isEmpty() ? Map.of() : Map.of(ToolFactory.DEFAULT_GROUP, names);
     }
 
     /** The overrides schema the tool declares ({@code ToolFactory.overridesSchema()}); empty when none. */

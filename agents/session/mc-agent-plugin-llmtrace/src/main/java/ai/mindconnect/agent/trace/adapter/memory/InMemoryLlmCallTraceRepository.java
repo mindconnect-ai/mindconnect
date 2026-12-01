@@ -25,17 +25,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class InMemoryLlmCallTraceRepository implements LlmCallTraceRepository {
 
-    /** {@code 0} or less keeps everything. */
-    public static final int DEFAULT_MAX_PER_SESSION = 50;
-
     private final ScopeSupplier scope;
     private final NamespaceMap<Map<TraceId, LlmCallTrace>> store;
     private final int maxTracesPerSession;
 
-    public InMemoryLlmCallTraceRepository(ScopeSupplier scope) {
-        this(DEFAULT_MAX_PER_SESSION, scope);
-    }
-
+    /** @param maxTracesPerSession {@code 0} or less keeps everything */
     public InMemoryLlmCallTraceRepository(int maxTracesPerSession, ScopeSupplier scope) {
         this.maxTracesPerSession = maxTracesPerSession;
         this.scope = scope;

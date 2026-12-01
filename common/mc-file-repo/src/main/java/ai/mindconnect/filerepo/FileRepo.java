@@ -51,6 +51,9 @@ public class FileRepo {
 
     private static final Logger log = LoggerFactory.getLogger(FileRepo.class);
 
+    /** The partition beside the namespaces that holds what the whole installation shares. */
+    public static final String SYSTEM_PARTITION = "system";
+
     static final String LOCK_FILE = ".mc-partition.lock";
 
     private static final Duration STALE_TEMPORARY = Duration.ofMinutes(1);

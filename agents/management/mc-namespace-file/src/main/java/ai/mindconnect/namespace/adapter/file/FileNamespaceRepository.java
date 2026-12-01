@@ -20,14 +20,12 @@ import java.util.Optional;
  */
 public class FileNamespaceRepository implements NamespaceRepository {
 
-    /** The installation's own partition, beside the namespaces. */
-    public static final String SYSTEM = "system";
     private static final String DIR = "namespaces";
 
     private final Documents<Namespace, NamespaceDefinition> documents;
 
     public FileNamespaceRepository(Path storageDir, ObjectMapper objectMapper) {
-        FileRepo repo = FileRepo.open(storageDir, SYSTEM);
+        FileRepo repo = FileRepo.open(storageDir, FileRepo.SYSTEM_PARTITION);
         this.documents = Documents.of(NamespaceDefinition.class)
                 .path((Namespace id) -> DIR + "/" + id.value() + ".json")
                 .prettyPrint()

@@ -32,7 +32,7 @@ public final class UserSkillDirectory {
     public static UserSkillDirectory of(String template) {
         if (template == null || template.isBlank()) {
             String home = System.getProperty("user.home");
-            return new UserSkillDirectory(home == null || home.isBlank() ? null : home + "/.mindconnect/skills");
+            return new UserSkillDirectory(home == null || home.isBlank() ? null : home + "/" + SettingsFilePlugin.DIRECTORY_NAME + "/skills");
         }
         return new UserSkillDirectory(OFF.equalsIgnoreCase(template.strip()) ? null : template.strip());
     }

@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
 import ai.mindconnect.adminui.service.CallerSessionAccess;
 import ai.mindconnect.adminui.service.SessionCostService;
 import ai.mindconnect.adminui.service.SessionRuntimeStub;
@@ -75,7 +76,7 @@ class SessionDialogAccessTest {
 
     private final AtomicReference<UserId> caller = new AtomicReference<>();
     private final InMemoryLlmCallTraceRepository traceRepository =
-            new InMemoryLlmCallTraceRepository(ScopeSupplier.fixed(TEAM));
+            new InMemoryLlmCallTraceRepository(LlmCallTracePlugin.MAX_PER_SESSION.defaultValue(), ScopeSupplier.fixed(TEAM));
     private SessionUiController sessionUiController;
     private SessionUsageUiController sessionUsageUiController;
     private TraceId alicesCall;

@@ -19,16 +19,14 @@ public final class AskUserTool implements Tool {
 
     /** The name the agent calls it by. */
     public static final String NAME = "ask_user";
-    /** The argument the agent puts its question in, and where the interruption's details carry it ({@link Interruption#question()}). */
-    public static final String QUESTION = Interruption.QUESTION;
 
     private static final ToolDefinition DEFINITION = new ToolDefinition(NAME,
             "Asks the user a question and returns the answer. Use it when you cannot go on "
                     + "without something only the user knows or decides.",
             Map.of("type", "object",
-                    "properties", Map.of(QUESTION, Map.of("type", "string",
+                    "properties", Map.of(Interruption.QUESTION, Map.of("type", "string",
                             "description", "The question, as the user should read it")),
-                    "required", List.of(QUESTION)));
+                    "required", List.of(Interruption.QUESTION)));
 
     @Override
     public ToolDefinition definition() {
@@ -37,9 +35,9 @@ public final class AskUserTool implements Tool {
 
     @Override
     public ToolOutput execute(ToolCall call) {
-        if (!(call.arguments().get(QUESTION) instanceof String question) || question.isBlank()) {
+        if (!(call.arguments().get(Interruption.QUESTION) instanceof String question) || question.isBlank()) {
             return ToolOutput.failed("Error: " + NAME + " needs a question");
         }
-        return ToolOutput.interrupt(Interruption.USER_INPUT, Map.of(QUESTION, question));
+        return ToolOutput.interrupt(Interruption.USER_INPUT, Map.of(Interruption.QUESTION, question));
     }
 }

@@ -51,7 +51,7 @@ import java.util.Map;
 public final class VectorTools {
 
     /** The name prefix of a chat's upload store: {@code session-<sessionId>}. */
-    static final String SESSION_STORE_PREFIX = "session-";
+    public static final String SESSION_STORE_PREFIX = "session-";
 
     private VectorTools() {}
 
@@ -353,7 +353,7 @@ public final class VectorTools {
     }
 
     /** The upload store of a chat session — where attached files land. */
-    static String sessionStoreName(SessionId sessionId) {
+    public static String sessionStoreName(SessionId sessionId) {
         return SESSION_STORE_PREFIX + sessionId.value();
     }
 

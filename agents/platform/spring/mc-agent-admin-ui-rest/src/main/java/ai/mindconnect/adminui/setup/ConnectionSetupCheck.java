@@ -25,7 +25,10 @@ public class ConnectionSetupCheck implements SetupCheck {
     /** Every key this check raises: {@code setup.connection.email}. */
     public static final String KEY_PREFIX = "setup.connection.";
 
-    /** Where the user attaches one. */
+    /**
+     * The profile page, where the user attaches a connection and fills in tool variables;
+     * {@code AdminLayout.PROFILE_URL} again, because the UI packages depend on this one.
+     */
     static final String PROFILE = "/admin/profile";
 
     private final ToolConnections connections;

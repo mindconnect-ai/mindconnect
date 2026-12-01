@@ -30,7 +30,6 @@ import java.util.function.Function;
  */
 public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
 
-    public static final int DEFAULT_MAX_PER_SESSION = 50;
 
     private final Sql sql;
     private final DocumentTable<LlmCallTrace> traces;

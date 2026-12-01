@@ -22,7 +22,7 @@ import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 final class SkillFiles implements SessionSkillResolver {
 
     /** Where a project keeps its skills, relative to the working directory. */
-    static final String PROJECT_DIR = ".mindconnect/skills";
+    static final String PROJECT_DIR = SettingsFilePlugin.DIRECTORY_NAME + "/skills";
 
     private final UserSkillDirectory userSkillDirectory;
 

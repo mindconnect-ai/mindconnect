@@ -1,5 +1,7 @@
 package ai.mindconnect.agentrest.service;
 
+import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
+import ai.mindconnect.vectorstore.tools.VectorTools;
 import ai.mindconnect.common.util.FileTrees;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -160,7 +162,7 @@ public class SessionFileService {
      * API may refer to them.
      */
     public void deleted(SessionId sessionId, ai.mindconnect.agent.UserId userId) {
-        String storeName = "session-" + sessionId.value();
+        String storeName = VectorTools.sessionStoreName(sessionId);
         VectorStores stores = storesProvider.getIfAvailable();
         if (stores != null && stores.registry().instance(storeName).isPresent()) {
             VectorStore store = stores.store(storeName);
@@ -203,7 +205,7 @@ public class SessionFileService {
     public Map<String, Long> listAttachments(SessionId sessionId) {
         VectorStores stores = storesProvider.getIfAvailable();
         if (stores == null) return Map.of();
-        String storeName = "session-" + sessionId.value();
+        String storeName = VectorTools.sessionStoreName(sessionId);
         try {
             if (stores.registry().instance(storeName).isEmpty()) {
                 return Map.of();
@@ -241,7 +243,7 @@ public class SessionFileService {
         String fileName = attached.stream().filter(f -> f.id().filter(fileIdOrName::equals).isPresent()).map(SessionAttachment::name)
                 .findFirst().orElse(Path.of(fileIdOrName).getFileName().toString());
         VectorStores stores = storesProvider.getIfAvailable();
-        String storeName = "session-" + sessionId.value();
+        String storeName = VectorTools.sessionStoreName(sessionId);
         if (stores != null && stores.registry().instance(storeName).isPresent()) {
             VectorStore store = stores.store(storeName);
             for (EntityRef ref : store.members()) {
@@ -281,7 +283,7 @@ public class SessionFileService {
         ToolActivation toolActivation = activationsProvider.getIfAvailable();
         if (toolActivation != null) {
             toolActivation.activate(sessionId,
-                    List.of("view_attachment"));
+                    List.of(AttachmentPlugin.VIEW_TOOL));
         }
     }
 
@@ -344,7 +346,7 @@ public class SessionFileService {
             return new AttachResult(stored, null, false,
                     stored.name() + ": vector stores are not configured in this application.");
         }
-        String storeName = "session-" + sessionId.value();
+        String storeName = VectorTools.sessionStoreName(sessionId);
         VectorStoreTemplate template = stores.template(CHAT_UPLOADS_TEMPLATE).orElseGet(() -> {
             VectorStoreTemplate created = new VectorStoreTemplate(CHAT_UPLOADS_TEMPLATE, "embeddings", "file-ingestion",
                     Map.of("description", "Per-chat-session upload stores (auto-created)"));
