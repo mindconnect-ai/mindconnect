@@ -64,7 +64,8 @@ public final class RegistryPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
-        registry.provideDefault(RegistrySourceRepository.class, InMemoryRegistrySourceRepository::new);
+        registry.provideDefault(RegistrySourceRepository.class,
+                () -> new InMemoryRegistrySourceRepository(registry.get(ScopeSupplier.class)));
         registry.provideDefault(RegistryInstallerSource.class, () -> List::of);
         // Built in the start-up scope: the service counts the sources as it starts, in a namespace.
         registry.provide(RegistryService.class, () -> StartupScope.call(registry.get(ScopeSupplier.class),
