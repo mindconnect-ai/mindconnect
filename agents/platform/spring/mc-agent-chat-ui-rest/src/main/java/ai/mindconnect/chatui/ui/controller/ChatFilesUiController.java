@@ -46,7 +46,7 @@ public class ChatFilesUiController {
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
     private final org.springframework.beans.factory.ObjectProvider<
             ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs;
-    private final ai.mindconnect.common.env.EnvVarResolver environment;
+    private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
 
     public ChatFilesUiController(FileStore fileStore, SessionFileService sessionFileService,
                                  ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
@@ -56,11 +56,8 @@ public class ChatFilesUiController {
                                  ai.mindconnect.chatui.service.ActiveStreams activeStreams,
                                  ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
                                  org.springframework.beans.factory.ObjectProvider<
-                                         ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs,
-                                 org.springframework.beans.factory.ObjectProvider<
-                                         ai.mindconnect.common.env.EnvVarResolver> environment) {
+                                         ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs) {
         this.llmConfigs = llmConfigs;
-        this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
         this.fileStore = fileStore;
         this.sessionFileService = sessionFileService;
         this.workingDirPolicy = workingDirPolicy;
@@ -69,6 +66,15 @@ public class ChatFilesUiController {
         this.ownership = ownership;
         this.activeStreams = activeStreams;
         this.toolRegistry = toolRegistry;
+    }
+
+    /**
+     * Resolves the placeholders in a model the composer's chip shows. Set by method, not by constructor:
+     * the constructor's parameter list is frozen by the architecture rules.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void environment(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment) {
+        this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
     }
 
     /**

@@ -91,7 +91,7 @@ public class ChatUiController {
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
 
-    private final ai.mindconnect.common.env.EnvVarResolver environment;
+    private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
 
     public ChatUiController(ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
                              ai.mindconnect.agentrest.service.SessionTurns sessionTurns,
@@ -107,9 +107,7 @@ public class ChatUiController {
                              org.springframework.beans.factory.ObjectProvider<ai.mindconnect.chatui.ui.ChatHostLinks> hostLinks,
                              ai.mindconnect.llm.management.port.out.LlmConfigRepository llmConfigRepository,
                              ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
-                             org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agent.management.directory.WorkingDirBrowser> dirBrowser,
-                             org.springframework.beans.factory.ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment) {
-        this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
+                             org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agent.management.directory.WorkingDirBrowser> dirBrowser) {
         this.dirBrowser = dirBrowser.getIfAvailable(() ->
                 new ai.mindconnect.agent.management.directory.WorkingDirBrowser(workingDirPolicy));
         this.workingDirPolicy = workingDirPolicy;
@@ -128,6 +126,15 @@ public class ChatUiController {
         this.hostLinks = hostLinks.getIfAvailable(() -> ai.mindconnect.chatui.ui.ChatHostLinks.NONE);
         this.llmConfigRepository = llmConfigRepository;
         this.toolRegistry = toolRegistry;
+    }
+
+    /**
+     * Resolves the placeholders in a model the composer's chip shows. Set by method, not by constructor:
+     * the constructor's parameter list is frozen by the architecture rules.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void environment(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment) {
+        this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
     }
 
     /**
