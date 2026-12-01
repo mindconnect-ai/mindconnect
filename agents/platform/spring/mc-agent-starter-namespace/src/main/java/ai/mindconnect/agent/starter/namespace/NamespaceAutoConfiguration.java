@@ -8,22 +8,18 @@ import org.springframework.context.annotation.Import;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.namespace.adapter.pg.PgNamespacePurge;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import java.util.Optional;
-import ai.mindconnect.namespace.adapter.file.FileNamespacePurge;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.port.out.UserEmails;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.in.UserService;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -35,7 +31,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
-import java.nio.file.Path;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -106,13 +101,6 @@ public class NamespaceAutoConfiguration {
         return new FileNamespacePlugin();
     }
 
-    /** Deleting a namespace removes {@code <mindconnect.data.base-dir>/<namespace>} — everything of it. */
-    @Bean
-    @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "file", matchIfMissing = true)
-    NamespacePurge fileNamespacePurge(@Value("${mindconnect.data.base-dir:data}") String baseDir) {
-        return new FileNamespacePurge(Path.of(baseDir));
-    }
-
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin")
     @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "postgres")
@@ -121,12 +109,6 @@ public class NamespaceAutoConfiguration {
         @Bean
         PgNamespacePlugin pgNamespacePlugin() {
             return new PgNamespacePlugin();
-        }
-
-        /** Deleting a namespace removes its rows from every namespaced table and drops its pgvector tables. */
-        @Bean
-        NamespacePurge pgNamespacePurge(Sql mindconnectSql) {
-            return new PgNamespacePurge(mindconnectSql);
         }
     }
 

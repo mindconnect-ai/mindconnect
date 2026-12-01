@@ -14,10 +14,7 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
-import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
-import ai.mindconnect.namespace.adapter.file.FileNamespacePurge;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
-import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -53,9 +50,6 @@ final class ManagementRuntimeFactory {
         }
         part.registryTools.forEach(tool -> registry.contribute(ToolFactory.class, ToolFactory.of(tool)));
         InstallationPlugins.of(sessionRuntimeBuilder, registry, part).forEach(sessionRuntimeBuilder::plugin);
-        if (part.stores == null && !part.left.contains(FileNamespacePlugin.class)) {
-            registry.contribute(NamespacePurge.class, new FileNamespacePurge(part.dataDirectory));
-        }
         part.plugins.forEach(sessionRuntimeBuilder::plugin);
         // A kind left out goes for the sessions' default plugins too, but not for a plugin of that
         // kind the program hands over itself: the session builder would leave that one out as well.

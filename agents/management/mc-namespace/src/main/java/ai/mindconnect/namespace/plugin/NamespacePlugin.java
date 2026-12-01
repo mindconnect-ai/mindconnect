@@ -75,7 +75,11 @@ public final class NamespacePlugin implements Plugin {
         registry.provide(NamespaceRepository.class,
                 () -> encrypting(registry.get(NamespaceRepositoryFactory.class).namespaces(), registry));
         // One purge that asks for the others when a namespace is deleted: by then the host has contributed them.
-        NamespacePurge every = namespace -> registry.all(NamespacePurge.class).forEach(purge -> purge.purge(namespace));
+        // The store's own comes last, as the others may read the namespace's data to find what to remove.
+        NamespacePurge every = namespace -> {
+            registry.all(NamespacePurge.class).forEach(purge -> purge.purge(namespace));
+            registry.get(NamespaceRepositoryFactory.class).purge(namespace);
+        };
         registry.provide(NamespaceService.class, () -> {
             String emailDomain = registry.setting(EMAIL_DOMAIN);
             return new DefaultNamespaceService(registry.get(NamespaceRepository.class),
