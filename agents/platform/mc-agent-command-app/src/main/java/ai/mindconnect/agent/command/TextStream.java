@@ -52,7 +52,7 @@ final class TextStream implements SessionEventListener {
         if (printing) {
             event.as(EventType.TEXT_DELTA).ifPresent(delta -> print(turnId, delta.text()));
         }
-        if (event.is(EventType.DONE) || event.is(EventType.FAILED) || event.is(EventType.CANCELLED)) {
+        if (event.endsTurn()) {
             endOf(turnId).complete(null);
         }
     }
