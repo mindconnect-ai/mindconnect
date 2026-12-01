@@ -209,10 +209,13 @@ chat reaches no chat's store, whatever user it runs as. Knowledge bases
 (`GLOBAL` and `AGENT` stores) stay open.
 
 A `session-…` name nobody registered yet, and an upload store from before
-owners were recorded, is reachable from its own chat only; the latter records
-its owner the next time its chat writes to it, by an upload or a tool call. A
-tool writing into its own chat's store before any upload registers it as that
-chat's, owned by its user.
+owners were recorded, is reachable from its own chat only (through the API and
+the Admin UI: by the user its chat belongs to); the latter records its owner the
+next time its chat writes to it, by an upload or a tool call. A tool writing into
+its own chat's store before any upload registers it as that chat's, owned by its
+user. The owner keeps the store after the chat is deleted. A name counts as a
+chat store's with leading blanks and in any case (` session-…`, `SESSION-…`).
+The tools and the API apply one rule for all this, `ChatStorePolicy`.
 
 ## The file store
 

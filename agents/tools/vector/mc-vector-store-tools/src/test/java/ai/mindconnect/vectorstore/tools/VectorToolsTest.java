@@ -254,6 +254,34 @@ class VectorToolsTest {
                 .contains("container notes");
     }
 
+    /** The cases where the tools once decided otherwise than REST: see {@link ChatStorePolicy}. */
+    @Test
+    void theToolsFollowTheSharedRuleWhereTheyOnceDiffered() {
+        // An owner's store whose chat is gone: the owner, from any chat of theirs.
+        SessionId goneChat = SessionId.random();
+        String goneStore = uploadStore("gina", goneChat);
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("gina", SessionId.random())), Map.of("store", goneStore, "query", "x")))
+                .doesNotStartWith("Error:");
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("hank", goneChat)), Map.of("store", goneStore, "query", "x")))
+                .startsWith("Error:");
+
+        // Session scope with no scopeRef: its owner only.
+        stores().open("ivys-notes", null, VectorStoreInstance.Scope.SESSION, null, "ivy");
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("ivy", SessionId.random())), Map.of("store", "ivys-notes", "query", "x")))
+                .doesNotStartWith("Error:");
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("hank", SessionId.random())), Map.of("store", "ivys-notes", "query", "x")))
+                .startsWith("Error:");
+
+        // A chat store's name with a leading blank or in capitals: no planting in another chat's store.
+        SessionId judysChat = SessionId.random();
+        for (String name : new String[] {" session-" + judysChat.value(), "SESSION-" + judysChat.value()}) {
+            assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("hank", SessionId.random())), chunk(name, "x", "planted")))
+                    .as(name).startsWith("Error:");
+        }
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("judy", judysChat)), chunk(" session-" + judysChat.value(), "n", "own notes")))
+                .contains("Stored 1 chunk(s)");
+    }
+
     /**
      * A chat's own store is the chat's however it came about: a tool writing
      * into it before any upload registers it so, and the upload pipeline claims
