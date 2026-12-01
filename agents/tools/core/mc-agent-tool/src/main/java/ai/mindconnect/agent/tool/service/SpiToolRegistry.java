@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -137,7 +138,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
             factory.bind(environment);
             facMap.put(factory.name(), factory);
         }
-        this.factoriesByName = Map.copyOf(facMap);
+        this.factoriesByName = Collections.unmodifiableMap(facMap);
         facMap.keySet().forEach(unavailable::remove);
         this.unavailableByName = Map.copyOf(unavailable);
 
@@ -266,7 +267,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
         for (MultiToolProvider provider : ready()) {
             union.addAll(provider.toolNames());
         }
-        return Set.copyOf(union);
+        return Collections.unmodifiableSet(union);
     }
 
     @Override
