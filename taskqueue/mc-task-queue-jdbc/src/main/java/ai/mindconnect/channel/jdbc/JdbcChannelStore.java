@@ -76,7 +76,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                 c.setAutoCommit(true);
             }
         } catch (Exception e) {
-            throw new TaskQueueException("Channel append failed: " + e.getMessage(), e);
+            throw failed("Channel append failed: ", e);
         }
     }
 
@@ -98,7 +98,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                 return events;
             }
         } catch (Exception e) {
-            throw new TaskQueueException("Channel read failed: " + e.getMessage(), e);
+            throw failed("Channel read failed: ", e);
         }
     }
 
@@ -111,7 +111,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
             ps.setLong(2, beforeSeq);
             return ps.executeUpdate();
         } catch (SQLException e) {
-            throw new TaskQueueException("Channel purge failed: " + e.getMessage(), e);
+            throw failed("Channel purge failed: ", e);
         }
     }
 
@@ -124,7 +124,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
             ps.setObject(2, before.atOffset(ZoneOffset.UTC));
             return ps.executeUpdate();
         } catch (SQLException e) {
-            throw new TaskQueueException("Channel purge failed: " + e.getMessage(), e);
+            throw failed("Channel purge failed: ", e);
         }
     }
 
@@ -138,7 +138,14 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                 return rs.next() ? rs.getLong(1) : 0L;
             }
         } catch (SQLException e) {
-            throw new TaskQueueException("Channel lastSeq failed: " + e.getMessage(), e);
+            throw failed("Channel lastSeq failed: ", e);
         }
+    }
+
+    /** The queue's exception, with what the database said as its cause. */
+    private static TaskQueueException failed(String what, Exception e) {
+        TaskQueueException failure = new TaskQueueException(what + e.getMessage());
+        failure.initCause(e);
+        return failure;
     }
 }
