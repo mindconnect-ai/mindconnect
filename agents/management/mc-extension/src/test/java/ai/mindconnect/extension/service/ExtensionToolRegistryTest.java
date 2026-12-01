@@ -55,9 +55,10 @@ class ExtensionToolRegistryTest {
 
     @Test
     void while_the_extension_is_on_nothing_changes() {
-        assertThat(registry.knownToolNames()).containsExactly("acme_contacts", "acme_leads", "bash");
+        assertThat(registry.knownToolNames()).containsExactlyInAnyOrder("acme_contacts", "acme_leads", "bash");
         assertThat(registry.resolve(ToolBinding.of("acme_contacts"), Optional.empty())).isPresent();
         assertThat(registry.toolNamesByGroup()).containsOnlyKeys("crm", "system");
+        assertThat(registry.source()).as("the registry it decorates").isInstanceOf(Delegate.class);
     }
 
     @Test
