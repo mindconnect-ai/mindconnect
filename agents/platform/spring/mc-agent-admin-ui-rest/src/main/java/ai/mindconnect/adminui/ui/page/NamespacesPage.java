@@ -1,10 +1,12 @@
 package ai.mindconnect.adminui.ui.page;
 
+import ai.mindconnect.adminui.ui.AdminPage;
+import ai.mindconnect.adminui.ui.component.EnvironmentVariables;
+import ai.mindconnect.adminui.ui.component.InviteForm;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
-import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -23,7 +25,7 @@ import java.util.Map;
  * The namespaces the signed-in user may work in, each with its people and
  * their roles, and the way to create a new, empty one: nothing is copied into it.
  */
-public final class NamespacesPage {
+public final class NamespacesPage extends AdminPage {
 
     public static final String API = "/admin/api/namespaces";
     public static final String NAVIGATE = "/admin/namespaces";
@@ -50,6 +52,7 @@ public final class NamespacesPage {
         this.users = users;
     }
 
+    @Override
     public UiPage render() {
         UiStack root = UiStack.of("namespaces-page").gap(16);
         root.child(UiText.of("namespaces-intro",
@@ -123,99 +126,14 @@ public final class NamespacesPage {
         card.child(table);
         if (iAmAdmin) {
             card.child(inviteForm(ns));
-            card.child(environment(ns));
+            card.child(EnvironmentVariables.namespaceTable(ns, API));
         }
         return card;
     }
 
-    /** The id of the variables table of {@code ns} — replaced in place after a variable is added or removed. */
-    public static String environmentId(Namespace ns) {
-        return "namespace-" + ns.value() + "-environment";
-    }
-
-    /**
-     * What {@code ${VAR}} placeholders in the namespace's LLM configs resolve to, unless a
-     * user set their own. Names only: a value is a secret and is never shown again.
-     */
-    public static UiTable environment(NamespaceDefinition ns) {
-        String id = ns.id().value();
-        return environmentTable(environmentId(ns.id()), "Variables of " + ns.label(), ns.environment().keySet(),
-                API + "/" + id + "/environment",
-                "Remove this variable? A config that refers to it falls back to the server's value, if there is one.");
-    }
-
-    /**
-     * A table of variables by name, for a user or a namespace; values are never shown.
-     * {@code apiBase} takes {@code /new} (the add dialog) and {@code /{name}} (a DELETE).
-     */
-    public static UiTable environmentTable(String tableId, String title, java.util.Collection<String> names,
-                                           String apiBase, String confirm) {
-        UiTable table = UiTable.of(tableId, title).stackOnMobile(true).icon("key-round")
-                .column(UiTable.Column.text("name", "Name"))
-                .column(UiTable.Column.text("value", "Value"))
-                .action(UiAction.secondary(tableId + "-add", "Add variable…").icon("add")
-                        .dispatch("GET", apiBase + "/new"))
-                .rowAction(UiAction.danger("remove", "Remove").icon("delete")
-                        .confirm(confirm)
-                        .dispatch("DELETE", apiBase + "/{id}"));
-        for (String name : names) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("id", name);
-            row.put("name", name);
-            row.put("value", ai.mindconnect.adminui.ui.AdminPage.MASKED_VALUE);
-            table.row(row);
-        }
-        return table;
-    }
-
-    /**
-     * The form that adds (or replaces) one variable; {@code error} keeps it open with the
-     * reason. {@code target} is where the form posts, {@code close} what the cancel action calls.
-     */
-    public static UiForm environmentForm(String formId, String error, String target, String close) {
-        UiForm form = UiForm.of(formId, null)
-                .field(UiField.text("name", "Name", null).asEditable().asRequired()
-                        .placeholder("e.g. OPENAI_API_KEY")
-                        .hint("As a config refers to it: ${OPENAI_API_KEY}. Letters, digits and '_'."))
-                .field(UiField.password("value", "Value", null).asEditable().asRequired()
-                        .hint("Stored encrypted and never shown again; adding a name that exists replaces its value."))
-                .action(UiAction.primary(formId + "-save", "Save").icon("key-round")
-                        .dispatch("POST", target, formId))
-                .action(UiAction.secondary(formId + "-cancel", "Cancel")
-                        .dispatch("POST", close));
-        if (error != null) {
-            form.error(error);
-        }
-        return form;
-    }
-
     private static UiForm inviteForm(NamespaceDefinition ns) {
         String id = ns.id().value();
-        return inviteForm("namespace-" + id + "-invite", null, id, null, API + "/" + id + "/members");
-    }
-
-    /**
-     * The form that invites somebody into {@code id} by e-mail address and role;
-     * {@code error} keeps it open with the reason. {@code target} is where the form posts.
-     */
-    public static UiForm inviteForm(String formId, String title, String id, String error, String target) {
-        UiForm form = UiForm.of(formId, title)
-                .field(UiField.text("email", "Invite", null).asEditable().asRequired()
-                        .placeholder("e-mail address, as their account carries it")
-                        .hint("The address they sign in with. They do not have to have signed in yet — "
-                                + "the membership is waiting when they do."))
-                .field(UiField.select("role", "May", NamespaceRole.USER.name(), List.of(
-                                UiField.Option.of(NamespaceRole.USER.name(), "Use it — chat, and run its workflows"),
-                                UiField.Option.of(NamespaceRole.ADMIN.name(), "Shape it — everything, except deleting it")))
-                        .asEditable()
-                        .hint("A user sees the chat and the workflows and nothing else; an admin also creates and "
-                                + "changes agents, LLM configs, workflows and the namespace's variables."))
-                .action(UiAction.primary(formId + "-send", "Invite").icon("user-plus")
-                        .dispatch("POST", target, formId));
-        if (error != null) {
-            form.error(error);
-        }
-        return form;
+        return InviteForm.of("namespace-" + id + "-invite", null, null, API + "/" + id + "/members");
     }
 
     private Map<String, Object> memberRow(Email entry, String role) {
