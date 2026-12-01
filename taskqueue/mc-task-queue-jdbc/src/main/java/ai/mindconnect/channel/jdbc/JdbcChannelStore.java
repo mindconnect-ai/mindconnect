@@ -3,10 +3,8 @@ package ai.mindconnect.channel.jdbc;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.jdbc.Json;
 import ai.mindconnect.jdbc.Sql;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -30,15 +28,12 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
 
     private final DataSource dataSource;
     private final Class<E> type;
-    private final ObjectMapper mapper;
+    private final Json json;
 
     public JdbcChannelStore(DataSource dataSource, Class<E> type, JsonMapperFactory json) {
         this.dataSource = dataSource;
         this.type = type;
-        this.mapper = json.builder()
-                .addModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .build();
+        this.json = Json.of(json);
     }
 
     /** Runs the idempotent DDL ({@code CREATE TABLE IF NOT EXISTS …}). */
@@ -67,7 +62,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                         "INSERT INTO mc_channel_event (channel_id, seq, payload) VALUES (?, ?, ?::jsonb)")) {
                     ps.setString(1, channelId);
                     ps.setLong(2, seq);
-                    ps.setString(3, mapper.writeValueAsString(value));
+                    ps.setString(3, json.write(value));
                     ps.executeUpdate();
                 }
                 c.commit();
@@ -96,7 +91,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                 List<Channel.Event<E>> events = new ArrayList<>();
                 while (rs.next()) {
                     events.add(new Channel.Event<>(rs.getLong(1),
-                            mapper.readValue(rs.getString(2), type)));
+                            json.read(rs.getString(2), type)));
                 }
                 return events;
             }

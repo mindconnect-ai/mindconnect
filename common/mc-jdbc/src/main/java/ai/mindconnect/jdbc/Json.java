@@ -27,7 +27,12 @@ public final class Json {
     }
 
     public static Json defaults() {
-        return new Json(new JsonMapperFactory(List.of()).builder()
+        return of(new JsonMapperFactory(List.of()));
+    }
+
+    /** The stored-document recipe (ISO dates, unknown properties ignored) on top of {@code factory}'s modules. */
+    public static Json of(JsonMapperFactory factory) {
+        return new Json(factory.builder()
                 .addModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
                 .build());
