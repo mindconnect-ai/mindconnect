@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin.toolregistry;
 
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,7 +32,7 @@ class ManagedToolResolverTest {
 
     private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
             ModelSettings.NONE,
-            List.of(AgentToolBinding.of("bash"), AgentToolBinding.of("web_search")),
+            List.of(ToolBindingId.entry("bash"), ToolBindingId.entry("web_search")),
             5, Map.of());
     private static final Session CHAT = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), HELPER, Map.of(),
             Instant.EPOCH);

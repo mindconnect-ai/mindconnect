@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.workflow;
 
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -13,7 +14,6 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -109,7 +109,7 @@ final class RuntimeAgentInvoker implements AgentInvoker {
                 if (tool.get("tool") instanceof String alias && !alias.isBlank()) {
                     overrides.putIfAbsent("tool", alias);
                 }
-                tools.add(AgentToolBinding.of(text(tool.get("name")))
+                tools.add(ToolBindingId.entry(text(tool.get("name")))
                         .withOverrides(overrides)
                         .withDescription(text(tool.get("description"))));
             }

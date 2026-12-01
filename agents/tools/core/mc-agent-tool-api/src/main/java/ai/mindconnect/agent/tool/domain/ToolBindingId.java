@@ -38,6 +38,23 @@ public record ToolBindingId(String value) implements EntityId {
         return id instanceof String value ? of(value) : random();
     }
 
+    /**
+     * A new tool entry as an agent's definition stores one that can be edited later: the tool
+     * {@code name} with a fresh id and nothing configured.
+     */
+    public static ToolBinding entry(String name) {
+        return entry(ToolBinding.of(name));
+    }
+
+    /**
+     * {@code binding} as an entry an agent's definition stores: what it carries stays, a missing id
+     * becomes a fresh one and missing configuration an empty one, so stored agents keep one shape
+     * whoever added the tool.
+     */
+    public static ToolBinding entry(ToolBinding binding) {
+        return binding.withMetadata(METADATA_KEY, ofOrRandom(binding).value()).withOverrides(binding.overrides());
+    }
+
     /** A fresh, unique id. */
     public static ToolBindingId random() {
         return new ToolBindingId(EntityId.randomValue());
