@@ -7,6 +7,7 @@ import ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend;
 import ai.mindconnect.agent.responses.ModelResolver;
 import ai.mindconnect.agent.responses.ResponsesMapper;
 import ai.mindconnect.agent.responses.SessionBinder;
+import ai.mindconnect.agent.responses.UrlFetcher;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -71,9 +72,16 @@ public class ResponsesApiConfiguration {
                 registry.get(AgentManagement.class));
     }
 
+    /**
+     * Hosts a request's {@code image_url} or {@code file_url} may name although they are not public,
+     * comma-separated; every other host must resolve to public addresses only.
+     */
+    @Value("${mindconnect.responses.fetch.allowed-hosts:}")
+    private String fetchAllowedHosts;
+
     @Bean
     @ConditionalOnMissingBean
     public ResponsesMapper responsesMapper(ObjectMapper json) {
-        return new ResponsesMapper(json);
+        return new ResponsesMapper(json, new UrlFetcher(UrlFetcher.hosts(fetchAllowedHosts)));
     }
 }

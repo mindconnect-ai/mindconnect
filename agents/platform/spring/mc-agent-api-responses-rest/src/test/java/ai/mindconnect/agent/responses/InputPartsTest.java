@@ -70,7 +70,7 @@ class InputPartsTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("image_url");
         assertThatThrownBy(() -> InputParts.parse(JSON.readTree("[{\"type\":\"input_file\",\"filename\":\"a.pdf\",\"file_data\":\"data:application/pdf,notbase64\"}]")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("base64");
-        assertThatThrownBy(() -> InputParts.fetched("ftp://example.com/x.pdf", null))
+        assertThatThrownBy(() -> InputParts.fetched("ftp://example.com/x.pdf", null, UrlFetcher.publicOnly()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("http(s)");
     }
 

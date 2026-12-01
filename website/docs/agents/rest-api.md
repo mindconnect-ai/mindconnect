@@ -167,7 +167,11 @@ A user message's `content` may be a string or a list of parts, as OpenAI
 defines them: `input_text` (`text`), `input_image` (`image_url` as an
 http(s) or `data:` URL, or `file_id`; optional `detail`) and `input_file`
 (`file_data` as a `data:` URL with `filename`, `file_url`, or `file_id`). A
-URL is fetched by the server. An image or PDF goes to the model with the
+URL is fetched by the server: http or https only, at most 25 MB and 30 seconds,
+and only from a host whose every address is public — loopback, private,
+link-local (the cloud metadata address among them) and unique-local addresses
+are refused with a 400, and so is a redirect to one. An operator lets a host
+through with `mindconnect.responses.fetch.allowed-hosts`. An image or PDF goes to the model with the
 message when its config declares the capability; any other document is
 ingested into the session's store and reached through `vector_search`. A part
 of another type is refused with a 400 rather than dropped.
