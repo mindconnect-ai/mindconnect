@@ -69,21 +69,12 @@ final class ToolBindingCheck {
 
     private static void tellLeftOut(AgentDefinition agent, ToolBinding binding, ToolRegistry registry) {
         String toolName = AliasTool.registryName(binding);
-        if (root(registry).knownToolNames().contains(toolName)) {
+        if (registry.root().knownToolNames().contains(toolName)) {
             log.info("The agent '{}' goes without the tool '{}': the installation does not offer it here",
                     agent.name(), toolName);
         } else {
             log.warn("The agent '{}' binds the tool '{}', which no tool source of this runtime provides;"
                     + " the agent runs without it", agent.name(), toolName);
         }
-    }
-
-    /** The registry beneath every layer: it knows the tools that a layer above switches off. */
-    private static ToolRegistry root(ToolRegistry registry) {
-        ToolRegistry root = registry;
-        while (root.source() != root) {
-            root = root.source();
-        }
-        return root;
     }
 }

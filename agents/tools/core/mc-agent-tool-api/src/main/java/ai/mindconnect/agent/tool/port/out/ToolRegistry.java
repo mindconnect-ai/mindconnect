@@ -69,4 +69,13 @@ public interface ToolRegistry {
 
     /** The registry this one decorates, or itself when it decorates nothing. */
     default ToolRegistry source() { return this; }
+
+    /** The registry beneath every layer: it still knows the tools each layer above takes away. */
+    default ToolRegistry root() {
+        ToolRegistry root = this;
+        while (root.source() != root) {
+            root = root.source();
+        }
+        return root;
+    }
 }

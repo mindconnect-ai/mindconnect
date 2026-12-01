@@ -102,7 +102,7 @@ public class ExtensionAutoConfiguration {
     ContributionChecker contributionChecker(ObjectProvider<ToolRegistry> toolRegistry) {
         return new ContributionChecker(Thread.currentThread().getContextClassLoader(), () -> {
             ToolRegistry registry = toolRegistry.getIfAvailable();
-            return registry == null ? Set.of() : registry.source().knownToolNames();
+            return registry == null ? Set.of() : registry.root().knownToolNames();
         });
     }
 
