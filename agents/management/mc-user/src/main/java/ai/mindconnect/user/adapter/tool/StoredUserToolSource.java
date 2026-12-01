@@ -9,6 +9,7 @@ import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.service.AliasTool;
 import ai.mindconnect.agent.tool.service.PinnedParamsTool;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.port.in.UserToolService;
 
@@ -44,6 +45,7 @@ public class StoredUserToolSource implements UserToolSource {
         this.registry = registry == null ? () -> null : registry;
     }
 
+    @TestOnly
     public StoredUserToolSource(UserToolService userToolService) {
         this(userToolService, null);
     }

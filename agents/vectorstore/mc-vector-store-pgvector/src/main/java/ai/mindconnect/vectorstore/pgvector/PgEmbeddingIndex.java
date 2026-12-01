@@ -1,5 +1,6 @@
 package ai.mindconnect.vectorstore.pgvector;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.common.util.Sha256;
 import ai.mindconnect.jdbc.Row;
 import ai.mindconnect.jdbc.Sql;
@@ -92,6 +93,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
 
     private volatile boolean schemaReady;
 
+    @TestOnly
     public PgEmbeddingIndex(DataSource dataSource, TenantScope scope, JsonMapperFactory json) {
         this(Sql.of(dataSource), scope, DEFAULT_TABLE, json);
     }
@@ -118,6 +120,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
         this.fieldsTable = table + "_field";
     }
 
+    @TestOnly
     public PgEmbeddingIndex(DataSource dataSource, TenantScope scope, String table, JsonMapperFactory json) {
         this(Sql.of(dataSource), scope, table, json);
     }

@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.gateway;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
@@ -45,6 +46,7 @@ public final class LlmGatewayBundle implements AutoCloseable {
     }
 
     /** @throws IllegalStateException if the bundle was made without an embedding model */
+    @TestOnly
     public LlmEmbeddingGateway embeddingGateway() {
         if (embedding == null) throw new IllegalStateException("No embedding model was given to the LLM gateway bundle");
         return embedding;

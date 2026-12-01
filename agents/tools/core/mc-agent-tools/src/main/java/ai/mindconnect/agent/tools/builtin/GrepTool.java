@@ -9,6 +9,7 @@ import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.WorkspaceWalker;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
+import ai.mindconnect.common.TestOnly;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,16 +52,19 @@ public class GrepTool implements Tool {
     private final WorkspaceFiles files;
     private final long timeoutMs;
 
+    @TestOnly
     public GrepTool(Path baseDir) {
         this(FileRoots.basedOn(baseDir));
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
+    @TestOnly
     public GrepTool(FileRoots roots) {
         this(roots, TIMEOUT_MS);
     }
 
     /** With a time budget of its own — for tests that should not wait a minute. */
+    @TestOnly
     GrepTool(FileRoots roots, long timeoutMs) {
         this(new LocalWorkspaceFiles(roots), timeoutMs);
     }

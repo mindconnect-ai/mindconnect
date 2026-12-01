@@ -1,5 +1,6 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.common.TestOnly;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.time.Instant;
@@ -52,6 +53,7 @@ public record VectorStoreInstance(
     }
 
     /** An instance whose index follows its template. */
+    @TestOnly
     public VectorStoreInstance(String name, String templateName, String embeddingConfig, String ingestionWorkflow,
                                Map<String, String> metadata, Scope scope, String scopeRef, String owner,
                                Instant createdAt) {

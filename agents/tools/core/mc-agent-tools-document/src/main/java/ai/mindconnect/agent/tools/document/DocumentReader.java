@@ -4,6 +4,7 @@ import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
+import ai.mindconnect.common.TestOnly;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -48,6 +49,7 @@ public class DocumentReader {
 
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
+    @TestOnly
     public DocumentModel load(Path baseDir, Path absoluteFile) throws IOException {
         return load(new LocalWorkspaceFiles(FileRoots.basedOn(baseDir)), baseDir, absoluteFile);
     }

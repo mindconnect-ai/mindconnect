@@ -8,6 +8,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tools.code.CodeLanguages.CodeLanguage;
 
+import ai.mindconnect.common.TestOnly;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +32,7 @@ public final class CodeExecuteTool implements Tool {
     /** The chat's directories, mounted under their host paths; the working directory also at {@code /workspace}. */
     private final SessionDirectories dirs;
 
+    @TestOnly
     public CodeExecuteTool(CodeExecutionService service, Map<String, CodeLanguage> languages,
                            String sessionKey, String network) {
         this(service, languages, sessionKey, network, null);

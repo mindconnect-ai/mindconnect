@@ -37,6 +37,9 @@ method:
   runs" (`AgentDefinition` is configured, a `WorkflowInstance` runs). Not `Data`, not `Info`.
 - **One constructor.** A second one needs a real second caller; "for tests"
   and "backward compatibility" are not callers.
+- **`@TestOnly`** (`ai.mindconnect.common.TestOnly`) marks a constructor or method in
+  main code that only tests call; the build fails when main code calls one. The better
+  fix is still to remove the seam and let the tests use the real constructor.
 
 | Good, from the code | Why it works |
 | --- | --- |
@@ -202,7 +205,7 @@ one fails the build, and the store only shrinks.
 | D2 | `domain` ← `port` ← `service` ← `adapter`; an adapter does not import another module's adapter; no cycles between packages; only a `pg`, `jdbc` or `pgvector` package uses JDBC |
 | D3 | a constructor takes at most 7 parameters, a record is exempt; a method takes at most 6 parameters, 5 or 6 is a warning, a demo is exempt; a class has at most 30 methods; a class depends on at most 25 other classes of the project, a demo is exempt, a class of a builder module at most 40 |
 | D4 | no class ending in Helper, Util(s), Support, Commons, Holder, Manager; no method starting with process, handle, do unless a supertype names it |
-| Conventions | one constructor per class; SLF4J, never `java.util.logging` |
+| Conventions | one constructor per class; SLF4J, never `java.util.logging`; main code calls no `@TestOnly` constructor or method (not frozen; a call from another area is not seen) |
 | Dependencies | the loop knows no session or management, the session level no management; `llm/`, `conversation/`, `filestore/` and the vector store know nothing of `agents/`. Each is an ArchUnit rule and a POM check (`PomDependencyRule`, dependencies and parent), never frozen |
 | Optional dependencies | only a builder (artifact id ending in `-builder`), a starter (`-starter`) or an app (`-app`) declares `<optional>true</optional>`, besides the build tools lombok, spring-boot-devtools and spring-boot-configuration-processor (`OptionalDependencyRule`); the known exceptions are listed by module, each with why, in the area's `OptionalDependencyTest`, and the test fails when one no longer has an optional dependency, so the list only shrinks |
 | Variable names | a field, parameter, local or record component of one thing has no plural name, and a field, parameter or record component of a list, set, queue or array (not a varargs parameter, not an array of bytes or chars) has no singular one, read from the main sources (`PluralNameRule`); a type whose own name is plural, a string, number or path, and an `Optional` or function are not judged; what cannot change without changing an API is listed in `archunit_store/plural-names.txt`, and the area's `PluralNameTest` fails when a listed one is gone, so the list only shrinks |

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tool.domain;
 
+import ai.mindconnect.common.TestOnly;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -21,6 +22,7 @@ public record ConnectionTest(boolean ok, String message, String account) {
         account = account == null || account.isBlank() ? null : account.strip();
     }
 
+    @TestOnly
     public ConnectionTest(boolean ok, String message) {
         this(ok, message, null);
     }

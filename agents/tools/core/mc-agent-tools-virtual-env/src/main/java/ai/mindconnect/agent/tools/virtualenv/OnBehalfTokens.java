@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.virtualenv;
 
+import ai.mindconnect.common.TestOnly;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -69,6 +70,7 @@ public class OnBehalfTokens {
     }
 
     /** The same key, signing for another audience at another time — for tests of what a server must refuse. */
+    @TestOnly
     OnBehalfTokens sameKey(String otherAudience, Clock otherClock) {
         return new OnBehalfTokens(issuer, otherAudience, lifetime, otherClock, key);
     }

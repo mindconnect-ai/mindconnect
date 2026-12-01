@@ -1,8 +1,11 @@
 package ai.mindconnect.arch;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaCall;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaCodeUnitAccess;
 import com.tngtech.archunit.core.domain.JavaConstructorCall;
 import com.tngtech.archunit.core.domain.JavaConstructor;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -40,7 +43,7 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
  * {@code archunit_store/} and tolerated, a new one fails the build, and the
  * store may only shrink. The rule text is the key into the store, so it
  * changes only together with the store. {@link #narrowMethods} and
- * {@link #domainsKnowNoJackson} are not frozen.
+ * {@link #domainsKnowNoJackson} and {@link #noMainCallToTestOnly} are not frozen.
  */
 public final class McArchRules {
 
@@ -66,6 +69,9 @@ public final class McArchRules {
 
     /** By name, so that the rules need no Spring on their class path. */
     private static final String SPRING_BEAN = "org.springframework.context.annotation.Bean";
+
+    /** By name, so that the rules need no mc-common on their class path. */
+    private static final String TEST_ONLY = "ai.mindconnect.common.TestOnly";
 
     private static final String JSON_MAPPER_FACTORY = "ai.mindconnect.jackson.JsonMapperFactory";
     private static final String OBJECT_MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
@@ -183,6 +189,7 @@ public final class McArchRules {
      * a mapper over one family of nested DTOs depends on one thing. A demo is
      * exempt: it is one class that wires many things on purpose, to show them
      * together. A builder module has a limit of its own ({@link #builderFanOut}).
+     * The {@code @TestOnly} marker is no coupling and does not count.
      * The rule text stays as it is, it is the key into the store.
      */
     @ArchTest
@@ -229,6 +236,18 @@ public final class McArchRules {
         classes().that().areNotEnums().and().areNotAnonymousClasses().and().areNotInterfaces()
             .should(haveAtMostOneConstructor())
             .as("Conventions: one constructor per class"));
+
+    /**
+     * Conventions: main code calls no constructor or method marked
+     * {@code ai.mindconnect.common.TestOnly}; only another {@code @TestOnly} one
+     * may, such as a test constructor delegating to its sibling. A call from
+     * another area is not seen, its classes are not analysed together. Not
+     * frozen: there is nothing to tolerate, and a new violation fails at once.
+     */
+    @ArchTest
+    static final ArchRule noMainCallToTestOnly =
+        classes().should(callNothingTestOnly())
+            .as("Conventions: main code calls no @TestOnly constructor or method");
 
     /** Conventions: SLF4J everywhere, never java.util.logging. */
     @ArchTest
@@ -291,6 +310,25 @@ public final class McArchRules {
         noFields().that().areStatic()
             .should().haveRawType(JavaClass.Predicates.assignableTo(OBJECT_MAPPER))
             .as("Conventions: no ObjectMapper is static"));
+
+    private static ArchCondition<JavaClass> callNothingTestOnly() {
+        return new ArchCondition<>("call no @TestOnly constructor or method") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                for (JavaAccess<?> access : javaClass.getAccessesFromSelf()) {
+                    if (access instanceof JavaCodeUnitAccess<?> call
+                        && !call.getOrigin().isAnnotatedWith(TEST_ONLY)
+                        && call.getTarget().resolveMember().map(McArchRules::isTestOnly).orElse(false)) {
+                        events.add(SimpleConditionEvent.violated(javaClass, call.getDescription()));
+                    }
+                }
+            }
+        };
+    }
+
+    private static boolean isTestOnly(JavaCodeUnit codeUnit) {
+        return codeUnit.isAnnotatedWith(TEST_ONLY);
+    }
 
     private static DescribedPredicate<JavaCall<?>> buildAMapper() {
         return DescribedPredicate.describe("build an ObjectMapper themselves", call -> {
@@ -436,6 +474,7 @@ public final class McArchRules {
                 long others = javaClass.getDirectDependenciesFromSelf().stream()
                     .map(dependency -> dependency.getTargetClass().getBaseComponentType())
                     .filter(target -> target.getName().startsWith(PROJECT_PACKAGE))
+                    .filter(target -> !target.getName().equals(TEST_ONLY))
                     .map(McArchRules::topLevelName)
                     .filter(target -> !target.equals(own))
                     .distinct()

@@ -3,6 +3,7 @@ package ai.mindconnect.agent.protocol.runtime;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.common.TestOnly;
 import java.io.ByteArrayInputStream;
 import java.time.Clock;
 import java.time.Duration;
@@ -105,6 +106,7 @@ public final class AgentRuntimeBackend {
     }
 
     /** The same backend on another clock, for a test of how long responses are kept. */
+    @TestOnly
     AgentRuntimeBackend withClock(Clock other) {
         return new AgentRuntimeBackend(registry, caller, fileStore, fileAttacher, other, responses);
     }

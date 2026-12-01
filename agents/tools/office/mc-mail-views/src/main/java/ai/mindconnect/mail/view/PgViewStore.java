@@ -2,6 +2,7 @@ package ai.mindconnect.mail.view;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 
@@ -50,6 +51,7 @@ public final class PgViewStore implements ViewStore {
     /** Namespace and user already imported, or found to need nothing — asked once per process. */
     private final Set<String> imported = ConcurrentHashMap.newKeySet();
 
+    @TestOnly
     public PgViewStore(Sql sql, Supplier<Namespace> namespace) {
         this(sql, namespace, null);
     }

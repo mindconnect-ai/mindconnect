@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.adapter.env;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.llm.management.port.out.SecretResolver;
@@ -76,6 +77,7 @@ public final class LlmConfigResolver implements SecretResolver {
         return env.shared().resolve(config.model());
     }
 
+    @TestOnly
     public static LlmConfig resolved(LlmConfig config, EncryptionHelper encryption) {
         return resolved(config, EnvVarResolver.system(), encryption);
     }

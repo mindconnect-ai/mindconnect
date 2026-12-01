@@ -1,5 +1,6 @@
 package ai.mindconnect.namespace.service;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
@@ -27,20 +28,24 @@ public class DefaultNamespaceService implements NamespaceService {
     private final NamespaceVariables variables;
     private final List<NamespacePurge> purges;
 
+    @TestOnly
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace) {
         this(namespaceRepository, defaultNamespace, Clock.systemUTC());
     }
 
+    @TestOnly
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock) {
         this(namespaceRepository, defaultNamespace, clock, List.of());
     }
 
     /** @param purges what each store does with a deleted namespace's data; may be empty */
+    @TestOnly
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
                             List<NamespacePurge> purges) {
         this(namespaceRepository, defaultNamespace, clock, purges, UserEmails.none(), DEFAULT_EMAIL_DOMAIN);
     }
 
+    @TestOnly
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
                             List<NamespacePurge> purges, UserEmails emails, String emailDomain) {
         this(namespaceRepository, defaultNamespace, clock, purges, emails, emailDomain, List.of());
@@ -264,6 +269,7 @@ public class DefaultNamespaceService implements NamespaceService {
         }
     }
 
+    @TestOnly
     public NamespaceDefinition rename(Namespace id, UserId actor, String displayName) {
         synchronized (records.lockFor(id)) {
             NamespaceDefinition ns = records.adminOnly(id, actor, "rename");
@@ -274,6 +280,7 @@ public class DefaultNamespaceService implements NamespaceService {
     }
 
     /** Replaces the variables of {@code id} with exactly {@code environment}; the caller has merged an edit into the full set. */
+    @TestOnly
     public NamespaceDefinition setEnvironment(Namespace id, UserId actor, Map<String, String> environment) {
         return variables.setEnvironment(id, actor, environment);
     }

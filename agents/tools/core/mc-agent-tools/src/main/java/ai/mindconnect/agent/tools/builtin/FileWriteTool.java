@@ -8,6 +8,7 @@ import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
+import ai.mindconnect.common.TestOnly;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -19,11 +20,13 @@ public class FileWriteTool implements Tool {
     private final FileRoots roots;
     private final WorkspaceFiles files;
 
+    @TestOnly
     public FileWriteTool(Path baseDir) {
         this(FileRoots.basedOn(baseDir));
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
+    @TestOnly
     public FileWriteTool(FileRoots roots) {
         this(new LocalWorkspaceFiles(roots));
     }

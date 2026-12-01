@@ -6,6 +6,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,11 +34,13 @@ public final class DocumentSectionsTool implements Tool {
     private final DocumentReader reader;
     private final ObjectMapper json;
 
+    @TestOnly
     public DocumentSectionsTool(Path baseDir, DocumentReader reader, JsonMapperFactory json) {
         this(FileRoots.basedOn(baseDir), reader, json);
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
+    @TestOnly
     public DocumentSectionsTool(FileRoots roots, DocumentReader reader, JsonMapperFactory json) {
         this(new LocalWorkspaceFiles(roots), reader, json);
     }
