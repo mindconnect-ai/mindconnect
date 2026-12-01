@@ -33,18 +33,18 @@ final class RuntimeAgentInvoker implements AgentInvoker {
     private static final int DEFAULT_MAX_ROUNDS = 10;
 
     private final PluginRegistry registry;
-    private final WorkflowCaller callers;
+    private final WorkflowCaller workflowCaller;
     private final WorkflowAgentCalls calls;
 
     /** @param timeout how long a step waits for the agent's answer */
-    RuntimeAgentInvoker(PluginRegistry registry, WorkflowCaller callers, Duration timeout) {
+    RuntimeAgentInvoker(PluginRegistry registry, WorkflowCaller workflowCaller, Duration timeout) {
         this.registry = registry;
-        this.callers = callers;
+        this.workflowCaller = workflowCaller;
         this.calls = new WorkflowAgentCalls(
                 name -> agents().findByName(name).map(agent -> agent.id()),
                 (agent, user) -> {
-                    SessionManagement sessions = registry.get(SessionManagement.class);
-                    return SessionId.of(sessions.open(sessions.specOn(user, agent)
+                    SessionManagement sessionManagement = registry.get(SessionManagement.class);
+                    return SessionId.of(sessionManagement.open(sessionManagement.specOn(user, agent)
                             .withMetadata(ManagedSession.TYPE, WorkflowAgentCalls.SESSION_TYPE)).id().value());
                 },
                 (session, message) -> new RuntimeChatTurn(registry,
@@ -58,7 +58,7 @@ final class RuntimeAgentInvoker implements AgentInvoker {
 
     @Override
     public String call(String agentName, String message, ToolCallScope caller) {
-        return calls.call(agentName, message, callers.of(caller).orElse(null));
+        return calls.call(agentName, message, workflowCaller.of(caller).orElse(null));
     }
 
     /**

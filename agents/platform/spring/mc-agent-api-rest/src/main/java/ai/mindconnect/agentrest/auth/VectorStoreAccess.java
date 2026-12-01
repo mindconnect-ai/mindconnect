@@ -31,10 +31,10 @@ public class VectorStoreAccess {
     public static final String RESERVED_NAME =
             "Store names starting with '" + CHAT_STORE_PREFIX + "' belong to chat upload stores — choose another name.";
 
-    private final SessionAccess sessions;
+    private final SessionAccess sessionAccess;
 
-    public VectorStoreAccess(SessionAccess sessions) {
-        this.sessions = sessions;
+    public VectorStoreAccess(SessionAccess sessionAccess) {
+        this.sessionAccess = sessionAccess;
     }
 
     /** Whether {@code caller} may reach the registered store {@code instance}. */
@@ -70,7 +70,7 @@ public class VectorStoreAccess {
 
     private boolean ownsSession(String sessionId, UserId caller) {
         try {
-            return sessions.owned(SessionId.of(sessionId), caller).isPresent();
+            return sessionAccess.owned(SessionId.of(sessionId), caller).isPresent();
         } catch (IllegalArgumentException notASessionId) {
             return false;
         }

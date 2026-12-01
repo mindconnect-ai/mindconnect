@@ -9,5 +9,5 @@ package ai.mindconnect.agent.registry.port.out;
 public interface RegistrySourceSeed {
 
     /** Adds to the sources of the namespace the call works in. */
-    void seed(RegistrySourceRepository sources);
+    void seed(RegistrySourceRepository registrySourceRepository);
 }

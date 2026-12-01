@@ -45,7 +45,7 @@ public class UserMemoryUiController {
     /** Null on a runtime without the memory. */
     private final UserMemoryService memory;
     /** For the agents' names; null leaves their ids. */
-    private final AgentManagement agents;
+    private final AgentManagement agentManagement;
 
     @Autowired
     public UserMemoryUiController(ObjectProvider<PluginRegistry> registry) {
@@ -53,9 +53,9 @@ public class UserMemoryUiController {
                 registry.stream().findFirst().flatMap(found -> found.find(AgentManagement.class)).orElse(null));
     }
 
-    UserMemoryUiController(UserMemoryService memory, AgentManagement agents) {
+    UserMemoryUiController(UserMemoryService memory, AgentManagement agentManagement) {
         this.memory = memory;
-        this.agents = agents;
+        this.agentManagement = agentManagement;
     }
 
     /** The tab's content for the profile page; empty on a runtime without the memory. */
@@ -98,14 +98,14 @@ public class UserMemoryUiController {
     }
 
     Function<AgentId, String> agentNames() {
-        return agentNames(agents);
+        return agentNames(agentManagement);
     }
 
-    static Function<AgentId, String> agentNames(AgentManagement agents) {
-        if (agents == null) return id -> null;
+    static Function<AgentId, String> agentNames(AgentManagement agentManagement) {
+        if (agentManagement == null) return id -> null;
         return id -> {
             try {
-                return agents.find(id)
+                return agentManagement.find(id)
                         .map(agent -> agent.definition().name()).orElse(null);
             } catch (RuntimeException e) {
                 return null;   // a name is a nicety; the id stands in

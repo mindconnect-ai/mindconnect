@@ -51,7 +51,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(LocalTaskQueue.class);
 
     private final TaskStore store;
-    private final Semaphore permits;   // null = unbounded
+    private final Semaphore semaphore;   // null = unbounded
     private final Map<String, TaskWorker> workers = new ConcurrentHashMap<>();
     private final Map<String, CompletableFuture<TaskRecord>> awaiters = new ConcurrentHashMap<>();
     private final List<TaskListener> listeners = new CopyOnWriteArrayList<>();
@@ -74,7 +74,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     /** @param maxConcurrent 0 = unbounded (default; see class javadoc for the deadlock warning) */
     public LocalTaskQueue(TaskStore store, int maxConcurrent) {
         this.store = store;
-        this.permits = maxConcurrent > 0 ? new Semaphore(maxConcurrent) : null;
+        this.semaphore = maxConcurrent > 0 ? new Semaphore(maxConcurrent) : null;
         store.sweepRunning("interrupted by restart").forEach(record -> {
             log.warn("Swept orphaned task {} ({}) to FAILED", record.id(), record.type());
             // The swept task leaves through the same door as every other —
@@ -307,14 +307,14 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         while (open) {
             boolean permitHeld = false;
             try {
-                if (permits != null) {
-                    permits.acquire();
+                if (semaphore != null) {
+                    semaphore.acquire();
                     permitHeld = true;
                 }
                 Optional<TaskRecord> claimed = store.claimNext(workers.keySet());
                 if (claimed.isEmpty()) {
-                    if (permits != null) {
-                        permits.release();
+                    if (semaphore != null) {
+                        semaphore.release();
                         permitHeld = false;   // released HERE — the catch must not release again
                     }
                     synchronized (wakeup) {
@@ -337,10 +337,10 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                 Thread.ofVirtual().name("task-" + record.id()).start(() -> run(record));
             } catch (InterruptedException e) {
                 // close() interrupts the dispatcher — loop exits via !open
-                if (permitHeld && permits != null) permits.release();
+                if (permitHeld && semaphore != null) semaphore.release();
             } catch (RuntimeException e) {
                 log.error("Dispatcher error, continuing", e);
-                if (permitHeld && permits != null) permits.release();
+                if (permitHeld && semaphore != null) semaphore.release();
             }
         }
     }
@@ -405,7 +405,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             log.error("Could not persist the outcome of task {} — it stays RUNNING for "
                     + "lease/startup recovery", record.id(), e);
         } finally {
-            if (permits != null) permits.release();
+            if (semaphore != null) semaphore.release();
             signal();
         }
     }

@@ -30,27 +30,27 @@ public final class VectorStoreDetailPage extends AdminPage {
     private final VectorStoreInstance instance;
     private final String index;
     private final String location;
-    private final UiNode entries;
-    private final UiNode chunks;
+    private final UiNode entryTable;
+    private final UiNode chunkTable;
     private String tab;
     private String lastQuery;
     private UiNode searchResult;
     private String message;
 
     /**
-     * @param index    the index the store's chunks are kept in
-     * @param location where that index is, or why that cannot be said
-     * @param entries  the entries tab's table, or what stands in its place
-     * @param chunks   the chunks tab's table, or what stands in its place
+     * @param index      the index the store's chunks are kept in
+     * @param location   where that index is, or why that cannot be said
+     * @param entryTable the entries tab's table, or what stands in its place
+     * @param chunkTable the chunks tab's table, or what stands in its place
      */
     public VectorStoreDetailPage(String name, VectorStoreInstance instance, String index, String location,
-                                 UiNode entries, UiNode chunks) {
+                                 UiNode entryTable, UiNode chunkTable) {
         this.name = name;
         this.instance = instance;
         this.index = index;
         this.location = location;
-        this.entries = entries;
-        this.chunks = chunks;
+        this.entryTable = entryTable;
+        this.chunkTable = chunkTable;
     }
 
     /** The tab that opens; the entries tab when none is named. */
@@ -117,12 +117,12 @@ public final class VectorStoreDetailPage extends AdminPage {
                     "→ Ingest file… (workflow " + instance.ingestionWorkflow() + ")"));
         }
 
-        UiSection tabs = UiSection.of("vs-store-tabs", null);
-        tabs.getSections().add(UiSectionEntry.of("entries", "Entries", entries).icon("file"));
-        tabs.getSections().add(UiSectionEntry.of("chunks", "Chunks", chunks).icon("list"));
-        tabs.getSections().add(UiSectionEntry.of("search", "Search", searchTab).icon("search"));
-        tabs.initialSection(tab == null || tab.isBlank() ? "entries" : tab);
-        page.child(tabs);
+        UiSection tabSection = UiSection.of("vs-store-tabs", null);
+        tabSection.getSections().add(UiSectionEntry.of("entries", "Entries", entryTable).icon("file"));
+        tabSection.getSections().add(UiSectionEntry.of("chunks", "Chunks", chunkTable).icon("list"));
+        tabSection.getSections().add(UiSectionEntry.of("search", "Search", searchTab).icon("search"));
+        tabSection.initialSection(tab == null || tab.isBlank() ? "entries" : tab);
+        page.child(tabSection);
         return UiPage.of(BASE + "/stores/" + name, page);
     }
 }

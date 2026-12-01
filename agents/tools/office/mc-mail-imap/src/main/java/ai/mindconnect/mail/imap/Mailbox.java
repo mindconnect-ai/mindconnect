@@ -317,8 +317,8 @@ public final class Mailbox implements AutoCloseable {
     public List<MailMessage> summaries(List<String> ids) {
         try {
             List<Message> found = new ArrayList<>(ids.size());
-            if (!account.isPop3() && folder instanceof UIDFolder uids) {
-                long validity = uids.getUIDValidity();
+            if (!account.isPop3() && folder instanceof UIDFolder uidFolder) {
+                long validity = uidFolder.getUIDValidity();
                 long[] wanted = new long[ids.size()];
                 int at = 0;
                 for (String id : ids) {
@@ -331,7 +331,7 @@ public final class Mailbox implements AutoCloseable {
                         // Not an id at all; the rest still answer.
                     }
                 }
-                for (Message message : uids.getMessagesByUID(Arrays.copyOf(wanted, at))) {
+                for (Message message : uidFolder.getMessagesByUID(Arrays.copyOf(wanted, at))) {
                     if (message != null && !message.isExpunged()) found.add(message);
                 }
             } else {
@@ -592,16 +592,16 @@ public final class Mailbox implements AutoCloseable {
                 }
                 return folder.getMessage(number);
             }
-            if (!(folder instanceof UIDFolder uids)) {
+            if (!(folder instanceof UIDFolder uidFolder)) {
                 return folder.getMessage(number(id));
             }
             Uid uid = Uid.parse(id);
-            if (uid.isStale(uids.getUIDValidity())) {
+            if (uid.isStale(uidFolder.getUIDValidity())) {
                 throw new NoSuchMessageException("Message " + id + " was listed before the server renumbered "
                         + folderName() + " (its UIDVALIDITY changed), so that id names nothing any more. "
                         + "List the folder again for the ids it has now.");
             }
-            Message message = uids.getMessageByUID(uid.uid());
+            Message message = uidFolder.getMessageByUID(uid.uid());
             if (message == null) {
                 throw new NoSuchMessageException("There is no message " + id + " in " + folderName()
                         + " any more — it may have been moved or deleted.");
@@ -743,8 +743,8 @@ public final class Mailbox implements AutoCloseable {
     }
 
     private String idOf(Message message) throws MessagingException {
-        if (!account.isPop3() && folder instanceof UIDFolder uids) {
-            return uidRef(uids.getUIDValidity(), uids.getUID(message));
+        if (!account.isPop3() && folder instanceof UIDFolder uidFolder) {
+            return uidRef(uidFolder.getUIDValidity(), uidFolder.getUID(message));
         }
         return String.valueOf(message.getMessageNumber());
     }

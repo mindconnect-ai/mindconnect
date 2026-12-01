@@ -30,14 +30,14 @@ class StoredSecretRewrite {
     private static final Logger log = LoggerFactory.getLogger(StoredSecretRewrite.class);
 
     private final EncryptionHelper encryption;
-    private final LlmConfigRepository llmConfigs;
+    private final LlmConfigRepository llmConfigRepository;
     private final VectorStores vectorStores;
     private final ScopeSupplier scope;
 
-    StoredSecretRewrite(EncryptionHelper encryption, LlmConfigRepository llmConfigs, VectorStores vectorStores,
+    StoredSecretRewrite(EncryptionHelper encryption, LlmConfigRepository llmConfigRepository, VectorStores vectorStores,
                         ScopeSupplier scope) {
         this.encryption = encryption;
-        this.llmConfigs = llmConfigs;
+        this.llmConfigRepository = llmConfigRepository;
         this.vectorStores = vectorStores;
         this.scope = scope;
     }
@@ -68,10 +68,10 @@ class StoredSecretRewrite {
 
     private int rewriteLlmConfigs() {
         int rewritten = 0;
-        for (LlmConfig config : llmConfigs.findAll()) {
+        for (LlmConfig config : llmConfigRepository.findAll()) {
             String apiKey = encryption.reencryptEarlierScheme(config.apiKey());
             if (apiKey != null && !apiKey.equals(config.apiKey())) {
-                llmConfigs.save(config.withApiKey(apiKey));
+                llmConfigRepository.save(config.withApiKey(apiKey));
                 rewritten++;
             }
         }

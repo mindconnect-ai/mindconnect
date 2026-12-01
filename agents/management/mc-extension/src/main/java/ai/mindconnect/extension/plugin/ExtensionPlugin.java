@@ -94,7 +94,7 @@ public final class ExtensionPlugin implements Plugin {
         // Over the operator's settings and the classpath's offer, so this is the outermost
         // layer: a namespace's decision is the last word on a tool.
         registry.contribute(ToolRegistryPlugin.Layer.class,
-                tools -> new ExtensionToolRegistry(tools, registry.get(ExtensionService.class)));
+                toolRegistry -> new ExtensionToolRegistry(toolRegistry, registry.get(ExtensionService.class)));
     }
 
     private static Optional<String> currentBrand(PluginRegistry registry) {
@@ -114,17 +114,17 @@ public final class ExtensionPlugin implements Plugin {
         return ids;
     }
 
-    private static ExtensionRegistry checked(boolean strict, ExtensionRegistry manifests) {
-        if (manifests.hasProblems()) {
-            for (ExtensionRegistry.Problem problem : manifests.problems()) {
+    private static ExtensionRegistry checked(boolean strict, ExtensionRegistry extensionRegistry) {
+        if (extensionRegistry.hasProblems()) {
+            for (ExtensionRegistry.Problem problem : extensionRegistry.problems()) {
                 log.warn("Extension problem: {}", problem);
             }
             if (strict) {
-                throw new IllegalStateException("Refusing to start with " + manifests.problems().size()
-                        + " extension problem(s) (mindconnect.extensions.strict=true): " + manifests.problems());
+                throw new IllegalStateException("Refusing to start with " + extensionRegistry.problems().size()
+                        + " extension problem(s) (mindconnect.extensions.strict=true): " + extensionRegistry.problems());
             }
         }
-        log.info("Extensions: {} found on the classpath", manifests.size());
-        return manifests;
+        log.info("Extensions: {} found on the classpath", extensionRegistry.size());
+        return extensionRegistry;
     }
 }

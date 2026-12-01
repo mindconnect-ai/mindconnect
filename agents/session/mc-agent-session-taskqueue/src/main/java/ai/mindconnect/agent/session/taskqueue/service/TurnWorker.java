@@ -57,23 +57,23 @@ final class TurnWorker implements TaskWorker {
     /** In an answer: it is the approval time limit's rejection, not somebody's. */
     private static final String TIMED_OUT = "timedOut";
 
-    private final SessionStore sessions;
-    private final SessionToolResolver tools;
+    private final SessionStore sessionStore;
+    private final SessionToolResolver sessionToolResolver;
     private final ModelGateway gateway;
-    private final HookRunner hooks;
-    private final SessionEventHub events;
-    private final TurnTaskMapper turns;
-    private final InstructionRenderer instructions;
+    private final HookRunner hookRunner;
+    private final SessionEventHub sessionEventHub;
+    private final TurnTaskMapper turnTaskMapper;
+    private final InstructionRenderer instructionRenderer;
 
-    TurnWorker(SessionStore sessions, SessionToolResolver tools, ModelGateway gateway, HookRunner hooks,
-               SessionEventHub events, TurnTaskMapper turns, InstructionRenderer instructions) {
-        this.sessions = sessions;
-        this.tools = tools;
+    TurnWorker(SessionStore sessionStore, SessionToolResolver sessionToolResolver, ModelGateway gateway, HookRunner hookRunner,
+               SessionEventHub sessionEventHub, TurnTaskMapper turnTaskMapper, InstructionRenderer instructionRenderer) {
+        this.sessionStore = sessionStore;
+        this.sessionToolResolver = sessionToolResolver;
         this.gateway = gateway;
-        this.hooks = hooks;
-        this.events = events;
-        this.turns = turns;
-        this.instructions = instructions;
+        this.hookRunner = hookRunner;
+        this.sessionEventHub = sessionEventHub;
+        this.turnTaskMapper = turnTaskMapper;
+        this.instructionRenderer = instructionRenderer;
     }
 
     /** The caller's answer to an interruption, as a message to the task of the turn that asked. */
@@ -97,42 +97,42 @@ final class TurnWorker implements TaskWorker {
     public TaskOutcome execute(TaskContext taskContext) {
         // One turn of a session at a time: this one stands behind the turn
         // submitted before it and is woken when that one has ended.
-        var ahead = turns.stillAhead(taskContext.task());
+        var ahead = turnTaskMapper.stillAhead(taskContext.task());
         if (ahead.isPresent()) {
             return TaskOutcome.suspendUntil(ahead.get().value());
         }
-        Turn turn = turns.turn(taskContext.task());
+        Turn turn = turnTaskMapper.turn(taskContext.task());
         TurnId turnId = turn.id();
-        Session session = sessions.find(turn.sessionId()).orElseThrow();
-        CallDecisionLog decisions = CallDecisionLog.fromState(taskContext.task().state().get(TurnTaskMapper.DECISIONS));
-        SessionEventTranslator sessionEvents =
-                new SessionEventTranslator(events, session, turn, turns.withTurnsAbove(taskContext.task()));
+        Session session = sessionStore.find(turn.sessionId()).orElseThrow();
+        CallDecisionLog callDecisionLog = CallDecisionLog.fromState(taskContext.task().state().get(TurnTaskMapper.DECISIONS));
+        SessionEventTranslator sessionEventTranslator =
+                new SessionEventTranslator(sessionEventHub, session, turn, turnTaskMapper.withTurnsAbove(taskContext.task()));
 
-        applyAnswers(taskContext, decisions, turn, session, sessionEvents);
+        applyAnswers(taskContext, callDecisionLog, turn, session, sessionEventTranslator);
         // What still waits was asked and told before: a request is told once, however often the turn parks.
-        List<Interruption> askedBefore = decisions.interruptions(turnId, session.id());
+        List<Interruption> askedBefore = callDecisionLog.interruptions(turnId, session.id());
 
         AgentContext agentContext = new AgentContext(session, turn.agent(), turnId);
         AgentLoop loop = new DefaultAgentLoop(
                 new DefaultAgentRound(
-                        new HookedModelGateway(gateway, hooks, agentContext),
-                        new QueuedToolExecutor(taskContext, decisions, turn, session),
-                        () -> instructions.render(agentContext), tools.forSession(turn.agent(), session),
+                        new HookedModelGateway(gateway, hookRunner, agentContext),
+                        new QueuedToolExecutor(taskContext, callDecisionLog, turn, session),
+                        () -> instructionRenderer.render(agentContext), sessionToolResolver.forSession(turn.agent(), session),
                         turn.agent().modelSettings()),
                 turn.agent().maxRounds());
         taskContext.onCancel(() -> loop.cancel(turnId.value()));
-        StoredSteeringInbox steering = new StoredSteeringInbox(sessions, turn);
+        StoredSteeringInbox steering = new StoredSteeringInbox(sessionStore, turn);
         TurnContext context = new TurnContext(turnId.value(), turn.sessionId().value(),
-                new StoredTurnJournal(sessions, turn.sessionId(), taskContext::cancelRequested),
-                sessionEvents::report, steering, List.of(new AnswerHookAdvisor(hooks, agentContext)));
+                new StoredTurnJournal(sessionStore, turn.sessionId(), taskContext::cancelRequested),
+                sessionEventTranslator::report, steering, List.of(new AnswerHookAdvisor(hookRunner, agentContext)));
 
         // Whether the turn has begun is what the session says, not how often
         // its task was woken: a turn that waited in line was woken and has
         // still not said a word.
         TurnOutcome outcome;
         try {
-            if (sessions.messages(turn.sessionId(), turnId).isEmpty()) {
-                sessionEvents.began();
+            if (sessionStore.messages(turn.sessionId(), turnId).isEmpty()) {
+                sessionEventTranslator.began();
                 outcome = loop.start(context, TurnTaskMapper.userMessage(taskContext.task()));
             } else {
                 outcome = loop.resume(context);
@@ -165,17 +165,17 @@ final class TurnWorker implements TaskWorker {
         }
 
         if (outcome.waits()) {
-            List<Interruption> asked = decisions.interruptions(turnId, session.id()).stream()
+            List<Interruption> asked = callDecisionLog.interruptions(turnId, session.id()).stream()
                     .filter(open -> askedBefore.stream().noneMatch(before -> before.id().equals(open.id())))
                     .toList();
             if (!asked.isEmpty()) {
-                sessionEvents.interrupted(asked);
+                sessionEventTranslator.interrupted(asked);
             }
-            return park(taskContext, decisions, outcome);
+            return park(taskContext, callDecisionLog, outcome);
         }
         taskContext.updateState(TurnTaskMapper.finishedState(statusOf(outcome), outcome));
         // The turn's own done is told once the queue has completed the task (TurnStopReporter).
-        sessionEvents.ended(outcome);
+        sessionEventTranslator.ended(outcome);
         ended(agentContext, turn, statusOf(outcome), Optional.of(outcome), Optional.empty());
         return TaskOutcome.done(outcome.text());
     }
@@ -185,7 +185,7 @@ final class TurnWorker implements TaskWorker {
                        Optional<TurnFailure> failure) {
         Turn ended = new Turn(turn.id(), turn.parentId(), turn.sessionId(), turn.agent(), status,
                 List.of(), outcome, failure);
-        hooks.run(SessionHook.TURN_END, context, asked -> ended);
+        hookRunner.run(SessionHook.TURN_END, context, asked -> ended);
     }
 
     /**
@@ -193,15 +193,15 @@ final class TurnWorker implements TaskWorker {
      * telling: whoever looks at the turn, or at a turn above it, reads the
      * open interruptions from the parked tasks.
      */
-    private static TaskOutcome park(TaskContext taskContext, CallDecisionLog decisions, TurnOutcome outcome) {
-        taskContext.updateState(Map.of(TurnTaskMapper.DECISIONS, decisions.toState()));
+    private static TaskOutcome park(TaskContext taskContext, CallDecisionLog callDecisionLog, TurnOutcome outcome) {
+        taskContext.updateState(Map.of(TurnTaskMapper.DECISIONS, callDecisionLog.toState()));
         // A turn that waits for nothing but answers from outside is parked
         // until it is told. Every other turn is parked on its children — and
         // the queue decides whether there is one left to wait for: a tool
         // that finished between the loop's last look and this line means
         // the task is requeued at once, where "wait for a message" would
         // let it sleep through a result that is already there.
-        boolean onlyAnswers = outcome.waitingFor().stream().allMatch(decisions::isInterrupted);
+        boolean onlyAnswers = outcome.waitingFor().stream().allMatch(callDecisionLog::isInterrupted);
         return onlyAnswers ? TaskOutcome.suspendUntilNotified() : TaskOutcome.suspendUntilChildren();
     }
 
@@ -213,8 +213,8 @@ final class TurnWorker implements TaskWorker {
      * here, once: an answer that finds nothing waiting under its id is passed over.
      */
     @SuppressWarnings("unchecked")
-    private void applyAnswers(TaskContext taskContext, CallDecisionLog decisions, Turn turn, Session session,
-                              SessionEventTranslator sessionEvents) {
+    private void applyAnswers(TaskContext taskContext, CallDecisionLog callDecisionLog, Turn turn, Session session,
+                              SessionEventTranslator sessionEventTranslator) {
         for (TaskNotification notification : taskContext.notifications()) {
             if (!INTERRUPTION_ANSWER.equals(notification.payload().get(KIND))) {
                 continue;
@@ -222,12 +222,12 @@ final class TurnWorker implements TaskWorker {
             String interruptionId = (String) notification.payload().get("interruptionId");
             InterruptionAnswer answer = new InterruptionAnswer(interruptionId,
                     (Map<String, Object>) notification.payload().get("answer"));
-            Interruption interruption = decisions.answered(interruptionId, turn.id(), session.id()).orElse(null);
+            Interruption interruption = callDecisionLog.answered(interruptionId, turn.id(), session.id()).orElse(null);
             if (interruption == null) {
                 continue;       // answered twice, or never asked: nothing waits under this id
             }
             if (Interruption.TOOL_APPROVAL.equals(interruption.kind())) {
-                sessionEvents.resolved(interruption, Boolean.TRUE.equals(notification.payload().get(TIMED_OUT))
+                sessionEventTranslator.resolved(interruption, Boolean.TRUE.equals(notification.payload().get(TIMED_OUT))
                         ? Resolution.TIMED_OUT
                         : answer.approved() ? Resolution.APPROVED
                         : Resolution.REJECTED);
@@ -235,7 +235,7 @@ final class TurnWorker implements TaskWorker {
                         interruption.call(),
                         Optional.of(answer));
             } else {
-                decisions.resultFromAnswer(interruptionId, answer.text().orElse(""));
+                callDecisionLog.resultFromAnswer(interruptionId, answer.text().orElse(""));
             }
         }
     }

@@ -92,14 +92,14 @@ public final class SessionEditingDemo {
         System.out.println(agent + " answers \"" + question + "\": " + answer);
     }
 
-    private static void print(SessionManagement sessions) {
+    private static void print(SessionManagement sessionManagement) {
         System.out.println("ada's sessions:");
-        sessions.list(ADA).forEach(managed -> System.out.printf("  %-20s %s%n", managed.title().orElse(""), managed.status()));
+        sessionManagement.list(ADA).forEach(managed -> System.out.printf("  %-20s %s%n", managed.title().orElse(""), managed.status()));
     }
 
-    private static void printMessages(SessionManagement sessions, SessionId session) {
+    private static void printMessages(SessionManagement sessionManagement, SessionId session) {
         System.out.println("messages:");
-        sessions.messages(session).forEach(message -> System.out.printf("  %d %-9s %s%n", message.sequence(),
+        sessionManagement.messages(session).forEach(message -> System.out.printf("  %d %-9s %s%n", message.sequence(),
                 message.message().type(), message.message().text()));
     }
 }

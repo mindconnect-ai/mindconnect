@@ -90,12 +90,12 @@ public final class CredentialsPlugin implements Plugin {
     /** What an earlier encryption scheme wrote is rewritten, and the class path's OAuth apps are stored. */
     @Override
     public void start() {
-        if (installedIn.get(OAuthProviderRepository.class) instanceof EncryptingOAuthProviderRepository providers) {
-            logRewritten(providers.rewriteEarlierScheme(), "OAuth provider(s)");
+        if (installedIn.get(OAuthProviderRepository.class) instanceof EncryptingOAuthProviderRepository encryptingOAuthProviderRepository) {
+            logRewritten(encryptingOAuthProviderRepository.rewriteEarlierScheme(), "OAuth provider(s)");
         }
-        if (installedIn.get(ConnectionRepository.class) instanceof EncryptingConnectionRepository connections) {
-            installedIn.find(UserRepository.class).ifPresent(users -> logRewritten(connections.rewriteEarlierScheme(
-                    users.findAll().stream().map(User::id).toList()), "connection(s)"));
+        if (installedIn.get(ConnectionRepository.class) instanceof EncryptingConnectionRepository encryptingConnectionRepository) {
+            installedIn.find(UserRepository.class).ifPresent(userRepository -> logRewritten(encryptingConnectionRepository.rewriteEarlierScheme(
+                    userRepository.findAll().stream().map(User::id).toList()), "connection(s)"));
         }
         installedIn.get(OAuthProviderContributions.class).install();
     }

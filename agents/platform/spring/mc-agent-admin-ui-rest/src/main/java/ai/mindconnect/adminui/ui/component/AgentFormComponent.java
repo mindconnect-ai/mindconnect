@@ -43,7 +43,7 @@ public final class AgentFormComponent implements UiComponent {
     private final List<ManagedAgent> all;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
     /** What the skills picker offers; null when this host wires no skill store. */
-    private final SkillRepository skills;
+    private final SkillRepository skillRepository;
 
     /**
      * @param agent {@code null} for the new-agent form, an existing
@@ -61,13 +61,13 @@ public final class AgentFormComponent implements UiComponent {
                               LlmConfigRepository llmConfigRepository,
                               List<ManagedAgent> all,
                               com.fasterxml.jackson.databind.ObjectMapper objectMapper,
-                              SkillRepository skills) {
+                              SkillRepository skillRepository) {
         this.agent = agent;
         this.definition = agent == null ? null : agent.definition();
         this.llmConfigRepository = llmConfigRepository;
         this.all = all;
         this.objectMapper = objectMapper;
-        this.skills = skills;
+        this.skillRepository = skillRepository;
     }
 
     @Override
@@ -283,8 +283,8 @@ public final class AgentFormComponent implements UiComponent {
     public UiField skillsField(String mode, List<String> ticked) {
         List<String> picked = ticked == null ? List.of() : ticked;
         java.util.SortedSet<String> names = new java.util.TreeSet<>(picked);
-        if (skills != null) {
-            skills.findAll().stream().filter(Skill::enabled).map(Skill::name).forEach(names::add);
+        if (skillRepository != null) {
+            skillRepository.findAll().stream().filter(Skill::enabled).map(Skill::name).forEach(names::add);
         }
         UiField field = UiField.multiselect("skills", "Skills to load", picked,
                         names.stream().map(name -> UiField.Option.of(name, name)).toList())

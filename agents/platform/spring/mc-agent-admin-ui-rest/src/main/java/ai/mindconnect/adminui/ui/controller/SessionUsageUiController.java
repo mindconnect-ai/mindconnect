@@ -35,14 +35,14 @@ public class SessionUsageUiController {
 
     static final String AGENT_DIALOG_ID = "agent-usage-dialog";
 
-    private final SessionManagement sessions;
-    private final AgentManagement agents;
-    private final SessionCostService costs;
+    private final SessionManagement sessionManagement;
+    private final AgentManagement agentManagement;
+    private final SessionCostService sessionCostService;
 
-    public SessionUsageUiController(PluginRegistry registry, SessionCostService costs) {
-        this.sessions = registry.get(SessionManagement.class);
-        this.agents = registry.get(AgentManagement.class);
-        this.costs = costs;
+    public SessionUsageUiController(PluginRegistry registry, SessionCostService sessionCostService) {
+        this.sessionManagement = registry.get(SessionManagement.class);
+        this.agentManagement = registry.get(AgentManagement.class);
+        this.sessionCostService = sessionCostService;
     }
 
     /** The session's usage and cost, those of its child sessions included. */
@@ -50,7 +50,7 @@ public class SessionUsageUiController {
     public ResponseEntity<?> sessionUsage(@PathVariable("sessionId") String sessionIdValue,
                                           @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        return costs.costOf(sessionId)
+        return sessionCostService.costOf(sessionId)
                 .<ResponseEntity<?>>map(cost -> {
                     UiPage page = page("/admin/sessions/" + sessionId.value() + "/usage",
                             new SessionUsageComponent("session-usage-" + sessionId.value(),
@@ -66,10 +66,10 @@ public class SessionUsageUiController {
     public ResponseEntity<?> agentUsage(@PathVariable("id") String agentIdValue,
                                         @AuthenticationPrincipal OidcUser user) {
         AgentId agentId = AgentId.of(agentIdValue);
-        return agents.find(agentId)
+        return agentManagement.find(agentId)
                 .<ResponseEntity<?>>map(agent -> {
-                    List<ManagedSession> listed = sessions.list(UserId.of(user.getPreferredUsername()), agentId);
-                    SessionCost cost = costs.costOf(listed);
+                    List<ManagedSession> listed = sessionManagement.list(UserId.of(user.getPreferredUsername()), agentId);
+                    SessionCost cost = sessionCostService.costOf(listed);
                     UiPage page = page("/admin/agents/" + agentId.value() + "/usage",
                             new SessionUsageComponent("agent-usage-" + agentId.value(),
                                     "Your " + listed.size() + " sessions of " + agent.definition().name()

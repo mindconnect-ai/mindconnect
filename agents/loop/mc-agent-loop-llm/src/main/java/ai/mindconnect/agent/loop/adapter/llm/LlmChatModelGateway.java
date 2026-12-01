@@ -70,7 +70,7 @@ public final class LlmChatModelGateway implements ModelGateway {
 
     private final LlmChatGateway chat;
     private final String defaultConfig;
-    private final LlmCallTraceListener traces;
+    private final LlmCallTraceListener llmCallTraceListener;
     private final Function<String, Optional<LlmConfig>> configurations;
     private final MediaReader media;
     /** The calls underway, each with the handle that closes its connection. */
@@ -79,16 +79,16 @@ public final class LlmChatModelGateway implements ModelGateway {
     /**
      * @param defaultConfig  the config an agent runs on when its model settings name none; {@code null} where
      *                       every agent names one
-     * @param traces         who hears every provider call; {@link LlmCallTraceListener#NONE} for nobody
+     * @param llmCallTraceListener         who hears every provider call; {@link LlmCallTraceListener#NONE} for nobody
      * @param configurations what the LLM configuration says of a model by its name — its context window,
      *                       the kinds of media it reads; empty where the model is not known
      * @param media          where images and documents kept in a file store are read
      */
-    public LlmChatModelGateway(LlmChatGateway chat, String defaultConfig, LlmCallTraceListener traces,
+    public LlmChatModelGateway(LlmChatGateway chat, String defaultConfig, LlmCallTraceListener llmCallTraceListener,
                                Function<String, Optional<LlmConfig>> configurations, MediaReader media) {
         this.chat = chat;
         this.defaultConfig = defaultConfig;
-        this.traces = traces;
+        this.llmCallTraceListener = llmCallTraceListener;
         this.configurations = configurations;
         this.media = media;
     }
@@ -103,10 +103,10 @@ public final class LlmChatModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener turnEventListener) {
         Cancellation cancellation = new Cancellation();
         inFlight.put(turnId, cancellation);
-        StreamedAnswer answer = new StreamedAnswer(events);
+        StreamedAnswer answer = new StreamedAnswer(turnEventListener);
         // The gateway reports on a thread of its own; what it reports is handed on
         // from this one, where the turn's namespace is bound.
         List<LlmCallEvent> reported = new CopyOnWriteArrayList<>();
@@ -122,7 +122,7 @@ public final class LlmChatModelGateway implements ModelGateway {
             return namingTheModel(answer.interrupted(), reported);
         } finally {
             inFlight.remove(turnId);
-            reported.forEach(event -> traces.onCall(turnId, event));
+            reported.forEach(event -> llmCallTraceListener.onCall(turnId, event));
         }
         return namingTheModel(cancellation.isCancelled() ? answer.interrupted() : answer.complete(reported), reported);
     }
@@ -230,27 +230,27 @@ public final class LlmChatModelGateway implements ModelGateway {
 
     /** One call's stream, put together chunk by chunk. */
     private final class StreamedAnswer {
-        private final TurnEventListener events;
+        private final TurnEventListener turnEventListener;
         private final StringBuilder text = new StringBuilder();
         private final Map<Integer, PartialToolCall> toolCalls = new TreeMap<>();
         private final Map<Integer, PartialThinkingBlock> thinking = new TreeMap<>();
         private Usage usage = Usage.ZERO;
         private boolean truncated;
 
-        StreamedAnswer(TurnEventListener events) {
-            this.events = events;
+        StreamedAnswer(TurnEventListener turnEventListener) {
+            this.turnEventListener = turnEventListener;
         }
 
         void accept(LlmChatStreamChunk chunk) {
             switch (chunk) {
                 case LlmChatStreamChunk.TextDelta delta -> {
                     text.append(delta.text());
-                    events.onEvent(new TurnStreamEvent.TextDelta(delta.text()));
+                    turnEventListener.onEvent(new TurnStreamEvent.TextDelta(delta.text()));
                 }
                 case LlmChatStreamChunk.ThinkingDelta delta -> {
                     thinking.computeIfAbsent(delta.index(), index -> new PartialThinkingBlock()).feed(delta);
                     if (delta.textFragment() != null && !delta.textFragment().isEmpty()) {
-                        events.onEvent(new TurnStreamEvent.Thinking(delta.textFragment()));
+                        turnEventListener.onEvent(new TurnStreamEvent.Thinking(delta.textFragment()));
                     }
                 }
                 case LlmChatStreamChunk.ToolCallDelta delta ->

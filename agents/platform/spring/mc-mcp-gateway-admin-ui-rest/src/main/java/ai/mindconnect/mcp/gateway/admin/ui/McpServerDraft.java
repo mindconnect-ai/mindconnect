@@ -21,18 +21,18 @@ record McpServerDraft(
         String targetJson
 ) {
 
-    static McpServerDraft empty(McpTargetForm targets) {
-        return new McpServerDraft("", "", "", true, "", targets.toJson(null));
+    static McpServerDraft empty(McpTargetForm mcpTargetForm) {
+        return new McpServerDraft("", "", "", true, "", mcpTargetForm.toJson(null));
     }
 
-    static McpServerDraft of(McpServerRegistration registration, McpTargetForm targets) {
+    static McpServerDraft of(McpServerRegistration registration, McpTargetForm mcpTargetForm) {
         return new McpServerDraft(
                 registration.id().value(),   // a draft holds text, not the domain value
                 registration.displayName(),
                 registration.description(),
                 registration.enabled(),
                 registration.toolNamePrefix(),
-                targets.toJson(registration.target()));
+                mcpTargetForm.toJson(registration.target()));
     }
 
     /** The same draft with an id filled in — used where the id comes from the URL. */

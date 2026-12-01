@@ -24,23 +24,23 @@ public final class AgentDetailPage extends AdminPage {
 
     private final ManagedAgent agent;
     private final String userId;
-    private final SessionManagement sessions;
+    private final SessionManagement sessionManagement;
     private final String initialSection;
     private final String selectedRowId;
     private final JsonMapperFactory json;
     private ai.mindconnect.ui.model.UiNode memoryTab;
 
     public AgentDetailPage(ManagedAgent agent, String userId,
-                           SessionManagement sessions, JsonMapperFactory json) {
-        this(agent, userId, sessions, null, null, json);
+                           SessionManagement sessionManagement, JsonMapperFactory json) {
+        this(agent, userId, sessionManagement, null, null, json);
     }
 
     public AgentDetailPage(ManagedAgent agent, String userId,
-                           SessionManagement sessions,
+                           SessionManagement sessionManagement,
                            String initialSection, String selectedRowId, JsonMapperFactory json) {
         this.agent = agent;
         this.userId = userId;
-        this.sessions = sessions;
+        this.sessionManagement = sessionManagement;
         this.initialSection = initialSection;
         this.selectedRowId = selectedRowId;
         this.json = json;
@@ -62,7 +62,7 @@ public final class AgentDetailPage extends AdminPage {
 
     @Override
     public UiPage render() {
-        var detail = new AgentDetailComponent(agent, userId, sessions,
+        var detail = new AgentDetailComponent(agent, userId, sessionManagement,
                 initialSection, selectedRowId, json).memoryTab(memoryTab).asksByDefault(asksByDefault);
         return UiPage.of("/admin/agents/" + agent.id().value(), detail.render());
     }
@@ -74,7 +74,7 @@ public final class AgentDetailPage extends AdminPage {
      */
     public UiPatch refreshSessions() {
         var table = new SessionTableComponent(agent.id(), userId,
-                sessions);
+                sessionManagement);
         return patch(UiPatch.Operation.replace(table.id(), table.render()));
     }
 

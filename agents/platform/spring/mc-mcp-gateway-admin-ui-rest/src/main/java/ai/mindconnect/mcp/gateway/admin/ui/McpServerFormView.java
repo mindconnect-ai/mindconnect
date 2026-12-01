@@ -36,14 +36,14 @@ final class McpServerFormView {
     private final McpDiscovery discovery;
 
     McpServerFormView(McpServerDraft draft, boolean isNew,
-                      McpProbeResult probe, String error, McpCatalogEntry origin, McpTargetForm targets) {
-        this(draft, isNew, probe, error, origin, null, targets);
+                      McpProbeResult probe, String error, McpCatalogEntry origin, McpTargetForm mcpTargetForm) {
+        this(draft, isNew, probe, error, origin, null, mcpTargetForm);
     }
 
     McpServerFormView(McpServerDraft draft, boolean isNew,
                       McpProbeResult probe, String error, McpCatalogEntry origin,
-                      McpDiscovery discovery, McpTargetForm targets) {
-        this.draft = draft == null ? McpServerDraft.empty(targets) : draft;
+                      McpDiscovery discovery, McpTargetForm mcpTargetForm) {
+        this.draft = draft == null ? McpServerDraft.empty(mcpTargetForm) : draft;
         this.isNew = isNew;
         this.probe = probe;
         this.error = error;

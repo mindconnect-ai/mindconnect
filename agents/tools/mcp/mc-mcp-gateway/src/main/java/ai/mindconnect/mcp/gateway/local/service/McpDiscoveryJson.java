@@ -44,8 +44,8 @@ public final class McpDiscoveryJson {
     }
 
     /** The JSON form of {@code discovery}, in the shape {@link #read} expects. */
-    public ObjectNode write(McpDiscovery discovery, JsonNodeFactory nodes) {
-        ObjectNode root = nodes.objectNode();
+    public ObjectNode write(McpDiscovery discovery, JsonNodeFactory jsonNodeFactory) {
+        ObjectNode root = jsonNodeFactory.objectNode();
         root.put("fetchedAt", discovery.fetchedAt() == null ? null : discovery.fetchedAt().toString());
         ArrayNode tools = root.putArray("tools");
         for (McpTool tool : discovery.tools()) {

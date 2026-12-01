@@ -37,14 +37,14 @@ public class DefaultRegistryService implements RegistryService {
     /** Depth bound for the dependency walk — a guard, not a design limit. */
     private static final int MAX_DEPTH = 32;
 
-    private final RegistrySourceRepository sources;
+    private final RegistrySourceRepository registrySourceRepository;
     private final RegistryClient client;
     private final Map<RegistryItemType, RegistryInstaller> installers =
             new EnumMap<>(RegistryItemType.class);
 
-    public DefaultRegistryService(RegistrySourceRepository sources, RegistryClient client,
+    public DefaultRegistryService(RegistrySourceRepository registrySourceRepository, RegistryClient client,
                            List<RegistryInstaller> installers) {
-        this.sources = sources;
+        this.registrySourceRepository = registrySourceRepository;
         this.client = client;
         for (RegistryInstaller installer : installers) {
             RegistryInstaller previous = this.installers.put(installer.type(), installer);
@@ -54,34 +54,34 @@ public class DefaultRegistryService implements RegistryService {
             }
         }
         log.info("Registry service ready: {} source(s), installers for {}",
-                sources.findAll().size(), this.installers.keySet());
+                registrySourceRepository.findAll().size(), this.installers.keySet());
     }
 
     // ---------------------------------------------------------------- sources
 
     @Override
     public List<RegistrySource> sources() {
-        return sources.findAll();
+        return registrySourceRepository.findAll();
     }
 
     @Override
     public Optional<RegistrySource> findSource(RegistrySourceId id) {
-        return sources.findById(id);
+        return registrySourceRepository.findById(id);
     }
 
     /** Adds a registry from the short form an operator types — see {@link RegistrySource#of}. */
     public RegistrySource addSource(String spec) {
-        return sources.save(RegistrySource.of(spec));
+        return registrySourceRepository.save(RegistrySource.of(spec));
     }
 
     @Override
     public RegistrySource saveSource(RegistrySource source) {
-        return sources.save(source);
+        return registrySourceRepository.save(source);
     }
 
     @Override
     public void deleteSource(RegistrySourceId id) {
-        sources.deleteById(id);
+        registrySourceRepository.deleteById(id);
     }
 
     // ---------------------------------------------------------------- reading
@@ -175,12 +175,12 @@ public class DefaultRegistryService implements RegistryService {
         boolean changed = true;
         while (changed) {
             changed = false;
-            for (Map.Entry<String, List<RegistryEntry>> users : insideUsers.entrySet()) {
-                for (RegistryEntry insider : users.getValue()) {
+            for (Map.Entry<String, List<RegistryEntry>> entry : insideUsers.entrySet()) {
+                for (RegistryEntry insider : entry.getValue()) {
                     String label = insider.type().label() + " '" + insider.name() + "'";
-                    List<String> labels = usedBy.get(users.getKey());
+                    List<String> labels = usedBy.get(entry.getKey());
                     if (usedBy.containsKey(insider.id()) && (labels == null || !labels.contains(label))) {
-                        usedBy.computeIfAbsent(users.getKey(), id -> new ArrayList<>()).add(label);
+                        usedBy.computeIfAbsent(entry.getKey(), id -> new ArrayList<>()).add(label);
                         changed = true;
                     }
                 }
@@ -451,7 +451,7 @@ public class DefaultRegistryService implements RegistryService {
     }
 
     private RegistrySource requireSource(RegistrySourceId id) {
-        RegistrySource source = sources.findById(id).orElseThrow(() -> new RegistryException(
+        RegistrySource source = registrySourceRepository.findById(id).orElseThrow(() -> new RegistryException(
                 "No registry '" + (id == null ? "null" : id.value()) + "' is configured"));
         if (!source.enabled()) {
             throw new RegistryException("Registry '" + source.name() + "' is disabled");

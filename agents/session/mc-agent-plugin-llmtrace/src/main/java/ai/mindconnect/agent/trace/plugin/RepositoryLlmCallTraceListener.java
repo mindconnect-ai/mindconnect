@@ -18,17 +18,17 @@ import ai.mindconnect.llm.model.domain.LlmCallEvent;
  */
 final class RepositoryLlmCallTraceListener implements LlmCallTraceListener {
 
-    private final LlmCallTraceRepository traces;
+    private final LlmCallTraceRepository llmCallTraceRepository;
     private final Supplier<TurnService> turns;
 
-    RepositoryLlmCallTraceListener(LlmCallTraceRepository traces, Supplier<TurnService> turns) {
-        this.traces = traces;
+    RepositoryLlmCallTraceListener(LlmCallTraceRepository llmCallTraceRepository, Supplier<TurnService> turns) {
+        this.llmCallTraceRepository = llmCallTraceRepository;
         this.turns = turns;
     }
 
     @Override
     public void onCall(String turnId, LlmCallEvent event) {
-        turns.get().find(TurnId.of(turnId)).ifPresent(turn -> traces.save(LlmCallTrace.of(
+        turns.get().find(TurnId.of(turnId)).ifPresent(turn -> llmCallTraceRepository.save(LlmCallTrace.of(
                 new TraceContext(turn.sessionId(), turnId, null, 0, turn.agent().name()),
                 event)));
     }

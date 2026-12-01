@@ -17,11 +17,11 @@ import java.util.Random;
 public final class DiceToolFactory implements ToolFactory {
 
     /** The extension's store, handed over by the runtime at bind time; absent on a host without the demo feature. */
-    private DiceRollRepository rolls;
+    private DiceRollRepository diceRollRepository;
 
     @Override
     public void bind(ToolEnvironment env) {
-        rolls = env.get(DiceRollRepository.class).orElse(null);
+        diceRollRepository = env.get(DiceRollRepository.class).orElse(null);
     }
 
     @Override
@@ -36,7 +36,7 @@ public final class DiceToolFactory implements ToolFactory {
 
     @Override
     public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        DiceRollRepository store = rolls;
+        DiceRollRepository store = diceRollRepository;
         return new DiceTool(new Random(), store == null ? roll -> { } : store::append);
     }
 }

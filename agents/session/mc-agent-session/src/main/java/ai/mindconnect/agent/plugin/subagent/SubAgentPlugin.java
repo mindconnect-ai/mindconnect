@@ -76,7 +76,7 @@ public final class SubAgentPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.provideDefault(SubAgentInheritance.class, () -> key -> true);
-        SessionAgentResolver agents = SessionAgentResolver.combinedEachTime(() -> registry.all(SessionAgentResolver.class));
+        SessionAgentResolver sessionAgentResolver = SessionAgentResolver.combinedEachTime(() -> registry.all(SessionAgentResolver.class));
         Supplier<List<SessionSubAgentSource>> projects = () -> registry.all(SessionSubAgentSource.class);
         Supplier<TurnService> turns = registry.supplier(TurnService.class);
 
@@ -86,9 +86,9 @@ public final class SubAgentPlugin implements Plugin {
             ToolResolver sendToParent = ToolResolver.of(List.of(new SendToParentTool(turns, session)));
             return unlisted(!delegates(caller, session, projects) ? sendToParent : ToolResolver.combined(List.of(
                     sendToParent, ToolResolver.of(List.of(new SendToAgentTool(children, session))),
-                    new SubAgentToolResolver(subAgentsCallableBy(caller, session, agents, projects), true))));
+                    new SubAgentToolResolver(subAgentsCallableBy(caller, session, sessionAgentResolver, projects), true))));
         });
-        registry.provide(ChildSessionFactory.class, () -> new SubAgentSessionFactory(agents, projects,
+        registry.provide(ChildSessionFactory.class, () -> new SubAgentSessionFactory(sessionAgentResolver, projects,
                 registry.supplier(SessionService.class), registry.supplier(SessionRepository.class),
                 registry.get(SubAgentInheritance.class)::inherits, registry.setting(MAX_DEPTH)));
 
@@ -96,7 +96,7 @@ public final class SubAgentPlugin implements Plugin {
             List<ToolDefinition> offered = new ArrayList<>(tools);
             if (delegates(context.agent(), context.session(), projects)) {
                 List<ToolDefinition> subAgentTools = new SubAgentToolResolver(
-                        subAgentsCallableBy(context.agent(), context.session(), agents, projects), true).toolDefinitions();
+                        subAgentsCallableBy(context.agent(), context.session(), sessionAgentResolver, projects), true).toolDefinitions();
                 offered.addAll(subAgentTools);
                 // Offered where run_agent is: whoever can open a sub-agent session can continue one.
                 if (!subAgentTools.isEmpty()) {
@@ -119,17 +119,17 @@ public final class SubAgentPlugin implements Plugin {
      *
      * @param caller          the agent handing out the task
      * @param session         the session it hands it out in
-     * @param agents          where the agents the caller names are looked up
+     * @param sessionAgentResolver          where the agents the caller names are looked up
      * @param subAgentSources what contributes the sub-agents a session brings, each with the origin it set
      */
-    static AgentResolver subAgentsCallableBy(AgentDefinition caller, Session session, SessionAgentResolver agents,
+    static AgentResolver subAgentsCallableBy(AgentDefinition caller, Session session, SessionAgentResolver sessionAgentResolver,
                                              Supplier<List<SessionSubAgentSource>> subAgentSources) {
         return () -> {
             List<AgentDefinition> entries = new ArrayList<>();
             subAgentSources.get().forEach(source -> source.subAgents(caller, session).stream()
                     .filter(agent -> other(caller, agent.name()) && named(entries, agent.name()).isEmpty())
                     .forEach(entries::add));
-            AgentResolver available = agents.forSession(session);
+            AgentResolver available = sessionAgentResolver.forSession(session);
             for (String name : caller.subAgents()) {
                 if (named(entries, name).isEmpty()) {
                     available.resolve(name).filter(AgentMetadata::callable).ifPresent(entries::add);

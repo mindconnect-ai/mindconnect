@@ -23,11 +23,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 public class ExtensionPageAdvice implements ResponseBodyAdvice<Object> {
 
     private final AdminLayoutFactory layoutFactory;
-    private final ExtensionService extensions;
+    private final ExtensionService extensionService;
 
-    public ExtensionPageAdvice(AdminLayoutFactory layoutFactory, ExtensionService extensions) {
+    public ExtensionPageAdvice(AdminLayoutFactory layoutFactory, ExtensionService extensionService) {
         this.layoutFactory = layoutFactory;
-        this.extensions = extensions;
+        this.extensionService = extensionService;
     }
 
     @Override
@@ -43,7 +43,7 @@ public class ExtensionPageAdvice implements ResponseBodyAdvice<Object> {
         // As AdminLayoutAdvice: a page that opens a dialog is still a screen.
         UiNode root = page.getNode();
         if (root == null || AdminLayoutAdvice.LAYOUT_ID.equals(root.getId())) return page;
-        if (extensions.pageOwner(request.getURI().getPath()).isEmpty()) return page;
+        if (extensionService.pageOwner(request.getURI().getPath()).isEmpty()) return page;
         return layoutFactory.current().withLayout(page);
     }
 }

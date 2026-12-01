@@ -27,10 +27,10 @@ final class DirectoryPlugins {
     private DirectoryPlugins() {
     }
 
-    static List<Plugin> of(SessionRuntimeBuilder sessions, PluginRegistry registry, ManagementPart part) {
+    static List<Plugin> of(SessionRuntimeBuilder sessionRuntimeBuilder, PluginRegistry registry, ManagementPart part) {
         List<Plugin> plugins = new ArrayList<>();
         if (part.instructionDirectory != null) {
-            sessions.setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, part.instructionDirectory.toString());
+            sessionRuntimeBuilder.setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, part.instructionDirectory.toString());
         }
         if (part.userHomes) {
             // Installs the instruction files with the homes.
@@ -39,7 +39,7 @@ final class DirectoryPlugins {
             plugins.add(new DirectoryPromptPlugin());
         }
         if (part.skillDirectory != null) {
-            sessions.setting(SkillFilePlugin.USER_SKILLS, part.skillDirectory.toString());
+            sessionRuntimeBuilder.setting(SkillFilePlugin.USER_SKILLS, part.skillDirectory.toString());
         }
         if (part.userHomes || part.skillDirectory != null) {
             plugins.add(new SkillSourcePlugin());
@@ -50,7 +50,7 @@ final class DirectoryPlugins {
         }
         if (part.settingsDirectory != null) {
             plugins.add(new SettingsFilePlugin());
-            sessions.setting(SettingsFilePlugin.USER_SETTINGS, part.settingsDirectory.toString());
+            sessionRuntimeBuilder.setting(SettingsFilePlugin.USER_SETTINGS, part.settingsDirectory.toString());
         }
         if (part.userHomes || part.projectAgents) {
             plugins.add(new ProjectAgentPlugin());
@@ -58,7 +58,7 @@ final class DirectoryPlugins {
         // After the project's: a project's agent of the same name stands in for the user's.
         if (part.userAgentDirectory != null) {
             plugins.add(new UserAgentPlugin());
-            sessions.setting(UserAgentPlugin.USER_AGENTS, part.userAgentDirectory.toString());
+            sessionRuntimeBuilder.setting(UserAgentPlugin.USER_AGENTS, part.userAgentDirectory.toString());
         }
         return plugins;
     }

@@ -245,24 +245,24 @@ public class AdminLayoutFactory {
      * roles existed.
      */
     private boolean shapesCurrentNamespace() {
-        NamespaceService namespaces = namespaceService.getIfAvailable();
+        NamespaceService service = namespaceService.getIfAvailable();
         ScopeSupplier current = scope.getIfAvailable();
-        if (namespaces == null || current == null) return true;
-        return currentUserId().map(user -> namespaces.isAdmin(user, current.namespace())).orElse(true);
+        if (service == null || current == null) return true;
+        return currentUserId().map(user -> service.isAdmin(user, current.namespace())).orElse(true);
     }
 
     /** The switcher's content: the namespaces the current user may work in, and the one the request is in. */
     Optional<AdminLayout.NamespaceSwitch> namespaceSwitch() {
-        NamespaceService namespaces = namespaceService.getIfAvailable();
+        NamespaceService service = namespaceService.getIfAvailable();
         ScopeSupplier current = scope.getIfAvailable();
-        if (namespaces == null || current == null) return Optional.empty();
+        if (service == null || current == null) return Optional.empty();
         UserId user = currentUserId().orElse(null);
         if (user == null) return Optional.empty();
         Namespace active = current.namespace();
         // What this address serves: the namespaces of its brand — the brand's
         // own and the ones its people made. A menu of alternatives the page
         // would refuse is worse than no menu.
-        List<NamespaceDefinition> mine = namespaces.forUser(user, hostNamespace().orElse(null));
+        List<NamespaceDefinition> mine = service.forUser(user, hostNamespace().orElse(null));
         String activeLabel = mine.stream().filter(ns -> ns.id().equals(active)).map(NamespaceDefinition::label)
                 .findFirst().orElse(active.value());
         return Optional.of(new AdminLayout.NamespaceSwitch(active.value(), activeLabel,

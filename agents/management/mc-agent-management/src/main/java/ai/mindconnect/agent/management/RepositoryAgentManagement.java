@@ -21,27 +21,27 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
  */
 public final class RepositoryAgentManagement implements AgentManagement {
 
-    private final AgentRepository agents;
+    private final AgentRepository agentRepository;
 
-    public RepositoryAgentManagement(AgentRepository agents) {
-        this.agents = agents;
+    public RepositoryAgentManagement(AgentRepository agentRepository) {
+        this.agentRepository = agentRepository;
     }
 
     @Override
     public List<ManagedAgent> list() {
-        return agents.findAll().stream()
+        return agentRepository.findAll().stream()
                 .sorted(Comparator.comparing(agent -> agent.definition().name()))
                 .toList();
     }
 
     @Override
     public Optional<ManagedAgent> find(AgentId id) {
-        return agents.find(id);
+        return agentRepository.find(id);
     }
 
     @Override
     public Optional<ManagedAgent> findByName(String name) {
-        return agents.findAll().stream().filter(agent -> agent.definition().name().equals(name)).findFirst();
+        return agentRepository.findAll().stream().filter(agent -> agent.definition().name().equals(name)).findFirst();
     }
 
     @Override
@@ -50,13 +50,13 @@ public final class RepositoryAgentManagement implements AgentManagement {
         AgentId id = agent.id() != null ? agent.id() : AgentId.of(UUID.randomUUID().toString());
         requireFreeName(agent.definition().name(), id);
         Optional<Instant> now = Optional.of(Instant.now());
-        return agents.create(new ManagedAgent(id, identified(agent.definition(), id), agent.group(),
+        return agentRepository.create(new ManagedAgent(id, identified(agent.definition(), id), agent.group(),
                 agent.icon(), agent.welcomeMessage(), agent.status(), now, now, 1));
     }
 
     @Override
     public ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change) {
-        return agents.update(id, stored -> {
+        return agentRepository.update(id, stored -> {
             if (stored.version() != expectedVersion) {
                 throw new ConcurrentModificationException("Agent " + stored.definition().name()
                         + " was changed since version " + expectedVersion);
@@ -72,7 +72,7 @@ public final class RepositoryAgentManagement implements AgentManagement {
 
     @Override
     public ManagedAgent copy(AgentId id) {
-        ManagedAgent original = agents.find(id).orElseThrow(() ->
+        ManagedAgent original = agentRepository.find(id).orElseThrow(() ->
                 new IllegalArgumentException("There is no agent " + id.value()));
         AgentDefinition definition = original.definition();
         return create(new ManagedAgent(null, new AgentDefinition(freeNameLike(definition.name()),
@@ -84,7 +84,7 @@ public final class RepositoryAgentManagement implements AgentManagement {
 
     @Override
     public void delete(AgentId id) {
-        agents.delete(id);
+        agentRepository.delete(id);
     }
 
     /** What agents written before 1.0 carry in their definition: the whole agent once more, in its earlier form. */

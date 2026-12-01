@@ -70,19 +70,19 @@ public class SessionFilesPage extends AdminPage {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     private final SessionId sessionId;
-    private final SessionFileBrowser directories;
+    private final SessionFileBrowser sessionFileBrowser;
     /** Entries rendered so far — the budget for filling folders up front. */
     private int rendered;
 
-    public SessionFilesPage(SessionId sessionId, SessionFileBrowser directories) {
+    public SessionFilesPage(SessionId sessionId, SessionFileBrowser sessionFileBrowser) {
         this.sessionId = sessionId;
-        this.directories = directories;
+        this.sessionFileBrowser = sessionFileBrowser;
     }
 
     @Override
     public UiPage render() {
         UiNode body;
-        List<Path> roots = directories.roots();
+        List<Path> roots = sessionFileBrowser.roots();
         if (roots.isEmpty()) {
             body = UiText.of("files-none", "This session has no directory yet. A chat gets one when it opens, "
                     + "or when a directory is chosen for it.");
@@ -148,7 +148,7 @@ public class SessionFilesPage extends AdminPage {
         if (depth > EAGER_DEPTH || rendered >= EAGER_ENTRIES) {
             return notLoaded(node, root, path);
         }
-        Optional<SessionFileBrowser.Listing> found = directories.list(root, path);
+        Optional<SessionFileBrowser.Listing> found = sessionFileBrowser.list(root, path);
         if (found.isEmpty()) {
             return node.content(muted(nodeId("gone", root, path), "Not found — the folder is gone."));
         }

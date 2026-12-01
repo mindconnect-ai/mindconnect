@@ -34,11 +34,11 @@ record SessionOpenCommand(String agent, String directory) implements Command {
     public CommandResult execute(CommandContext context) {
         Path working = context.directory(directory);
         LocalAgentResolver.FoundAgent found = context.agents().resolve(agent, working);
-        SessionManagement sessions = context.runtime().sessionManagement();
+        SessionManagement sessionManagement = context.runtime().sessionManagement();
         ManagedSession session = found.stored() != null
-                ? sessions.open(sessions.specOn(SessionSpec.LOCAL_USER, found.stored().id()).inDirectory(working))
-                : sessions.open(SessionSpec.of(found.definition()).inDirectory(working)
+                ? sessionManagement.open(sessionManagement.specOn(SessionSpec.LOCAL_USER, found.stored().id()).inDirectory(working))
+                : sessionManagement.open(SessionSpec.of(found.definition()).inDirectory(working)
                         .withMetadata(LocalAgentResolver.SOURCE_METADATA, found.source()));
-        return CommandResult.done(session.id().value(), SessionSummary.of(session, sessions));
+        return CommandResult.done(session.id().value(), SessionSummary.of(session, sessionManagement));
     }
 }

@@ -27,14 +27,14 @@ public class LlmCostService {
 
     private static final Logger log = LoggerFactory.getLogger(LlmCostService.class);
 
-    private final LlmPriceRepository prices;
-    private final LlmConfigRepository configs;
+    private final LlmPriceRepository llmPriceRepository;
+    private final LlmConfigRepository llmConfigRepository;
     /** A price without a model is logged once — they are leftovers, not news on every read. */
     private final AtomicBoolean anyModelLogged = new AtomicBoolean();
 
-    public LlmCostService(LlmPriceRepository prices, LlmConfigRepository configs) {
-        this.prices = Objects.requireNonNull(prices, "prices");
-        this.configs = Objects.requireNonNull(configs, "configs");
+    public LlmCostService(LlmPriceRepository llmPriceRepository, LlmConfigRepository llmConfigRepository) {
+        this.llmPriceRepository = Objects.requireNonNull(llmPriceRepository, "llmPriceRepository");
+        this.llmConfigRepository = Objects.requireNonNull(llmConfigRepository, "llmConfigRepository");
     }
 
     /** What {@code usages} cost together, per currency, and the ones no price covers. */
@@ -52,7 +52,7 @@ public class LlmCostService {
     }
 
     private LlmPriceList priceList() {
-        List<LlmPrice> all = prices.findAll();
+        List<LlmPrice> all = llmPriceRepository.findAll();
         all.stream().filter(LlmPrice::anyModel).findFirst()
                 .filter(price -> anyModelLogged.compareAndSet(false, true))
                 .ifPresent(price -> log.warn("LLM price {} of config '{}' names no model: it prices every model of "
@@ -71,9 +71,9 @@ public class LlmCostService {
 
     /** The config an alias points at; any other name, or one that is not stored, as it is. */
     private String concreteName(String configName) {
-        return configs.findByName(configName).map(config -> {
+        return llmConfigRepository.findByName(configName).map(config -> {
             try {
-                return config.resolveAlias(name -> configs.findByName(name).orElse(null)).name();
+                return config.resolveAlias(name -> llmConfigRepository.findByName(name).orElse(null)).name();
             } catch (IllegalStateException brokenAlias) {
                 // An alias whose target is gone or circular prices nothing: its usage stays unpriced.
                 return configName;

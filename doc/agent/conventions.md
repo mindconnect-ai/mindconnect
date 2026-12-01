@@ -64,6 +64,19 @@ else. A static bag of unrelated functions belongs to the types it operates on.
 | `requestCancel(id)`: request, because the task decides when | `checkExpired()` returning boolean: write `isExpired()` |
 | `markShipped()` on the aggregate, where the state lives | `getAndUpdateAndNotify()`: three verbs, three methods |
 
+## Variables
+
+A variable for one thing is singular and, unless a role says more, named
+after its type, decapitalized; a plural name is for a list, set, map, array or
+stream. Two of one type in one place take their roles (`entryTable`,
+`chunkTable`). The build checks it (`PluralNameRule`, see the last section).
+
+| Bad | Good |
+| --- | --- |
+| `SessionRuntimeBuilder sessions` | `SessionRuntimeBuilder sessionRuntimeBuilder` |
+| `AgentManagement agents` | `AgentManagement agentManagement` |
+| `List<ToolBinding> toolBinding` | `List<ToolBinding> tools`: many things, so the plural stays |
+
 ## Javadoc and comments
 
 The code says what; a comment says **why**, states an invariant or a side
@@ -185,6 +198,7 @@ one fails the build, and the store only shrinks.
 | Conventions | one constructor per class; SLF4J, never `java.util.logging` |
 | Dependencies | the loop knows no session or management, the session level no management; `llm/`, `conversation/`, `filestore/` and the vector store know nothing of `agents/`. Each is an ArchUnit rule and a POM check (`PomDependencyRule`, dependencies and parent), never frozen |
 | Optional dependencies | only a builder (artifact id ending in `-builder`), a starter (`-starter`) or an app (`-app`) declares `<optional>true</optional>`, besides the build tools lombok, spring-boot-devtools and spring-boot-configuration-processor (`OptionalDependencyRule`); the known exceptions are listed by module, each with why, in the area's `OptionalDependencyTest`, and the test fails when one no longer has an optional dependency, so the list only shrinks |
+| Variable names | a field, parameter, local or record component of one thing has no plural name, read from the main sources (`PluralNameRule`); a type whose own name is plural, a string, number or path, and an `Optional` or function are not judged; what cannot change without changing an API is listed in `archunit_store/plural-names.txt`, and the area's `PluralNameTest` fails when a listed one is gone, so the list only shrinks |
 
 The size and coupling rules, and how they count:
 

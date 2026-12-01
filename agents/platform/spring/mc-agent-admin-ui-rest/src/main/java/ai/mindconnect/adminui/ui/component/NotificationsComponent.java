@@ -82,14 +82,14 @@ public final class NotificationsComponent {
                 body.child(entry(notification, now));
             }
         }
-        UiStack actions = UiStack.of(BODY_ID + "-actions").direction(UiStack.Direction.HORIZONTAL).gap(8);
+        UiStack actionStack = UiStack.of(BODY_ID + "-actions").direction(UiStack.Direction.HORIZONTAL).gap(8);
         if (!notifications.isEmpty()) {
-            actions.child(UiAction.secondary(BODY_ID + "-dismiss-all", "Dismiss all").icon("check")
+            actionStack.child(UiAction.secondary(BODY_ID + "-dismiss-all", "Dismiss all").icon("check")
                     .dispatch("POST", API + "/dismiss-all"));
         }
-        actions.child(UiAction.secondary(BODY_ID + "-close", "Close").icon("close")
+        actionStack.child(UiAction.secondary(BODY_ID + "-close", "Close").icon("close")
                 .dispatch("POST", API + "/close"));
-        body.child(actions);
+        body.child(actionStack);
         return body;
     }
 
@@ -114,14 +114,14 @@ public final class NotificationsComponent {
         when.withCssClass("sui-hint notification-when");
         entry.child(when);
 
-        UiStack actions = UiStack.of(id + "-actions").direction(UiStack.Direction.HORIZONTAL).gap(8);
+        UiStack actionStack = UiStack.of(id + "-actions").direction(UiStack.Direction.HORIZONTAL).gap(8);
         if (notification.hasAction()) {
-            actions.child(UiLink.of(id + "-go", notification.actionHref(), notification.actionLabel()));
+            actionStack.child(UiLink.of(id + "-go", notification.actionHref(), notification.actionLabel()));
         }
-        actions.child(UiAction.secondary(id + "-dismiss", "Dismiss").icon("close")
+        actionStack.child(UiAction.secondary(id + "-dismiss", "Dismiss").icon("close")
                 .appearance(UiAction.Appearance.ICON)
                 .dispatch("POST", API + "/" + notification.id().value() + "/dismiss"));
-        entry.child(actions);
+        entry.child(actionStack);
         return entry;
     }
 

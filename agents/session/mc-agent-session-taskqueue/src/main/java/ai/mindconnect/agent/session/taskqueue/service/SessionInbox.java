@@ -23,15 +23,15 @@ import ai.mindconnect.taskqueue.TaskQueue;
  */
 final class SessionInbox {
 
-    private final SessionStore sessions;
+    private final SessionStore sessionStore;
     private final TaskQueue queue;
-    private final TurnTaskMapper turns;
+    private final TurnTaskMapper turnTaskMapper;
     private final SessionTurnOrder order;
 
-    SessionInbox(SessionStore sessions, TaskQueue queue, TurnTaskMapper turns, SessionTurnOrder order) {
-        this.sessions = sessions;
+    SessionInbox(SessionStore sessionStore, TaskQueue queue, TurnTaskMapper turnTaskMapper, SessionTurnOrder order) {
+        this.sessionStore = sessionStore;
         this.queue = queue;
-        this.turns = turns;
+        this.turnTaskMapper = turnTaskMapper;
         this.order = order;
     }
 
@@ -45,21 +45,21 @@ final class SessionInbox {
         }
         WaitingMessage message = new WaitingMessage(UUID.randomUUID().toString(), WaitingMessage.Kind.STEERING,
                 turn.id(), text, Instant.now());
-        return sessions.updateSteering(turn.sessionId(),
+        return sessionStore.updateSteering(turn.sessionId(),
                         steering -> steering.accepts(turn.id()) ? steering.with(message) : steering)
                 .waiting().stream().anyMatch(kept -> kept.id().equals(message.id()));
     }
 
     /** The steering messages, then the follow-ups, each oldest first. */
     List<WaitingMessage> waitingMessages(SessionId sessionId) {
-        return Stream.concat(sessions.findSteering(sessionId).waiting().stream(),
+        return Stream.concat(sessionStore.findSteering(sessionId).waiting().stream(),
                 followUps(sessionId).stream()).toList();
     }
 
     /** A steering message is taken out of the store in one step; a follow-up is cancelled while it is still queued. */
     boolean withdraw(SessionId sessionId, String messageId) {
         AtomicBoolean steering = new AtomicBoolean();
-        sessions.updateSteering(sessionId, kept -> {
+        sessionStore.updateSteering(sessionId, kept -> {
             boolean waits = kept.waiting().stream().anyMatch(message -> message.id().equals(messageId));
             steering.set(waits);
             return waits ? kept.without(message -> message.id().equals(messageId)) : kept;
@@ -81,7 +81,7 @@ final class SessionInbox {
 
     /** A turn cancelled while parked: no worker of it is left to close its steering. */
     void discardSteering(Turn turn) {
-        sessions.updateSteering(turn.sessionId(), steering -> steering.closedFor(turn.id()));
+        sessionStore.updateSteering(turn.sessionId(), steering -> steering.closedFor(turn.id()));
     }
 
     /**
@@ -93,9 +93,9 @@ final class SessionInbox {
         List<WaitingMessage> unfinished = new ArrayList<>();
         Optional<TurnId> next = order.last(sessionId);
         while (next.isPresent()) {
-            Optional<Turn> turn = turns.turn(next.get());
+            Optional<Turn> turn = turnTaskMapper.turn(next.get());
             // A turn cancelled while it stood in line ended without being run: the turns before it may still run.
-            if (turn.isEmpty() || turn.get().status().isFinal() && !turns.cancelledInLine(next.get())) {
+            if (turn.isEmpty() || turn.get().status().isFinal() && !turnTaskMapper.cancelledInLine(next.get())) {
                 break;
             }
             if (!turn.get().status().isFinal()) {
@@ -103,7 +103,7 @@ final class SessionInbox {
                         WaitingMessage.Kind.FOLLOW_UP, TurnId.of(task.id()), TurnTaskMapper.userMessage(task).text(),
                         task.submittedAt())));
             }
-            next = turns.before(next.get());
+            next = turnTaskMapper.before(next.get());
         }
         // The first is the turn under way, or the one whose way is free: no follow-up any more.
         return unfinished.isEmpty() ? unfinished : unfinished.subList(1, unfinished.size());

@@ -40,11 +40,11 @@ final class ConfiguredPrice {
     /** @throws CommandException with {@link ExitCode#WRONG_CALL} for a price or model file that cannot be read */
     static LlmCost cost(Path home, SessionUsage usage) {
         // The configs only say which config an alias points at; no variable of theirs is resolved.
-        InMemoryLlmConfigRepository configs = InMemoryLlmConfigRepository.of(
+        InMemoryLlmConfigRepository inMemoryLlmConfigRepository = InMemoryLlmConfigRepository.of(
                 new ConfiguredModel(EnvVarResolver.system()).configs(home).toArray(LlmConfig[]::new));
-        InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
-        prices(home).forEach(prices::save);
-        return new LlmCostService(prices, configs).cost(SessionUsageMapper.llmUsages(usage));
+        InMemoryLlmPriceRepository inMemoryLlmPriceRepository = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
+        prices(home).forEach(inMemoryLlmPriceRepository::save);
+        return new LlmCostService(inMemoryLlmPriceRepository, inMemoryLlmConfigRepository).cost(SessionUsageMapper.llmUsages(usage));
     }
 
     private static List<LlmPrice> prices(Path home) {

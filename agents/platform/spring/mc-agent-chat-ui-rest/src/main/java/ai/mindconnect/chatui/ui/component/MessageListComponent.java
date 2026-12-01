@@ -417,10 +417,10 @@ public final class MessageListComponent implements UiComponent {
      * while the model is working (see {@code ChatPage#streamStart}).
      */
     public static ai.mindconnect.ui.model.UiNode typingIndicator(String typingId) {
-        var dots = new ai.mindconnect.ui.model.UiSpinner();
-        dots.setTitle("The assistant is typing");
+        var uiSpinner = new ai.mindconnect.ui.model.UiSpinner();
+        uiSpinner.setTitle("The assistant is typing");
         return ai.mindconnect.ui.model.UiStack.of(typingId)
-                .child(dots.withCssClass("chat-typing"))
+                .child(uiSpinner.withCssClass("chat-typing"))
                 .withCssClass("chat-typing-row");
     }
 

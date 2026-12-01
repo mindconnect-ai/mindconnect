@@ -22,17 +22,17 @@ public class OAuthProviderContributions {
 
     private static final Logger log = LoggerFactory.getLogger(OAuthProviderContributions.class);
 
-    private final OAuthProviderRepository providers;
+    private final OAuthProviderRepository oauthProviderRepository;
     private final List<OAuthProviderContribution> contributions;
 
     /** What the classpath offers. */
-    public OAuthProviderContributions(OAuthProviderRepository providers) {
-        this(providers, fromClasspath());
+    public OAuthProviderContributions(OAuthProviderRepository oauthProviderRepository) {
+        this(oauthProviderRepository, fromClasspath());
     }
 
-    public OAuthProviderContributions(OAuthProviderRepository providers,
+    public OAuthProviderContributions(OAuthProviderRepository oauthProviderRepository,
                                       List<OAuthProviderContribution> contributions) {
-        this.providers = Objects.requireNonNull(providers, "providers");
+        this.oauthProviderRepository = Objects.requireNonNull(oauthProviderRepository, "oauthProviderRepository");
         this.contributions = contributions == null ? List.of() : List.copyOf(contributions);
     }
 
@@ -58,7 +58,7 @@ public class OAuthProviderContributions {
                 // shareable registration, waiting for the operator to make one.
                 continue;
             }
-            Optional<OAuthProvider> existing = providers.findByName(provider.name());
+            Optional<OAuthProvider> existing = oauthProviderRepository.findByName(provider.name());
             if (existing.isPresent()) {
                 // Theirs now, not ours — except for the credentials the operator
                 // hands in through the environment: those are their decision of
@@ -67,7 +67,7 @@ public class OAuthProviderContributions {
                 if (refreshed.equals(existing.get())) {
                     continue;
                 }
-                providers.save(refreshed);
+                oauthProviderRepository.save(refreshed);
                 stored.add(refreshed.name());
                 log.info("The OAuth provider '{}' now uses the operator's client id", refreshed.name());
                 continue;
@@ -78,7 +78,7 @@ public class OAuthProviderContributions {
                         + "jar is a public client and cannot keep one. Storing it without.", provider.name());
                 provider = provider.withClientSecret(null);
             }
-            providers.save(provider);
+            oauthProviderRepository.save(provider);
             stored.add(provider.name());
             log.info("Registered the OAuth provider '{}' from the classpath", provider.name());
         }

@@ -49,8 +49,8 @@ public class UserSetup {
      */
     public int run(UserId user) {
         Objects.requireNonNull(user, "user");
-        NotificationService notifications = this.notifications.getIfAvailable();
-        if (notifications == null || checks.isEmpty()) {
+        NotificationService notificationService = this.notifications.getIfAvailable();
+        if (notificationService == null || checks.isEmpty()) {
             return 0;
         }
         int raised = 0;
@@ -59,8 +59,8 @@ public class UserSetup {
                 List<Notification.Draft> pending = check.run(user);
                 Set<String> keys = pending.stream().map(Notification.Draft::key)
                         .filter(Objects::nonNull).collect(Collectors.toSet());
-                notifications.resolveOthers(user, check.keyPrefix(), keys);
-                raised += notifications.raiseAll(user, pending).size();
+                notificationService.resolveOthers(user, check.keyPrefix(), keys);
+                raised += notificationService.raiseAll(user, pending).size();
             } catch (RuntimeException e) {
                 log.warn("Setup check {} failed for {} — skipped", check.getClass().getSimpleName(), user.value(), e);
             }

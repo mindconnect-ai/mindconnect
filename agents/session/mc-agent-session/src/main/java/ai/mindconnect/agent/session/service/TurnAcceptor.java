@@ -30,29 +30,29 @@ public final class TurnAcceptor {
     /** A turn that was accepted, and the message that opens it. */
     public record Accepted(Turn turn, TurnMessage userMessage) { }
 
-    private final SessionStore sessions;
+    private final SessionStore sessionStore;
     private final Supplier<List<ModelSettingsResolver>> modelSettings;
-    private final HookRunner hooks;
+    private final HookRunner hookRunner;
 
-    public TurnAcceptor(SessionStore sessions,
-                 Supplier<List<ModelSettingsResolver>> modelSettings, HookRunner hooks) {
-        this.sessions = sessions;
+    public TurnAcceptor(SessionStore sessionStore,
+                 Supplier<List<ModelSettingsResolver>> modelSettings, HookRunner hookRunner) {
+        this.sessionStore = sessionStore;
         this.modelSettings = modelSettings;
-        this.hooks = hooks;
+        this.hookRunner = hookRunner;
     }
 
     /** Refuses at once what can be known at once: a session or an agent that does not exist, input a guard rejects. */
     public Accepted accept(TurnRequest submitted) {
-        Session session = sessions.find(submitted.sessionId()).orElseThrow(() ->
+        Session session = sessionStore.find(submitted.sessionId()).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + submitted.sessionId().value()));
-        TurnAdmission admission = hooks.run(SessionHook.TURN_INPUT, new TurnInput(session, submitted),
+        TurnAdmission admission = hookRunner.run(SessionHook.TURN_INPUT, new TurnInput(session, submitted),
                 input -> new TurnAdmission.Admitted(input.request()));
         if (admission instanceof TurnAdmission.Refused refused) {
             throw new TurnRefusedException(refused.reason());
         }
         TurnRequest request = ((TurnAdmission.Admitted) admission).request();
         // Read again: a hook may have brought the session up to date, as management does with a stored agent.
-        AgentDefinition agent = agentOf(sessions.find(session.id()).orElse(session));
+        AgentDefinition agent = agentOf(sessionStore.find(session.id()).orElse(session));
         Turn turn = new Turn(TurnId.of(UUID.randomUUID().toString()), Optional.empty(), session.id(),
                 agent.withModelSettings(ModelSettingsResolver.effective(agent.modelSettings(), session,
                         modelSettings.get())),

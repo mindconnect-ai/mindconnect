@@ -104,7 +104,7 @@ public final class LeadAgentDemo {
             Session session = runtime.openSession(lead);
             Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.id(), "lead"));
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
-            try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 if (fromLead && event.turnId().isPresent() && !leadTurns.containsKey(event.turnId().get())) {
                     leadTurns.put(event.turnId().get(), leadTurns.size() + 1);

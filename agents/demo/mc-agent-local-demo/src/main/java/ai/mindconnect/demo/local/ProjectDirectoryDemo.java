@@ -112,7 +112,7 @@ public final class ProjectDirectoryDemo {
             Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
 
             Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.id(), coder.name()));
-            try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
                         agentBySession.get(event.sessionId()), skill.name(), skill.origin()));
                 switch (event.event()) {

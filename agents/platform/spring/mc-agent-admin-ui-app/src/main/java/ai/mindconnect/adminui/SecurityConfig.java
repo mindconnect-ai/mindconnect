@@ -107,7 +107,7 @@ public class SecurityConfig {
     @ConditionalOnProperty(name = "mindconnect.auth.enabled", havingValue = "true")
     SecurityFilterChain securedFilterChain(
             HttpSecurity http,
-            ClientRegistrationRepository clientRegistrations,
+            ClientRegistrationRepository clientRegistrationRepository,
             UserRecorder userRecorder,
             NamespaceOnboarding onboarding) throws Exception {
 
@@ -164,7 +164,7 @@ public class SecurityConfig {
                 // and bounces to the IdP, so allowing GET here is acceptable and
                 // keeps logout inside the server-rendered UiNode model (no JS).
                 .logoutRequestMatcher(new AntPathRequestMatcher("/admin/logout", "GET"))
-                .logoutSuccessHandler(oidcLogoutSuccessHandler(clientRegistrations))
+                .logoutSuccessHandler(oidcLogoutSuccessHandler(clientRegistrationRepository))
             )
             .csrf(csrf -> csrf
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())

@@ -15,15 +15,15 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
  */
 public final class ManagedAgentResolver implements AgentResolver {
 
-    private final AgentManagement agents;
+    private final AgentManagement agentManagement;
 
-    public ManagedAgentResolver(AgentManagement agents) {
-        this.agents = agents;
+    public ManagedAgentResolver(AgentManagement agentManagement) {
+        this.agentManagement = agentManagement;
     }
 
     @Override
     public List<AgentDefinition> all() {
-        return agents.list().stream()
+        return agentManagement.list().stream()
                 .filter(agent -> agent.status() == ManagedAgent.Status.ACTIVE)
                 .map(ManagedAgent::definition)
                 .toList();
@@ -31,7 +31,7 @@ public final class ManagedAgentResolver implements AgentResolver {
 
     @Override
     public Optional<AgentDefinition> resolve(String agentName) {
-        return agents.findByName(agentName)
+        return agentManagement.findByName(agentName)
                 .filter(agent -> agent.status() == ManagedAgent.Status.ACTIVE)
                 .map(ManagedAgent::definition);
     }

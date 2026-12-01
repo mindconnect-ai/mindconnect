@@ -78,21 +78,21 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
             "/css/", "/js/", "/sui/", "/sui-ext/", "/img/", "/branding/", "/webjars/",
             "/.well-known/");
 
-    private final NamespaceService namespaces;
+    private final NamespaceService namespaceService;
     private final ScopeSupplier scope;
     private final Predicate<String> userRoutes;
 
-    public NamespaceAccessInterceptor(NamespaceService namespaces, ScopeSupplier scope) {
-        this(namespaces, scope, path -> false);
+    public NamespaceAccessInterceptor(NamespaceService namespaceService, ScopeSupplier scope) {
+        this(namespaceService, scope, path -> false);
     }
 
     /**
      * @param userRoutes whether a path is a route an extension that is on in
      *                   the current namespace opens to its users
      */
-    public NamespaceAccessInterceptor(NamespaceService namespaces, ScopeSupplier scope,
+    public NamespaceAccessInterceptor(NamespaceService namespaceService, ScopeSupplier scope,
                                       Predicate<String> userRoutes) {
-        this.namespaces = Objects.requireNonNull(namespaces, "namespaces");
+        this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
         this.scope = Objects.requireNonNull(scope, "scope");
         this.userRoutes = Objects.requireNonNull(userRoutes, "userRoutes");
     }
@@ -105,8 +105,8 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
         UserId user = signedIn();
         if (user == null) return true;
         Namespace namespace = scope.namespace();
-        if (namespaces.isAdmin(user, namespace)) return true;
-        if (userRoutes.test(path) && namespaces.role(user, namespace).isPresent()) return true;
+        if (namespaceService.isAdmin(user, namespace)) return true;
+        if (userRoutes.test(path) && namespaceService.role(user, namespace).isPresent()) return true;
         response.sendError(HttpServletResponse.SC_FORBIDDEN,
                 "Only an admin of '" + namespace.value() + "' may do that");
         return false;

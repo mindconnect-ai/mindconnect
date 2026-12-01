@@ -43,11 +43,11 @@ public final class ExtensionToolRegistry implements ToolRegistry {
     private static final Logger log = LoggerFactory.getLogger(ExtensionToolRegistry.class);
 
     private final ToolRegistry delegate;
-    private final ExtensionService extensions;
+    private final ExtensionService extensionService;
 
-    public ExtensionToolRegistry(ToolRegistry delegate, ExtensionService extensions) {
+    public ExtensionToolRegistry(ToolRegistry delegate, ExtensionService extensionService) {
         this.delegate = delegate;
-        this.extensions = extensions;
+        this.extensionService = extensionService;
     }
 
     @Override
@@ -81,7 +81,7 @@ public final class ExtensionToolRegistry implements ToolRegistry {
     /** The patterns of the extensions that are off here — one pass over the stores per call. */
     private Set<String> hiddenPatterns() {
         try {
-            return extensions.hiddenToolPatterns();
+            return extensionService.hiddenToolPatterns();
         } catch (IllegalStateException noScope) {
             // No namespace bound to this thread: nobody has decided anything here.
             log.debug("No scope while resolving tools — extension decisions not applied");

@@ -28,13 +28,13 @@ class OpenAiConfigSeed implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(OpenAiConfigSeed.class);
     private static final String KEY = "${OPENAI_API_KEY}";
 
-    private final LlmConfigRepository configs;
+    private final LlmConfigRepository llmConfigRepository;
     private final ThreadBoundLlmScopeSupplier scope;
     private final String namespace;
 
-    OpenAiConfigSeed(LlmConfigRepository configs, ThreadBoundLlmScopeSupplier scope,
+    OpenAiConfigSeed(LlmConfigRepository llmConfigRepository, ThreadBoundLlmScopeSupplier scope,
                      @Value("${mindconnect.llm.seed-namespace:default}") String namespace) {
-        this.configs = configs;
+        this.llmConfigRepository = llmConfigRepository;
         this.scope = scope;
         this.namespace = namespace;
     }
@@ -43,8 +43,8 @@ class OpenAiConfigSeed implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         scope.runIn(namespace, () -> {
             for (LlmConfig config : seeds()) {
-                if (configs.findByName(config.name()).isEmpty()) {
-                    configs.save(config);
+                if (llmConfigRepository.findByName(config.name()).isEmpty()) {
+                    llmConfigRepository.save(config);
                     log.info("Seeded LLM config '{}' ({}) in namespace '{}'", config.name(), config.model(), namespace);
                 }
             }

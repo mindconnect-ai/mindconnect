@@ -23,13 +23,13 @@ public class DefaultLlmTranscriptionGateway implements LlmTranscriptionGateway {
 
     private final LlmConfigRepository configRepository;
     private final LlmTranscriptionModel transcriptionModel;
-    private final SecretResolver secrets;
+    private final SecretResolver secretResolver;
 
     public DefaultLlmTranscriptionGateway(LlmConfigRepository configRepository,
-                                          LlmTranscriptionModel transcriptionModel, SecretResolver secrets) {
+                                          LlmTranscriptionModel transcriptionModel, SecretResolver secretResolver) {
         this.configRepository = configRepository;
         this.transcriptionModel = transcriptionModel;
-        this.secrets = secrets;
+        this.secretResolver = secretResolver;
     }
 
     @Override
@@ -60,6 +60,6 @@ public class DefaultLlmTranscriptionGateway implements LlmTranscriptionGateway {
             throw new IllegalStateException("LLM config '" + configName + "' is a "
                     + config.type() + " config, not a speech-to-text one");
         }
-        return secrets.resolve(config);
+        return secretResolver.resolve(config);
     }
 }

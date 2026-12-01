@@ -41,25 +41,25 @@ final class AgentForm {
      */
     ManagedAgent agent(ManagedAgent agent, FormBody body) {
         AgentDefinition stored = agent.definition();
-        AgentDefinition settings = stored.withSubAgents(body.strList("subAgents"));
-        settings = AgentMetadata.withCallable(settings,
+        AgentDefinition agentDefinition = stored.withSubAgents(body.strList("subAgents"));
+        agentDefinition = AgentMetadata.withCallable(agentDefinition,
                 body.bool(AgentMetadata.CALLABLE, AgentMetadata.callable(stored)));
-        settings = ResponseReviewPlugin.withReviewers(settings, body.strList("responseReviewers"));
+        agentDefinition = ResponseReviewPlugin.withReviewers(agentDefinition, body.strList("responseReviewers"));
         // Blank is the default page: no entry, so a later default reaches this agent too.
         Integer page = body.numOrNull(AgentFormComponent.MAX_TOOL_RESULT_CHARS);
         if (page != null && page > 0) {
-            settings = settings.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS, page);
+            agentDefinition = agentDefinition.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS, page);
         } else if (body.str(AgentFormComponent.MAX_TOOL_RESULT_CHARS) != null) {
-            settings = settings.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS, null);
+            agentDefinition = agentDefinition.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS, null);
         }
-        settings = switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
-            case AgentSetting.NONE -> settings.withSkills(List.of());
-            case AgentSetting.SPECIFIC -> settings.withSkills(body.strList("skills"));
-            default -> settings.withEverySkill();
+        agentDefinition = switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
+            case AgentSetting.NONE -> agentDefinition.withSkills(List.of());
+            case AgentSetting.SPECIFIC -> agentDefinition.withSkills(body.strList("skills"));
+            default -> agentDefinition.withEverySkill();
         };
         Optional<Map<String, Object>> memory = memory(body);
         if (memory.isPresent()) {
-            settings = settings.withMetadata(MemoryPlugin.MEMORY, memory.get());
+            agentDefinition = agentDefinition.withMetadata(MemoryPlugin.MEMORY, memory.get());
         }
         ModelSettings model = stored.modelSettings();
         String llm = body.str("llmConfigName");
@@ -72,7 +72,7 @@ final class AgentForm {
                         model.maxOutputTokens(), model.reasoningEffort(), model.extra()),
                 stored.tools(),
                 body.num("maxIterations", stored.maxRounds()),
-                settings.metadata());
+                agentDefinition.metadata());
         String group = body.str("group");
         String icon = body.str("icon");
         return agent.withDefinition(definition).shownAs(

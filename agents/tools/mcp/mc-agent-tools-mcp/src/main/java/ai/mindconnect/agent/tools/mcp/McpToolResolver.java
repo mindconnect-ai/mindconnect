@@ -50,11 +50,11 @@ public final class McpToolResolver implements ToolResolver, AutoCloseable {
     public static McpToolResolver of(List<McpServer> server) {
         ScopeSupplier scope = ScopeSupplier.local();
         McpProxy proxy = new SdkMcpProxy();
-        McpSessionRegistry connections = new McpSessionRegistry(proxy);
+        McpSessionRegistry mcpSessionRegistry = new McpSessionRegistry(proxy);
         LocalMcpGateway gateway = new LocalMcpGateway(
                 new InMemoryMcpServerRepository(server.stream().map(McpServer::registration).toList()),
-                proxy, connections, new InMemoryMcpDiscoveryStore(), scope, "none", new McpStartPolicy(true, false));
-        return over(gateway, scope, List.of(gateway, connections));
+                proxy, mcpSessionRegistry, new InMemoryMcpDiscoveryStore(), scope, "none", new McpStartPolicy(true, false));
+        return over(gateway, scope, List.of(gateway, mcpSessionRegistry));
     }
 
     /**

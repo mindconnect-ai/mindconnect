@@ -35,15 +35,15 @@ public class InitialDataLoader implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(InitialDataLoader.class);
 
     private final NamespaceSeeding seeding;
-    private final MigrationService migrations;
+    private final MigrationService migrationService;
     private final ScopeSupplier scope;
     private final Namespace startupNamespace;
 
-    public InitialDataLoader(NamespaceSeeding seeding, MigrationService migrations,
+    public InitialDataLoader(NamespaceSeeding seeding, MigrationService migrationService,
                              ObjectProvider<ScopeSupplier> scope,
                              @Value("${mindconnect.namespace:local}") String startupNamespace) {
         this.seeding = seeding;
-        this.migrations = migrations;
+        this.migrationService = migrationService;
         this.scope = scope.getIfAvailable();
         this.startupNamespace = new Namespace(startupNamespace);
     }
@@ -58,7 +58,7 @@ public class InitialDataLoader implements ApplicationRunner {
     public void load() {
         seeding.ensure(startupNamespace);
         try {
-            List<String> changed = migrations.pending().stream()
+            List<String> changed = migrationService.pending().stream()
                     .filter(pending -> pending.status() == MigrationService.Status.CHANGED)
                     .map(MigrationService.PendingMigration::id)
                     .toList();

@@ -48,21 +48,21 @@ public final class SessionLifecycle implements SessionEventListener {
     private static final String TITLE_FOUND = "session.title";
     private static final Duration IDLE = Duration.ofMinutes(10);
 
-    private final SessionRepository sessions;
+    private final SessionRepository sessionRepository;
     private final Function<SessionId, Optional<Turn>> unfinishedTurn;
     private final Function<SessionId, List<Interruption>> openInterruptions;
     private final Function<TurnRequest, TurnId> submit;
-    private final ChannelRegistry channels = new ChannelRegistry().withIdleEviction(IDLE);
+    private final ChannelRegistry channelRegistry = new ChannelRegistry().withIdleEviction(IDLE);
 
     /**
      * @param unfinishedTurn       the turn of a session that has not ended, if there is one
      * @param openInterruptions what waits for an answer in a session and every session beneath it
      * @param submit            starts a turn in a session, as the runtime's turn service does
      */
-    public SessionLifecycle(SessionRepository sessions, Function<SessionId, Optional<Turn>> unfinishedTurn,
+    public SessionLifecycle(SessionRepository sessionRepository, Function<SessionId, Optional<Turn>> unfinishedTurn,
                             Function<SessionId, List<Interruption>> openInterruptions,
                             Function<TurnRequest, TurnId> submit) {
-        this.sessions = sessions;
+        this.sessionRepository = sessionRepository;
         this.unfinishedTurn = unfinishedTurn;
         this.openInterruptions = openInterruptions;
         this.submit = submit;
@@ -114,7 +114,7 @@ public final class SessionLifecycle implements SessionEventListener {
         if (session.parentId().isEmpty() && status != storedStatus(session)) {
             // Two events of one tree may find the same status at once: the user is told by whoever changes it.
             AtomicBoolean kept = new AtomicBoolean();
-            sessions.update(session.id(), stored -> {
+            sessionRepository.update(session.id(), stored -> {
                 if (storedStatus(stored) == status) {
                     return stored;
                 }
@@ -131,14 +131,14 @@ public final class SessionLifecycle implements SessionEventListener {
     }
 
     Subscription subscribe(UserId user, SessionLifecycleListener listener) {
-        var channel = channels.<SessionLifecycleEvent>channel(user.value());
+        var channel = channelRegistry.<SessionLifecycleEvent>channel(user.value());
         return channel.subscribe(channel.lastSeq(), event -> listener.onEvent(event.value()))::close;
     }
 
     /** Tells the session's user; nobody, for a session nobody owns. */
     void tell(UserId user, SessionLifecycleEvent event) {
         if (user != null) {
-            channels.<SessionLifecycleEvent>channel(user.value()).publish(event);
+            channelRegistry.<SessionLifecycleEvent>channel(user.value()).publish(event);
         }
     }
 
@@ -155,7 +155,7 @@ public final class SessionLifecycle implements SessionEventListener {
             case SessionStreamEvent.Done done -> changed(event);
             case SessionStreamEvent.BrokenOff brokenOff -> changed(event);
             case SessionStreamEvent.Other other when TITLE_FOUND.equals(event.kind()) ->
-                    sessions.find(event.sessionId()).ifPresent(session -> tell(session.userId(),
+                    sessionRepository.find(event.sessionId()).ifPresent(session -> tell(session.userId(),
                             new SessionLifecycleEvent.Renamed(session.id(),
                                     String.valueOf(event.details().get("title")))));
             default -> { }
@@ -180,9 +180,9 @@ public final class SessionLifecycle implements SessionEventListener {
 
     /** The session at the top of the tree this one is in. */
     private Optional<Session> topOf(SessionId sessionId) {
-        Optional<Session> session = sessions.find(sessionId);
+        Optional<Session> session = sessionRepository.find(sessionId);
         while (session.isPresent() && session.get().parentId().isPresent()) {
-            session = session.get().parentId().flatMap(sessions::find);
+            session = session.get().parentId().flatMap(sessionRepository::find);
         }
         return session;
     }

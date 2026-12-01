@@ -56,13 +56,13 @@ public class TranscriptionApiController {
     /** Upper bound for the polling endpoint's optional wait. */
     private static final int MAX_WAIT_SECONDS = 60;
 
-    private final TranscriptionJobService jobs;
+    private final TranscriptionJobService transcriptionJobService;
     private final TranscriptionChannels channels;
     private final ObjectMapper objectMapper;
 
-    public TranscriptionApiController(TranscriptionJobService jobs, TranscriptionChannels channels,
+    public TranscriptionApiController(TranscriptionJobService transcriptionJobService, TranscriptionChannels channels,
                                       ObjectMapper objectMapper) {
-        this.jobs = jobs;
+        this.transcriptionJobService = transcriptionJobService;
         this.channels = channels;
         this.objectMapper = objectMapper;
     }
@@ -83,7 +83,7 @@ public class TranscriptionApiController {
             return ResponseEntity.badRequest().build();
         }
         String filename = file.getOriginalFilename() == null ? "recording.webm" : file.getOriginalFilename();
-        TranscriptionJobService.Job job = jobs.submit(TranscriptionJobService.Submission.of(file.getBytes(), filename)
+        TranscriptionJobService.Job job = transcriptionJobService.submit(TranscriptionJobService.Submission.of(file.getBytes(), filename)
                 .contentType(file.getContentType())
                 .configName(model)
                 .language(language)
@@ -111,8 +111,8 @@ public class TranscriptionApiController {
             @RequestParam(value = "wait", required = false) Integer wait,
             @CurrentUser UserId caller) {
         Optional<TaskRecord> found = wait == null || wait <= 0
-                ? jobs.find(taskId)
-                : jobs.await(taskId, Duration.ofSeconds(Math.min(wait, MAX_WAIT_SECONDS)));
+                ? transcriptionJobService.find(taskId)
+                : transcriptionJobService.await(taskId, Duration.ofSeconds(Math.min(wait, MAX_WAIT_SECONDS)));
         if (found.isEmpty()) return ResponseEntity.notFound().build();
 
         TaskRecord task = found.get();
@@ -130,7 +130,7 @@ public class TranscriptionApiController {
             @PathVariable String taskId,
             @RequestParam(value = "afterSeq", required = false) Long afterSeq,
             @CurrentUser UserId caller) {
-        Optional<TaskRecord> found = jobs.find(taskId);
+        Optional<TaskRecord> found = transcriptionJobService.find(taskId);
         if (found.isEmpty() || !mayRead(found.get(), caller)) {
             return ResponseEntity.notFound().build();
         }
@@ -170,7 +170,7 @@ public class TranscriptionApiController {
     }
 
     private TranscriptionJobResult describe(TaskRecord task) {
-        LlmTranscriptionResult result = jobs.resultOf(task).orElse(null);
+        LlmTranscriptionResult result = transcriptionJobService.resultOf(task).orElse(null);
         return new TranscriptionJobResult(
                 task.id(),
                 task.status().name().toLowerCase(java.util.Locale.ROOT),
@@ -196,7 +196,7 @@ public class TranscriptionApiController {
     private TranscriptionEvent fromRecord(TaskRecord task) {
         String status = task.status().name().toLowerCase(java.util.Locale.ROOT);
         if (task.status() == TaskStatus.COMPLETED) {
-            LlmTranscriptionResult result = jobs.resultOf(task).orElse(null);
+            LlmTranscriptionResult result = transcriptionJobService.resultOf(task).orElse(null);
             return result == null ? TranscriptionEvent.status(status)
                     : TranscriptionEvent.completed(result.text(), result.language());
         }

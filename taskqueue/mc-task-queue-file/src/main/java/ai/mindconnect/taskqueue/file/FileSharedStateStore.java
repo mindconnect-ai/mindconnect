@@ -20,14 +20,14 @@ public final class FileSharedStateStore implements SharedStateStore, AutoCloseab
     private static final String ID = "id";
     private static final String VALUES = "values";
 
-    private final JsonDirectory files;
+    private final JsonDirectory jsonDirectory;
     private final Map<String, Map<String, Object>> byId = new HashMap<>();
 
     /** Opens {@code directory}, creating it if needed, and reads what a previous run left there. */
     @SuppressWarnings("unchecked")
     public FileSharedStateStore(Path directory, JsonMapperFactory json) {
-        this.files = new JsonDirectory(directory, json);
-        for (Map<String, Object> document : files.readAll(Map.class)) {
+        this.jsonDirectory = new JsonDirectory(directory, json);
+        for (Map<String, Object> document : jsonDirectory.readAll(Map.class)) {
             byId.put((String) document.get(ID), new LinkedHashMap<>((Map<String, Object>) document.get(VALUES)));
         }
     }
@@ -42,7 +42,7 @@ public final class FileSharedStateStore implements SharedStateStore, AutoCloseab
     @Override
     public synchronized void put(String id, String key, Object value) {
         scope(id).put(key, value);
-        files.write(id, Map.of(ID, id, VALUES, byId.get(id)));
+        jsonDirectory.write(id, Map.of(ID, id, VALUES, byId.get(id)));
     }
 
     @Override
@@ -59,14 +59,14 @@ public final class FileSharedStateStore implements SharedStateStore, AutoCloseab
     public synchronized int clear(String id) {
         Map<String, Object> gone = byId.remove(id);
         if (gone == null) return 0;
-        files.delete(id);
+        jsonDirectory.delete(id);
         return gone.size();
     }
 
     /** Releases the directory; the store is not to be used afterwards. */
     @Override
     public synchronized void close() {
-        files.close();
+        jsonDirectory.close();
     }
 
     private Map<String, Object> scope(String id) {

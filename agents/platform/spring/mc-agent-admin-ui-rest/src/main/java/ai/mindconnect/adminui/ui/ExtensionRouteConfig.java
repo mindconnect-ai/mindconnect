@@ -22,22 +22,22 @@ import java.util.Optional;
 @Configuration(proxyBeanMethods = false)
 public class ExtensionRouteConfig implements WebMvcConfigurer {
 
-    private final ExtensionService extensions;
+    private final ExtensionService extensionService;
 
-    public ExtensionRouteConfig(ExtensionService extensions) {
-        this.extensions = extensions;
+    public ExtensionRouteConfig(ExtensionService extensionService) {
+        this.extensionService = extensionService;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new Guard(extensions));
+        registry.addInterceptor(new Guard(extensionService));
     }
 
     static final class Guard implements HandlerInterceptor {
-        private final ExtensionService extensions;
+        private final ExtensionService extensionService;
 
-        Guard(ExtensionService extensions) {
-            this.extensions = extensions;
+        Guard(ExtensionService extensionService) {
+            this.extensionService = extensionService;
         }
 
         @Override
@@ -45,7 +45,7 @@ public class ExtensionRouteConfig implements WebMvcConfigurer {
                 throws java.io.IOException {
             Optional<ExtensionService.Status> owner;
             try {
-                owner = extensions.routeOwner(request.getRequestURI());
+                owner = extensionService.routeOwner(request.getRequestURI());
             } catch (IllegalStateException noScope) {
                 return true;   // nothing bound, nothing decided
             }

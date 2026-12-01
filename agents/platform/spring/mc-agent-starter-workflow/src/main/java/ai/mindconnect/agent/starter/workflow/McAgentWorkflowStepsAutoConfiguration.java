@@ -54,7 +54,7 @@ public class McAgentWorkflowStepsAutoConfiguration {
 
     @Bean
     ToolInvoker workflowToolInvoker(ToolRegistry toolRegistry, ObjectProvider<ScopeSupplier> scope) {
-        WorkflowCaller callers = new WorkflowCaller(scope.getIfAvailable());
+        WorkflowCaller workflowCaller = new WorkflowCaller(scope.getIfAvailable());
         ToolInvoker invoker = new ToolInvoker() {
             @Override
             public String call(String toolName, java.util.Map<String, Object> arguments) {
@@ -73,7 +73,7 @@ public class McAgentWorkflowStepsAutoConfiguration {
                 String toolName = binding.name();
                 // The scope the run was started with; else the request's user;
                 // else the workflow user, who owns no chat.
-                ToolCallScope caller = callers.of(scope)
+                ToolCallScope caller = workflowCaller.of(scope)
                         .orElseGet(() -> ToolCallScope.detached(UserId.of(WorkflowAgentCalls.WORKFLOW_USER)));
                 Tool tool = toolRegistry
                         .resolve(binding, Optional.of(caller))

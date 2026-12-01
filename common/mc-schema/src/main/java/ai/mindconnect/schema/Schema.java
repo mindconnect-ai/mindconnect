@@ -82,9 +82,9 @@ public class Schema {
     public static Schema bool()    { return of(Type.BOOLEAN); }
     public static Schema object()  { return of(Type.OBJECT); }
 
-    public static Schema array(Schema items) {
+    public static Schema array(Schema schema) {
         Schema s = of(Type.ARRAY);
-        s.items = items;
+        s.items = schema;
         return s;
     }
 

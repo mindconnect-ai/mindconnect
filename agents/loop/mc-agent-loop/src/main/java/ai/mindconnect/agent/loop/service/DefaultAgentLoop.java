@@ -105,10 +105,10 @@ public final class DefaultAgentLoop implements AgentLoop {
      * events the model call reports through the same listener.
      */
     private static TurnContext withGuardedListener(TurnContext turn) {
-        TurnEventListener events = turn.events();
+        TurnEventListener turnEventListener = turn.events();
         TurnEventListener guarded = event -> {
             try {
-                events.onEvent(event);
+                turnEventListener.onEvent(event);
             } catch (RuntimeException e) {
                 log.warn("Turn event listener failed on {}: {}", event.getClass().getSimpleName(), e.toString());
             }

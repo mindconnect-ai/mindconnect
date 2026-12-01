@@ -25,18 +25,18 @@ import java.util.List;
 @Tag(name = "Prices", description = "Manage the price periods of the LLM configs")
 class LlmPriceController {
 
-    private final LlmPriceRepository prices;
+    private final LlmPriceRepository llmPriceRepository;
     private final LlmPriceService service;
 
-    LlmPriceController(LlmPriceRepository prices, LlmPriceService service) {
-        this.prices = prices;
+    LlmPriceController(LlmPriceRepository llmPriceRepository, LlmPriceService service) {
+        this.llmPriceRepository = llmPriceRepository;
         this.service = service;
     }
 
     @Operation(summary = "The price periods, of one config or of all")
     @GetMapping
     List<LlmPrice> list(@PathVariable String namespace, @RequestParam(required = false) String config) {
-        return config == null ? prices.findAll() : service.pricesOf(config);
+        return config == null ? llmPriceRepository.findAll() : service.pricesOf(config);
     }
 
     @Operation(summary = "Create or replace a price period", description = "Periods of one config and model must not overlap.")

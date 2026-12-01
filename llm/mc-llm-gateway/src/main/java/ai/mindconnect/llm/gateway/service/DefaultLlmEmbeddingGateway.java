@@ -14,18 +14,18 @@ public class DefaultLlmEmbeddingGateway implements LlmEmbeddingGateway {
 
     private final LlmConfigRepository configRepository;
     private final LlmEmbeddingModel embeddingModel;
-    private final SecretResolver secrets;
+    private final SecretResolver secretResolver;
 
     public DefaultLlmEmbeddingGateway(LlmConfigRepository configRepository, LlmEmbeddingModel embeddingModel,
-                                      SecretResolver secrets) {
+                                      SecretResolver secretResolver) {
         this.configRepository = configRepository;
         this.embeddingModel = embeddingModel;
-        this.secrets = secrets;
+        this.secretResolver = secretResolver;
     }
 
     @Override
     public List<float[]> embed(String configName, List<String> texts) {
-        LlmConfig config = secrets.resolve(configRepository.findResolvedByName(configName)
+        LlmConfig config = secretResolver.resolve(configRepository.findResolvedByName(configName)
                 .orElseThrow(() -> new UnknownLlmConfigException(configName)));
         return embeddingModel.embed(LlmModelRequestMapper.endpoint(config), config.model(), texts);
     }

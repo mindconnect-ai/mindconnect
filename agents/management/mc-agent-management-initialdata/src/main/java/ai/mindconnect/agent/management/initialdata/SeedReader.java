@@ -68,11 +68,11 @@ public final class SeedReader {
     }
 
     public List<ManagedAgent> agents() {
-        AgentJson files = new AgentJson(objectMapper);
+        AgentJson agentJson = new AgentJson(objectMapper);
         List<ManagedAgent> seeds = new ArrayList<>();
         for (InitialData entry : entriesAt.apply(AGENTS)) {
             try {
-                seeds.add(files.read(text(entry)));
+                seeds.add(agentJson.read(text(entry)));
             } catch (Exception e) {
                 log.warn("Failed to read an agent from {}: {}", entry.name(), e.getMessage());
             }

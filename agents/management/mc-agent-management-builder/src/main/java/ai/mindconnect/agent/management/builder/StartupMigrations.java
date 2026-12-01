@@ -39,13 +39,13 @@ final class StartupMigrations {
             return;
         }
         Consumer<Namespace> migrate = namespace -> {
-            MigrationRunner migrations = registry.get(MigrationRunner.class);
-            for (AppliedMigration applied : migrations.run()) {
+            MigrationRunner migrationRunner = registry.get(MigrationRunner.class);
+            for (AppliedMigration applied : migrationRunner.run()) {
                 log.info("Migration {} ({}) in namespace {}: {}", applied.id(), applied.version(),
                         namespace.value(), applied.report());
             }
             log.info("Data of namespace {} at version {}", namespace.value(),
-                    migrations.dataVersion().orElse("(none migrated)"));
+                    migrationRunner.dataVersion().orElse("(none migrated)"));
         };
         if (scope instanceof ThreadBoundScopeSupplier bound) {
             NamespaceFirstUse firstUse = new NamespaceFirstUse("Migrating data", migrate);

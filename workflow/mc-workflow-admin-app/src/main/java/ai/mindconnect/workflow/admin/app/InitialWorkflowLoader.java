@@ -23,21 +23,21 @@ public class InitialWorkflowLoader implements ApplicationRunner {
 
     private static final String LOCATION = "classpath:initial-data/workflows/*.json";
 
-    private final WorkflowDataRepository workflows;
+    private final WorkflowDataRepository workflowDataRepository;
     private final JacksonWorkflowSerializer serializer;
 
-    public InitialWorkflowLoader(WorkflowDataRepository workflows, JsonMapperFactory json) {
-        this.workflows = workflows;
+    public InitialWorkflowLoader(WorkflowDataRepository workflowDataRepository, JsonMapperFactory json) {
+        this.workflowDataRepository = workflowDataRepository;
         this.serializer = new JacksonWorkflowSerializer(WorkflowObjectMapperFactory.create(json));
     }
 
     @Override
     public void run(ApplicationArguments args) {
         new ImportInitialDataInstaller(
-                workflows::exists,
+                workflowDataRepository::exists,
                 (id, entry) -> {
                     try (InputStream in = entry.open()) {
-                        workflows.save(id, serializer.read(in));
+                        workflowDataRepository.save(id, serializer.read(in));
                     }
                 }).install(InitialDataPatternResolver.resolve(LOCATION));
     }

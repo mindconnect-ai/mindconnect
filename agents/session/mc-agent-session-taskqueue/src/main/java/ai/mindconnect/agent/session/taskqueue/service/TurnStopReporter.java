@@ -25,17 +25,17 @@ import ai.mindconnect.taskqueue.TaskRecord;
  */
 final class TurnStopReporter implements TaskListener {
 
-    private final SessionStore sessions;
-    private final SessionEventHub events;
-    private final TurnTaskMapper turns;
+    private final SessionStore sessionStore;
+    private final SessionEventHub sessionEventHub;
+    private final TurnTaskMapper turnTaskMapper;
     private final ScopeSupplier scope;
     private final ApprovalTimeLimit approvalTimeLimit;
 
-    TurnStopReporter(SessionStore sessions, SessionEventHub events, TurnTaskMapper turns, ScopeSupplier scope,
+    TurnStopReporter(SessionStore sessionStore, SessionEventHub sessionEventHub, TurnTaskMapper turnTaskMapper, ScopeSupplier scope,
                      ApprovalTimeLimit approvalTimeLimit) {
-        this.sessions = sessions;
-        this.events = events;
-        this.turns = turns;
+        this.sessionStore = sessionStore;
+        this.sessionEventHub = sessionEventHub;
+        this.turnTaskMapper = turnTaskMapper;
         this.scope = scope;
         this.approvalTimeLimit = approvalTimeLimit;
     }
@@ -44,7 +44,7 @@ final class TurnStopReporter implements TaskListener {
     @Override
     public void onTerminal(TaskRecord task) {
         if (TurnTaskMapper.TYPE.equals(task.type())) {
-            Turn turn = turns.turn(task);
+            Turn turn = turnTaskMapper.turn(task);
             // What the turn still asked nobody will answer now: its time limits go with it.
             approvalsAsked(task, turn).forEach(approvalTimeLimit::withdraw);
             tell(task, SessionEventHub.endOf(turn));
@@ -59,7 +59,7 @@ final class TurnStopReporter implements TaskListener {
     @Override
     public void onSuspended(TaskRecord task) {
         if (TurnTaskMapper.TYPE.equals(task.type())) {
-            Turn turn = turns.turn(task);
+            Turn turn = turnTaskMapper.turn(task);
             List<Interruption> asked = CallDecisionLog.fromState(task.state().get(TurnTaskMapper.DECISIONS))
                     .interruptions(turn.id(), turn.sessionId());
             if (!asked.isEmpty()) {
@@ -76,7 +76,7 @@ final class TurnStopReporter implements TaskListener {
     }
 
     private void tell(TaskRecord task, SessionEvent event) {
-        scope.runIn(CallerBoundWorker.scopeOf(task), () -> sessions.find(event.sessionId())
-                .ifPresent(session -> events.publish(session, turns.withTurnsAbove(task), event)));
+        scope.runIn(CallerBoundWorker.scopeOf(task), () -> sessionStore.find(event.sessionId())
+                .ifPresent(session -> sessionEventHub.publish(session, turnTaskMapper.withTurnsAbove(task), event)));
     }
 }

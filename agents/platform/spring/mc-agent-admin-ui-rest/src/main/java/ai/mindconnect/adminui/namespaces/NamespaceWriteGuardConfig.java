@@ -65,17 +65,17 @@ public class NamespaceWriteGuardConfig {
                 if (bean instanceof AgentManagement managed) {
                     return new GuardedRepositories.ManagedAgents(managed, guard());
                 }
-                if (bean instanceof LlmConfigRepository configs) {
-                    return new GuardedRepositories.LlmConfigs(configs, guard());
+                if (bean instanceof LlmConfigRepository llmConfigRepository) {
+                    return new GuardedRepositories.LlmConfigs(llmConfigRepository, guard());
                 }
-                if (bean instanceof LlmPriceRepository prices) {
-                    return new GuardedRepositories.LlmPrices(prices, guard());
+                if (bean instanceof LlmPriceRepository llmPriceRepository) {
+                    return new GuardedRepositories.LlmPrices(llmPriceRepository, guard());
                 }
-                if (bean instanceof SkillRepository skills) {
-                    return new GuardedRepositories.Skills(skills, guard());
+                if (bean instanceof SkillRepository skillRepository) {
+                    return new GuardedRepositories.Skills(skillRepository, guard());
                 }
-                if (bean instanceof WorkflowDataRepository workflows) {
-                    return new GuardedRepositories.Workflows(workflows, guard());
+                if (bean instanceof WorkflowDataRepository workflowDataRepository) {
+                    return new GuardedRepositories.Workflows(workflowDataRepository, guard());
                 }
                 if (bean instanceof McpRegistryAdmin mcp) {
                     return new GuardedRepositories.McpServers(mcp, guard());

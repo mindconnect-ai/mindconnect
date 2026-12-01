@@ -18,9 +18,9 @@ record SessionForkCommand(String sessionId, boolean child) implements Command {
 
     @Override
     public CommandResult execute(CommandContext context) {
-        SessionManagement sessions = context.runtime().sessionManagement();
+        SessionManagement sessionManagement = context.runtime().sessionManagement();
         ManagedSession source = context.managedSession(sessionId);
-        ManagedSession fork = child ? sessions.forkAsChild(source.id()) : sessions.fork(source.id());
-        return CommandResult.done(fork.id().value(), SessionSummary.of(fork, sessions));
+        ManagedSession fork = child ? sessionManagement.forkAsChild(source.id()) : sessionManagement.fork(source.id());
+        return CommandResult.done(fork.id().value(), SessionSummary.of(fork, sessionManagement));
     }
 }

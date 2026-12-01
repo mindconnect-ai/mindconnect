@@ -72,9 +72,9 @@ public class ChatUiController {
     private final ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy;
     /** The chat on the runtime on the plugin kernel, behind the calls this page has always made. */
     private final ai.mindconnect.agentrest.service.SessionTurns sessionTurns;
-    private final SessionService runtimeSessions;
+    private final SessionService sessionService;
     private final ai.mindconnect.agentrest.service.ChatOpening chatOpener;
-    private final AgentManagement agents;
+    private final AgentManagement agentManagement;
     /** What is done with sessions beside running turns in them: where the list of chats comes from. */
     private final SessionManagement sessionManagement;
     /** Asked for what the chat shows of the runtime beyond sessions and turns: how full the context is. */
@@ -86,7 +86,7 @@ public class ChatUiController {
     private final ai.mindconnect.chatui.service.ActiveStreams activeStreams;
     private final ai.mindconnect.chatui.service.SessionStreams sessionStreams;
 
-    private final ai.mindconnect.agentrest.service.SessionFileService sessionFiles;
+    private final ai.mindconnect.agentrest.service.SessionFileService sessionFileService;
     /** What the embedding app adds to the chat — none in a standalone chat app. */
     private final ai.mindconnect.chatui.ui.ChatHostLinks hostLinks;
     private final ai.mindconnect.llm.management.port.out.LlmConfigRepository llmConfigRepository;
@@ -104,7 +104,7 @@ public class ChatUiController {
                              LlmCallTraceRepository traceRepository,
                              ai.mindconnect.chatui.service.ActiveStreams activeStreams,
                              ai.mindconnect.chatui.service.SessionStreams sessionStreams,
-                             ai.mindconnect.agentrest.service.SessionFileService sessionFiles,
+                             ai.mindconnect.agentrest.service.SessionFileService sessionFileService,
                              org.springframework.beans.factory.ObjectProvider<ai.mindconnect.chatui.ui.ChatHostLinks> hostLinks,
                              ai.mindconnect.llm.management.port.out.LlmConfigRepository llmConfigRepository,
                              ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
@@ -112,12 +112,12 @@ public class ChatUiController {
         this.dirBrowser = dirBrowser.getIfAvailable(() ->
                 new ai.mindconnect.agent.management.directory.WorkingDirBrowser(workingDirPolicy));
         this.workingDirPolicy = workingDirPolicy;
-        this.sessionFiles = sessionFiles;
+        this.sessionFileService = sessionFileService;
         this.sessionTurns = sessionTurns;
         this.registry = registry;
-        this.runtimeSessions = registry.get(SessionService.class);
+        this.sessionService = registry.get(SessionService.class);
         this.chatOpener = chatOpener;
-        this.agents = registry.get(AgentManagement.class);
+        this.agentManagement = registry.get(AgentManagement.class);
         this.sessionManagement = sessionManagement;
         this.todoListService = todoListService;
         this.objectMapper = objectMapper;
@@ -226,7 +226,7 @@ public class ChatUiController {
         var body = new FormBody(raw == null ? Map.of() : raw);
         String agentId = body.str("agentId");
         ManagedAgent picked = agentId == null || agentId.isBlank() ? null
-                : agents.find(AgentId.of(agentId)).orElse(null);
+                : agentManagement.find(AgentId.of(agentId)).orElse(null);
         var effective = effective(session);
         AgentId bound = boundAgentId(session);
         var values = ai.mindconnect.chatui.ui.component.ChatSettingsComponent.valuesFor(picked, bound,
@@ -265,7 +265,7 @@ public class ChatUiController {
 
         var effective = effective(session);
         var def = agentId == null || agentId.isBlank() ? null
-                : agents.find(AgentId.of(agentId))
+                : agentManagement.find(AgentId.of(agentId))
                         .orElseThrow(() -> new IllegalArgumentException("No such agent: " + agentId));
         // Another agent takes the chat over as it is, which is what the picker promises. The agent the
         // chat already refers to stays referred to while the form says what the agent says; a model or
@@ -288,7 +288,7 @@ public class ChatUiController {
 
     /** The agent the chat's next turn runs on. */
     private ManagedAgent effective(ManagedSession chat) {
-        return ChatAgent.effective(sessionManagement, agents, chat);
+        return ChatAgent.effective(sessionManagement, agentManagement, chat);
     }
 
     /** The chat runs on this definition from now on, and on no stored agent's. */
@@ -449,7 +449,7 @@ public class ChatUiController {
                 default -> { }
             }
         };
-        var stream = runtimeSessions.subscribeIncludingChildSessions(chat, heard::accept);
+        var stream = sessionService.subscribeIncludingChildSessions(chat, heard::accept);
         Runnable unfollow = stream::close;
         answer.whenComplete((text, failure) -> unfollow.run());
         try {
@@ -500,7 +500,7 @@ public class ChatUiController {
                         SessionOwnership.idOf(session), ChatAgent.id(agent), streaming)
                 .withModelLabel(ai.mindconnect.chatui.ui.component.ModelLabel.of(
                         llmConfigRepository, ChatAgent.model(agent)))
-                .withAttachments(sessionFiles.attachments(SessionOwnership.idOf(session)))
+                .withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)))
                 .withAgentCounts(agent, offeredToolNames())
                 .withWorkingDir(session.directories().working())
                 .withDirChoice(workingDirPolicy.allowsChoice());
@@ -690,7 +690,7 @@ public class ChatUiController {
     }
 
     private ManagedSession openDefaultChat(String userId) {
-        return agents.findByName(ManagedAgent.DEFAULT_CHAT_AGENT)
+        return agentManagement.findByName(ManagedAgent.DEFAULT_CHAT_AGENT)
                 .map(agent -> chatOpener.open(ChatAgent.id(agent), UserId.of(userId), null, null, List.of()))
                 .orElseGet(() -> sessionManagement.open(SessionSpec.of(UserId.of(userId), fallbackChatAgent())));
     }
@@ -822,14 +822,14 @@ public class ChatUiController {
      */
     private java.util.Map<AgentId, String> agentIcons() {
         var icons = new java.util.HashMap<AgentId, String>();
-        for (ManagedAgent a : agents.list()) {
+        for (ManagedAgent a : agentManagement.list()) {
             icons.put(ChatAgent.id(a), ChatAgent.icon(a));
         }
         return icons;
     }
 
     private List<ManagedAgent> selectableAgents(AgentId currentAgentId) {
-        return agents.list().stream()
+        return agentManagement.list().stream()
                 .filter(a -> a.status() != ManagedAgent.Status.DEPRECATED)
                 .filter(a -> CHAT_GROUP.equals(ChatAgent.group(a)) || ChatAgent.id(a).equals(currentAgentId))
                 .toList();
@@ -889,7 +889,7 @@ public class ChatUiController {
                                                ai.mindconnect.chatui.ui.component.ChatShellComponent.History history) {
         AgentId agentId = AgentId.of(agentIdValue);
         String userId = user.getPreferredUsername();
-        return agents.find(agentId)
+        return agentManagement.find(agentId)
                 .map(agent -> {
                     var session = chatOpener.open(agentId, UserId.of(userId), type, null, List.of());
                     return ResponseEntity.ok(shell(session, historyOf(UserId.of(userId), session), history));
@@ -943,7 +943,7 @@ public class ChatUiController {
         var body = ai.mindconnect.ui.model.UiStack.of("chat-attach-body");
         body.gap(12);
         body.child(ai.mindconnect.chatui.ui.component.ChatAttachmentsComponent
-                .node(sessionId, listed, sessionFiles.attachments(sessionId), sessionFiles.listAttachments(sessionId)));
+                .node(sessionId, listed, sessionFileService.attachments(sessionId), sessionFileService.listAttachments(sessionId)));
         body.child(ai.mindconnect.chatui.ui.page.ChatPage.attachZone(sessionId, imagesOnly));
         return ResponseEntity.ok(openDialog(imagesOnly ? "Add images" : "Attached files", body));
     }
@@ -1097,7 +1097,7 @@ public class ChatUiController {
      * picker is a list of things you can pick.
      */
     private List<ManagedAgent> delegatableAgents(ManagedAgent effective) {
-        return agents.list().stream()
+        return agentManagement.list().stream()
                 .filter(a -> a.status() != ManagedAgent.Status.DEPRECATED)
                 .filter(a -> AgentMetadata.callable(a.definition()))
                 .filter(a -> !a.id().equals(effective.id()))
@@ -1115,7 +1115,7 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        var def = agents.findByName(agent);
+        var def = agentManagement.findByName(agent);
         if (def.isEmpty()) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(openDialog("Test " + def.get().definition().name(),
                 ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.node(
@@ -1141,7 +1141,7 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        var defOpt = agents.findByName(agent);
+        var defOpt = agentManagement.findByName(agent);
         if (defOpt.isEmpty()) return ResponseEntity.notFound().build();
         var def = defOpt.get();
         String message = raw == null ? null : new FormBody(raw).str("message");
@@ -1317,7 +1317,7 @@ public class ChatUiController {
                 .withBubbledApprovals(bubbledApprovalCards(SessionOwnership.idOf(session)))
                 .withHostLinks(hostLinks)
                 .withOfferedTools(offeredToolNames());
-        page.withAttachments(sessionFiles.attachments(SessionOwnership.idOf(session)));
+        page.withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)));
         page.withDirChoice(workingDirPolicy.allowsChoice());
         // Every render hands the SPA this session's stream — whether or not
         // a turn is running. That is the whole point: a client with nothing
@@ -1407,7 +1407,7 @@ public class ChatUiController {
         if (askingSessionId == null || askingSessionId.equals(chat.value())) {
             return null;
         }
-        return runtimeSessions.find(SessionId.of(askingSessionId))
+        return sessionService.find(SessionId.of(askingSessionId))
                 .map(asking -> asking.metadata().get(Session.SUB_AGENT_SESSION_NAME))
                 .map(String::valueOf)
                 .orElse(askingSessionId);
@@ -1875,7 +1875,7 @@ public class ChatUiController {
                 }
                 log.info("sub-agent started: {}", agentName);
                 // One the chat's own turn called has no card above it.
-                java.util.UUID caller = runtimeSessions.find(subSession)
+                java.util.UUID caller = sessionService.find(subSession)
                         .flatMap(Session::parentId)
                         .map(ChatUiController::taskOf).orElse(null);
                 startSubAgentCard(live, live.tasks.containsKey("sub-" + caller) ? caller : null,

@@ -25,24 +25,24 @@ import java.util.List;
 @Tag(name = "Configs", description = "Manage the LLM configs of a namespace")
 class LlmConfigController {
 
-    private final LlmConfigRepository configs;
+    private final LlmConfigRepository llmConfigRepository;
     private final LlmConfigService service;
 
-    LlmConfigController(LlmConfigRepository configs, LlmConfigService service) {
-        this.configs = configs;
+    LlmConfigController(LlmConfigRepository llmConfigRepository, LlmConfigService service) {
+        this.llmConfigRepository = llmConfigRepository;
         this.service = service;
     }
 
     @Operation(summary = "Every config of the namespace")
     @GetMapping
     List<LlmConfig> list(@PathVariable String namespace) {
-        return configs.findAll();
+        return llmConfigRepository.findAll();
     }
 
     @Operation(summary = "One config by name")
     @GetMapping("/{name}")
     LlmConfig get(@PathVariable String namespace, @PathVariable String name) {
-        return configs.findByName(name).orElseThrow(() -> DomainException.notFound("LLM config", name));
+        return llmConfigRepository.findByName(name).orElseThrow(() -> DomainException.notFound("LLM config", name));
     }
 
     /**
@@ -54,7 +54,7 @@ class LlmConfigController {
     @PostMapping
     LlmConfig save(@PathVariable String namespace, @RequestBody LlmConfig config) {
         return service.save(config.id() != null ? config : withId(config,
-                configs.findByName(config.name()).map(LlmConfig::id).orElseGet(LlmConfigId::random)));
+                llmConfigRepository.findByName(config.name()).map(LlmConfig::id).orElseGet(LlmConfigId::random)));
     }
 
     @Operation(summary = "Delete a config and its prices")

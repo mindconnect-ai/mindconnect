@@ -20,19 +20,19 @@ import java.util.Optional;
  */
 public class ServiceConnections implements Connections {
 
-    private final ConnectionService connections;
+    private final ConnectionService connectionService;
 
-    public ServiceConnections(ConnectionService connections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+    public ServiceConnections(ConnectionService connectionService) {
+        this.connectionService = Objects.requireNonNull(connectionService, "connectionService");
     }
 
     @Override
     public List<ToolConnection> of(UserId userId, String provider) {
-        return List.copyOf(connections.of(userId, provider));
+        return List.copyOf(connectionService.of(userId, provider));
     }
 
     @Override
     public Optional<ToolConnection> resolve(UserId userId, String provider, String key) {
-        return connections.resolve(userId, provider, key).map(ToolConnection.class::cast);
+        return connectionService.resolve(userId, provider, key).map(ToolConnection.class::cast);
     }
 }

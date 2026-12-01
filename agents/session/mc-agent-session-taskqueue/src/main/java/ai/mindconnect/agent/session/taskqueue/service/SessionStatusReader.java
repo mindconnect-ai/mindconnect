@@ -19,7 +19,7 @@ import ai.mindconnect.taskqueue.TaskStatus;
  */
 final class SessionStatusReader {
 
-    private final TurnService turns;
+    private final TurnService turnService;
     private final TaskQueue queue;
     private final Function<SessionId, Optional<TurnId>> lastTurn;
     private final Function<SessionId, List<SessionId>> childSessions;
@@ -28,9 +28,9 @@ final class SessionStatusReader {
      * @param lastTurn      the turn at the end of a session's line, ended or not
      * @param childSessions the sessions opened under a session — a sub-agent's, a fork taken as a child
      */
-    SessionStatusReader(TurnService turns, TaskQueue queue, Function<SessionId, Optional<TurnId>> lastTurn,
+    SessionStatusReader(TurnService turnService, TaskQueue queue, Function<SessionId, Optional<TurnId>> lastTurn,
                         Function<SessionId, List<SessionId>> childSessions) {
-        this.turns = turns;
+        this.turnService = turnService;
         this.queue = queue;
         this.lastTurn = lastTurn;
         this.childSessions = childSessions;
@@ -65,11 +65,11 @@ final class SessionStatusReader {
      * answer too; with no turn underway they are about to start one.
      */
     private SessionStatus ownStatus(SessionId sessionId) {
-        Optional<Turn> running = turns.unfinishedTurn(sessionId);
+        Optional<Turn> running = turnService.unfinishedTurn(sessionId);
         if (running.isPresent()) {
             return running.get().waitsForAnswer() ? SessionStatus.NEEDS_ANSWER : SessionStatus.BUSY;
         }
-        return !turns.waitingMessages(sessionId).isEmpty() || reportUnderway(sessionId)
+        return !turnService.waitingMessages(sessionId).isEmpty() || reportUnderway(sessionId)
                 ? SessionStatus.BUSY : SessionStatus.IDLE;
     }
 

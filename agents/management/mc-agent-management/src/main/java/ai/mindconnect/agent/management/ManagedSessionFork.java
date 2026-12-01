@@ -25,13 +25,13 @@ final class ManagedSessionFork {
     /** What a fork's title says after its source's: a list shows both, and which one is the copy. */
     static final String MARK = " (fork)";
 
-    private final SessionRepository sessions;
+    private final SessionRepository sessionRepository;
     private final SessionStore store;
     private final SessionLifecycle lifecycle;
     private final SessionFork fork;
 
-    ManagedSessionFork(SessionRepository sessions, SessionStore store, SessionLifecycle lifecycle) {
-        this.sessions = sessions;
+    ManagedSessionFork(SessionRepository sessionRepository, SessionStore store, SessionLifecycle lifecycle) {
+        this.sessionRepository = sessionRepository;
         this.store = store;
         this.lifecycle = lifecycle;
         this.fork = new SessionFork(store, lifecycle::unfinishedTurn);
@@ -40,12 +40,12 @@ final class ManagedSessionFork {
     /** The copy of {@code source} under {@code parentId}, told as an opened session where it has no parent. */
     Session copyOf(Session source, Optional<SessionId> parentId) {
         Session copy = fork.copyOf(source, parentId, managed(source));
-        SessionSummaryStore summaries = new SessionSummaryStore(() -> store);
-        summaries.find(source.id())
+        SessionSummaryStore sessionSummaryStore = new SessionSummaryStore(() -> store);
+        sessionSummaryStore.find(source.id())
                 .filter(summary -> store.messages(copy.id()).stream()
                         .anyMatch(message -> summary.throughMessageId().equals(message.id())))
-                .ifPresent(summary -> summaries.save(copy.id(), summary));
-        Session forked = sessions.find(copy.id()).orElseThrow();
+                .ifPresent(summary -> sessionSummaryStore.save(copy.id(), summary));
+        Session forked = sessionRepository.find(copy.id()).orElseThrow();
         // As for open: a session under another one makes no list of the user's grow.
         if (parentId.isEmpty()) {
             lifecycle.tell(forked.userId(), new SessionLifecycleEvent.Opened(forked.id(), agentIdOf(forked),

@@ -24,13 +24,13 @@ import ai.mindconnect.agent.responses.wire.CreateResponseRequest;
 public final class SessionBinder {
 
     private final AgentRuntimeBackend backend;
-    private final SessionManagement sessions;
-    private final AgentManagement agents;
+    private final SessionManagement sessionManagement;
+    private final AgentManagement agentManagement;
 
-    public SessionBinder(AgentRuntimeBackend backend, SessionManagement sessions, AgentManagement agents) {
+    public SessionBinder(AgentRuntimeBackend backend, SessionManagement sessionManagement, AgentManagement agentManagement) {
         this.backend = backend;
-        this.sessions = sessions;
-        this.agents = agents;
+        this.sessionManagement = sessionManagement;
+        this.agentManagement = agentManagement;
     }
 
     public Session bind(CreateResponseRequest request, ModelResolver.Resolution resolution) {
@@ -71,12 +71,12 @@ public final class SessionBinder {
      * agents it may call, and only the model moves.
      */
     private void applyModelOverride(Session session, ModelResolver.Resolution resolution) {
-        AgentDefinition definition = agents.findByName(resolution.agentName()).orElseThrow(
+        AgentDefinition definition = agentManagement.findByName(resolution.agentName()).orElseThrow(
                 () -> new IllegalStateException("The default agent '" + resolution.agentName()
                         + "' does not exist; a request naming an llm-config has nothing to run on."))
                 .definition();
         // The session keeps a definition of its own from here on: the default agent, on the model asked for.
-        sessions.changeAgent(SessionId.of(session.id()), definition.withModelSettings(
+        sessionManagement.changeAgent(SessionId.of(session.id()), definition.withModelSettings(
                 ModelSettings.ofModel(resolution.llmConfigOverride()).over(definition.modelSettings())));
     }
 }

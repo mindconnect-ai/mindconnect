@@ -107,33 +107,33 @@ public final class TaskQueuePlugin implements Plugin {
             // Without workers the queue claims nothing: it only keeps what is submitted.
             BiConsumer<String, TaskWorker> work = registry.setting(RUN_WORKERS)
                     ? queue::register : (type, worker) -> { };
-            SessionStore sessions = registry.get(SessionStore.class);
-            HookRunner hooks = registry::run;
-            SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
-            SessionEventHub events = registry.get(SessionEventHub.class);
-            TurnAcceptor acceptor = new TurnAcceptor(sessions,
-                    () -> registry.all(ModelSettingsResolver.class), hooks);
+            SessionStore sessionStore = registry.get(SessionStore.class);
+            HookRunner hookRunner = registry::run;
+            SessionToolResolver sessionToolResolver = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
+            SessionEventHub sessionEventHub = registry.get(SessionEventHub.class);
+            TurnAcceptor acceptor = new TurnAcceptor(sessionStore,
+                    () -> registry.all(ModelSettingsResolver.class), hookRunner);
             ScopeSupplier scope = registry.get(ScopeSupplier.class);
-            TurnTaskMapper turns = new TurnTaskMapper(queue, scope);
+            TurnTaskMapper turnTaskMapper = new TurnTaskMapper(queue, scope);
             ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
-                    registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turns,
-                    new InterruptionAnswerDispatcher(sessions, queue, turns, events));
+                    registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper,
+                    new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, sessionEventHub));
             work.accept(ApprovalTimeLimit.TYPE, new CallerBoundWorker(approvalTimeLimit, scope));
             // A turn's stops are told once the queue has recorded them.
-            queue.addListener(new TurnStopReporter(sessions, events, turns, scope, approvalTimeLimit));
+            queue.addListener(new TurnStopReporter(sessionStore, sessionEventHub, turnTaskMapper, scope, approvalTimeLimit));
             work.accept(TurnTaskMapper.TYPE, new CallerBoundWorker(
-                    new TurnWorker(sessions, tools, registry.get(ModelGateway.class), hooks, events, turns,
+                    new TurnWorker(sessionStore, sessionToolResolver, registry.get(ModelGateway.class), hookRunner, sessionEventHub, turnTaskMapper,
                             new InstructionRenderer(registry.get(PromptRenderer.class),
                                     () -> registry.all(PromptVariableProvider.class))),
                     scope));
-            DefaultTurnService turnService = new DefaultTurnService(acceptor, sessions, queue,
-                    registry.get(SharedStateStore.class), events, scope,
+            DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue,
+                    registry.get(SharedStateStore.class), sessionEventHub, scope,
                     sessionId -> registry.get(SessionRepository.class).findByParent(sessionId).stream()
                             .map(Session::id).toList());
             BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);
             work.accept(BackgroundTurnReporter.TYPE, new CallerBoundWorker(backgroundTurnReporter, scope));
             work.accept(ToolCallWorker.TYPE, new CallerBoundWorker(
-                    new ToolCallWorker(sessions, tools, hooks, turns, new DelegatedCallDispatcher(
+                    new ToolCallWorker(sessionStore, sessionToolResolver, hookRunner, turnTaskMapper, new DelegatedCallDispatcher(
                             () -> registry.find(ChildSessionFactory.class), acceptor, turnService,
                             backgroundTurnReporter)), scope));
             work.accept(QueuedBackgroundWork.TYPE, new CallerBoundWorker(

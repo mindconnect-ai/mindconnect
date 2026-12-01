@@ -46,22 +46,22 @@ public class InitialDataLoader {
     }
 
     private final LlmConfigRepository llmConfigRepository;
-    private final AgentManagement agents;
+    private final AgentManagement agentManagement;
     private final SkillRepository skillRepository;
     private final ObjectMapper objectMapper;
-    private final SeedReader seeds;
-    private final AgentFieldMapper agentFields;
+    private final SeedReader seedReader;
+    private final AgentFieldMapper agentFieldMapper;
 
     public InitialDataLoader(LlmConfigRepository llmConfigRepository,
-                             AgentManagement agents,
+                             AgentManagement agentManagement,
                              SkillRepository skillRepository,
                              ObjectMapper objectMapper) {
         this.llmConfigRepository = llmConfigRepository;
-        this.agents = agents;
+        this.agentManagement = agentManagement;
         this.skillRepository = skillRepository;
         this.objectMapper = objectMapper;
-        this.seeds = new SeedReader(objectMapper, pattern -> InitialDataPatternResolver.resolve(CLASSPATH + pattern));
-        this.agentFields = new AgentFieldMapper(objectMapper);
+        this.seedReader = new SeedReader(objectMapper, pattern -> InitialDataPatternResolver.resolve(CLASSPATH + pattern));
+        this.agentFieldMapper = new AgentFieldMapper(objectMapper);
     }
 
     public void load(ConfirmOverwrite confirm) {
@@ -71,7 +71,7 @@ public class InitialDataLoader {
     }
 
     private void loadLlmConfigs(ConfirmOverwrite confirm) {
-        for (LlmConfig incoming : seeds.llmConfigs()) {
+        for (LlmConfig incoming : seedReader.llmConfigs()) {
             try {
                 llmConfigRepository.findByName(incoming.name()).ifPresentOrElse(existing -> {
                     String diff = render(FieldChange.between(existing, incoming, objectMapper));
@@ -94,23 +94,23 @@ public class InitialDataLoader {
     }
 
     private void loadAgents(ConfirmOverwrite confirm) {
-        for (ManagedAgent incoming : seeds.agents()) {
+        for (ManagedAgent incoming : seedReader.agents()) {
             String name = incoming.definition().name();
             try {
-                agents.findByName(name).ifPresentOrElse(existing -> {
+                agentManagement.findByName(name).ifPresentOrElse(existing -> {
                     String diff = render(FieldChange.between(
-                            agentFields.toFields(existing), agentFields.toFields(incoming), objectMapper));
+                            agentFieldMapper.toFields(existing), agentFieldMapper.toFields(incoming), objectMapper));
                     if (diff.isEmpty()) {
                         log.debug("Agent '{}' is up to date — skipping", name);
                     } else if (confirm.confirm("agent", name, diff)) {
                         // It stays the agent it is: its id, and so what refers to it, is kept.
-                        agents.update(existing.id(), existing.version(), stored -> incoming);
+                        agentManagement.update(existing.id(), existing.version(), stored -> incoming);
                         log.info("Updated agent '{}'", name);
                     } else {
                         log.debug("Agent '{}' update skipped by user", name);
                     }
                 }, () -> {
-                    agents.create(incoming);
+                    agentManagement.create(incoming);
                     log.info("Imported agent '{}'", name);
                 });
             } catch (RuntimeException e) {
@@ -120,7 +120,7 @@ public class InitialDataLoader {
     }
 
     private void loadSkills() {
-        for (Skill incoming : seeds.skills()) {
+        for (Skill incoming : seedReader.skills()) {
             try {
                 if (skillRepository.findByName(incoming.name()).isEmpty()) {
                     skillRepository.save(incoming);

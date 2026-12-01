@@ -40,18 +40,18 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     private final PluginRegistry registry;
     private final Runnable stopWorkers;
-    private final UserEventHub userEvents;
+    private final UserEventHub userEventHub;
 
     /**
      * @param registry    the started registry the runtime's plugins were installed in
      * @param stopWorkers stops the workers that run the turns, where they are this runtime's own,
      *                    and closes what the builder made for the runtime
-     * @param userEvents  the listener contributed to the registry that hands each user their sessions' events
+     * @param userEventHub  the listener contributed to the registry that hands each user their sessions' events
      */
-    PluginSessionRuntime(PluginRegistry registry, Runnable stopWorkers, UserEventHub userEvents) {
+    PluginSessionRuntime(PluginRegistry registry, Runnable stopWorkers, UserEventHub userEventHub) {
         this.registry = registry;
         this.stopWorkers = stopWorkers;
-        this.userEvents = userEvents;
+        this.userEventHub = userEventHub;
     }
 
     @Override
@@ -66,7 +66,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public Subscription subscribe(UserId user, SessionEventListener listener) {
-        return userEvents.subscribe(user, listener);
+        return userEventHub.subscribe(user, listener);
     }
 
     @Override

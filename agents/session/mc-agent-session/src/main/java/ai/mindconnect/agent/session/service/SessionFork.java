@@ -23,12 +23,12 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
  */
 public final class SessionFork {
 
-    private final SessionStore sessions;
+    private final SessionStore sessionStore;
     private final Function<SessionId, Optional<Turn>> unfinishedTurn;
 
     /** @param unfinishedTurn the turn of a session that has not ended, if there is one */
-    public SessionFork(SessionStore sessions, Function<SessionId, Optional<Turn>> unfinishedTurn) {
-        this.sessions = sessions;
+    public SessionFork(SessionStore sessionStore, Function<SessionId, Optional<Turn>> unfinishedTurn) {
+        this.sessionStore = sessionStore;
         this.unfinishedTurn = unfinishedTurn;
     }
 
@@ -41,9 +41,9 @@ public final class SessionFork {
         Session copy = change.apply(new Session(SessionId.of(UUID.randomUUID().toString()), source.userId(),
                 parentId, source.agent(), source.metadata(), Instant.now())
                 .withoutMetadata(Session.SUB_AGENT_SESSION_NAMES));
-        sessions.create(copy);
+        sessionStore.create(copy);
         Set<TurnId> underWay = unfinishedTurn.apply(source.id()).map(turn -> Set.of(turn.id())).orElse(Set.of());
-        sessions.copyWholeTurns(source.id(), copy.id(), underWay);
+        sessionStore.copyWholeTurns(source.id(), copy.id(), underWay);
         return copy;
     }
 }

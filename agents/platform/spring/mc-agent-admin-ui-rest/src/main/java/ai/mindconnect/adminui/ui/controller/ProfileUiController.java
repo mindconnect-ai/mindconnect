@@ -65,8 +65,8 @@ public class ProfileUiController {
     private static final Duration DEFAULT_LIFETIME = Duration.ofDays(90);
 
     private final ApiTokenService tokens;
-    private final UserService users;
-    private final NamespaceService namespaces;
+    private final UserService userService;
+    private final NamespaceService namespaceService;
     private final NamespaceMembers members;
     private final ScopeSupplier scope;
     private final boolean authEnabled;
@@ -77,20 +77,20 @@ public class ProfileUiController {
     /** What this user keeps in their own tool account; null on a host that keeps none. */
     private UserTools userToolsUi;
     /** Builds the rows of the "My tools" tab — the same ones its own controller renders after a change. */
-    private UserToolUiController userToolRows;
+    private UserToolUiController userToolUiController;
     /** The "Memory" tab — what agents remember about the user; null leaves the tab out. */
     private UserMemoryUiController memoryUi;
     /** Whose zone is what — the users' own, else the installation's ({@code mindconnect.time-zone}). */
     private TimeZones zones;
     private Clock clock = Clock.systemUTC();
 
-    public ProfileUiController(ApiTokenService tokens, UserService users, NamespaceService namespaces,
+    public ProfileUiController(ApiTokenService tokens, UserService userService, NamespaceService namespaceService,
                                NamespaceMembers members, ScopeSupplier scope,
                                @org.springframework.beans.factory.annotation.Value("${mindconnect.auth.enabled:false}")
                                boolean authEnabled) {
         this.tokens = tokens;
-        this.users = users;
-        this.namespaces = namespaces;
+        this.userService = userService;
+        this.namespaceService = namespaceService;
         this.members = members;
         this.scope = scope;
         this.authEnabled = authEnabled;
@@ -113,7 +113,7 @@ public class ProfileUiController {
         this.toolVariables = toolVariables.getIfAvailable();
         this.toolConnections = toolConnections.getIfAvailable();
         this.userToolsUi = userTools.getIfAvailable();
-        this.userToolRows = userToolRows.getIfAvailable();
+        this.userToolUiController = userToolRows.getIfAvailable();
         this.memoryUi = memoryUi.getIfAvailable();
         timeZones(zones.getIfAvailable());
     }
@@ -134,14 +134,14 @@ public class ProfileUiController {
     public UiPage profile(@AuthenticationPrincipal OidcUser user) {
         UserId id = userId(user);
         return new ProfilePage(
-                new ProfilePage.Account(id, namespaces.actor(id), users.find(id).orElse(null),
+                new ProfilePage.Account(id, namespaceService.actor(id), userService.find(id).orElse(null),
                         user == null ? null : user.getFullName(), user == null ? null : user.getEmail(),
                         tokens.list(id), authEnabled),
-                new ProfilePage.NamespaceChoice(namespaces.forUser(id), namespaces.defaultNamespace(),
-                        namespaces.defaultIsOpen(), scope.namespace()),
+                new ProfilePage.NamespaceChoice(namespaceService.forUser(id), namespaceService.defaultNamespace(),
+                        namespaceService.defaultIsOpen(), scope.namespace()),
                 new ProfilePage.ToolSetup(toolVariableRows(id), connectionCards(id),
                         toolConnections != null && toolConnections.available(),
-                        userToolRows == null ? List.of() : userToolRows.rows(id),
+                        userToolUiController == null ? List.of() : userToolUiController.rows(id),
                         userToolsUi == null ? java.util.Map.of() : userToolsUi.catalogue(),
                         userToolsUi != null && userToolsUi.available()))
                 .timeZone(zones.zoneOf(id))
@@ -163,10 +163,10 @@ public class ProfileUiController {
             if (wanted == null || wanted.isBlank()) {
                 throw new IllegalArgumentException("Choose a time zone, such as Europe/Zurich.");
             }
-            updated = users.setTimeZone(id, wanted);
+            updated = userService.setTimeZone(id, wanted);
         } catch (IllegalArgumentException e) {
             return UiPatch.of().patch(UiPatch.Operation.replace(ProfilePage.TIME_ZONE_FORM_ID,
-                    ProfilePage.timeZoneForm(users.timeZone(id).orElse(null), zones.zoneOf(id), e.getMessage())));
+                    ProfilePage.timeZoneForm(userService.timeZone(id).orElse(null), zones.zoneOf(id), e.getMessage())));
         }
         java.time.ZoneId zone = zones.zoneOf(id);
         return UiPatch.of()
@@ -185,12 +185,12 @@ public class ProfileUiController {
     public UiPatch inviteDialog(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
         Namespace namespace = new Namespace(id);
-        if (namespace.equals(namespaces.defaultNamespace()) && namespaces.defaultIsOpen()) {
+        if (namespace.equals(namespaceService.defaultNamespace()) && namespaceService.defaultIsOpen()) {
             return UiPatch.of().toast(UiToast.info("The default namespace is open to every signed-in user.")
                     .title("Nobody to invite"));
         }
-        return namespaces.find(namespace)
-                .filter(ns -> ns.isAdmin(namespaces.actor(me)))
+        return namespaceService.find(namespace)
+                .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
                 .map(ns -> dialog(INVITE_DIALOG_ID, "Invite into " + ns.label(), ProfilePage.inviteForm(ns, null)))
                 .orElseGet(() -> UiPatch.of().toast(UiToast.error("Only an admin of '" + id + "' invites.")
                         .title("Not yours to invite into")));
@@ -213,16 +213,16 @@ public class ProfileUiController {
             role = NamespaceRole.of(body.str("role"));
             invitee = members.invite(namespace, me, body.str("email"), role);
         } catch (IllegalArgumentException e) {
-            return namespaces.find(namespace)
-                    .filter(ns -> ns.isAdmin(namespaces.actor(me)))
+            return namespaceService.find(namespace)
+                    .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
                     .map(ns -> dialog(INVITE_DIALOG_ID, "Invite into " + ns.label(), ProfilePage.inviteForm(ns, e.getMessage())))
                     .orElseGet(() -> UiPatch.of().patch(UiPatch.Operation.remove(INVITE_DIALOG_ID))
                             .toast(UiToast.error(e.getMessage()).title("Not invited")));
         }
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(INVITE_DIALOG_ID))
-                .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACES_ID, ProfilePage.namespaces(namespaces.actor(me),
-                        namespaces.forUser(me), namespaces.defaultNamespace(), scope.namespace())))
+                .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACES_ID, ProfilePage.namespaces(namespaceService.actor(me),
+                        namespaceService.forUser(me), namespaceService.defaultNamespace(), scope.namespace())))
                 .toast(UiToast.success(invitee + (role == NamespaceRole.ADMIN ? " may now shape '" : " may now work in '")
                         + id + "'.").title("Invited"));
     }
@@ -265,16 +265,16 @@ public class ProfileUiController {
      */
     private ResponseEntity<Object> afterLeaving(UserId me, Namespace left, String message, String title) {
         if (left.equals(scope.namespace())) {
-            users.selectNamespace(me, namespaces.defaultNamespace());
+            userService.selectNamespace(me, namespaceService.defaultNamespace());
             return ResponseEntity.status(HttpStatus.SEE_OTHER).location(NamespaceUiController.AFTER_SWITCH).build();
         }
-        List<NamespaceDefinition> remaining = namespaces.forUser(me);
+        List<NamespaceDefinition> remaining = namespaceService.forUser(me);
         return ResponseEntity.ok(UiPatch.of()
-                .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACES_ID, ProfilePage.namespaces(namespaces.actor(me),
-                        remaining, namespaces.defaultNamespace(), scope.namespace())))
+                .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACES_ID, ProfilePage.namespaces(namespaceService.actor(me),
+                        remaining, namespaceService.defaultNamespace(), scope.namespace())))
                 // A deleted namespace takes its variables with it — the tab must not keep showing them.
                 .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACE_ENVIRONMENT_ID,
-                        ProfilePage.namespaceVariables(namespaces.actor(me), remaining, namespaces.defaultNamespace())))
+                        ProfilePage.namespaceVariables(namespaceService.actor(me), remaining, namespaceService.defaultNamespace())))
                 .toast(UiToast.success(message).title(title)));
     }
 
@@ -313,7 +313,7 @@ public class ProfileUiController {
         String name = body.str("name") == null ? null : body.str("name").strip();
         User updated;
         try {
-            updated = users.putVariable(id, name, body.str("value"));
+            updated = userService.putVariable(id, name, body.str("value"));
         } catch (IllegalArgumentException e) {
             return dialog(ENVIRONMENT_DIALOG_ID, "Add variable", ProfilePage.environmentForm(e.getMessage()));
         }
@@ -328,9 +328,9 @@ public class ProfileUiController {
     @DeleteMapping("/environment/{name}")
     public UiPatch removeVariable(@AuthenticationPrincipal OidcUser user, @PathVariable("name") String name) {
         UserId id = userId(user);
-        boolean removed = users.removeVariable(id, name);
+        boolean removed = userService.removeVariable(id, name);
         return UiPatch.of()
-                .patch(UiPatch.Operation.replace(ProfilePage.ENVIRONMENT_ID, ProfilePage.environment(users.environment(id))))
+                .patch(UiPatch.Operation.replace(ProfilePage.ENVIRONMENT_ID, ProfilePage.environment(userService.environment(id))))
                 .patch(UiPatch.Operation.replace(ProfilePage.TOOL_VARIABLES_ID,
                         ProfilePage.toolVariables(toolVariableRows(id))))
                 .toast(removed

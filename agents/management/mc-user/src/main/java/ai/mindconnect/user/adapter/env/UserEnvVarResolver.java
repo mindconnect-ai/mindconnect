@@ -24,11 +24,11 @@ import java.util.Optional;
  */
 public class UserEnvVarResolver implements EnvVarResolver {
 
-    private final UserRepository users;
+    private final UserRepository userRepository;
     private final ScopeSupplier scope;
 
-    public UserEnvVarResolver(UserRepository users, ScopeSupplier scope) {
-        this.users = Objects.requireNonNull(users, "users");
+    public UserEnvVarResolver(UserRepository userRepository, ScopeSupplier scope) {
+        this.userRepository = Objects.requireNonNull(userRepository, "userRepository");
         this.scope = Objects.requireNonNull(scope, "scope");
     }
 
@@ -39,7 +39,7 @@ public class UserEnvVarResolver implements EnvVarResolver {
 
     @Override
     public Map<String, String> asMap() {
-        return scope.get().userIfAny().flatMap(users::findById).map(User::environment).orElse(Map.of());
+        return scope.get().userIfAny().flatMap(userRepository::findById).map(User::environment).orElse(Map.of());
     }
 
     @Override

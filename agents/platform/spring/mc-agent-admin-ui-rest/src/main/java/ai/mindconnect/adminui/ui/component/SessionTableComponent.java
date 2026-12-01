@@ -34,18 +34,18 @@ public final class SessionTableComponent implements UiComponent {
 
     private final AgentId agent;
     private final String userId;
-    private final SessionManagement sessions;
+    private final SessionManagement sessionManagement;
     private final SessionId selectedSessionId;
 
-    public SessionTableComponent(AgentId agent, String userId, SessionManagement sessions) {
-        this(agent, userId, sessions, null);
+    public SessionTableComponent(AgentId agent, String userId, SessionManagement sessionManagement) {
+        this(agent, userId, sessionManagement, null);
     }
 
-    public SessionTableComponent(AgentId agent, String userId, SessionManagement sessions,
+    public SessionTableComponent(AgentId agent, String userId, SessionManagement sessionManagement,
                                   SessionId selectedSessionId) {
         this.agent = agent;
         this.userId = userId;
-        this.sessions = sessions;
+        this.sessionManagement = sessionManagement;
         this.selectedSessionId = selectedSessionId;
     }
 
@@ -57,7 +57,7 @@ public final class SessionTableComponent implements UiComponent {
     @Override
     public UiTable render() {
         // The user's sessions that were opened with this stored agent.
-        List<ManagedSession> ofAgent = sessions.list(UserId.of(userId), agent);
+        List<ManagedSession> ofAgent = sessionManagement.list(UserId.of(userId), agent);
 
         var table = UiTable.of(id(), "Sessions").stackOnMobile(true)
                 .action(UiAction.primary("new-session", "New Session").icon("add")

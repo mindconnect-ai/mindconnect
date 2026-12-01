@@ -28,18 +28,18 @@ public class PgMcpStoreFactory implements McpStoreFactory {
 
     private final Sql sql;
     private final Path dataDir;
-    private final McpStoreFactory files;
+    private final McpStoreFactory mcpStoreFactory;
     private final JsonMapperFactory json;
 
     /**
      * @param dataDir where the file stores kept their data ({@code mindconnect.data.base-dir}) —
      *                read for the one-time import, never written
-     * @param files   the file stores under {@code dataDir}, which the import reads
+     * @param mcpStoreFactory   the file stores under {@code dataDir}, which the import reads
      */
-    public PgMcpStoreFactory(Sql sql, Path dataDir, McpStoreFactory files, JsonMapperFactory json) {
+    public PgMcpStoreFactory(Sql sql, Path dataDir, McpStoreFactory mcpStoreFactory, JsonMapperFactory json) {
         this.sql = Objects.requireNonNull(sql, "sql");
         this.dataDir = Objects.requireNonNull(dataDir, "dataDir");
-        this.files = Objects.requireNonNull(files, "files");
+        this.mcpStoreFactory = Objects.requireNonNull(mcpStoreFactory, "mcpStoreFactory");
         this.json = json;
     }
 
@@ -48,7 +48,7 @@ public class PgMcpStoreFactory implements McpStoreFactory {
         PgMcpServerRepository repository = new PgMcpServerRepository(sql, scope).initSchema();
         for (Namespace namespace : namespacesWithFiles()) {
             ScopeSupplier only = ScopeSupplier.fixed(namespace);
-            new PgMcpServerRepository(sql, only).importOnce(files.serverRepository(only));
+            new PgMcpServerRepository(sql, only).importOnce(mcpStoreFactory.serverRepository(only));
         }
         return repository;
     }

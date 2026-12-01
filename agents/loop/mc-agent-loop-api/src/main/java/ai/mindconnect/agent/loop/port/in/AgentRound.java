@@ -34,10 +34,10 @@ public interface AgentRound {
      * while {@link RoundOutcome.Outcome#continues()}.
      *
      * @param turnId    identifies the whole turn (the user's request)
-     * @param events    where the model call reports the answer it is receiving
+     * @param turnEventListener    where the model call reports the answer it is receiving
      */
     RoundOutcome execute(String turnId, String sessionId, List<TurnMessage> history,
-                         TurnEventListener events);
+                         TurnEventListener turnEventListener);
 
     /**
      * Stops what a round of {@code turnId} has in flight — the model call,

@@ -74,8 +74,8 @@ public final class DefaultVectorStores implements VectorStores {
     /** Reads what a namespace kept before 0.9; null when there is nothing to look for. */
     private final LegacyVectorStores legacy;
     private final Host host;
-    private final LlmEmbeddingGateway embeddings;
-    private final LlmConfigRepository configs;
+    private final LlmEmbeddingGateway llmEmbeddingGateway;
+    private final LlmConfigRepository llmConfigRepository;
     /** Who says which namespace a call works in. */
     private final ScopeSupplier scope;
 
@@ -91,22 +91,22 @@ public final class DefaultVectorStores implements VectorStores {
     private record Opened(IndexDefinition definition, EmbeddingIndex index, String location) {}
 
     /** Registry and indexes on files, under {@code <baseDir>/<namespace>/}. */
-    DefaultVectorStores(VectorStoreTemplate defaultTemplate, Path baseDir, LlmEmbeddingGateway embeddings,
-                        LlmConfigRepository configs, ScopeSupplier scope, JsonMapperFactory json) {
+    DefaultVectorStores(VectorStoreTemplate defaultTemplate, Path baseDir, LlmEmbeddingGateway llmEmbeddingGateway,
+                        LlmConfigRepository llmConfigRepository, ScopeSupplier scope, JsonMapperFactory json) {
         this(defaultTemplate, fileRegistries(baseDir, json), new LegacyVectorStores(baseDir, null, json),
                 new Host(baseDir, null, null, builtIn(FILE, null, null, null), "file persistence", null, json),
-                embeddings, configs, scope);
+                llmEmbeddingGateway, llmConfigRepository, scope);
     }
 
     DefaultVectorStores(VectorStoreTemplate defaultTemplate, Function<Namespace, VectorStoreRegistry> openRegistry,
-                        LegacyVectorStores legacy, Host host, LlmEmbeddingGateway embeddings, LlmConfigRepository configs,
+                        LegacyVectorStores legacy, Host host, LlmEmbeddingGateway llmEmbeddingGateway, LlmConfigRepository llmConfigRepository,
                         ScopeSupplier scope) {
         this.defaultTemplate = defaultTemplate;
         this.openRegistry = openRegistry;
         this.legacy = legacy;
         this.host = host;
-        this.embeddings = embeddings;
-        this.configs = configs;
+        this.llmEmbeddingGateway = llmEmbeddingGateway;
+        this.llmConfigRepository = llmConfigRepository;
         this.scope = java.util.Objects.requireNonNull(scope, "scope");
     }
 
@@ -119,12 +119,12 @@ public final class DefaultVectorStores implements VectorStores {
      * says {@code file} or {@code vectorStoreUrl} names another database.
      */
     static Optional<VectorStores> fromEnvironment(ToolEnvironment env) {
-        LlmEmbeddingGateway embeddings = env.get(LlmEmbeddingGateway.class).orElse(null);
-        LlmConfigRepository configs = env.get(LlmConfigRepository.class).orElse(null);
+        LlmEmbeddingGateway llmEmbeddingGateway = env.get(LlmEmbeddingGateway.class).orElse(null);
+        LlmConfigRepository llmConfigRepository = env.get(LlmConfigRepository.class).orElse(null);
         JsonMapperFactory json = env.get(JsonMapperFactory.class).orElse(null);
-        if (embeddings == null || configs == null || json == null) {
+        if (llmEmbeddingGateway == null || llmConfigRepository == null || json == null) {
             log.warn("Vector tools disabled: LlmEmbeddingGateway {}, LlmConfigRepository {}, JsonMapperFactory {}",
-                    embeddings == null ? "missing" : "ok", configs == null ? "missing" : "ok",
+                    llmEmbeddingGateway == null ? "missing" : "ok", llmConfigRepository == null ? "missing" : "ok",
                     json == null ? "missing" : "ok");
             return Optional.empty();
         }
@@ -160,7 +160,7 @@ public final class DefaultVectorStores implements VectorStores {
         Host host = new Host(baseDir, sql, runtimeDb, builtIn, fileReason,
                 env.get(EncryptionHelper.class).orElse(null), json);
         return Optional.of(new DefaultVectorStores(defaultTemplate, registries,
-                new LegacyVectorStores(baseDir, runtimeDb, json), host, embeddings, configs,
+                new LegacyVectorStores(baseDir, runtimeDb, json), host, llmEmbeddingGateway, llmConfigRepository,
                 // The host's scope, else the default namespace.
                 env.get(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
     }
@@ -503,7 +503,7 @@ public final class DefaultVectorStores implements VectorStores {
 
     private LlmConfig config(VectorStoreInstance instance) {
         String configName = instance.embeddingConfig();
-        return configs.findResolvedByName(configName)
+        return llmConfigRepository.findResolvedByName(configName)
                 .orElseThrow(() -> new IllegalStateException("No LlmConfig named '" + configName
                         + "' (store '" + instance.name() + "') — create one pointing at an "
                         + "embedding model, e.g. LM Studio's text-embedding-nomic-embed-text-v1.5"));
@@ -529,7 +529,7 @@ public final class DefaultVectorStores implements VectorStores {
     }
 
     private List<float[]> embed(VectorStoreInstance instance, List<String> texts) {
-        return embeddings.embed(config(instance).name(), texts);
+        return llmEmbeddingGateway.embed(config(instance).name(), texts);
     }
 
     @Override

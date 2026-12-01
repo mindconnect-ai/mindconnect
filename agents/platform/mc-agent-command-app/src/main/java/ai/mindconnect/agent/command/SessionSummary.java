@@ -17,10 +17,10 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 record SessionSummary(String id, String title, String status, String agent, String workingDirectory,
                       String parentId, String createdAt) {
 
-    static SessionSummary of(ManagedSession session, SessionManagement sessions) {
+    static SessionSummary of(ManagedSession session, SessionManagement sessionManagement) {
         return new SessionSummary(session.id().value(), session.title().orElse(null),
                 session.status().name().toLowerCase(Locale.ROOT),
-                sessions.agentOf(session.id()).map(AgentDefinition::name).orElse(null),
+                sessionManagement.agentOf(session.id()).map(AgentDefinition::name).orElse(null),
                 session.directories().working(),
                 session.parentId().map(SessionId::value).orElse(null),
                 String.valueOf(session.createdAt()));

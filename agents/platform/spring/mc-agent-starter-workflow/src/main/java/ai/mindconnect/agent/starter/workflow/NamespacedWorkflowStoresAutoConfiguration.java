@@ -105,11 +105,11 @@ public class NamespacedWorkflowStoresAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         ai.mindconnect.workflow.admin.service.WorkflowAdminService workflowAdminService(
-                WorkflowDataRepository store, WorkflowInstanceRepository instances,
+                WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
                 ObjectProvider<EnvVarResolver> environment, JsonMapperFactory json) {
-            EnvVarResolver vars = environment.getIfAvailable(EnvVarResolver::system);
-            return new ai.mindconnect.workflow.admin.service.WorkflowAdminService(store, instances,
-                    vars.shared()::asMap, json);
+            EnvVarResolver envVarResolver = environment.getIfAvailable(EnvVarResolver::system);
+            return new ai.mindconnect.workflow.admin.service.WorkflowAdminService(store, workflowInstanceRepository,
+                    envVarResolver.shared()::asMap, json);
         }
 
         /**

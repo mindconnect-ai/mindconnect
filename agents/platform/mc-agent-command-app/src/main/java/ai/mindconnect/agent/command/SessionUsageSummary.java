@@ -28,8 +28,8 @@ record SessionUsageSummary(Usage usage, Usage usageIncludingChildSessions, Map<S
     record Unpriced(String llmConfigName, String modelName, String day, long inputTokens, long outputTokens) {
     }
 
-    static SessionUsageSummary of(SessionUsage usage, SessionUsage includingChildSessions, LlmCost cost) {
-        return new SessionUsageSummary(usage.total(), includingChildSessions.total(), cost.amountByCurrency(),
+    static SessionUsageSummary of(SessionUsage usage, SessionUsage usageWithChildren, LlmCost cost) {
+        return new SessionUsageSummary(usage.total(), usageWithChildren.total(), cost.amountByCurrency(),
                 cost.unpriced().stream().map(each -> new Unpriced(each.configName(), each.model(),
                         each.day() == null ? null : each.day().toString(), each.inputTokens(), each.outputTokens()))
                         .toList());

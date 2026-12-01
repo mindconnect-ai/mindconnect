@@ -30,13 +30,13 @@ import java.util.Map;
 public class VectorStoreTemplateUiController {
 
     private final VectorStoreService vectorStoreService;
-    private final LlmConfigRepository llmConfigs;
+    private final LlmConfigRepository llmConfigRepository;
     private final VectorStoreOverview overview;
 
-    VectorStoreTemplateUiController(VectorStoreService vectorStoreService, LlmConfigRepository llmConfigs,
+    VectorStoreTemplateUiController(VectorStoreService vectorStoreService, LlmConfigRepository llmConfigRepository,
                                     VectorStoreOverview overview) {
         this.vectorStoreService = vectorStoreService;
-        this.llmConfigs = llmConfigs;
+        this.llmConfigRepository = llmConfigRepository;
         this.overview = overview;
     }
 
@@ -57,7 +57,7 @@ public class VectorStoreTemplateUiController {
 
     private UiPage form(VectorStoreTemplate template, boolean builtIn) {
         return new VectorStoreTemplateFormPage(template, builtIn,
-                llmConfigs.findAll().stream().map(config -> config.name()).toList(),
+                llmConfigRepository.findAll().stream().map(config -> config.name()).toList(),
                 vectorStoreService.indexes().stream().map(i -> i.definition().name()).toList()).render();
     }
 

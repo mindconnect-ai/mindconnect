@@ -33,8 +33,8 @@ public class ChatOpening {
      */
     public ManagedSession open(AgentId agent, UserId user, String type, String workingDirectory,
                                List<String> additionalDirectories) {
-        SessionManagement sessions = registry.get(SessionManagement.class);
-        SessionSpec spec = sessions.specOn(user, agent).withAdditionalDirectories(
+        SessionManagement sessionManagement = registry.get(SessionManagement.class);
+        SessionSpec spec = sessionManagement.specOn(user, agent).withAdditionalDirectories(
                 additionalDirectories == null ? List.of() : additionalDirectories.stream().map(Path::of).toList());
         if (workingDirectory != null) {
             spec = spec.inDirectory(Path.of(workingDirectory));
@@ -42,6 +42,6 @@ public class ChatOpening {
         if (type != null) {
             spec = spec.withMetadata(ManagedSession.TYPE, type);
         }
-        return sessions.open(spec);
+        return sessionManagement.open(spec);
     }
 }

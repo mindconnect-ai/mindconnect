@@ -167,8 +167,8 @@ public class WorkflowUiBuilder {
         // The branches container draws no guide line of its own: each branch
         // stack below already draws one, and two parallel lines per if turned
         // the margin into a ruled notebook.
-        UiStack branches = UiStack.of("indent:" + wfId + ":" + ref);
-        branches.withCssClass("wf-branches");
+        UiStack branchStack = UiStack.of("indent:" + wfId + ":" + ref);
+        branchStack.withCssClass("wf-branches");
         String id = stepId(wfId, ref);
 
         IfData.Condition[] conditions = ifData.getConditions();
@@ -176,7 +176,7 @@ public class WorkflowUiBuilder {
             for (int c = 0; c < conditions.length; c++) {
                 IfData.Condition cond = conditions[c];
                 String label = "if " + (cond.getCondition() == null ? "" : cond.getCondition());
-                branches.child(UiText.of(id + ":cond" + c, label).withCssClass("wf-branch-label"));
+                branchStack.child(UiText.of(id + ":cond" + c, label).withCssClass("wf-branch-label"));
 
                 UiStack thenStack = indent(ref + ":then" + c);
                 BlockData then = cond.getThenBlock();
@@ -186,11 +186,11 @@ public class WorkflowUiBuilder {
                 if (then == null || then.getSteps() == null || then.getSteps().isEmpty()) {
                     thenStack.child(addStepControl("if:" + ref + ":then:" + c));
                 }
-                branches.child(thenStack);
+                branchStack.child(thenStack);
             }
         }
 
-        branches.child(UiText.of(id + ":elseLabel", "else").withCssClass("wf-branch-label"));
+        branchStack.child(UiText.of(id + ":elseLabel", "else").withCssClass("wf-branch-label"));
         UiStack elseStack = indent(ref + ":else");
         BlockData elseBlock = ifData.getElseBlock();
         if (elseBlock != null) {
@@ -199,9 +199,9 @@ public class WorkflowUiBuilder {
         if (elseBlock == null || elseBlock.getSteps() == null || elseBlock.getSteps().isEmpty()) {
             elseStack.child(addStepControl("if:" + ref + ":else"));
         }
-        branches.child(elseStack);
+        branchStack.child(elseStack);
 
-        return branches;
+        return branchStack;
     }
 
     // -----------------------------------------------------------------------

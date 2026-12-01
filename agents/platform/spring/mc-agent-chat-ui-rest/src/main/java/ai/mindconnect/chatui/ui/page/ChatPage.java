@@ -57,7 +57,7 @@ public final class ChatPage {
     private final ManagedAgent agent;
     private final SessionId sessionId;
 
-    private final MessageListComponent messages;
+    private final MessageListComponent messageListComponent;
     private final ChatFormComponent    chatForm;
     /** Writes the history's tool cards and the composer's patches; Jackson's defaults, not the shared mapper. */
     private final ObjectMapper json;
@@ -93,7 +93,7 @@ public final class ChatPage {
         this.agent = agent;
         this.sessionId = session.id();
         this.json = json;
-        this.messages = new MessageListComponent(sessionId, agent, history, memory, subAgentTree, json)
+        this.messageListComponent = new MessageListComponent(sessionId, agent, history, memory, subAgentTree, json)
                 .withSessionTitle(session.title().orElse(null))
                 .withParentSession(session.parentId().orElse(null));
         this.chatForm = new ChatFormComponent(sessionId, ChatAgent.id(agent), streaming)
@@ -108,7 +108,7 @@ public final class ChatPage {
      */
     /** Whether the chat runs on settings of its own and no longer follows its agent — the header says so. */
     public ChatPage withOwnSettings(boolean ownSettings) {
-        messages.withOwnSettings(ownSettings);
+        messageListComponent.withOwnSettings(ownSettings);
         return this;
     }
 
@@ -128,7 +128,7 @@ public final class ChatPage {
         var overflow = overflowMenu(links == null
                 ? ai.mindconnect.chatui.ui.ChatHostLinks.NONE : links);
         if (overflow != null) {
-            this.messages.withOverflow(overflow);
+            this.messageListComponent.withOverflow(overflow);
         }
         return this;
     }
@@ -215,7 +215,7 @@ public final class ChatPage {
      * list after the history. Returns {@code this} for fluent chaining.
      */
     public ChatPage withBubbledApprovals(List<ai.mindconnect.ui.model.UiList.Item> cards) {
-        this.messages.withBubbledApprovals(cards);
+        this.messageListComponent.withBubbledApprovals(cards);
         return this;
     }
 
@@ -271,7 +271,7 @@ public final class ChatPage {
         var chatPanel = UiSection.of("chat-panel-" + session.id().value(), null)
                 .section("messages", null,
                         ai.mindconnect.ui.model.UiScrollPane
-                                .of(scrollPaneId(), messages.render())
+                                .of(scrollPaneId(), messageListComponent.render())
                                 .stickToLatest(true))
                 .section("input",    null, chatForm.render());
 
@@ -311,7 +311,7 @@ public final class ChatPage {
      * type a follow-up.
      */
     public UiPatch chatTurnComplete() {
-        return patch(messages.replaceAll(), chatForm.reset());
+        return patch(messageListComponent.replaceAll(), chatForm.reset());
     }
 
     /**
@@ -319,12 +319,12 @@ public final class ChatPage {
      * token-bar in the title catches up without redoing the form.
      */
     public UiPatch headerOnly() {
-        return patch(messages.replaceAll());
+        return patch(messageListComponent.replaceAll());
     }
 
     /** APPEND a live approval card pushed by a suspended (sub-)turn. */
     public UiPatch appendApprovalCard(ai.mindconnect.ui.model.UiList.Item card) {
-        return patch(messages.appendApprovalCard(card));
+        return patch(messageListComponent.appendApprovalCard(card));
     }
 
     /**
@@ -333,7 +333,7 @@ public final class ChatPage {
      */
     public UiPatch approvalResolved(String callId, boolean timedOut) {
         UiPatch removed = MessageListComponent.removeApprovalCard(callId);
-        return timedOut ? removed.patch(messages.appendApprovalTimedOutNotice(callId)) : removed;
+        return timedOut ? removed.patch(messageListComponent.appendApprovalTimedOutNotice(callId)) : removed;
     }
 
     /**
@@ -363,14 +363,14 @@ public final class ChatPage {
      */
     public UiPatch streamStart(String userBubble, String typingId) {
         return patch(
-                messages.appendUserMessage(userBubble),
+                messageListComponent.appendUserMessage(userBubble),
                 chatForm.toStreaming(json),
                 appendTyping(typingId));
     }
 
     /** A message of the user's that entered the running turn: the user's bubble, where the turn now is. */
     public UiPatch steered(String userBubble) {
-        return patch(messages.appendUserMessage(userBubble));
+        return patch(messageListComponent.appendUserMessage(userBubble));
     }
 
     /**
@@ -391,7 +391,7 @@ public final class ChatPage {
     public UiPatch streamFirstToken(String pendingId, String typingId) {
         return patch(
                 removeTyping(typingId),
-                messages.appendBotPending(pendingId, agent.definition().name()));
+                messageListComponent.appendBotPending(pendingId, agent.definition().name()));
     }
 
     private UiPatch.Operation appendTyping(String typingId) {
@@ -405,12 +405,12 @@ public final class ChatPage {
 
     /** Every subsequent token: grow the bot-pending body to the cumulative text. */
     public UiPatch streamToken(String pendingId, String cumulativeText) {
-        return patch(messages.replaceBotPending(pendingId, cumulativeText));
+        return patch(messageListComponent.replaceBotPending(pendingId, cumulativeText));
     }
 
     /** APPEND a freshly-started task card (tool / sub-agent) to the list. */
     public UiPatch streamTaskStart(TaskCardComponent card) {
-        return patch(messages.appendTaskCard(card));
+        return patch(messageListComponent.appendTaskCard(card));
     }
 
     /**
@@ -419,17 +419,17 @@ public final class ChatPage {
      * this is what builds the sub-agent tree live.
      */
     public UiPatch streamTaskStartInto(String childListId, TaskCardComponent card) {
-        return patch(messages.appendTaskCardInto(childListId, card));
+        return patch(messageListComponent.appendTaskCardInto(childListId, card));
     }
 
     /** Every reasoning delta: grow the thinking card's body to the cumulative text. */
     public UiPatch streamThinking(String nodeId, String cumulativeText) {
-        return patch(messages.replaceThinkingBody(nodeId, cumulativeText));
+        return patch(messageListComponent.replaceThinkingBody(nodeId, cumulativeText));
     }
 
     /** REPLACE a task card in place — used for done / failed transitions. */
     public UiPatch streamTaskUpdate(TaskCardComponent card) {
-        return patch(messages.replaceTaskCard(card).toArray(UiPatch.Operation[]::new));
+        return patch(messageListComponent.replaceTaskCard(card).toArray(UiPatch.Operation[]::new));
     }
 
     /**
@@ -455,7 +455,7 @@ public final class ChatPage {
      * name: a turn that ends without a single token still has it.
      */
     public UiPatch streamDone(String typingId) {
-        return patch(chatForm.toIdle(json), messages.replaceAll(), removeTyping(typingId));
+        return patch(chatForm.toIdle(json), messageListComponent.replaceAll(), removeTyping(typingId));
     }
 
     /**
@@ -465,6 +465,6 @@ public final class ChatPage {
      * persisted history.
      */
     public UiPatch streamError(String message, String typingId) {
-        return patch(removeTyping(typingId), messages.appendErrorNotice(message), chatForm.toIdle(json));
+        return patch(removeTyping(typingId), messageListComponent.appendErrorNotice(message), chatForm.toIdle(json));
     }
 }

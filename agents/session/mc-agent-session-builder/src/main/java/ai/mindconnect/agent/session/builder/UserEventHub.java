@@ -30,7 +30,7 @@ final class UserEventHub implements SessionEventListener {
 
     private final Supplier<SessionStore> sessions;
     private final Supplier<ScopeSupplier> scope;
-    private final ChannelRegistry channels = new ChannelRegistry().withIdleEviction(IDLE);
+    private final ChannelRegistry channelRegistry = new ChannelRegistry().withIdleEviction(IDLE);
     /** The user of each session, by namespace and id: a session's user never changes. */
     private final Map<String, UserId> userOfSession = new ConcurrentHashMap<>();
 
@@ -40,19 +40,19 @@ final class UserEventHub implements SessionEventListener {
     }
 
     Subscription subscribe(UserId user, SessionEventListener listener) {
-        Channel<SessionEvent> channel = channels.channel(user.value());
+        Channel<SessionEvent> channel = channelRegistry.channel(user.value());
         return channel.subscribe(channel.lastSeq(), event -> listener.onEvent(event.value()))::close;
     }
 
     @Override
     public void onEvent(SessionEvent event) {
         // Nobody listens: no session is looked up.
-        if (channels.size() == 0) {
+        if (channelRegistry.size() == 0) {
             return;
         }
         UserId user = userOf(event.sessionId());
         if (user != null) {
-            channels.<SessionEvent>find(user.value()).ifPresent(channel -> channel.publish(event));
+            channelRegistry.<SessionEvent>find(user.value()).ifPresent(channel -> channel.publish(event));
         }
     }
 

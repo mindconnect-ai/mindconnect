@@ -104,11 +104,11 @@ public class TurnFrameStream {
      * event is a frame.
      */
     public StreamAttachment attach(SessionId sessionId, long afterSeq, Consumer<SessionStreamFrame> consumer) {
-        SessionEventHub events = registry.get(SessionEventHub.class);
-        long firstBuffered = events.earliestBufferedSeq(sessionId);
-        long latest = events.lastSeq(sessionId);
+        SessionEventHub sessionEventHub = registry.get(SessionEventHub.class);
+        long firstBuffered = sessionEventHub.earliestBufferedSeq(sessionId);
+        long latest = sessionEventHub.lastSeq(sessionId);
         String liveTurnId = registry.get(TurnService.class).unfinishedTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
-        Subscription attached = events.replay(sessionId, afterSeq, numbered -> {
+        Subscription attached = sessionEventHub.replay(sessionId, afterSeq, numbered -> {
             TurnId turnId = numbered.submittedTurn();
             if (turnId != null) {
                 new TurnEventViewMapper(turnId).view(numbered.event()).map(TurnFrame::from).ifPresent(frame ->

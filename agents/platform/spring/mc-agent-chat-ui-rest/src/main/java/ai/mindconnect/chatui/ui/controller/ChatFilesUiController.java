@@ -41,11 +41,11 @@ import ai.mindconnect.filestore.domain.FileId;
 public class ChatFilesUiController {
 
     private final FileStore fileStore;
-    private final SessionFileService sessionFiles;
+    private final SessionFileService sessionFileService;
     /** Whether this installation lets a user choose a chat's directories. */
     private final ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy;
     private final ai.mindconnect.agent.management.port.in.SessionManagement sessionManagement;
-    private final ai.mindconnect.agent.management.port.in.AgentManagement agents;
+    private final ai.mindconnect.agent.management.port.in.AgentManagement agentManagement;
     private final SessionOwnership ownership;
     /** Whether a turn is live right now — the composer is redrawn in that state. */
     private final ai.mindconnect.chatui.service.ActiveStreams activeStreams;
@@ -56,10 +56,10 @@ public class ChatFilesUiController {
     private final org.springframework.beans.factory.ObjectProvider<
             ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs;
 
-    public ChatFilesUiController(FileStore fileStore, SessionFileService sessionFiles,
+    public ChatFilesUiController(FileStore fileStore, SessionFileService sessionFileService,
                                  ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
                                  ai.mindconnect.agent.management.port.in.SessionManagement sessionManagement,
-                                 ai.mindconnect.agent.management.port.in.AgentManagement agents,
+                                 ai.mindconnect.agent.management.port.in.AgentManagement agentManagement,
                                  SessionOwnership ownership,
                                  ai.mindconnect.chatui.service.ActiveStreams activeStreams,
                                  ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
@@ -67,10 +67,10 @@ public class ChatFilesUiController {
                                          ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs) {
         this.llmConfigs = llmConfigs;
         this.fileStore = fileStore;
-        this.sessionFiles = sessionFiles;
+        this.sessionFileService = sessionFileService;
         this.workingDirPolicy = workingDirPolicy;
         this.sessionManagement = sessionManagement;
-        this.agents = agents;
+        this.agentManagement = agentManagement;
         this.ownership = ownership;
         this.activeStreams = activeStreams;
         this.toolRegistry = toolRegistry;
@@ -134,7 +134,7 @@ public class ChatFilesUiController {
             try (InputStream content = file.getInputStream()) {
                 stored = fileStore.save(file.getOriginalFilename(), file.getContentType(), content, owner.value());
             }
-            SessionFileService.AttachResult result = sessionFiles.attach(sessionId, stored);
+            SessionFileService.AttachResult result = sessionFileService.attach(sessionId, stored);
             patch.toast(result.success()
                     ? UiToast.success(result.message()).title("File attached")
                     : UiToast.error(result.message()).title("Attach failed"));
@@ -151,8 +151,8 @@ public class ChatFilesUiController {
      * REPLACE whose target is not there is skipped, so both always go out.
      */
     private List<UiPatch.Operation> attachmentsPanels(SessionId sessionId) {
-        var files = sessionFiles.attachments(sessionId);
-        var chunks = sessionFiles.listAttachments(sessionId);
+        var files = sessionFileService.attachments(sessionId);
+        var chunks = sessionFileService.listAttachments(sessionId);
         return java.util.Arrays.stream(ai.mindconnect.chatui.ui.component.ChatAttachmentsComponent.Kind.values())
                 .map(kind -> UiPatch.Operation.replace(kind.panelId(),
                         ai.mindconnect.chatui.ui.component.ChatAttachmentsComponent.node(sessionId, kind, files, chunks)))
@@ -165,7 +165,7 @@ public class ChatFilesUiController {
                           @AuthenticationPrincipal OidcUser user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         requireOwned(sessionId, user);
-        sessionFiles.deleteAttachment(sessionId, fileName);
+        sessionFileService.deleteAttachment(sessionId, fileName);
         UiPatch patch = UiPatch.of();
         attachmentsPanels(sessionId).forEach(patch::patch);
         return patch
@@ -190,7 +190,7 @@ public class ChatFilesUiController {
         var session = sessionManagement.find(
                 sessionId).orElse(null);
         var agent = session == null ? null
-                : ai.mindconnect.chatui.ui.component.ChatAgent.effective(sessionManagement, agents, session);
+                : ai.mindconnect.chatui.ui.component.ChatAgent.effective(sessionManagement, agentManagement, session);
         // Whichever state the composer is in stays: a file attached mid-turn
         // must not swap the Stop button for a Send button.
         boolean streaming = activeStreams.findHandle(
@@ -200,7 +200,7 @@ public class ChatFilesUiController {
                 .withModelLabel(agent == null ? null : ai.mindconnect.chatui.ui.component.ModelLabel.of(
                         llmConfigs == null ? null : llmConfigs.getIfAvailable(),
                         ai.mindconnect.chatui.ui.component.ChatAgent.model(agent)))
-                .withAttachments(sessionFiles.attachments(sessionId))
+                .withAttachments(sessionFileService.attachments(sessionId))
                 .withAgentCounts(agent, ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent
                         .offered(toolRegistry.toolNamesByGroup()))
                 .withWorkingDir(session == null ? null : session.directories().working())

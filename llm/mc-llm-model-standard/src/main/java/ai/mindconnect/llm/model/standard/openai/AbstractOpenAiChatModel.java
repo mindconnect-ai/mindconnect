@@ -49,20 +49,20 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
     /** One Chat Completions stream: its tool-call builders and the think-tag splitter. */
     private final class OpenAiStream extends Stream {
         private final Map<Integer, ToolCallBuilder> builders = new TreeMap<>();
-        private final ThinkTagSplitter thinkTags = new ThinkTagSplitter();
+        private final ThinkTagSplitter thinkTagSplitter = new ThinkTagSplitter();
 
         @Override
         protected StreamDelta parse(String block, Consumer<LlmChatStreamChunk> handler) {
             String dataLine = SseBlockReader.dataLine(block);
             if (dataLine == null) return StreamDelta.NONE;
             if ("[DONE]".equals(dataLine)) return StreamDelta.END;
-            return parseOpenAiDelta(dataLine, builders, thinkTags, handler);
+            return parseOpenAiDelta(dataLine, builders, thinkTagSplitter, handler);
         }
 
         /** A tail held back for a {@code <think>} tag that never came is answer text. */
         @Override
         protected StreamDelta flush(Consumer<LlmChatStreamChunk> handler) {
-            ThinkTagSplitter.Split tail = thinkTags.flush();
+            ThinkTagSplitter.Split tail = thinkTagSplitter.flush();
             if (tail.thinking() != null) {
                 handler.accept(new LlmChatStreamChunk.ThinkingDelta(0, "thinking", tail.thinking(), null, null));
             }
@@ -132,11 +132,11 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
      * from whichever channel the server uses: the {@code reasoning_content}
      * field (LM Studio, vLLM, DeepSeek, xAI, Moonshot), the {@code reasoning}
      * field (Ollama, Groq, OpenRouter), or {@code <think>} tags inline in the
-     * content, which {@code thinkTags} cuts out. Package-private for tests.
+     * content, which {@code thinkTagSplitter} cuts out. Package-private for tests.
      */
     StreamDelta parseOpenAiDelta(String data,
                                  Map<Integer, ToolCallBuilder> builders,
-                                 ThinkTagSplitter thinkTags,
+                                 ThinkTagSplitter thinkTagSplitter,
                                  Consumer<LlmChatStreamChunk> handler) {
         try {
             JsonNode root = objectMapper.readTree(data);
@@ -167,7 +167,7 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
             if (!text.isEmpty()) {
                 text = ContentLeakSanitizer.sanitize(text);
             }
-            ThinkTagSplitter.Split split = thinkTags.feed(text);
+            ThinkTagSplitter.Split split = thinkTagSplitter.feed(text);
             if (split.thinking() != null) {
                 handler.accept(new LlmChatStreamChunk.ThinkingDelta(0, "thinking", split.thinking(), null, null));
             }

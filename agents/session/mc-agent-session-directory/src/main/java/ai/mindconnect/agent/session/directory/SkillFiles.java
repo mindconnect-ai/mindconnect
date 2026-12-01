@@ -25,17 +25,17 @@ final class SkillFiles implements SessionSkillResolver {
     /** Where a project keeps its skills, relative to the working directory. */
     static final String PROJECT_DIR = ".mindconnect/skills";
 
-    private final UserSkillDirectory userSkills;
+    private final UserSkillDirectory userSkillDirectory;
 
-    SkillFiles(UserSkillDirectory userSkills) {
-        this.userSkills = userSkills;
+    SkillFiles(UserSkillDirectory userSkillDirectory) {
+        this.userSkillDirectory = userSkillDirectory;
     }
 
     @Override
     public SkillResolver forSession(Session session) {
         SkillResolver merged = SkillResolver.combined(List.of(
                 found(new DirectorySkillResolver(projectDirectory(session)), ProjectAgentFiles.ORIGIN),
-                found(userSkills.skillResolver(session.userId() == null ? null : session.userId().value()),
+                found(userSkillDirectory.skillResolver(session.userId() == null ? null : session.userId().value()),
                         UserAgentFiles.ORIGIN)));
         return () -> merged.all().stream().sorted(Comparator.comparing(SkillDefinition::name)).toList();
     }

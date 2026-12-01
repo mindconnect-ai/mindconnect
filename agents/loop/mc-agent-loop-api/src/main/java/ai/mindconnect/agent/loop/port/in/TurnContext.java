@@ -46,8 +46,8 @@ public record TurnContext(
      * A turn of a program that only keeps a conversation: a fresh request id, the
      * session {@code local}, no steering and no advisors.
      */
-    public static TurnContext of(TurnJournal journal, TurnEventListener events) {
-        return new TurnContext(UUID.randomUUID().toString(), "local", journal, events, List::of, List.of());
+    public static TurnContext of(TurnJournal journal, TurnEventListener turnEventListener) {
+        return new TurnContext(UUID.randomUUID().toString(), "local", journal, turnEventListener, List::of, List.of());
     }
 
     /** As {@link #of(TurnJournal, TurnEventListener)}, for a program that reads the answer when the turn is over. */

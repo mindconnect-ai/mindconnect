@@ -146,7 +146,7 @@ public class WorkflowRunService {
     }
 
     /** Where a suspended run is written so it can be picked up later. May be null. */
-    private final WorkflowInstanceRepository instances;
+    private final WorkflowInstanceRepository workflowInstanceRepository;
     /** What a run's {@code env} variable holds — see {@link WorkflowExecutorService#withEnvironment}. */
     private final Supplier<Map<String, String>> environment;
 
@@ -165,17 +165,17 @@ public class WorkflowRunService {
         this(null, json);
     }
 
-    public WorkflowRunService(WorkflowInstanceRepository instances, JsonMapperFactory json) {
-        this(instances, WorkflowExecutorService::processEnvironment, json);
+    public WorkflowRunService(WorkflowInstanceRepository workflowInstanceRepository, JsonMapperFactory json) {
+        this(workflowInstanceRepository, WorkflowExecutorService::processEnvironment, json);
     }
 
     /**
      * @param environment what a run's {@code env} variable holds; the process environment when null
      * @param json        the host's mapper factory, which the trace and the step views are written with
      */
-    public WorkflowRunService(WorkflowInstanceRepository instances, Supplier<Map<String, String>> environment,
+    public WorkflowRunService(WorkflowInstanceRepository workflowInstanceRepository, Supplier<Map<String, String>> environment,
                               JsonMapperFactory json) {
-        this.instances = instances;
+        this.workflowInstanceRepository = workflowInstanceRepository;
         this.environment = environment != null ? environment : WorkflowExecutorService::processEnvironment;
         this.traceJson = json.create();
         this.stepJson = WorkflowObjectMapperFactory.create(json);
@@ -313,8 +313,8 @@ public class WorkflowRunService {
         // halted run that is not written down is just a run that stopped), and
         // for finished runs whenever the caller wants history kept.
         boolean keep = outcome == Outcome.HALTED || persist || prior != null;
-        if (instances != null && result.getInstance() != null && keep) {
-            String instanceId = instances.save(
+        if (workflowInstanceRepository != null && result.getInstance() != null && keep) {
+            String instanceId = workflowInstanceRepository.save(
                     snapshotFor(wf, outcome, result, report, prior, startedAt));
             return new RunReport(report.outcome(), report.result(), report.error(),
                     report.roots(), report.steps(), report.scope(), instanceId);

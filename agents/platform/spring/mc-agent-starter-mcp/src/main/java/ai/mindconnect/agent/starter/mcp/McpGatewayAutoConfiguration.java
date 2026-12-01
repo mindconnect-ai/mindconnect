@@ -141,7 +141,7 @@ public class McpGatewayAutoConfiguration {
     public LocalMcpGateway mcpGateway(
             McpServerRepository repository,
             McpProxy mcpProxy,
-            McpSessionRegistry sessions,
+            McpSessionRegistry mcpSessionRegistry,
             Environment environment,
             ObjectProvider<ScopeSupplier> scope,
             ObjectProvider<McpStoreFactory> stores,
@@ -149,11 +149,11 @@ public class McpGatewayAutoConfiguration {
             @Value("${mindconnect.mcp.container-runtime:auto}") String containerRuntime,
             JsonMapperFactory json) {
         ScopeSupplier current = scope.getIfAvailable(ScopeSupplier::local);
-        McpDiscoveryStore discoveries = stores.getIfAvailable(() -> new FileMcpStoreFactory(storageRoot(dataBaseDir), json))
+        McpDiscoveryStore mcpDiscoveryStore = stores.getIfAvailable(() -> new FileMcpStoreFactory(storageRoot(dataBaseDir), json))
                 .discoveryStore(current);
         // Whether process and docker targets start is the installation's call:
         // mindconnect.mcp.allow-process / allow-docker, unset following sign-in.
-        return new LocalMcpGateway(repository, mcpProxy, sessions, discoveries, current,
+        return new LocalMcpGateway(repository, mcpProxy, mcpSessionRegistry, mcpDiscoveryStore, current,
                 containerRuntime, startPolicy(environment));
     }
 

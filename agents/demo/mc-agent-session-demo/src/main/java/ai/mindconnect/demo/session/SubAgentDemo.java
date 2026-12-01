@@ -88,7 +88,7 @@ public final class SubAgentDemo {
                     + "Look the second up on the web.";
             System.out.println("> " + question);
             // The sub-agents' sessions lie under the assistant's: one subscription hears all of them.
-            try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromAssistant = event.sessionId().equals(session.id());
                 switch (event.event()) {
                     case TurnStreamEvent.TextDelta delta when fromAssistant -> System.out.print(delta.text());

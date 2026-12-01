@@ -41,7 +41,7 @@ public final class AgentDetailComponent implements UiComponent {
     /** What the runtime runs: name, model, tools, and in its metadata what the capabilities read. */
     private final AgentDefinition definition;
     private final String userId;
-    private final SessionManagement sessions;
+    private final SessionManagement sessionManagement;
     private final String initialSection;
     private final String selectedRowId;
     private final JsonMapperFactory json;
@@ -49,17 +49,17 @@ public final class AgentDetailComponent implements UiComponent {
     private UiNode memoryTab;
 
     public AgentDetailComponent(ManagedAgent agent, String userId,
-                                 SessionManagement sessions, JsonMapperFactory json) {
-        this(agent, userId, sessions, null, null, json);
+                                 SessionManagement sessionManagement, JsonMapperFactory json) {
+        this(agent, userId, sessionManagement, null, null, json);
     }
 
     public AgentDetailComponent(ManagedAgent agent, String userId,
-                                 SessionManagement sessions,
+                                 SessionManagement sessionManagement,
                                  String initialSection, String selectedRowId, JsonMapperFactory json) {
         this.agent = agent;
         this.definition = agent.definition();
         this.userId = userId;
-        this.sessions = sessions;
+        this.sessionManagement = sessionManagement;
         this.initialSection = initialSection;
         this.selectedRowId = selectedRowId;
         this.json = json;
@@ -96,7 +96,7 @@ public final class AgentDetailComponent implements UiComponent {
 
         var toolTable    = new ToolTableComponent(agent, selectedToolId, json).asksByDefault(asksByDefault).render();
         var sessionTable = new SessionTableComponent(agent.id(), userId,
-                sessions, selectedSessId).render();
+                sessionManagement, selectedSessId).render();
 
         // The section's own title is a plain string — the renderer escapes it,
         // so an icon cannot go in it. A header-only UiList draws the same bar

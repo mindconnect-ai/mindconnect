@@ -49,16 +49,16 @@ public class ResponsesController {
     private static final Logger log = LoggerFactory.getLogger(ResponsesController.class);
 
     private final AgentRuntimeBackend backend;
-    private final ModelResolver models;
-    private final SessionBinder sessions;
+    private final ModelResolver modelResolver;
+    private final SessionBinder sessionBinder;
     private final ResponsesMapper mapper;
     private final ObjectMapper json;
 
-    public ResponsesController(AgentRuntimeBackend backend, ModelResolver models,
-                               SessionBinder sessions, ResponsesMapper mapper, ObjectMapper json) {
+    public ResponsesController(AgentRuntimeBackend backend, ModelResolver modelResolver,
+                               SessionBinder sessionBinder, ResponsesMapper mapper, ObjectMapper json) {
         this.backend = backend;
-        this.models = models;
-        this.sessions = sessions;
+        this.modelResolver = modelResolver;
+        this.sessionBinder = sessionBinder;
         this.mapper = mapper;
         this.json = json;
     }
@@ -86,10 +86,10 @@ public class ResponsesController {
         // The subscription's callbacks run on the channel's thread, where the
         // request's caller can no longer be asked — so the backend they use
         // is bound to the caller here, on the request thread.
-        AgentRuntimeBackend callers = backend.actingFor(backend.currentUser());
+        AgentRuntimeBackend callerBackend = backend.actingFor(backend.currentUser());
 
-        ModelResolver.Resolution resolution = models.resolve(request.model());
-        Session session = sessions.bind(request, resolution);
+        ModelResolver.Resolution resolution = modelResolver.resolve(request.model());
+        Session session = sessionBinder.bind(request, resolution);
 
         // The response object every lifecycle frame repeats. It is filled in
         // as soon as the run exists and re-read on each frame, so a later
@@ -97,16 +97,16 @@ public class ResponsesController {
         AtomicReference<ResponseDto> current = new AtomicReference<>();
         StreamEvents events = new StreamEvents(current::get, mapper);
 
-        Response created = callers.responses().create(new ResponseRequest(
+        Response created = callerBackend.responses().create(new ResponseRequest(
                 session.id(), mapper.toItems(request.input()), true, java.util.List.of()));
         current.set(mapper.toDto(created, request.model()));
 
-        var subscription = callers.responses().subscribe(
+        var subscription = callerBackend.responses().subscribe(
                 SubscribeRequest.replay(created.id()),
                 event -> {
                     // Refresh before writing: a lifecycle frame must not
                     // announce "completed" while carrying the queued object.
-                    callers.responses().get(created.id())
+                    callerBackend.responses().get(created.id())
                             .ifPresent(r -> current.set(mapper.toDto(r, request.model())));
                     // One protocol event can be several frames — an item that
                     // opens or closes brings its content part with it.
@@ -156,8 +156,8 @@ public class ResponsesController {
     }
 
     private ResponseDto run(CreateResponseRequest request) {
-        ModelResolver.Resolution resolution = models.resolve(request.model());
-        Session session = sessions.bind(request, resolution);
+        ModelResolver.Resolution resolution = modelResolver.resolve(request.model());
+        Session session = sessionBinder.bind(request, resolution);
         Response response = backend.responses().create(new ResponseRequest(
                 session.id(), mapper.toItems(request.input()),
                 request.detached(), java.util.List.of()));

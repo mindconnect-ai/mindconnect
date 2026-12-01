@@ -16,10 +16,10 @@ record CancelCommand(String sessionId) implements Command {
 
     @Override
     public CommandResult execute(CommandContext context) {
-        TurnService turns = context.runtime().sessionRuntime().turnService();
+        TurnService turnService = context.runtime().sessionRuntime().turnService();
         Turn unfinished = context.runtime().sessionRuntime().unfinishedTurn(context.session(sessionId).id())
                 .orElseThrow(() -> CommandException.of(ExitCode.NOT_FOUND, "Session " + sessionId + " has no unfinished turn"));
-        turns.cancel(unfinished.id());
+        turnService.cancel(unfinished.id());
         return CommandResult.done("cancelled " + unfinished.id().value(),
                 Map.of("sessionId", sessionId, "turnId", unfinished.id().value(), "cancelled", true));
     }

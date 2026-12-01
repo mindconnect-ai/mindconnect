@@ -41,15 +41,15 @@ public final class ChatAgent {
      * or the definition of its own under the id and the looks of the stored
      * agent it was taken from.
      */
-    public static ManagedAgent effective(SessionManagement sessions, AgentManagement agents, ManagedSession chat) {
-        AgentDefinition runs = sessions.agentOf(chat.id()).orElseThrow(() -> DomainException.notFound(
+    public static ManagedAgent effective(SessionManagement sessionManagement, AgentManagement agentManagement, ManagedSession chat) {
+        AgentDefinition agentDefinition = sessionManagement.agentOf(chat.id()).orElseThrow(() -> DomainException.notFound(
                 "AgentDefinition", chat.agentId().map(id -> id.value()).orElse(chat.id().value())));
-        String id = runs.metadata().get(AgentDefinition.AGENT_ID) instanceof String stored ? stored
+        String id = agentDefinition.metadata().get(AgentDefinition.AGENT_ID) instanceof String stored ? stored
                 : chat.agentId().map(named -> named.value()).orElse(null);
         Optional<ManagedAgent> origin = id == null ? Optional.empty()
-                : agents.find(AgentId.of(id));
+                : agentManagement.find(AgentId.of(id));
         Optional<Instant> now = Optional.of(Instant.now());
-        return new ManagedAgent(id == null ? null : AgentId.of(id), runs,
+        return new ManagedAgent(id == null ? null : AgentId.of(id), agentDefinition,
                 origin.flatMap(ManagedAgent::group), origin.flatMap(ManagedAgent::icon),
                 origin.flatMap(ManagedAgent::welcomeMessage), ManagedAgent.Status.ACTIVE, now, now, 1);
     }

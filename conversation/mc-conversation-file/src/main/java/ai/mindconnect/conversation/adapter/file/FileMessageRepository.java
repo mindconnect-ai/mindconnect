@@ -25,10 +25,10 @@ import ai.mindconnect.filerepo.RecordLog;
  */
 public final class FileMessageRepository implements MessageRepository {
 
-    private final RecordLog<ConversationId, Message> messages;
+    private final RecordLog<ConversationId, Message> recordLog;
 
     public FileMessageRepository(Path base, ObjectMapper json, TenantScope scope) {
-        this.messages = RecordLog.of(Message.class)
+        this.recordLog = RecordLog.of(Message.class)
                 .dir((ConversationId conversation) ->
                         FileConversationRepository.THREADS + "/" + conversation.value() + "/messages")
                 .key(Message::sequence)
@@ -38,26 +38,26 @@ public final class FileMessageRepository implements MessageRepository {
 
     @Override
     public Message append(ConversationId conversation, LongFunction<Message> create) {
-        return messages.append(conversation, create);
+        return recordLog.append(conversation, create);
     }
 
     @Override
     public Optional<Message> update(ConversationId conversation, MessageId id, UnaryOperator<Message> change) {
-        return messages.update(conversation, id.value(), change);
+        return recordLog.update(conversation, id.value(), change);
     }
 
     @Override
     public List<Message> findByConversation(ConversationId conversation, PageRequest page) {
-        return messages.page(conversation, page.offset(), page.size());
+        return recordLog.page(conversation, page.offset(), page.size());
     }
 
     @Override
     public Optional<Message> findById(ConversationId conversation, MessageId id) {
-        return messages.find(conversation, id.value());
+        return recordLog.find(conversation, id.value());
     }
 
     @Override
     public void deleteByConversation(ConversationId conversation) {
-        messages.deleteAll(conversation);
+        recordLog.deleteAll(conversation);
     }
 }

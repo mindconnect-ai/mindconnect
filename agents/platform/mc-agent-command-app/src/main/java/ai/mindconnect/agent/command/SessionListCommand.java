@@ -24,10 +24,10 @@ record SessionListCommand(String parentId) implements Command {
 
     @Override
     public CommandResult execute(CommandContext context) {
-        SessionManagement sessions = context.runtime().sessionManagement();
-        List<ManagedSession> found = parentId == null ? sessions.list(SessionSpec.LOCAL_USER)
-                : sessions.children(context.managedSession(parentId).id());
-        List<SessionSummary> listed = found.stream().map(session -> SessionSummary.of(session, sessions)).toList();
+        SessionManagement sessionManagement = context.runtime().sessionManagement();
+        List<ManagedSession> found = parentId == null ? sessionManagement.list(SessionSpec.LOCAL_USER)
+                : sessionManagement.children(context.managedSession(parentId).id());
+        List<SessionSummary> listed = found.stream().map(session -> SessionSummary.of(session, sessionManagement)).toList();
         return CommandResult.done(String.join(System.lineSeparator(), listed.stream().map(SessionSummary::line).toList()),
                 Map.of("sessions", listed));
     }

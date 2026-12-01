@@ -76,30 +76,30 @@ import ai.mindconnect.plugin.Setting;
  */
 public final class ManagementRuntimeBuilder {
 
-    private final SessionRuntimeBuilder sessions = new SessionRuntimeBuilder();
+    private final SessionRuntimeBuilder sessionRuntimeBuilder = new SessionRuntimeBuilder();
     private final ManagementPart part = new ManagementPart();
 
     /** As {@link SessionRuntimeBuilder#model}; needs {@code mc-llm-model-standard} on the class path. */
     public ManagementRuntimeBuilder model(LlmConfig... config) {
-        sessions.model(config);
+        sessionRuntimeBuilder.model(config);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#chatGateway}. */
     public ManagementRuntimeBuilder chatGateway(LlmChatGateway gateway) {
-        sessions.chatGateway(gateway);
+        sessionRuntimeBuilder.chatGateway(gateway);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#defaultModel}. */
     public ManagementRuntimeBuilder defaultModel(String configName) {
-        sessions.defaultModel(configName);
+        sessionRuntimeBuilder.defaultModel(configName);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#modelGateway}. */
     public ManagementRuntimeBuilder modelGateway(ModelGateway gateway) {
-        sessions.modelGateway(gateway);
+        sessionRuntimeBuilder.modelGateway(gateway);
         return this;
     }
 
@@ -109,7 +109,7 @@ public final class ManagementRuntimeBuilder {
      */
     public ManagementRuntimeBuilder dataDirectory(Path directory) {
         part.dataDirectory = directory;
-        sessions.setting(InstallationSetting.DATA_DIRECTORY, directory);
+        sessionRuntimeBuilder.setting(InstallationSetting.DATA_DIRECTORY, directory);
         return this;
     }
 
@@ -194,13 +194,13 @@ public final class ManagementRuntimeBuilder {
 
     /** As {@link SessionRuntimeBuilder#agent}: an agent other agents can find by name, beside stored ones. */
     public ManagementRuntimeBuilder agent(AgentDefinition... agent) {
-        sessions.agent(agent);
+        sessionRuntimeBuilder.agent(agent);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#skill}: a skill of the program, beside the stored ones. */
     public ManagementRuntimeBuilder skill(SkillDefinition... skill) {
-        sessions.skill(skill);
+        sessionRuntimeBuilder.skill(skill);
         return this;
     }
 
@@ -217,31 +217,31 @@ public final class ManagementRuntimeBuilder {
 
     /** As {@link SessionRuntimeBuilder#permissionRule}. */
     public ManagementRuntimeBuilder permissionRule(PermissionRule... rule) {
-        sessions.permissionRule(rule);
+        sessionRuntimeBuilder.permissionRule(rule);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#unruledTools}. */
     public ManagementRuntimeBuilder unruledTools(PermissionEffect effect) {
-        sessions.unruledTools(effect);
+        sessionRuntimeBuilder.unruledTools(effect);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#approvalMemory}. */
     public ManagementRuntimeBuilder approvalMemory(ApprovalMemory approvalMemory) {
-        sessions.approvalMemory(approvalMemory);
+        sessionRuntimeBuilder.approvalMemory(approvalMemory);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#inputGuard}. */
     public ManagementRuntimeBuilder inputGuard(InputGuard guard) {
-        sessions.inputGuard(guard);
+        sessionRuntimeBuilder.inputGuard(guard);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#outputGuard}. */
     public ManagementRuntimeBuilder outputGuard(OutputGuard guard) {
-        sessions.outputGuard(guard);
+        sessionRuntimeBuilder.outputGuard(guard);
         return this;
     }
 
@@ -303,19 +303,19 @@ public final class ManagementRuntimeBuilder {
 
     /** As {@link SessionRuntimeBuilder#promptRenderer}. */
     public ManagementRuntimeBuilder promptRenderer(PromptRenderer renderer) {
-        sessions.promptRenderer(renderer);
+        sessionRuntimeBuilder.promptRenderer(renderer);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#promptVariable}. */
     public ManagementRuntimeBuilder promptVariable(String name, Supplier<?> value) {
-        sessions.promptVariable(name, value);
+        sessionRuntimeBuilder.promptVariable(name, value);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#setting}. */
     public <T> ManagementRuntimeBuilder setting(Setting<T> setting, T value) {
-        sessions.setting(setting, value);
+        sessionRuntimeBuilder.setting(setting, value);
         return this;
     }
 
@@ -324,6 +324,6 @@ public final class ManagementRuntimeBuilder {
      * @throws IllegalArgumentException when a {@link #tool} has the name of a tool of the class path
      */
     public ManagementRuntime build() {
-        return ManagementRuntimeFactory.create(sessions, part);
+        return ManagementRuntimeFactory.create(sessionRuntimeBuilder, part);
     }
 }

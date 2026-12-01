@@ -42,8 +42,8 @@ public final class PgRegistrySourcePlugin implements Plugin {
                 () -> new PgRegistrySourceRepository(registry.get(Sql.class), registry.get(ScopeSupplier.class)).initSchema());
         // Before the other seeds: what the files kept comes first.
         registry.contribute(RegistrySourceSeed.class, sources -> {
-            if (sources instanceof PgRegistrySourceRepository rows) {
-                rows.importFiles(registry.setting(DATA_DIRECTORY)
+            if (sources instanceof PgRegistrySourceRepository pgRegistrySourceRepository) {
+                pgRegistrySourceRepository.importFiles(registry.setting(DATA_DIRECTORY)
                         .resolve(registry.get(ScopeSupplier.class).namespace().value()).resolve(FILES));
             }
         });

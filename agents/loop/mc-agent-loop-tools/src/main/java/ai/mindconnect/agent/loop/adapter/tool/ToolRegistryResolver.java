@@ -32,11 +32,11 @@ public final class ToolRegistryResolver implements ToolResolver, AutoCloseable {
     /** The environment key the file tools take their base directory from. */
     static final String BASE_DIRECTORY = "defaultBaseDir";
 
-    private final ToolRegistry plugins;
+    private final ToolRegistry toolRegistry;
     private final Predicate<String> offered;
 
-    public ToolRegistryResolver(ToolRegistry plugins, Predicate<String> offered) {
-        this.plugins = plugins;
+    public ToolRegistryResolver(ToolRegistry toolRegistry, Predicate<String> offered) {
+        this.toolRegistry = toolRegistry;
         this.offered = offered;
     }
 
@@ -70,7 +70,7 @@ public final class ToolRegistryResolver implements ToolResolver, AutoCloseable {
     }
 
     private List<ToolDefinition> toolDefinitions(Optional<ToolCallScope> caller) {
-        return plugins.knownToolNames().stream()
+        return toolRegistry.knownToolNames().stream()
                 .map(name -> resolve(name, caller))
                 .flatMap(Optional::stream)
                 .map(Tool::definition)
@@ -79,12 +79,12 @@ public final class ToolRegistryResolver implements ToolResolver, AutoCloseable {
 
     private Optional<Tool> resolve(String name, Optional<ToolCallScope> caller) {
         if (!offered.test(name)) return Optional.empty();
-        return plugins.resolve(ToolBinding.of(name), caller);
+        return toolRegistry.resolve(ToolBinding.of(name), caller);
     }
 
     @Override
     public void close() {
-        if (plugins instanceof AutoCloseable closeable) {
+        if (toolRegistry instanceof AutoCloseable closeable) {
             try {
                 closeable.close();
             } catch (Exception e) {

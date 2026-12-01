@@ -85,10 +85,10 @@ public final class RegistryPlugin implements Plugin {
     public void start() {
         ScopeSupplier scope = installedIn.get(ScopeSupplier.class);
         Consumer<Namespace> prepare = namespace -> {
-            RegistrySourceRepository sources = installedIn.get(RegistrySourceRepository.class);
-            installedIn.all(RegistrySourceSeed.class).forEach(seed -> seed.seed(sources));
+            RegistrySourceRepository registrySourceRepository = installedIn.get(RegistrySourceRepository.class);
+            installedIn.all(RegistrySourceSeed.class).forEach(seed -> seed.seed(registrySourceRepository));
             // Last: the default only where nothing else came in.
-            seedDefault(sources, installedIn.setting(DEFAULT_SOURCE));
+            seedDefault(registrySourceRepository, installedIn.setting(DEFAULT_SOURCE));
         };
         if (scope instanceof ThreadBoundScopeSupplier bound) {
             bound.onBind(new NamespaceFirstUse("Registry sources", prepare));
@@ -101,11 +101,11 @@ public final class RegistryPlugin implements Plugin {
     /** The runtime's own installers where it keeps such things, then those contributed, then the host's. */
     private static List<RegistryInstaller> installers(PluginRegistry registry) {
         List<RegistryInstaller> installers = new ArrayList<>();
-        registry.find(SkillRepository.class).ifPresent(skills -> installers.add(new SkillInstaller(skills)));
-        registry.find(LlmConfigRepository.class).ifPresent(configs ->
-                installers.add(new LlmConfigInstaller(configs, registry.get(JsonMapperFactory.class))));
-        registry.find(AgentManagement.class).ifPresent(agents ->
-                installers.add(new AgentDefinitionInstaller(agents, registry.get(JsonMapperFactory.class))));
+        registry.find(SkillRepository.class).ifPresent(skillRepository -> installers.add(new SkillInstaller(skillRepository)));
+        registry.find(LlmConfigRepository.class).ifPresent(llmConfigRepository ->
+                installers.add(new LlmConfigInstaller(llmConfigRepository, registry.get(JsonMapperFactory.class))));
+        registry.find(AgentManagement.class).ifPresent(agentManagement ->
+                installers.add(new AgentDefinitionInstaller(agentManagement, registry.get(JsonMapperFactory.class))));
         installers.addAll(registry.all(RegistryInstaller.class));
         installers.addAll(registry.get(RegistryInstallerSource.class).installers());
         return installers;
@@ -115,14 +115,14 @@ public final class RegistryPlugin implements Plugin {
      * Adds the configured default registry unless there are sources already. Only ever adds: an
      * operator who deleted it meant to, and a start that puts it back would be a bug report.
      */
-    private static void seedDefault(RegistrySourceRepository sources, String defaultSource) {
+    private static void seedDefault(RegistrySourceRepository registrySourceRepository, String defaultSource) {
         if (defaultSource.isBlank()) {
             return;
         }
         try {
             RegistrySource source = RegistrySource.of(defaultSource);
-            if (sources.findById(source.id()).isEmpty() && sources.findAll().isEmpty()) {
-                sources.save(source);
+            if (registrySourceRepository.findById(source.id()).isEmpty() && registrySourceRepository.findAll().isEmpty()) {
+                registrySourceRepository.save(source);
                 log.info("Seeded the default registry {}", source.coordinates());
             }
         } catch (RuntimeException e) {

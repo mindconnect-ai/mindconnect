@@ -57,22 +57,22 @@ public final class UserMcpDemo {
 
         PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(dataDirectory, registry)) {
-            McpRegistryAdmin servers = registry.get(McpRegistryAdmin.class);
-            UserToolService userTools = registry.get(UserToolService.class);
+            McpRegistryAdmin mcpRegistryAdmin = registry.get(McpRegistryAdmin.class);
+            UserToolService userToolService = registry.get(UserToolService.class);
 
             String[] orderServer = {ProcessHandle.current().info().command().orElse("java"),
                     "-cp", System.getProperty("java.class.path"), OrderMcpServer.class.getName()};
-            servers.save(McpServer.process("orders", orderServer).registration());
-            System.out.println("1. Registered " + servers.all().stream().map(server -> server.id().value()).toList()
+            mcpRegistryAdmin.save(McpServer.process("orders", orderServer).registration());
+            System.out.println("1. Registered " + mcpRegistryAdmin.all().stream().map(server -> server.id().value()).toList()
                     + " under " + dataDirectory);
 
-            UserTool ordersForAda = userTools.add(ada, NewUserTool.of("group:mcp/orders").build());
+            UserTool ordersForAda = userToolService.add(ada, NewUserTool.of("group:mcp/orders").build());
             Session adaSession = runtime.sessionService().open(SessionSpec.of(ada, assistant));
             System.out.println("2. Switched on for ada; her session is offered " + offered(registry, adaSession, assistant));
             String question = "What is the status of order A-1002?";
             System.out.println("   > " + question + "\n   " + runtime.ask(adaSession.id(), question));
 
-            userTools.setEnabled(ada, ordersForAda.id(), false);
+            userToolService.setEnabled(ada, ordersForAda.id(), false);
             Session adaLater = runtime.sessionService().open(SessionSpec.of(ada, assistant));
             System.out.println("3. Switched off for ada; her new session is offered " + offered(registry, adaLater, assistant));
 

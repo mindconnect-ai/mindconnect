@@ -42,16 +42,16 @@ public class DefaultLlmChatGateway implements LlmChatGateway {
 
     private final LlmConfigRepository configRepository;
     private final LlmChatModelCall call;
-    private final SecretResolver secrets;
+    private final SecretResolver secretResolver;
 
     /** @param chatModelByProvider the chat model of each provider, by the id a config names its provider with */
     public DefaultLlmChatGateway(LlmConfigRepository configRepository,
-                                 Map<LlmModelProviderId, LlmChatModel> chatModelByProvider, SecretResolver secrets) {
+                                 Map<LlmModelProviderId, LlmChatModel> chatModelByProvider, SecretResolver secretResolver) {
         this.configRepository = configRepository;
         // Throttling outside Retrying, so one rate-limit permit covers a whole
         // call including its 429/529 retries.
         this.call = new ThrottlingLlmChatModel(new RetryingLlmChatModel(new LlmChatModelSelector(chatModelByProvider)));
-        this.secrets = secrets;
+        this.secretResolver = secretResolver;
     }
 
     @Override
@@ -118,7 +118,7 @@ public class DefaultLlmChatGateway implements LlmChatGateway {
      */
     private void send(LlmConfig config, LlmChatGatewayRequest request, Consumer<LlmChatStreamChunk> handler,
                       Cancellation cancellation, LlmCallListener listener, String routedName) {
-        LlmConfig resolved = secrets.resolve(config);
+        LlmConfig resolved = secretResolver.resolve(config);
         call.chatStreaming(resolved, LlmModelRequestMapper.endpoint(resolved),
                 LlmModelRequestMapper.chatRequest(resolved, request), handler, cancellation,
                 event -> listener.onCall(event.withLlmConfigName(routedName)));

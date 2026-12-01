@@ -43,14 +43,14 @@ public class AgentDefinitionInstaller implements RegistryInstaller {
 
     private static final Logger log = LoggerFactory.getLogger(AgentDefinitionInstaller.class);
 
-    private final AgentManagement agents;
-    private final AgentJson files;
+    private final AgentManagement agentManagement;
+    private final AgentJson agentJson;
     private final ObjectMapper plain;
 
-    public AgentDefinitionInstaller(AgentManagement agents, JsonMapperFactory json) {
-        this.agents = agents;
+    public AgentDefinitionInstaller(AgentManagement agentManagement, JsonMapperFactory json) {
+        this.agentManagement = agentManagement;
         this.plain = json.create();
-        this.files = new AgentJson(json.create()
+        this.agentJson = new AgentJson(json.create()
                 .registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS));
     }
@@ -62,7 +62,7 @@ public class AgentDefinitionInstaller implements RegistryInstaller {
 
     @Override
     public boolean exists(String name) {
-        return name != null && agents.findByName(name).isPresent();
+        return name != null && agentManagement.findByName(name).isPresent();
     }
 
     /**
@@ -75,7 +75,7 @@ public class AgentDefinitionInstaller implements RegistryInstaller {
         if (name == null) {
             return List.of();
         }
-        return agents.list().stream()
+        return agentManagement.list().stream()
                 .map(ManagedAgent::definition)
                 .filter(agent -> switch (type) {
                     case LLM_CONFIG -> name.equals(agent.modelSettings().model());
@@ -91,29 +91,29 @@ public class AgentDefinitionInstaller implements RegistryInstaller {
 
     @Override
     public ImportedItem remove(RegistryEntry entry) {
-        Optional<ManagedAgent> existing = agents.findByName(entry.name());
+        Optional<ManagedAgent> existing = agentManagement.findByName(entry.name());
         if (existing.isEmpty()) {
             return ImportedItem.skipped(entry, entry.name(), "no agent of this name is here");
         }
-        agents.delete(existing.get().id());
+        agentManagement.delete(existing.get().id());
         log.info("Removed agent '{}' (registry entry '{}')", entry.name(), entry.id());
         return ImportedItem.removed(entry, entry.name());
     }
 
     @Override
     public ImportedItem install(RegistryEntry entry, String content, ImportMode mode) throws Exception {
-        ManagedAgent incoming = files.read(withName(content, entry.name()));
+        ManagedAgent incoming = agentJson.read(withName(content, entry.name()));
         String name = incoming.definition().name();
-        Optional<ManagedAgent> existing = agents.findByName(name);
+        Optional<ManagedAgent> existing = agentManagement.findByName(name);
 
         if (existing.isPresent() && mode == ImportMode.SKIP_EXISTING) {
             return ImportedItem.skipped(entry, name, "an agent of this name is already here");
         }
         if (existing.isPresent()) {
-            agents.update(existing.get().id(), existing.get().version(), stored -> incoming);
+            agentManagement.update(existing.get().id(), existing.get().version(), stored -> incoming);
         } else {
             // A new agent gets an id of this installation: the author's may be taken here.
-            agents.create(new ManagedAgent(null, incoming.definition(), incoming.group(), incoming.icon(),
+            agentManagement.create(new ManagedAgent(null, incoming.definition(), incoming.group(), incoming.icon(),
                     incoming.welcomeMessage(), incoming.status(), Optional.empty(), Optional.empty(), 0));
         }
         log.info("Imported agent '{}' from registry entry '{}'", name, entry.id());

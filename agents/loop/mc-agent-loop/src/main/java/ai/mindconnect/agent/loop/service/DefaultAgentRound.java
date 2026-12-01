@@ -68,10 +68,10 @@ public final class DefaultAgentRound implements AgentRound {
 
     @Override
     public RoundOutcome execute(String turnId, String sessionId, List<TurnMessage> history,
-                                TurnEventListener events) {
+                                TurnEventListener turnEventListener) {
         List<TurnMessage> turn = TurnHistory.currentTurn(history);
         return TurnHistory.allToolCallDone(turn)
-                ? askModel(turnId, sessionId, history, events)
+                ? askModel(turnId, sessionId, history, turnEventListener)
                 : advanceCalls(turnId, sessionId, turn);
     }
 
@@ -92,9 +92,9 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     private RoundOutcome askModel(String turnId, String sessionId, List<TurnMessage> history,
-                                  TurnEventListener events) {
-        events.onEvent(new TurnStreamEvent.AskingLlm());
-        LlmAnswer answer = llm.ask(turnId, sessionId, prompt(history), events);
+                                  TurnEventListener turnEventListener) {
+        turnEventListener.onEvent(new TurnStreamEvent.AskingLlm());
+        LlmAnswer answer = llm.ask(turnId, sessionId, prompt(history), turnEventListener);
         return new RoundOutcome(answer.message(), outcomeOf(answer), answer.usage(), List.of());
     }
 

@@ -279,9 +279,9 @@ public final class AgentLoopBuilder {
                 SkillResolver.combined(everySkill), AgentResolver.combined(List.copyOf(agentResolvers)),
                 permissionRules, unruledTools, template -> renderer.render(template, valuesOf(variables)));
         if (agent != null) {
-            AgentResolver agents = AgentResolver.combined(List.copyOf(agentResolvers));
+            AgentResolver agentResolver = AgentResolver.combined(List.copyOf(agentResolvers));
             List<AgentDefinition> named = new ArrayList<>(List.of(agent));
-            agent.subAgents().forEach(name -> agents.resolve(name).ifPresent(named::add));
+            agent.subAgents().forEach(name -> agentResolver.resolve(name).ifPresent(named::add));
             new UnnamedToolWarning(() -> tools.stream().map(tool -> tool.definition().name()).toList()).check(named);
         }
         AgentLoop loop = agent != null ? factory.loopFor(agent) : factory.loopFor(instructions);

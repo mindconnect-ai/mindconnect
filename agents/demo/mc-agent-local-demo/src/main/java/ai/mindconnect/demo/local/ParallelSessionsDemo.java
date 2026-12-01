@@ -49,7 +49,7 @@ public final class ParallelSessionsDemo {
                 .home(Files.createTempDirectory("home"))
                 .build();
              // Every session of the user, also those opened after this line.
-             Subscription events = runtime.subscribe(SessionSpec.LOCAL_USER, event -> {
+             Subscription subscription = runtime.subscribe(SessionSpec.LOCAL_USER, event -> {
                  String session = "[" + event.sessionId().value().substring(0, 8) + "] ";
                  StringBuilder answer = answers.computeIfAbsent(session, key -> new StringBuilder());
                  switch (event.event()) {

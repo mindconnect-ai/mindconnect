@@ -42,7 +42,7 @@ public final class FileTaskQueuePlugin implements Plugin {
      */
     static final Duration RETENTION = Duration.ofHours(1);
 
-    private FileTaskStore tasks;
+    private FileTaskStore fileTaskStore;
     private FileSharedStateStore sharedState;
     private LocalTaskQueue queue;
 
@@ -65,11 +65,11 @@ public final class FileTaskQueuePlugin implements Plugin {
     public void install(PluginRegistry registry) {
         // Made on first use, when the data directory and the mapper's modules are known.
         registry.provide(TaskQueue.class, () -> {
-            tasks = new FileTaskStore(directory(registry).resolve("tasks"), registry.get(JsonMapperFactory.class));
+            fileTaskStore = new FileTaskStore(directory(registry).resolve("tasks"), registry.get(JsonMapperFactory.class));
             // Once here as well: the queue first purges after its first maintenance interval, which a
             // process started for one command does not live to see.
-            tasks.purgeTerminal(Instant.now().minus(RETENTION));
-            queue = new LocalTaskQueue(tasks).withRetention(RETENTION);
+            fileTaskStore.purgeTerminal(Instant.now().minus(RETENTION));
+            queue = new LocalTaskQueue(fileTaskStore).withRetention(RETENTION);
             return queue;
         });
         registry.provide(SharedStateStore.class, () -> {
@@ -83,7 +83,7 @@ public final class FileTaskQueuePlugin implements Plugin {
     @Override
     public void close() {
         if (queue != null) queue.close();
-        if (tasks != null) tasks.close();
+        if (fileTaskStore != null) fileTaskStore.close();
         if (sharedState != null) sharedState.close();
     }
 

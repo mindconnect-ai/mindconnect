@@ -33,16 +33,16 @@ public final class LlmChatWithOwnChatModelDemo {
     public static void main(String[] args) {
         // The configs of one namespace. The key stays a placeholder in the store and
         // resolves on every call, here from mc.env.
-        LlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("demo"));
-        configs.save(LlmConfig.builder()
+        LlmConfigRepository llmConfigRepository = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("demo"));
+        llmConfigRepository.save(LlmConfig.builder()
                 .name("openai-mini")
                 .provider(StandardLlmModelProvider.OPENAI)
                 .model("gpt-6-luna")
                 .apiKey("${OPENAI_API_KEY}")
                 .build());
-        configs.save(LlmConfig.alias("agent-default", "openai-mini"));
+        llmConfigRepository.save(LlmConfig.alias("agent-default", "openai-mini"));
 
-        LlmChatGateway chat = new DefaultLlmChatGateway(configs,
+        LlmChatGateway chat = new DefaultLlmChatGateway(llmConfigRepository,
                 Map.of(StandardLlmModelProviderId.OPENAI.id(), new OpenAiSdkChatModel()),
                 config -> LlmConfigResolver.resolved(config, DemoConsole.environment()));
 

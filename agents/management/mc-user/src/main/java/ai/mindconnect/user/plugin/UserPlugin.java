@@ -107,13 +107,13 @@ public final class UserPlugin implements Plugin {
                                 + "\". Use an id such as Europe/Zurich."));
     }
 
-    private static UserRepository encrypting(UserRepository users, PluginRegistry registry) {
+    private static UserRepository encrypting(UserRepository userRepository, PluginRegistry registry) {
         EncryptionHelper encryption = registry.find(EncryptionHelper.class).orElse(null);
         if (encryption == null) {
             log.warn("No EncryptionHelper — users' own variables are stored unencrypted");
-            return users;
+            return userRepository;
         }
-        EncryptingUserRepository encrypting = new EncryptingUserRepository(users, encryption);
+        EncryptingUserRepository encrypting = new EncryptingUserRepository(userRepository, encryption);
         int rewritten = encrypting.rewriteEarlierScheme();
         if (rewritten > 0) {
             log.info("{} user record(s) rewritten from the earlier encryption scheme to AES-GCM", rewritten);

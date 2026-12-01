@@ -115,7 +115,7 @@ public class WorkflowAdminUiController {
     private final ai.mindconnect.workflow.admin.run.RunThreadContext runContext;
 
     /** A step as the raw editor shows it, written as the workflow store writes it. */
-    private final StepJsonMapper steps;
+    private final StepJsonMapper stepJsonMapper;
 
     /** The host's mapper factory: a restored run's context gets its JSON support from it. */
     private final ai.mindconnect.jackson.JsonMapperFactory json;
@@ -133,7 +133,7 @@ public class WorkflowAdminUiController {
         this.runContext = runContext.getIfAvailable(() -> ai.mindconnect.workflow.admin.run.RunThreadContext.NONE);
         this.service = service;
         this.objectMapper = objectMapper;
-        this.steps = new StepJsonMapper(json);
+        this.stepJsonMapper = new StepJsonMapper(json);
         this.json = json;
         this.paramCoercion = new ParamCoercion(json);
         String dir = browseDir == null || browseDir.isBlank() ? System.getProperty("user.home") : browseDir;
@@ -267,14 +267,14 @@ public class WorkflowAdminUiController {
         int paramCount = data.getParams() == null || data.getParams().getProperties() == null
                 ? 0 : data.getParams().getProperties().size();
         String paramsLabel = paramCount == 0 ? "Parameters" : "Parameters (" + paramCount + ")";
-        UiSection tabs = new UiSection();
-        tabs.setId("wf-tabs:" + wf);
-        tabs.section("editor", "Editor", new WorkflowUiBuilder(wf).render(data));
-        tabs.section("params", paramsLabel, paramsTab(wf, data));
-        tabs.section("diagram", "Diagram", new WorkflowDiagramBuilder().build(data));
-        tabs.section("runs", runsLabel, runsTab(wf, runs));
-        tabs.initialSection(initialSection);
-        return tabs;
+        UiSection tabSection = new UiSection();
+        tabSection.setId("wf-tabs:" + wf);
+        tabSection.section("editor", "Editor", new WorkflowUiBuilder(wf).render(data));
+        tabSection.section("params", paramsLabel, paramsTab(wf, data));
+        tabSection.section("diagram", "Diagram", new WorkflowDiagramBuilder().build(data));
+        tabSection.section("runs", runsLabel, runsTab(wf, runs));
+        tabSection.initialSection(initialSection);
+        return tabSection;
     }
 
     /**
@@ -381,14 +381,14 @@ public class WorkflowAdminUiController {
         // rows; code and nested values become blocks below.
         UiDetail detail = UiDetail.of("step-detail", null);
         List<UiNode> blocks = new ArrayList<>();
-        for (var entry : steps.toMap(step).entrySet()) {
+        for (var entry : stepJsonMapper.toMap(step).entrySet()) {
             String key = entry.getKey();
             Object value = entry.getValue();
             if (value == null || STEP_DETAIL_SKIP.contains(key)) continue;
             if (value instanceof java.util.Map<?, ?> map) {
-                if (!map.isEmpty()) addDetailBlock(blocks, key, steps.prettyValue(value));
+                if (!map.isEmpty()) addDetailBlock(blocks, key, stepJsonMapper.prettyValue(value));
             } else if (value instanceof List<?> list) {
-                if (!list.isEmpty()) addDetailBlock(blocks, key, steps.prettyValue(value));
+                if (!list.isEmpty()) addDetailBlock(blocks, key, stepJsonMapper.prettyValue(value));
             } else {
                 String text = String.valueOf(value);
                 if (text.isBlank()) continue;
@@ -403,13 +403,13 @@ public class WorkflowAdminUiController {
         UiStack body = UiStack.of("step-detail-page").child(head);
         if (!detail.getFields().isEmpty()) body.child(detail);
         blocks.forEach(body::child);
-        UiStack actions = UiStack.of("step-detail-actions")
+        UiStack actionStack = UiStack.of("step-detail-actions")
                 .direction(UiStack.Direction.HORIZONTAL).gap(8)
                 .child(UiAction.primary("edit", "Edit").icon("edit")
                         .onClick(UiTrigger.api("GET", stepUrl(wf, ref, "edit"))))
                 .child(UiAction.secondary("json", "JSON").icon("code")
                         .onClick(UiTrigger.api("GET", stepUrl(wf, ref, "json"))));
-        body.child(actions);
+        body.child(actionStack);
         // Open as a modal dialog over the current list — no page navigation.
         return openDialog(step.getName(), body);
     }
@@ -444,7 +444,7 @@ public class WorkflowAdminUiController {
     public UiPatch stepJson(@PathVariable String wf, @PathVariable String ref) {
         WorkflowData data = require(wf);
         StepData step = requireStep(data, ref);
-        return openJsonDialog(wf, ref, step, steps.toJson(step));
+        return openJsonDialog(wf, ref, step, stepJsonMapper.toJson(step));
     }
 
     /**
@@ -461,7 +461,7 @@ public class WorkflowAdminUiController {
 
         StepData replacement;
         try {
-            replacement = steps.fromJson(json);
+            replacement = stepJsonMapper.fromJson(json);
         } catch (StepJsonMapper.InvalidStepJsonException ex) {
             // Keep the dialog open with the user's text intact — losing a hand-
             // written step to a stray comma would be a poor trade for a 500.
@@ -1255,7 +1255,7 @@ public class WorkflowAdminUiController {
 
         page.child(outcomeBanner(base, report));
 
-        UiStack actions = UiStack.of(base + ":actions")
+        UiStack actionStack = UiStack.of(base + ":actions")
                 .direction(UiStack.Direction.HORIZONTAL).gap(8);
         // instanceId alone is not "suspended" any more — finished kept runs
         // carry the id of their history instance too.
@@ -1278,15 +1278,15 @@ public class WorkflowAdminUiController {
                 UiStack halted = UiStack.of(base + ":halted").gap(8).child(header).child(tabs);
                 return UiPage.of(BASE + "/" + wf + "/run", halted);
             } catch (RuntimeException e) {
-                actions.child(UiAction.primary("continue", "Continue this run").icon("forward")
+                actionStack.child(UiAction.primary("continue", "Continue this run").icon("forward")
                         .dispatch("POST", BASE + "/" + wf + "/instance/"
                                 + enc(report.instanceId()) + "/continue"));
             }
         }
         // Back / Run again moved into the header; the trailing row only
         // remains for the rare halted-but-unreadable fallback above.
-        if (!actions.getChildren().isEmpty()) {
-            page.child(actions);
+        if (!actionStack.getChildren().isEmpty()) {
+            page.child(actionStack);
         }
 
         return UiPage.of(BASE + "/" + wf + "/run",

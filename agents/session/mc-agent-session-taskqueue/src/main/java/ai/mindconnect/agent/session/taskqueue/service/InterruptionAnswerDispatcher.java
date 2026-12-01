@@ -19,16 +19,16 @@ import ai.mindconnect.taskqueue.TaskQueue;
  */
 final class InterruptionAnswerDispatcher {
 
-    private final SessionStore sessions;
+    private final SessionStore sessionStore;
     private final TaskQueue queue;
-    private final TurnTaskMapper turns;
-    private final SessionEventHub events;
+    private final TurnTaskMapper turnTaskMapper;
+    private final SessionEventHub sessionEventHub;
 
-    InterruptionAnswerDispatcher(SessionStore sessions, TaskQueue queue, TurnTaskMapper turns, SessionEventHub events) {
-        this.sessions = sessions;
+    InterruptionAnswerDispatcher(SessionStore sessionStore, TaskQueue queue, TurnTaskMapper turnTaskMapper, SessionEventHub sessionEventHub) {
+        this.sessionStore = sessionStore;
         this.queue = queue;
-        this.turns = turns;
-        this.events = events;
+        this.turnTaskMapper = turnTaskMapper;
+        this.sessionEventHub = sessionEventHub;
     }
 
     /**
@@ -49,7 +49,7 @@ final class InterruptionAnswerDispatcher {
             if (open.isPresent()) {
                 inTime.add(given);
                 answered.add(open.get());
-            } else if (!turns.hasCall(turnId, given.interruptionId())) {
+            } else if (!turnTaskMapper.hasCall(turnId, given.interruptionId())) {
                 throw new IllegalArgumentException(
                         "Turn " + turnId + " has no open interruption " + given.interruptionId());
             }
@@ -82,8 +82,8 @@ final class InterruptionAnswerDispatcher {
 
     /** Told here: what was answered runs now, and no worker of the turn is awake to say so. */
     private void toldResumed(Turn turn) {
-        sessions.find(turn.sessionId()).ifPresent(session ->
-                queue.get(turn.id().value()).ifPresent(task -> events.publish(session,
-                        turns.withTurnsAbove(task), SessionEventTranslator.resumed(session, turn))));
+        sessionStore.find(turn.sessionId()).ifPresent(session ->
+                queue.get(turn.id().value()).ifPresent(task -> sessionEventHub.publish(session,
+                        turnTaskMapper.withTurnsAbove(task), SessionEventTranslator.resumed(session, turn))));
     }
 }

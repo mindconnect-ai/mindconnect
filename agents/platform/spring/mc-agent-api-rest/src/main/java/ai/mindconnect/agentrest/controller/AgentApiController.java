@@ -166,20 +166,20 @@ public class AgentApiController {
         log.info("PUT /api/agents/{}", agentId);
         return changeAgent(agentId, req.version(), stored -> {
             AgentDefinition definition = stored.definition();
-            AgentDefinition settings = definition;
+            AgentDefinition agentDefinition = definition;
             if (req.responseReviewers() != null) {
-                settings = ResponseReviewPlugin.withReviewers(settings, req.responseReviewers());
+                agentDefinition = ResponseReviewPlugin.withReviewers(agentDefinition, req.responseReviewers());
             }
             if (req.callableAgents() != null) {
-                settings = settings.withSubAgents(req.callableAgents());
+                agentDefinition = agentDefinition.withSubAgents(req.callableAgents());
             }
             if (req.skills() != null) {
-                settings = switch (req.skills().mode() == null ? "ALL"
+                agentDefinition = switch (req.skills().mode() == null ? "ALL"
                         : req.skills().mode().toUpperCase(java.util.Locale.ROOT)) {
-                    case "NONE" -> settings.withSkills(List.of());
-                    case "SPECIFIC" -> settings.withSkills(
+                    case "NONE" -> agentDefinition.withSkills(List.of());
+                    case "SPECIFIC" -> agentDefinition.withSkills(
                             req.skills().names() == null ? List.of() : req.skills().names());
-                    case "ALL" -> settings.withEverySkill();
+                    case "ALL" -> agentDefinition.withEverySkill();
                     default -> throw new IllegalArgumentException("There is no skills mode " + req.skills().mode());
                 };
             }
@@ -191,7 +191,7 @@ public class AgentApiController {
                                     : definition.modelSettings(),
                             definition.tools(),
                             req.maxIterations() != null ? req.maxIterations() : definition.maxRounds(),
-                            settings.metadata()))
+                            agentDefinition.metadata()))
                     .shownAs(stored.group(), stored.icon(),
                             Optional.ofNullable(req.welcomeMessage()).or(stored::welcomeMessage));
         });
@@ -322,7 +322,7 @@ public class AgentApiController {
     /** The session with the turn underway in it: what a list of sessions shows as busy or waiting. */
     private SessionResponse answered(ManagedSession session) {
         return SessionResponse.of(session, registry.find(TurnService.class)
-                .flatMap(turns -> turns.unfinishedTurn(session.id())));
+                .flatMap(turnService -> turnService.unfinishedTurn(session.id())));
     }
 
     @Operation(tags = "Sessions", summary = "List the caller's sessions for an agent")

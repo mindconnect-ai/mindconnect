@@ -33,20 +33,20 @@ import ai.mindconnect.taskqueue.TaskStatus;
 final class QueuedToolExecutor implements AgentRoundToolExecutor {
 
     private final TaskContext taskContext;
-    private final CallDecisionLog decisions;
+    private final CallDecisionLog callDecisionLog;
     private final Turn turn;
     private final Session session;
 
-    QueuedToolExecutor(TaskContext taskContext, CallDecisionLog decisions, Turn turn, Session session) {
+    QueuedToolExecutor(TaskContext taskContext, CallDecisionLog callDecisionLog, Turn turn, Session session) {
         this.taskContext = taskContext;
-        this.decisions = decisions;
+        this.callDecisionLog = callDecisionLog;
         this.turn = turn;
         this.session = session;
     }
 
     @Override
     public void execute(String turnId, String sessionId, ToolCall call) {
-        if (decisions.knows(call.callId()) || childOf(call.callId()).isPresent()) {
+        if (callDecisionLog.knows(call.callId()) || childOf(call.callId()).isPresent()) {
             return;     // started or decided before: a call is not started twice
         }
         startTool(taskContext, turn.id(), session.id(), call, Optional.empty());
@@ -75,11 +75,11 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
 
     @Override
     public ToolResult result(String sessionId, String callId) {
-        Optional<String> answer = decisions.resultFromAnswer(callId);
+        Optional<String> answer = callDecisionLog.resultFromAnswer(callId);
         if (answer.isPresent()) {
             return new ToolResult.Finished(answer.get(), false, 0);
         }
-        if (decisions.isInterrupted(callId)) {
+        if (callDecisionLog.isInterrupted(callId)) {
             return new ToolResult.Running();
         }
         return childOf(callId).map(child -> resultOf(callId, child))
@@ -91,7 +91,7 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
         if (child.status() == TaskStatus.COMPLETED && child.state().containsKey(ToolCallWorker.INTERRUPT_KIND)) {
             // The call asked instead of answering: from here on it waits for
             // an answer from outside, not for a task.
-            decisions.interrupt(
+            callDecisionLog.interrupt(
                     new ToolCall(callId, (String) child.payload().get(ToolCallWorker.TOOL_NAME),
                             (Map<String, Object>) child.payload().get(ToolCallWorker.ARGUMENTS)),
                     (String) child.state().get(ToolCallWorker.INTERRUPT_KIND),
@@ -122,7 +122,7 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
 
     @Override
     public List<Interruption> waitingInterruptions(String turnId) {
-        return decisions.interruptions(turn.id(), session.id());
+        return callDecisionLog.interruptions(turn.id(), session.id());
     }
 
     @Override

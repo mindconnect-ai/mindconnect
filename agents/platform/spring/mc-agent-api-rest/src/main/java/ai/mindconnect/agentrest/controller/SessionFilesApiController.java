@@ -47,14 +47,14 @@ import java.util.Map;
 public class SessionFilesApiController {
 
     private final FileStore fileStore;
-    private final ai.mindconnect.agentrest.service.SessionFileService sessionFiles;
+    private final ai.mindconnect.agentrest.service.SessionFileService sessionFileService;
     private final SessionAccess sessionAccess;
 
     public SessionFilesApiController(FileStore fileStore,
-                                  ai.mindconnect.agentrest.service.SessionFileService sessionFiles,
+                                  ai.mindconnect.agentrest.service.SessionFileService sessionFileService,
                                   SessionAccess sessionAccess) {
         this.fileStore = fileStore;
-        this.sessionFiles = sessionFiles;
+        this.sessionFileService = sessionFileService;
         this.sessionAccess = sessionAccess;
     }
 
@@ -73,7 +73,7 @@ public class SessionFilesApiController {
         try (InputStream content = file.getInputStream()) {
             stored = fileStore.save(file.getOriginalFilename(), file.getContentType(), content, caller.value());
         }
-        return ResponseEntity.ok(toResponse(sessionFiles.attach(id, stored)));
+        return ResponseEntity.ok(toResponse(sessionFileService.attach(id, stored)));
     }
 
     /** Attach a previously uploaded file by id ({@code {"fileId": "file-…"}}). */
@@ -92,7 +92,7 @@ public class SessionFilesApiController {
             return ResponseEntity.badRequest().body(Map.of("error",
                     "Unknown fileId '" + fileId + "' — upload via POST /api/files first."));
         }
-        return ResponseEntity.ok(toResponse(sessionFiles.attach(id, stored)));
+        return ResponseEntity.ok(toResponse(sessionFileService.attach(id, stored)));
     }
 
     /**
@@ -109,8 +109,8 @@ public class SessionFilesApiController {
     public ResponseEntity<List<Map<String, Object>>> listAttachments(@PathVariable String sessionId,
                                                                      @CurrentUser UserId caller) {
         SessionId id = owned(sessionId, caller);
-        Map<String, Long> chunksByFile = sessionFiles.listAttachments(id);
-        var files = sessionFiles.attachments(id).stream()
+        Map<String, Long> chunksByFile = sessionFileService.listAttachments(id);
+        var files = sessionFileService.attachments(id).stream()
                 .map(f -> {
                     Map<String, Object> entry = new java.util.LinkedHashMap<>();
                     entry.put("fileId", f.id().orElse(null));
@@ -137,7 +137,7 @@ public class SessionFilesApiController {
     public ResponseEntity<Void> detach(@PathVariable String sessionId,
                                        @RequestParam("file") String fileIdOrName,
                                        @CurrentUser UserId caller) {
-        sessionFiles.deleteAttachment(owned(sessionId, caller), fileIdOrName);
+        sessionFileService.deleteAttachment(owned(sessionId, caller), fileIdOrName);
         return ResponseEntity.noContent().build();
     }
 

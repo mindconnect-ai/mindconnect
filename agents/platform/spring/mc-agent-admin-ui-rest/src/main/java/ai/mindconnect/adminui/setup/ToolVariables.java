@@ -48,13 +48,13 @@ public class ToolVariables {
     private static final Logger log = LoggerFactory.getLogger(ToolVariables.class);
 
     private final ObjectProvider<ToolRegistry> tools;
-    private final UserService users;
+    private final UserService userService;
     private final ObjectProvider<EnvVarResolver> environment;
 
-    public ToolVariables(ObjectProvider<ToolRegistry> tools, UserService users,
+    public ToolVariables(ObjectProvider<ToolRegistry> tools, UserService userService,
                          ObjectProvider<EnvVarResolver> environment) {
         this.tools = Objects.requireNonNull(tools, "tools");
-        this.users = Objects.requireNonNull(users, "users");
+        this.userService = Objects.requireNonNull(userService, "userService");
         this.environment = Objects.requireNonNull(environment, "environment");
     }
 
@@ -74,13 +74,13 @@ public class ToolVariables {
      */
     public List<ToolVariable> provision(UserId user) {
         List<ToolVariable> written = new ArrayList<>();
-        Map<String, String> own = users.environment(user);
+        Map<String, String> own = userService.environment(user);
         for (ToolVariable variable : declared()) {
             if (!variable.hasDefault() || own.containsKey(variable.name()) || resolvesElsewhere(variable.name())) {
                 continue;
             }
             try {
-                users.putVariable(user, variable.name(), variable.defaultValue());
+                userService.putVariable(user, variable.name(), variable.defaultValue());
                 written.add(variable);
             } catch (RuntimeException e) {
                 log.warn("Could not create '{}' for {}: {}", variable.name(), user.value(), e.getMessage());
@@ -99,7 +99,7 @@ public class ToolVariables {
      * required ones of a source stay together as they were written.
      */
     public List<ToolVariable> missing(UserId user) {
-        Map<String, String> own = users.environment(user);
+        Map<String, String> own = userService.environment(user);
         return declared().stream()
                 .filter(variable -> !own.containsKey(variable.name()))
                 .filter(variable -> !resolvesElsewhere(variable.name()))
@@ -113,7 +113,7 @@ public class ToolVariables {
 
     /** True when the user has a variable of that name of their own. */
     public boolean isSetByUser(UserId user, String name) {
-        return users.environment(user).containsKey(name);
+        return userService.environment(user).containsKey(name);
     }
 
     /**

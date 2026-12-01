@@ -189,16 +189,16 @@ public final class LlmGatewayBuilder {
         if (modelBundle.isEmpty() && chatModelByProvider.isEmpty() && STANDARD_MODEL.isPresent()) {
             modelBundle(StandardModelBundleFactory.create());
         }
-        LlmConfigRepository configs = configRepository != null ? configRepository
+        LlmConfigRepository llmConfigRepository = configRepository != null ? configRepository
                 : store != null ? store.llmConfigRepository() : memory();
-        LlmPriceRepository prices = priceRepository != null ? priceRepository
+        LlmPriceRepository llmPriceRepository = priceRepository != null ? priceRepository
                 : store != null ? store.llmPriceRepository() : new InMemoryLlmPriceRepository(scope);
-        LlmPriceService priceService = new LlmPriceService(prices, configs);
+        LlmPriceService priceService = new LlmPriceService(llmPriceRepository, llmConfigRepository);
         return new LlmGatewayBundle(
-                new DefaultLlmChatGateway(configs, chatModelByProvider, secretResolver),
-                embedding == null ? null : new DefaultLlmEmbeddingGateway(configs, embedding, secretResolver),
-                transcription == null ? null : new DefaultLlmTranscriptionGateway(configs, transcription, secretResolver),
-                new LlmConfigService(configs, priceService), priceService, modelBundle);
+                new DefaultLlmChatGateway(llmConfigRepository, chatModelByProvider, secretResolver),
+                embedding == null ? null : new DefaultLlmEmbeddingGateway(llmConfigRepository, embedding, secretResolver),
+                transcription == null ? null : new DefaultLlmTranscriptionGateway(llmConfigRepository, transcription, secretResolver),
+                new LlmConfigService(llmConfigRepository, priceService), priceService, modelBundle);
     }
 
     private LlmConfigRepository memory() {

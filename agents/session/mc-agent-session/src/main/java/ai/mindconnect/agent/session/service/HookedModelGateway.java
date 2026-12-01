@@ -23,23 +23,23 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 public final class HookedModelGateway implements ModelGateway {
 
     private final ModelGateway gateway;
-    private final HookRunner hooks;
+    private final HookRunner hookRunner;
     private final AgentContext context;
 
-    public HookedModelGateway(ModelGateway gateway, HookRunner hooks, AgentContext context) {
+    public HookedModelGateway(ModelGateway gateway, HookRunner hookRunner, AgentContext context) {
         this.gateway = gateway;
-        this.hooks = hooks;
+        this.hookRunner = hookRunner;
         this.context = context;
     }
 
     @Override
     public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener listener) {
-        String instructions = hooks.run(SessionHook.INSTRUCTIONS, context, asked -> prompt.instructions());
+        String instructions = hookRunner.run(SessionHook.INSTRUCTIONS, context, asked -> prompt.instructions());
         // Starts from what exists and the agent names; who may see what is the hooks' business.
-        List<ToolDefinition> offered = hooks.run(SessionHook.TOOL_OFFER, context, asked ->
+        List<ToolDefinition> offered = hookRunner.run(SessionHook.TOOL_OFFER, context, asked ->
                 prompt.tool().stream().filter(tool -> asked.agent().uses(tool.name())).toList());
         LlmPrompt hooked = new LlmPrompt(prompt.modelSettings(), instructions, offered, prompt.history());
-        return hooks.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked, ModelCall.TURN, listener::onEvent),
+        return hookRunner.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked, ModelCall.TURN, listener::onEvent),
                 call -> gateway.ask(turnId, sessionId, call.prompt(), call.listener()::accept));
     }
 

@@ -85,23 +85,23 @@ public class NamespaceSeeder {
     }
 
     private final BundledSeeds seeds;
-    private final LlmConfigRepository llmConfigs;
-    private final AgentManagement agents;
-    private final SkillRepository skills;
-    private final WorkflowDataRepository workflows;
-    private final InstalledSeedRepository installedSeeds;
-    private final ExtensionService extensions;
+    private final LlmConfigRepository llmConfigRepository;
+    private final AgentManagement agentManagement;
+    private final SkillRepository skillRepository;
+    private final WorkflowDataRepository workflowDataRepository;
+    private final InstalledSeedRepository installedSeedRepository;
+    private final ExtensionService extensionService;
 
-    public NamespaceSeeder(BundledSeeds seeds, LlmConfigRepository llmConfigs, AgentManagement agents,
-                           SkillRepository skills, WorkflowDataRepository workflows,
-                           InstalledSeedRepository installedSeeds, ExtensionService extensions) {
+    public NamespaceSeeder(BundledSeeds seeds, LlmConfigRepository llmConfigRepository, AgentManagement agentManagement,
+                           SkillRepository skillRepository, WorkflowDataRepository workflowDataRepository,
+                           InstalledSeedRepository installedSeedRepository, ExtensionService extensionService) {
         this.seeds = Objects.requireNonNull(seeds, "seeds");
-        this.llmConfigs = Objects.requireNonNull(llmConfigs, "llmConfigs");
-        this.agents = Objects.requireNonNull(agents, "agents");
-        this.skills = Objects.requireNonNull(skills, "skills");
-        this.workflows = Objects.requireNonNull(workflows, "workflows");
-        this.installedSeeds = Objects.requireNonNull(installedSeeds, "installedSeeds");
-        this.extensions = Objects.requireNonNull(extensions, "extensions");
+        this.llmConfigRepository = Objects.requireNonNull(llmConfigRepository, "llmConfigRepository");
+        this.agentManagement = Objects.requireNonNull(agentManagement, "agentManagement");
+        this.skillRepository = Objects.requireNonNull(skillRepository, "skillRepository");
+        this.workflowDataRepository = Objects.requireNonNull(workflowDataRepository, "workflowDataRepository");
+        this.installedSeedRepository = Objects.requireNonNull(installedSeedRepository, "installedSeedRepository");
+        this.extensionService = Objects.requireNonNull(extensionService, "extensionService");
     }
 
     /**
@@ -110,7 +110,7 @@ public class NamespaceSeeder {
      */
     public Report installMissing(Namespace namespace) {
         Map<String, List<ExtensionService.Status>> claims = claims();
-        Set<String> before = installedSeeds.keys();
+        Set<String> before = installedSeedRepository.keys();
         Set<String> seen = new HashSet<>();
         List<InstalledSeed> got = new ArrayList<>();
         List<String> installed = new ArrayList<>();
@@ -149,7 +149,7 @@ public class NamespaceSeeder {
                 failed.add(key);
             }
         }
-        installedSeeds.record(got);
+        installedSeedRepository.record(got);
         Report report = new Report(namespace, installed, present, installedBefore, off, failed);
         log.info(report.summary());
         return report;
@@ -158,7 +158,7 @@ public class NamespaceSeeder {
     /** {@code kind:name} → the extensions whose manifest lists it, with their state in the namespace at hand. */
     private Map<String, List<ExtensionService.Status>> claims() {
         Map<String, List<ExtensionService.Status>> claims = new LinkedHashMap<>();
-        for (ExtensionService.Status status : extensions.list()) {
+        for (ExtensionService.Status status : extensionService.list()) {
             ExtensionManifest.Content content = status.manifest().contributes().content();
             claim(claims, Kind.AGENT, content.agents(), status);
             claim(claims, Kind.SKILL, content.skills(), status);
@@ -176,19 +176,19 @@ public class NamespaceSeeder {
 
     private boolean exists(Seed<?> seed) {
         return switch (seed.kind()) {
-            case LLM_CONFIG -> llmConfigs.findByName(seed.name()).isPresent();
-            case AGENT -> agents.findByName(seed.name()).isPresent();
-            case SKILL -> skills.findByName(seed.name()).isPresent();
-            case WORKFLOW -> workflows.exists(seed.name());
+            case LLM_CONFIG -> llmConfigRepository.findByName(seed.name()).isPresent();
+            case AGENT -> agentManagement.findByName(seed.name()).isPresent();
+            case SKILL -> skillRepository.findByName(seed.name()).isPresent();
+            case WORKFLOW -> workflowDataRepository.exists(seed.name());
         };
     }
 
     private void save(Seed<?> seed) {
         switch (seed.kind()) {
-            case LLM_CONFIG -> llmConfigs.save((LlmConfig) seed.record());
-            case AGENT -> agents.create((ManagedAgent) seed.record());
-            case SKILL -> skills.save((Skill) seed.record());
-            case WORKFLOW -> workflows.save(seed.name(), (WorkflowData) seed.record());
+            case LLM_CONFIG -> llmConfigRepository.save((LlmConfig) seed.record());
+            case AGENT -> agentManagement.create((ManagedAgent) seed.record());
+            case SKILL -> skillRepository.save((Skill) seed.record());
+            case WORKFLOW -> workflowDataRepository.save(seed.name(), (WorkflowData) seed.record());
         }
     }
 }

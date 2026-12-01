@@ -69,15 +69,15 @@ public final class SessionStatusDemo {
             }
             print(runtime, ada);
 
-            TurnService turns = runtime.sessionRuntime().turnService();
+            TurnService turnService = runtime.sessionRuntime().turnService();
             for (ManagedSession managedSession : runtime.sessionManagement().list(ada)) {
-                for (Interruption open : turns.openInterruptions(managedSession.id())) {
+                for (Interruption open : turnService.openInterruptions(managedSession.id())) {
                     if (Interruption.TOOL_APPROVAL.equals(open.kind())) {
                         System.out.println(managedSession.title().orElse("") + ": allow " + open.call().toolName() + "? yes");
-                        turns.answer(managedSession.id(), InterruptionAnswer.approve(open.id()));
+                        turnService.answer(managedSession.id(), InterruptionAnswer.approve(open.id()));
                     } else {
                         System.out.println(managedSession.title().orElse("") + ": " + open.question().orElseThrow() + " Grace");
-                        turns.answer(managedSession.id(), InterruptionAnswer.text(open.id(), "Grace"));
+                        turnService.answer(managedSession.id(), InterruptionAnswer.text(open.id(), "Grace"));
                     }
                 }
                 runtime.sessionRuntime().awaitIdle(managedSession.id(), Duration.ofMinutes(1));

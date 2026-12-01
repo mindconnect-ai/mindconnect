@@ -43,11 +43,11 @@ public class NoAccessController {
     private static final String HTML = MediaType.TEXT_HTML_VALUE + ";charset=UTF-8";
 
     private final BrandingProperties branding;
-    private final BrandingShellController shells;
+    private final BrandingShellController brandingShellController;
 
-    public NoAccessController(BrandingProperties branding, BrandingShellController shells) {
+    public NoAccessController(BrandingProperties branding, BrandingShellController brandingShellController) {
         this.branding = Objects.requireNonNull(branding, "branding");
-        this.shells = Objects.requireNonNull(shells, "shells");
+        this.brandingShellController = Objects.requireNonNull(brandingShellController, "brandingShellController");
     }
 
     @GetMapping(value = NamespaceOnboardingFilter.NO_ACCESS, produces = HTML)
@@ -55,7 +55,7 @@ public class NoAccessController {
     public ResponseEntity<String> noAccess(HttpServletRequest request, HttpServletResponse response) {
         Branding brand = branding.resolve(request.getServerName());
         response.addCookie(relogin(request));
-        String page = shells.render("static/no-access.html", brand, "No access \u2014 " + brand.title());
+        String page = brandingShellController.render("static/no-access.html", brand, "No access \u2014 " + brand.title());
         return ResponseEntity.status(403).header("Content-Type", HTML).body(page);
     }
 

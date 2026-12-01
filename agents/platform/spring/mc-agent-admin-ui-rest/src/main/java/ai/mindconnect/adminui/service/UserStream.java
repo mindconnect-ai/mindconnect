@@ -69,7 +69,7 @@ public class UserStream {
 
     /** Absent when the host runs no task queue; the stream then carries user events only. */
     private final TaskMonitor taskMonitor;
-    private final SessionManagement sessions;
+    private final SessionManagement sessionManagement;
     private final ObjectMapper objectMapper;
     private final Map<SseEmitter, Attached> attached = new ConcurrentHashMap<>();
     /** The namespace a user chose last — asked on every board frame, so a switch shows without a reload. */
@@ -80,21 +80,21 @@ public class UserStream {
         return t;
     });
 
-    public UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessions, ObjectMapper objectMapper) {
-        this(taskMonitor, sessions, objectMapper, user -> Optional.empty());
+    public UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessionManagement, ObjectMapper objectMapper) {
+        this(taskMonitor, sessionManagement, objectMapper, user -> Optional.empty());
     }
 
     @org.springframework.beans.factory.annotation.Autowired
-    public UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessions, ObjectMapper objectMapper,
+    public UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessionManagement, ObjectMapper objectMapper,
                       org.springframework.beans.factory.ObjectProvider<ai.mindconnect.user.port.in.UserService> users,
                       org.springframework.beans.factory.ObjectProvider<ai.mindconnect.namespace.port.in.NamespaceService> namespaces) {
-        this(taskMonitor, sessions, objectMapper, activeNamespaceOf(users.getIfAvailable(), namespaces.getIfAvailable()));
+        this(taskMonitor, sessionManagement, objectMapper, activeNamespaceOf(users.getIfAvailable(), namespaces.getIfAvailable()));
     }
 
-    UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessions, ObjectMapper objectMapper,
+    UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessionManagement, ObjectMapper objectMapper,
                java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> activeNamespace) {
         this.taskMonitor = taskMonitor.orElse(null);
-        this.sessions = sessions;
+        this.sessionManagement = sessionManagement;
         this.objectMapper = objectMapper;
         this.activeNamespace = activeNamespace;
         pulse.scheduleWithFixedDelay(this::heartbeat, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS);
@@ -138,7 +138,7 @@ public class UserStream {
             return;
         }
         UserId viewer = UserId.of(userId);
-        Subscription tasks = taskMonitor == null ? null : taskMonitor.subscribe(event -> {
+        Subscription taskSubscription = taskMonitor == null ? null : taskMonitor.subscribe(event -> {
             try {
                 // The board as this viewer sees it: the namespace they chose last, else the one they attached in.
                 ai.mindconnect.agent.scope.Namespace namespace = activeNamespace.apply(viewer).orElse(attachedIn);
@@ -151,31 +151,31 @@ public class UserStream {
             }
         });
         UserId user = UserId.of(userId);
-        var events = sessions.subscribe(user, event -> {
+        var sessionSubscription = sessionManagement.subscribe(user, event -> {
             try {
                 emitter.send(SseEmitter.event().name("user").data(json(UserEventFrame.of(event))));
             } catch (Exception e) {
                 detach(emitter);
             }
         });
-        Attached previous = attached.put(emitter, new Attached(tasks, events));
+        Attached previous = attached.put(emitter, new Attached(taskSubscription, sessionSubscription));
         if (previous != null) previous.close();
         log.debug("User stream attached for {} — {} open", userId, attached.size());
     }
 
     /** The viewer's remembered namespace — while they may still work there; a member who was removed sees it no more. */
     private static java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> activeNamespaceOf(
-            ai.mindconnect.user.port.in.UserService users,
-            ai.mindconnect.namespace.port.in.NamespaceService namespaces) {
-        if (users == null) return user -> Optional.empty();
-        return user -> users.activeNamespace(user)
-                .filter(namespace -> namespaces == null || namespaces.canAccess(user, namespace));
+            ai.mindconnect.user.port.in.UserService userService,
+            ai.mindconnect.namespace.port.in.NamespaceService namespaceService) {
+        if (userService == null) return user -> Optional.empty();
+        return user -> userService.activeNamespace(user)
+                .filter(namespace -> namespaceService == null || namespaceService.canAccess(user, namespace));
     }
 
     public void detach(SseEmitter emitter) {
-        Attached subscriptions = attached.remove(emitter);
-        if (subscriptions != null) {
-            subscriptions.close();
+        Attached detached = attached.remove(emitter);
+        if (detached != null) {
+            detached.close();
             log.debug("User stream detached — {} open", attached.size());
         }
     }

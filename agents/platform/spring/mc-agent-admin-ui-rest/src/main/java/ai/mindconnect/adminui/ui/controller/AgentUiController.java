@@ -37,9 +37,9 @@ import ai.mindconnect.plugin.PluginRegistry;
 public class AgentUiController {
 
     /** The runtime's: the pages keep no way of their own to the agents. */
-    private final AgentManagement agents;
+    private final AgentManagement agentManagement;
     /** The runtime's too: an agent's sessions are listed and deleted where every session is. */
-    private final SessionManagement sessions;
+    private final SessionManagement sessionManagement;
     private final LlmConfigRepository llmConfigRepository;
     private final ObjectMapper objectMapper;
     /** Fills the form's skills picker; optional, like the skills screen's own store. */
@@ -52,8 +52,8 @@ public class AgentUiController {
                              ObjectMapper objectMapper,
                              ObjectProvider<SkillRepository> skillCatalog,
                              AgentDetailView detail) {
-        this.agents = registry.get(AgentManagement.class);
-        this.sessions = registry.get(SessionManagement.class);
+        this.agentManagement = registry.get(AgentManagement.class);
+        this.sessionManagement = registry.get(SessionManagement.class);
         this.llmConfigRepository = llmConfigRepository;
         this.objectMapper = objectMapper;
         this.skillCatalog = skillCatalog;
@@ -63,7 +63,7 @@ public class AgentUiController {
 
     @GetMapping
     public UiPage list(@RequestParam(required = false) String q) {
-        return new AgentListPage(filterAgents(agents.list(), q), q).render();
+        return new AgentListPage(filterAgents(agentManagement.list(), q), q).render();
     }
 
     /** The search field posts its form here; the response is the filtered list. */
@@ -89,7 +89,7 @@ public class AgentUiController {
 
     /** The form of an agent, or of a new one for {@code null}, with every agent there is to pick from. */
     private AgentFormPage formPage(ManagedAgent agent) {
-        return new AgentFormPage(agent, llmConfigRepository, agents.list(), objectMapper, skills());
+        return new AgentFormPage(agent, llmConfigRepository, agentManagement.list(), objectMapper, skills());
     }
 
     @GetMapping("/{id}")
@@ -106,19 +106,19 @@ public class AgentUiController {
                                                  @AuthenticationPrincipal OidcUser user) {
         var sessionId = SessionId.of(sessionIdValue);
         // The tab lists the caller's sessions only; someone else's is answered like a missing one.
-        if (sessions.find(sessionId).filter(session -> SessionOwnership.owns(session, user)).isEmpty()) {
+        if (sessionManagement.find(sessionId).filter(session -> SessionOwnership.owns(session, user)).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         // Through the management: what else is kept of the session goes with it.
-        sessions.delete(sessionId);
-        return agents.find(AgentId.of(idValue))
+        sessionManagement.delete(sessionId);
+        return agentManagement.find(AgentId.of(idValue))
                 .map(a -> ResponseEntity.ok(detail.of(a, user).refreshSessions()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}/edit")
     public ResponseEntity<UiPage> editForm(@PathVariable("id") String idValue) {
-        return agents.find(AgentId.of(idValue))
+        return agentManagement.find(AgentId.of(idValue))
                 .map(a -> ResponseEntity.ok(formPage(a).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -131,18 +131,18 @@ public class AgentUiController {
         if (name == null || name.isBlank()) {
             throw DomainException.invalid("An agent needs a name");
         }
-        if (agents.findByName(name).isPresent()) {
+        if (agentManagement.findByName(name).isPresent()) {
             return ResponseEntity.ok(VersionedForms.nameTaken("Agent", name));
         }
         ManagedAgent created;
         try {
-            created = agents.create(form.agent(ManagedAgent.of(new AgentDefinition(name, "", "",
+            created = agentManagement.create(form.agent(ManagedAgent.of(new AgentDefinition(name, "", "",
                     ModelSettings.NONE, List.of(), 10, Map.of())), body));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
         // Only now is there an id to write into the definition.
-        agents.update(created.id(), created.version(), java.util.function.UnaryOperator.identity());
+        agentManagement.update(created.id(), created.version(), java.util.function.UnaryOperator.identity());
         return detail(created.id().value(), null, null, user);
     }
 
@@ -156,7 +156,7 @@ public class AgentUiController {
                                     @AuthenticationPrincipal OidcUser user) {
         AgentId id = AgentId.of(idValue);
         var body = new FormBody(raw);
-        ManagedAgent existing = agents.find(id).orElse(null);
+        ManagedAgent existing = agentManagement.find(id).orElse(null);
         if (existing == null) {
             return ResponseEntity.notFound().build();
         }
@@ -167,13 +167,13 @@ public class AgentUiController {
             return ResponseEntity.badRequest().build();
         }
         String name = changed.definition().name();
-        if (agents.findByName(name).filter(other -> !other.id().equals(id)).isPresent()) {
+        if (agentManagement.findByName(name).filter(other -> !other.id().equals(id)).isPresent()) {
             return ResponseEntity.ok(VersionedForms.nameTaken("Agent", name));
         }
         // A form without a version is one that checks nothing: it saves over what is stored now.
         Long opened = VersionedForms.version(body);
         try {
-            agents.update(id, opened == null ? existing.version() : opened, stored -> changed);
+            agentManagement.update(id, opened == null ? existing.version() : opened, stored -> changed);
             return detail(idValue, null, null, user);
         } catch (ConcurrentModificationException e) {
             return ResponseEntity.ok(VersionedForms.changedMeanwhile("Agent '" + existing.definition().name() + "'"));
@@ -190,8 +190,8 @@ public class AgentUiController {
                                @RequestBody Map<String, Object> raw) {
         var body = new FormBody(raw);
         ManagedAgent agent = idValue == null || idValue.isBlank() ? null
-                : agents.find(AgentId.of(idValue)).orElse(null);
-        var picker = new AgentFormComponent(agent, llmConfigRepository, agents.list(), objectMapper, skills());
+                : agentManagement.find(AgentId.of(idValue)).orElse(null);
+        var picker = new AgentFormComponent(agent, llmConfigRepository, agentManagement.list(), objectMapper, skills());
         return UiPatch.of().patch(UiPatch.Operation.replace("skills",
                 picker.skillsField(AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE)),
                         body.strList("skills"))));
@@ -205,22 +205,22 @@ public class AgentUiController {
     @PostMapping("/{id}/copy")
     public ResponseEntity<UiPage> copy(@PathVariable("id") String idValue) {
         AgentId id = AgentId.of(idValue);
-        if (agents.find(id).isEmpty()) {
+        if (agentManagement.find(id).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        ManagedAgent copy = agents.copy(id);
+        ManagedAgent copy = agentManagement.copy(id);
         // The copy is an agent of its own: its id in its definition, not the original's.
-        return ResponseEntity.ok(formPage(agents.update(copy.id(), copy.version(), java.util.function.UnaryOperator.identity()))
+        return ResponseEntity.ok(formPage(agentManagement.update(copy.id(), copy.version(), java.util.function.UnaryOperator.identity()))
                 .render());
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<UiPage> delete(@PathVariable("id") String idValue) {
         AgentId id = AgentId.of(idValue);
-        return agents.find(id)
+        return agentManagement.find(id)
                 .map(existing -> {
-                    agents.delete(id);
-                    return ResponseEntity.ok(new AgentListPage(agents.list()).render());
+                    agentManagement.delete(id);
+                    return ResponseEntity.ok(new AgentListPage(agentManagement.list()).render());
                 })
                 .orElse(ResponseEntity.notFound().build());
     }

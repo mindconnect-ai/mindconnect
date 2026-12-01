@@ -49,15 +49,15 @@ import java.util.stream.Collectors;
 public class LlmConfigUiController {
 
     private final LlmConfigRepository repository;
-    private final LlmConfigService configs;
+    private final LlmConfigService llmConfigService;
     private final EncryptionHelper encryption;
     private final EnvVarResolver environment;
     private final LmStudioModelCatalog lmStudio;
-    private final ProviderModelCatalog providerModels;
+    private final ProviderModelCatalog providerModelCatalog;
     private final ObjectProvider<PluginRegistry> registry;
 
     public LlmConfigUiController(LlmConfigRepository repository,
-                                 LlmConfigService configs,
+                                 LlmConfigService llmConfigService,
                                  EncryptionHelper encryption,
                                  ObjectProvider<EnvVarResolver> environment,
                                  OkHttpClient httpClient,
@@ -65,16 +65,16 @@ public class LlmConfigUiController {
                                  ObjectProvider<PluginRegistry> registry) {
         this.repository = repository;
         this.registry = registry;
-        this.configs = configs;
+        this.llmConfigService = llmConfigService;
         this.encryption = encryption;
         this.environment = environment.getIfAvailable(EnvVarResolver::system);
         this.lmStudio = new LmStudioModelCatalog(httpClient, objectMapper);
-        this.providerModels = new ProviderModelCatalog(httpClient, objectMapper);
+        this.providerModelCatalog = new ProviderModelCatalog(httpClient, objectMapper);
     }
 
     /** The Pricing section under a config, or null when this host keeps no prices. */
     private UiNode pricing(LlmConfig config) {
-        return configs.prices().map(prices -> LlmPricingComponent.render(config, prices.pricesOf(config.name()),
+        return llmConfigService.prices().map(llmPriceService -> LlmPricingComponent.render(config, llmPriceService.pricesOf(config.name()),
                 java.time.LocalDate.now(java.time.ZoneOffset.UTC),
                 LlmPriceUiController.currentModel(config, environment))).orElse(null);
     }
@@ -322,12 +322,12 @@ public class LlmConfigUiController {
             // A key that cannot be decrypted (a rotated secret) must not take
             // down the form: the listing simply fails and says why.
         }
-        return providerModels.fetch(asked);
+        return providerModelCatalog.fetch(asked);
     }
 
     @PostMapping
     public UiPage create(@RequestBody Map<String, Object> raw) {
-        configs.save(LlmConfigForm.toConfig(null, raw));
+        llmConfigService.save(LlmConfigForm.toConfig(null, raw));
         return list();
     }
 
@@ -343,7 +343,7 @@ public class LlmConfigUiController {
             return ResponseEntity.notFound().build();
         }
         try {
-            configs.save(LlmConfigForm.toConfig(existing, raw).withVersion(VersionedForms.version(new FormBody(raw))));
+            llmConfigService.save(LlmConfigForm.toConfig(existing, raw).withVersion(VersionedForms.version(new FormBody(raw))));
         } catch (StaleVersionException e) {
             return ResponseEntity.ok(VersionedForms.changedMeanwhile("LLM config '" + existing.name() + "'"));
         }
@@ -352,7 +352,7 @@ public class LlmConfigUiController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<UiPage> delete(@PathVariable("id") String idValue) {
-        return configs.delete(LlmConfigId.of(idValue))
+        return llmConfigService.delete(LlmConfigId.of(idValue))
                 ? ResponseEntity.ok(list()) : ResponseEntity.notFound().build();
     }
 

@@ -52,10 +52,10 @@ public final class McpRegistrationJson {
     }
 
     /** The JSON form of a registration, in the shape {@link #read} expects. */
-    public static ObjectNode write(McpServerRegistration registration, JsonNodeFactory nodes) {
+    public static ObjectNode write(McpServerRegistration registration, JsonNodeFactory jsonNodeFactory) {
         // Kein namespace im Dokument: er steckt im Verzeichnis. Zwei Quellen
         // für dieselbe Wahrheit würden irgendwann auseinanderlaufen.
-        ObjectNode root = nodes.objectNode();
+        ObjectNode root = jsonNodeFactory.objectNode();
         root.put("id", registration.id().value());
         root.put("displayName", registration.displayName());
         if (registration.description() != null) {
@@ -63,15 +63,15 @@ public final class McpRegistrationJson {
         }
         root.put("enabled", registration.enabled());
         root.put("toolNamePrefix", registration.toolNamePrefix());
-        root.set("target", writeTarget(registration.target(), nodes));
+        root.set("target", writeTarget(registration.target(), jsonNodeFactory));
         if (registration.updatedAt() != null) {
             root.put("updatedAt", registration.updatedAt().toString());
         }
         return root;
     }
 
-    private static ObjectNode writeTarget(McpTarget target, JsonNodeFactory nodes) {
-        ObjectNode node = nodes.objectNode();
+    private static ObjectNode writeTarget(McpTarget target, JsonNodeFactory jsonNodeFactory) {
+        ObjectNode node = jsonNodeFactory.objectNode();
         switch (target) {
             case McpTarget.Docker docker -> {
                 node.put("type", "docker");

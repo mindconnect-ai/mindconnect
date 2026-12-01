@@ -64,7 +64,7 @@ public class TasksRenderer {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final TaskStore store;
-    private final ChannelRegistry channels;
+    private final ChannelRegistry channelRegistry;
     private final ObjectMapper objectMapper;
     private final Deque<String> feed = new ArrayDeque<>();
     private final Set<String> channelIds = ConcurrentHashMap.newKeySet();
@@ -76,19 +76,19 @@ public class TasksRenderer {
     private volatile long channelLogSeq;
     private Subscription channelLogSubscription;
 
-    public TasksRenderer(TaskStore store, ChannelRegistry channels, ObjectMapper objectMapper) {
+    public TasksRenderer(TaskStore store, ChannelRegistry channelRegistry, ObjectMapper objectMapper) {
         this.store = store;
-        this.channels = channels;
+        this.channelRegistry = channelRegistry;
         this.objectMapper = objectMapper;
     }
 
     @PostConstruct
     void attach() {
-        channels.addListener(new ai.mindconnect.channel.ChannelLifecycleListener() {
+        channelRegistry.addListener(new ai.mindconnect.channel.ChannelLifecycleListener() {
             @Override public void onMaterialized(String channelId) { channelIds.add(channelId); }
             @Override public void onEvicted(String channelId) { channelIds.remove(channelId); }
         });
-        Channel<TaskEvent> channel = channels.channel(TaskChannelBridge.ALL_TASKS);
+        Channel<TaskEvent> channel = channelRegistry.channel(TaskChannelBridge.ALL_TASKS);
         channelIds.add(TaskChannelBridge.ALL_TASKS);
         channel.subscribe(0, event -> addFeedLine(event.seq(), event.value()));
     }
@@ -114,9 +114,9 @@ public class TasksRenderer {
         synchronized (channelLog) {
             channelLog.clear();
         }
-        this.selectedChannelId = channels.find(channelId).isPresent() ? channelId : null;
+        this.selectedChannelId = channelRegistry.find(channelId).isPresent() ? channelId : null;
         if (this.selectedChannelId != null) {
-            Channel<Object> channel = channels.channel(channelId);
+            Channel<Object> channel = channelRegistry.channel(channelId);
             channelLogSeq = 0;
             channelLogSubscription = channel.subscribe(0,
                     event -> addChannelLogLine(event.seq(), event.value()));
@@ -304,7 +304,7 @@ public class TasksRenderer {
             table.selectedRow(selectedChannelId);
         }
         for (String id : channelIds.stream().sorted().toList()) {
-            channels.find(id).ifPresent(ch -> {
+            channelRegistry.find(id).ifPresent(ch -> {
                 var channel = (Channel<?>) ch;
                 long idleMs = Math.max(0, System.currentTimeMillis() - channel.lastActivityMs());
                 table.row(Map.of(

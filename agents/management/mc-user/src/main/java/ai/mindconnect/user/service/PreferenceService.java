@@ -34,23 +34,23 @@ public class PreferenceService {
     public static final int MAX_KEYS = 100;
     public static final int MAX_VALUE = 4096;
 
-    private final PreferenceRepository preferences;
+    private final PreferenceRepository preferenceRepository;
     private final Clock clock;
     private final Map<UserId, Object> locks = new ConcurrentHashMap<>();
 
-    public PreferenceService(PreferenceRepository preferences) {
-        this(preferences, Clock.systemUTC());
+    public PreferenceService(PreferenceRepository preferenceRepository) {
+        this(preferenceRepository, Clock.systemUTC());
     }
 
-    public PreferenceService(PreferenceRepository preferences, Clock clock) {
-        this.preferences = Objects.requireNonNull(preferences, "preferences");
+    public PreferenceService(PreferenceRepository preferenceRepository, Clock clock) {
+        this.preferenceRepository = Objects.requireNonNull(preferenceRepository, "preferenceRepository");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     /** Everything the scope remembers; empty when it remembers nothing. */
     public Preferences get(UserId userId, String scope) {
         Objects.requireNonNull(userId, "userId");
-        return preferences.find(userId, checkScope(scope)).orElseGet(() -> Preferences.empty(userId, scope));
+        return preferenceRepository.find(userId, checkScope(scope)).orElseGet(() -> Preferences.empty(userId, scope));
     }
 
     /** One value, if the scope has it. */
@@ -85,7 +85,7 @@ public class PreferenceService {
             }
         });
         synchronized (locks.computeIfAbsent(userId, id -> new Object())) {
-            Preferences current = preferences.find(userId, scope).orElseGet(() -> Preferences.empty(userId, scope));
+            Preferences current = preferenceRepository.find(userId, scope).orElseGet(() -> Preferences.empty(userId, scope));
             Map<String, String> next = new LinkedHashMap<>(current.values());
             change.forEach((key, value) -> {
                 if (value == null) next.remove(key);
@@ -98,11 +98,11 @@ public class PreferenceService {
                 throw new IllegalArgumentException("A preference scope holds at most " + MAX_KEYS + " keys.");
             }
             if (next.isEmpty()) {
-                preferences.delete(userId, scope);
+                preferenceRepository.delete(userId, scope);
                 return Preferences.empty(userId, scope);
             }
             Preferences saved = new Preferences(userId, scope, next, clock.instant());
-            preferences.save(saved);
+            preferenceRepository.save(saved);
             return saved;
         }
     }
@@ -111,14 +111,14 @@ public class PreferenceService {
     public void clear(UserId userId, String scope) {
         Objects.requireNonNull(userId, "userId");
         synchronized (locks.computeIfAbsent(userId, id -> new Object())) {
-            preferences.delete(userId, checkScope(scope));
+            preferenceRepository.delete(userId, checkScope(scope));
         }
     }
 
     /** Every scope the user has something in — for an export, or a "forget everything". */
     public List<Preferences> all(UserId userId) {
         Objects.requireNonNull(userId, "userId");
-        return preferences.findByUser(userId);
+        return preferenceRepository.findByUser(userId);
     }
 
     private static String checkScope(String scope) {

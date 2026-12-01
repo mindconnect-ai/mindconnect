@@ -242,9 +242,9 @@ public class SessionFileService {
      * — activated for the session, like {@code vector_search} on ingest.
      */
     private void activateViewer(SessionId sessionId) {
-        ToolActivation activations = activationsProvider.getIfAvailable();
-        if (activations != null) {
-            activations.activate(sessionId,
+        ToolActivation toolActivation = activationsProvider.getIfAvailable();
+        if (toolActivation != null) {
+            toolActivation.activate(sessionId,
                     List.of("view_attachment"));
         }
     }
@@ -257,9 +257,9 @@ public class SessionFileService {
      * prompt's "open it by that path" is advice the agent can follow.
      */
     private void activateFileTools(SessionId sessionId) {
-        ToolActivation activations = activationsProvider.getIfAvailable();
-        if (activations != null) {
-            activations.activate(sessionId, List.of("file_read", "file_list"));
+        ToolActivation toolActivation = activationsProvider.getIfAvailable();
+        if (toolActivation != null) {
+            toolActivation.activate(sessionId, List.of("file_read", "file_list"));
         }
     }
 
@@ -348,12 +348,12 @@ public class SessionFileService {
                 }
                 DirectIngestion.ingest(store, ref, session.userId(), "1", stored.name(), text);
             } else {
-                WorkflowDataRepository workflows = workflowsProvider.getIfAvailable();
-                if (workflows == null) {
+                WorkflowDataRepository workflowDataRepository = workflowsProvider.getIfAvailable();
+                if (workflowDataRepository == null) {
                     return new AttachResult(stored, storeName, false,
                             stored.name() + ": the workflow engine is not configured in this application.");
                 }
-                var workflow = workflows.findById(instance.ingestionWorkflow()).orElseThrow(() ->
+                var workflow = workflowDataRepository.findById(instance.ingestionWorkflow()).orElseThrow(() ->
                         new IllegalStateException("Ingestion workflow '" + instance.ingestionWorkflow()
                                 + "' not found"));
                 var executor = new WorkflowExecutorService(SpiWorkflowContextFactory.create(
@@ -392,9 +392,9 @@ public class SessionFileService {
             }
             // The agent gets vector_search in this session from the next round
             // on (persisted on the session), defaulting to exactly this store.
-            ToolActivation activations = activationsProvider.getIfAvailable();
-            if (activations != null) {
-                activations.activate(sessionId, List.of("vector_search"));
+            ToolActivation toolActivation = activationsProvider.getIfAvailable();
+            if (toolActivation != null) {
+                toolActivation.activate(sessionId, List.of("vector_search"));
             }
             if (copy.isPresent()) activateFileTools(sessionId);
             if (attached.isPdf()) activateViewer(sessionId);

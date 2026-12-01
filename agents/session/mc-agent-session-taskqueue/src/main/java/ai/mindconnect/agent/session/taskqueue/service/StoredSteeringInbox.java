@@ -20,11 +20,11 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
  */
 final class StoredSteeringInbox implements SteeringInbox {
 
-    private final SessionStore sessions;
+    private final SessionStore sessionStore;
     private final Turn turn;
 
-    StoredSteeringInbox(SessionStore sessions, Turn turn) {
-        this.sessions = sessions;
+    StoredSteeringInbox(SessionStore sessionStore, Turn turn) {
+        this.sessionStore = sessionStore;
         this.turn = turn;
     }
 
@@ -32,7 +32,7 @@ final class StoredSteeringInbox implements SteeringInbox {
     @Override
     public List<TurnMessage> drain() {
         AtomicReference<List<WaitingMessage>> taken = new AtomicReference<>(List.of());
-        sessions.updateSteering(turn.sessionId(), steering -> {
+        sessionStore.updateSteering(turn.sessionId(), steering -> {
             List<WaitingMessage> waiting = steering.waitingFor(turn.id());
             // Set, not added to: a store may apply the change again when it loses a race.
             taken.set(waiting);
@@ -53,7 +53,7 @@ final class StoredSteeringInbox implements SteeringInbox {
      */
     boolean closeUnlessWaiting() {
         AtomicBoolean closed = new AtomicBoolean();
-        sessions.updateSteering(turn.sessionId(), steering -> {
+        sessionStore.updateSteering(turn.sessionId(), steering -> {
             boolean nothingWaits = steering.waitingFor(turn.id()).isEmpty();
             closed.set(nothingWaits);
             return nothingWaits ? steering.closedFor(turn.id()) : steering;
@@ -63,6 +63,6 @@ final class StoredSteeringInbox implements SteeringInbox {
 
     /** The turn broke off: it takes no message any more, and what waited for it is dropped. */
     void discard() {
-        sessions.updateSteering(turn.sessionId(), steering -> steering.closedFor(turn.id()));
+        sessionStore.updateSteering(turn.sessionId(), steering -> steering.closedFor(turn.id()));
     }
 }

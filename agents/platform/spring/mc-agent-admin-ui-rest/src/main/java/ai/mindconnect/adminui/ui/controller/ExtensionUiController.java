@@ -44,16 +44,16 @@ import java.util.Optional;
 @RequestMapping(ExtensionsPage.NAVIGATE)
 public class ExtensionUiController {
 
-    private final ExtensionService extensions;
+    private final ExtensionService extensionService;
     private final ObjectProvider<ExtensionAudit> audit;
     private final ObjectProvider<ContributionChecker> checker;
     private final ObjectProvider<ScopeSupplier> scope;
     private final ObjectProvider<NamespaceSeeding> seeding;
 
-    public ExtensionUiController(ExtensionService extensions, ObjectProvider<ExtensionAudit> audit,
+    public ExtensionUiController(ExtensionService extensionService, ObjectProvider<ExtensionAudit> audit,
                                  ObjectProvider<ContributionChecker> checker, ObjectProvider<ScopeSupplier> scope,
                                  ObjectProvider<NamespaceSeeding> seeding) {
-        this.extensions = extensions;
+        this.extensionService = extensionService;
         this.audit = audit;
         this.checker = checker;
         this.scope = scope;
@@ -63,18 +63,18 @@ public class ExtensionUiController {
     @GetMapping
     public UiPage list() {
         ExtensionAudit found = audit.getIfAvailable(ExtensionAudit::clean);
-        List<ExtensionService.Status> statuses = extensions.list();
+        List<ExtensionService.Status> statuses = extensionService.list();
         ContributionChecker check = checker.getIfAvailable();
         Map<String, ContributionChecker.Report> reports = check == null ? Map.of()
                 : check.checkAll(statuses.stream().map(ExtensionService.Status::manifest).toList());
-        return new ExtensionsPage(statuses, extensions.registry().problems(), found.unmanaged(), reports,
+        return new ExtensionsPage(statuses, extensionService.registry().problems(), found.unmanaged(), reports,
                 inBrandNamespace()).render();
     }
 
     /** Whether the request works in a brand's own namespace — the one whose id is the brand. */
     private boolean inBrandNamespace() {
         ScopeSupplier current = scope.getIfAvailable();
-        Optional<String> brand = extensions.currentBrand();
+        Optional<String> brand = extensionService.currentBrand();
         return current != null && brand.isPresent() && brand.get().equals(current.namespace().value());
     }
 
@@ -92,7 +92,7 @@ public class ExtensionUiController {
     @PostMapping("/{id}/reset")
     public UiPage reset(@PathVariable("id") String id) {
         return attempt(id, "Reset", "Not reset", extensionId -> {
-            extensions.reset(extensionId);
+            extensionService.reset(extensionId);
             return "'" + name(extensionId) + "' is back to its default here.";
         });
     }
@@ -120,7 +120,7 @@ public class ExtensionUiController {
     @PostMapping("/{id}/brand/reset")
     public UiPage resetForBrand(@PathVariable("id") String id) {
         return brandAttempt(id, "Reset", "Not reset", extensionId -> {
-            extensions.resetBrand(extensionId);
+            extensionService.resetBrand(extensionId);
             return "'" + name(extensionId) + "' is back to its default for the brand.";
         });
     }
@@ -128,25 +128,25 @@ public class ExtensionUiController {
     private UiPage decide(String id, boolean enabled) {
         return attempt(id, "Changed", "Not changed", extensionId -> {
             UserId me = me();
-            if (enabled) extensions.enable(extensionId, me);
-            else extensions.disable(extensionId, me);
+            if (enabled) extensionService.enable(extensionId, me);
+            else extensionService.disable(extensionId, me);
             return "'" + name(extensionId) + "' is now " + (enabled ? "on" : "off") + " in this namespace.";
         });
     }
 
     private UiPage decideForBrand(String id, boolean enabled) {
         return brandAttempt(id, "Changed", "Not changed", extensionId -> {
-            boolean locked = extensions.find(extensionId)
+            boolean locked = extensionService.find(extensionId)
                     .flatMap(ExtensionService.Status::brandDecision).map(d -> d.locked()).orElse(false);
-            extensions.decideForBrand(extensionId, enabled, locked, me());
+            extensionService.decideForBrand(extensionId, enabled, locked, me());
             return "'" + name(extensionId) + "' is now " + (enabled ? "on" : "off") + " for the brand "
-                    + extensions.currentBrand().orElse("") + ".";
+                    + extensionService.currentBrand().orElse("") + ".";
         });
     }
 
     private UiPage lock(String id, boolean locked) {
         return brandAttempt(id, locked ? "Locked" : "Unlocked", "Not changed", extensionId -> {
-            extensions.lockForBrand(extensionId, locked, me());
+            extensionService.lockForBrand(extensionId, locked, me());
             return locked
                     ? "'" + name(extensionId) + "' is locked for the brand: its namespaces cannot override."
                     : "'" + name(extensionId) + "' is unlocked: the brand's namespaces may decide for themselves.";
@@ -187,6 +187,6 @@ public class ExtensionUiController {
     }
 
     private String name(ExtensionId id) {
-        return extensions.find(id).map(status -> status.manifest().name()).orElse(id.value());
+        return extensionService.find(id).map(status -> status.manifest().name()).orElse(id.value());
     }
 }

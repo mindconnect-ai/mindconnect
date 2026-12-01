@@ -48,7 +48,7 @@ public final class AdminLayout {
      */
     private boolean chatOnly;
     /** The namespaces the user may work in and the one they are in; null when the host has no namespaces. */
-    private NamespaceSwitch namespaces;
+    private NamespaceSwitch namespaceSwitch;
     /** What the header calls this installation; the shipped one until {@link #brand} says otherwise. */
     private Brand brand = Brand.DEFAULT;
     /** Entries modules add to the sidebar, already filtered for this viewer; see {@link AdminMenuContribution}. */
@@ -145,8 +145,8 @@ public final class AdminLayout {
     }
 
     /** Adds the namespace switcher to the header; without it the shell shows no namespace at all. */
-    public AdminLayout namespaces(NamespaceSwitch namespaces) {
-        this.namespaces = namespaces;
+    public AdminLayout namespaces(NamespaceSwitch namespaceSwitch) {
+        this.namespaceSwitch = namespaceSwitch;
         return this;
     }
 
@@ -225,12 +225,12 @@ public final class AdminLayout {
         // namespace they may switch to below it. Switching is a GET the SPA
         // follows through a redirect to the agents list, so the whole shell —
         // this button included — is rendered afresh in the new namespace.
-        if (namespaces != null) {
+        if (namespaceSwitch != null) {
             UiMenuButton switcher = UiMenuButton.of("namespace-switch")
-                    .label(namespaces.activeLabel()).icon("layers")
+                    .label(namespaceSwitch.activeLabel()).icon("layers")
                     .variant(UiMenuButton.Variant.BUTTON).align(UiMenuButton.Align.END);
-            for (NamespaceSwitch.Entry entry : namespaces.entries()) {
-                boolean active = entry.id().equals(namespaces.activeId());
+            for (NamespaceSwitch.Entry entry : namespaceSwitch.entries()) {
+                boolean active = entry.id().equals(namespaceSwitch.activeId());
                 switcher.item(UiMenuItem.of("namespace-switch-" + entry.id(), entry.label())
                         .icon(active ? "check" : "layers").selected(active)
                         .onClick(UiTrigger.api("POST", "/admin/api/namespaces/switch/" + entry.id())));
@@ -359,13 +359,13 @@ public final class AdminLayout {
      * follows the gateway bean — without one, nobody serves that route.
      */
     private UiMenuItem toolsGroup(String navigate) {
-        UiMenuItem tools = UiMenuItem.group("nav-group-tools", "Tools").icon("tools");
-        tools.child(navItem("nav-tools", "Tools", "/admin/tools", "tools", navigate));
+        UiMenuItem toolGroup = UiMenuItem.group("nav-group-tools", "Tools").icon("tools");
+        toolGroup.child(navItem("nav-tools", "Tools", "/admin/tools", "tools", navigate));
         if (mcpGateway) {
-            tools.child(navItem("nav-mcp", "MCP Servers", "/mcp-gateway", "plug", navigate));
+            toolGroup.child(navItem("nav-mcp", "MCP Servers", "/mcp-gateway", "plug", navigate));
         }
-        tools.child(navItem("nav-workflows", "Workflows", "/workflow-admin", "branch", navigate));
-        return openWhenSelected(tools);
+        toolGroup.child(navItem("nav-workflows", "Workflows", "/workflow-admin", "branch", navigate));
+        return openWhenSelected(toolGroup);
     }
 
     /**

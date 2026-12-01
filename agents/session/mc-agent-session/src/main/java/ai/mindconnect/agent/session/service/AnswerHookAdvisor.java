@@ -16,11 +16,11 @@ import ai.mindconnect.agent.session.domain.SessionHook;
  */
 public final class AnswerHookAdvisor implements AgentRoundAdvisor {
 
-    private final HookRunner hooks;
+    private final HookRunner hookRunner;
     private final AgentContext context;
 
-    public AnswerHookAdvisor(HookRunner hooks, AgentContext context) {
-        this.hooks = hooks;
+    public AnswerHookAdvisor(HookRunner hookRunner, AgentContext context) {
+        this.hookRunner = hookRunner;
         this.context = context;
     }
 
@@ -33,7 +33,7 @@ public final class AnswerHookAdvisor implements AgentRoundAdvisor {
         List<TurnMessage> added = new ArrayList<>(outcome.added());
         int last = added.size() - 1;
         TurnMessage answer = added.get(last);
-        added.set(last, hooks.run(SessionHook.ANSWER, context, asked -> answer));
+        added.set(last, hookRunner.run(SessionHook.ANSWER, context, asked -> answer));
         return new RoundOutcome(added, outcome.outcome(), outcome.usage(), outcome.waitingFor());
     }
 }

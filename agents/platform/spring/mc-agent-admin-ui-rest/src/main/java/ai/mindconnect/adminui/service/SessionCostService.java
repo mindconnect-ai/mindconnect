@@ -35,11 +35,11 @@ import java.util.Optional;
 public class SessionCostService {
 
     private final SessionRuntime runtime;
-    private final LlmCostService costs;
+    private final LlmCostService llmCostService;
 
-    public SessionCostService(SessionRuntime runtime, LlmPriceRepository prices, LlmConfigRepository configs) {
+    public SessionCostService(SessionRuntime runtime, LlmPriceRepository llmPriceRepository, LlmConfigRepository llmConfigRepository) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
-        this.costs = new LlmCostService(prices, configs);
+        this.llmCostService = new LlmCostService(llmPriceRepository, llmConfigRepository);
     }
 
     /** What the session and every session under it cost; empty for no such session. */
@@ -60,7 +60,7 @@ public class SessionCostService {
     /** What {@code usage} costs at the stored prices, in all and per model and day. */
     public SessionCost costOf(SessionUsage usage) {
         List<LlmUsage> usages = SessionUsageMapper.llmUsages(usage);
-        return new SessionCost(usage, costs.cost(usages), costs.costOfEach(usages));
+        return new SessionCost(usage, llmCostService.cost(usages), llmCostService.costOfEach(usages));
     }
 
     /**
@@ -69,7 +69,7 @@ public class SessionCostService {
      */
     public Map<TraceId, LlmCost> costOfCalls(List<? extends LlmCallTraceHeader> calls) {
         List<? extends LlmCallTraceHeader> priced = calls.stream().filter(SessionCostService::hasUsage).toList();
-        List<LlmCost> each = costs.costOfEach(priced.stream().map(SessionCostService::usageOf).toList());
+        List<LlmCost> each = llmCostService.costOfEach(priced.stream().map(SessionCostService::usageOf).toList());
         Map<TraceId, LlmCost> byId = new HashMap<>();
         for (int i = 0; i < priced.size(); i++) {
             byId.put(priced.get(i).id(), each.get(i));

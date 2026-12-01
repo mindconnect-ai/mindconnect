@@ -179,11 +179,11 @@ public class NamespaceAutoConfiguration {
      */
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    FilterRegistrationBean<ScopeBindingFilter> scopeBindingFilter(ScopeSupplier scope, NamespaceService namespaces,
+    FilterRegistrationBean<ScopeBindingFilter> scopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService,
                                                                   ObjectProvider<UserService> users,
                                                                   ObjectProvider<HostNamespaces> hosts) {
         FilterRegistrationBean<ScopeBindingFilter> registration = new FilterRegistrationBean<>(
-                new ScopeBindingFilter(scope, namespaces, users.getIfAvailable(),
+                new ScopeBindingFilter(scope, namespaceService, users.getIfAvailable(),
                         hosts.getIfAvailable(HostNamespaces::none)));
         registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER + 10);
         registration.setName("scopeBindingFilter");

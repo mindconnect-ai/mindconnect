@@ -70,20 +70,20 @@ public final class SessionEventHub implements SessionEventPublisher {
     /** Sent by a listener to itself: when it arrives, everything buffered before it has been heard. */
     private record CaughtUp(Object listener) implements Carried { }
 
-    private final SessionStore sessions;
+    private final SessionStore sessionStore;
     private final ScopeSupplier scope;
     private final Supplier<List<SessionEventListener>> contributed;
-    private final ChannelRegistry channels = new ChannelRegistry().withIdleEviction(IDLE);
+    private final ChannelRegistry channelRegistry = new ChannelRegistry().withIdleEviction(IDLE);
     /** For each session, the sessions it is under, nearest first. A session's parent never changes. */
     private final Map<String, List<SessionId>> ancestors = new ConcurrentHashMap<>();
 
     /**
-     * @param sessions    where a session's parent is looked up
+     * @param sessionStore    where a session's parent is looked up
      * @param contributed the listeners plugins contributed, which hear every session
      */
-    public SessionEventHub(SessionStore sessions, ScopeSupplier scope,
+    public SessionEventHub(SessionStore sessionStore, ScopeSupplier scope,
                            Supplier<List<SessionEventListener>> contributed) {
-        this.sessions = sessions;
+        this.sessionStore = sessionStore;
         this.scope = scope;
         this.contributed = contributed;
     }
@@ -190,7 +190,7 @@ public final class SessionEventHub implements SessionEventPublisher {
     @Override
     public void publish(SessionEvent event) {
         // Whoever follows the turn it names hears it too.
-        sessions.find(event.sessionId()).ifPresent(session -> publish(session,
+        sessionStore.find(event.sessionId()).ifPresent(session -> publish(session,
                 event.turnId().map(List::of).orElse(List.of()), event));
     }
 
@@ -226,7 +226,7 @@ public final class SessionEventHub implements SessionEventPublisher {
 
     /** Keyed by the namespace: the same session id elsewhere is another session. */
     private Channel<Carried> streamChannel(SessionId root) {
-        return channels.channel("stream/" + scope.namespace().value() + "/" + root.value());
+        return channelRegistry.channel("stream/" + scope.namespace().value() + "/" + root.value());
     }
 
     /** The session at the top of the tree this one is in. */
@@ -237,7 +237,7 @@ public final class SessionEventHub implements SessionEventPublisher {
 
     /** As {@link #rootOf(Session)}; the session itself, for one nobody knows. */
     private SessionId rootOf(SessionId sessionId) {
-        return sessions.find(sessionId).map(this::rootOf).orElse(sessionId);
+        return sessionStore.find(sessionId).map(this::rootOf).orElse(sessionId);
     }
 
     private List<SessionId> ancestorsOf(Session session) {
@@ -246,7 +246,7 @@ public final class SessionEventHub implements SessionEventPublisher {
             Optional<SessionId> parentId = session.parentId();
             while (parentId.isPresent()) {
                 above.add(parentId.get());
-                parentId = parentId.flatMap(sessions::find).flatMap(Session::parentId);
+                parentId = parentId.flatMap(sessionStore::find).flatMap(Session::parentId);
             }
             return List.copyOf(above);
         });

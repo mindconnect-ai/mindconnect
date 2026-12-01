@@ -30,7 +30,7 @@ final class ManagementRuntimeFactory {
     private ManagementRuntimeFactory() {
     }
 
-    static PluginManagementRuntime create(SessionRuntimeBuilder sessions, ManagementPart part) {
+    static PluginManagementRuntime create(SessionRuntimeBuilder sessionRuntimeBuilder, ManagementPart part) {
         if (part.dataDirectory == null) {
             throw new IllegalStateException("An installation keeps its sessions and agents on files: "
                     + "call dataDirectory(Path) before build()");
@@ -44,27 +44,27 @@ final class ManagementRuntimeFactory {
         // that provides its own rule keeps it.
         registry.provideDefault(SubAgentInheritance.class, () -> Set.of(Session.WORKING_DIRECTORY,
                 Session.ADDITIONAL_DIRECTORIES)::contains);
-        sessions.registry(registry);
+        sessionRuntimeBuilder.registry(registry);
         if (!part.userHomes) {
             // In a session, the tools work in the session's working directory; in the users' homes the
             // tools are the registry's alone, switched on by whoever runs the installation.
-            sessions.tools(BuiltInTools.all());
+            sessionRuntimeBuilder.tools(BuiltInTools.all());
         }
         part.registryTools.forEach(tool -> registry.contribute(ToolFactory.class, ToolFactory.of(tool)));
-        InstallationPlugins.of(sessions, registry, part).forEach(sessions::plugin);
+        InstallationPlugins.of(sessionRuntimeBuilder, registry, part).forEach(sessionRuntimeBuilder::plugin);
         if (part.stores == null && !part.left.contains(FileNamespacePlugin.class)) {
             // Deleting a namespace removes its folder below the data directory, everything of it.
             registry.contribute(NamespacePurge.class, new FileNamespacePurge(part.dataDirectory));
         }
-        part.plugins.forEach(sessions::plugin);
+        part.plugins.forEach(sessionRuntimeBuilder::plugin);
         // A kind left out goes for the sessions' default plugins too, but not for a plugin of that
         // kind the program hands over itself: the session builder would leave that one out as well.
         part.left.stream().filter(left -> part.plugins.stream().noneMatch(given -> given.getClass() == left))
-                .forEach(sessions::without);
+                .forEach(sessionRuntimeBuilder::without);
         // Start-up work — the first look at the stores — runs in the installation's own namespace;
         // a strict scope would otherwise refuse the unbound thread.
         Namespace startup = new Namespace(registry.setting(NamespacePlugin.DEFAULT_NAMESPACE));
-        SessionRuntime runtime = StartupScope.call(scope, startup, sessions::build);
+        SessionRuntime runtime = StartupScope.call(scope, startup, sessionRuntimeBuilder::build);
         StartupMigrations.prepare(registry, scope, startup);
         return new PluginManagementRuntime(runtime, registry, scope);
     }

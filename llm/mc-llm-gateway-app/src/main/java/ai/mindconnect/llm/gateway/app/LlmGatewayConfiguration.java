@@ -58,25 +58,25 @@ class LlmGatewayConfiguration {
     }
 
     @Bean
-    LlmPriceService llmPriceService(LlmPriceRepository prices, LlmConfigRepository configs) {
-        return new LlmPriceService(prices, configs);
+    LlmPriceService llmPriceService(LlmPriceRepository llmPriceRepository, LlmConfigRepository llmConfigRepository) {
+        return new LlmPriceService(llmPriceRepository, llmConfigRepository);
     }
 
     @Bean
-    LlmConfigService llmConfigService(LlmConfigRepository configs, LlmPriceService prices) {
-        return new LlmConfigService(configs, prices);
+    LlmConfigService llmConfigService(LlmConfigRepository llmConfigRepository, LlmPriceService llmPriceService) {
+        return new LlmConfigService(llmConfigRepository, llmPriceService);
     }
 
     /** Our standard chat models, as the harness's LLM plugin takes them. */
     @Bean
-    LlmChatGateway llmChat(LlmConfigRepository configs, ObjectMapper json) {
+    LlmChatGateway llmChat(LlmConfigRepository llmConfigRepository, ObjectMapper json) {
         OkHttpClient http = new OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(120, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
                 .build();
         LlmConfigResolver resolver = new LlmConfigResolver(EnvVarResolver.system(), EncryptionHelper.noEncryption());
-        return new DefaultLlmChatGateway(configs, new LlmStandardModelBundle(http, json).chatModel(), resolver);
+        return new DefaultLlmChatGateway(llmConfigRepository, new LlmStandardModelBundle(http, json).chatModel(), resolver);
     }
 
     @Bean

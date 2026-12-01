@@ -64,11 +64,11 @@ final class LocalAgentResolver {
     }
 
     private final Path home;
-    private final AgentManagement agents;
+    private final AgentManagement agentManagement;
 
-    LocalAgentResolver(Path home, AgentManagement agents) {
+    LocalAgentResolver(Path home, AgentManagement agentManagement) {
         this.home = home;
-        this.agents = agents;
+        this.agentManagement = agentManagement;
     }
 
     /** Every agent, in the order they are looked up in. */
@@ -77,7 +77,7 @@ final class LocalAgentResolver {
         new DirectoryAgentResolver(workingDirectory.resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all()
                 .forEach(agent -> add(found, agent, PROJECT, null));
         new DirectoryAgentResolver(home.resolve("agents")).all().forEach(agent -> add(found, agent, HOME, null));
-        agents.list().forEach(stored -> add(found, stored.definition(), STORED, stored));
+        agentManagement.list().forEach(stored -> add(found, stored.definition(), STORED, stored));
         add(found, BUILT_IN, BUILT_IN_SOURCE, null);
         return found;
     }

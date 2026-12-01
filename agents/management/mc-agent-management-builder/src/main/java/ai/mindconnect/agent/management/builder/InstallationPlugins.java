@@ -30,11 +30,11 @@ final class InstallationPlugins {
     private InstallationPlugins() {
     }
 
-    static List<Plugin> of(SessionRuntimeBuilder sessions, PluginRegistry registry, ManagementPart part) {
+    static List<Plugin> of(SessionRuntimeBuilder sessionRuntimeBuilder, PluginRegistry registry, ManagementPart part) {
         boolean files = part.stores == null;
         List<Plugin> plugins = new ArrayList<>(List.of(new MigrationPlugin(), new LlmCallTracePlugin(),
                 new ToolRegistryPlugin()));
-        plugins.addAll(DirectoryPlugins.of(sessions, registry, part));
+        plugins.addAll(DirectoryPlugins.of(sessionRuntimeBuilder, registry, part));
         plugins.addAll(List.of(new ManagementPlugin(), new AttachmentPlugin(), new ToolResultPlugin(),
                 new TodoPlugin(), new UserMemoryPlugin()));
         plugins.addAll(files ? FilePersistence.plugins() : part.stores);

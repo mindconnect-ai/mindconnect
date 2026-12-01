@@ -52,9 +52,9 @@ final class ApplicationPartReader {
             }
             Class<?> type = factory.getType(name, false);
             if (type != null && hasToolMethod(ClassUtils.getUserClass(type))) {
-                MethodToolResolver tools = MethodToolResolver.of(factory.getBean(name));
-                tools.toolDefinitions().forEach(definition ->
-                        builder.tool(tools.resolve(definition.name()).orElseThrow()));
+                MethodToolResolver methodToolResolver = MethodToolResolver.of(factory.getBean(name));
+                methodToolResolver.toolDefinitions().forEach(definition ->
+                        builder.tool(methodToolResolver.resolve(definition.name()).orElseThrow()));
             }
         }
     }

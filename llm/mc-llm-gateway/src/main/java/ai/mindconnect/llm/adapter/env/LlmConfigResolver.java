@@ -51,15 +51,15 @@ public final class LlmConfigResolver implements SecretResolver {
      * read once, however often the fields refer to it.
      */
     public static LlmConfig resolved(LlmConfig config, EnvVarResolver env) {
-        EnvVarResolver secrets = env.memoized();
-        EnvVarResolver settings = secrets.shared();
+        EnvVarResolver secretEnv = env.memoized();
+        EnvVarResolver sharedEnv = secretEnv.shared();
         return new LlmConfig(
                 config.id(),
-                settings.resolve(config.name()),
+                sharedEnv.resolve(config.name()),
                 config.provider(),
-                resolvedModel(config, secrets),
-                settings.resolve(config.baseUrl()),
-                secrets.resolve(config.apiKey()),
+                resolvedModel(config, secretEnv),
+                sharedEnv.resolve(config.baseUrl()),
+                secretEnv.resolve(config.apiKey()),
                 config.defaultTemperature(),
                 config.maxOutputTokens(),
                 config.additionalParams(),

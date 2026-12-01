@@ -41,7 +41,7 @@ public final class VectorStoreOverviewPage extends AdminPage {
     private final String indexesUnavailable;
     private final List<StoreSummary> stores;
     private final List<StoredFile> files;
-    private final FileUsage usages;
+    private final FileUsage fileUsage;
     private final String tab;
 
     /**
@@ -53,13 +53,13 @@ public final class VectorStoreOverviewPage extends AdminPage {
      */
     public VectorStoreOverviewPage(List<VectorStoreTemplate> templates, List<IndexInfo> indexes,
                                    String indexesUnavailable, List<StoreSummary> stores, List<StoredFile> files,
-                                   FileUsage usages, String tab) {
+                                   FileUsage fileUsage, String tab) {
         this.templates = templates;
         this.indexes = indexes;
         this.indexesUnavailable = indexesUnavailable;
         this.stores = stores;
         this.files = files;
-        this.usages = usages;
+        this.fileUsage = fileUsage;
         this.tab = tab;
     }
 
@@ -91,18 +91,18 @@ public final class VectorStoreOverviewPage extends AdminPage {
         // asks the server for the matching header (a REPLACE patch on
         // vs-header). Without this, the button rendered for the initial tab
         // simply stayed, and the Stores tab had no way to create a store.
-        UiSection tabs = UiSection.of("vs-page", null);
-        tabs.getSections().add(UiSectionEntry.of("templates", "Templates", templateTable).icon("database")
+        UiSection tabSection = UiSection.of("vs-page", null);
+        tabSection.getSections().add(UiSectionEntry.of("templates", "Templates", templateTable).icon("database")
                 .onClick(UiTrigger.api("GET", BASE + "/header?tab=templates")));
-        tabs.getSections().add(UiSectionEntry.of("indexes", "Indexes", indexesTable()).icon("server")
+        tabSection.getSections().add(UiSectionEntry.of("indexes", "Indexes", indexesTable()).icon("server")
                 .onClick(UiTrigger.api("GET", BASE + "/header?tab=indexes")));
-        tabs.getSections().add(UiSectionEntry.of("stores", "Stores", instances).icon("server")
+        tabSection.getSections().add(UiSectionEntry.of("stores", "Stores", instances).icon("server")
                 .onClick(UiTrigger.api("GET", BASE + "/header?tab=stores")));
-        tabs.getSections().add(UiSectionEntry.of("files", "Files", filesTab).icon("file")
+        tabSection.getSections().add(UiSectionEntry.of("files", "Files", filesTab).icon("file")
                 .onClick(UiTrigger.api("GET", BASE + "/header?tab=files")));
-        tabs.initialSection(tab);
+        tabSection.initialSection(tab);
 
-        UiStack page = UiStack.of("vs-shell").child(header).child(tabs);
+        UiStack page = UiStack.of("vs-shell").child(header).child(tabSection);
         return UiPage.of(BASE, page);
     }
 
@@ -257,8 +257,8 @@ public final class VectorStoreOverviewPage extends AdminPage {
 
     /** "2 chats · 1 store", or a dash for a file nothing lists. */
     private String usedIn(String fileId) {
-        int c = usages.chatsOf(fileId).size();
-        int s = usages.storesOf(fileId).size();
+        int c = fileUsage.chatsOf(fileId).size();
+        int s = fileUsage.storesOf(fileId).size();
         if (c == 0 && s == 0) return "—";
         List<String> parts = new ArrayList<>();
         if (c > 0) parts.add(c + (c == 1 ? " chat" : " chats"));

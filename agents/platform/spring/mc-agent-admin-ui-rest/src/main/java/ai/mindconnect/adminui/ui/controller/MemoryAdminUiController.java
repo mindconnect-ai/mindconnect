@@ -63,7 +63,7 @@ public class MemoryAdminUiController {
 
     /** Null on a runtime without the memory. */
     private final UserMemoryService memory;
-    private final AgentManagement agents;
+    private final AgentManagement agentManagement;
 
     @Autowired
     public MemoryAdminUiController(ObjectProvider<PluginRegistry> registry) {
@@ -71,9 +71,9 @@ public class MemoryAdminUiController {
                 registry.stream().findFirst().flatMap(found -> found.find(AgentManagement.class)).orElse(null));
     }
 
-    MemoryAdminUiController(UserMemoryService memory, AgentManagement agents) {
+    MemoryAdminUiController(UserMemoryService memory, AgentManagement agentManagement) {
         this.memory = memory;
-        this.agents = agents;
+        this.agentManagement = agentManagement;
     }
 
     @GetMapping
@@ -224,7 +224,7 @@ public class MemoryAdminUiController {
     }
 
     private Function<AgentId, String> agentNames() {
-        return UserMemoryUiController.agentNames(agents);
+        return UserMemoryUiController.agentNames(agentManagement);
     }
 
     private static String string(Map<String, Object> raw, String key) {

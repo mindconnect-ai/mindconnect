@@ -34,10 +34,10 @@ public class NamespaceWriteGuard {
     private final Supplier<NamespaceService> namespaces;
     private final Supplier<ScopeSupplier> scope;
 
-    public NamespaceWriteGuard(NamespaceService namespaces, ScopeSupplier scope) {
-        Objects.requireNonNull(namespaces, "namespaces");
+    public NamespaceWriteGuard(NamespaceService namespaceService, ScopeSupplier scope) {
+        Objects.requireNonNull(namespaceService, "namespaceService");
         Objects.requireNonNull(scope, "scope");
-        this.namespaces = () -> namespaces;
+        this.namespaces = () -> namespaceService;
         this.scope = () -> scope;
     }
 
@@ -64,14 +64,14 @@ public class NamespaceWriteGuard {
      *                               of the namespace the write would land in
      */
     public void requireAdmin(String what) {
-        NamespaceService namespaces = this.namespaces.get();
+        NamespaceService namespaceService = this.namespaces.get();
         ScopeSupplier scope = this.scope.get();
-        if (namespaces == null || scope == null) return;
+        if (namespaceService == null || scope == null) return;
         Scope current = scope.get();
         UserId user = current.user();
         if (user == null) return;
         Namespace namespace = current.namespace();
-        if (namespaces.isAdmin(user, namespace)) return;
+        if (namespaceService.isAdmin(user, namespace)) return;
         throw new AccessDeniedException("Only an admin of '" + namespace.value()
                 + "' may change " + what + " there");
     }

@@ -34,10 +34,10 @@ record AskCommand(String sessionId, String text) implements Command {
             throw CommandException.of(ExitCode.WRONG_CALL, "A turn of session " + sessionId
                     + " waits for an answer: answer it with mc resume, or end it with mc cancel (mc pending lists it)");
         });
-        SessionManagement sessions = context.runtime().sessionManagement();
+        SessionManagement sessionManagement = context.runtime().sessionManagement();
         context.agents().current(session).filter(current -> !current.equals(session.agent()))
-                .ifPresent(current -> sessions.changeAgent(session.id(), current));
+                .ifPresent(current -> sessionManagement.changeAgent(session.id(), current));
         return new TurnFollower(context, session).follow(() -> Optional.of(
-                sessions.submitOnCurrentAgent(TurnRequest.text(session.id(), text))));
+                sessionManagement.submitOnCurrentAgent(TurnRequest.text(session.id(), text))));
     }
 }

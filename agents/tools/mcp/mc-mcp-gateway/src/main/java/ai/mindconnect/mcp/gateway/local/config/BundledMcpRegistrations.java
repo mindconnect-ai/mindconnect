@@ -29,8 +29,8 @@ public final class BundledMcpRegistrations {
      * copied as they are; any other store gets them read and saved.
      */
     public static void seed(McpServerRepository repository, List<InitialData> entries, JsonMapperFactory json) {
-        if (repository instanceof FileMcpServerRepository files) {
-            new FileCopyInitialDataInstaller(files.directory()).install(entries);
+        if (repository instanceof FileMcpServerRepository fileMcpServerRepository) {
+            new FileCopyInitialDataInstaller(fileMcpServerRepository.directory()).install(entries);
             return;
         }
         ObjectMapper mapper = json.create();

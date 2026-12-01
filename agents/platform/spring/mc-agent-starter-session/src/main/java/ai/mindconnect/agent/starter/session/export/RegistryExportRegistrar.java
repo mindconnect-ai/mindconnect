@@ -64,6 +64,6 @@ public abstract class RegistryExportRegistrar implements ImportBeanDefinitionReg
 
     /** Whether the application has a bean of the type of its own, without making any bean for asking. */
     private static boolean present(BeanDefinitionRegistry registry, Class<?> type) {
-        return registry instanceof ListableBeanFactory beans && beans.getBeanNamesForType(type, true, false).length > 0;
+        return registry instanceof ListableBeanFactory listableBeanFactory && listableBeanFactory.getBeanNamesForType(type, true, false).length > 0;
     }
 }

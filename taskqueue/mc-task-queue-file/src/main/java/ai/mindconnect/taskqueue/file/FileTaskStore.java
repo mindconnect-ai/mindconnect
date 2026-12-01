@@ -38,27 +38,27 @@ import java.util.Set;
  */
 public final class FileTaskStore implements TaskStore, AutoCloseable {
 
-    private final InMemoryTaskStore tasks = new InMemoryTaskStore();
-    private final JsonDirectory files;
+    private final InMemoryTaskStore inMemoryTaskStore = new InMemoryTaskStore();
+    private final JsonDirectory jsonDirectory;
     /** What is on disk, by id: the picture the next write is compared with. */
     private final Map<String, TaskRecord> written = new HashMap<>();
 
     /** Opens {@code directory}, creating it if needed, and reads the tasks a previous run left there. */
     public FileTaskStore(Path directory, JsonMapperFactory json) {
-        this.files = new JsonDirectory(directory, json);
-        List<TaskRecord> stored = files.readAll(TaskRecord.class).stream()
+        this.jsonDirectory = new JsonDirectory(directory, json);
+        List<TaskRecord> stored = jsonDirectory.readAll(TaskRecord.class).stream()
                 // The in-memory store's insertion order is the FIFO tie-breaker: submitted first, first in.
                 .sorted(Comparator.comparing(TaskRecord::submittedAt).thenComparing(TaskRecord::id))
                 .toList();
         stored.forEach(record -> {
-            tasks.insertIfAbsent(record);
+            inMemoryTaskStore.insertIfAbsent(record);
             written.put(record.id(), record);
         });
         synchronized (this) {
             for (TaskRecord record : stored) {
                 boolean awaited = stored.stream().anyMatch(other -> other.waitingFor().contains(record.id()));
                 if (record.status().terminal() && awaited) {
-                    tasks.finish(record);
+                    inMemoryTaskStore.finish(record);
                 }
             }
             persist();
@@ -67,127 +67,127 @@ public final class FileTaskStore implements TaskStore, AutoCloseable {
 
     @Override
     public synchronized void save(TaskRecord record) {
-        tasks.save(record);
+        inMemoryTaskStore.save(record);
         persist();
     }
 
     @Override
     public synchronized Optional<TaskRecord> insertIfAbsent(TaskRecord record) {
-        Optional<TaskRecord> existing = tasks.insertIfAbsent(record);
+        Optional<TaskRecord> existing = inMemoryTaskStore.insertIfAbsent(record);
         persist();
         return existing;
     }
 
     @Override
     public synchronized Optional<TaskRecord> find(String id) {
-        return tasks.find(id);
+        return inMemoryTaskStore.find(id);
     }
 
     @Override
     public synchronized List<TaskRecord> byStatus(TaskStatus status, int limit) {
-        return tasks.byStatus(status, limit);
+        return inMemoryTaskStore.byStatus(status, limit);
     }
 
     @Override
     public synchronized Optional<TaskRecord> claimNext(Set<String> types) {
-        Optional<TaskRecord> claimed = tasks.claimNext(types);
+        Optional<TaskRecord> claimed = inMemoryTaskStore.claimNext(types);
         persist();
         return claimed;
     }
 
     @Override
     public synchronized Optional<TaskRecord> requestCancel(String id) {
-        Optional<TaskRecord> cancelled = tasks.requestCancel(id);
+        Optional<TaskRecord> cancelled = inMemoryTaskStore.requestCancel(id);
         persist();
         return cancelled;
     }
 
     @Override
     public synchronized TaskRecord suspend(String id, TaskOutcome.Suspend suspend) {
-        TaskRecord suspended = tasks.suspend(id, suspend);
+        TaskRecord suspended = inMemoryTaskStore.suspend(id, suspend);
         persist();
         return suspended;
     }
 
     @Override
     public synchronized Optional<TaskRecord> notify(String id, TaskNotification notification) {
-        Optional<TaskRecord> woken = tasks.notify(id, notification);
+        Optional<TaskRecord> woken = inMemoryTaskStore.notify(id, notification);
         persist();
         return woken;
     }
 
     @Override
     public synchronized List<TaskNotification> drainNotifications(String id) {
-        List<TaskNotification> drained = tasks.drainNotifications(id);
+        List<TaskNotification> drained = inMemoryTaskStore.drainNotifications(id);
         persist();
         return drained;
     }
 
     @Override
     public synchronized List<TaskRecord> finish(TaskRecord terminal) {
-        List<TaskRecord> woken = tasks.finish(terminal);
+        List<TaskRecord> woken = inMemoryTaskStore.finish(terminal);
         persist();
         return woken;
     }
 
     @Override
     public synchronized void updateState(String id, Map<String, Object> state) {
-        tasks.updateState(id, state);
+        inMemoryTaskStore.updateState(id, state);
         persist();
     }
 
     @Override
     public synchronized List<TaskRecord> byParent(String id) {
-        return tasks.byParent(id);
+        return inMemoryTaskStore.byParent(id);
     }
 
     @Override
     public synchronized List<TaskRecord> sweepRunning(String reason) {
-        List<TaskRecord> swept = tasks.sweepRunning(reason);
+        List<TaskRecord> swept = inMemoryTaskStore.sweepRunning(reason);
         persist();
         return swept;
     }
 
     @Override
     public synchronized TaskRecord retry(String id, Duration delay, TaskFailure failure) {
-        TaskRecord retried = tasks.retry(id, delay, failure);
+        TaskRecord retried = inMemoryTaskStore.retry(id, delay, failure);
         persist();
         return retried;
     }
 
     @Override
     public synchronized int purgeTerminal(Instant before) {
-        int purged = tasks.purgeTerminal(before);
+        int purged = inMemoryTaskStore.purgeTerminal(before);
         persist();
         return purged;
     }
 
     @Override
     public synchronized Optional<Instant> nextDueAt(Set<String> types) {
-        return tasks.nextDueAt(types);
+        return inMemoryTaskStore.nextDueAt(types);
     }
 
     /** Releases the directory; the store is not to be used afterwards. */
     @Override
     public synchronized void close() {
-        files.close();
+        jsonDirectory.close();
     }
 
     /** Writes what changed since the last write and deletes what went; called under the monitor. */
     private void persist() {
         Map<String, TaskRecord> now = new HashMap<>();
         for (TaskStatus status : TaskStatus.values()) {
-            tasks.byStatus(status, Integer.MAX_VALUE).forEach(record -> now.put(record.id(), record));
+            inMemoryTaskStore.byStatus(status, Integer.MAX_VALUE).forEach(record -> now.put(record.id(), record));
         }
         for (TaskRecord record : now.values()) {
             if (!record.equals(written.get(record.id()))) {
-                files.write(record.id(), record);
+                jsonDirectory.write(record.id(), record);
                 written.put(record.id(), record);
             }
         }
         for (String id : List.copyOf(written.keySet())) {
             if (!now.containsKey(id)) {
-                files.delete(id);
+                jsonDirectory.delete(id);
                 written.remove(id);
             }
         }

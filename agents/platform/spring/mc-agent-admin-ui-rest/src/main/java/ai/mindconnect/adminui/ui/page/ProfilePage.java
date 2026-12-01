@@ -139,7 +139,7 @@ public class ProfilePage extends AdminPage {
                             boolean connectionStore, List<UserToolsComponent.Row> userTools,
                             Map<String, java.util.Set<String>> catalogue, boolean userToolStore) { }
 
-    public ProfilePage(Account account, NamespaceChoice namespaces, ToolSetup tools) {
+    public ProfilePage(Account account, NamespaceChoice namespaceChoice, ToolSetup toolSetup) {
         this.userId = account.userId();
         this.me = account.me();
         this.user = account.user();
@@ -147,16 +147,16 @@ public class ProfilePage extends AdminPage {
         this.email = account.email();
         this.tokens = account.tokens();
         this.authEnabled = account.authEnabled();
-        this.namespaces = namespaces.all();
-        this.defaultNamespace = namespaces.defaultNamespace();
-        this.defaultOpen = namespaces.defaultOpen();
-        this.active = namespaces.active();
-        this.toolVariables = List.copyOf(tools.variables());
-        this.connections = List.copyOf(tools.connections());
-        this.connectionStore = tools.connectionStore();
-        this.userTools = List.copyOf(tools.userTools());
-        this.toolCatalogue = Map.copyOf(tools.catalogue());
-        this.userToolStore = tools.userToolStore();
+        this.namespaces = namespaceChoice.all();
+        this.defaultNamespace = namespaceChoice.defaultNamespace();
+        this.defaultOpen = namespaceChoice.defaultOpen();
+        this.active = namespaceChoice.active();
+        this.toolVariables = List.copyOf(toolSetup.variables());
+        this.connections = List.copyOf(toolSetup.connections());
+        this.connectionStore = toolSetup.connectionStore();
+        this.userTools = List.copyOf(toolSetup.userTools());
+        this.toolCatalogue = Map.copyOf(toolSetup.catalogue());
+        this.userToolStore = toolSetup.userToolStore();
     }
 
     /**

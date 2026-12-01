@@ -37,7 +37,7 @@ final class StopWaiters implements TaskListener {
     /** How often a wait looks again without a transition heard here: for work that ends in another process. */
     static final Duration RECHECK = Duration.ofSeconds(2);
 
-    private final TurnService turns;
+    private final TurnService turnService;
     private final SessionStatusReader statusReader;
     private final ScopeSupplier scope;
     private final Set<Waiter<?>> waiters = ConcurrentHashMap.newKeySet();
@@ -51,17 +51,17 @@ final class StopWaiters implements TaskListener {
      * @param lastTurn      the turn at the end of a session's line, ended or not
      * @param childSessions the sessions opened under a session — a sub-agent's, a fork taken as a child
      */
-    StopWaiters(TurnService turns, TaskQueue queue, Function<SessionId, Optional<TurnId>> lastTurn,
+    StopWaiters(TurnService turnService, TaskQueue queue, Function<SessionId, Optional<TurnId>> lastTurn,
                 Function<SessionId, List<SessionId>> childSessions, ScopeSupplier scope) {
-        this.turns = turns;
-        this.statusReader = new SessionStatusReader(turns, queue, lastTurn, childSessions);
+        this.turnService = turnService;
+        this.statusReader = new SessionStatusReader(turnService, queue, lastTurn, childSessions);
         this.scope = scope;
         queue.addListener(this);
     }
 
     /** Completes with the turn once it has ended or waits for an answer. */
     CompletableFuture<Turn> whenStopped(TurnId turnId) {
-        return waitFor(() -> turns.find(turnId).filter(turn -> turn.status().isFinal() || turn.waitsForAnswer()));
+        return waitFor(() -> turnService.find(turnId).filter(turn -> turn.status().isFinal() || turn.waitsForAnswer()));
     }
 
     SessionStatus sessionStatus(SessionId sessionId) {

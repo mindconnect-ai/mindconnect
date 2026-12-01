@@ -24,29 +24,29 @@ import java.util.function.Supplier;
 public class DefaultExtensionService implements ExtensionService {
 
     private final ExtensionRegistry registry;
-    private final ExtensionActivationRepository activations;
-    private final BrandActivationRepository brands;
+    private final ExtensionActivationRepository extensionActivationRepository;
+    private final BrandActivationRepository brandActivationRepository;
     private final Supplier<Optional<String>> currentBrand;
     private final Set<String> disabledByOperator;
 
     /** A host without brands and without an operator's list. */
-    public DefaultExtensionService(ExtensionRegistry registry, ExtensionActivationRepository activations) {
-        this(registry, activations, BrandActivationRepository.none(), Optional::empty, Set.of());
+    public DefaultExtensionService(ExtensionRegistry registry, ExtensionActivationRepository extensionActivationRepository) {
+        this(registry, extensionActivationRepository, BrandActivationRepository.none(), Optional::empty, Set.of());
     }
 
     /**
      * @param registry           the manifests found at start
-     * @param activations        the namespace's decisions, routed by the current scope
-     * @param brands             the brands' decisions, installation-wide
+     * @param extensionActivationRepository        the namespace's decisions, routed by the current scope
+     * @param brandActivationRepository             the brands' decisions, installation-wide
      * @param currentBrand       the brand the current namespace belongs to, if any — asked per call
      * @param disabledByOperator extension ids the operator switched off everywhere
      */
-    public DefaultExtensionService(ExtensionRegistry registry, ExtensionActivationRepository activations,
-                            BrandActivationRepository brands, Supplier<Optional<String>> currentBrand,
+    public DefaultExtensionService(ExtensionRegistry registry, ExtensionActivationRepository extensionActivationRepository,
+                            BrandActivationRepository brandActivationRepository, Supplier<Optional<String>> currentBrand,
                             Set<String> disabledByOperator) {
         this.registry = Objects.requireNonNull(registry, "registry");
-        this.activations = Objects.requireNonNull(activations, "activations");
-        this.brands = Objects.requireNonNull(brands, "brands");
+        this.extensionActivationRepository = Objects.requireNonNull(extensionActivationRepository, "extensionActivationRepository");
+        this.brandActivationRepository = Objects.requireNonNull(brandActivationRepository, "brandActivationRepository");
         this.currentBrand = Objects.requireNonNull(currentBrand, "currentBrand");
         this.disabledByOperator = disabledByOperator == null ? Set.of() : Set.copyOf(disabledByOperator);
     }
@@ -78,8 +78,8 @@ public class DefaultExtensionService implements ExtensionService {
 
     private Status status(Extension extension, Optional<String> brand) {
         ExtensionId id = extension.id();
-        Optional<ExtensionActivation> decision = activations.find(id);
-        Optional<BrandActivation> brandDecision = brand.flatMap(b -> brands.find(b, id));
+        Optional<ExtensionActivation> decision = extensionActivationRepository.find(id);
+        Optional<BrandActivation> brandDecision = brand.flatMap(b -> brandActivationRepository.find(b, id));
         boolean enabled;
         Origin origin;
         if (disabledByOperator.contains(id.value())) {
@@ -119,7 +119,7 @@ public class DefaultExtensionService implements ExtensionService {
     @Override
     public void reset(ExtensionId id) {
         require(id);
-        activations.delete(id);
+        extensionActivationRepository.delete(id);
     }
 
     private void decide(ExtensionId id, boolean enabled, UserId by) {
@@ -129,28 +129,28 @@ public class DefaultExtensionService implements ExtensionService {
                     ? "'" + status.manifest().name() + "' is switched off by the operator (mindconnect.extensions.disabled)"
                     : "'" + status.manifest().name() + "' is decided and locked for the brand " + status.brand().orElse(""));
         }
-        activations.save(ExtensionActivation.of(id, enabled, by));
+        extensionActivationRepository.save(ExtensionActivation.of(id, enabled, by));
     }
 
     @Override
     public void decideForBrand(ExtensionId id, boolean enabled, boolean locked, UserId by) {
         require(id);
-        brands.save(BrandActivation.of(requireBrand(), id, enabled, locked, by));
+        brandActivationRepository.save(BrandActivation.of(requireBrand(), id, enabled, locked, by));
     }
 
     @Override
     public void lockForBrand(ExtensionId id, boolean locked, UserId by) {
         Extension extension = require(id);
         String brand = requireBrand();
-        BrandActivation current = brands.find(brand, id)
+        BrandActivation current = brandActivationRepository.find(brand, id)
                 .orElseGet(() -> BrandActivation.of(brand, id, extension.manifest().isEnabledByDefault(), false, by));
-        brands.save(current.withLocked(locked, by));
+        brandActivationRepository.save(current.withLocked(locked, by));
     }
 
     @Override
     public void resetBrand(ExtensionId id) {
         require(id);
-        brands.delete(requireBrand(), id);
+        brandActivationRepository.delete(requireBrand(), id);
     }
 
     private String requireBrand() {

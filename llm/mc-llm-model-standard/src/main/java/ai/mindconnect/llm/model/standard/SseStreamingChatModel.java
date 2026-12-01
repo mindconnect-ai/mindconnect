@@ -134,10 +134,10 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
                         response.header("retry-after"), errorBody);
             }
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.body().byteStream()))) {
-                SseBlockReader blocks = new SseBlockReader(reader, cancellation);
+                SseBlockReader sseBlockReader = new SseBlockReader(reader, cancellation);
                 String block;
                 StreamDelta d = StreamDelta.NONE;
-                while (!d.endOfStream() && (block = blocks.next()) != null) {
+                while (!d.endOfStream() && (block = sseBlockReader.next()) != null) {
                     trace.responseEvents().add(block);
                     d = stream.parse(block, handler);
                     textTokenCount += d.textDeltas();
@@ -151,8 +151,8 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
                     if (d.cachedInputTokens() > 0) cachedInputTokens = d.cachedInputTokens();
                     if (d.reasoningTokens() > 0) reasoningTokens = d.reasoningTokens();
                 }
-                cancelledClean = blocks.cancelled();
-                if (blocks.trailing() != null) trace.responseEvents().add(blocks.trailing());
+                cancelledClean = sseBlockReader.cancelled();
+                if (sseBlockReader.trailing() != null) trace.responseEvents().add(sseBlockReader.trailing());
                 // After a cancel nothing more may reach the handler.
                 if (!cancelledClean) {
                     StreamDelta tail = stream.flush(handler);

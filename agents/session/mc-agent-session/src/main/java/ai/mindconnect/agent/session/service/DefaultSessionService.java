@@ -20,35 +20,35 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 /** {@link SessionService} over a {@link SessionStore}: gives a session its id and its time, keeps nothing itself. */
 public final class DefaultSessionService implements SessionService {
 
-    private final SessionStore sessions;
+    private final SessionStore sessionStore;
     /** For a user's sessions, which the store does not list. */
     private final SessionRepository repository;
     private final SessionFork fork;
-    private final SessionEventHub events;
+    private final SessionEventHub sessionEventHub;
 
     /**
-     * @param events where session events are heard; the same hub the turn
+     * @param sessionEventHub where session events are heard; the same hub the turn
      *               service is given, which is where they come from
      */
-    public DefaultSessionService(SessionStore sessions, SessionRepository repository, SessionFork fork,
-                                 SessionEventHub events) {
-        this.sessions = sessions;
+    public DefaultSessionService(SessionStore sessionStore, SessionRepository repository, SessionFork fork,
+                                 SessionEventHub sessionEventHub) {
+        this.sessionStore = sessionStore;
         this.repository = repository;
         this.fork = fork;
-        this.events = events;
+        this.sessionEventHub = sessionEventHub;
     }
 
     @Override
     public Session open(SessionSpec spec) {
         Session session = new Session(newId(), spec.userId(), Optional.ofNullable(spec.parentId().orElse(null)),
                 spec.agent(), spec.metadata(), Instant.now());
-        sessions.create(session);
+        sessionStore.create(session);
         return session;
     }
 
     @Override
     public Optional<Session> find(SessionId sessionId) {
-        return sessions.find(sessionId);
+        return sessionStore.find(sessionId);
     }
 
     @Override
@@ -69,22 +69,22 @@ public final class DefaultSessionService implements SessionService {
 
     @Override
     public Session changeAgent(SessionId sessionId, AgentDefinition agent) {
-        return sessions.update(sessionId, session -> session.withAgent(agent)).orElseThrow(() ->
+        return sessionStore.update(sessionId, session -> session.withAgent(agent)).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId));
     }
 
     @Override
     public Subscription subscribe(SessionId sessionId, SessionEventListener listener) {
-        return events.stream(sessionId, false, listener);
+        return sessionEventHub.stream(sessionId, false, listener);
     }
 
     @Override
     public Subscription subscribeIncludingChildSessions(SessionId sessionId, SessionEventListener listener) {
-        return events.stream(sessionId, true, listener);
+        return sessionEventHub.stream(sessionId, true, listener);
     }
 
     private Session existing(SessionId sessionId) {
-        return sessions.find(sessionId).orElseThrow(() ->
+        return sessionStore.find(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId));
     }
 

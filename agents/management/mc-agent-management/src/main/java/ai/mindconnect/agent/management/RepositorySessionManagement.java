@@ -45,26 +45,26 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 public final class RepositorySessionManagement implements SessionManagement {
 
 
-    private final SessionRepository sessions;
+    private final SessionRepository sessionRepository;
     /** The runtime's store, for what was said in a session: the management reads it as a turn does. */
     private final SessionStore store;
-    private final AgentRepository agents;
+    private final AgentRepository agentRepository;
     private final SessionDirectoryPolicy directoryPolicy;
     private final List<SessionCleanup> cleanups;
     private final SessionLifecycle lifecycle;
     private final ManagedSessionFork fork;
 
     /** @param lifecycle where a session's status is found and kept, and its users are told what changes */
-    public RepositorySessionManagement(SessionRepository sessions, SessionStore store,
-                                       AgentRepository agents, SessionDirectoryPolicy directoryPolicy,
+    public RepositorySessionManagement(SessionRepository sessionRepository, SessionStore store,
+                                       AgentRepository agentRepository, SessionDirectoryPolicy directoryPolicy,
                                        List<SessionCleanup> cleanups, SessionLifecycle lifecycle) {
         this.cleanups = List.copyOf(cleanups);
         this.lifecycle = lifecycle;
-        this.sessions = sessions;
+        this.sessionRepository = sessionRepository;
         this.store = store;
-        this.agents = agents;
+        this.agentRepository = agentRepository;
         this.directoryPolicy = directoryPolicy;
-        this.fork = new ManagedSessionFork(sessions, store, lifecycle);
+        this.fork = new ManagedSessionFork(sessionRepository, store, lifecycle);
     }
 
     @Override
@@ -79,7 +79,7 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public SessionSpec specOn(UserId user, AgentId agent) {
-        AgentDefinition definition = agents.find(agent).map(ManagedAgent::definition).orElseThrow(() ->
+        AgentDefinition definition = agentRepository.find(agent).map(ManagedAgent::definition).orElseThrow(() ->
                 new IllegalArgumentException("There is no agent " + agent.value()));
         return SessionSpec.of(user, definition)
                 .withMetadata(ManagedSession.AGENT_ID, agent.value())
@@ -114,7 +114,7 @@ public final class RepositorySessionManagement implements SessionManagement {
                 .map(directory -> held.contains(directory) ? directory : directoryPolicy.admit(user, directory))
                 .distinct().toList());
         Session session = new Session(id, user, Optional.ofNullable(parent), definition, metadata, Instant.now());
-        sessions.create(session);
+        sessionRepository.create(session);
         ManagedSession opened = managed(session);
         // A session opened under another one is its sub-agent's or its fork's: no list of the user's grows by it.
         if (parent == null) {
@@ -136,18 +136,18 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public List<ManagedSession> list(UserId user) {
-        return sessions.findByUser(user).stream().map(this::managed).toList();
+        return sessionRepository.findByUser(user).stream().map(this::managed).toList();
     }
 
     @Override
     public List<ManagedSession> children(SessionId sessionId) {
-        return sessions.findByParent(sessionId).stream().map(this::managed).toList();
+        return sessionRepository.findByParent(sessionId).stream().map(this::managed).toList();
     }
 
     @Override
     public Optional<ManagedSession> find(SessionId sessionId) {
         // One session is read as it is now, and what is kept of it put right: after a crash it may say otherwise.
-        return sessions.find(sessionId).map(session -> managed(session, lifecycle.refresh(session)));
+        return sessionRepository.find(sessionId).map(session -> managed(session, lifecycle.refresh(session)));
     }
 
     @Override
@@ -237,7 +237,7 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
-        AgentDefinition definition = agents.find(agent).map(ManagedAgent::definition).orElseThrow(() ->
+        AgentDefinition definition = agentRepository.find(agent).map(ManagedAgent::definition).orElseThrow(() ->
                 new IllegalArgumentException("There is no agent " + agent.value()));
         // The definition is kept too: what works for the session between turns has a model to ask.
         return changed(sessionId, session -> session.withAgent(definition)
@@ -249,7 +249,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     public Optional<AgentDefinition> agentOf(SessionId sessionId) {
         Session session = existing(sessionId);
         if (agentOf(session).orElse(null) instanceof SessionAgent.Ref ref) {
-            Optional<AgentDefinition> current = agents.find(ref.id()).map(ManagedAgent::definition);
+            Optional<AgentDefinition> current = agentRepository.find(ref.id()).map(ManagedAgent::definition);
             if (current.isPresent()) {
                 return current;
             }
@@ -273,16 +273,16 @@ public final class RepositorySessionManagement implements SessionManagement {
                 new IllegalStateException("Session " + sessionId.value() + " has no agent"));
         // As the runtime gives a session another agent: the reference to a stored agent stays. ManagementPlugin
         // does the same for a turn started any other way, as it is submitted.
-        sessions.update(sessionId, session -> session.withAgent(current));
+        sessionRepository.update(sessionId, session -> session.withAgent(current));
         return lifecycle.submit(request);
     }
 
     @Override
     public void delete(SessionId sessionId) {
-        sessions.findByParent(sessionId).forEach(child -> delete(child.id()));
-        sessions.find(sessionId).ifPresent(session -> {
+        sessionRepository.findByParent(sessionId).forEach(child -> delete(child.id()));
+        sessionRepository.find(sessionId).ifPresent(session -> {
             store.deleteMessages(sessionId);
-            sessions.delete(sessionId);
+            sessionRepository.delete(sessionId);
             cleanups.forEach(cleanup -> cleanup.deleted(session));
             // As with opening: a session under another one was in no list of the user's.
             if (session.parentId().isEmpty()) {
@@ -310,12 +310,12 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     private ManagedSession changed(SessionId sessionId, UnaryOperator<Session> change) {
-        return sessions.update(sessionId, change).map(this::managed)
+        return sessionRepository.update(sessionId, change).map(this::managed)
                 .orElseThrow(() -> missing(sessionId));
     }
 
     private Session existing(SessionId sessionId) {
-        return sessions.find(sessionId).orElseThrow(() -> missing(sessionId));
+        return sessionRepository.find(sessionId).orElseThrow(() -> missing(sessionId));
     }
 
     private static IllegalArgumentException missing(SessionId sessionId) {

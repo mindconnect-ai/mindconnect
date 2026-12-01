@@ -104,7 +104,7 @@ public final class UserMemoryComponent {
 
     /** One entry in full, for the dialog. */
     public static UiNode detail(MemoryEntry entry, Function<AgentId, String> agentName) {
-        UiDetail fields = UiDetail.of("memory-entry-fields", entry.name()).icon("brain")
+        UiDetail fieldDetail = UiDetail.of("memory-entry-fields", entry.name()).icon("brain")
                 .field(UiField.text("user", "User", entry.userId().value()))
                 .field(UiField.text("memory", "Memory", memoryLabel(entry, agentName)))
                 .field(UiField.text("type", "Type", entry.type().wireName()))
@@ -114,7 +114,7 @@ public final class UserMemoryComponent {
                 .field(UiField.text("source", "Written in session",
                         entry.sourceSessionId() == null ? "—" : entry.sourceSessionId().value()));
         return UiStack.of("memory-entry").gap(16)
-                .child(fields)
+                .child(fieldDetail)
                 .child(UiMarkdown.of("memory-entry-content", hardBreaks(entry.content())));
     }
 

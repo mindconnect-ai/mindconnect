@@ -50,18 +50,18 @@ final class ToolCallWorker implements TaskWorker {
     static final String INTERRUPT_KIND = "interruptKind";
     static final String INTERRUPT_DETAILS = "interruptDetails";
 
-    private final SessionStore sessions;
-    private final SessionToolResolver tools;
-    private final HookRunner hooks;
-    private final TurnTaskMapper turns;
+    private final SessionStore sessionStore;
+    private final SessionToolResolver sessionToolResolver;
+    private final HookRunner hookRunner;
+    private final TurnTaskMapper turnTaskMapper;
     private final DelegatedCallDispatcher delegatedCallDispatcher;
 
-    ToolCallWorker(SessionStore sessions, SessionToolResolver tools, HookRunner hooks, TurnTaskMapper turns,
+    ToolCallWorker(SessionStore sessionStore, SessionToolResolver sessionToolResolver, HookRunner hookRunner, TurnTaskMapper turnTaskMapper,
                    DelegatedCallDispatcher delegatedCallDispatcher) {
-        this.sessions = sessions;
-        this.tools = tools;
-        this.hooks = hooks;
-        this.turns = turns;
+        this.sessionStore = sessionStore;
+        this.sessionToolResolver = sessionToolResolver;
+        this.hookRunner = hookRunner;
+        this.turnTaskMapper = turnTaskMapper;
         this.delegatedCallDispatcher = delegatedCallDispatcher;
     }
 
@@ -73,15 +73,15 @@ final class ToolCallWorker implements TaskWorker {
             return delegatedCallDispatcher.delegatedResult(taskContext, delegated);
         }
         Map<String, Object> payload = taskContext.task().payload();
-        Session session = sessions.find(SessionId.of((String) payload.get(SESSION_ID))).orElseThrow();
+        Session session = sessionStore.find(SessionId.of((String) payload.get(SESSION_ID))).orElseThrow();
         TurnId turnId = TurnId.of((String) payload.get(TURN_ID));
         ToolCall call = new ToolCall((String) payload.get(CALL_ID), (String) payload.get(TOOL_NAME),
                 (Map<String, Object>) payload.get(ARGUMENTS));
         Optional<InterruptionAnswer> answer = Optional.ofNullable((Map<String, Object>) payload.get(ANSWER))
                 .map(given -> new InterruptionAnswer(call.callId(), given));
-        Turn turn = turns.turn(turnId).orElseThrow();
+        Turn turn = turnTaskMapper.turn(turnId).orElseThrow();
         AgentContext caller = new AgentContext(session, turn.agent(), turnId);
-        ToolOutput output = hooks.run(SessionHook.TOOL_CALL, new ToolInvocation(caller, call, answer),
+        ToolOutput output = hookRunner.run(SessionHook.TOOL_CALL, new ToolInvocation(caller, call, answer),
                 invocation -> run(invocation.call(), invocation.context()));
         return switch (output) {
             case ToolOutput.Completed completed -> {
@@ -101,7 +101,7 @@ final class ToolCallWorker implements TaskWorker {
     }
 
     private ToolOutput run(ToolCall call, AgentContext context) {
-        Optional<Tool> tool = tools.forSession(context.agent(), context.session()).resolve(call.toolName());
+        Optional<Tool> tool = sessionToolResolver.forSession(context.agent(), context.session()).resolve(call.toolName());
         if (tool.isEmpty()) {
             return ToolOutput.failed("Error: there is no tool named " + call.toolName());
         }

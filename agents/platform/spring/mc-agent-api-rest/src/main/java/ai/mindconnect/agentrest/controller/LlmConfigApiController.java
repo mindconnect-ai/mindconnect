@@ -46,13 +46,13 @@ public class LlmConfigApiController {
 
     private final LlmConfigRepository repository;
     private final LlmConfigTestService testService;
-    private final LlmConfigService configs;
+    private final LlmConfigService llmConfigService;
 
     public LlmConfigApiController(LlmConfigRepository repository, LlmConfigTestService testService,
-                                  LlmConfigService configs) {
+                                  LlmConfigService llmConfigService) {
         this.repository = repository;
         this.testService = testService;
-        this.configs = configs;
+        this.llmConfigService = llmConfigService;
     }
 
     /** One provider with the additional-parameter fields its chat model understands. */
@@ -95,7 +95,7 @@ public class LlmConfigApiController {
     @PostMapping
     public ResponseEntity<Void> save(@RequestBody LlmConfig config) {
         log.info("POST /api/llm-configs name={} provider={}", config.name(), config.provider());
-        configs.save(config);
+        llmConfigService.save(config);
         return ResponseEntity.ok().build();
     }
 
@@ -109,7 +109,7 @@ public class LlmConfigApiController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
         log.info("DELETE /api/llm-configs/{}", id);
-        return configs.delete(LlmConfigId.of(id))
+        return llmConfigService.delete(LlmConfigId.of(id))
                 ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 

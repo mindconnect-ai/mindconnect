@@ -16,17 +16,17 @@ import java.util.Optional;
  */
 public final class StateToolFactory implements ToolFactory {
 
-    private DemoStore<Adventure> adventures;
+    private DemoStore<Adventure> demoStore;
 
     @Override
     @SuppressWarnings("unchecked")
     public void bind(ToolEnvironment env) {
-        adventures = env.get(AdventureStore.class).map(AdventureStore::store).orElse(null);
+        demoStore = env.get(AdventureStore.class).map(AdventureStore::store).orElse(null);
     }
 
     @Override
     public boolean isAvailable() {
-        return adventures != null;
+        return demoStore != null;
     }
 
     @Override
@@ -42,6 +42,6 @@ public final class StateToolFactory implements ToolFactory {
     @Override
     public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         String sessionId = caller.map(ToolCallScope::sessionId).map(SessionId::value).orElse(null);
-        return new StateTool(adventures, sessionId);
+        return new StateTool(demoStore, sessionId);
     }
 }

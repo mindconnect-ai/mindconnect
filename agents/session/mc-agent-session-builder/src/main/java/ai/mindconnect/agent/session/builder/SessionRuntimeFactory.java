@@ -48,9 +48,9 @@ final class SessionRuntimeFactory {
         Supplier<TaskQueue> queue = () -> local.updateAndGet(made -> made != null ? made
                 : new LocalTaskQueue(new InMemoryTaskStore()));
         PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
-        UserEventHub userEvents = new UserEventHub(registry.supplier(SessionStore.class),
+        UserEventHub userEventHub = new UserEventHub(registry.supplier(SessionStore.class),
                 registry.supplier(ScopeSupplier.class));
-        registry.contribute(SessionEventListener.class, userEvents);
+        registry.contribute(SessionEventListener.class, userEventHub);
         // Before any plugin is installed: one may read its settings while it installs.
         part.settingValues.forEach((setting, value) -> set(registry, setting, value));
         SessionPluginList.of(part, model, queue).forEach(registry::install);
@@ -96,7 +96,7 @@ final class SessionRuntimeFactory {
             if (local.get() != null) local.get().close();
         });
         CloseableGroup closing = new CloseableGroup("the session runtime", owned);
-        return new PluginSessionRuntime(registry, closing::close, userEvents);
+        return new PluginSessionRuntime(registry, closing::close, userEventHub);
     }
 
     @SuppressWarnings("unchecked")

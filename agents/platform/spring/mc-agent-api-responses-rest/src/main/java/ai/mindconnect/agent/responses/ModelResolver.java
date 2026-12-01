@@ -46,13 +46,13 @@ public final class ModelResolver {
         }
     }
 
-    private final AgentManagement agents;
-    private final LlmConfigRepository llmConfigs;
+    private final AgentManagement agentManagement;
+    private final LlmConfigRepository llmConfigRepository;
     private final String defaultAgentName;
 
-    public ModelResolver(AgentManagement agents, LlmConfigRepository llmConfigs, String defaultAgentName) {
-        this.agents = agents;
-        this.llmConfigs = llmConfigs;
+    public ModelResolver(AgentManagement agentManagement, LlmConfigRepository llmConfigRepository, String defaultAgentName) {
+        this.agentManagement = agentManagement;
+        this.llmConfigRepository = llmConfigRepository;
         this.defaultAgentName = defaultAgentName;
     }
 
@@ -66,10 +66,10 @@ public final class ModelResolver {
         }
         String name = model.trim();
 
-        if (agents.findByName(name).isPresent()) {
+        if (agentManagement.findByName(name).isPresent()) {
             return Resolution.agent(name);
         }
-        if (llmConfigs.findByName(name).isPresent()) {
+        if (llmConfigRepository.findByName(name).isPresent()) {
             return Resolution.onModel(defaultAgentName, name);
         }
         throw new UnknownModelException(name);

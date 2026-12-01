@@ -48,16 +48,16 @@ import java.util.Optional;
 public class SkillUiController {
 
     private final ObjectProvider<SkillRepository> repositoryProvider;
-    private final UserSkillDirectory userSkills;
+    private final UserSkillDirectory userSkillDirectory;
 
     /**
      * The store is optional, as the MCP gateway is on the tools screen: a
      * host that wires none still gets the screen, reading whatever files
      * there are and saying plainly that it cannot store one.
      */
-    public SkillUiController(ObjectProvider<SkillRepository> repository, UserSkillDirectory userSkills) {
+    public SkillUiController(ObjectProvider<SkillRepository> repository, UserSkillDirectory userSkillDirectory) {
         this.repositoryProvider = repository;
-        this.userSkills = userSkills;
+        this.userSkillDirectory = userSkillDirectory;
     }
 
     /** The store, or one that holds nothing when this host wires none. */
@@ -193,7 +193,7 @@ public class SkillUiController {
     private List<Skill> visible(OidcUser user) {
         List<Skill> skills = new java.util.ArrayList<>(repository().findAll());
         UserId owner = userIdOf(user);
-        userSkills.skillResolver(owner == null ? null : owner.value()).all()
+        userSkillDirectory.skillResolver(owner == null ? null : owner.value()).all()
                 .forEach(file -> skills.add(Skill.of(file, null, SkillSource.USER)));
         return List.copyOf(skills);
     }

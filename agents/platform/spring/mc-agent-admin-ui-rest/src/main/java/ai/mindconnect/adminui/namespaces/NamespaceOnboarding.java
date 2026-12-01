@@ -62,21 +62,21 @@ public class NamespaceOnboarding {
         NO_NAMESPACE
     }
 
-    private final NamespaceService namespaces;
-    private final UserService users;
+    private final NamespaceService namespaceService;
+    private final UserService userService;
     private final BrandingProperties branding;
     private final HostNamespaces hosts;
 
     /** Without a {@link HostNamespaces} no address binds anything — a host that embeds the UI plainly. */
-    public NamespaceOnboarding(NamespaceService namespaces, UserService users, BrandingProperties branding) {
-        this(namespaces, users, branding, null);
+    public NamespaceOnboarding(NamespaceService namespaceService, UserService userService, BrandingProperties branding) {
+        this(namespaceService, userService, branding, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
-    public NamespaceOnboarding(NamespaceService namespaces, UserService users, BrandingProperties branding,
+    public NamespaceOnboarding(NamespaceService namespaceService, UserService userService, BrandingProperties branding,
                                HostNamespaces hosts) {
-        this.namespaces = Objects.requireNonNull(namespaces, "namespaces");
-        this.users = Objects.requireNonNull(users, "users");
+        this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
+        this.userService = Objects.requireNonNull(userService, "userService");
         this.branding = Objects.requireNonNull(branding, "branding");
         this.hosts = hosts == null ? HostNamespaces.none() : hosts;
     }
@@ -88,8 +88,8 @@ public class NamespaceOnboarding {
     public Outcome onboard(UserId user, String host) {
         Objects.requireNonNull(user, "user");
         Namespace brand = brandNamespace(host);
-        List<NamespaceDefinition> mine = namespaces.forUser(user);
-        if (brand != null && !namespaces.canAccess(user, brand)) {
+        List<NamespaceDefinition> mine = namespaceService.forUser(user);
+        if (brand != null && !namespaceService.canAccess(user, brand)) {
             // This address is that namespace. Being in another one is no reason
             // to be let in here — the page would wear this brand's name and show
             // what is not its.
@@ -105,7 +105,7 @@ public class NamespaceOnboarding {
         // single-user installation works in, and nobody put anybody there.
         boolean listed = mine.stream().anyMatch(ns -> !isOpenDefault(ns));
         if (listed) personalNamespace(user, brand);
-        List<NamespaceDefinition> here = namespaces.forUser(user, brand);
+        List<NamespaceDefinition> here = namespaceService.forUser(user, brand);
         if (here.isEmpty()) {
             log.info("{} has no namespace that is reachable under '{}'", user.value(), host);
             return Outcome.NO_NAMESPACE;
@@ -115,7 +115,7 @@ public class NamespaceOnboarding {
     }
 
     private boolean isOpenDefault(NamespaceDefinition ns) {
-        return ns.id().equals(namespaces.defaultNamespace()) && namespaces.defaultIsOpen();
+        return ns.id().equals(namespaceService.defaultNamespace()) && namespaceService.defaultIsOpen();
     }
 
     /**
@@ -129,7 +129,7 @@ public class NamespaceOnboarding {
         // A brand's namespace belongs to itself: everything else of this brand
         // carries the same id, and that is what makes them one family.
         NamespaceService.Created created =
-                namespaces.ensure(brand.namespace(), brand.title(), brand.namespaceAdmins(), id);
+                namespaceService.ensure(brand.namespace(), brand.title(), brand.namespaceAdmins(), id);
         if (created.fresh()) {
             log.info("Namespace '{}' created for the brand on host '{}', admins {}",
                     created.namespace().id().value(), host, brand.namespaceAdmins());
@@ -146,8 +146,8 @@ public class NamespaceOnboarding {
     private void personalNamespace(UserId user, Namespace brand) {
         String id = personalId(user, brand);
         if (id == null) return;
-        Email mine = namespaces.actor(user).email();
-        NamespaceService.Created personal = namespaces.ensure(id, users.find(user)
+        Email mine = namespaceService.actor(user).email();
+        NamespaceService.Created personal = namespaceService.ensure(id, userService.find(user)
                 .map(stored -> stored.label()).orElse(user.value()), List.of(mine), brand);
         if (personal.fresh()) {
             log.info("Namespace '{}' created for {} under brand {}", id, user.value(),
@@ -163,11 +163,11 @@ public class NamespaceOnboarding {
      * theirs: this is a landing point, not a redirection on every sign-in.
      */
     private void land(UserId user, Namespace brand, List<NamespaceDefinition> here) {
-        Namespace remembered = users.activeNamespace(user).orElse(null);
+        Namespace remembered = userService.activeNamespace(user).orElse(null);
         if (remembered != null && here.stream().anyMatch(ns -> ns.id().equals(remembered))) return;
         Namespace landing = brand != null ? brand : here.get(0).id();
         if (remembered == null || !landing.equals(remembered)) {
-            users.selectNamespace(user, landing);
+            userService.selectNamespace(user, landing);
         }
     }
 

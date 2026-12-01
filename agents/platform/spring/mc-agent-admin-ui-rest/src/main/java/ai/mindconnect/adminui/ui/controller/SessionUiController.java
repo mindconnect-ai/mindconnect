@@ -41,21 +41,21 @@ public class SessionUiController {
 
     /** The runtime's: the dialogs keep no way of their own to the sessions. */
     private final PluginRegistry registry;
-    private final SessionManagement sessions;
+    private final SessionManagement sessionManagement;
     private final TodoListService todoListService;
     /** Optional — null in setups where trace persistence is disabled. */
     private final LlmCallTraceRepository traceRepository;
     private final ObjectMapper json;
     /** Prices the calls in the traces table. */
-    private final SessionCostService costs;
+    private final SessionCostService sessionCostService;
 
     public SessionUiController(PluginRegistry registry,
                              TodoListService todoListService,
                              LlmCallTraceRepository traceRepository,
-                             SessionCostService costs) {
+                             SessionCostService sessionCostService) {
         this.registry = registry;
-        this.costs = costs;
-        this.sessions = registry.get(SessionManagement.class);
+        this.sessionCostService = sessionCostService;
+        this.sessionManagement = registry.get(SessionManagement.class);
         this.todoListService = todoListService;
         this.traceRepository = traceRepository;
         this.json = registry.get(ObjectMapper.class);
@@ -63,7 +63,7 @@ public class SessionUiController {
 
     /** The agent the session runs as, for a dialog's heading; a session without one is still shown. */
     private String agentNameOf(ManagedSession session) {
-        return sessions.agentOf(session.id()).map(AgentDefinition::name).orElse("(no agent)");
+        return sessionManagement.agentOf(session.id()).map(AgentDefinition::name).orElse("(no agent)");
     }
 
     /**
@@ -103,7 +103,7 @@ public class SessionUiController {
                                         @RequestParam(value = "seq", required = false) Integer seq,
                                         @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        return sessions.find(sessionId).<ResponseEntity<?>>map(session -> {
+        return sessionManagement.find(sessionId).<ResponseEntity<?>>map(session -> {
             var memory = safeMemorySnapshot(sessionId);
             if (memory == null) {
                 return ResponseEntity.status(503).body("Working memory unavailable for this session");
@@ -134,7 +134,7 @@ public class SessionUiController {
         if (memory == null) {
             return ResponseEntity.status(503).body("Working memory unavailable after compression");
         }
-        return sessions.find(sessionId)
+        return sessionManagement.find(sessionId)
                 .<ResponseEntity<?>>map(session ->
                         ResponseEntity.ok(new MemoryPage(session.id(), agentNameOf(session), memory, json).render()))
                 .orElse(ResponseEntity.notFound().build());
@@ -153,9 +153,9 @@ public class SessionUiController {
             return ResponseEntity.status(503).body("LLM call trace persistence is not enabled");
         }
         List<LlmCallTraceHeader> traces = loadTraceHeaders(sessionId);
-        return sessions.find(sessionId)
+        return sessionManagement.find(sessionId)
                 .<ResponseEntity<?>>map(session -> {
-                    var page = new TracesPage(sessionId, agentNameOf(session), traces, costs.costOfCalls(traces));
+                    var page = new TracesPage(sessionId, agentNameOf(session), traces, sessionCostService.costOfCalls(traces));
                     if (dialog) return sessionDialog(sessionId, "Traces", page.render());
                     return ResponseEntity.ok(page.render());
                 })
@@ -182,7 +182,7 @@ public class SessionUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var query = TraceTableComponent.Query.of(q, page, sort, dir);
         List<LlmCallTraceHeader> traces = loadTraceHeaders(sessionId);
-        var table = new TraceTableComponent(sessionId, traces, query).costs(costs.costOfCalls(traces)).render();
+        var table = new TraceTableComponent(sessionId, traces, query).costs(sessionCostService.costOfCalls(traces)).render();
         return ResponseEntity.ok(UiPatch.of()
                 .patch(UiPatch.Operation.replace(TraceTableComponent.tableId(sessionId), table)));
     }
@@ -232,7 +232,7 @@ public class SessionUiController {
                             ? trace.context().sessionId() : SessionId.of(sessionIdValue);
                     List<ManagedMessage> history;
                     try {
-                        history = sessions.messages(owner);
+                        history = sessionManagement.messages(owner);
                     } catch (Exception e) {
                         log.warn("Failed to load history for session {}: {}", owner, e.getMessage());
                         history = List.of();
@@ -259,7 +259,7 @@ public class SessionUiController {
     public ResponseEntity<?> getTodos(@PathVariable("sessionId") String sessionIdValue,
                                       @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        return sessions.find(sessionId)
+        return sessionManagement.find(sessionId)
                 .<ResponseEntity<?>>map(session -> {
                     var list = todoListService.load(sessionId);
                     var page = new TodosPage(sessionId, agentNameOf(session), list).render();
@@ -294,7 +294,7 @@ public class SessionUiController {
             if (!visited.add(current)) continue;
             ordered.add(current);
             try {
-                for (ManagedSession sub : sessions.children(current)) {
+                for (ManagedSession sub : sessionManagement.children(current)) {
                     frontier.add(sub.id());
                 }
             } catch (Exception e) {

@@ -21,16 +21,16 @@ import java.util.concurrent.ConcurrentHashMap;
 /** The {@link NotificationService} of this module. */
 public class DefaultNotificationService implements NotificationService {
 
-    private final NotificationRepository notifications;
+    private final NotificationRepository notificationRepository;
     private final Clock clock;
     private final Map<UserId, Object> locks = new ConcurrentHashMap<>();
 
-    public DefaultNotificationService(NotificationRepository notifications) {
-        this(notifications, Clock.systemUTC());
+    public DefaultNotificationService(NotificationRepository notificationRepository) {
+        this(notificationRepository, Clock.systemUTC());
     }
 
-    public DefaultNotificationService(NotificationRepository notifications, Clock clock) {
-        this.notifications = Objects.requireNonNull(notifications, "notifications");
+    public DefaultNotificationService(NotificationRepository notificationRepository, Clock clock) {
+        this.notificationRepository = Objects.requireNonNull(notificationRepository, "notificationRepository");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -52,7 +52,7 @@ public class DefaultNotificationService implements NotificationService {
                 return Optional.empty();
             }
             Notification raised = draft.toNotification(userId, clock.instant());
-            notifications.save(raised);
+            notificationRepository.save(raised);
             return Optional.of(raised);
         }
     }
@@ -68,10 +68,10 @@ public class DefaultNotificationService implements NotificationService {
         Objects.requireNonNull(userId, "userId");
         if (key == null) return false;
         synchronized (lockFor(userId)) {
-            List<Notification> hits = notifications.findByUser(userId).stream()
+            List<Notification> hits = notificationRepository.findByUser(userId).stream()
                     .filter(n -> key.equals(n.key()))
                     .toList();
-            hits.forEach(n -> notifications.deleteById(n.id()));
+            hits.forEach(n -> notificationRepository.deleteById(n.id()));
             return !hits.isEmpty();
         }
     }
@@ -82,17 +82,17 @@ public class DefaultNotificationService implements NotificationService {
         Objects.requireNonNull(prefix, "prefix");
         Set<String> kept = keep == null ? Set.of() : Set.copyOf(keep);
         synchronized (lockFor(userId)) {
-            List<Notification> gone = notifications.findByUser(userId).stream()
+            List<Notification> gone = notificationRepository.findByUser(userId).stream()
                     .filter(n -> n.key() != null && n.key().startsWith(prefix) && !kept.contains(n.key()))
                     .toList();
-            gone.forEach(n -> notifications.deleteById(n.id()));
+            gone.forEach(n -> notificationRepository.deleteById(n.id()));
             return gone.size();
         }
     }
 
     @Override
     public List<Notification> open(UserId userId) {
-        return notifications.findByUser(userId).stream()
+        return notificationRepository.findByUser(userId).stream()
                 .filter(Notification::open)
                 .sorted(newestFirst())
                 .toList();
@@ -100,12 +100,12 @@ public class DefaultNotificationService implements NotificationService {
 
     @Override
     public long unreadCount(UserId userId) {
-        return notifications.findByUser(userId).stream().filter(Notification::unread).count();
+        return notificationRepository.findByUser(userId).stream().filter(Notification::unread).count();
     }
 
     @Override
     public boolean hasActionRequired(UserId userId) {
-        return notifications.findByUser(userId).stream()
+        return notificationRepository.findByUser(userId).stream()
                 .anyMatch(n -> n.open() && n.level() == NotificationLevel.ACTION_REQUIRED);
     }
 
@@ -113,9 +113,9 @@ public class DefaultNotificationService implements NotificationService {
     public void markAllRead(UserId userId) {
         Instant now = clock.instant();
         synchronized (lockFor(userId)) {
-            notifications.findByUser(userId).stream()
+            notificationRepository.findByUser(userId).stream()
                     .filter(Notification::unread)
-                    .forEach(n -> notifications.save(n.readAt(now)));
+                    .forEach(n -> notificationRepository.save(n.readAt(now)));
         }
     }
 
@@ -123,10 +123,10 @@ public class DefaultNotificationService implements NotificationService {
     public boolean dismiss(UserId userId, NotificationId id) {
         Objects.requireNonNull(userId, "userId");
         synchronized (lockFor(userId)) {
-            return notifications.findById(id)
+            return notificationRepository.findById(id)
                     .filter(n -> n.userId().equals(userId))
                     .map(n -> {
-                        notifications.save(n.dismissedAt(clock.instant()));
+                        notificationRepository.save(n.dismissedAt(clock.instant()));
                         return true;
                     })
                     .orElse(false);
@@ -137,8 +137,8 @@ public class DefaultNotificationService implements NotificationService {
     public int dismissAll(UserId userId) {
         Instant now = clock.instant();
         synchronized (lockFor(userId)) {
-            List<Notification> open = notifications.findByUser(userId).stream().filter(Notification::open).toList();
-            open.forEach(n -> notifications.save(n.dismissedAt(now)));
+            List<Notification> open = notificationRepository.findByUser(userId).stream().filter(Notification::open).toList();
+            open.forEach(n -> notificationRepository.save(n.dismissedAt(now)));
             return open.size();
         }
     }
@@ -146,7 +146,7 @@ public class DefaultNotificationService implements NotificationService {
     /** The user's entry for {@code key}, open or dismissed; empty when they never had one. */
     public Optional<Notification> withKey(UserId userId, String key) {
         if (key == null) return Optional.empty();
-        return notifications.findByUser(userId).stream()
+        return notificationRepository.findByUser(userId).stream()
                 .filter(n -> key.equals(n.key()))
                 .max(Comparator.comparing(Notification::createdAt));
     }

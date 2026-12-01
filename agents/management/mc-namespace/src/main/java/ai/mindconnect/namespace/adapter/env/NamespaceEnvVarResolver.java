@@ -20,11 +20,11 @@ import java.util.Optional;
  */
 public class NamespaceEnvVarResolver implements EnvVarResolver {
 
-    private final NamespaceRepository namespaces;
+    private final NamespaceRepository namespaceRepository;
     private final ScopeSupplier scope;
 
-    public NamespaceEnvVarResolver(NamespaceRepository namespaces, ScopeSupplier scope) {
-        this.namespaces = Objects.requireNonNull(namespaces, "namespaces");
+    public NamespaceEnvVarResolver(NamespaceRepository namespaceRepository, ScopeSupplier scope) {
+        this.namespaceRepository = Objects.requireNonNull(namespaceRepository, "namespaceRepository");
         this.scope = Objects.requireNonNull(scope, "scope");
     }
 
@@ -35,7 +35,7 @@ public class NamespaceEnvVarResolver implements EnvVarResolver {
 
     @Override
     public Map<String, String> asMap() {
-        return namespaces.findById(scope.namespace()).map(NamespaceDefinition::environment).orElse(Map.of());
+        return namespaceRepository.findById(scope.namespace()).map(NamespaceDefinition::environment).orElse(Map.of());
     }
 
     @Override

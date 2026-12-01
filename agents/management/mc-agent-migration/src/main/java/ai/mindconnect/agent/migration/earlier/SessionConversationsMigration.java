@@ -27,16 +27,16 @@ public final class SessionConversationsMigration implements Migration {
     static final String CONVERSATION_ID = "conversationId";
 
     private final EarlierRuntimeData earlier;
-    private final SessionRepository sessions;
+    private final SessionRepository sessionRepository;
     private final SessionMessageRepository target;
     private final EarlierMessages messages;
     private final Clock clock;
 
     /** @param json reads the content of a stored tool call or result */
-    public SessionConversationsMigration(EarlierRuntimeData earlier, SessionRepository sessions,
+    public SessionConversationsMigration(EarlierRuntimeData earlier, SessionRepository sessionRepository,
                                          SessionMessageRepository target, ObjectMapper json, Clock clock) {
         this.earlier = earlier;
-        this.sessions = sessions;
+        this.sessionRepository = sessionRepository;
         this.target = target;
         this.messages = new EarlierMessages(json);
         this.clock = clock;
@@ -56,7 +56,7 @@ public final class SessionConversationsMigration implements Migration {
     public String migrate() {
         int moved = 0;
         int before = 0;
-        for (Session session : sessions.findAll()) {
+        for (Session session : sessionRepository.findAll()) {
             if (session.metadata().containsKey(EarlierRuntimeMigration.MIGRATED_AT)
                     || !target.findBySession(session.id()).isEmpty()) {
                 before++;
@@ -64,7 +64,7 @@ public final class SessionConversationsMigration implements Migration {
             }
             List<StoredMessage> history = messages.read(earlier.messages(conversationOf(session)));
             target.restore(session.id(), history);
-            sessions.update(session.id(),
+            sessionRepository.update(session.id(),
                     s -> s.withMetadata(EarlierRuntimeMigration.MIGRATED_AT, clock.instant().toString()));
             moved++;
         }
@@ -75,7 +75,7 @@ public final class SessionConversationsMigration implements Migration {
         if (!(session.metadata().get(CONVERSATION_ID) instanceof String named)) {
             return session.id().value();
         }
-        boolean inherited = session.parentId().flatMap(sessions::find)
+        boolean inherited = session.parentId().flatMap(sessionRepository::find)
                 .map(parent -> conversationOf(parent).equals(named))
                 .orElse(false);
         return inherited ? session.id().value() : named;

@@ -78,7 +78,7 @@ public final class BackgroundSubAgentDemo {
             Session session = runtime.openSession(lead);
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             long start = System.currentTimeMillis();
-            try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 String at = String.format("%5.1fs", (System.currentTimeMillis() - start) / 1000.0);
                 if (fromLead && event.turnId().isPresent() && !leadTurns.containsKey(event.turnId().get())) {

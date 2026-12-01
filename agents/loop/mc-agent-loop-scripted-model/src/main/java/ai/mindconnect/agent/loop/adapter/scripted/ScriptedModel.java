@@ -224,11 +224,11 @@ public final class ScriptedModel implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener turnEventListener) {
         Request request = new Request(turnId, sessionId, prompt);
         for (Route route : routes) {
             if (route.which().test(request)) {
-                return route.script().ask(turnId, sessionId, prompt, events);
+                return route.script().ask(turnId, sessionId, prompt, turnEventListener);
             }
         }
         Step step = next(request);
@@ -237,7 +237,7 @@ public final class ScriptedModel implements ModelGateway {
         }
         return switch (step) {
             case Failure failure -> throw failure.failure();
-            case Reply reply -> answered(reply, prompt, events);
+            case Reply reply -> answered(reply, prompt, turnEventListener);
             case Held held -> throw new IllegalStateException("A held step is released above");
         };
     }
@@ -292,12 +292,12 @@ public final class ScriptedModel implements ModelGateway {
         }
     }
 
-    private static LlmAnswer answered(Reply reply, LlmPrompt prompt, TurnEventListener events) {
+    private static LlmAnswer answered(Reply reply, LlmPrompt prompt, TurnEventListener turnEventListener) {
         String model = prompt.modelSettings().model();
         TurnMessage message = reply.message().withModel(model, model);
         if (reply.streamed()) {
             for (String word : message.text().split("(?<= )")) {
-                events.onEvent(new TurnStreamEvent.TextDelta(word));
+                turnEventListener.onEvent(new TurnStreamEvent.TextDelta(word));
             }
         }
         return LlmAnswer.of(List.of(message), reply.usage());

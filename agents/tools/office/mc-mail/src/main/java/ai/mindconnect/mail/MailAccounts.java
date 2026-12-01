@@ -86,14 +86,14 @@ public class MailAccounts {
         if (provider == null || key == null) {
             throw new MailStoreException("That is not a mailbox of yours.");
         }
-        MailProvider opens = providers.get(provider);
-        if (opens == null) {
+        MailProvider mailProvider = providers.get(provider);
+        if (mailProvider == null) {
             throw new MailStoreException("\"" + provider + "\" is not a mailbox this installation can open.");
         }
         ToolConnection connection = connections.resolve(user, provider, key)
                 .orElseThrow(() -> new MailStoreException(
                         "That mailbox is not connected any more. Attach it again under "
                                 + "Connections in your profile."));
-        return opens.open(connection);
+        return mailProvider.open(connection);
     }
 }

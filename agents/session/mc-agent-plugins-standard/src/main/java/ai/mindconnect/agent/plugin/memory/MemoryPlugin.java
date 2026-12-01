@@ -95,16 +95,16 @@ public final class MemoryPlugin implements Plugin {
                         })))));
     }
 
-    private int compact(PluginRegistry registry, SessionStore sessions, SessionId sessionId,
+    private int compact(PluginRegistry registry, SessionStore sessionStore, SessionId sessionId,
                         ConversationSummarizer summarizer) {
-        Session session = sessions.find(sessionId).orElseThrow(() ->
+        Session session = sessionStore.find(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId.value()));
         if (session.agent() == null
                 || MemoryConfig.of(session.agent()).strategy() != MemoryConfig.Strategy.COMPACT) {
             return 0;
         }
         Optional<ConversationSummary> summary = summaries.get().find(sessionId);
-        List<TurnMessage> open = after(summary, sessions.messages(sessionId));
+        List<TurnMessage> open = after(summary, sessionStore.messages(sessionId));
         // The last turn stays as said: what follows a summary needs something to follow.
         List<TurnMessage> left = open.subList(0, firstTurnWhere(open, from -> true));
         if (left.isEmpty()) {

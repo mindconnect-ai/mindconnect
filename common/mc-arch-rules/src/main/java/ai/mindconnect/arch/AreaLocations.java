@@ -43,9 +43,9 @@ public final class AreaLocations implements LocationProvider {
         String include = config.getProperty("include", "");
         Set<Location> locations = new HashSet<>();
         try {
-            Matcher modules = MODULE.matcher(Files.readString(aggregator));
-            while (modules.find()) {
-                String entry = modules.group(1);
+            Matcher matcher = MODULE.matcher(Files.readString(aggregator));
+            while (matcher.find()) {
+                String entry = matcher.group(1);
                 if (entry.startsWith("../") || !entry.startsWith(include)) {
                     continue;
                 }

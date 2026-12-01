@@ -18,11 +18,11 @@ import java.util.Optional;
  */
 final class StateTool implements Tool {
 
-    private final DemoStore<Adventure> adventures;
+    private final DemoStore<Adventure> demoStore;
     private final String sessionId;
 
-    StateTool(DemoStore<Adventure> adventures, String sessionId) {
-        this.adventures = adventures;
+    StateTool(DemoStore<Adventure> demoStore, String sessionId) {
+        this.demoStore = demoStore;
         this.sessionId = sessionId;
     }
 
@@ -45,7 +45,7 @@ final class StateTool implements Tool {
 
     public String execute(Map<String, Object> arguments) {
         // Adventures are keyed by their session, so the one of this session is one lookup.
-        Optional<Adventure> current = sessionId == null ? Optional.empty() : adventures.find(sessionId);
+        Optional<Adventure> current = sessionId == null ? Optional.empty() : demoStore.find(sessionId);
         if (current.isEmpty()) {
             return "No adventure is running in this session; nothing saved.";
         }
@@ -55,7 +55,7 @@ final class StateTool implements Tool {
                 .map(String::strip).filter(s -> !s.isEmpty()).toList();
         var state = new Adventure.CharacterState(hitPoints, inventory,
                 String.valueOf(arguments.getOrDefault("note", "")), String.valueOf(arguments.getOrDefault("status", "RUNNING")));
-        adventures.save(current.get().withState(state));
+        demoStore.save(current.get().withState(state));
         return "Saved: " + hitPoints + " HP, " + inventory.size() + " item(s), status " + state.status() + ".";
     }
 }

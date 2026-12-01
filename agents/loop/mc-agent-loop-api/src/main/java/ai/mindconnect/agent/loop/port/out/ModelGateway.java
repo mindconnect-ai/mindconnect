@@ -26,12 +26,12 @@ public interface ModelGateway {
      * Asks the model. Blocks until the answer is complete — which can take
      * minutes, and is therefore where a {@link #cancel} must actually arrive.
      *
-     * @param events where a streaming implementation reports the answer as
+     * @param turnEventListener where a streaming implementation reports the answer as
      *               it arrives: {@code TurnStreamEvent.TextDelta} and
      *               {@code TurnStreamEvent.Thinking}. The complete answer is
      *               still what this method returns.
      */
-    LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener events);
+    LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener turnEventListener);
 
     /**
      * How many tokens the model these settings name can read at once; empty

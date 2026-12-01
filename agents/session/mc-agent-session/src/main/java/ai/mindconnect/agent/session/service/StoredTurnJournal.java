@@ -16,24 +16,24 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
  */
 public final class StoredTurnJournal implements TurnJournal {
 
-    private final SessionStore sessions;
+    private final SessionStore sessionStore;
     private final SessionId sessionId;
     private final BooleanSupplier cancelRequested;
 
-    public StoredTurnJournal(SessionStore sessions, SessionId sessionId, BooleanSupplier cancelRequested) {
-        this.sessions = sessions;
+    public StoredTurnJournal(SessionStore sessionStore, SessionId sessionId, BooleanSupplier cancelRequested) {
+        this.sessionStore = sessionStore;
         this.sessionId = sessionId;
         this.cancelRequested = cancelRequested;
     }
 
     @Override
     public List<TurnMessage> load() {
-        return sessions.messages(sessionId);
+        return sessionStore.messages(sessionId);
     }
 
     @Override
     public List<TurnMessage> append(List<TurnMessage> messages) {
-        return sessions.append(sessionId, messages);
+        return sessionStore.append(sessionId, messages);
     }
 
     @Override

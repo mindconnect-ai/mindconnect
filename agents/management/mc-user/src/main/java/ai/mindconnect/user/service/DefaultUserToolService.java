@@ -21,23 +21,23 @@ import java.util.concurrent.ConcurrentHashMap;
 /** The {@link UserToolService} of this module. */
 public class DefaultUserToolService implements UserToolService {
 
-    private final UserToolRepository tools;
+    private final UserToolRepository userToolRepository;
     private final Clock clock;
     private final Map<UserId, Object> locks = new ConcurrentHashMap<>();
 
-    public DefaultUserToolService(UserToolRepository tools) {
-        this(tools, Clock.systemUTC());
+    public DefaultUserToolService(UserToolRepository userToolRepository) {
+        this(userToolRepository, Clock.systemUTC());
     }
 
-    public DefaultUserToolService(UserToolRepository tools, Clock clock) {
-        this.tools = Objects.requireNonNull(tools, "tools");
+    public DefaultUserToolService(UserToolRepository userToolRepository, Clock clock) {
+        this.userToolRepository = Objects.requireNonNull(userToolRepository, "userToolRepository");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     @Override
     public List<UserTool> of(UserId userId) {
         Objects.requireNonNull(userId, "userId");
-        return tools.findByUser(userId).stream()
+        return userToolRepository.findByUser(userId).stream()
                 .sorted(Comparator.comparing(UserTool::effectiveName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
@@ -49,7 +49,7 @@ public class DefaultUserToolService implements UserToolService {
 
     @Override
     public Optional<UserTool> find(UserId userId, UserToolId id) {
-        return tools.findById(id).filter(tool -> tool.userId().equals(userId));
+        return userToolRepository.findById(id).filter(tool -> tool.userId().equals(userId));
     }
 
     @Override
@@ -63,7 +63,7 @@ public class DefaultUserToolService implements UserToolService {
             UserTool created = new UserTool(UserToolId.random(), userId, tool.agentId(), tool.toolName(),
                     alias, tool.description(), tool.params(), true, tighten(tool.needsApproval()),
                     tool.members(), now, now);
-            tools.save(created);
+            userToolRepository.save(created);
             return created;
         }
     }
@@ -78,7 +78,7 @@ public class DefaultUserToolService implements UserToolService {
                 requireNameFree(userId, stored.agentId(), alias == null ? stored.toolName() : alias, id);
                 UserTool updated = stored.with(new UserToolChange(alias, change.description(), change.params(),
                         change.enabled(), tighten(change.needsApproval())), clock.instant());
-                tools.save(updated);
+                userToolRepository.save(updated);
                 return updated;
             });
         }
@@ -90,7 +90,7 @@ public class DefaultUserToolService implements UserToolService {
         synchronized (lockFor(userId)) {
             return find(userId, id).map(stored -> {
                 UserTool updated = stored.withMembers(members, clock.instant());
-                tools.save(updated);
+                userToolRepository.save(updated);
                 return updated;
             });
         }
@@ -100,7 +100,7 @@ public class DefaultUserToolService implements UserToolService {
     public boolean remove(UserId userId, UserToolId id) {
         synchronized (lockFor(userId)) {
             if (find(userId, id).isEmpty()) return false;
-            tools.deleteById(id);
+            userToolRepository.deleteById(id);
             return true;
         }
     }
@@ -110,7 +110,7 @@ public class DefaultUserToolService implements UserToolService {
         synchronized (lockFor(userId)) {
             return find(userId, id).map(stored -> {
                 UserTool updated = stored.with(UserToolChange.of(stored).enabled(enabled).build(), clock.instant());
-                tools.save(updated);
+                userToolRepository.save(updated);
                 return updated;
             });
         }
@@ -122,7 +122,7 @@ public class DefaultUserToolService implements UserToolService {
      * ordering.
      */
     private void requireNameFree(UserId userId, AgentId agentId, String name, UserToolId except) {
-        boolean taken = tools.findByUser(userId).stream()
+        boolean taken = userToolRepository.findByUser(userId).stream()
                 .filter(other -> except == null || !other.id().equals(except))
                 .filter(other -> sameScope(other.agentId(), agentId))
                 .anyMatch(other -> other.effectiveName().equals(name));

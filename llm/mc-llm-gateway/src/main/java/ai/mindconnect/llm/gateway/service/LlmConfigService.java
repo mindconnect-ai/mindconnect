@@ -24,18 +24,18 @@ public class LlmConfigService {
      */
     public static final String LM_STUDIO_KEY = "lm-studio";
 
-    private final LlmConfigRepository configs;
-    private final LlmPriceService prices;
+    private final LlmConfigRepository llmConfigRepository;
+    private final LlmPriceService llmPriceService;
 
-    /** @param prices the configs' prices; {@code null} on a host that keeps none */
-    public LlmConfigService(LlmConfigRepository configs, LlmPriceService prices) {
-        this.configs = Objects.requireNonNull(configs, "configs");
-        this.prices = prices;
+    /** @param llmPriceService the configs' prices; {@code null} on a host that keeps none */
+    public LlmConfigService(LlmConfigRepository llmConfigRepository, LlmPriceService llmPriceService) {
+        this.llmConfigRepository = Objects.requireNonNull(llmConfigRepository, "llmConfigRepository");
+        this.llmPriceService = llmPriceService;
     }
 
     /** The configs' prices; empty on a host that keeps none. */
     public Optional<LlmPriceService> prices() {
-        return Optional.ofNullable(prices);
+        return Optional.ofNullable(llmPriceService);
     }
 
     /**
@@ -46,12 +46,12 @@ public class LlmConfigService {
      * @throws ai.mindconnect.common.StaleVersionException when the config was saved since the version given
      */
     public LlmConfig save(LlmConfig config) {
-        LlmConfig existing = configs.findById(config.id()).orElse(null);
+        LlmConfig existing = llmConfigRepository.findById(config.id()).orElse(null);
         LlmConfig saved = config.isAlias() ? config
                 : config.withApiKey(storedKey(existing, config.provider(), config.apiKey()));
-        configs.save(saved);
-        if (prices != null && existing != null) {
-            prices.configRenamed(existing.name(), saved.name());
+        llmConfigRepository.save(saved);
+        if (llmPriceService != null && existing != null) {
+            llmPriceService.configRenamed(existing.name(), saved.name());
         }
         return saved;
     }
@@ -62,13 +62,13 @@ public class LlmConfigService {
      * @return false when there is no such config
      */
     public boolean delete(LlmConfigId id) {
-        LlmConfig existing = configs.findById(id).orElse(null);
+        LlmConfig existing = llmConfigRepository.findById(id).orElse(null);
         if (existing == null) {
             return false;
         }
-        configs.deleteById(id);
-        if (prices != null) {
-            prices.configDeleted(existing.name());
+        llmConfigRepository.deleteById(id);
+        if (llmPriceService != null) {
+            llmPriceService.configDeleted(existing.name());
         }
         return true;
     }

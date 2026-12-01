@@ -18,10 +18,10 @@ public final class ModelLabel {
     private ModelLabel() {
     }
 
-    public static String of(LlmConfigRepository configs, String configName) {
-        if (configs == null || configName == null || configName.isBlank()) return configName;
+    public static String of(LlmConfigRepository llmConfigRepository, String configName) {
+        if (llmConfigRepository == null || configName == null || configName.isBlank()) return configName;
         try {
-            return configs.findResolvedByName(configName)
+            return llmConfigRepository.findResolvedByName(configName)
                     .map(LlmConfig::model)
                     .filter(model -> model != null && !model.isBlank())
                     .orElse(configName);

@@ -119,12 +119,12 @@ public final class ResponseReviewPlugin implements Plugin {
                         "role", message.type() == TurnMessage.Type.USER ? "user" : "agent",
                         "content", message.text()))
                 .toList();
-        AgentResolver agents = SessionAgentResolver.combinedEachTime(() -> registry.all(SessionAgentResolver.class))
+        AgentResolver agentResolver = SessionAgentResolver.combinedEachTime(() -> registry.all(SessionAgentResolver.class))
                 .forSession(context.session());
         String response = answer.text();
         for (String name : reviewers) {
             try {
-                Optional<AgentDefinition> reviewer = agents.resolve(name);
+                Optional<AgentDefinition> reviewer = agentResolver.resolve(name);
                 if (reviewer.isEmpty()) {
                     LOG.warn("There is no reviewer '{}'; the answer goes on without its review", name);
                     continue;

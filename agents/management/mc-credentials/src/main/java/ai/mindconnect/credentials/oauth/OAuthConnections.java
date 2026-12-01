@@ -43,28 +43,28 @@ public class OAuthConnections {
      */
     public static final String PROVIDER_SETTING = "oauthProvider";
 
-    private final ConnectionService connections;
-    private final OAuthProviderRepository providers;
+    private final ConnectionService connectionService;
+    private final OAuthProviderRepository oauthProviderRepository;
     private final OAuthFlow flow;
     private final Clock clock;
     /** One lock per connection; a {@link ReentrantLock} because it is held across an HTTP call. */
     private final Map<ConnectionId, ReentrantLock> refreshLocks = new ConcurrentHashMap<>();
 
-    public OAuthConnections(ConnectionService connections, OAuthProviderRepository providers, OAuthFlow flow) {
-        this(connections, providers, flow, Clock.systemUTC());
+    public OAuthConnections(ConnectionService connectionService, OAuthProviderRepository oauthProviderRepository, OAuthFlow flow) {
+        this(connectionService, oauthProviderRepository, flow, Clock.systemUTC());
     }
 
-    public OAuthConnections(ConnectionService connections, OAuthProviderRepository providers,
+    public OAuthConnections(ConnectionService connectionService, OAuthProviderRepository oauthProviderRepository,
                             OAuthFlow flow, Clock clock) {
-        this.connections = Objects.requireNonNull(connections, "connections");
-        this.providers = Objects.requireNonNull(providers, "providers");
+        this.connectionService = Objects.requireNonNull(connectionService, "connectionService");
+        this.oauthProviderRepository = Objects.requireNonNull(oauthProviderRepository, "oauthProviderRepository");
         this.flow = Objects.requireNonNull(flow, "flow");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     /** Whether this installation knows the app registration a spec asks for. */
     public Optional<OAuthProvider> provider(String providerName) {
-        return providers.findByName(providerName);
+        return oauthProviderRepository.findByName(providerName);
     }
 
     /**
@@ -74,7 +74,7 @@ public class OAuthConnections {
      *         installation that has the tools but not the app registration
      */
     public OAuthFlow.Start begin(String providerName, String redirectUri, List<String> scopes) {
-        OAuthProvider provider = providers.findByName(providerName).orElseThrow(() -> new OAuthException(
+        OAuthProvider provider = oauthProviderRepository.findByName(providerName).orElseThrow(() -> new OAuthException(
                 "This installation has no app registration called \"" + providerName + "\", so it cannot "
                         + "sign you in there. An administrator registers one under OAuth providers."));
         return flow.start(provider, redirectUri, scopes);
@@ -83,13 +83,13 @@ public class OAuthConnections {
     /** The code from the callback, as a stored connection. */
     public Connection complete(UserId user, OAuthCallback callback) {
         String providerName = callback.providerName();
-        OAuthProvider provider = providers.findByName(providerName).orElseThrow(() ->
+        OAuthProvider provider = oauthProviderRepository.findByName(providerName).orElseThrow(() ->
                 new OAuthException("No app registration called \"" + providerName + "\" any more."));
         OAuth2UserCreds credentials = flow.exchange(provider, callback.code(), callback.codeVerifier(),
                 callback.redirectUri());
         Map<String, String> settings = new LinkedHashMap<>();
         settings.put(PROVIDER_SETTING, providerName);
-        Connection created = connections.attach(user, callback.connectionProvider(), callback.label(),
+        Connection created = connectionService.attach(user, callback.connectionProvider(), callback.label(),
                 credentials, settings);
         log.info("Connected {} for {} through {}", callback.connectionProvider(), user.value(), providerName);
         return created;
@@ -119,7 +119,7 @@ public class OAuthConnections {
         ReentrantLock lock = refreshLocks.computeIfAbsent(connection.id(), id -> new ReentrantLock());
         lock.lock();
         try {
-            Connection current = connections.find(connection.userId(), connection.id()).orElse(connection);
+            Connection current = connectionService.find(connection.userId(), connection.id()).orElse(connection);
             if (!(current.credentials() instanceof OAuth2UserCreds credentials)) {
                 return current;
             }
@@ -128,12 +128,12 @@ public class OAuthConnections {
                 return current;
             }
             String providerName = current.settings().get(PROVIDER_SETTING);
-            OAuthProvider provider = providerName == null ? null : providers.findByName(providerName).orElse(null);
+            OAuthProvider provider = providerName == null ? null : oauthProviderRepository.findByName(providerName).orElse(null);
             if (provider == null) {
                 return unusable(current, "the app registration it was made with is gone");
             }
             try {
-                return connections.replaceCredentials(current.id(), flow.refresh(provider, credentials));
+                return connectionService.replaceCredentials(current.id(), flow.refresh(provider, credentials));
             } catch (OAuthException e) {
                 log.info("Could not refresh {} of {}: {}", current.key(), current.userId().value(),
                         e.getMessage());
@@ -145,7 +145,7 @@ public class OAuthConnections {
     }
 
     private Connection unusable(Connection connection, String reason) {
-        connections.markUnusable(connection.id(),
+        connectionService.markUnusable(connection.id(),
                 ai.mindconnect.credentials.domain.ConnectionState.EXPIRED, reason);
         return connection.withState(ai.mindconnect.credentials.domain.ConnectionState.EXPIRED,
                 reason, clock.instant());

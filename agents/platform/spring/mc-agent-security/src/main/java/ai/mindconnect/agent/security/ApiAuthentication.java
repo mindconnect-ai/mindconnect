@@ -69,17 +69,17 @@ public class ApiAuthentication {
      * ({@link ApiErrorResponder}).
      */
     public HttpSecurity apply(HttpSecurity http) throws Exception {
-        ApiErrorResponder errors = new ApiErrorResponder(json);
+        ApiErrorResponder apiErrorResponder = new ApiErrorResponder(json);
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(rs -> rs
                         .authenticationManagerResolver(request -> manager)
-                        .authenticationEntryPoint(errors)
-                        .accessDeniedHandler(errors))
+                        .authenticationEntryPoint(apiErrorResponder)
+                        .accessDeniedHandler(apiErrorResponder))
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint(errors)
-                        .accessDeniedHandler(errors));
+                        .authenticationEntryPoint(apiErrorResponder)
+                        .accessDeniedHandler(apiErrorResponder));
     }
 
     public AuthenticationManager authenticationManager() {

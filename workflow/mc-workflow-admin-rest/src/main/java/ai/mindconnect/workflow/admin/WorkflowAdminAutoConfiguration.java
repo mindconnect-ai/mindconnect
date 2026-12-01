@@ -37,8 +37,8 @@ public class WorkflowAdminAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ai.mindconnect.workflow.admin.service.WorkflowAdminService workflowAdminService(
-            WorkflowDataRepository store, WorkflowInstanceRepository instances, JsonMapperFactory json) {
-        return new ai.mindconnect.workflow.admin.service.WorkflowAdminService(store, instances, json);
+            WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository, JsonMapperFactory json) {
+        return new ai.mindconnect.workflow.admin.service.WorkflowAdminService(store, workflowInstanceRepository, json);
     }
 
     @Bean

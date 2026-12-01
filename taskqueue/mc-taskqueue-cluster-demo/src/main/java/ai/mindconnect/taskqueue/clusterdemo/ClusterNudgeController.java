@@ -18,14 +18,14 @@ public class ClusterNudgeController {
 
     private final ClusterProperties cluster;
     private final LocalTaskQueue queue;
-    private final WorkerProcessManager workers;
+    private final WorkerProcessManager workerProcessManager;
     private final ChannelRelay relay;
 
     public ClusterNudgeController(ClusterProperties cluster, LocalTaskQueue queue,
-                                  WorkerProcessManager workers, ChannelRelay relay) {
+                                  WorkerProcessManager workerProcessManager, ChannelRelay relay) {
         this.cluster = cluster;
         this.queue = queue;
-        this.workers = workers;
+        this.workerProcessManager = workerProcessManager;
         this.relay = relay;
     }
 
@@ -38,7 +38,7 @@ public class ClusterNudgeController {
     public ResponseEntity<Void> nudge() {
         queue.nudge();
         if (cluster.isMaster()) {
-            workers.nudgeWorkers();
+            workerProcessManager.nudgeWorkers();
         }
         return ResponseEntity.noContent().build();
     }

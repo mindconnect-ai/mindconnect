@@ -46,19 +46,19 @@ import java.util.Map;
 @RequestMapping("/api/workflows")
 public class DiagramController {
 
-    private final WorkflowStore workflows;
-    private final LayoutStore layouts;
+    private final WorkflowStore workflowStore;
+    private final LayoutStore layoutStore;
     private final WorkflowDiagramBuilder builder = new WorkflowDiagramBuilder();
     private final WorkflowMutator mutator = new WorkflowMutator();
 
     /**
      * Convenience: builds the diagram with both layout maps from
-     * {@link #layouts}. Every endpoint that returns a diagram funnels through
+     * {@link #layoutStore}. Every endpoint that returns a diagram funnels through
      * here so node positions and edge waypoints stay in sync without callers
      * needing to remember both.
      */
     private UiDiagram buildFor(String name, WorkflowData wf) {
-        return builder.build(wf, layouts.forWorkflow(name), layouts.edgeWaypointsFor(name));
+        return builder.build(wf, layoutStore.forWorkflow(name), layoutStore.edgeWaypointsFor(name));
     }
     // Workflow-aware ObjectMapper — same one WorkflowStore uses for save —
     // so polymorphic StepData round-trips cleanly through GET/PUT.
@@ -71,7 +71,7 @@ public class DiagramController {
 
     @GetMapping
     public String[] list() {
-        return workflows.names().toArray(new String[0]);
+        return workflowStore.names().toArray(new String[0]);
     }
 
     @GetMapping("/step-types")
@@ -81,7 +81,7 @@ public class DiagramController {
 
     @GetMapping("/{name}/diagram")
     public ResponseEntity<UiDiagram> diagram(@PathVariable String name) {
-        WorkflowData wf = workflows.get(name);
+        WorkflowData wf = workflowStore.get(name);
         if (wf == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(buildFor(name, wf));
     }
@@ -102,7 +102,7 @@ public class DiagramController {
     @PostMapping("/{name}/insert-step")
     public ResponseEntity<UiDiagram> insertStep(@PathVariable String name,
                                                 @RequestBody InsertStepRequest req) {
-        WorkflowData wf = workflows.get(name);
+        WorkflowData wf = workflowStore.get(name);
         if (wf == null) return ResponseEntity.notFound().build();
 
         StepData newStep;
@@ -142,14 +142,14 @@ public class DiagramController {
     @DeleteMapping("/{name}/steps/{stepRef}")
     public ResponseEntity<UiDiagram> deleteStep(@PathVariable String name,
                                                 @PathVariable String stepRef) {
-        WorkflowData wf = workflows.get(name);
+        WorkflowData wf = workflowStore.get(name);
         if (wf == null) return ResponseEntity.notFound().build();
 
         if (!mutator.delete(wf, stepRef)) {
             return ResponseEntity.notFound().build();
         }
         // Drop the layout override too — keeping it would just waste memory.
-        layouts.clearPosition(name, stepRef);
+        layoutStore.clearPosition(name, stepRef);
         return ResponseEntity.ok(buildFor(name, wf));
     }
 
@@ -157,14 +157,14 @@ public class DiagramController {
     public ResponseEntity<UiDiagram> renameStep(@PathVariable String name,
                                                 @PathVariable String stepRef,
                                                 @RequestParam String newName) {
-        WorkflowData wf = workflows.get(name);
+        WorkflowData wf = workflowStore.get(name);
         if (wf == null) return ResponseEntity.notFound().build();
 
         if (!mutator.rename(wf, stepRef, newName)) {
             return ResponseEntity.notFound().build();
         }
         // Re-key the layout override so the renamed step keeps its position.
-        layouts.renameKey(name, stepRef, newName);
+        layoutStore.renameKey(name, stepRef, newName);
         return ResponseEntity.ok(buildFor(name, wf));
     }
 
@@ -177,7 +177,7 @@ public class DiagramController {
     @GetMapping(value = "/{name}/steps/{stepRef}", produces = "application/json")
     public ResponseEntity<String> getStep(@PathVariable String name,
                                           @PathVariable String stepRef) {
-        WorkflowData wf = workflows.get(name);
+        WorkflowData wf = workflowStore.get(name);
         if (wf == null) return ResponseEntity.notFound().build();
         var loc = mutator.find(wf, stepRef);
         if (loc == null) return ResponseEntity.notFound().build();
@@ -203,7 +203,7 @@ public class DiagramController {
     public ResponseEntity<UiDiagram> updateStep(@PathVariable String name,
                                                 @PathVariable String stepRef,
                                                 @RequestBody Map<String, Object> patch) {
-        WorkflowData wf = workflows.get(name);
+        WorkflowData wf = workflowStore.get(name);
         if (wf == null) return ResponseEntity.notFound().build();
         var loc = mutator.find(wf, stepRef);
         if (loc == null) return ResponseEntity.notFound().build();
@@ -235,7 +235,7 @@ public class DiagramController {
         // the explicit rename endpoint does.
         String newName = merged.getName();
         if (newName != null && !newName.equals(stepRef)) {
-            layouts.renameKey(name, stepRef, newName);
+            layoutStore.renameKey(name, stepRef, newName);
         }
         return ResponseEntity.ok(buildFor(name, wf));
     }
@@ -261,7 +261,7 @@ public class DiagramController {
     @PostMapping("/{name}/move-node")
     public ResponseEntity<Void> moveNode(@PathVariable String name,
                                          @RequestBody MoveNodeRequest req) {
-        WorkflowData wf = workflows.get(name);
+        WorkflowData wf = workflowStore.get(name);
         if (wf == null) return ResponseEntity.notFound().build();
 
         // Find the dragged node in the current diagram so we know its
@@ -275,7 +275,7 @@ public class DiagramController {
         double relX = req.x() - parentAbs[0];
         double relY = req.y() - parentAbs[1];
 
-        layouts.setPosition(name, req.stepRef(), Position.of(relX, relY));
+        layoutStore.setPosition(name, req.stepRef(), Position.of(relX, relY));
         return ResponseEntity.noContent().build();
     }
 
@@ -312,10 +312,10 @@ public class DiagramController {
     @PostMapping("/{name}/edge-waypoints")
     public ResponseEntity<Void> setEdgeWaypoints(@PathVariable String name,
                                                  @RequestBody EdgeWaypointsRequest req) {
-        if (workflows.get(name) == null) return ResponseEntity.notFound().build();
+        if (workflowStore.get(name) == null) return ResponseEntity.notFound().build();
         var positions = req.waypoints() == null ? java.util.List.<Position>of()
             : req.waypoints().stream().map(w -> Position.of(w.x(), w.y())).toList();
-        layouts.setEdgeWaypoints(name, req.source(), req.target(), positions);
+        layoutStore.setEdgeWaypoints(name, req.source(), req.target(), positions);
         return ResponseEntity.noContent().build();
     }
 
@@ -326,7 +326,7 @@ public class DiagramController {
     @PostMapping("/{name}/save")
     public ResponseEntity<Map<String, String>> save(@PathVariable String name) {
         try {
-            var path = workflows.save(name);
+            var path = workflowStore.save(name);
             return ResponseEntity.ok(Map.of("savedTo", path.toAbsolutePath().toString()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();

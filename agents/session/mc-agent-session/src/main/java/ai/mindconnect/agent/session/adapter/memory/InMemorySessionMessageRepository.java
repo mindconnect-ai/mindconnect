@@ -41,52 +41,52 @@ public final class InMemorySessionMessageRepository implements SessionMessageRep
 
     @Override
     public List<StoredMessage> findBySession(SessionId session) {
-        MessageLog messages = sessions.get(key(session));
-        if (messages == null) {
+        MessageLog messageLog = sessions.get(key(session));
+        if (messageLog == null) {
             return List.of();
         }
-        synchronized (messages) {
-            return List.copyOf(messages.stored);
+        synchronized (messageLog) {
+            return List.copyOf(messageLog.stored);
         }
     }
 
     @Override
     public List<StoredMessage> append(SessionId session, List<TurnMessage> added) {
-        MessageLog messages = sessions.computeIfAbsent(key(session), key -> new MessageLog());
-        synchronized (messages) {
+        MessageLog messageLog = sessions.computeIfAbsent(key(session), key -> new MessageLog());
+        synchronized (messageLog) {
             List<StoredMessage> stored = new ArrayList<>();
             for (TurnMessage message : added) {
-                stored.add(new StoredMessage(message, ++messages.lastPlace, clock.instant()));
+                stored.add(new StoredMessage(message, ++messageLog.lastPlace, clock.instant()));
             }
-            messages.stored.addAll(stored);
+            messageLog.stored.addAll(stored);
             return stored;
         }
     }
 
     @Override
     public void restore(SessionId session, List<StoredMessage> restored) {
-        MessageLog messages = sessions.computeIfAbsent(key(session), key -> new MessageLog());
-        synchronized (messages) {
+        MessageLog messageLog = sessions.computeIfAbsent(key(session), key -> new MessageLog());
+        synchronized (messageLog) {
             for (StoredMessage message : restored) {
-                messages.stored.add(message);
-                messages.lastPlace = Math.max(messages.lastPlace, message.sequence());
+                messageLog.stored.add(message);
+                messageLog.lastPlace = Math.max(messageLog.lastPlace, message.sequence());
             }
         }
     }
 
     @Override
     public Optional<StoredMessage> update(SessionId session, String messageId, UnaryOperator<TurnMessage> change) {
-        MessageLog messages = sessions.get(key(session));
-        if (messages == null) {
+        MessageLog messageLog = sessions.get(key(session));
+        if (messageLog == null) {
             return Optional.empty();
         }
-        synchronized (messages) {
-            for (int i = 0; i < messages.stored.size(); i++) {
-                StoredMessage stored = messages.stored.get(i);
+        synchronized (messageLog) {
+            for (int i = 0; i < messageLog.stored.size(); i++) {
+                StoredMessage stored = messageLog.stored.get(i);
                 if (messageId.equals(stored.message().id())) {
                     StoredMessage changed = new StoredMessage(change.apply(stored.message()), stored.sequence(),
                             stored.storedAt());
-                    messages.stored.set(i, changed);
+                    messageLog.stored.set(i, changed);
                     return Optional.of(changed);
                 }
             }
@@ -96,14 +96,14 @@ public final class InMemorySessionMessageRepository implements SessionMessageRep
 
     @Override
     public int deleteRange(SessionId session, long from, long to) {
-        MessageLog messages = sessions.get(key(session));
-        if (messages == null) {
+        MessageLog messageLog = sessions.get(key(session));
+        if (messageLog == null) {
             return 0;
         }
-        synchronized (messages) {
-            int before = messages.stored.size();
-            messages.stored.removeIf(stored -> stored.sequence() >= from && stored.sequence() <= to);
-            return before - messages.stored.size();
+        synchronized (messageLog) {
+            int before = messageLog.stored.size();
+            messageLog.stored.removeIf(stored -> stored.sequence() >= from && stored.sequence() <= to);
+            return before - messageLog.stored.size();
         }
     }
 

@@ -17,18 +17,18 @@ public class OnBehalfTokenSource implements TokenSource {
     public static final String INSTALLATION = "installation";
 
     private final OnBehalfTokens tokens;
-    private final ScopeSupplier scopes;
+    private final ScopeSupplier scopeSupplier;
 
-    /** @param scopes where the current namespace comes from; null means {@link Namespace#DEFAULT} */
-    public OnBehalfTokenSource(OnBehalfTokens tokens, ScopeSupplier scopes) {
+    /** @param scopeSupplier where the current namespace comes from; null means {@link Namespace#DEFAULT} */
+    public OnBehalfTokenSource(OnBehalfTokens tokens, ScopeSupplier scopeSupplier) {
         this.tokens = tokens;
-        this.scopes = scopes;
+        this.scopeSupplier = scopeSupplier;
     }
 
     @Override
     public Optional<String> token(ToolCallScope scope) {
         String subject = scope == null || scope.userId() == null ? INSTALLATION : scope.userId().value();
-        Namespace namespace = scopes == null ? Namespace.DEFAULT : scopes.namespace();
+        Namespace namespace = scopeSupplier == null ? Namespace.DEFAULT : scopeSupplier.namespace();
         return Optional.of(tokens.token(subject, namespace.value()));
     }
 }

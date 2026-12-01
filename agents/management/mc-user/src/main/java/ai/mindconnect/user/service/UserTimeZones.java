@@ -26,21 +26,21 @@ public class UserTimeZones implements TimeZones {
 
     private static final Logger log = LoggerFactory.getLogger(UserTimeZones.class);
 
-    private final UserService users;
+    private final UserService userService;
     private final Supplier<ZoneId> fallback;
 
     /** With the JVM's zone, read per call, as the default. */
-    public UserTimeZones(UserService users) {
-        this(users, ZoneId::systemDefault);
+    public UserTimeZones(UserService userService) {
+        this(userService, ZoneId::systemDefault);
     }
 
     /** With {@code fallback} as the installation's default. */
-    public UserTimeZones(UserService users, ZoneId fallback) {
-        this(users, constant(fallback));
+    public UserTimeZones(UserService userService, ZoneId fallback) {
+        this(userService, constant(fallback));
     }
 
-    private UserTimeZones(UserService users, Supplier<ZoneId> fallback) {
-        this.users = Objects.requireNonNull(users, "users");
+    private UserTimeZones(UserService userService, Supplier<ZoneId> fallback) {
+        this.userService = Objects.requireNonNull(userService, "userService");
         this.fallback = fallback;
     }
 
@@ -49,7 +49,7 @@ public class UserTimeZones implements TimeZones {
         if (user == null) return fallback.get();
         String stored;
         try {
-            stored = users.find(user).map(User::timeZone).orElse(null);
+            stored = userService.find(user).map(User::timeZone).orElse(null);
         } catch (RuntimeException e) {
             log.warn("Could not read the time zone of {}; using the installation's: {}", user.value(), e.toString());
             return fallback.get();

@@ -70,7 +70,7 @@ public final class BackgroundApprovalDemo {
                 .build()) {
 
             Session session = runtime.openSession(lead);
-            try (Subscription events = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 switch (event.event()) {
                     case ApprovalRequested request -> System.out.printf("%n[approval asked in session %s] %s %s%n",

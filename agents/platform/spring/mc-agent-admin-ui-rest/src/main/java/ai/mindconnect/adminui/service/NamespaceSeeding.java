@@ -69,13 +69,13 @@ public class NamespaceSeeding implements SmartInitializingSingleton {
     private final ThreadLocal<NamespaceSeeder.Report> ranHere = new ThreadLocal<>();
 
     @Autowired
-    public NamespaceSeeding(LlmConfigRepository llmConfigs, AgentManagement agents,
-                            SkillRepository skills, WorkflowDataRepository workflows,
-                            InstalledSeedRepository installedSeeds, ExtensionService extensions,
+    public NamespaceSeeding(LlmConfigRepository llmConfigRepository, AgentManagement agentManagement,
+                            SkillRepository skillRepository, WorkflowDataRepository workflowDataRepository,
+                            InstalledSeedRepository installedSeedRepository, ExtensionService extensionService,
                             ObjectMapper objectMapper, ObjectProvider<ScopeSupplier> scope,
                             ObjectProvider<NamespaceService> namespaces, JsonMapperFactory json) {
-        this(new NamespaceSeeder(new BundledSeeds(objectMapper, json), llmConfigs, agents, skills, workflows,
-                installedSeeds, extensions), scope, namespaces);
+        this(new NamespaceSeeder(new BundledSeeds(objectMapper, json), llmConfigRepository, agentManagement, skillRepository, workflowDataRepository,
+                installedSeedRepository, extensionService), scope, namespaces);
     }
 
     NamespaceSeeding(NamespaceSeeder seeder, ObjectProvider<ScopeSupplier> scope,

@@ -150,13 +150,13 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
                         response.header("retry-after"), errorBody);
             }
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.body().byteStream()))) {
-                SseBlockReader blocks = new SseBlockReader(reader, cancellation);
+                SseBlockReader sseBlockReader = new SseBlockReader(reader, cancellation);
                 String block;
-                while ((block = blocks.next()) != null) {
+                while ((block = sseBlockReader.next()) != null) {
                     onBlock(block, trace, state, handler);
                 }
-                cancelledClean = blocks.cancelled();
-                if (blocks.trailing() != null) onBlock(blocks.trailing(), trace, state, handler);
+                cancelledClean = sseBlockReader.cancelled();
+                if (sseBlockReader.trailing() != null) onBlock(sseBlockReader.trailing(), trace, state, handler);
             }
             // A connection a proxy closed cleanly ends the read like a finished response would.
             // Without a completed, incomplete or failed event nothing says the answer is whole —

@@ -28,38 +28,38 @@ import ai.mindconnect.plugin.PluginRegistry;
 @Component
 class AgentDetailView {
 
-    private final AgentManagement agents;
-    private final SessionManagement sessions;
+    private final AgentManagement agentManagement;
+    private final SessionManagement sessionManagement;
     /** The "Memory" tab — what the agent keeps about its users; optional like the memory itself. */
     private final ObjectProvider<MemoryAdminUiController> memoryUi;
     private final JsonMapperFactory json;
-    private final ToolRegistry tools;
+    private final ToolRegistry toolRegistry;
 
     AgentDetailView(PluginRegistry registry, ObjectProvider<MemoryAdminUiController> memoryUi, JsonMapperFactory json,
-                    ToolRegistry tools) {
-        this.tools = tools;
-        this.agents = registry.get(AgentManagement.class);
-        this.sessions = registry.get(SessionManagement.class);
+                    ToolRegistry toolRegistry) {
+        this.toolRegistry = toolRegistry;
+        this.agentManagement = registry.get(AgentManagement.class);
+        this.sessionManagement = registry.get(SessionManagement.class);
         this.memoryUi = memoryUi;
         this.json = json;
     }
 
     /** The screen of the agent with this id, opened on a section and a row of it; not found for no such agent. */
     ResponseEntity<UiPage> page(String agentId, String section, String row, OidcUser user) {
-        return agents.find(AgentId.of(agentId))
-                .map(agent -> ResponseEntity.ok(new AgentDetailPage(agent, user.getPreferredUsername(), sessions,
+        return agentManagement.find(AgentId.of(agentId))
+                .map(agent -> ResponseEntity.ok(new AgentDetailPage(agent, user.getPreferredUsername(), sessionManagement,
                         section, row, json).memoryTab(memoryTab(agent)).asksByDefault(this::asksByDefault).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     /** The agent's screen for the parts that are patched in place: its tools, its sessions. */
     AgentDetailPage of(ManagedAgent agent, OidcUser user) {
-        return new AgentDetailPage(agent, user.getPreferredUsername(), sessions, json).asksByDefault(this::asksByDefault);
+        return new AgentDetailPage(agent, user.getPreferredUsername(), sessionManagement, json).asksByDefault(this::asksByDefault);
     }
 
     /** What the tool says of itself: whether a call asks first where no rule allows it. */
     private boolean asksByDefault(String toolName) {
-        return tools.resolve(ToolBinding.of(toolName), Optional.empty()).map(Tool::needsApproval).orElse(false);
+        return toolRegistry.resolve(ToolBinding.of(toolName), Optional.empty()).map(Tool::needsApproval).orElse(false);
     }
 
     private UiNode memoryTab(ManagedAgent agent) {

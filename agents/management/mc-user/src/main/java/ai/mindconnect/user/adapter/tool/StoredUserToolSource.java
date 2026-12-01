@@ -36,7 +36,7 @@ import java.util.function.Supplier;
  */
 public class StoredUserToolSource implements UserToolSource {
 
-    private final UserToolService tools;
+    private final UserToolService userToolService;
     private final Supplier<ToolRegistry> registry;
 
     /**
@@ -45,13 +45,13 @@ public class StoredUserToolSource implements UserToolSource {
      *                 may come to life after this source does. Null means set
      *                 rows are left out rather than guessed at.
      */
-    public StoredUserToolSource(UserToolService tools, Supplier<ToolRegistry> registry) {
-        this.tools = Objects.requireNonNull(tools, "tools");
+    public StoredUserToolSource(UserToolService userToolService, Supplier<ToolRegistry> registry) {
+        this.userToolService = Objects.requireNonNull(userToolService, "userToolService");
         this.registry = registry == null ? () -> null : registry;
     }
 
-    public StoredUserToolSource(UserToolService tools) {
-        this(tools, null);
+    public StoredUserToolSource(UserToolService userToolService) {
+        this(userToolService, null);
     }
 
     @Override
@@ -59,7 +59,7 @@ public class StoredUserToolSource implements UserToolSource {
         if (userId == null) {
             return agentRefs;                       // work on nobody's behalf keeps the agent's list
         }
-        List<UserTool> mine = tools.forAgent(userId, agentId);
+        List<UserTool> mine = userToolService.forAgent(userId, agentId);
         if (mine.isEmpty()) {
             return agentRefs;
         }

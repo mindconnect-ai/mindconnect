@@ -26,18 +26,18 @@ public class UserRecorder {
 
     private static final Logger log = LoggerFactory.getLogger(UserRecorder.class);
 
-    private final UserService users;
+    private final UserService userService;
     private final Clock clock;
     private final Map<UserId, Instant> recent = new ConcurrentHashMap<>();
     /** Users known to have a time zone — the browser's report is not looked at again for them in this process. */
     private final Set<UserId> zoned = ConcurrentHashMap.newKeySet();
 
-    public UserRecorder(UserService users) {
-        this(users, Clock.systemUTC());
+    public UserRecorder(UserService userService) {
+        this(userService, Clock.systemUTC());
     }
 
-    public UserRecorder(UserService users, Clock clock) {
-        this.users = Objects.requireNonNull(users, "users");
+    public UserRecorder(UserService userService, Clock clock) {
+        this.userService = Objects.requireNonNull(userService, "userService");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -49,7 +49,7 @@ public class UserRecorder {
             return;
         }
         try {
-            users.recordLogin(id, subject, issuer, displayName, email);
+            userService.recordLogin(id, subject, issuer, displayName, email);
             recent.put(id, now);
         } catch (RuntimeException e) {
             log.warn("Could not record the sign-in of {}: {}", id, e.toString());
@@ -69,7 +69,7 @@ public class UserRecorder {
         // Not a zone this JVM knows: nothing to store, and no reason to read the store for it.
         if (ai.mindconnect.agent.tool.port.out.TimeZones.parse(browserZone).isEmpty()) return;
         try {
-            if (users.adoptTimeZone(id, browserZone).isPresent()) zoned.add(id);
+            if (userService.adoptTimeZone(id, browserZone).isPresent()) zoned.add(id);
         } catch (RuntimeException e) {
             log.warn("Could not store the time zone of {}: {}", id, e.toString());
         }

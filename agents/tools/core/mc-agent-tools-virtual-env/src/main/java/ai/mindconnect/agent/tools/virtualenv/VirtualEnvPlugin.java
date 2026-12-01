@@ -126,10 +126,10 @@ public final class VirtualEnvPlugin implements Plugin {
      *
      * @param settings the value of each setting, as the host reads them
      * @param signer   the on-behalf tokens; {@code null} for none
-     * @param scopes   whom a call works for, for the on-behalf tokens; {@code null} where nobody is bound
+     * @param scopeSupplier   whom a call works for, for the on-behalf tokens; {@code null} where nobody is bound
      */
     public static VirtualEnvWorkspaceProvider workspaceProvider(Function<Setting<?>, Object> settings,
-                                                                OnBehalfTokens signer, ScopeSupplier scopes,
+                                                                OnBehalfTokens signer, ScopeSupplier scopeSupplier,
                                                                 JsonMapperFactory json) {
         String url = (String) settings.apply(URL);
         String token = (String) settings.apply(TOKEN);
@@ -140,7 +140,7 @@ public final class VirtualEnvPlugin implements Plugin {
             if (token != null && !token.isBlank()) {
                 log.warn("{} is ignored: calls carry on-behalf tokens of issuer {}", TOKEN.key(), signer.issuer());
             }
-            tokens = new OnBehalfTokenSource(signer, scopes);
+            tokens = new OnBehalfTokenSource(signer, scopeSupplier);
             auth = "on-behalf tokens of issuer " + signer.issuer();
         } else if (token != null && !token.isBlank()) {
             tokens = TokenSource.fixed(token);

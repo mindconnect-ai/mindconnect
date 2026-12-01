@@ -46,8 +46,8 @@ public final class EarlierRuntimeMigration implements Migration {
             Session.ADDITIONAL_DIRECTORIES, ManagedSession.ATTACHMENTS, "approvedTools", "activatedTools");
 
     private final EarlierRuntimeData earlier;
-    private final AgentRepository agents;
-    private final SessionRepository sessions;
+    private final AgentRepository agentRepository;
+    private final SessionRepository sessionRepository;
     private final SessionMessageRepository target;
     private final AgentJson agentJson;
     private final EarlierMessages messages;
@@ -57,12 +57,12 @@ public final class EarlierRuntimeMigration implements Migration {
      * @param target where a session's messages are kept from now on
      * @param json   reads the content of an earlier tool call or result
      */
-    public EarlierRuntimeMigration(EarlierRuntimeData earlier, AgentRepository agents, SessionRepository sessions,
+    public EarlierRuntimeMigration(EarlierRuntimeData earlier, AgentRepository agentRepository, SessionRepository sessionRepository,
                                    SessionMessageRepository target, AgentJson agentJson, ObjectMapper json,
                                    Clock clock) {
         this.earlier = earlier;
-        this.agents = agents;
-        this.sessions = sessions;
+        this.agentRepository = agentRepository;
+        this.sessionRepository = sessionRepository;
         this.target = target;
         this.agentJson = agentJson;
         this.messages = new EarlierMessages(json);
@@ -86,10 +86,10 @@ public final class EarlierRuntimeMigration implements Migration {
         for (String json : earlier.agents()) {
             try {
                 ManagedAgent agent = agentJson.read(json);
-                if (agents.find(agent.id()).isPresent()) {
+                if (agentRepository.find(agent.id()).isPresent()) {
                     agentCount[1]++;
                 } else {
-                    agents.create(agent);
+                    agentRepository.create(agent);
                     agentCount[0]++;
                 }
             } catch (RuntimeException e) {
@@ -115,7 +115,7 @@ public final class EarlierRuntimeMigration implements Migration {
     /** @return 0 taken over, 1 there before; 2 taken over with a summary */
     private int take(Map<String, Object> old) {
         SessionId id = SessionId.of(text(old, "id").orElseThrow(() -> new IllegalArgumentException("no id")));
-        if (sessions.find(id).isPresent()) {
+        if (sessionRepository.find(id).isPresent()) {
             return 1;
         }
         UserId user = UserId.of(text(old, "userId").orElseThrow(() -> new IllegalArgumentException("no user")));
@@ -128,7 +128,7 @@ public final class EarlierRuntimeMigration implements Migration {
                 metadata.put(key, old.get(key));
             }
         }
-        Optional<ManagedAgent> agent = agentOf(old).flatMap(agentId -> agents.find(AgentId.of(agentId)));
+        Optional<ManagedAgent> agent = agentOf(old).flatMap(agentId -> agentRepository.find(AgentId.of(agentId)));
         agent.ifPresent(found -> {
             metadata.put(ManagedSession.AGENT, ManagedSession.REF);
             metadata.put(ManagedSession.AGENT_ID, found.id().value());
@@ -139,7 +139,7 @@ public final class EarlierRuntimeMigration implements Migration {
         Instant started = EarlierMessages.instant(old.get("startedAt"));
         // The messages first: a session that is there is one that was taken over whole.
         target.restore(id, history);
-        sessions.create(new Session(id, user, text(old, "parentSessionId").map(SessionId::of),
+        sessionRepository.create(new Session(id, user, text(old, "parentSessionId").map(SessionId::of),
                 agent.map(ManagedAgent::definition).orElse(null), metadata, started));
         return summary.isPresent() ? 2 : 0;
     }

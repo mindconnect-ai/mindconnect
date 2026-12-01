@@ -57,22 +57,22 @@ import java.util.Optional;
 @RequestMapping("/admin/api/llm-configs")
 public class LlmPriceUiController {
 
-    private final LlmConfigRepository configs;
-    private final LlmPriceService prices;
+    private final LlmConfigRepository llmConfigRepository;
+    private final LlmPriceService llmPriceService;
     private final Clock clock;
     private final EnvVarResolver environment;
 
     @Autowired
-    public LlmPriceUiController(LlmConfigRepository configs, LlmPriceRepository prices,
+    public LlmPriceUiController(LlmConfigRepository llmConfigRepository, LlmPriceRepository llmPriceRepository,
                                 ObjectProvider<EnvVarResolver> environment) {
-        this(configs, new LlmPriceService(prices, configs), Clock.systemUTC(),
+        this(llmConfigRepository, new LlmPriceService(llmPriceRepository, llmConfigRepository), Clock.systemUTC(),
                 environment.getIfAvailable(EnvVarResolver::system));
     }
 
-    LlmPriceUiController(LlmConfigRepository configs, LlmPriceService prices, Clock clock,
+    LlmPriceUiController(LlmConfigRepository llmConfigRepository, LlmPriceService llmPriceService, Clock clock,
                          EnvVarResolver environment) {
-        this.configs = Objects.requireNonNull(configs, "configs");
-        this.prices = Objects.requireNonNull(prices, "prices");
+        this.llmConfigRepository = Objects.requireNonNull(llmConfigRepository, "llmConfigRepository");
+        this.llmPriceService = Objects.requireNonNull(llmPriceService, "llmPriceService");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.environment = Objects.requireNonNull(environment, "environment");
     }
@@ -99,7 +99,7 @@ public class LlmPriceUiController {
     @GetMapping("/{id}/prices")
     public ResponseEntity<UiNode> section(@PathVariable("id") String configId) {
         return config(configId)
-                .map(c -> ResponseEntity.ok(LlmPricingComponent.render(c, prices.pricesOf(c.name()), today(),
+                .map(c -> ResponseEntity.ok(LlmPricingComponent.render(c, llmPriceService.pricesOf(c.name()), today(),
                         currentModel(c))))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -153,7 +153,7 @@ public class LlmPriceUiController {
         LlmConfig c = config.get();
         Optional<LlmPrice> stored = ownPrice(c, priceId);
         if (stored.isEmpty()) return ResponseEntity.ok(refreshed(c).toast(gone()));
-        prices.delete(stored.get().id());
+        llmPriceService.delete(stored.get().id());
         return ResponseEntity.ok(refreshed(c).toast(UiToast.success("The period "
                 + stored.get().period() + " is gone.").title("Price removed")));
     }
@@ -177,7 +177,7 @@ public class LlmPriceUiController {
                     draft.currency(),
                     rate(draft.input(), "Input"), rate(draft.output(), "Output"),
                     rate(draft.cachedInput(), "Cached input"));
-            prices.save(price);
+            llmPriceService.save(price);
             return refreshed(config).toast(UiToast.success("The period "
                     + price.period() + " of " + price.model() + " is saved.")
                     .title(isNew ? "Price added" : "Price saved"));
@@ -187,19 +187,19 @@ public class LlmPriceUiController {
     }
 
     private Optional<LlmConfig> config(String configId) {
-        return configs.findById(LlmConfigId.of(configId));
+        return llmConfigRepository.findById(LlmConfigId.of(configId));
     }
 
     /** A period of this config — an id of another config's period is treated as unknown. */
     private Optional<LlmPrice> ownPrice(LlmConfig config, String priceId) {
-        return prices.find(LlmPriceId.of(priceId)).filter(p -> p.configName().equals(config.name()));
+        return llmPriceService.find(LlmPriceId.of(priceId)).filter(p -> p.configName().equals(config.name()));
     }
 
     private UiPatch refreshed(LlmConfig config) {
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(LlmPricingComponent.DIALOG_ID))
                 .patch(UiPatch.Operation.replace(LlmPricingComponent.TABLE_ID,
-                        LlmPricingComponent.table(config, prices.pricesOf(config.name()), today())));
+                        LlmPricingComponent.table(config, llmPriceService.pricesOf(config.name()), today())));
     }
 
     private static UiPatch dialog(String title, UiNode body) {

@@ -47,7 +47,7 @@ public final class ToolRegistryPlugin implements Plugin {
     @FunctionalInterface
     public interface Layer {
 
-        ToolRegistry over(ToolRegistry tools);
+        ToolRegistry over(ToolRegistry toolRegistry);
     }
 
     /** The names the installation switches off, comma-separated; blank for none. */
@@ -61,7 +61,7 @@ public final class ToolRegistryPlugin implements Plugin {
     public static final Setting<Boolean> WARM_UP_AT_START = Setting.flag("tools.warm-up-at-start",
             "whether the tools bind their providers when the runtime starts").defaultsTo(true);
 
-    private SpiToolRegistry tools;
+    private SpiToolRegistry spiToolRegistry;
     private PluginRegistry installedIn;
 
     @Override
@@ -104,9 +104,9 @@ public final class ToolRegistryPlugin implements Plugin {
         registry.provide(ToolRegistryRef.class, ToolRegistryRef::new);
         registry.provide(ToolRegistry.class, () -> {
             // Deferred: the tools bind their providers on warmUp, once the host is up.
-            tools = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class),
+            spiToolRegistry = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class),
                     registry.all(ToolFactory.class));
-            ToolRegistry offered = ConfiguredToolRegistry.of(tools, blankToNull(registry.setting(DISABLED)));
+            ToolRegistry offered = ConfiguredToolRegistry.of(spiToolRegistry, blankToNull(registry.setting(DISABLED)));
             for (Layer layer : registry.all(Layer.class)) {
                 offered = layer.over(offered);
             }
@@ -157,7 +157,7 @@ public final class ToolRegistryPlugin implements Plugin {
     /** Binds the tools to their providers, once; call it once the host and its services are up. */
     public void warmUp() {
         installedIn.get(ToolRegistry.class);
-        tools.warmUp();
+        spiToolRegistry.warmUp();
     }
 
     private static String blankToNull(String text) {

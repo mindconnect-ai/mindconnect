@@ -125,7 +125,7 @@ public final class PgMcpServerRepository implements McpServerRepository {
     }
 
     /**
-     * Imports what {@code files} holds, the first time this namespace is seen
+     * Imports what {@code mcpServerRepository} holds, the first time this namespace is seen
      * here — and only when it has no registration here yet. The files are read,
      * never changed or deleted. Claiming the namespace in {@code mc_mcp_server_import}
      * and inserting its rows happen in one transaction, so a second process
@@ -135,7 +135,7 @@ public final class PgMcpServerRepository implements McpServerRepository {
      *
      * @return how many registrations were imported
      */
-    public int importOnce(McpServerRepository files) {
+    public int importOnce(McpServerRepository mcpServerRepository) {
         return sql.inTransaction(tx -> {
             int claimed = tx.update("INSERT INTO " + IMPORT_TABLE + " (namespace) VALUES (?) ON CONFLICT DO NOTHING",
                     scope.namespace().value());
@@ -149,7 +149,7 @@ public final class PgMcpServerRepository implements McpServerRepository {
                 return 0;
             }
             int imported = 0;
-            for (McpServerRegistration registration : files.findAll()) {
+            for (McpServerRegistration registration : mcpServerRepository.findAll()) {
                 if (rows.insert(McpRegistrationJson.write(registration, JsonNodeFactory.instance))) {
                     imported++;
                 }

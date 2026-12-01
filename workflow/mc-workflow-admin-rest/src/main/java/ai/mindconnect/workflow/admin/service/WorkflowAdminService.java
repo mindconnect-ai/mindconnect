@@ -26,24 +26,24 @@ public class WorkflowAdminService {
     public record WorkflowInfo(String id, String name, int steps) {}
 
     private final WorkflowDataRepository store;
-    private final WorkflowInstanceRepository instances;
+    private final WorkflowInstanceRepository workflowInstanceRepository;
     private final WorkflowRunService runService;
 
-    public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository instances,
+    public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
                                 JsonMapperFactory json) {
-        this(store, instances, null, json);
+        this(store, workflowInstanceRepository, null, json);
     }
 
     /**
      * @param environment what a run's {@code env} variable holds; the process environment when null
      * @param json        the host's mapper factory, which a run's trace is written with
      */
-    public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository instances,
+    public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
                                 java.util.function.Supplier<java.util.Map<String, String>> environment,
                                 JsonMapperFactory json) {
         this.store = store;
-        this.instances = instances;
-        this.runService = new WorkflowRunService(instances, environment, json);
+        this.workflowInstanceRepository = workflowInstanceRepository;
+        this.runService = new WorkflowRunService(workflowInstanceRepository, environment, json);
     }
 
     // ── Definitions ────────────────────────────────────────────────────────
@@ -128,19 +128,19 @@ public class WorkflowAdminService {
     }
 
     public List<WorkflowInstanceSnapshot> instancesOf(String workflowId) {
-        return instances.findByWorkflow(workflowId);
+        return workflowInstanceRepository.findByWorkflow(workflowId);
     }
 
     public Optional<WorkflowInstanceSnapshot> instance(String instanceId) {
-        return instances.findById(instanceId);
+        return workflowInstanceRepository.findById(instanceId);
     }
 
     public boolean deleteInstance(String instanceId) {
-        return instances.delete(instanceId);
+        return workflowInstanceRepository.delete(instanceId);
     }
 
     public WorkflowInstanceSnapshot requireInstance(String instanceId) {
-        return instances.findById(instanceId)
+        return workflowInstanceRepository.findById(instanceId)
                 .orElseThrow(() -> new NoSuchInstanceException(instanceId));
     }
 

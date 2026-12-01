@@ -64,7 +64,7 @@ public final class LocalSessionRuntimeBuilder {
             DirectoryPromptPlugin.USER_INSTRUCTIONS, SkillFilePlugin.USER_SKILLS, SettingsFilePlugin.USER_SETTINGS,
             UserAgentPlugin.USER_AGENTS);
 
-    private final SessionRuntimeBuilder sessions = new SessionRuntimeBuilder();
+    private final SessionRuntimeBuilder sessionRuntimeBuilder = new SessionRuntimeBuilder();
     private final List<String> configNames = new ArrayList<>();
     /** Handed to the inner builder after the plugins of the home, so a service one provides replaces theirs. */
     private final List<Plugin> plugins = new ArrayList<>();
@@ -72,7 +72,7 @@ public final class LocalSessionRuntimeBuilder {
 
     /** As {@link SessionRuntimeBuilder#model}; needs {@code mc-llm-model-standard} on the class path. */
     public LocalSessionRuntimeBuilder model(LlmConfig... config) {
-        sessions.model(config);
+        sessionRuntimeBuilder.model(config);
         for (LlmConfig each : config) {
             configNames.add(each.name());
         }
@@ -81,19 +81,19 @@ public final class LocalSessionRuntimeBuilder {
 
     /** As {@link SessionRuntimeBuilder#chatGateway}. */
     public LocalSessionRuntimeBuilder chatGateway(LlmChatGateway gateway) {
-        sessions.chatGateway(gateway);
+        sessionRuntimeBuilder.chatGateway(gateway);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#defaultModel}; the {@code model} of the home's settings file lies over it. */
     public LocalSessionRuntimeBuilder defaultModel(String configName) {
-        sessions.defaultModel(configName);
+        sessionRuntimeBuilder.defaultModel(configName);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#modelGateway}. */
     public LocalSessionRuntimeBuilder modelGateway(ModelGateway gateway) {
-        sessions.modelGateway(gateway);
+        sessionRuntimeBuilder.modelGateway(gateway);
         return this;
     }
 
@@ -105,7 +105,7 @@ public final class LocalSessionRuntimeBuilder {
 
     /** As {@link SessionRuntimeBuilder#agent}: an agent other agents can find by name. */
     public LocalSessionRuntimeBuilder agent(AgentDefinition... agent) {
-        sessions.agent(agent);
+        sessionRuntimeBuilder.agent(agent);
         return this;
     }
 
@@ -114,7 +114,7 @@ public final class LocalSessionRuntimeBuilder {
      * strongest that covers a tool holding: a deny or ask given here holds against a file's allow.
      */
     public LocalSessionRuntimeBuilder permissionRule(PermissionRule... rule) {
-        sessions.permissionRule(rule);
+        sessionRuntimeBuilder.permissionRule(rule);
         return this;
     }
 
@@ -123,19 +123,19 @@ public final class LocalSessionRuntimeBuilder {
      * shares with a built-in one.
      */
     public LocalSessionRuntimeBuilder tool(Tool... tool) {
-        sessions.tool(tool);
+        sessionRuntimeBuilder.tool(tool);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#toolResolver(ToolResolver)}, beside the built-in tools. */
     public LocalSessionRuntimeBuilder toolResolver(ToolResolver resolver) {
-        sessions.toolResolver(resolver);
+        sessionRuntimeBuilder.toolResolver(resolver);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#toolResolver(SessionToolResolver...)}, beside the built-in tools. */
     public LocalSessionRuntimeBuilder toolResolver(SessionToolResolver... resolver) {
-        sessions.toolResolver(resolver);
+        sessionRuntimeBuilder.toolResolver(resolver);
         return this;
     }
 
@@ -144,19 +144,19 @@ public final class LocalSessionRuntimeBuilder {
      * here wins a name it shares with one of theirs.
      */
     public LocalSessionRuntimeBuilder skill(SkillDefinition... skill) {
-        sessions.skill(skill);
+        sessionRuntimeBuilder.skill(skill);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#skillDirectory}: skills of another directory, beside the home's. */
     public LocalSessionRuntimeBuilder skillDirectory(Path directory) {
-        sessions.skillDirectory(directory);
+        sessionRuntimeBuilder.skillDirectory(directory);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#agentDirectory}: agents of another directory, beside the home's. */
     public LocalSessionRuntimeBuilder agentDirectory(Path directory) {
-        sessions.agentDirectory(directory);
+        sessionRuntimeBuilder.agentDirectory(directory);
         return this;
     }
 
@@ -176,7 +176,7 @@ public final class LocalSessionRuntimeBuilder {
      * such as {@code SessionTitleGeneratorPlugin}.
      */
     public LocalSessionRuntimeBuilder without(Class<? extends Plugin> plugin) {
-        sessions.without(plugin);
+        sessionRuntimeBuilder.without(plugin);
         return this;
     }
 
@@ -190,37 +190,37 @@ public final class LocalSessionRuntimeBuilder {
         if (HOME_SETTINGS.contains(setting)) {
             throw new IllegalArgumentException("The setting " + setting.key() + " follows the home: call home(Path)");
         }
-        sessions.setting(setting, value);
+        sessionRuntimeBuilder.setting(setting, value);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#inputGuard}. */
     public LocalSessionRuntimeBuilder inputGuard(InputGuard guard) {
-        sessions.inputGuard(guard);
+        sessionRuntimeBuilder.inputGuard(guard);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#outputGuard}. */
     public LocalSessionRuntimeBuilder outputGuard(OutputGuard guard) {
-        sessions.outputGuard(guard);
+        sessionRuntimeBuilder.outputGuard(guard);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#promptRenderer}. */
     public LocalSessionRuntimeBuilder promptRenderer(PromptRenderer renderer) {
-        sessions.promptRenderer(renderer);
+        sessionRuntimeBuilder.promptRenderer(renderer);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#promptVariable}. */
     public LocalSessionRuntimeBuilder promptVariable(String name, Supplier<?> value) {
-        sessions.promptVariable(name, value);
+        sessionRuntimeBuilder.promptVariable(name, value);
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#unruledTools}: for a tool neither the settings files nor {@link #permissionRule} cover. */
     public LocalSessionRuntimeBuilder unruledTools(PermissionEffect effect) {
-        sessions.unruledTools(effect);
+        sessionRuntimeBuilder.unruledTools(effect);
         return this;
     }
 
@@ -231,7 +231,7 @@ public final class LocalSessionRuntimeBuilder {
      */
     public SessionRuntime build() {
         checkModelOfSettingsFile();
-        sessions.setting(InstallationSetting.DATA_DIRECTORY, home.resolve("data"))
+        sessionRuntimeBuilder.setting(InstallationSetting.DATA_DIRECTORY, home.resolve("data"))
                 .plugin(new FileSessionRepositoryPlugin())
                 // In a session, the tools work in the session's working directory.
                 .tools(BuiltInTools.all())
@@ -245,8 +245,8 @@ public final class LocalSessionRuntimeBuilder {
                 // After the project's: a project's agent of the same name stands in for the user's.
                 .plugin(new UserAgentPlugin())
                 .setting(UserAgentPlugin.USER_AGENTS, home.resolve("agents").toString());
-        plugins.forEach(sessions::plugin);
-        return sessions.build();
+        plugins.forEach(sessionRuntimeBuilder::plugin);
+        return sessionRuntimeBuilder.build();
     }
 
     /** Where the configs are known, a model the settings file names must be one of them: said now, not at the first turn. */

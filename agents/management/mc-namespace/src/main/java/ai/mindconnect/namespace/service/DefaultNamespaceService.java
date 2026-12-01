@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 /** The {@link NamespaceService} of this module. */
 public class DefaultNamespaceService implements NamespaceService {
 
-    private final NamespaceRepository namespaces;
+    private final NamespaceRepository namespaceRepository;
     private final Namespace defaultNamespace;
     private final Clock clock;
     private final List<NamespacePurge> purges;
@@ -35,23 +35,23 @@ public class DefaultNamespaceService implements NamespaceService {
     private final List<Email> defaultAdmins;
     private final java.util.concurrent.ConcurrentHashMap<Namespace, Object> locks = new java.util.concurrent.ConcurrentHashMap<>();
 
-    public DefaultNamespaceService(NamespaceRepository namespaces, Namespace defaultNamespace) {
-        this(namespaces, defaultNamespace, Clock.systemUTC());
+    public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace) {
+        this(namespaceRepository, defaultNamespace, Clock.systemUTC());
     }
 
-    public DefaultNamespaceService(NamespaceRepository namespaces, Namespace defaultNamespace, Clock clock) {
-        this(namespaces, defaultNamespace, clock, List.of());
+    public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock) {
+        this(namespaceRepository, defaultNamespace, clock, List.of());
     }
 
     /** @param purges what each store does with a deleted namespace's data; may be empty */
-    public DefaultNamespaceService(NamespaceRepository namespaces, Namespace defaultNamespace, Clock clock,
+    public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
                             List<NamespacePurge> purges) {
-        this(namespaces, defaultNamespace, clock, purges, UserEmails.none(), DEFAULT_EMAIL_DOMAIN);
+        this(namespaceRepository, defaultNamespace, clock, purges, UserEmails.none(), DEFAULT_EMAIL_DOMAIN);
     }
 
-    public DefaultNamespaceService(NamespaceRepository namespaces, Namespace defaultNamespace, Clock clock,
+    public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
                             List<NamespacePurge> purges, UserEmails emails, String emailDomain) {
-        this(namespaces, defaultNamespace, clock, purges, emails, emailDomain, List.of());
+        this(namespaceRepository, defaultNamespace, clock, purges, emails, emailDomain, List.of());
     }
 
     /**
@@ -60,10 +60,10 @@ public class DefaultNamespaceService implements NamespaceService {
      *                    installation, used for an account whose provider gives no
      *                    address at all and for an invitation written as a name
      */
-    public DefaultNamespaceService(NamespaceRepository namespaces, Namespace defaultNamespace, Clock clock,
+    public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
                             List<NamespacePurge> purges, UserEmails emails, String emailDomain,
                             List<Email> defaultAdmins) {
-        this.namespaces = Objects.requireNonNull(namespaces, "namespaces");
+        this.namespaceRepository = Objects.requireNonNull(namespaceRepository, "namespaceRepository");
         this.defaultNamespace = Objects.requireNonNull(defaultNamespace, "defaultNamespace");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.purges = List.copyOf(Objects.requireNonNull(purges, "purges"));
@@ -113,10 +113,10 @@ public class DefaultNamespaceService implements NamespaceService {
      * admins included.
      */
     public NamespaceDefinition defaultDefinition() {
-        NamespaceDefinition stored = namespaces.findById(defaultNamespace).orElse(null);
+        NamespaceDefinition stored = namespaceRepository.findById(defaultNamespace).orElse(null);
         if (stored != null && stored.admins().containsAll(defaultAdmins)) return stored;
         synchronized (lockFor(defaultNamespace)) {
-            NamespaceDefinition current = namespaces.findById(defaultNamespace).orElse(null);
+            NamespaceDefinition current = namespaceRepository.findById(defaultNamespace).orElse(null);
             NamespaceDefinition wanted;
             if (current == null) {
                 wanted = NamespaceDefinition.create(defaultNamespace, null, defaultAdmins, Instant.now(clock), null);
@@ -125,7 +125,7 @@ public class DefaultNamespaceService implements NamespaceService {
                 for (Email admin : defaultAdmins) wanted = wanted.withAdmin(admin);
                 if (wanted == current) return current;
             }
-            namespaces.save(wanted);
+            namespaceRepository.save(wanted);
             return wanted;
         }
     }
@@ -133,13 +133,13 @@ public class DefaultNamespaceService implements NamespaceService {
     @Override
     public Optional<NamespaceDefinition> find(Namespace id) {
         if (defaultNamespace.equals(id)) return Optional.of(defaultDefinition());
-        return namespaces.findById(id);
+        return namespaceRepository.findById(id);
     }
 
     @Override
     public List<NamespaceDefinition> all() {
         defaultDefinition();
-        return namespaces.findAll();
+        return namespaceRepository.findAll();
     }
 
     @Override
@@ -159,7 +159,7 @@ public class DefaultNamespaceService implements NamespaceService {
     public List<NamespaceDefinition> forUser(UserId user) {
         List<NamespaceDefinition> out = new ArrayList<>();
         if (canAccess(user, defaultNamespace)) out.add(defaultDefinition());
-        for (NamespaceDefinition ns : namespaces.findFor(actor(user))) {
+        for (NamespaceDefinition ns : namespaceRepository.findFor(actor(user))) {
             if (!ns.id().equals(defaultNamespace)) out.add(ns);
         }
         return out;
@@ -220,7 +220,7 @@ public class DefaultNamespaceService implements NamespaceService {
             throw new IllegalArgumentException("'" + value + "' is reserved; pick another id");
         }
         Namespace namespace = new Namespace(value);
-        if (defaultNamespace.equals(namespace) || namespaces.findById(namespace).isPresent()) {
+        if (defaultNamespace.equals(namespace) || namespaceRepository.findById(namespace).isPresent()) {
             throw new IllegalArgumentException("Namespace '" + value + "' already exists");
         }
         String label = displayName == null || displayName.isBlank() ? null : displayName.strip();
@@ -228,7 +228,7 @@ public class DefaultNamespaceService implements NamespaceService {
         if (created.admins().isEmpty()) {
             throw new IllegalArgumentException("A namespace needs at least one admin");
         }
-        if (!namespaces.insert(created)) {
+        if (!namespaceRepository.insert(created)) {
             throw new IllegalArgumentException("Namespace '" + value + "' already exists");
         }
         return created;
@@ -260,7 +260,7 @@ public class DefaultNamespaceService implements NamespaceService {
         synchronized (lockFor(id)) {
             NamespaceDefinition ns = adminOnly(id, inviter, "invite into");
             NamespaceDefinition updated = ns.with(entry, role);
-            if (updated != ns) namespaces.save(updated);
+            if (updated != ns) namespaceRepository.save(updated);
             return updated;
         }
     }
@@ -271,7 +271,7 @@ public class DefaultNamespaceService implements NamespaceService {
         synchronized (lockFor(id)) {
             NamespaceDefinition ns = adminOnly(id, actor, "promote in");
             NamespaceDefinition updated = ns.withAdmin(entry);
-            if (updated != ns) namespaces.save(updated);
+            if (updated != ns) namespaceRepository.save(updated);
             return updated;
         }
     }
@@ -282,7 +282,7 @@ public class DefaultNamespaceService implements NamespaceService {
         synchronized (lockFor(id)) {
             NamespaceDefinition ns = adminOnly(id, actor, "demote in");
             NamespaceDefinition updated = ns.demote(entry);
-            if (updated != ns) namespaces.save(updated);
+            if (updated != ns) namespaceRepository.save(updated);
             return updated;
         }
     }
@@ -297,7 +297,7 @@ public class DefaultNamespaceService implements NamespaceService {
                 throw new IllegalArgumentException("Only an admin of '" + id.value() + "' removes other members");
             }
             NamespaceDefinition updated = ns.without(entry);
-            if (updated != ns) namespaces.save(updated);
+            if (updated != ns) namespaceRepository.save(updated);
             return updated;
         }
     }
@@ -309,7 +309,7 @@ public class DefaultNamespaceService implements NamespaceService {
             Email mine = ns.entryOf(actor(actor)).orElseThrow(
                     () -> new IllegalArgumentException("'" + actor.value() + "' is not a member of '" + id + "'"));
             NamespaceDefinition updated = ns.without(mine);
-            if (updated != ns) namespaces.save(updated);
+            if (updated != ns) namespaceRepository.save(updated);
             return updated;
         }
     }
@@ -335,7 +335,7 @@ public class DefaultNamespaceService implements NamespaceService {
                     throw new IllegalStateException("Could not remove the data of '" + id + "': " + e.getMessage(), e);
                 }
             }
-            namespaces.deleteById(id);
+            namespaceRepository.deleteById(id);
         }
     }
 
@@ -343,7 +343,7 @@ public class DefaultNamespaceService implements NamespaceService {
         synchronized (lockFor(id)) {
             NamespaceDefinition ns = adminOnly(id, actor, "rename");
             NamespaceDefinition updated = ns.withDisplayName(displayName == null || displayName.isBlank() ? null : displayName.strip());
-            namespaces.save(updated);
+            namespaceRepository.save(updated);
             return updated;
         }
     }
@@ -360,7 +360,7 @@ public class DefaultNamespaceService implements NamespaceService {
         EnvVarResolver.requireValid(environment);
         synchronized (lockFor(id)) {
             NamespaceDefinition updated = variablesOf(id, actor).withEnvironment(environment);
-            namespaces.save(updated);
+            namespaceRepository.save(updated);
             return updated;
         }
     }
@@ -373,7 +373,7 @@ public class DefaultNamespaceService implements NamespaceService {
             Map<String, String> merged = new LinkedHashMap<>(ns.environment());
             merged.put(name, value);
             NamespaceDefinition updated = ns.withEnvironment(merged);
-            namespaces.save(updated);
+            namespaceRepository.save(updated);
             return updated;
         }
     }
@@ -385,7 +385,7 @@ public class DefaultNamespaceService implements NamespaceService {
             Map<String, String> merged = new LinkedHashMap<>(ns.environment());
             if (merged.remove(name) == null) return Optional.empty();
             NamespaceDefinition updated = ns.withEnvironment(merged);
-            namespaces.save(updated);
+            namespaceRepository.save(updated);
             return Optional.of(updated);
         }
     }

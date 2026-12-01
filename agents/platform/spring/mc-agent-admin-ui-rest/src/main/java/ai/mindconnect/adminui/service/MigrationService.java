@@ -101,13 +101,13 @@ public class MigrationService {
     }
 
     private final LlmConfigRepository llmConfigRepository;
-    private final AgentManagement agents;
+    private final AgentManagement agentManagement;
     private final SkillRepository skillRepository;
     private final WorkflowDataRepository workflowDataRepository;
     private final ObjectMapper objectMapper;
     private final EncryptionHelper encryption;
     private final BundledSeeds seeds;
-    private final AgentFieldMapper agentFields;
+    private final AgentFieldMapper agentFieldMapper;
     /** Workflows carry {@code @class} type info — diffed and merged with the workflow stores' mapper. */
     private final ObjectMapper workflowMapper;
 
@@ -116,20 +116,20 @@ public class MigrationService {
      *                   it such keys cannot be compared and always count as different
      */
     public MigrationService(LlmConfigRepository llmConfigRepository,
-                            AgentManagement agents,
+                            AgentManagement agentManagement,
                             SkillRepository skillRepository,
                             WorkflowDataRepository workflowDataRepository,
                             ObjectMapper objectMapper,
                             Optional<EncryptionHelper> encryption,
                             JsonMapperFactory json) {
         this.llmConfigRepository = llmConfigRepository;
-        this.agents = agents;
+        this.agentManagement = agentManagement;
         this.skillRepository = skillRepository;
         this.workflowDataRepository = workflowDataRepository;
         this.objectMapper = objectMapper;
         this.encryption = encryption.orElseGet(EncryptionHelper::noEncryption);
         this.seeds = new BundledSeeds(objectMapper, json);
-        this.agentFields = new AgentFieldMapper(objectMapper);
+        this.agentFieldMapper = new AgentFieldMapper(objectMapper);
         this.workflowMapper = WorkflowObjectMapperFactory.create(json);
     }
 
@@ -160,9 +160,9 @@ public class MigrationService {
     private List<PendingMigration> pendingAgents() {
         List<PendingMigration> result = new ArrayList<>();
         for (BundledSeeds.Seed<ManagedAgent> seed : seeds.agents()) {
-            Optional<ManagedAgent> existing = agents.findByName(seed.name());
-            pendingFor(EntityType.AGENT, seed.name(), existing.map(agentFields::toFields).orElse(null),
-                    agentFields.toFields(seed.record()), objectMapper)
+            Optional<ManagedAgent> existing = agentManagement.findByName(seed.name());
+            pendingFor(EntityType.AGENT, seed.name(), existing.map(agentFieldMapper::toFields).orElse(null),
+                    agentFieldMapper.toFields(seed.record()), objectMapper)
                     .ifPresent(result::add);
         }
         return result;
@@ -248,12 +248,12 @@ public class MigrationService {
     private boolean applyAgent(String name) {
         Optional<ManagedAgent> incoming = bundledAgent(name);
         if (incoming.isEmpty()) return false;
-        Optional<ManagedAgent> stored = agents.findByName(name);
+        Optional<ManagedAgent> stored = agentManagement.findByName(name);
         if (stored.isEmpty()) {
-            agents.create(incoming.get());
+            agentManagement.create(incoming.get());
         } else {
-            ObjectNode fields = agentFields.toFields(incoming.get());
-            agents.update(stored.get().id(), stored.get().version(), current -> agentFields.withFields(current, fields));
+            ObjectNode fields = agentFieldMapper.toFields(incoming.get());
+            agentManagement.update(stored.get().id(), stored.get().version(), current -> agentFieldMapper.withFields(current, fields));
         }
         log.info("Applied migration for agent '{}'", name);
         return true;
@@ -306,11 +306,11 @@ public class MigrationService {
                     .map(merged -> { llmConfigRepository.save(merged); return true; })
                     .orElse(false);
             case AGENT -> bundledAgent(name)
-                    .flatMap(incoming -> agents.findByName(name)
-                            .flatMap(stored -> mergeField(agentFields.toFields(stored), agentFields.toFields(incoming),
+                    .flatMap(incoming -> agentManagement.findByName(name)
+                            .flatMap(stored -> mergeField(agentFieldMapper.toFields(stored), agentFieldMapper.toFields(incoming),
                                     field, ObjectNode.class, objectMapper)
-                                    .map(merged -> agents.update(stored.id(), stored.version(),
-                                            current -> agentFields.withFields(current, merged)))))
+                                    .map(merged -> agentManagement.update(stored.id(), stored.version(),
+                                            current -> agentFieldMapper.withFields(current, merged)))))
                     .isPresent();
             case SKILL -> false; // only ever NEW: nothing stored to merge into
             case WORKFLOW -> bundledWorkflow(name)

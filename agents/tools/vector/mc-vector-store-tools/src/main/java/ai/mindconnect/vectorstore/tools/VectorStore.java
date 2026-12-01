@@ -38,7 +38,7 @@ public final class VectorStore {
         }
     }
 
-    private final VectorStoreInstance settings;
+    private final VectorStoreInstance vectorStoreInstance;
     private final VectorStoreRegistry registry;
     private final EmbeddingIndex index;
     /** Resolved on first need: listing the members must work without an embedding config. */
@@ -46,9 +46,9 @@ public final class VectorStore {
     private final Function<List<String>, List<float[]>> embedder;
     private volatile String embeddingModel;
 
-    VectorStore(VectorStoreInstance settings, VectorStoreRegistry registry, EmbeddingIndex index,
+    VectorStore(VectorStoreInstance vectorStoreInstance, VectorStoreRegistry registry, EmbeddingIndex index,
                 Supplier<String> model, Function<List<String>, List<float[]>> embedder) {
-        this.settings = settings;
+        this.vectorStoreInstance = vectorStoreInstance;
         this.registry = registry;
         this.index = index;
         this.model = model;
@@ -56,11 +56,11 @@ public final class VectorStore {
     }
 
     public String name() {
-        return settings.name();
+        return vectorStoreInstance.name();
     }
 
     public VectorStoreInstance settings() {
-        return settings;
+        return vectorStoreInstance;
     }
 
     /** The key the index keeps this store's vectors under — the embedding model behind the store's config. */

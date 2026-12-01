@@ -25,11 +25,11 @@ public final class FileUsageDialogComponent implements UiComponent {
     private static final String BASE = "/admin/vector-stores";
 
     private final StoredFile file;
-    private final FileUsage usages;
+    private final FileUsage fileUsage;
 
-    public FileUsageDialogComponent(StoredFile file, FileUsage usages) {
+    public FileUsageDialogComponent(StoredFile file, FileUsage fileUsage) {
         this.file = file;
-        this.usages = usages;
+        this.fileUsage = fileUsage;
     }
 
     public static String readableSize(long bytes) {
@@ -50,7 +50,7 @@ public final class FileUsageDialogComponent implements UiComponent {
         body.child(UiText.of("vs-file-usage-meta", id + " · " + readableSize(file.size())
                 + (file.contentType() == null ? "" : " · " + file.contentType())).withCssClass("wf-run-meta"));
 
-        List<ManagedSession> chatsOfFile = usages.chatsOf(id);
+        List<ManagedSession> chatsOfFile = fileUsage.chatsOf(id);
         UiTable chats = UiTable.of("vs-file-chats", "Chats (" + chatsOfFile.size() + ")").stackOnMobile(true)
                 .column(UiTable.Column.text("title", "Chat"))
                 .column(UiTable.Column.text("started", "Started"))
@@ -65,7 +65,7 @@ public final class FileUsageDialogComponent implements UiComponent {
         }
         body.child(chatsOfFile.isEmpty() ? UiText.of("vs-file-no-chats", "Not attached to any of your chats.") : chats);
 
-        List<VectorStoreInstance> storesOfFile = usages.storesOf(id);
+        List<VectorStoreInstance> storesOfFile = fileUsage.storesOf(id);
         UiTable storeTable = UiTable.of("vs-file-stores", "Vector stores (" + storesOfFile.size() + ")")
                 .stackOnMobile(true)
                 .column(UiTable.Column.text("name", "Store"))

@@ -58,8 +58,8 @@ public class MindconnectSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    UserRecorder userRecorder(UserService users) {
-        return new UserRecorder(users);
+    UserRecorder userRecorder(UserService userService) {
+        return new UserRecorder(userService);
     }
 
     @Bean

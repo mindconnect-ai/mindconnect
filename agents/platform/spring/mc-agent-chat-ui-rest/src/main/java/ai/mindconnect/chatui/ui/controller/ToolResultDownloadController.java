@@ -31,11 +31,11 @@ public class ToolResultDownloadController {
 
     private static final String PATH = "/chat/api/sessions/{sessionId}/tool-results/{messageId}";
 
-    private final SessionManagement sessions;
+    private final SessionManagement sessionManagement;
     private final SessionOwnership ownership;
 
     public ToolResultDownloadController(PluginRegistry registry, SessionOwnership ownership) {
-        this.sessions = registry.get(SessionManagement.class);
+        this.sessionManagement = registry.get(SessionManagement.class);
         this.ownership = ownership;
     }
 
@@ -53,7 +53,7 @@ public class ToolResultDownloadController {
         if (ownership.owned(sessionId, user).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        return sessions.messages(SessionId.of(sessionIdValue)).stream()
+        return sessionManagement.messages(SessionId.of(sessionIdValue)).stream()
                 .filter(message -> messageId.equals(message.id()))
                 .map(ManagedMessage::message)
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)

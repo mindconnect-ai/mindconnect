@@ -51,11 +51,11 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
 
     @Override
     public CommandResult execute(CommandContext context) {
-        TurnService turns = context.runtime().sessionRuntime().turnService();
+        TurnService turnService = context.runtime().sessionRuntime().turnService();
         Session session = context.session(sessionId);
         // TurnService.answer delivers what it can match and reports the rest: checked first, an
         // unknown id delivers nothing.
-        Set<String> open = turns.openInterruptions(session.id()).stream().map(Interruption::id)
+        Set<String> open = turnService.openInterruptions(session.id()).stream().map(Interruption::id)
                 .collect(Collectors.toSet());
         answers.stream().map(InterruptionAnswer::interruptionId).filter(id -> !open.contains(id)).findFirst()
                 .ifPresent(unknown -> {
@@ -63,8 +63,8 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
                             + " has no open interruption " + unknown);
                 });
         return new TurnFollower(context, session).follow(() -> {
-            turns.answer(session.id(), answers);
-            return turns.unfinishedTurn(session.id()).map(Turn::id);
+            turnService.answer(session.id(), answers);
+            return turnService.unfinishedTurn(session.id()).map(Turn::id);
         });
     }
 }

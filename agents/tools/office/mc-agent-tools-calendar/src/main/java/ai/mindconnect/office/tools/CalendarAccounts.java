@@ -83,14 +83,14 @@ public class CalendarAccounts {
         if (provider == null || key == null) {
             throw new CalendarStoreException("That is not a calendar account of yours.");
         }
-        CalendarProvider opens = providers.get(provider);
-        if (opens == null) {
+        CalendarProvider calendarProvider = providers.get(provider);
+        if (calendarProvider == null) {
             throw new CalendarStoreException("\"" + provider + "\" is not a calendar this installation can open.");
         }
         ToolConnection connection = connections.resolve(user, provider, key)
                 .orElseThrow(() -> new CalendarStoreException(
                         "That calendar is not connected any more. Attach it again under "
                                 + "Connections in your profile."));
-        return opens.open(connection);
+        return calendarProvider.open(connection);
     }
 }

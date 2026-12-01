@@ -31,14 +31,14 @@ public final class FileMcpDiscoveryStore implements McpDiscoveryStore {
     private final Path storageDir;
     private final ScopeSupplier scope;
     private final ObjectMapper mapper;
-    private final McpDiscoveryJson discoveries;
+    private final McpDiscoveryJson mcpDiscoveryJson;
 
     public FileMcpDiscoveryStore(Path storageDir, ScopeSupplier scope, JsonMapperFactory json) {
         this.storageDir = storageDir.toAbsolutePath();
         this.scope = scope;
         this.mapper = json.create()
                 .enable(SerializationFeature.INDENT_OUTPUT);
-        this.discoveries = new McpDiscoveryJson(json);
+        this.mcpDiscoveryJson = new McpDiscoveryJson(json);
     }
 
     @Override
@@ -48,7 +48,7 @@ public final class FileMcpDiscoveryStore implements McpDiscoveryStore {
             return Optional.empty();
         }
         try {
-            return Optional.of(discoveries.read(mapper.readTree(file.toFile())));
+            return Optional.of(mcpDiscoveryJson.read(mapper.readTree(file.toFile())));
         } catch (IOException | RuntimeException e) {
             log.warn("MCP discovery cache {} unreadable: {}", file, e.toString());
             return Optional.empty();
@@ -60,7 +60,7 @@ public final class FileMcpDiscoveryStore implements McpDiscoveryStore {
         Path file = fileFor(server);
         try {
             AtomicFiles.write(file, out -> mapper.writeValue(out,
-                    discoveries.write(discovery, JsonNodeFactory.instance)));
+                    mcpDiscoveryJson.write(discovery, JsonNodeFactory.instance)));
         } catch (IOException e) {
             // A cache that cannot be written is a slow start-up, not a failure.
             log.warn("cannot write MCP discovery cache {}: {}", file, e.toString());

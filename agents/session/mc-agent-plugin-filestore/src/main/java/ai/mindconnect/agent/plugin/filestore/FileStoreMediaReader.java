@@ -18,17 +18,17 @@ final class FileStoreMediaReader implements MediaReader {
 
     private static final Logger log = LoggerFactory.getLogger(FileStoreMediaReader.class);
 
-    private final FileStore files;
+    private final FileStore fileStore;
 
-    FileStoreMediaReader(FileStore files) {
-        this.files = files;
+    FileStoreMediaReader(FileStore fileStore) {
+        this.fileStore = fileStore;
     }
 
     @Override
     public Optional<MediaSource.Inline> read(MediaSource.FileId file) {
         FileId id = FileId.of(file.fileId());
-        return files.find(id).flatMap(stored -> {
-            try (InputStream content = files.content(id)) {
+        return fileStore.find(id).flatMap(stored -> {
+            try (InputStream content = fileStore.content(id)) {
                 return Optional.of(new MediaSource.Inline(
                         Base64.getEncoder().encodeToString(content.readAllBytes()), stored.contentType()));
             } catch (IOException e) {

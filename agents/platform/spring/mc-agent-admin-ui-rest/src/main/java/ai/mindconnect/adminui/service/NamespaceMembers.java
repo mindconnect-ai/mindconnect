@@ -32,15 +32,15 @@ import java.util.Set;
 @Service
 public class NamespaceMembers {
 
-    private final NamespaceService namespaces;
-    private final UserService users;
+    private final NamespaceService namespaceService;
+    private final UserService userService;
     /** Told when a namespace is gone; absent on a host that seeds nothing. */
     private final ObjectProvider<NamespaceSeeding> seeding;
 
-    public NamespaceMembers(NamespaceService namespaces, UserService users,
+    public NamespaceMembers(NamespaceService namespaceService, UserService userService,
                             ObjectProvider<NamespaceSeeding> seeding) {
-        this.namespaces = Objects.requireNonNull(namespaces, "namespaces");
-        this.users = Objects.requireNonNull(users, "users");
+        this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
+        this.userService = Objects.requireNonNull(userService, "userService");
         this.seeding = seeding;
     }
 
@@ -57,8 +57,8 @@ public class NamespaceMembers {
      *                                  address is blank, malformed or already listed
      */
     public Email invite(Namespace namespace, UserId inviter, String email, NamespaceRole role) {
-        NamespaceDefinition ns = namespaces.isAdmin(inviter, namespace)
-                ? namespaces.find(namespace).orElse(null)
+        NamespaceDefinition ns = namespaceService.isAdmin(inviter, namespace)
+                ? namespaceService.find(namespace).orElse(null)
                 : null;
         if (ns == null) {
             throw new IllegalArgumentException("Only an admin of '" + namespace.value() + "' may invite into it");
@@ -67,37 +67,37 @@ public class NamespaceMembers {
         if (ns.admins().contains(address) || ns.users().contains(address)) {
             throw new IllegalArgumentException("'" + address + "' is already in '" + namespace.value() + "'");
         }
-        namespaces.invite(namespace, inviter, address, role);
+        namespaceService.invite(namespace, inviter, address, role);
         return address;
     }
 
     /** {@code actor} makes {@code entry} an admin of the namespace. */
     public void promote(Namespace namespace, UserId actor, String entry) {
-        namespaces.promote(namespace, actor, address(entry));
+        namespaceService.promote(namespace, actor, address(entry));
     }
 
     /** {@code actor} makes {@code entry} a user again; the creator stays an admin. */
     public void demote(Namespace namespace, UserId actor, String entry) {
-        namespaces.demote(namespace, actor, address(entry));
+        namespaceService.demote(namespace, actor, address(entry));
     }
 
     /** {@code actor} removes {@code entry}; that person's remembered choice moves on if it was this namespace. */
     public void remove(Namespace namespace, UserId actor, String entry) {
         Email address = address(entry);
-        namespaces.removeMember(namespace, actor, address);
+        namespaceService.removeMember(namespace, actor, address);
         forget(namespace, Set.of(address));
     }
 
     /** {@code actor} leaves; the creator cannot, only delete. */
     public void leave(Namespace namespace, UserId actor) {
-        namespaces.leave(namespace, actor);
-        forget(namespace, Set.of(namespaces.actor(actor).email()));
+        namespaceService.leave(namespace, actor);
+        forget(namespace, Set.of(namespaceService.actor(actor).email()));
     }
 
     /** Deletes the namespace with everything in it; every member's remembered choice moves on. */
     public void delete(Namespace namespace, UserId actor) {
-        Set<Email> listed = namespaces.find(namespace).map(NamespaceMembers::everyone).orElse(Set.of());
-        namespaces.delete(namespace, actor);
+        Set<Email> listed = namespaceService.find(namespace).map(NamespaceMembers::everyone).orElse(Set.of());
+        namespaceService.delete(namespace, actor);
         seeding.ifAvailable(seeded -> seeded.deleted(namespace));
         forget(namespace, listed);
     }
@@ -111,7 +111,7 @@ public class NamespaceMembers {
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("Enter the e-mail address of the person to invite");
         }
-        return namespaces.address(email);
+        return namespaceService.address(email);
     }
 
     private static Set<Email> everyone(NamespaceDefinition ns) {
@@ -131,10 +131,10 @@ public class NamespaceMembers {
      */
     private void forget(Namespace gone, Set<Email> entries) {
         if (entries.isEmpty()) return;
-        for (User user : users.all()) {
-            if (!entries.contains(namespaces.actor(user.id()).email())) continue;
-            if (users.activeNamespace(user.id()).filter(gone::equals).isPresent()) {
-                users.selectNamespace(user.id(), namespaces.defaultNamespace());
+        for (User user : userService.all()) {
+            if (!entries.contains(namespaceService.actor(user.id()).email())) continue;
+            if (userService.activeNamespace(user.id()).filter(gone::equals).isPresent()) {
+                userService.selectNamespace(user.id(), namespaceService.defaultNamespace());
             }
         }
     }

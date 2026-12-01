@@ -22,17 +22,17 @@ import java.util.Optional;
 /** The {@link UserService} of this module. */
 public class DefaultUserService implements UserService {
 
-    private final UserRepository users;
+    private final UserRepository userRepository;
     private final Clock clock;
     /** Every change of a record is read-modify-write of the whole document: one at a time per user, in this process. */
     private final Map<UserId, Object> locks = new ConcurrentHashMap<>();
 
-    public DefaultUserService(UserRepository users) {
-        this(users, Clock.systemUTC());
+    public DefaultUserService(UserRepository userRepository) {
+        this(userRepository, Clock.systemUTC());
     }
 
-    public DefaultUserService(UserRepository users, Clock clock) {
-        this.users = Objects.requireNonNull(users, "users");
+    public DefaultUserService(UserRepository userRepository, Clock clock) {
+        this.userRepository = Objects.requireNonNull(userRepository, "userRepository");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -46,10 +46,10 @@ public class DefaultUserService implements UserService {
 
     private User recordLoginLocked(UserId id, String subject, String issuer, String displayName, String email) {
         Instant now = clock.instant();
-        User existing = users.findById(id).orElse(null);
+        User existing = userRepository.findById(id).orElse(null);
         if (existing == null) {
             User created = new User(id, subject, issuer, displayName, email, now, now);
-            users.save(created);
+            userRepository.save(created);
             return created;
         }
         User merged = new User(id,
@@ -71,18 +71,18 @@ public class DefaultUserService implements UserService {
         User updated = new User(id, merged.subject(), merged.issuer(), merged.displayName(), merged.email(),
                 merged.createdAt() != null ? merged.createdAt() : now, now, merged.activeNamespace(),
                 merged.environment(), merged.timeZone());
-        users.save(updated);
+        userRepository.save(updated);
         return updated;
     }
 
     @Override
     public Optional<User> find(UserId id) {
-        return users.findById(id);
+        return userRepository.findById(id);
     }
 
     @Override
     public List<User> all() {
-        return users.findAll();
+        return userRepository.findAll();
     }
 
     @Override
@@ -90,21 +90,21 @@ public class DefaultUserService implements UserService {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(namespace, "namespace");
         synchronized (lockFor(id)) {
-            User existing = users.findById(id).orElse(null);
+            User existing = userRepository.findById(id).orElse(null);
             if (existing == null) {
                 Instant now = clock.instant();
-                users.save(new User(id, null, null, null, null, now, now, namespace.value()));
+                userRepository.save(new User(id, null, null, null, null, now, now, namespace.value()));
                 return;
             }
             if (!namespace.value().equals(existing.activeNamespace())) {
-                users.save(existing.withActiveNamespace(namespace.value()));
+                userRepository.save(existing.withActiveNamespace(namespace.value()));
             }
         }
     }
 
     @Override
     public Optional<Namespace> activeNamespace(UserId id) {
-        return users.findById(id).map(User::activeNamespace)
+        return userRepository.findById(id).map(User::activeNamespace)
                 .filter(value -> value != null && !value.isBlank())
                 .map(Namespace::new);
     }
@@ -147,17 +147,17 @@ public class DefaultUserService implements UserService {
     }
 
     private User saveEnvironment(UserId id, Map<String, String> environment) {
-        User existing = users.findById(id).orElse(null);
+        User existing = userRepository.findById(id).orElse(null);
         User updated = existing == null
                 ? new User(id, null, null, null, null, clock.instant(), clock.instant(), null, environment)
                 : existing.withEnvironment(environment);
-        users.save(updated);
+        userRepository.save(updated);
         return updated;
     }
 
     @Override
     public Map<String, String> environment(UserId id) {
-        return users.findById(id).map(User::environment).orElse(Map.of());
+        return userRepository.findById(id).map(User::environment).orElse(Map.of());
     }
 
     @Override
@@ -165,16 +165,16 @@ public class DefaultUserService implements UserService {
         Objects.requireNonNull(id, "id");
         String zone = timeZone == null || timeZone.isBlank() ? null : zoneId(timeZone);
         synchronized (lockFor(id)) {
-            User existing = users.findById(id).orElse(null);
+            User existing = userRepository.findById(id).orElse(null);
             if (existing == null) {
                 Instant now = clock.instant();
                 User created = new User(id, null, null, null, null, now, now, null, null, zone);
-                users.save(created);
+                userRepository.save(created);
                 return created;
             }
             if (Objects.equals(zone, existing.timeZone())) return existing;
             User updated = existing.withTimeZone(zone);
-            users.save(updated);
+            userRepository.save(updated);
             return updated;
         }
     }
@@ -183,7 +183,7 @@ public class DefaultUserService implements UserService {
     public Optional<String> adoptTimeZone(UserId id, String browserZone) {
         Objects.requireNonNull(id, "id");
         synchronized (lockFor(id)) {
-            User existing = users.findById(id).orElse(null);
+            User existing = userRepository.findById(id).orElse(null);
             if (existing == null) return Optional.empty();
             if (existing.timeZone() != null) return Optional.of(existing.timeZone());
             String zone;
@@ -192,14 +192,14 @@ public class DefaultUserService implements UserService {
             } catch (IllegalArgumentException e) {
                 return Optional.empty();
             }
-            users.save(existing.withTimeZone(zone));
+            userRepository.save(existing.withTimeZone(zone));
             return Optional.of(zone);
         }
     }
 
     @Override
     public Optional<String> timeZone(UserId id) {
-        return users.findById(id).map(User::timeZone);
+        return userRepository.findById(id).map(User::timeZone);
     }
 
     /** {@code value} as a zone id, normalised; refused with the reason when it is none. */

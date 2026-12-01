@@ -26,25 +26,25 @@ public final class TaskChannelBridge implements TaskListener {
     /** Default channel: every task of this queue on one stream. */
     public static final String ALL_TASKS = "tasks";
 
-    private final ChannelRegistry channels;
+    private final ChannelRegistry channelRegistry;
     private final Function<TaskRecord, String> route;
 
     /** All tasks on the {@link #ALL_TASKS} channel — the task-manager view. */
-    public static TaskChannelBridge global(ChannelRegistry channels) {
-        return new TaskChannelBridge(channels, task -> ALL_TASKS);
+    public static TaskChannelBridge global(ChannelRegistry channelRegistry) {
+        return new TaskChannelBridge(channelRegistry, task -> ALL_TASKS);
     }
 
     /**
      * Routes each event to a channel of your choosing — e.g. by task type or
      * by root, so a client can watch one run instead of the whole queue.
      */
-    public static TaskChannelBridge routed(ChannelRegistry channels,
+    public static TaskChannelBridge routed(ChannelRegistry channelRegistry,
                                            Function<TaskRecord, String> route) {
-        return new TaskChannelBridge(channels, route);
+        return new TaskChannelBridge(channelRegistry, route);
     }
 
-    private TaskChannelBridge(ChannelRegistry channels, Function<TaskRecord, String> route) {
-        this.channels = channels;
+    private TaskChannelBridge(ChannelRegistry channelRegistry, Function<TaskRecord, String> route) {
+        this.channelRegistry = channelRegistry;
         this.route = route;
     }
 
@@ -61,6 +61,6 @@ public final class TaskChannelBridge implements TaskListener {
     @Override public void onTerminal(TaskRecord task) { publish(TaskEvent.Type.TERMINAL, task); }
 
     private void publish(TaskEvent.Type type, TaskRecord task) {
-        channels.channel(route.apply(task)).publish(new TaskEvent(type, task));
+        channelRegistry.channel(route.apply(task)).publish(new TaskEvent(type, task));
     }
 }

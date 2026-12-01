@@ -23,16 +23,16 @@ import java.util.concurrent.ConcurrentHashMap;
 /** The {@link ConnectionService} of this module. */
 public class DefaultConnectionService implements ConnectionService {
 
-    private final ConnectionRepository connections;
+    private final ConnectionRepository connectionRepository;
     private final Clock clock;
     private final Map<UserId, Object> locks = new ConcurrentHashMap<>();
 
-    public DefaultConnectionService(ConnectionRepository connections) {
-        this(connections, Clock.systemUTC());
+    public DefaultConnectionService(ConnectionRepository connectionRepository) {
+        this(connectionRepository, Clock.systemUTC());
     }
 
-    public DefaultConnectionService(ConnectionRepository connections, Clock clock) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+    public DefaultConnectionService(ConnectionRepository connectionRepository, Clock clock) {
+        this.connectionRepository = Objects.requireNonNull(connectionRepository, "connectionRepository");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -41,7 +41,7 @@ public class DefaultConnectionService implements ConnectionService {
     @Override
     public List<Connection> of(UserId userId, String provider) {
         Objects.requireNonNull(userId, "userId");
-        return connections.findByUser(userId).stream()
+        return connectionRepository.findByUser(userId).stream()
                 .filter(c -> c.provider().equals(provider))
                 .sorted(defaultFirst())
                 .toList();
@@ -49,7 +49,7 @@ public class DefaultConnectionService implements ConnectionService {
 
     /** Everything {@code userId} has attached, grouped the same way. */
     public List<Connection> all(UserId userId) {
-        return connections.findByUser(userId).stream()
+        return connectionRepository.findByUser(userId).stream()
                 .sorted(Comparator.comparing(Connection::provider).thenComparing(defaultFirst()))
                 .toList();
     }
@@ -67,7 +67,7 @@ public class DefaultConnectionService implements ConnectionService {
 
     @Override
     public Optional<Connection> find(UserId userId, ConnectionId id) {
-        return connections.findById(id).filter(c -> c.userId().equals(userId));
+        return connectionRepository.findById(id).filter(c -> c.userId().equals(userId));
     }
 
     // ── writing ─────────────────────────────────────────────────────────────
@@ -83,7 +83,7 @@ public class DefaultConnectionService implements ConnectionService {
                             uniqueKey(existing, Connection.keyFrom(label)), clock.instant())
                     .label(label).credentials(split.credentials()).settings(split.settings())
                     .isDefault(existing.isEmpty()).build();
-            connections.save(created);
+            connectionRepository.save(created);
             return created;
         }
     }
@@ -98,18 +98,18 @@ public class DefaultConnectionService implements ConnectionService {
                             uniqueKey(existing, Connection.keyFrom(label)), clock.instant())
                     .label(label).credentials(credentials).settings(settings)
                     .isDefault(existing.isEmpty()).build();
-            connections.save(created);
+            connectionRepository.save(created);
             return created;
         }
     }
 
     @Override
     public Connection replaceCredentials(ConnectionId id, UserCredentials credentials) {
-        Connection owner = connections.findById(id).orElseThrow(() -> noSuch(id));
+        Connection owner = connectionRepository.findById(id).orElseThrow(() -> noSuch(id));
         synchronized (lockFor(owner.userId())) {
-            Connection stored = connections.findById(id).orElseThrow(() -> noSuch(id));
+            Connection stored = connectionRepository.findById(id).orElseThrow(() -> noSuch(id));
             Connection refreshed = stored.withCredentials(credentials, clock.instant());
-            connections.save(refreshed);
+            connectionRepository.save(refreshed);
             return refreshed;
         }
     }
@@ -136,7 +136,7 @@ public class DefaultConnectionService implements ConnectionService {
                 Connection updated = stored
                         .withValues(credentials, settings, clock.instant())
                         .withLabel(label == null || label.isBlank() ? stored.label() : label, clock.instant());
-                connections.save(updated);
+                connectionRepository.save(updated);
                 return updated;
             });
         }
@@ -149,7 +149,7 @@ public class DefaultConnectionService implements ConnectionService {
         synchronized (lockFor(userId)) {
             return find(userId, id).map(stored -> {
                 Connection renamed = stored.withLabel(label.strip(), clock.instant());
-                connections.save(renamed);
+                connectionRepository.save(renamed);
                 return renamed;
             });
         }
@@ -163,10 +163,10 @@ public class DefaultConnectionService implements ConnectionService {
             Instant now = clock.instant();
             for (Connection other : of(userId, target.provider())) {
                 if (other.isDefault() && !other.id().equals(id)) {
-                    connections.save(other.withDefault(false, now));
+                    connectionRepository.save(other.withDefault(false, now));
                 }
             }
-            connections.save(target.withDefault(true, now));
+            connectionRepository.save(target.withDefault(true, now));
             return true;
         }
     }
@@ -176,10 +176,10 @@ public class DefaultConnectionService implements ConnectionService {
         synchronized (lockFor(userId)) {
             Connection target = find(userId, id).orElse(null);
             if (target == null) return false;
-            connections.deleteById(id);
+            connectionRepository.deleteById(id);
             if (target.isDefault()) {
                 of(userId, target.provider()).stream().findFirst()
-                        .ifPresent(next -> connections.save(next.withDefault(true, clock.instant())));
+                        .ifPresent(next -> connectionRepository.save(next.withDefault(true, clock.instant())));
             }
             return true;
         }
@@ -187,20 +187,20 @@ public class DefaultConnectionService implements ConnectionService {
 
     @Override
     public void markUnusable(ConnectionId id, ConnectionState state, String detail) {
-        connections.findById(id).ifPresent(owner -> {
+        connectionRepository.findById(id).ifPresent(owner -> {
             synchronized (lockFor(owner.userId())) {
-                connections.findById(id).ifPresent(stored ->
-                        connections.save(stored.withState(state, detail, clock.instant())));
+                connectionRepository.findById(id).ifPresent(stored ->
+                        connectionRepository.save(stored.withState(state, detail, clock.instant())));
             }
         });
     }
 
     @Override
     public void markUsable(ConnectionId id) {
-        connections.findById(id).ifPresent(owner -> {
+        connectionRepository.findById(id).ifPresent(owner -> {
             synchronized (lockFor(owner.userId())) {
-                connections.findById(id).filter(c -> !c.usable()).ifPresent(stored ->
-                        connections.save(stored.withState(ConnectionState.CONNECTED, null, clock.instant())));
+                connectionRepository.findById(id).filter(c -> !c.usable()).ifPresent(stored ->
+                        connectionRepository.save(stored.withState(ConnectionState.CONNECTED, null, clock.instant())));
             }
         });
     }

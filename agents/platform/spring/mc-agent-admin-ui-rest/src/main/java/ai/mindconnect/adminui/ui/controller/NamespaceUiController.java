@@ -55,16 +55,16 @@ public class NamespaceUiController {
     /** Where a switch lands: the agents of the namespace just entered. */
     static final URI AFTER_SWITCH = URI.create("/admin/api/agents");
 
-    private final NamespaceService namespaces;
-    private final UserRepository users;
+    private final NamespaceService namespaceService;
+    private final UserRepository userRepository;
     private final UserService userService;
     private final NamespaceMembers members;
     private final ScopeSupplier scope;
 
-    public NamespaceUiController(NamespaceService namespaces, UserRepository users, UserService userService,
+    public NamespaceUiController(NamespaceService namespaceService, UserRepository userRepository, UserService userService,
                                  NamespaceMembers members, ScopeSupplier scope) {
-        this.namespaces = namespaces;
-        this.users = users;
+        this.namespaceService = namespaceService;
+        this.userRepository = userRepository;
         this.userService = userService;
         this.members = members;
         this.scope = scope;
@@ -86,7 +86,7 @@ public class NamespaceUiController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }
-        if (!namespaces.canAccess(me, target)) {
+        if (!namespaceService.canAccess(me, target)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         enter(request, me, target);
@@ -106,7 +106,7 @@ public class NamespaceUiController {
         FormBody body = new FormBody(raw);
         NamespaceDefinition created;
         try {
-            created = namespaces.create(body.str("id"), body.str("displayName"), userId(user));
+            created = namespaceService.create(body.str("id"), body.str("displayName"), userId(user));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.ok(dialog(CREATE_DIALOG_ID, "New namespace", NamespacesPage.createForm(e.getMessage())));
         }
@@ -126,8 +126,8 @@ public class NamespaceUiController {
     public UiPatch newVariable(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
         Namespace namespace = new Namespace(id);
-        return namespaces.find(namespace)
-                .filter(ns -> ns.isAdmin(namespaces.actor(me)))
+        return namespaceService.find(namespace)
+                .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
                 .map(ns -> dialog(ENVIRONMENT_DIALOG_ID, "Add variable to " + ns.label(), environmentForm(id, null)))
                 .orElseGet(() -> UiPatch.of().toast(UiToast.error("Only an admin of '" + id + "' sets its variables.")
                         .title("Not yours to configure")));
@@ -147,7 +147,7 @@ public class NamespaceUiController {
         String name = body.str("name") == null ? null : body.str("name").strip();
         NamespaceDefinition updated;
         try {
-            updated = namespaces.putVariable(namespace, me, name, body.str("value"));
+            updated = namespaceService.putVariable(namespace, me, name, body.str("value"));
         } catch (IllegalArgumentException e) {
             return dialog(ENVIRONMENT_DIALOG_ID, "Add variable to " + id, environmentForm(id, e.getMessage()));
         }
@@ -164,7 +164,7 @@ public class NamespaceUiController {
         Namespace namespace = new Namespace(id);
         NamespaceDefinition updated;
         try {
-            updated = namespaces.removeVariable(namespace, me, name).orElse(null);
+            updated = namespaceService.removeVariable(namespace, me, name).orElse(null);
         } catch (IllegalArgumentException e) {
             return UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not removed"));
         }
@@ -269,7 +269,7 @@ public class NamespaceUiController {
 
     private ResponseEntity<Object> afterLeaving(HttpServletRequest request, UserId me, Namespace left, UiToast toast) {
         if (left.equals(scope.namespace())) {
-            enter(request, me, namespaces.defaultNamespace());
+            enter(request, me, namespaceService.defaultNamespace());
             return ResponseEntity.status(HttpStatus.SEE_OTHER).location(AFTER_SWITCH).build();
         }
         return ResponseEntity.ok(page(me).toast(toast));
@@ -282,8 +282,8 @@ public class NamespaceUiController {
     }
 
     private UiPage page(UserId me) {
-        return new NamespacesPage(namespaces.actor(me), scope.namespace(), namespaces.defaultNamespace(),
-                namespaces.defaultIsOpen(), namespaces.forUser(me), users.findAll()).render();
+        return new NamespacesPage(namespaceService.actor(me), scope.namespace(), namespaceService.defaultNamespace(),
+                namespaceService.defaultIsOpen(), namespaceService.forUser(me), userRepository.findAll()).render();
     }
 
 

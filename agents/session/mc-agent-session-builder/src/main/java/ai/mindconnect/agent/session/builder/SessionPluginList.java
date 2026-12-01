@@ -60,21 +60,21 @@ final class SessionPluginList {
             plugins.add(Plugin.of("approval-memory", into -> into.provide(ApprovalMemory.class, () -> approvalMemory)));
         }
         // Agents, skills, tools and guards handed over in code: a resolver each, beside those of other sources.
-        AgentResolver agents = AgentResolver.of(part.agents.toArray(AgentDefinition[]::new));
-        SkillResolver skills = SkillResolver.of(part.skills.toArray(SkillDefinition[]::new));
-        ToolResolver tools = ToolResolver.of(part.tools);
-        GuardResolver guards = GuardResolver.of(part.inputGuards, part.outputGuards);
+        AgentResolver agentResolver = AgentResolver.of(part.agents.toArray(AgentDefinition[]::new));
+        SkillResolver skillResolver = SkillResolver.of(part.skills.toArray(SkillDefinition[]::new));
+        ToolResolver toolResolver = ToolResolver.of(part.tools);
+        GuardResolver guardResolver = GuardResolver.of(part.inputGuards, part.outputGuards);
         // A tool handed over in code that no agent names is offered to none: said once, at the first turn.
         UnnamedToolWarning unnamed = new UnnamedToolWarning(
-                () -> tools.toolDefinitions().stream().map(ToolDefinition::name).toList());
+                () -> toolResolver.toolDefinitions().stream().map(ToolDefinition::name).toList());
         List<AgentDefinition> subAgents = List.copyOf(part.agents);
         plugins.add(Plugin.of("source-in-memory", into -> {
             into.listen(SessionHook.TOOL_OFFER, (context, offered) -> unnamed.check(
                     Stream.concat(Stream.of(context.agent()), subAgents.stream()).toList()));
-            into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(agents));
-            into.contribute(SessionSkillResolver.class, SessionSkillResolver.of(skills));
-            into.contribute(SessionToolResolver.class, SessionToolResolver.of(tools));
-            into.contribute(GuardResolver.class, guards);
+            into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(agentResolver));
+            into.contribute(SessionSkillResolver.class, SessionSkillResolver.of(skillResolver));
+            into.contribute(SessionToolResolver.class, SessionToolResolver.of(toolResolver));
+            into.contribute(GuardResolver.class, guardResolver);
         }));
         plugins.add(Plugin.of("prompt-renderer", into -> into.provide(PromptRenderer.class, () -> renderer)));
         plugins.addAll(DefaultPlugin.of());

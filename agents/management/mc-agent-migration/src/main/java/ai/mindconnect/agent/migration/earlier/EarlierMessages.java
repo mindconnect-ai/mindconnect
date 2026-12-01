@@ -38,7 +38,7 @@ final class EarlierMessages {
     private static final String THINKING_BLOCKS = "llm.thinkingBlocks";
     private static final TypeReference<Map<String, Object>> OBJECT = new TypeReference<>() { };
 
-    private final TurnMessageConverter turnMessages = new TurnMessageConverter();
+    private final TurnMessageConverter turnMessageConverter = new TurnMessageConverter();
     private final ObjectMapper json;
 
     EarlierMessages(ObjectMapper json) {
@@ -104,7 +104,7 @@ final class EarlierMessages {
                             ? metadata.remove(CONTENT) : List.of(Map.of("kind", "text", "text", text)));
                     written.put("toolCalls", List.of());
                     written.put("metadata", metadata);
-                    yield turnMessages.fromJson(written);
+                    yield turnMessageConverter.fromJson(written);
                 }
             };
             long place = stored.get("sequenceNum") instanceof Number number ? number.longValue() : 0;

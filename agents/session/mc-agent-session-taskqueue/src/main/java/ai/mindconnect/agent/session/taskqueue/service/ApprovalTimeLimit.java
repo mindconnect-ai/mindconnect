@@ -34,18 +34,18 @@ final class ApprovalTimeLimit implements TaskWorker {
 
     private final TaskQueue queue;
     private final Duration limit;
-    private final TurnTaskMapper turns;
+    private final TurnTaskMapper turnTaskMapper;
     private final InterruptionAnswerDispatcher answerDispatcher;
 
     /**
      * @param limit how long an approval waits; {@link Duration#ZERO} rejects at once, a negative
      *              duration sets no limit
      */
-    ApprovalTimeLimit(TaskQueue queue, Duration limit, TurnTaskMapper turns,
+    ApprovalTimeLimit(TaskQueue queue, Duration limit, TurnTaskMapper turnTaskMapper,
                       InterruptionAnswerDispatcher answerDispatcher) {
         this.queue = queue;
         this.limit = limit;
-        this.turns = turns;
+        this.turnTaskMapper = turnTaskMapper;
         this.answerDispatcher = answerDispatcher;
     }
 
@@ -85,7 +85,7 @@ final class ApprovalTimeLimit implements TaskWorker {
         Map<String, Object> payload = taskContext.task().payload();
         String callId = (String) payload.get(CALL_ID);
         String note = noteFor(Duration.parse((String) payload.get(LIMIT)));
-        turns.turn(TurnId.of((String) payload.get(TURN_ID)))
+        turnTaskMapper.turn(TurnId.of((String) payload.get(TURN_ID)))
                 .filter(turn -> !turn.status().isFinal())
                 .ifPresent(turn -> answerDispatcher.timeLimitPassed(turn, callId, note));
         return TaskOutcome.done("");

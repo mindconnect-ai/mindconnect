@@ -84,12 +84,12 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
 
     @Override
     public CommandResult execute(CommandContext context) {
-        SessionManagement sessions = context.runtime().sessionManagement();
+        SessionManagement sessionManagement = context.runtime().sessionManagement();
         ManagedSession session = context.managedSession(sessionId);
-        SessionSummary summary = SessionSummary.of(session, sessions);
-        List<SessionSummary> children = sessions.children(session.id()).stream()
-                .map(child -> SessionSummary.of(child, sessions)).toList();
-        List<Message> said = messages ? said(sessions.messages(session.id())) : null;
+        SessionSummary summary = SessionSummary.of(session, sessionManagement);
+        List<SessionSummary> children = sessionManagement.children(session.id()).stream()
+                .map(child -> SessionSummary.of(child, sessionManagement)).toList();
+        List<Message> said = messages ? said(sessionManagement.messages(session.id())) : null;
         SessionUsageSummary usage = usage(context);
         List<String> lines = new ArrayList<>(List.of(summary.lines(), usage.lines()));
         if (!children.isEmpty()) {
@@ -106,9 +106,9 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
     private SessionUsageSummary usage(CommandContext context) {
         SessionRuntime runtime = context.runtime().sessionRuntime();
         Session session = context.session(sessionId);
-        SessionUsage includingChildSessions = runtime.usageIncludingChildSessions(session.id());
-        return SessionUsageSummary.of(runtime.usage(session.id()), includingChildSessions,
-                ConfiguredPrice.cost(context.home(), includingChildSessions));
+        SessionUsage usageWithChildren = runtime.usageIncludingChildSessions(session.id());
+        return SessionUsageSummary.of(runtime.usage(session.id()), usageWithChildren,
+                ConfiguredPrice.cost(context.home(), usageWithChildren));
     }
 
     private static List<Message> said(List<ManagedMessage> stored) {

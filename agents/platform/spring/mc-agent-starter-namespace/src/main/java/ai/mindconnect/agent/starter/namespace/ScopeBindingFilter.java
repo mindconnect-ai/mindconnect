@@ -51,25 +51,25 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(ScopeBindingFilter.class);
 
     private final ScopeSupplier scope;
-    private final NamespaceService namespaces;
+    private final NamespaceService namespaceService;
     /** Where a user's last choice is kept; null when the host has no user records. */
-    private final UserService users;
+    private final UserService userService;
     /** Which host stands for which namespace; never null, empty for an installation without brands. */
     private final HostNamespaces hosts;
 
-    public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaces) {
-        this(scope, namespaces, null);
+    public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService) {
+        this(scope, namespaceService, null);
     }
 
-    public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaces, UserService users) {
-        this(scope, namespaces, users, HostNamespaces.none());
+    public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService, UserService userService) {
+        this(scope, namespaceService, userService, HostNamespaces.none());
     }
 
-    public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaces, UserService users,
+    public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService, UserService userService,
                               HostNamespaces hosts) {
         this.scope = Objects.requireNonNull(scope, "scope");
-        this.namespaces = Objects.requireNonNull(namespaces, "namespaces");
-        this.users = users;
+        this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
+        this.userService = userService;
         this.hosts = hosts == null ? HostNamespaces.none() : hosts;
     }
 
@@ -173,7 +173,7 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
         // reachable here belongs to it as well: its own namespace, and the
         // namespaces the people working under it created.
         Namespace brand = hosts.namespaceOf(request.getServerName()).orElse(null);
-        Namespace fallback = brand != null ? brand : namespaces.defaultNamespace();
+        Namespace fallback = brand != null ? brand : namespaceService.defaultNamespace();
         Namespace namespace;
         if (user == null) {
             namespace = fallback;
@@ -186,7 +186,7 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
                         "This address does not serve namespace '" + namespace.value() + "'");
                 return;
             }
-            if (!namespaces.canAccess(user, namespace)) {
+            if (!namespaceService.canAccess(user, namespace)) {
                 log.debug("{} may not work in namespace '{}'", user.value(), namespace.value());
                 response.sendError(HttpServletResponse.SC_FORBIDDEN,
                         "You are not a member of namespace '" + namespace.value() + "'");
@@ -199,7 +199,7 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
             // Falling into either unchecked would let somebody this
             // installation lists nowhere work there — through the API, which
             // sees no onboarding and no error page.
-            if (!namespaces.canAccess(user, namespace) && !worksWithoutANamespace(request)) {
+            if (!namespaceService.canAccess(user, namespace) && !worksWithoutANamespace(request)) {
                 log.debug("{} is in no namespace this address serves", user.value());
                 response.sendError(HttpServletResponse.SC_FORBIDDEN,
                         "Your account is not in any namespace of this installation");
@@ -239,8 +239,8 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
             if (reachableHere(user, selected.get(), brand)) return selected;
             NamespaceSelection.clear(request);
         }
-        if (users == null) return Optional.empty();
-        Optional<Namespace> remembered = users.activeNamespace(user);
+        if (userService == null) return Optional.empty();
+        Optional<Namespace> remembered = userService.activeNamespace(user);
         if (remembered.isPresent() && reachableHere(user, remembered.get(), brand)) {
             NamespaceSelection.rememberIfSession(request, remembered.get());
             return remembered;
@@ -254,7 +254,7 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
      * address does not carry over to this one.
      */
     private boolean reachableHere(UserId user, Namespace namespace, Namespace brand) {
-        return servedHere(namespace, brand) && namespaces.canAccess(user, namespace);
+        return servedHere(namespace, brand) && namespaceService.canAccess(user, namespace);
     }
 
     /**
@@ -270,7 +270,7 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
     private boolean servedHere(Namespace namespace, Namespace brand) {
         if (namespace.equals(brand)) return true;
         if (hosts.bound().contains(namespace)) return false;
-        return namespaces.find(namespace)
+        return namespaceService.find(namespace)
                 .map(definition -> definition.belongsTo(brand))
                 .orElseGet(() -> brand == null);
     }

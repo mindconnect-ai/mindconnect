@@ -55,7 +55,7 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
     private final McpServerRepository repository;
     private final ScopeSupplier scope;
     private final McpProxy proxy;
-    private final McpSessionRegistry sessions;
+    private final McpSessionRegistry mcpSessionRegistry;
     private final McpDiscoveryCache discoveryCache;
     private final McpTargetEndpoints endpoints;
 
@@ -76,16 +76,16 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
 
     public LocalMcpGateway(McpServerRepository repository,
                            McpProxy proxy,
-                           McpSessionRegistry sessions,
-                           McpDiscoveryStore discoveries,
+                           McpSessionRegistry mcpSessionRegistry,
+                           McpDiscoveryStore mcpDiscoveryStore,
                            ScopeSupplier scope,
                            String containerRuntime,
                            McpStartPolicy startPolicy) {
         this.repository = repository;
         this.scope = scope;
         this.proxy = proxy;
-        this.sessions = sessions;
-        this.discoveryCache = new McpDiscoveryCache(discoveries);
+        this.mcpSessionRegistry = mcpSessionRegistry;
+        this.discoveryCache = new McpDiscoveryCache(mcpDiscoveryStore);
         // Where containers may not start, no container runtime is looked for.
         String containerBinary = startPolicy.allowDocker()
                 ? ContainerBinary.detect(containerRuntime).orElse(null)
@@ -123,7 +123,7 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
         String key = providerKey(server);
         try {
             pooled.add(key);
-            McpConnection connection = sessions.getOrOpen(caller.connectionKey(), key, endpoint);
+            McpConnection connection = mcpSessionRegistry.getOrOpen(caller.connectionKey(), key, endpoint);
             return connection.callTool(toolName, arguments);
         } catch (McpGatewayException e) {
             throw e;
@@ -135,7 +135,7 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
 
     @Override
     public void release(McpCaller caller) {
-        sessions.closeSession(caller.connectionKey());
+        mcpSessionRegistry.closeSession(caller.connectionKey());
     }
 
     /**
@@ -144,7 +144,7 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
      */
     @Override
     public void close() {
-        pooled.forEach(sessions::closeServer);
+        pooled.forEach(mcpSessionRegistry::closeServer);
         pooled.clear();
     }
 
@@ -159,7 +159,7 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
         cachedAtVersion.remove(namespace.value());
         pooled.removeIf(key -> {
             if (!key.startsWith(prefix)) return false;
-            sessions.closeServer(key);
+            mcpSessionRegistry.closeServer(key);
             return true;
         });
         discoveryGeneration.incrementAndGet();
@@ -190,7 +190,7 @@ public final class LocalMcpGateway implements McpGateway, AutoCloseable {
         String key = providerKey(server);
         toolsByServer.remove(key);
         discoveryCache.invalidate(server);
-        sessions.closeServer(key);
+        mcpSessionRegistry.closeServer(key);
         pooled.remove(key);
         // Last: a lookup that read the version before this line sees the new
         // one next time and rebuilds; one that reads it after this line finds

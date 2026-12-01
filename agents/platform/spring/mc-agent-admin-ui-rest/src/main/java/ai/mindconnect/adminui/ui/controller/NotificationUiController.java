@@ -51,12 +51,12 @@ public class NotificationUiController {
         this(notifications::getIfAvailable, Clock.systemUTC());
     }
 
-    NotificationUiController(NotificationService notifications, Clock clock) {
-        this(always(Objects.requireNonNull(notifications, "notifications")), clock);
+    NotificationUiController(NotificationService notificationService, Clock clock) {
+        this(always(Objects.requireNonNull(notificationService, "notificationService")), clock);
     }
 
-    private static Supplier<NotificationService> always(NotificationService notifications) {
-        return () -> notifications;
+    private static Supplier<NotificationService> always(NotificationService notificationService) {
+        return () -> notificationService;
     }
 
     private NotificationUiController(Supplier<NotificationService> notifications, Clock clock) {

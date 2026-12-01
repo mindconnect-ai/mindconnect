@@ -40,7 +40,7 @@ public final class McpGatewayPlugin implements Plugin {
             "whether MCP servers registered as a container start on this machine").defaultsTo(false);
 
     private McpServerRepository repository;
-    private McpSessionRegistry connections;
+    private McpSessionRegistry mcpSessionRegistry;
     private LocalMcpGateway gateway;
 
     @Override
@@ -68,7 +68,7 @@ public final class McpGatewayPlugin implements Plugin {
     public synchronized void close() {
         if (gateway != null) {
             gateway.close();
-            connections.shutdown();
+            mcpSessionRegistry.shutdown();
         }
     }
 
@@ -76,11 +76,11 @@ public final class McpGatewayPlugin implements Plugin {
     private synchronized LocalMcpGateway gateway(PluginRegistry registry) {
         if (gateway == null) {
             ScopeSupplier scope = registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local);
-            McpStoreFactory stores = registry.get(McpStoreFactory.class);
+            McpStoreFactory mcpStoreFactory = registry.get(McpStoreFactory.class);
             McpProxy proxy = new SdkMcpProxy();
-            repository = stores.serverRepository(scope);
-            connections = new McpSessionRegistry(proxy);
-            gateway = new LocalMcpGateway(repository, proxy, connections, stores.discoveryStore(scope), scope, "auto",
+            repository = mcpStoreFactory.serverRepository(scope);
+            mcpSessionRegistry = new McpSessionRegistry(proxy);
+            gateway = new LocalMcpGateway(repository, proxy, mcpSessionRegistry, mcpStoreFactory.discoveryStore(scope), scope, "auto",
                     new McpStartPolicy(registry.setting(ALLOW_PROCESS), registry.setting(ALLOW_DOCKER)));
         }
         return gateway;

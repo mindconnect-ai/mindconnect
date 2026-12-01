@@ -17,9 +17,9 @@ public class LlmConfigServiceConfig {
 
     /** A host without a price store keeps no prices; the configs are saved without them. */
     @Bean
-    LlmConfigService llmConfigService(LlmConfigRepository configs, ObjectProvider<LlmPriceRepository> prices) {
+    LlmConfigService llmConfigService(LlmConfigRepository llmConfigRepository, ObjectProvider<LlmPriceRepository> prices) {
         LlmPriceRepository priceRepository = prices.getIfAvailable();
-        return new LlmConfigService(configs,
-                priceRepository == null ? null : new LlmPriceService(priceRepository, configs));
+        return new LlmConfigService(llmConfigRepository,
+                priceRepository == null ? null : new LlmPriceService(priceRepository, llmConfigRepository));
     }
 }

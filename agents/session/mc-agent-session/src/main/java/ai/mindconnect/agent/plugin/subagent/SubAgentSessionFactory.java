@@ -33,17 +33,17 @@ import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
  */
 final class SubAgentSessionFactory implements ChildSessionFactory {
 
-    private final SessionAgentResolver agents;
+    private final SessionAgentResolver sessionAgentResolver;
     private final Supplier<List<SessionSubAgentSource>> projects;
     private final Supplier<SessionService> sessions;
     private final Supplier<SessionRepository> sessionRepository;
     private final Predicate<String> inherited;
     private final int maxDepth;
 
-    SubAgentSessionFactory(SessionAgentResolver agents, Supplier<List<SessionSubAgentSource>> projects,
+    SubAgentSessionFactory(SessionAgentResolver sessionAgentResolver, Supplier<List<SessionSubAgentSource>> projects,
                            Supplier<SessionService> sessions, Supplier<SessionRepository> sessionRepository,
                            Predicate<String> inherited, int maxDepth) {
-        this.agents = agents;
+        this.sessionAgentResolver = sessionAgentResolver;
         this.projects = projects;
         this.sessions = sessions;
         this.sessionRepository = sessionRepository;
@@ -54,7 +54,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
     @Override
     public List<Session> open(List<AgentTask> agentTasks, AgentDefinition caller, Session callerSession,
                               String callId) {
-        AgentResolver callable = SubAgentPlugin.subAgentsCallableBy(caller, callerSession, agents, projects);
+        AgentResolver callable = SubAgentPlugin.subAgentsCallableBy(caller, callerSession, sessionAgentResolver, projects);
         List<AgentDefinition> called = new ArrayList<>();
         for (AgentTask agentTask : agentTasks) {
             AgentDefinition named = callable.resolve(agentTask.agentName()).orElseThrow(() ->

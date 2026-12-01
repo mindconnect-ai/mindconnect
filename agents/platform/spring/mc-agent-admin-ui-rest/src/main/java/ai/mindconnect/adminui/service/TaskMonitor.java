@@ -135,7 +135,7 @@ public class TaskMonitor implements TaskListener {
      * its session up there would open that namespace's stores again — with file persistence, its
      * directory.
      */
-    private final NamespaceService namespaces;
+    private final NamespaceService namespaceService;
 
     /** A host without namespaces — lookups run wherever the repositories are bound. */
     public TaskMonitor(LocalTaskQueue queue, PluginRegistry registry) {
@@ -153,11 +153,11 @@ public class TaskMonitor implements TaskListener {
     TaskMonitor(LocalTaskQueue queue,
                 PluginRegistry registry,
                 ScopeSupplier scope,
-                NamespaceService namespaces) {
+                NamespaceService namespaceService) {
         this.queue = queue;
         this.registry = registry;
         this.scope = scope;
-        this.namespaces = namespaces;
+        this.namespaceService = namespaceService;
         queue.addListener(this);
     }
 
@@ -316,9 +316,9 @@ public class TaskMonitor implements TaskListener {
 
     /** Whether {@code namespace} is still there; without a namespace service every one is. */
     private boolean exists(ai.mindconnect.agent.scope.Namespace namespace) {
-        if (namespaces == null) return true;
+        if (namespaceService == null) return true;
         try {
-            return namespaces.find(namespace).isPresent();
+            return namespaceService.find(namespace).isPresent();
         } catch (RuntimeException e) {
             return false;                            // unknown is not a reason to open its stores
         }

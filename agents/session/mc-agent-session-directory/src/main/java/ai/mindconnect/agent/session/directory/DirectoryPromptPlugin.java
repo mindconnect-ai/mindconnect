@@ -46,14 +46,14 @@ public final class DirectoryPromptPlugin implements Plugin {
             }
         };
         registry.after(SessionHook.INSTRUCTIONS, (context, text) -> {
-            InstructionFileReader instructions = reader.get();
+            InstructionFileReader instructionFileReader = reader.get();
             Session session = context.session();
             String working = session.metadata().get(Session.WORKING_DIRECTORY) instanceof String dir
                     && !dir.isBlank() ? dir : null;
             // The user's before the project's: the more specific one has the last word.
             return text + workingDirectory(working, additional(session))
-                    + instructions.userSection(session.userId() == null ? null : session.userId().value())
-                    + instructions.projectSection(working);
+                    + instructionFileReader.userSection(session.userId() == null ? null : session.userId().value())
+                    + instructionFileReader.projectSection(working);
         });
     }
 

@@ -219,12 +219,12 @@ final class CalendarTools {
                                         .or(() -> store.calendars().stream().filter(UserCalendar::writable).findFirst())
                                         .map(UserCalendar::id)
                                         .orElseThrow(() -> new Refused(account.id() + " has no calendar to write to.")));
-                        Fitted reminders = fit(account, store, asked);
+                        Fitted reminderFit = fit(account, store, asked);
                         String id = store.create(new EventDraft(calendar, required(args, "title"), when,
                                 str(args, "location"), str(args, "notes"), list(args, "attendees"),
-                                reminders.write()));
+                                reminderFit.write()));
                         return "Created \"" + str(args, "title") + "\" in " + account.id() + " (id " + id + ")."
-                                + reminders.says();
+                                + reminderFit.says();
                     }
                 });
     }
@@ -257,7 +257,7 @@ final class CalendarTools {
                     String calendar = required(args, "calendar");
                     List<Integer> asked = reminders(args);
                     try (CalendarStore store = calendars.open(user, account.id())) {
-                        Fitted reminders = fit(account, store, asked);
+                        Fitted reminderFit = fit(account, store, asked);
                         CalendarEvent was = store.read(calendar, required(args, "id"));
                         EventTime when = was.when();
                         String start = str(args, "start");
@@ -284,9 +284,9 @@ final class CalendarTools {
                                 args.containsKey("notes") ? str(args, "notes") : was.notes(),
                                 args.containsKey("attendees") ? list(args, "attendees")
                                         : was.attendees() == null ? List.of() : was.attendees(),
-                                reminders.write());
+                                reminderFit.write());
                         store.update(calendar, was.id(), draft);
-                        return "Changed \"" + draft.title() + "\"." + reminders.says();
+                        return "Changed \"" + draft.title() + "\"." + reminderFit.says();
                     }
                 });
     }

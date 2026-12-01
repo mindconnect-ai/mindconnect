@@ -31,12 +31,12 @@ final class CallDecisionLog {
     /** The decisions as a turn task's state holds them; an empty state is no decisions. */
     @SuppressWarnings("unchecked")
     static CallDecisionLog fromState(Object state) {
-        CallDecisionLog decisions = new CallDecisionLog();
+        CallDecisionLog callDecisionLog = new CallDecisionLog();
         if (state instanceof Map<?, ?> stored) {
             stored.forEach((callId, decision) ->
-                    decisions.byCallId.put((String) callId, new LinkedHashMap<>((Map<String, Object>) decision)));
+                    callDecisionLog.byCallId.put((String) callId, new LinkedHashMap<>((Map<String, Object>) decision)));
         }
-        return decisions;
+        return callDecisionLog;
     }
 
     Map<String, Object> toState() {

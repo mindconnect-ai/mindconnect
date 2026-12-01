@@ -26,15 +26,15 @@ import java.util.List;
 public class ClusterUiController {
 
     private final ClusterDashboardRenderer dashboard;
-    private final WorkerProcessManager workers;
+    private final WorkerProcessManager workerProcessManager;
     private final TaskQueue queue;
     private final TaskStore store;
     private final ClusterProperties cluster;
 
-    public ClusterUiController(ClusterDashboardRenderer dashboard, WorkerProcessManager workers,
+    public ClusterUiController(ClusterDashboardRenderer dashboard, WorkerProcessManager workerProcessManager,
                                TaskQueue queue, TaskStore store, ClusterProperties cluster) {
         this.dashboard = dashboard;
-        this.workers = workers;
+        this.workerProcessManager = workerProcessManager;
         this.queue = queue;
         this.store = store;
         this.cluster = cluster;
@@ -79,20 +79,20 @@ public class ClusterUiController {
 
     @PostMapping("/workers/start")
     public UiPatch start() {
-        int port = workers.startWorker();
+        int port = workerProcessManager.startWorker();
         return dashboard.patch().toast(UiToast.success("Starting worker :" + port));
     }
 
     @PostMapping("/workers/{port}/stop")
     public UiPatch stop(@PathVariable int port) {
-        return workers.stopWorker(port)
+        return workerProcessManager.stopWorker(port)
                 ? dashboard.patch().toast(UiToast.info("Stopped worker :" + port))
                 : dashboard.patch().toast(UiToast.warn("No worker :" + port));
     }
 
     @PostMapping("/workers/{port}/kill")
     public UiPatch kill(@PathVariable int port) {
-        return workers.killWorker(port)
+        return workerProcessManager.killWorker(port)
                 ? dashboard.patch().toast(UiToast.warn("Killed worker :" + port
                         + " — its running tasks move on when the lease ("
                         + cluster.lease().toSeconds() + "s) expires"))
@@ -102,7 +102,7 @@ public class ClusterUiController {
     /** Only a stopped worker can be deleted — stopping and forgetting stay two steps. */
     @PostMapping("/workers/{port}/delete")
     public UiPatch delete(@PathVariable int port) {
-        return workers.deleteWorker(port)
+        return workerProcessManager.deleteWorker(port)
                 ? dashboard.patch().toast(UiToast.info("Deleted worker slot :" + port))
                 : dashboard.patch().toast(UiToast.warn("Worker :" + port
                         + " is running (or set to restart) — stop it first"));
@@ -110,7 +110,7 @@ public class ClusterUiController {
 
     @PostMapping("/workers/{port}/restart")
     public UiPatch restart(@PathVariable int port) {
-        return workers.restartWorker(port)
+        return workerProcessManager.restartWorker(port)
                 ? dashboard.patch().toast(UiToast.success("Restarting worker :" + port))
                 : dashboard.patch().toast(UiToast.warn("Worker :" + port + " is running or unknown"));
     }

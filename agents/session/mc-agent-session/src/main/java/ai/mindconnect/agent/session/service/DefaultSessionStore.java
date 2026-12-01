@@ -26,27 +26,27 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
  */
 public final class DefaultSessionStore implements SessionStore {
 
-    private final SessionRepository sessions;
-    private final SessionMessageRepository messages;
+    private final SessionRepository sessionRepository;
+    private final SessionMessageRepository sessionMessageRepository;
 
-    public DefaultSessionStore(SessionRepository sessions, SessionMessageRepository messages) {
-        this.sessions = sessions;
-        this.messages = messages;
+    public DefaultSessionStore(SessionRepository sessionRepository, SessionMessageRepository sessionMessageRepository) {
+        this.sessionRepository = sessionRepository;
+        this.sessionMessageRepository = sessionMessageRepository;
     }
 
     @Override
     public Session create(Session session) {
-        return sessions.create(session);
+        return sessionRepository.create(session);
     }
 
     @Override
     public Optional<Session> find(SessionId sessionId) {
-        return sessions.find(sessionId);
+        return sessionRepository.find(sessionId);
     }
 
     @Override
     public Optional<Session> update(SessionId sessionId, UnaryOperator<Session> change) {
-        return sessions.update(sessionId, change);
+        return sessionRepository.update(sessionId, change);
     }
 
     @Override
@@ -56,7 +56,7 @@ public final class DefaultSessionStore implements SessionStore {
 
     @Override
     public List<StoredMessage> history(SessionId sessionId) {
-        return messages.findBySession(sessionId).stream()
+        return sessionMessageRepository.findBySession(sessionId).stream()
                 .sorted(Comparator.comparingLong(StoredMessage::sequence)).toList();
     }
 
@@ -66,14 +66,14 @@ public final class DefaultSessionStore implements SessionStore {
         List<TurnMessage> identified = added.stream()
                 .map(message -> message.id() == null ? message.stored(UUID.randomUUID().toString()) : message)
                 .toList();
-        return messages.append(sessionId, identified).stream().map(StoredMessage::message).toList();
+        return sessionMessageRepository.append(sessionId, identified).stream().map(StoredMessage::message).toList();
     }
 
     @Override
     public void updateMessageMetadata(SessionId sessionId, String messageId,
                                       UnaryOperator<Map<String, Object>> change) {
         existing(sessionId);
-        messages.update(sessionId, messageId, message -> new TurnMessage(message.id(), message.turnId(),
+        sessionMessageRepository.update(sessionId, messageId, message -> new TurnMessage(message.id(), message.turnId(),
                         message.type(), message.content(), message.toolCalls(), change.apply(message.metadata())))
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Session " + sessionId.value() + " has no message " + messageId));
@@ -82,27 +82,27 @@ public final class DefaultSessionStore implements SessionStore {
     @Override
     public int deleteRange(SessionId sessionId, long from, long to) {
         existing(sessionId);
-        return messages.deleteRange(sessionId, from, to);
+        return sessionMessageRepository.deleteRange(sessionId, from, to);
     }
 
     @Override
     public void deleteMessages(SessionId sessionId) {
-        messages.deleteBySession(sessionId);
+        sessionMessageRepository.deleteBySession(sessionId);
     }
 
     @Override
     public SessionSteering findSteering(SessionId sessionId) {
-        return sessions.findSteering(sessionId);
+        return sessionRepository.findSteering(sessionId);
     }
 
     @Override
     public SessionSteering updateSteering(SessionId sessionId, UnaryOperator<SessionSteering> change) {
         existing(sessionId);
-        return sessions.updateSteering(sessionId, change);
+        return sessionRepository.updateSteering(sessionId, change);
     }
 
     private void existing(SessionId sessionId) {
-        sessions.find(sessionId).orElseThrow(() -> missing(sessionId));
+        sessionRepository.find(sessionId).orElseThrow(() -> missing(sessionId));
     }
 
     private static IllegalArgumentException missing(SessionId sessionId) {

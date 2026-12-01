@@ -99,12 +99,12 @@ public class LlmConfigTestService {
      */
     private Result testEmbedding(LlmConfig config, String message) {
         long t0 = System.currentTimeMillis();
-        LlmEmbeddingGateway embeddings = embeddingsProvider.getIfAvailable();
-        if (embeddings == null) {
+        LlmEmbeddingGateway llmEmbeddingGateway = embeddingsProvider.getIfAvailable();
+        if (llmEmbeddingGateway == null) {
             return Result.error("No embeddings gateway configured in this application", 0);
         }
         try {
-            float[] vector = embeddings.embed(config.name(), List.of(message)).get(0);
+            float[] vector = llmEmbeddingGateway.embed(config.name(), List.of(message)).get(0);
             long durMs = System.currentTimeMillis() - t0;
             StringBuilder preview = new StringBuilder();
             for (int i = 0; i < Math.min(8, vector.length); i++) {
