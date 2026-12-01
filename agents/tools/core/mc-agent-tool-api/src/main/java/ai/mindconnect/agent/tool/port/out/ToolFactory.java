@@ -4,7 +4,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.domain.ToolVariable;
 
 import java.util.Optional;
 
@@ -57,14 +56,6 @@ public interface ToolFactory {
      * {@link ToolBinding#withRequiredParameter}) are not listed.
      */
     default java.util.Map<String, Object> overridesSchema() { return java.util.Map.of(); }
-
-    /**
-     * The user variables this tool needs somebody to fill in, declared, not
-     * read: the value still arrives through the {@code EnvVarResolver} chain at
-     * call time. Not part of {@link #isAvailable()}: availability is decided
-     * once at bind time, while whether a user is set up differs per user.
-     */
-    default java.util.List<ToolVariable> userVariables() { return java.util.List.of(); }
 
     /**
      * The account this tool runs on, when it runs on one: this says <em>that</em>

@@ -3,14 +3,11 @@ package ai.mindconnect.agent.tool.domain;
 import java.util.List;
 import java.util.Objects;
 
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
-
 /**
  * What a tool source says it needs a user to connect.
  *
- * <p>Declared, not read — like {@link ToolFactory#userVariables()} and for the
- * same reason. This says <em>that</em> a mailbox is needed and what a form for
- * it looks like; <em>whose</em> mailbox is answered per call, from the
+ * <p>Declared, not read: this says <em>that</em> a mailbox is needed and what a
+ * form for it looks like; <em>whose</em> mailbox is answered per call, from the
  * connections of whoever the call runs for.
  *
  * @param provider     the key connections are stored under — {@code "email"},

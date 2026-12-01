@@ -6,7 +6,6 @@ import ai.mindconnect.adminui.ui.component.ConnectionsComponent;
 import ai.mindconnect.adminui.ui.component.UserToolsComponent;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.ToolVariable;
 import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -50,8 +49,6 @@ public class ProfilePage extends AdminPage {
     /** The variables table — replaced in place after a variable is added or removed. */
     public static final String ENVIRONMENT_ID = "profile-environment";
     static final String ENVIRONMENT_FORM_ID = "profile-environment-form";
-    /** The table of what the installed tools ask for — replaced beside the user's own after every change. */
-    public static final String TOOL_VARIABLES_ID = "profile-tool-variables";
     /** The namespace variables tab's content — replaced when a namespace the user administers comes or goes. */
     public static final String NAMESPACE_ENVIRONMENT_ID = "profile-namespace-variables";
     /** The time zone form — replaced in place after it is saved. */
@@ -79,7 +76,6 @@ public class ProfilePage extends AdminPage {
     private final Namespace defaultNamespace;
     private final boolean defaultOpen;
     private final Namespace active;
-    private final List<ToolVariableRow> toolVariables;
     private final List<ConnectionsComponent.Card> connections;
     private final boolean connectionStore;
     private final List<UserToolsComponent.Row> userTools;
@@ -113,13 +109,13 @@ public class ProfilePage extends AdminPage {
                                   Namespace active) { }
 
     /**
-     * What the installed tools ask of this user and what the user keeps for them. Empty lists
+     * What the user keeps for the installed tools. Empty lists
      * and {@code false} on a host that has no tools, keeps no connections or no per-user tools.
      *
      * @param connectionStore false on a host that keeps no connections; the tab says so
      * @param userToolStore   false on a host that keeps no per-user tools; the tab says so
      */
-    public record ToolSetup(List<ToolVariableRow> variables, List<ConnectionsComponent.Card> connections,
+    public record ToolSetup(List<ConnectionsComponent.Card> connections,
                             boolean connectionStore, List<UserToolsComponent.Row> userTools,
                             Map<String, java.util.Set<String>> catalogue, boolean userToolStore) { }
 
@@ -135,7 +131,6 @@ public class ProfilePage extends AdminPage {
         this.defaultNamespace = namespaceChoice.defaultNamespace();
         this.defaultOpen = namespaceChoice.defaultOpen();
         this.active = namespaceChoice.active();
-        this.toolVariables = List.copyOf(toolSetup.variables());
         this.connections = List.copyOf(toolSetup.connections());
         this.connectionStore = toolSetup.connectionStore();
         this.userTools = List.copyOf(toolSetup.userTools());
@@ -189,8 +184,7 @@ public class ProfilePage extends AdminPage {
                         ConnectionsComponent.render(connections, connectionStore))
                 .section("profile-tab-variables", "Your variables",
                         UiStack.of("profile-variables").gap(20)
-                                .child(environment(user == null ? Map.of() : user.environment()))
-                                .child(toolVariables(toolVariables)))
+                                .child(environment(user == null ? Map.of() : user.environment())))
                 .section("profile-tab-namespace-variables", "Namespace variables",
                         namespaceVariables(me, namespaces, defaultOpen ? defaultNamespace : null))
                 .section("profile-tab-tokens", "API tokens", UiStack.of("profile-tokens").gap(12)
@@ -314,92 +308,6 @@ public class ProfilePage extends AdminPage {
         return NamespacesPage.environmentTable(ENVIRONMENT_ID, "Your variables", environment.keySet(),
                 API + "/environment",
                 "Remove this variable? A config that refers to it falls back to the namespace's or the server's value.");
-    }
-
-    /**
-     * One declared variable as this user stands to it.
-     *
-     * @param setByUser     true when the user has a variable of that name of their own
-     * @param fromElsewhere true when the namespace or the server answers it: "not yours
-     *                      to set" rather than "not set"
-     */
-    public record ToolVariableRow(ToolVariable variable, boolean setByUser, boolean fromElsewhere) {
-
-        /** Set by the user, or by somebody on their behalf. */
-        public boolean satisfied() {
-            return setByUser || fromElsewhere;
-        }
-    }
-
-    /** What the installed tools need from this user: knowledge nobody has alone. */
-    public static UiNode toolVariables(List<ToolVariableRow> rows) {
-        UiStack stack = UiStack.of(TOOL_VARIABLES_ID).gap(12);
-        if (rows.isEmpty()) {
-            stack.child(UiText.of(TOOL_VARIABLES_ID + "-none",
-                    "No installed tool asks for a variable of yours."));
-            return stack;
-        }
-        stack.child(UiText.of(TOOL_VARIABLES_ID + "-note",
-                "The tools this installation offers look up these variables when they run for you. "
-                        + "A missing one is only missing for you — the tool itself is installed and "
-                        + "works for everyone who has filled it in."));
-        UiTable table = UiTable.of(TOOL_VARIABLES_ID + "-table", "What the tools need").stackOnMobile(true)
-                .icon("settings")
-                .column(UiTable.Column.text("name", "Name"))
-                .column(UiTable.Column.text("what", "What it is"))
-                .column(UiTable.Column.text("tool", "Used by"))
-                .column(UiTable.Column.text("status", "Status"))
-                .rowAction(UiAction.secondary("set", "Set").icon("edit")
-                        .dispatch("GET", API + "/environment/new/{id}"));
-        for (ToolVariableRow row : rows) {
-            ToolVariable variable = row.variable();
-            Map<String, Object> cells = new LinkedHashMap<>();
-            cells.put("id", variable.name());
-            cells.put("name", variable.name());
-            cells.put("what", variable.title());
-            cells.put("tool", orDash(variable.declaredBy()));
-            cells.put("status", status(row));
-            table.row(cells);
-        }
-        stack.child(table);
-        return stack;
-    }
-
-    private static String status(ToolVariableRow row) {
-        if (row.setByUser()) return "set by you";
-        if (row.fromElsewhere()) return "from the namespace or the server";
-        return row.variable().required() ? "required — not set" : "optional — not set";
-    }
-
-    /**
-     * The add-a-variable form with a declared variable already named. The name
-     * stays editable: a form that cannot be corrected is worse than one that can be got wrong.
-     */
-    public static UiForm environmentForm(ToolVariable variable, String error) {
-        UiForm form = UiForm.of(ENVIRONMENT_FORM_ID, null)
-                .field(UiField.text("name", "Name", variable.name()).asEditable().asRequired()
-                        .hint("As a tool refers to it: ${" + variable.name() + "}."))
-                .field(value(variable))
-                .action(UiAction.primary(ENVIRONMENT_FORM_ID + "-save", "Save").icon("key-round")
-                        .dispatch("POST", API + "/environment", ENVIRONMENT_FORM_ID))
-                .action(UiAction.secondary(ENVIRONMENT_FORM_ID + "-cancel", "Cancel")
-                        .dispatch("POST", API + "/environment/dialog/close"));
-        if (error != null) {
-            form.error(error);
-        }
-        return form;
-    }
-
-    /** A secret is masked and never shown again; a host or a port is plain text, because a typo has to be visible. */
-    private static UiField value(ToolVariable variable) {
-        String hint = variable.description() != null && !variable.description().isBlank()
-                ? variable.description()
-                : "The value the " + orDash(variable.declaredBy()) + " tools use for " + variable.title() + ".";
-        UiField field = variable.secret()
-                ? UiField.password("value", variable.title(), null)
-                : UiField.text("value", variable.title(), variable.defaultValue());
-        return field.asEditable().asRequired()
-                .hint(variable.secret() ? hint + " Stored encrypted and never shown again." : hint);
     }
 
     /** The body of the "Add variable" dialog; {@code error} keeps it open with the reason. */

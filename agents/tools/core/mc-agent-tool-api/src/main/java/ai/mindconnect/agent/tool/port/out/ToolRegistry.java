@@ -5,7 +5,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.domain.ToolVariable;
 
 import java.util.List;
 import java.util.Map;
@@ -47,13 +46,6 @@ public interface ToolRegistry {
 
     /** The finer rubric inside the tool's group, or null when it comes from a single source. */
     default String subgroupOf(String toolName) { return null; }
-
-    /**
-     * Every user variable the tool sources declare, each stamped with its source.
-     * Names are unique: two sources asking for the same name mean the same
-     * variable, and the first declaration wins.
-     */
-    default List<ToolVariable> declaredVariables() { return List.of(); }
 
     /**
      * Every account the tool sources want a user to connect, one per provider:

@@ -20,9 +20,9 @@ import java.util.stream.Collectors;
  *
  * <p>That second half is what makes this safe to run on every sign-in. A user
  * who configures their mailbox does not have to go and tidy the notice away —
- * the next pass finds the variable set, stops reporting it, and the entry
+ * the next pass finds the mailbox attached, stops reporting it, and the entry
  * goes. And because clearing removes the entry rather than dismissing it, the
- * same condition coming back later — a key revoked, a variable removed —
+ * same condition coming back later — a key revoked, a connection removed —
  * raises a fresh notice instead of staying quiet.
  *
  * <p>Failure is never fatal: a check that throws is logged and skipped. A

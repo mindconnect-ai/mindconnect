@@ -14,7 +14,6 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.domain.ToolVariable;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
@@ -72,11 +71,6 @@ public abstract class ForwardingToolRegistry implements ToolRegistry {
     @Override
     public String subgroupOf(String toolName) {
         return delegate.subgroupOf(toolName);
-    }
-
-    @Override
-    public List<ToolVariable> declaredVariables() {
-        return delegate.declaredVariables();
     }
 
     @Override

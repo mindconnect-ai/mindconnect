@@ -449,16 +449,14 @@ notices you have not read; a click opens the panel, and opening it is what
 marks them read.
 
 A notice is one line, sometimes a paragraph under it, and often a link to the
-place that settles it: "Still to set up: Mail server → Set it up". **Dismiss**
+place that settles it: "Still to connect: E-Mail → Connect it". **Dismiss**
 takes one off the list, **Dismiss all** clears it.
 
 Where they come from: an installation is rarely finished the moment your
-account exists. A tool may want a mailbox configured, a provider your own API
-key — and you cannot be expected to guess that `MC_EMAIL_HOST` is the name it
-looks up. On the first request after you sign in, the installation looks at
-what the installed tools [declare they need](../creating-a-tool.md#asking-the-user-for-something-uservariables),
-fills in what has a sensible default, and raises one notice per value that is
-still missing.
+account exists. A tool may want a mailbox attached. On the first request after
+you sign in, the installation looks at what the installed tools
+[ask to be connected](../creating-a-tool.md#running-on-the-users-own-account-connectionspec)
+and raises one notice per connection that is still missing.
 
 Two things follow from how they are stored, and both are deliberate:
 
@@ -466,9 +464,9 @@ Two things follow from how they are stored, and both are deliberate:
   same thing every time; each notice carries the *condition* it stands for, so
   the second sign-in finds the entry that is already there — read or unread —
   and leaves it alone. Dismiss it and it is not raised at you again.
-- **A notice clears itself.** Set the value and the next sign-in stops
+- **A notice clears itself.** Attach the account and the next sign-in stops
   reporting it; the entry disappears without your having to tidy up. Should
-  the condition come back — a variable removed, a key revoked — you get a
+  the condition come back — a connection removed, a key revoked — you get a
   fresh notice rather than silence.
 
 For hosts: anything can contribute a notice by implementing `SetupCheck` as a
@@ -518,8 +516,8 @@ should treat that as "remembers nothing".
 
 - [Environment variables](../environment-variables.md) — every variable you can
   set (API keys, models, Keycloak, …).
-- [Creating a tool](../creating-a-tool.md#asking-the-user-for-something-uservariables) —
-  how a tool declares the variables it needs from each user.
+- [Creating a tool](../creating-a-tool.md#a-value-per-user-read-it-per-call) —
+  how a tool reads a value each user sets for it.
 - [LLM configuration reference](../llm-configs-reference.md) — the bundled
   configs and their fields.
 - [Bundled agents](../bundled-agents.md) — the agents that ship out of the box.
