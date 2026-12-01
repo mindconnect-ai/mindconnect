@@ -137,6 +137,32 @@ public class ChatUiController {
         this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
     }
 
+    /** Every chat a page listens to is watched for the turns no request of the chat started. */
+    @jakarta.annotation.PostConstruct
+    void watchSessions() {
+        sessionStreams.watchWith(channelId -> SessionOwnership.sessionIdOf(channelId)
+                .map(chat -> new ai.mindconnect.chatui.service.TurnWatch(sessionService, chat, this::drawServerTurn))
+                .orElse(null));
+    }
+
+    /**
+     * Draws a turn of the chat that no request here follows — the server's own, such as a background
+     * sub-agent's report — on the session's stream, from {@code first} on, as a submitted turn is drawn.
+     */
+    private void drawServerTurn(ai.mindconnect.chatui.service.TurnWatch watch, SessionEvent first) {
+        SessionId chat = first.sessionId();
+        String channelId = SessionOwnership.channelOf(chat);
+        if (activeStreams.findHandle(channelId).isPresent()
+                || sessionStreams.isOwnTurn(channelId, first.turnId().orElseThrow())) {
+            return;
+        }
+        var session = sessionManagement.find(chat).orElse(null);
+        if (session == null) return;
+        log.info("Drawing turn {} of session {}, which no request of the chat started",
+                first.turnId().get().value(), chat.value());
+        runTurnStream(session, effective(session), null, true, first, handler -> watch.follow(first, handler));
+    }
+
     /**
      * The chat ({@link ChatLanding}), or the empty state when the user has
      * none. Never a form: a chat is reconfigured from inside, not before.
@@ -399,21 +425,13 @@ public class ChatUiController {
         SessionId chat = sessionId;
         java.util.concurrent.CompletableFuture<String> answer = new java.util.concurrent.CompletableFuture<>();
         // Followed before the turn exists: a session's events are not replayed.
+        String channelId = SessionOwnership.channelOf(chat);
         java.util.function.Consumer<SessionEvent> heard = event -> {
+            boolean own = event.sessionId().equals(chat) && !event.ofSubAgent();
+            // Before the turn can end: the session's watch must know it is drawn here.
+            if (own) event.turnId().ifPresent(turn -> sessionStreams.ownTurn(channelId, turn));
             live.onEvent(event);
-            if (!event.sessionId().equals(chat) || event.ofSubAgent()) {
-                return;
-            }
-            switch (event.event()) {
-                case SessionStreamEvent.Done done -> answer.complete(done.text() == null ? "" : done.text());
-                // A turn that dies does not end itself; its stream says how it broke off.
-                case SessionStreamEvent.Cancelled cancelled -> answer.completeExceptionally(
-                        new java.util.concurrent.CancellationException("The turn was cancelled"));
-                // The failure's own words: the chat's notice says that the turn failed.
-                case SessionStreamEvent.Failed failed -> answer.completeExceptionally(
-                        new IllegalStateException(failed.message()));
-                default -> { }
-            }
+            if (own) ai.mindconnect.chatui.service.TurnWatch.settle(answer, event);
         };
         var stream = sessionService.subscribeIncludingChildSessions(chat, heard::accept);
         Runnable unfollow = stream::close;
@@ -1428,7 +1446,7 @@ public class ChatUiController {
 
         // initialRefresh: the deleted messages leave the DOM before the turn streams.
         var session = sessionOpt.get();
-        return runTurnStream(session, agentOpt.get(), parts, true,
+        return runTurnStream(session, agentOpt.get(), parts, true, null,
                 handler -> startTurn(SessionOwnership.idOf(session), parts, handler));
     }
 
@@ -1452,19 +1470,22 @@ public class ChatUiController {
     private ResponseEntity<ai.mindconnect.ui.model.UiPatch> runChatStream(ManagedSession session,
                                                                           ManagedAgent agent,
                                                                           String text, boolean initialRefresh) {
-        return runTurnStream(session, agent, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(text)), initialRefresh,
+        return runTurnStream(session, agent, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(text)), initialRefresh, null,
                 handler -> startTurn(SessionOwnership.idOf(session), List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(text)), handler));
     }
 
     /**
      * Publishes a turn's patches on the session's bus.
      *
-     * @param userParts echoed as a user bubble; {@code null} for an approval answer, which has nothing to echo
+     * @param userParts echoed as a user bubble; {@code null} for a turn nobody typed into this chat
+     * @param serverTurn the first event of a turn no request of the chat started, drawn only while
+     *                   nothing else streams on the session; {@code null} for a turn this request starts
      */
     private ResponseEntity<ai.mindconnect.ui.model.UiPatch> runTurnStream(ManagedSession session,
                                                                           ManagedAgent agent,
                                                                           java.util.List<ai.mindconnect.agent.loop.domain.ContentPart> userParts,
                                                                           boolean initialRefresh,
+                                                                          SessionEvent serverTurn,
                                                                           java.util.function.Function<SessionEventListener, java.util.concurrent.CompletableFuture<String>> turnStarter) {
         SessionId sessionId = SessionOwnership.idOf(session);
         // Channel id == the message list's id, so every client resolves the same stream.
@@ -1482,16 +1503,26 @@ public class ChatUiController {
         // The turn publishes into the session's stream, which every client is
         // attached to, the submitter included: one path for everyone, and this
         // request returns as soon as the turn is queued.
-        var bus = sessionStreams.turnStarted(channelId);
+        var bus = sessionStreams.bus(channelId);
 
         // So the page renderer and /chat/api/streams see that the session streams.
-        activeStreams.register(new ai.mindconnect.chatui.service.ActiveStreams.Handle(
+        var handle = new ai.mindconnect.chatui.service.ActiveStreams.Handle(
                 channelId,
                 streamLabel,
                 returnHref,
                 java.time.Instant.now(),
                 () -> sessionTurns.cancel(sessionId),
-                bus));
+                bus);
+        if (serverTurn == null) {
+            activeStreams.register(handle);
+        } else if (!activeStreams.registerIfAbsent(handle)) {
+            return ResponseEntity.ok(ai.mindconnect.ui.model.UiPatch.of());
+        } else if (sessionStreams.isOwnTurn(channelId, serverTurn.turnId().orElseThrow())) {
+            // A request of the chat followed this turn and let it go between the two looks.
+            activeStreams.deregister(handle);
+            return ResponseEntity.ok(ai.mindconnect.ui.model.UiPatch.of());
+        }
+        sessionStreams.turnStarted(channelId);
 
         if (initialRefresh) {
             publishPatch(bus, liveView.headerOnly());
@@ -1688,7 +1719,7 @@ public class ChatUiController {
                 } catch (Exception ignored) {}
                 // The stream stays open: it belongs to the session. Only the
                 // running-turn entry goes, so the next render shows Send.
-                activeStreams.deregister(channelId);
+                activeStreams.deregister(handle);
                 sessionStreams.turnEnded(channelId);
                 return;
             }
@@ -1711,7 +1742,7 @@ public class ChatUiController {
                 } catch (Exception e) {
                     log.debug("SSE chat done not delivered: {}", e.getMessage());
                 }
-                activeStreams.deregister(channelId);
+                activeStreams.deregister(handle);
                 sessionStreams.turnEnded(channelId);
             }
         });

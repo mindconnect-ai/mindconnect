@@ -38,8 +38,14 @@ public class ActiveStreams {
         streams.put(handle.channelId(), handle);
     }
 
-    public void deregister(String channelId) {
-        streams.remove(channelId);
+    /** Registers only when nothing streams on the channel yet; whether it did. */
+    public boolean registerIfAbsent(Handle handle) {
+        return streams.putIfAbsent(handle.channelId(), handle) == null;
+    }
+
+    /** Only this handle: a turn that ends must not take the entry of a newer one with it. */
+    public void deregister(Handle handle) {
+        streams.remove(handle.channelId(), handle);
     }
 
     /**
