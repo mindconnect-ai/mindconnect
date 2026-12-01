@@ -1,12 +1,13 @@
 package ai.mindconnect.agent.tools.todo.plugin;
 
 import ai.mindconnect.agent.tools.todo.adapter.memory.InMemoryTodoListRepository;
-import ai.mindconnect.agent.tools.todo.TodoContinuationAdvisor;
+import ai.mindconnect.agent.tools.todo.TodoItem;
 import ai.mindconnect.agent.tools.todo.TodoList;
 import ai.mindconnect.agent.tools.todo.TodoListRepository;
 import ai.mindconnect.agent.tools.todo.TodoListService;
 import ai.mindconnect.agent.tools.todo.TodoPromptVariable;
 import ai.mindconnect.agent.tools.todo.TodoReadTool;
+import ai.mindconnect.agent.tools.todo.TodoStatus;
 import ai.mindconnect.agent.tools.todo.TodoWriteTool;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -52,7 +53,21 @@ public final class TodoPlugin implements Plugin {
             }
             TodoList list = service.get().load(invocation.context().session().id());
             return list.hasOpenItems()
-                    ? ToolOutput.ok(done.text() + "\n\n" + TodoContinuationAdvisor.hint(list)) : output;
+                    ? ToolOutput.ok(done.text() + "\n\n" + hint(list)) : output;
         });
+    }
+
+    /** {@code _Open todos: 2 · Next: Find the tour dates_}: where the agent is in its plan. */
+    static String hint(TodoList list) {
+        long open = list.countByStatus(TodoStatus.PENDING) + list.countByStatus(TodoStatus.IN_PROGRESS);
+        StringBuilder hint = new StringBuilder("_Open todos: ").append(open);
+        nextOpen(list).ifPresent(next -> hint.append(" · Next: ").append(next.content()));
+        return hint.append('_').toString();
+    }
+
+    /** The item in progress, else the first pending one. */
+    private static java.util.Optional<TodoItem> nextOpen(TodoList list) {
+        return list.items().stream().filter(item -> item.status() == TodoStatus.IN_PROGRESS).findFirst()
+                .or(() -> list.items().stream().filter(item -> item.status() == TodoStatus.PENDING).findFirst());
     }
 }
