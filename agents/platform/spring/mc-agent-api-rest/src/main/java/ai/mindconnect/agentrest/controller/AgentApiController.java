@@ -67,8 +67,6 @@ public class AgentApiController {
 
     private static final Logger log = LoggerFactory.getLogger(AgentApiController.class);
 
-    private static final int DEFAULT_MAX_ROUNDS = 10;
-
     private final WorkingDirPolicy workingDirPolicy;
     private final ai.mindconnect.agentrest.service.SessionTurns sessionTurns;
     private final ai.mindconnect.agentrest.service.TurnFrameStream frameStream;
@@ -131,7 +129,7 @@ public class AgentApiController {
                         req.description() == null ? "" : req.description(),
                         req.systemPrompt() == null ? "" : req.systemPrompt(),
                         req.llmConfigName() == null ? ModelSettings.NONE : ModelSettings.ofModel(req.llmConfigName()),
-                        List.of(), DEFAULT_MAX_ROUNDS, Map.of()))
+                        List.of(), AgentDefinition.DEFAULT_MAX_ROUNDS, Map.of()))
                 .shownAs(Optional.empty(), Optional.empty(), Optional.ofNullable(req.welcomeMessage())));
         log.info("Created agent: {} ({})", agent.definition().name(), agent.id());
         return agent;

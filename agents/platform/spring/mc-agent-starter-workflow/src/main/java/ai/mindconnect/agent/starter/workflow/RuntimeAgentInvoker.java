@@ -30,8 +30,6 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 final class RuntimeAgentInvoker implements AgentInvoker {
 
-    private static final int DEFAULT_MAX_ROUNDS = 10;
-
     private final PluginRegistry registry;
     private final WorkflowCaller workflowCaller;
     private final WorkflowAgentCalls calls;
@@ -81,7 +79,7 @@ final class RuntimeAgentInvoker implements AgentInvoker {
         if (stored.isEmpty()) {
             agents().create(ManagedAgent.of(new AgentDefinition(name, description == null ? "" : description,
                     instructions == null ? "" : instructions,
-                    model == null ? ModelSettings.NONE : ModelSettings.ofModel(model), tools, DEFAULT_MAX_ROUNDS,
+                    model == null ? ModelSettings.NONE : ModelSettings.ofModel(model), tools, AgentDefinition.DEFAULT_MAX_ROUNDS,
                     Map.of())));
         } else {
             agents().update(stored.get().id(), stored.get().version(), current -> {

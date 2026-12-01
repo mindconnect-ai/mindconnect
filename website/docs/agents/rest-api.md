@@ -86,7 +86,7 @@ stored:
     "instructions": "You research …",
     "modelSettings": { "model": "agent-default" },
     "tools": [ { "name": "web_search", "deferred": false, "metadata": { "needsApproval": true } } ],
-    "maxRounds": 10,
+    "maxRounds": 20,
     "metadata": { "subAgents": ["url-reader"], "skills": ["weekly-report"], "memory": { "strategy": "compact" } }
   },
   "group": "assistants", "icon": "telescope", "welcomeMessage": "…",

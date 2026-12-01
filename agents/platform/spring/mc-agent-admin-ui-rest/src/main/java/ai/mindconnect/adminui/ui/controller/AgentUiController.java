@@ -133,7 +133,7 @@ public class AgentUiController {
         ManagedAgent created;
         try {
             created = agentManagement.create(form.agent(ManagedAgent.of(new AgentDefinition(name, "", "",
-                    ModelSettings.NONE, List.of(), 10, Map.of())), body));
+                    ModelSettings.NONE, List.of(), AgentDefinition.DEFAULT_MAX_ROUNDS, Map.of())), body));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
