@@ -37,7 +37,7 @@ public interface VectorStores {
 
     /** Empty when the environment lacks the embedding services. */
     static Optional<VectorStores> fromEnvironment(ToolEnvironment env) {
-        return DefaultVectorStores.fromEnvironment(env);
+        return VectorStoreSetup.fromEnvironment(env);
     }
 
     /** The namespace's registry of templates, instances and members — on files or in Postgres, following the persistence. */
