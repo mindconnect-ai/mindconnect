@@ -6,7 +6,6 @@ import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.port.out.FileStore;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.InputStreamResource;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -80,15 +79,7 @@ public class FilesController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(ResponsesController.error("not_found", "No file with id '" + id + "'."));
         }
-        MediaType type = MediaType.APPLICATION_OCTET_STREAM;
-        try {
-            if (stored.mediaType() != null) type = MediaType.parseMediaType(stored.mediaType());
-        } catch (RuntimeException ignore) {
-            // an odd content type on the record; octet-stream will do
-        }
-        return ResponseEntity.ok()
-                .contentType(type)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + stored.filename() + "\"")
+        return ai.mindconnect.agentrest.controller.StoredFileResponse.ok(stored.filename(), stored.mediaType(), true)
                 .body(new InputStreamResource(store.content(FileId.of(stored.id()))));
     }
 

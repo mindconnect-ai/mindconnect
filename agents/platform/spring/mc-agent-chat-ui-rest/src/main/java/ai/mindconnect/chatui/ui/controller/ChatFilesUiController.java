@@ -92,16 +92,7 @@ public class ChatFilesUiController {
         }
         StoredFile file = fileStore.find(FileId.of(fileId)).orElse(null);
         if (file == null) return org.springframework.http.ResponseEntity.notFound().build();
-        MediaType type = MediaType.APPLICATION_OCTET_STREAM;
-        try {
-            if (file.contentType() != null) type = MediaType.parseMediaType(file.contentType());
-        } catch (org.springframework.http.InvalidMediaTypeException ignored) {
-            // an odd content type from the upload — served as bytes
-        }
-        return org.springframework.http.ResponseEntity.ok()
-                .contentType(type)
-                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
-                        "inline; filename=\"" + file.name().replace("\"", "") + "\"")
+        return ai.mindconnect.agentrest.controller.StoredFileResponse.ok(file.name(), file.contentType(), true)
                 .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
                 .body(new org.springframework.core.io.InputStreamResource(fileStore.content(FileId.of(fileId))));
     }
