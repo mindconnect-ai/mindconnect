@@ -42,17 +42,18 @@ class AdminMenuOrderTest {
     }
 
     private static List<AdminMenuContribution.Entry> contributions() {
-        List<ExtensionService.Status> statuses = List.of(office());
-        List<AdminMenuContribution.Entry> all = new ArrayList<>(FROM_BEANS);
-        all.addAll(ExtensionMenuContribution.entries(statuses, true));
-        return AdminLayoutFactory.visible(AdminLayoutFactory.distinct(all),
-                ExtensionService.hiddenMenuEntries(statuses)::contains);
+        return AdminLayoutFactory.menuEntries(FROM_BEANS, List.of(office()), true);
     }
 
     private static List<String> menu(boolean chatOnly, String navigate) throws Exception {
+        return menu(chatOnly, navigate, contributions());
+    }
+
+    private static List<String> menu(boolean chatOnly, String navigate, List<AdminMenuContribution.Entry> entries)
+            throws Exception {
         AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, true, true)
                 .chatOnly(chatOnly)
-                .contributions(contributions());
+                .contributions(entries);
         JsonNode root = new ObjectMapper().valueToTree(layout.withLayout(UiPage.of(navigate, UiStack.of("body"))));
         JsonNode menu = root.findParents("id").stream()
                 .filter(n -> "app-menu".equals(n.path("id").asText())).findFirst().orElseThrow();
@@ -109,6 +110,21 @@ class AdminMenuOrderTest {
                 "nav-office | Office | briefcase | open",
                 "  nav-office-email | Email | mail | *",
                 "  nav-office-files | Files | folder",
+                "nav-version | 0.8.3 | info");
+    }
+
+    @Test
+    void a_contribution_to_install_joins_the_shipped_group_in_its_place() throws Exception {
+        var setup = AdminMenuContribution.Entry.group("nav-install", "Not this label", "not-this-icon", List.of(
+                AdminMenuContribution.Entry.of("nav-office-setup", "Office setup", "/admin/office/setup", "wrench")));
+
+        assertThat(menu(false, "/admin/office/setup", List.of(setup))).endsWith(
+                "nav-install | Install | download | open",
+                "  nav-registry | Registry | package",
+                "  nav-migrations | Migrations | refresh",
+                "  nav-extensions | Extensions | package",
+                "  nav-office-setup | Office setup | wrench | *",
+                "nav-api | API | code",
                 "nav-version | 0.8.3 | info");
     }
 }

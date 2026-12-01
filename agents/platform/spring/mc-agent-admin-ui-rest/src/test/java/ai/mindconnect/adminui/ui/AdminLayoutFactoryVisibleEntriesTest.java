@@ -53,7 +53,7 @@ class AdminLayoutFactoryVisibleEntriesTest {
     void an_id_contributed_twice_appears_once_as_the_first_said() {
         var fromManifest = AdminMenuContribution.Entry.of("nav-acme", "Acme (manifest)", "/admin/acme-2", null);
 
-        var kept = AdminLayoutFactory.distinct(List.of(ACME, fromManifest, USAGE));
+        var kept = AdminLayout.distinct(List.of(ACME, fromManifest, USAGE));
 
         assertThat(kept).containsExactly(ACME, USAGE);
     }
@@ -63,7 +63,7 @@ class AdminLayoutFactoryVisibleEntriesTest {
         var bean = AdminMenuContribution.Entry.group("nav-reports", "Reports", "bar-chart", List.of(USAGE));
         var manifest = AdminMenuContribution.Entry.group("nav-reports", "nav-reports", null, List.of(USAGE, ACME));
 
-        var kept = AdminLayoutFactory.distinct(List.of(bean, manifest));
+        var kept = AdminLayout.distinct(List.of(bean, manifest));
 
         assertThat(kept).singleElement().satisfies(group -> {
             assertThat(group.label()).isEqualTo("Reports");

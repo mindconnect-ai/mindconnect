@@ -58,10 +58,10 @@ class ExtensionMenuContributionTest {
 
     @Test
     void entries_with_a_group_are_grouped_under_the_first_label_given() {
-        var entries = ExtensionMenuContribution.entries(List.of(
+        var entries = AdminLayout.distinct(ExtensionMenuContribution.entries(List.of(
                 status("acme-crm", true, entry("nav-acme", "Acme", "/admin/acme", "nav-group-tools", null, null)),
                 status("demo", true, entry("nav-demo", "Demo", "/admin/demo", "nav-reports", "Reports", null),
-                        entry("nav-demo-2", "Demo 2", "/admin/demo2", "nav-reports", "Ignored", null))), true);
+                        entry("nav-demo-2", "Demo 2", "/admin/demo2", "nav-reports", "Ignored", null))), true));
 
         assertThat(entries).extracting(AdminMenuContribution.Entry::id).containsExactly("nav-group-tools", "nav-reports");
         assertThat(entries.get(0).label()).isEqualTo("nav-group-tools");
@@ -80,8 +80,8 @@ class ExtensionMenuContributionTest {
         var third = new ExtensionManifest.Ui.MenuEntry("nav-office-todos", "Todos", "/admin/office/todos", "check",
                 "nav-office", "Office", "list", null);
 
-        var entries = ExtensionMenuContribution.entries(List.of(
-                status("office", true, first, second), status("office-extra", true, third)), true);
+        var entries = AdminLayout.distinct(ExtensionMenuContribution.entries(List.of(
+                status("office", true, first, second), status("office-extra", true, third)), true));
 
         assertThat(entries).singleElement().satisfies(group -> {
             assertThat(group.isGroup()).isTrue();
