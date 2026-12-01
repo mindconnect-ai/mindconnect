@@ -66,7 +66,7 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
      * about the caller, the same entries the profile's "Memory" tab shows.
      */
     static final List<String> OPEN = List.of(
-            "/chat", "/admin/api/chat", "/admin/api/sessions", "/admin/api/messages",
+            "/chat", "/admin/api/sessions",
             "/admin/profile", "/admin/api/profile",
             "/admin/namespaces", "/admin/api/namespaces",
             "/admin/api/connections", "/admin/oauth", "/admin/api/user-tools", "/admin/api/notifications",
@@ -111,11 +111,7 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
     }
 
     static boolean isOpen(String path) {
-        if (path.equals("/")) return true;
-        for (String open : OPEN) {
-            if (path.equals(open) || path.startsWith(open.endsWith("/") ? open : open + "/")) return true;
-        }
-        return false;
+        return path.equals("/") || OpenPaths.matches(path, OPEN);
     }
 
     private static String path(HttpServletRequest request) {

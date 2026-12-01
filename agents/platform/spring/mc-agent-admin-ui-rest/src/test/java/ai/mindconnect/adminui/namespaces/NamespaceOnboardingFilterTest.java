@@ -154,6 +154,18 @@ class NamespaceOnboardingFilterTest {
     }
 
     @Test
+    void anOpenPathOpensOnlyItselfAndWhatLiesBelowIt() throws Exception {
+        signedIn("stranger", "stranger@example.com");
+
+        for (String path : List.of("/loginx", "/errors", "/admin/logoutall", "/no-access-please")) {
+            MockFilterChain chain = new MockFilterChain();
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            filter.doFilter(get(path, new MockHttpSession()), response, chain);
+            assertThat(chain.getRequest()).as(path + " is not an open path").isNull();
+        }
+    }
+
+    @Test
     void aRequestWithoutASignedInUserIsNoneOfItsBusiness() throws Exception {
         MockFilterChain chain = new MockFilterChain();
 
