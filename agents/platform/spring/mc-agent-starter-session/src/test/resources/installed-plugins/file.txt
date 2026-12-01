@@ -66,6 +66,7 @@ ai.mindconnect.agent.management.retention.SessionRetentionSweep <- session-reten
 ai.mindconnect.agent.migration.MigrationLog <- migrations-file
 ai.mindconnect.agent.migration.MigrationRunner <- migrations
 ai.mindconnect.agent.migration.earlier.EarlierRuntimeData <- migrations-file
+ai.mindconnect.agent.migration.keys.StoredDocuments <- migrations-file
 ai.mindconnect.agent.migration.namespace.NamespaceDocuments <- migrations-file
 ai.mindconnect.agent.plugin.memory.MemoryCompaction <- memory
 ai.mindconnect.agent.plugin.memory.MemoryInspection <- memory
