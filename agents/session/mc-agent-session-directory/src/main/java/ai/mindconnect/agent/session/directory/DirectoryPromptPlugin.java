@@ -49,7 +49,7 @@ public final class DirectoryPromptPlugin implements Plugin {
         registry.after(SessionHook.INSTRUCTIONS, (context, text) -> {
             InstructionFileReader instructionFileReader = reader.get();
             Session session = context.session();
-            String working = session.workingDirectory().map(Path::toString).orElse(null);
+            String working = session.directories().workingDirectory().map(Path::toString).orElse(null);
             // The user's before the project's: the more specific one has the last word.
             return text + workingDirectory(working, additional(session))
                     + instructionFileReader.userSection(session.userId() == null ? null : session.userId().value())
@@ -58,7 +58,7 @@ public final class DirectoryPromptPlugin implements Plugin {
     }
 
     private static List<String> additional(Session session) {
-        return session.additionalDirectories().stream().map(Path::toString).toList();
+        return session.directories().additionalDirectories().stream().map(Path::toString).toList();
     }
 
     /** So the model knows what {@code .} means and where {@code bash} runs without probing for it. */

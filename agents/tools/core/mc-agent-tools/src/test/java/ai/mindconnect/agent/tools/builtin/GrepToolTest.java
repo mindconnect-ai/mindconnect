@@ -64,7 +64,7 @@ class GrepToolTest {
         Files.writeString(lib.resolve("x.txt"), "needle\n");
         Files.createDirectories(tmp.resolve("secret"));
         Files.writeString(tmp.resolve("secret/s.txt"), "needle\n");
-        GrepTool grep = new GrepTool(FileRoots.of(project.toString(), List.of(lib.toString())));
+        GrepTool grep = new GrepTool(FileRoots.basedOn(project, List.of(lib)));
 
         assertThat(grep.execute(Map.of("pattern", "todo", "ignore_case", true, "limit", 1)))
                 .startsWith("Matches: 1 in 1 file(s) (stopped at 1 —");
@@ -81,7 +81,7 @@ class GrepToolTest {
     @Test
     void aBacktrackingPatternIsStoppedByTheDeadline_inTheMiddleOfAMatch() throws Exception {
         Files.writeString(tmp.resolve("words.txt"), "a".repeat(40) + "\n");
-        GrepTool grep = new GrepTool(FileRoots.of(tmp), 200);
+        GrepTool grep = new GrepTool(FileRoots.basedOn(tmp), 200);
 
         // A bounded repetition escapes the JDK's loop memoisation: without a
         // deadline inside the match this line keeps a thread busy for hours.

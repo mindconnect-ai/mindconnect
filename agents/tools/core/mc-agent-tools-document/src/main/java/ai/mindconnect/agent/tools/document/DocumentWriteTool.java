@@ -33,7 +33,7 @@ public final class DocumentWriteTool implements Tool {
     private final WorkspaceFiles files;
 
     public DocumentWriteTool(Path baseDir) {
-        this(FileRoots.of(baseDir));
+        this(FileRoots.basedOn(baseDir));
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */

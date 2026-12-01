@@ -97,7 +97,7 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
 
     /** The session's directory on this machine, which the prompt names; {@code null} without one. */
     private static Path localDir(ToolCallScope scope) {
-        return scope == null ? null : scope.workingDirectory().map(directory -> directory.toAbsolutePath().normalize()).orElse(null);
+        return scope == null ? null : scope.directories().workingDirectory().map(directory -> directory.toAbsolutePath().normalize()).orElse(null);
     }
 
     WorkspaceKey key(ToolCallScope scope, ToolBinding tool) {
@@ -121,10 +121,10 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
      * attachment could not be mirrored.
      */
     void mirrorUploads(ToolCallScope scope, WorkspaceKey key) {
-        if (scope == null || scope.workingDirectory().isEmpty()) {
+        if (scope == null || scope.directories().workingDirectory().isEmpty()) {
             return;
         }
-        Path uploads = scope.workingDirectory().get().resolve(UPLOADS);
+        Path uploads = scope.directories().workingDirectory().get().resolve(UPLOADS);
         if (!Files.isDirectory(uploads)) {
             return;
         }

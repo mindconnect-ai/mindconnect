@@ -3,10 +3,11 @@ package ai.mindconnect.agent.tool.domain;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 
 import java.nio.file.Path;
-import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -23,52 +24,46 @@ import java.util.Optional;
  * @param rootSessionId         the chat at the top of the session's sub-agent chain — the one the
  *                              user sees and attaches files to; the session itself when it is no
  *                              sub-agent's, empty without a session
- * @param workingDirectory      the session's working directory — the directory the user is "in",
- *                              as an absolute path — or empty when the session has none. A
- *                              file-rooted tool treats it as its base directory ahead of any
- *                              configured default
- * @param additionalDirectories further directories the session may reach by absolute path, beside
- *                              the working directory; empty when none
+ * @param directories           where on disk the session works; {@link SessionDirectories#NONE} when
+ *                              it names nothing. A file-rooted tool takes the working directory as its
+ *                              base ahead of any configured default
  */
 public record ToolCallScope(
         Optional<UserId> userId,
         Optional<SessionId> sessionId,
         Optional<AgentId> agentId,
         Optional<SessionId> rootSessionId,
-        Optional<Path> workingDirectory,
-        List<Path> additionalDirectories
+        SessionDirectories directories
 ) {
 
     /** Nobody's call, outside any session: the installation resolving a tool for itself. */
     public static final ToolCallScope NONE = new ToolCallScope(Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.empty(), List.of());
+            Optional.empty(), SessionDirectories.NONE);
 
     public ToolCallScope {
-        additionalDirectories = List.copyOf(additionalDirectories);
+        Objects.requireNonNull(directories, "directories");
     }
 
     /** A scope with no session and no agent — resolving a tool to look at it, not to run it. */
     public static ToolCallScope detached(UserId userId) {
         return new ToolCallScope(Optional.of(userId), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty(), List.of());
+                SessionDirectories.NONE);
     }
 
     /** The session's part of a scope, the session its own root, with no working directory. */
     public static ToolCallScope ofSession(UserId userId, SessionId sessionId) {
-        return ofSession(userId, sessionId, Optional.empty(), List.of());
+        return ofSession(userId, sessionId, SessionDirectories.NONE);
     }
 
     /** The session's part of a scope, the session its own root — what a registry fills the agent in on per tool. */
-    public static ToolCallScope ofSession(UserId userId, SessionId sessionId, Optional<Path> workingDirectory,
-                                          List<Path> additionalDirectories) {
+    public static ToolCallScope ofSession(UserId userId, SessionId sessionId, SessionDirectories directories) {
         return new ToolCallScope(Optional.of(userId), Optional.of(sessionId), Optional.empty(), Optional.of(sessionId),
-                workingDirectory, additionalDirectories);
+                directories);
     }
 
     /** This scope for one agent's tool. */
     public ToolCallScope forAgent(AgentId agentId) {
-        return new ToolCallScope(userId, sessionId, Optional.of(agentId), rootSessionId, workingDirectory,
-                additionalDirectories);
+        return new ToolCallScope(userId, sessionId, Optional.of(agentId), rootSessionId, directories);
     }
 
     public boolean inSession() {
@@ -81,6 +76,7 @@ public record ToolCallScope(
      * additional directories either way.
      */
     public FileRoots fileRoots(String fallbackBase) {
-        return new FileRoots(workingDirectory.orElse(Path.of(fallbackBase)), additionalDirectories);
+        return FileRoots.of(directories)
+                .orElseGet(() -> FileRoots.basedOn(Path.of(fallbackBase), directories.additionalDirectories()));
     }
 }

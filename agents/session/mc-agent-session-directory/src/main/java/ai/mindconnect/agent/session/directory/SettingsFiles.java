@@ -100,6 +100,6 @@ final class SettingsFiles implements PermissionRuleSource, ModelSettingsResolver
     }
 
     private static Path workingDirectory(Session session) {
-        return session.workingDirectory().orElse(null);
+        return session.directories().workingDirectory().orElse(null);
     }
 }

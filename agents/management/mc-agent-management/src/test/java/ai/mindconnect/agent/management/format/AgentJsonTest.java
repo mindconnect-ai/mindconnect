@@ -114,7 +114,7 @@ class AgentJsonTest {
                 .containsEntry("needsApproval", true);
         assertThat(definition.metadata()).containsEntry(AgentDefinition.AGENT_ID, "a1")
                 .containsEntry("subAgents", List.of("mouse"))
-                .containsEntry("responseReviewers", List.of("checker"))
+                .containsEntry("reviewers", List.of("checker"))
                 .containsEntry("skills", List.of("hooting"))
                 .containsEntry("memory", Map.of("strategy", "compact", "maxConversationRatio", 0.8,
                         "summaryPlacement", "user_message"));
@@ -134,8 +134,8 @@ class AgentJsonTest {
     void anEarlierAgentOtherAgentsMayNotCallStaysSo() {
         ManagedAgent read = files.read("{\"name\": \"titles\", \"callableByAgents\": false}");
 
-        assertThat(read.definition().metadata()).containsEntry("callableByAgents", false);
-        assertThat(files.read(files.write(read)).definition().metadata()).containsEntry("callableByAgents", false);
+        assertThat(read.definition().metadata()).containsEntry("callable", false);
+        assertThat(files.read(files.write(read)).definition().metadata()).containsEntry("callable", false);
     }
 
     @Test
@@ -147,7 +147,7 @@ class AgentJsonTest {
         assertThat(read.definition().maxRounds()).isEqualTo(10);
         assertThat(read.definition().modelSettings()).isEqualTo(ModelSettings.NONE);
         assertThat(read.definition().metadata()).as("every skill, no memory setting")
-                .doesNotContainKeys("skills", "memory", "responseReviewers");
+                .doesNotContainKeys("skills", "memory", "reviewers");
     }
 
     @Test

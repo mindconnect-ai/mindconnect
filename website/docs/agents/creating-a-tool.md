@@ -183,9 +183,9 @@ AgentDefinition clerk = AgentDefinition.of("clerk", "Finds contracts and invoice
 | `withNeedsApproval(true)` | — | the call only after a person approved it |
 | `withMaxResultChars(2000)` | a long result 2000 characters at a time, the rest with `fetch_tool_result` | — |
 
-`tool()`, `fixedParameters()` and `requiredParameters()` read them back. They are stored where a
-stored agent has always kept them, under the binding's `overrides` (`tool`, `params`,
-`requiredParams`), so an agent written as JSON reads the same. `withTools("a", "b")` and
+`tool()`, `fixedParameters()` and `requiredParameters()` read them back. They are stored under
+the binding's `overrides` (`tool`, `fixedParameters`, `requiredParameters`; `params` and
+`requiredParams` from before 0.9 are still read), so an agent written as JSON reads the same. `withTools("a", "b")` and
 `withToolBindings(…)` each set all of an agent's tools: a plain tool beside configured ones is
 `ToolBinding.of("glob")` in the same list.
 
@@ -384,7 +384,7 @@ exists for carrying one tool twice:
 ```json
 "tools": [
   { "name": "email_work_list_messages",
-    "overrides": { "tool": "email_list_messages", "params": { "account": "arbeit" } } }
+    "overrides": { "tool": "email_list_messages", "fixedParameters": { "account": "arbeit" } } }
 ]
 ```
 

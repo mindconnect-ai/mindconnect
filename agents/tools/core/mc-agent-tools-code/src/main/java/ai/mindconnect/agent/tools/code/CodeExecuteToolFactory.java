@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.code;
 
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -133,9 +135,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
      * and the user's Files dialog look. None without a scope: the container
      * keeps a scratch directory of its own.
      */
-    private static SessionDirs dirs(Optional<ToolCallScope> caller) {
-        return caller.map(scope -> new SessionDirs(scope.workingDirectory().orElse(null), scope.additionalDirectories()))
-                .orElse(SessionDirs.none());
+    private static SessionDirectories dirs(Optional<ToolCallScope> caller) {
+        return caller.map(ToolCallScope::directories).orElse(SessionDirectories.NONE);
     }
 
     /**

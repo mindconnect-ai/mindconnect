@@ -15,7 +15,10 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 public record ToolBindingId(String value) implements EntityId {
 
     /** The key in a {@link ToolBinding}'s metadata under which an agent's definition stores the id. */
-    public static final String METADATA_KEY = "agentToolId";
+    public static final String METADATA_KEY = "toolBindingId";
+
+    /** The key of {@link #METADATA_KEY} before 0.9: still read, as queued turns and hand-written agent files carry it. */
+    private static final String EARLIER_METADATA_KEY = "agentToolId";
 
     public ToolBindingId {
         EntityId.check(value);
@@ -30,7 +33,9 @@ public record ToolBindingId(String value) implements EntityId {
      * written by hand or by a program may not — so two calls on such a binding never agree.
      */
     public static ToolBindingId ofOrRandom(ToolBinding binding) {
-        return binding.metadata().get(METADATA_KEY) instanceof String id ? of(id) : random();
+        Object id = binding.metadata().containsKey(METADATA_KEY) ? binding.metadata().get(METADATA_KEY)
+                : binding.metadata().get(EARLIER_METADATA_KEY);
+        return id instanceof String value ? of(value) : random();
     }
 
     /** A fresh, unique id. */

@@ -24,7 +24,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
-import ai.mindconnect.agent.management.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import java.util.Optional;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
@@ -245,7 +245,7 @@ class RepositorySessionManagementTest {
         ManagedSession referring = placing.open(placing.specOn(ADA, owl.id()));
         assertThat(referring.agent()).contains(new SessionAgent.Ref(owl.id()));
         assertThat(referring.type()).isEqualTo(ManagedSession.CHAT);
-        assertThat(referring.directories().working()).contains(Path.of("/home/ada/" + referring.id().value()));
+        assertThat(referring.directories().workingDirectory()).contains(Path.of("/home/ada/" + referring.id().value()));
         // The runtime finds it, with the agent's definition to run on.
         assertThat(runtime.find(referring.id()).orElseThrow().agent()).isEqualTo(owl.definition());
         // Kept as a session on a stored agent has always been kept: the reference under these keys.
@@ -254,15 +254,14 @@ class RepositorySessionManagementTest {
         assertThat(placing.list(ADA)).extracting(ManagedSession::id).containsExactly(referring.id());
 
         ManagedSession ofItsOwn = placing.open(SessionSpec.of(ADA, HELPER)
-                .withMetadata(ManagedSession.TYPE, "research").inDirectory(Path.of("/srv/owls"))
-                .withAdditionalDirectories(List.of(Path.of("/srv/mice"))));
+                .withMetadata(ManagedSession.TYPE, "research").withDirectories(new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice")))));
         assertThat(ofItsOwn.agent()).contains(new SessionAgent.Own(HELPER, null));
         assertThat(ofItsOwn.type()).isEqualTo("research");
         assertThat(ofItsOwn.directories()).isEqualTo(new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice"))));
 
         // Under another session: it may work where that one works, and it is listed under it.
         ManagedSession under = placing.open(SessionSpec.of(ADA, HELPER).childOf(referring.id())
-                .inDirectory(referring.directories().working().orElseThrow()));
+                .inDirectory(referring.directories().workingDirectory().orElseThrow()));
         assertThat(under.parentId()).contains(referring.id());
         assertThat(placing.children(referring.id())).extracting(ManagedSession::id).containsExactly(under.id());
 

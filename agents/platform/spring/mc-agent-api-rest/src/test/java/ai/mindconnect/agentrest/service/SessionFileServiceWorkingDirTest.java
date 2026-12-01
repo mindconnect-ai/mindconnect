@@ -5,7 +5,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
-import ai.mindconnect.agent.management.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.filestore.domain.FileId;
@@ -93,13 +93,13 @@ class SessionFileServiceWorkingDirTest {
         Path own = home.sessionDirOf("alice", session.id().value()).orElseThrow();
         ManagedSession after = sessions.management().find(session.id()).orElseThrow();
         assertThat(pathOf(after, "report.md")).isEqualTo(own.resolve("uploads").resolve("report.md").toString());
-        assertThat(after.directories().working()).contains(project);
-        assertThat(after.directories().additional()).as("the uploads' directory is reachable")
+        assertThat(after.directories().workingDirectory()).contains(project);
+        assertThat(after.directories().additionalDirectories()).as("the uploads' directory is reachable")
                 .containsExactly(own);
 
         service.attach(id(session), files.save("second.md", "text/markdown",
                 new ByteArrayInputStream(new byte[0])));
-        assertThat(sessions.management().find(session.id()).orElseThrow().directories().additional())
+        assertThat(sessions.management().find(session.id()).orElseThrow().directories().additionalDirectories())
                 .as("added once").containsExactly(own);
     }
 
@@ -147,7 +147,7 @@ class SessionFileServiceWorkingDirTest {
             assertThat(result.success()).as(result.message()).isTrue();
             ManagedSession after = sessions.management().find(session.id()).orElseThrow();
             assertThat(pathOf(after, "notes.md")).isNotNull();
-            assertThat(after.directories().additional()).isEmpty();
+            assertThat(after.directories().additionalDirectories()).isEmpty();
         }
     }
 

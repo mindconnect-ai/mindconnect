@@ -78,8 +78,8 @@ public class SessionFileBrowser {
      */
     public static SessionFileBrowser of(ManagedSession session, UserHome home) {
         List<Path> roots = new ArrayList<>();
-        session.directories().working().ifPresent(roots::add);
-        roots.addAll(session.directories().additional());
+        session.directories().workingDirectory().ifPresent(roots::add);
+        roots.addAll(session.directories().additionalDirectories());
         if (session.userId() != null) {
             home.existingSessionDirOf(session.userId().value(), session.id().value()).ifPresent(roots::add);
         }
@@ -246,7 +246,7 @@ public class SessionFileBrowser {
                     || !Files.exists(candidate, LinkOption.NOFOLLOW_LINKS)) {
                 return false;
             }
-            new LocalWorkspaceFiles(ai.mindconnect.agent.tool.domain.FileRoots.of(realRoot)).delete(candidate);
+            new LocalWorkspaceFiles(ai.mindconnect.agent.tool.domain.FileRoots.basedOn(realRoot)).delete(candidate);
             return true;
         } catch (InvalidPathException | java.nio.file.NoSuchFileException e) {
             return false;

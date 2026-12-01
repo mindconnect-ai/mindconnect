@@ -42,8 +42,11 @@ public final class EarlierRuntimeMigration implements Migration {
     /** Kept with a session whose messages were moved here: when. Another run leaves such a session alone. */
     public static final String MIGRATED_AT = "messagesMigratedAt";
 
-    private static final List<String> KEPT = List.of(ManagedSession.TITLE, Session.WORKING_DIRECTORY,
-            Session.ADDITIONAL_DIRECTORIES, ManagedSession.ATTACHMENTS, "approvedTools", "activatedTools");
+    /** The entries of an earlier session kept in the metadata: under the earlier key, the current one. */
+    private static final Map<String, String> KEPT = Map.of(ManagedSession.TITLE, ManagedSession.TITLE,
+            "workingDir", Session.WORKING_DIRECTORY, "additionalDirs", Session.ADDITIONAL_DIRECTORIES,
+            "attachedFiles", ManagedSession.ATTACHMENTS, "approvedTools", "approvedTools",
+            "activatedTools", "activatedTools");
 
     private final EarlierRuntimeData earlier;
     private final AgentRepository agentRepository;
@@ -123,11 +126,11 @@ public final class EarlierRuntimeMigration implements Migration {
         List<StoredMessage> history = conversation.map(c -> messages.read(earlier.messages(c))).orElse(List.of());
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put(ManagedSession.TYPE, text(old, "type").orElse(ManagedSession.CHAT));
-        for (String key : KEPT) {
-            if (old.get(key) != null) {
-                metadata.put(key, old.get(key));
+        KEPT.forEach((earlierKey, key) -> {
+            if (old.get(earlierKey) != null) {
+                metadata.put(key, old.get(earlierKey));
             }
-        }
+        });
         Optional<ManagedAgent> agent = agentOf(old).flatMap(agentId -> agentRepository.find(AgentId.of(agentId)));
         agent.ifPresent(found -> {
             metadata.put(ManagedSession.AGENT, ManagedSession.REF);

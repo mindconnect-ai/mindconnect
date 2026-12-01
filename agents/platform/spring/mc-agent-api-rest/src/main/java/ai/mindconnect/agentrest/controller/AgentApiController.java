@@ -14,7 +14,7 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.format.AgentToolJson;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -307,7 +307,7 @@ public class AgentApiController {
         ManagedSession current = management.find(id).orElseThrow();
         return answered(management.changeDirectories(current.id(), new SessionDirectories(
                 workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),
-                additionalDirs == null ? current.directories().additional()
+                additionalDirs == null ? current.directories().additionalDirectories()
                         : additionalDirs.stream().filter(each -> !each.isBlank()).map(Path::of).toList())));
     }
 

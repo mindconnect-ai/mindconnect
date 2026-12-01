@@ -28,7 +28,7 @@ class FileToolsRootsTest {
         Files.writeString(project.resolve("README.md"), "# project");
         Files.writeString(lib.resolve("util.java"), "class Util {}");
         Files.writeString(tmp.resolve("secret/key.txt"), "s3cr3t");
-        return FileRoots.of(project.toString(), List.of(lib.toString()));
+        return FileRoots.basedOn(project, List.of(lib));
     }
 
     @Test

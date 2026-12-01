@@ -88,8 +88,7 @@ final class ManagedToolResolver implements SessionToolResolver {
     }
 
     private static ToolCallScope scope(AgentDefinition agent, Session session) {
-        ToolCallScope scope = ToolCallScope.ofSession(session.userId(), session.id(), session.workingDirectory(),
-                session.additionalDirectories());
+        ToolCallScope scope = ToolCallScope.ofSession(session.userId(), session.id(), session.directories());
         AgentId agentId = agentId(agent);
         return agentId == null ? scope : scope.forAgent(agentId);
     }

@@ -26,7 +26,7 @@ import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
-import ai.mindconnect.agent.management.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
@@ -70,7 +70,7 @@ class SessionForkTest {
     private ManagedSession chat() {
         lifecycle.subscribe(ADA, told::add);
         ManagedSession source = management.open(SessionSpec.of(ADA, HELPER)
-                .inDirectory(Path.of("/work/project")).withAdditionalDirectories(List.of(Path.of("/work/docs"))));
+                .withDirectories(new ai.mindconnect.agent.loop.domain.SessionDirectories(java.util.Optional.of(Path.of("/work/project")), List.of(Path.of("/work/docs")))));
         management.rename(source.id(), "Vendor review");
         // Told on another thread: once the rename is heard, nothing of opening and naming comes late.
         await(event -> event instanceof SessionLifecycleEvent.Renamed renamed && renamed.sessionId().equals(source.id()));

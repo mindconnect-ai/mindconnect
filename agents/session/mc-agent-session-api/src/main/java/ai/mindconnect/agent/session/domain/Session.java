@@ -4,6 +4,7 @@ import ai.mindconnect.agent.UserId;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -44,7 +45,7 @@ public record Session(
      * that opened it: whoever shows a conversation finds under a call the
      * sessions of the agents it ran.
      */
-    public static final String OPENED_BY_CALL = "parentToolCallId";
+    public static final String PARENT_TOOL_CALL_ID = "parentToolCallId";
 
     /**
      * The key in a sub-agent's session metadata for the name its caller
@@ -67,10 +68,10 @@ public record Session(
      * a path: a file tool's base, where a project's instructions, skills and
      * agents are read from. A session without it works where its runtime says.
      */
-    public static final String WORKING_DIRECTORY = "workingDir";
+    public static final String WORKING_DIRECTORY = "workingDirectory";
 
     /** The key in a session's metadata for the further directories its tools may reach: a list of paths. */
-    public static final String ADDITIONAL_DIRECTORIES = "additionalDirs";
+    public static final String ADDITIONAL_DIRECTORIES = "additionalDirectories";
 
     public Session {
         metadata = Map.copyOf(metadata);
@@ -82,19 +83,32 @@ public record Session(
                 ? Optional.of(name) : Optional.empty();
     }
 
-    /**
-     * The directory the session's tools work in ({@link #WORKING_DIRECTORY}); empty when it has none, or one
-     * that is no path on this machine — metadata is written by whoever opened the session.
-     */
-    public Optional<Path> workingDirectory() {
-        return metadata.get(WORKING_DIRECTORY) instanceof String directory ? path(directory) : Optional.empty();
+    /** Where the session's tools work, as its metadata says. */
+    public SessionDirectories directories() {
+        return directoriesOf(metadata);
     }
 
-    /** The further directories the session's tools may reach ({@link #ADDITIONAL_DIRECTORIES}); those that are no path left out. */
-    public List<Path> additionalDirectories() {
-        return metadata.get(ADDITIONAL_DIRECTORIES) instanceof List<?> directories
+    /**
+     * The directories {@code metadata} names under {@link #WORKING_DIRECTORY} and
+     * {@link #ADDITIONAL_DIRECTORIES}; an entry that is no path on this machine is left out, as
+     * metadata is written by whoever opened the session.
+     */
+    static SessionDirectories directoriesOf(Map<String, Object> metadata) {
+        Optional<Path> working = metadata.get(WORKING_DIRECTORY) instanceof String directory
+                ? path(directory) : Optional.empty();
+        List<Path> additional = metadata.get(ADDITIONAL_DIRECTORIES) instanceof List<?> directories
                 ? directories.stream().map(String::valueOf).map(Session::path).flatMap(Optional::stream).toList()
                 : List.of();
+        return new SessionDirectories(working, additional);
+    }
+
+    /** {@code directories} as the metadata entries {@link #directoriesOf} reads; {@code null} for an absent entry. */
+    static Map<String, Object> metadataOf(SessionDirectories directories) {
+        Map<String, Object> entries = new HashMap<>();
+        entries.put(WORKING_DIRECTORY, directories.workingDirectory().map(Path::toString).orElse(null));
+        entries.put(ADDITIONAL_DIRECTORIES, directories.additionalDirectories().isEmpty() ? null
+                : directories.additionalDirectories().stream().map(Path::toString).toList());
+        return entries;
     }
 
     private static Optional<Path> path(String directory) {

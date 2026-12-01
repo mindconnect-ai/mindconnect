@@ -34,8 +34,8 @@ public record SessionResponse(String id, String userId, String parentId, String 
                 session.agentId().map(AgentId::value).orElse(null),
                 session.title().orElse(null), session.type(),
                 session.status() == null ? null : session.status().name(),
-                session.directories().working().map(Path::toString).orElse(null),
-                session.directories().additional().stream().map(Path::toString).toList(), session.createdAt(),
+                session.directories().workingDirectory().map(Path::toString).orElse(null),
+                session.directories().additionalDirectories().stream().map(Path::toString).toList(), session.createdAt(),
                 running.map(turn -> turn.id().value()).orElse(null),
                 running.map(turn -> turn.status().name()).orElse(null));
     }

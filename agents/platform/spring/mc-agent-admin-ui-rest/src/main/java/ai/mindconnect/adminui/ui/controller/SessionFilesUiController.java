@@ -239,7 +239,7 @@ public class SessionFilesUiController {
                     // code_execute write into it, and the uploads are copied into it. It is the only
                     // directory shown, under the path the tools and the container use.
                     var files = provider.files(scope(session), ToolBinding.of("file_read"),
-                            FileRoots.of(session.directories().working().orElse(Path.of("."))));
+                            FileRoots.of(session.directories()).orElseGet(() -> FileRoots.basedOn(Path.of("."))));
                     return new SessionFileBrowser(List.of(), Map.of(files.roots().base().toString(), files));
                 });
     }
@@ -248,7 +248,7 @@ public class SessionFilesUiController {
         SessionId id = session.id();
         return new ToolCallScope(Optional.ofNullable(session.userId()), Optional.of(id), session.agentId(),
                 Optional.of(session.parentId().orElse(id)),
-                session.directories().working(), session.directories().additional());
+                session.directories());
     }
 
     private static String extension(String name) {

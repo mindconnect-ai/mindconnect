@@ -82,7 +82,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
 
     /** The project's {@code run_workflow} for this agent; empty where the project keeps no workflow. */
     private static Optional<Tool> tool(PluginRegistry registry, AgentDefinition agent, Session session) {
-        String workingDir = session.workingDirectory().map(Path::toString).orElse(null);
+        String workingDir = session.directories().workingDirectory().map(Path::toString).orElse(null);
         Optional<ToolRegistry> toolRegistry = registry.find(ToolRegistry.class);
         if (toolRegistry.isEmpty() || !ProjectWorkflowFiles.present(workingDir)) {
             return Optional.empty();
@@ -119,8 +119,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
     }
 
     private static ToolCallScope scope(AgentDefinition agent, Session session) {
-        ToolCallScope scope = ToolCallScope.ofSession(session.userId(), session.id(), session.workingDirectory(),
-                session.additionalDirectories());
+        ToolCallScope scope = ToolCallScope.ofSession(session.userId(), session.id(), session.directories());
         AgentId agentId = agentId(agent);
         return agentId == null ? scope : scope.forAgent(agentId);
     }

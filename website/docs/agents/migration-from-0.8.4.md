@@ -129,7 +129,7 @@ The types most programs name:
 | `Tool` (plugin tool) | `ai.mindconnect.agent.tool` | the loop's `ai.mindconnect.agent.loop.port.out.Tool` |
 | `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.port.out` |
 | `AgentTool` | `ai.mindconnect.agent.tool` | `ToolBinding` in `ai.mindconnect.agent.loop.domain` |
-| `ToolCallScope` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.domain`; `Optional` for what may be absent, `Path` for the directories (`workingDirectory()`, `additionalDirectories()`) |
+| `ToolCallScope` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.domain`; `Optional` for what may be absent, `Path` for the directories, one `SessionDirectories` (`directories()`) |
 | `UserToolService` | `ai.mindconnect.user.service` (a class; `of(UserId)`) | an interface in `ai.mindconnect.user.port.in` (`mc-user-api`): `list(UserId)`, `add(user, NewUserTool.builder(name)…build())`, `update(user, id, UserToolChange.builder(tool)…build())` |
 | `Namespace`, `ScopeSupplier` | `ai.mindconnect.agent` | `ai.mindconnect.agent.scope` |
 | `SessionId`, `UserId`, `AgentId` | `ai.mindconnect.agent` | unchanged |
@@ -301,6 +301,7 @@ recorded in `mc_migration` (Postgres) or `<data>/<namespace>/system/migrations/`
 | `earlier-runtime` | takes over the earlier runtime's agents and sessions, each with its id, a session's conversation becoming its messages; the earlier data stays where it is |
 | `session-conversations` | moves the messages of sessions kept as conversations into the session's own repository |
 | `namespace-created-by-and-users` | rewrites stored namespaces from `owner` and `members` to `createdBy` and `users` |
+| `stored-keys-follow-java-names` | renames stored keys to the Java names: in a session's metadata `workingDir`, `additionalDirs`, `attachedFiles` to `workingDirectory`, `additionalDirectories`, `attachments`; in an agent's metadata (stored agents and sessions) `callableByAgents`, `responseReviewers` to `callable`, `reviewers`; in a tool binding `agentToolId` to `toolBindingId` and, in its overrides, `params`, `requiredParams` to `fixedParameters`, `requiredParameters`. Queued tasks are not rewritten; the old keys are still read |
 
 Also at the first start: stored secrets (LLM keys, connection credentials,
 OAuth client secrets, index passwords, namespace and user variables) are

@@ -31,7 +31,7 @@ class InMemoryWorkspaceFiles implements WorkspaceFiles {
 
     @Override
     public FileRoots roots() {
-        return FileRoots.of(ROOT);
+        return FileRoots.basedOn(ROOT);
     }
 
     InMemoryWorkspaceFiles put(String relative, String content) {

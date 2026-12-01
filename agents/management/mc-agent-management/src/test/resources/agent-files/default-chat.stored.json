@@ -16,7 +16,7 @@
       "deferred" : false,
       "metadata" : {
         "description" : "Returns the current date and time.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000004",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000004",
         "overrides" : { }
       }
     }, {
@@ -24,7 +24,7 @@
       "deferred" : false,
       "metadata" : {
         "description" : "Searches the web and returns titles, URLs and the passages that bear on the query.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000074",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000074",
         "overrides" : { }
       }
     }, {
@@ -32,7 +32,7 @@
       "deferred" : false,
       "metadata" : {
         "overrides" : { },
-        "agentToolId" : "00000003-0000-0000-0000-000000000005",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000005",
         "needsApproval" : true,
         "description" : "Executes a bash command and returns the output."
       }
@@ -41,7 +41,7 @@
       "deferred" : false,
       "metadata" : {
         "description" : "Lists files in a directory.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000006",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000006",
         "overrides" : {
           "baseDir" : ""
         }
@@ -51,7 +51,7 @@
       "deferred" : false,
       "metadata" : {
         "description" : "Reads the content of a file.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000007",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000007",
         "overrides" : {
           "baseDir" : ""
         }
@@ -61,7 +61,7 @@
       "deferred" : false,
       "metadata" : {
         "description" : "Writes content to a file.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000008",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000008",
         "overrides" : {
           "baseDir" : ""
         }
@@ -71,7 +71,7 @@
       "deferred" : false,
       "metadata" : {
         "description" : "Finds files by glob pattern (e.g. '**/*.java'), newest first.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000014",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000014",
         "overrides" : {
           "baseDir" : ""
         }
@@ -81,7 +81,7 @@
       "deferred" : true,
       "metadata" : {
         "description" : "Returns the structural outline of a long PDF or Word document.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000040",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000040",
         "overrides" : {
           "baseDir" : ""
         }
@@ -91,7 +91,7 @@
       "deferred" : true,
       "metadata" : {
         "description" : "Reads a specific page range from a long document with [page N] markers.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000041",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000041",
         "overrides" : {
           "baseDir" : ""
         }
@@ -101,7 +101,7 @@
       "deferred" : true,
       "metadata" : {
         "description" : "Searches inside a long document for a regex pattern; returns matches with page numbers and context.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000042",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000042",
         "overrides" : {
           "baseDir" : ""
         }
@@ -111,7 +111,7 @@
       "deferred" : true,
       "metadata" : {
         "description" : "Reloads the full content of a tool result that was evicted from the live context.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000013",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000013",
         "overrides" : { }
       }
     }, {
@@ -119,7 +119,7 @@
       "deferred" : false,
       "metadata" : {
         "description" : "Replaces the working todo list for the current session — use for multi-step planning.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000050",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000050",
         "overrides" : { }
       }
     }, {
@@ -127,7 +127,7 @@
       "deferred" : true,
       "metadata" : {
         "description" : "Searches the user's Gmail with Gmail search syntax (e.g. 'from:boss is:unread newer_than:7d'). Returns matching messages with sender, subject, date and snippet.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000060",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000060",
         "overrides" : { }
       }
     }, {
@@ -135,7 +135,7 @@
       "deferred" : true,
       "metadata" : {
         "description" : "Reads the full content of a Gmail message by messageId (use the messageId from a prior gmail_search_emails result).",
-        "agentToolId" : "00000003-0000-0000-0000-000000000061",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000061",
         "overrides" : { }
       }
     }, {
@@ -143,7 +143,7 @@
       "deferred" : true,
       "metadata" : {
         "overrides" : { },
-        "agentToolId" : "00000003-0000-0000-0000-000000000062",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000062",
         "needsApproval" : true,
         "description" : "Sends an email from the user's Gmail account. Confirm recipients with the user before calling."
       }
@@ -152,7 +152,7 @@
       "deferred" : false,
       "metadata" : {
         "needsApproval" : true,
-        "agentToolId" : "00000003-0000-0000-0000-000000000070",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000070",
         "overrides" : { }
       }
     }, {
@@ -160,7 +160,7 @@
       "deferred" : false,
       "metadata" : {
         "overrides" : { },
-        "agentToolId" : "00000003-0000-0000-0000-000000000071",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000071",
         "needsApproval" : true,
         "description" : "Replaces one exact passage of a text file with another and returns a unified diff; read the file first."
       }
@@ -169,7 +169,7 @@
       "deferred" : false,
       "metadata" : {
         "overrides" : { },
-        "agentToolId" : "00000003-0000-0000-0000-000000000072",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000072",
         "needsApproval" : true,
         "description" : "Searches file contents for a regular expression under a directory, like grep -rn; glob narrows the files."
       }
@@ -178,7 +178,7 @@
       "deferred" : false,
       "metadata" : {
         "overrides" : { },
-        "agentToolId" : "00000003-0000-0000-0000-000000000073",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000073",
         "needsApproval" : true,
         "description" : "Ends a process bash started with background=true, with everything it spawned, by pid."
       }
@@ -187,28 +187,28 @@
       "deferred" : false,
       "metadata" : {
         "description" : "Lists the processes bash started with background=true in this session.",
-        "agentToolId" : "00000003-0000-0000-0000-000000000075",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000075",
         "overrides" : { }
       }
     }, {
       "name" : "memory_write",
       "deferred" : false,
       "metadata" : {
-        "agentToolId" : "00000003-0000-0000-0000-000000000080",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000080",
         "overrides" : { }
       }
     }, {
       "name" : "memory_read",
       "deferred" : false,
       "metadata" : {
-        "agentToolId" : "00000003-0000-0000-0000-000000000081",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000081",
         "overrides" : { }
       }
     }, {
       "name" : "memory_delete",
       "deferred" : false,
       "metadata" : {
-        "agentToolId" : "00000003-0000-0000-0000-000000000082",
+        "toolBindingId" : "00000003-0000-0000-0000-000000000082",
         "overrides" : { }
       }
     } ],

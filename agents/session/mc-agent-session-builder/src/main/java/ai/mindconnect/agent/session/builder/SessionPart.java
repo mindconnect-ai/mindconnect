@@ -80,7 +80,7 @@ final class SessionPart {
             ToolRegistryResolver resolver = tools.resolver(registry::setting);
             own(resolver);
             return (agent, session) -> resolver.forCaller(ToolCallScope.ofSession(session.userId(), session.id(),
-                    session.workingDirectory(), List.of()));
+                    session.directories().withAdditionalDirectories(List.of())));
         });
     }
 

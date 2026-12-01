@@ -29,7 +29,7 @@ class ProjectAgentFilesTest {
     private static final AgentDefinition CALLER = new AgentDefinition("coder", "Codes.", "You code.",
             ModelSettings.ofModel("big"),
             List.of(BASH, ToolBinding.of("file_read"), ToolBinding.deferred("read_pdf")), 12,
-            Map.of(AgentDefinition.AGENT_ID, "a1", "responseReviewers", List.of("checker")))
+            Map.of(AgentDefinition.AGENT_ID, "a1", "reviewers", List.of("checker")))
             .withSubAgents(List.of("explorer"));
 
     @TempDir

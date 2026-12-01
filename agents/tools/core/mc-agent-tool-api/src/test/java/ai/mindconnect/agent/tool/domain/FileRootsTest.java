@@ -6,6 +6,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
+
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,7 +25,7 @@ class FileRootsTest {
     @Test
     void relativePathsResolveAgainstTheBase_andStayInside() throws Exception {
         Path project = Files.createDirectories(tmp.resolve("project"));
-        FileRoots roots = FileRoots.of(project);
+        FileRoots roots = FileRoots.basedOn(project);
 
         assertThat(roots.resolve("src/App.java")).contains(project.resolve("src/App.java"));
         assertThat(roots.resolve(".")).contains(project);
@@ -37,7 +40,7 @@ class FileRootsTest {
         Path project = Files.createDirectories(tmp.resolve("project"));
         Path lib = Files.createDirectories(tmp.resolve("lib"));
         Path other = Files.createDirectories(tmp.resolve("other"));
-        FileRoots roots = FileRoots.of(project.toString(), java.util.Arrays.asList(lib.toString(), " ", null));
+        FileRoots roots = FileRoots.basedOn(project, java.util.Arrays.asList(lib, null));
 
         assertThat(roots.extra()).containsExactly(lib);
         assertThat(roots.resolve(lib + "/util.java")).contains(lib.resolve("util.java"));
@@ -54,23 +57,35 @@ class FileRootsTest {
     void displayAndDescribeSpeakInTheUsersTerms() throws Exception {
         Path project = Files.createDirectories(tmp.resolve("project"));
         Path lib = Files.createDirectories(tmp.resolve("lib"));
-        FileRoots roots = FileRoots.of(project.toString(), List.of(lib.toString(), project.toString()));
+        FileRoots roots = FileRoots.basedOn(project, List.of(lib, project));
 
         assertThat(roots.extra()).as("the base is not listed twice").containsExactly(lib);
         assertThat(roots.display(project.resolve("src/App.java"))).isEqualTo("src/App.java");
         assertThat(roots.display(project)).isEqualTo(".");
         assertThat(roots.display(lib.resolve("x"))).isEqualTo(lib.resolve("x").toString());
-        assertThat(roots.describe()).isEqualTo(project + " (also " + lib + ")");
-        assertThat(FileRoots.of(project).describe()).isEqualTo(project.toString());
+        assertThat(roots.describe()).isEqualTo(project + " (base directory; also " + lib + ")");
+        assertThat(FileRoots.basedOn(project).describe()).isEqualTo(project + " (base directory)");
+        assertThat(roots.all()).containsExactly(project, lib);
         assertThat(roots.outsideError("/etc/passwd"))
                 .startsWith("Error: path is outside the allowed directories (")
                 .endsWith("Requested: /etc/passwd");
     }
 
     @Test
+    void a_session_gives_roots_only_with_a_working_directory() {
+        Path work = tmp.resolve("work");
+        Path lib = tmp.resolve("lib");
+
+        assertThat(FileRoots.of(new SessionDirectories(Optional.of(work), List.of(lib))))
+                .contains(FileRoots.basedOn(work, List.of(lib)));
+        assertThat(FileRoots.of(new SessionDirectories(Optional.empty(), List.of(lib)))).isEmpty();
+        assertThat(FileRoots.of(SessionDirectories.NONE)).isEmpty();
+    }
+
+    @Test
     void tildeStandsForHome() {
         String home = System.getProperty("user.home");
-        FileRoots roots = FileRoots.of(Path.of(home));
+        FileRoots roots = FileRoots.basedOn(Path.of(home));
         assertThat(roots.resolve("~/notes.md")).contains(Path.of(home, "notes.md"));
         assertThat(roots.resolve("$HOME/notes.md")).contains(Path.of(home, "notes.md"));
         assertThat(roots.resolve("~")).contains(Path.of(home));
@@ -78,7 +93,7 @@ class FileRootsTest {
 
     @Test
     void an_alias_is_a_second_name_for_the_base() {
-        FileRoots roots = FileRoots.of(Path.of("/workspace")).withAlias(Path.of("/app/data/home/david/sessions/s1"));
+        FileRoots roots = FileRoots.basedOn(Path.of("/workspace")).withAlias(Path.of("/app/data/home/david/sessions/s1"));
 
         assertThat(roots.resolve("/app/data/home/david/sessions/s1/uploads/data.csv"))
                 .contains(Path.of("/workspace/uploads/data.csv"));

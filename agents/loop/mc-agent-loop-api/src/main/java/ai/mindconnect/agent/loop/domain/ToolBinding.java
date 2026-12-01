@@ -44,9 +44,15 @@ public record ToolBinding(String name, boolean deferred, Map<String, Object> met
     /** The key in {@link #overrides()} of the tool behind this binding, when the binding shows it under another name. */
     public static final String TOOL = "tool";
     /** The key in {@link #overrides()} of the parameters fixed in advance: a map of name to value. */
-    public static final String FIXED_PARAMETERS = "params";
+    public static final String FIXED_PARAMETERS = "fixedParameters";
     /** The key in {@link #overrides()} of the parameters a call has to set: a list of names. */
-    public static final String REQUIRED_PARAMETERS = "requiredParams";
+    public static final String REQUIRED_PARAMETERS = "requiredParameters";
+    /**
+     * The keys of {@link #FIXED_PARAMETERS} and {@link #REQUIRED_PARAMETERS} before 0.9: still read, as
+     * queued turns, seeds and hand-written agent files carry them; written over by the current ones.
+     */
+    private static final Map<String, String> EARLIER_OVERRIDE_KEYS = Map.of(
+            FIXED_PARAMETERS, "params", REQUIRED_PARAMETERS, "requiredParams");
 
     public ToolBinding {
         metadata = Map.copyOf(metadata);
@@ -84,7 +90,7 @@ public record ToolBinding(String name, boolean deferred, Map<String, Object> met
 
     /** The parameters this agent fixes in advance, by name; none when it fixes none. See {@link #withFixedParameter}. */
     public Map<String, Object> fixedParameters() {
-        if (!(overrides().get(FIXED_PARAMETERS) instanceof Map<?, ?> fixed)) {
+        if (!(override(FIXED_PARAMETERS) instanceof Map<?, ?> fixed)) {
             return Map.of();
         }
         Map<String, Object> parameters = new LinkedHashMap<>();
@@ -94,7 +100,7 @@ public record ToolBinding(String name, boolean deferred, Map<String, Object> met
 
     /** The parameters a call of this agent has to set, in the order named; none when it requires none. */
     public List<String> requiredParameters() {
-        if (!(overrides().get(REQUIRED_PARAMETERS) instanceof Iterable<?> names)) {
+        if (!(override(REQUIRED_PARAMETERS) instanceof Iterable<?> names)) {
             return List.of();
         }
         List<String> parameters = new ArrayList<>();
@@ -179,7 +185,17 @@ public record ToolBinding(String name, boolean deferred, Map<String, Object> met
     private ToolBinding withOverride(String key, Object value) {
         Map<String, Object> overrides = new LinkedHashMap<>(overrides());
         overrides.put(key, value);
+        if (EARLIER_OVERRIDE_KEYS.containsKey(key)) {
+            overrides.remove(EARLIER_OVERRIDE_KEYS.get(key));
+        }
         return withOverrides(overrides);
+    }
+
+    /** The override under {@code key}, or under the key it had before 0.9 when only that one is there. */
+    private Object override(String key) {
+        Map<String, Object> overrides = overrides();
+        return overrides.containsKey(key) || !EARLIER_OVERRIDE_KEYS.containsKey(key) ? overrides.get(key)
+                : overrides.get(EARLIER_OVERRIDE_KEYS.get(key));
     }
 
     /** This binding asking for approval of every call, or leaving that to the tool and the rules. */

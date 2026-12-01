@@ -26,8 +26,8 @@ class FileRootedToolFactoryTest {
     private static final ToolBinding PINNED = ToolBinding.of("file_read").withOverrides(Map.of("baseDir", "/pinned"));
 
     private static ToolCallScope scope(String workingDir) {
-        return ToolCallScope.ofSession(UserId.of("u"), SessionId.random(), Optional.ofNullable(workingDir).filter(directory -> !directory.isBlank()).map(java.nio.file.Path::of),
-                java.util.List.of()).forAgent(AGENT);
+        return ToolCallScope.ofSession(UserId.of("u"), SessionId.random(), new ai.mindconnect.agent.loop.domain.SessionDirectories(Optional.ofNullable(workingDir).filter(directory -> !directory.isBlank()).map(java.nio.file.Path::of),
+                java.util.List.of())).forAgent(AGENT);
     }
 
     @Test
@@ -41,8 +41,8 @@ class FileRootedToolFactoryTest {
     @Test
     void theRootsCarryTheAdditionalDirectories() {
         ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.random(),
-                Optional.of(java.nio.file.Path.of("/home/me/src/app")), java.util.List.of(java.nio.file.Path.of("/home/me/lib")))
-                .forAgent(AGENT);
+                new ai.mindconnect.agent.loop.domain.SessionDirectories(Optional.of(java.nio.file.Path.of("/home/me/src/app")),
+                        java.util.List.of(java.nio.file.Path.of("/home/me/lib")))).forAgent(AGENT);
 
         var roots = FileRootedToolFactory.roots(Optional.of(scope), PINNED, "/default");
         assertThat(roots.base()).isEqualTo(java.nio.file.Path.of("/home/me/src/app"));

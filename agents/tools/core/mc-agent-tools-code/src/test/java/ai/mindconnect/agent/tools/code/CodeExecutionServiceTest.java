@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.code;
 
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.SessionId;
@@ -132,7 +134,7 @@ class CodeExecutionServiceTest {
         Path work = Files.createDirectories(dir.resolve("work")).toAbsolutePath();
         Path docs = Files.createDirectories(dir.resolve("docs")).toAbsolutePath();
 
-        svc.execute("session-w", python(), "none", null, new SessionDirs(work, List.of(docs)), "print(1)");
+        svc.execute("session-w", python(), "none", null, new SessionDirectories(Optional.of(work), List.of(docs)), "print(1)");
 
         String run = calls().stream().filter(c -> c.startsWith("run ")).findFirst().orElseThrow();
         assertThat(run).contains("--workdir " + work)
@@ -149,9 +151,9 @@ class CodeExecutionServiceTest {
         Path work = Files.createDirectories(dir.resolve("work"));
         Path docs = Files.createDirectories(dir.resolve("docs"));
 
-        svc.execute("session-x", python(), "none", null, new SessionDirs(work, List.of()), "print(1)");
-        svc.execute("session-x", python(), "none", null, new SessionDirs(work, List.of()), "print(2)");
-        svc.execute("session-x", python(), "none", null, new SessionDirs(work, List.of(docs)), "print(3)");
+        svc.execute("session-x", python(), "none", null, new SessionDirectories(Optional.of(work), List.of()), "print(1)");
+        svc.execute("session-x", python(), "none", null, new SessionDirectories(Optional.of(work), List.of()), "print(2)");
+        svc.execute("session-x", python(), "none", null, new SessionDirectories(Optional.of(work), List.of(docs)), "print(3)");
 
         assertThat(calls().stream().filter(c -> c.startsWith("run ")).toList()).hasSize(2);
     }
@@ -160,7 +162,7 @@ class CodeExecutionServiceTest {
     void withoutAWorkingDirectoryTheWorkspaceIsAScratchDirectory() throws IOException {
         var svc = newService(stub(0, ""), Duration.ofSeconds(10));
 
-        svc.execute("session-s", python(), "none", null, SessionDirs.none(), "print(1)");
+        svc.execute("session-s", python(), "none", null, SessionDirectories.NONE, "print(1)");
 
         String run = calls().stream().filter(c -> c.startsWith("run ")).findFirst().orElseThrow();
         assertThat(run).contains("--workdir /workspace")
@@ -173,7 +175,7 @@ class CodeExecutionServiceTest {
         Path work = Files.createDirectories(dir.resolve("described")).toAbsolutePath();
 
         String description = new CodeExecuteTool(svc, CodeLanguages.defaults(), "session-d", "none", null,
-                new SessionDirs(work, List.of())).definition().description();
+                new SessionDirectories(Optional.of(work), List.of())).definition().description();
 
         assertThat(description).contains("python (image " + CodeLanguages.PYTHON_IMAGE + ": the standard library plus python-pptx")
                 .contains("There is no network")
@@ -188,11 +190,11 @@ class CodeExecutionServiceTest {
     void goneRootAndSystemDirectoriesAreNeverMounted() throws IOException {
         Path work = Files.createDirectories(dir.resolve("work")).toAbsolutePath();
 
-        var dirs = new SessionDirs(dir.resolve("gone"),
-                List.of(Path.of("/"), Path.of("/proc"), Path.of("/dev"), work, work));
+        var dirs = CodeExecutionService.mountable(new SessionDirectories(Optional.of(dir.resolve("gone")),
+                List.of(Path.of("/"), Path.of("/proc"), Path.of("/dev"), work, work)));
 
-        assertThat(dirs.workingDir()).isNull();
-        assertThat(dirs.additionalDirs()).containsExactly(work);
+        assertThat(dirs.workingDirectory()).isEmpty();
+        assertThat(dirs.additionalDirectories()).containsExactly(work);
     }
 
     @Test
@@ -207,7 +209,7 @@ class CodeExecutionServiceTest {
         service = null;
 
         Tool tool = factory.create(ToolBinding.of("code_execute"), Optional.of(ToolCallScope.ofSession(
-                UserId.of("u"), SessionId.random(), Optional.of(work), List.of(docs))));
+                UserId.of("u"), SessionId.random(), new SessionDirectories(Optional.of(work), List.of(docs)))));
         answer(tool, Map.of("language", "python", "code", "print(1)"));
 
         assertThat(tool.definition().description()).contains(work.toString()).contains(docs.toString());

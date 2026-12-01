@@ -45,7 +45,10 @@ import ai.mindconnect.plugin.PluginRegistry;
 public final class ResponseReviewPlugin implements Plugin {
 
     /** The key in an agent's metadata that names its reviewers: a list of agent names, in the order they review. */
-    public static final String REVIEWERS = "responseReviewers";
+    public static final String REVIEWERS = "reviewers";
+
+    /** The key of {@link #REVIEWERS} before 0.9: still read, as queued turns and hand-written agent files carry it. */
+    private static final String EARLIER_REVIEWERS = "responseReviewers";
 
     /**
      * The {@link SessionEvent} that a reviewer has begun: the answer
@@ -91,13 +94,15 @@ public final class ResponseReviewPlugin implements Plugin {
 
     /** The agents that review an agent's answers, in the order they review; none when it names none. */
     public static List<String> reviewersOf(AgentDefinition agent) {
-        return agent.metadata().get(REVIEWERS) instanceof List<?> named
+        Object stored = agent.metadata().containsKey(REVIEWERS) ? agent.metadata().get(REVIEWERS)
+                : agent.metadata().get(EARLIER_REVIEWERS);
+        return stored instanceof List<?> named
                 ? named.stream().map(String::valueOf).toList() : List.of();
     }
 
     /** The agent with these reviewers, in this order. */
     public static AgentDefinition withReviewers(AgentDefinition agent, List<String> names) {
-        return agent.withMetadata(REVIEWERS, List.copyOf(names));
+        return agent.withMetadata(EARLIER_REVIEWERS, null).withMetadata(REVIEWERS, List.copyOf(names));
     }
 
     private static TurnMessage reviewed(PluginRegistry registry, AgentContext context, TurnMessage answer) {

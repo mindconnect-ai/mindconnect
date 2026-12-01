@@ -28,7 +28,7 @@ class FileToolsWhenWorkspaceDoesNotAnswerTest {
     private static final WorkspaceFiles UNREACHABLE = new WorkspaceFiles() {
         @Override
         public FileRoots roots() {
-            return FileRoots.of(InMemoryWorkspaceFiles.ROOT);
+            return FileRoots.basedOn(InMemoryWorkspaceFiles.ROOT);
         }
 
         @Override

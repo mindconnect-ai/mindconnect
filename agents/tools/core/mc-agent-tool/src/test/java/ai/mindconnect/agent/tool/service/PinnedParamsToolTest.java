@@ -57,7 +57,7 @@ class PinnedParamsToolTest {
     void pinnedParamsAreStrippedFromSchemaAndForcedIntoArguments() {
         RecordingTool delegate = new RecordingTool();
         Tool tool = PinnedParamsTool.wrap(
-                toolWithOverrides(Map.of("params", Map.of("language", "python"))), delegate);
+                toolWithOverrides(Map.of("fixedParameters", Map.of("language", "python"))), delegate);
 
         Map<String, Object> schema = tool.definition().parametersSchema();
         @SuppressWarnings("unchecked")
@@ -79,16 +79,16 @@ class PinnedParamsToolTest {
         RecordingTool delegate = new RecordingTool();
 
         assertThat(PinnedParamsTool.wrap(toolWithOverrides(Map.of()), delegate)).isSameAs(delegate);
-        assertThat(PinnedParamsTool.wrap(toolWithOverrides(Map.of("params", Map.of())), delegate))
+        assertThat(PinnedParamsTool.wrap(toolWithOverrides(Map.of("fixedParameters", Map.of())), delegate))
                 .isSameAs(delegate);
-        assertThat(PinnedParamsTool.wrap(toolWithOverrides(Map.of("params", "not-a-map")), delegate))
+        assertThat(PinnedParamsTool.wrap(toolWithOverrides(Map.of("fixedParameters", "not-a-map")), delegate))
                 .isSameAs(delegate);
     }
 
     @Test
     void aliasExposesTheDelegateUnderTheAgentToolName() {
         RecordingTool delegate = new RecordingTool();
-        ToolBinding aliased = ToolBinding.of("search_project_docs").withOverrides(Map.of("tool", "vector_search", "params", Map.of("store", "projekt-kb"))).withDescription("Searches the project knowledge base.");
+        ToolBinding aliased = ToolBinding.of("search_project_docs").withOverrides(Map.of("tool", "vector_search", "fixedParameters", Map.of("store", "projekt-kb"))).withDescription("Searches the project knowledge base.");
 
         assertThat(AliasTool.registryName(aliased)).isEqualTo("vector_search");
         // The whole chain, as the registry builds it: the alias supplies the
@@ -111,7 +111,7 @@ class PinnedParamsToolTest {
     void pinnedValueAppliesEvenWhenTheLlmOmitsTheParameter() {
         RecordingTool delegate = new RecordingTool();
         Tool tool = PinnedParamsTool.wrap(
-                toolWithOverrides(Map.of("params", Map.of("language", "python"))), delegate);
+                toolWithOverrides(Map.of("fixedParameters", Map.of("language", "python"))), delegate);
 
         answer(tool, Map.of("code", "print(1)"));
 

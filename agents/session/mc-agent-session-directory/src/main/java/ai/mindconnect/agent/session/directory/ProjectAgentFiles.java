@@ -45,7 +45,7 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
 
     @Override
     public List<AgentDefinition> subAgents(AgentDefinition caller, Session session) {
-        return session.workingDirectory()
+        return session.directories().workingDirectory()
                 .map(working -> new DirectoryAgentResolver(working.resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all()
                         .stream().map(file -> narrowed(file, caller).withMetadata(SubAgentToolResolver.ORIGIN, ORIGIN))
                         .toList())

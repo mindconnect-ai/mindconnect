@@ -4,6 +4,7 @@ import java.time.Instant;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,7 +51,7 @@ final class EarlierAgentJson {
         String id = text(agent, "id") == null ? UUID.randomUUID().toString() : text(agent, "id");
         Map<String, Object> metadata = new HashMap<>();
         metadata.put(AgentDefinition.AGENT_ID, id);
-        if (!agent.path(AgentMetadata.CALLABLE).asBoolean(true)) {
+        if (!agent.path("callableByAgents").asBoolean(true)) {
             metadata.put(AgentMetadata.CALLABLE, false);
         }
         List<String> reviewers = names(agent.get("responseReviewers"));
@@ -93,8 +94,7 @@ final class EarlierAgentJson {
         Map<String, Object> metadata = new HashMap<>();
         metadata.put(ToolBindingId.METADATA_KEY,
                 text(tool, "id") == null ? UUID.randomUUID().toString() : text(tool, "id"));
-        metadata.put(ToolBinding.OVERRIDES,
-                tool.hasNonNull("overrides") ? json.convertValue(tool.get("overrides"), MAP) : Map.of());
+        metadata.put(ToolBinding.OVERRIDES, overrides(tool, json));
         if (text(tool, "description") != null) {
             metadata.put(ToolBinding.DESCRIPTION, text(tool, "description"));
         }
@@ -105,6 +105,24 @@ final class EarlierAgentJson {
             metadata.put(AgentMetadata.NEEDS_APPROVAL, true);
         }
         return new ToolBinding(text(tool, "name"), tool.path("deferred").asBoolean(false), metadata);
+    }
+
+    /** The overrides of a flat tool entry, its fixed and required parameters under their current keys. */
+    private static Map<String, Object> overrides(JsonNode tool, ObjectMapper json) {
+        if (!tool.hasNonNull("overrides")) {
+            return Map.of();
+        }
+        Map<String, Object> overrides = new LinkedHashMap<>(json.convertValue(tool.get("overrides"), MAP));
+        renamed(overrides, "params", ToolBinding.FIXED_PARAMETERS);
+        renamed(overrides, "requiredParams", ToolBinding.REQUIRED_PARAMETERS);
+        return overrides;
+    }
+
+    private static void renamed(Map<String, Object> overrides, String earlier, String current) {
+        Object value = overrides.remove(earlier);
+        if (value != null) {
+            overrides.putIfAbsent(current, value);
+        }
     }
 
     /**

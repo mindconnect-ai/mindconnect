@@ -68,7 +68,7 @@ class SessionRuntimeWithBuiltInToolsTest {
             Session inProject = runtime.sessionService().open(SessionSpec.of(READER).inDirectory(project));
             Session elsewhere = runtime.sessionService().open(SessionSpec.of(READER));
 
-            assertThat(inProject.metadata()).containsEntry("workingDir", project.toString());
+            assertThat(inProject.metadata()).containsEntry("workingDirectory", project.toString());
             assertThat(read(registry, inProject)).contains("from the project");
             assertThat(read(registry, elsewhere)).contains("from the fallback");
         }
