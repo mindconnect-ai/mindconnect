@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.adminui.setup.PendingAuthorization;
 import ai.mindconnect.adminui.setup.ToolConnections;
 import ai.mindconnect.agent.UserId;
@@ -16,8 +17,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -83,7 +82,7 @@ public class OAuthCallbackController {
 
     /** Every way this can go wrong ends on the profile with a sentence, not a blank error page. */
     @GetMapping(CALLBACK)
-    public ResponseEntity<Void> callback(@AuthenticationPrincipal OidcUser user,
+    public ResponseEntity<Void> callback(@CurrentUser UserId user,
                                          @RequestParam(value = "code", required = false) String code,
                                          @RequestParam(value = "state", required = false) String state,
                                          @RequestParam(value = "error", required = false) String error,
@@ -105,7 +104,7 @@ public class OAuthCallbackController {
             return back("This installation cannot store that connection.");
         }
         try {
-            Connection created = service.complete(userId(user),
+            Connection created = service.complete(user,
                     OAuthCallback.of(pending.connectionProvider(), pending.providerName(), code)
                             .label(label(pending))
                             .codeVerifier(pending.codeVerifier())
@@ -148,7 +147,4 @@ public class OAuthCallbackController {
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(PROFILE + query)).build();
     }
 
-    private static UserId userId(OidcUser user) {
-        return UserId.of(user == null ? "mc_user" : user.getPreferredUsername());
-    }
 }

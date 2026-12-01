@@ -4,12 +4,10 @@ import ai.mindconnect.agent.security.ApiAuthentication;
 import ai.mindconnect.adminui.namespaces.NamespaceOnboarding;
 import ai.mindconnect.adminui.namespaces.NamespaceOnboardingFilter;
 import ai.mindconnect.agent.security.UserRecorder;
+import ai.mindconnect.agent.security.DevUserFilter;
 import ai.mindconnect.agent.security.UserRecordingFilter;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -19,17 +17,10 @@ import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.client.oidc.authentication.OidcIdTokenDecoderFactory;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
-import org.springframework.security.oauth2.core.oidc.OidcIdToken;
-import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.web.SecurityFilterChain;
@@ -43,13 +34,9 @@ import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
-import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.io.IOException;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.List;
 
 /**
  * BFF (Backend-for-Frontend) security configuration: the OIDC flow runs in
@@ -143,13 +130,12 @@ public class SecurityConfig {
             @Value("${mindconnect.auth.dev-user:mc_user}") String devUser,
             UserRecorder userRecorder,
             NamespaceOnboarding onboarding) throws Exception {
-        OncePerRequestFilter devUserFilter = devUserFilter(devUser);
         http
             .cors(Customizer.withDefaults())
             .csrf(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
             // Controllers read the user id from an OidcUser principal, so a fixed dev user stands in.
-            .addFilterBefore(devUserFilter, AuthorizationFilter.class)
+            .addFilterBefore(new DevUserFilter(devUser), AuthorizationFilter.class)
             .addFilterBefore(new UserRecordingFilter(userRecorder), AuthorizationFilter.class)
             .addFilterAfter(new NamespaceOnboardingFilter(onboarding), UserRecordingFilter.class);
         // Same-origin framing only: the admin shell embeds its own pages
@@ -168,42 +154,6 @@ public class SecurityConfig {
         var csrfHandler = new CsrfTokenRequestAttributeHandler();
         csrfHandler.setCsrfRequestAttributeName(null);
         return csrfHandler;
-    }
-
-    /**
-     * Places a fixed {@link OidcUser} into the SecurityContext of every request, so
-     * {@code @AuthenticationPrincipal OidcUser} works as in the secured chain.
-     */
-    private OncePerRequestFilter devUserFilter(String devUser) {
-        return new OncePerRequestFilter() {
-            @Override
-            protected void doFilterInternal(HttpServletRequest request,
-                                            HttpServletResponse response,
-                                            FilterChain chain)
-                    throws ServletException, IOException {
-                // The anonymous filter has already set an anonymous token by now: replace it.
-                var current = SecurityContextHolder.getContext().getAuthentication();
-                if (current == null || !(current.getPrincipal() instanceof OidcUser)) {
-                    OidcUser user = devOidcUser(devUser);
-                    var auth = new OAuth2AuthenticationToken(
-                            user, user.getAuthorities(), "dev");
-                    SecurityContextHolder.getContext().setAuthentication(auth);
-                }
-                chain.doFilter(request, response);
-            }
-        };
-    }
-
-    private OidcUser devOidcUser(String devUser) {
-        OidcIdToken idToken = OidcIdToken.withTokenValue("dev")
-                .issuedAt(Instant.now())
-                .expiresAt(Instant.now().plus(Duration.ofDays(3650)))
-                .subject(devUser)
-                .claim(StandardClaimNames.PREFERRED_USERNAME, devUser)
-                .claim(StandardClaimNames.NAME, devUser)
-                .build();
-        return new DefaultOidcUser(
-                List.of(new SimpleGrantedAuthority("ROLE_USER")), idToken);
     }
 
     /**

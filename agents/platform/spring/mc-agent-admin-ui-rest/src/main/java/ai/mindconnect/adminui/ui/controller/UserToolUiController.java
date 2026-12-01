@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import java.util.Set;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.adminui.setup.UserTools;
@@ -17,8 +18,6 @@ import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolChange;
 import ai.mindconnect.user.domain.UserToolId;
 import ai.mindconnect.user.port.in.UserToolService;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -67,8 +66,7 @@ public class UserToolUiController {
 
     /** One single tool gets the full form; a set or several picks land as one row per pick. */
     @PostMapping("/new")
-    public UiPatch configure(@AuthenticationPrincipal OidcUser user, @RequestBody Map<String, Object> raw) {
-        UserId me = userId(user);
+    public UiPatch configure(@CurrentUser UserId me, @RequestBody Map<String, Object> raw) {
         ToolBundles bundles = userTools.bundles();
         List<String> picks = new FormBody(raw).strList("picks").stream()
                 .filter(key -> bundles.find(key).isPresent()).toList();
@@ -88,8 +86,7 @@ public class UserToolUiController {
 
     /** Several at once, one row each; a name already in the account is left as it is. */
     @PostMapping("/add-many")
-    public UiPatch addMany(@AuthenticationPrincipal OidcUser user, @RequestBody Map<String, Object> raw) {
-        UserId me = userId(user);
+    public UiPatch addMany(@CurrentUser UserId me, @RequestBody Map<String, Object> raw) {
         UserToolService service = userTools.service().orElse(null);
         FormBody body = new FormBody(raw);
         String picked = body.str("picks");
@@ -159,9 +156,8 @@ public class UserToolUiController {
 
     /** Under {@code /add/...}: a tool name and a user-tool id are both one path segment. */
     @PostMapping("/add/{toolName}")
-    public UiPatch add(@AuthenticationPrincipal OidcUser user, @PathVariable("toolName") String toolName,
+    public UiPatch add(@CurrentUser UserId me, @PathVariable("toolName") String toolName,
                        @RequestBody Map<String, Object> raw) {
-        UserId me = userId(user);
         UserToolService service = userTools.service().orElse(null);
         if (service == null || !userTools.isKnown(toolName)) {
             return UiPatch.of().toast(UiToast.error("No such tool: " + toolName).title("Nothing added"));
@@ -185,8 +181,7 @@ public class UserToolUiController {
     }
 
     @GetMapping("/{id}/edit")
-    public UiPatch edit(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public UiPatch edit(@CurrentUser UserId me, @PathVariable("id") String id) {
         return userTools.find(me, UserToolId.of(id))
                 .map(tool -> dialog("Edit " + rowName(tool), UserToolsComponent.form(
                         tool.toolName(), userTools.connectionSpecOf(tool.toolName()),
@@ -195,9 +190,8 @@ public class UserToolUiController {
     }
 
     @PostMapping("/{id}")
-    public UiPatch update(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public UiPatch update(@CurrentUser UserId me, @PathVariable("id") String id,
                           @RequestBody Map<String, Object> raw) {
-        UserId me = userId(user);
         UserTool stored = userTools.find(me, UserToolId.of(id)).orElse(null);
         UserToolService service = userTools.service().orElse(null);
         if (stored == null || service == null) {
@@ -223,8 +217,7 @@ public class UserToolUiController {
     }
 
     @PostMapping("/{id}/toggle")
-    public UiPatch toggle(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public UiPatch toggle(@CurrentUser UserId me, @PathVariable("id") String id) {
         UserTool stored = userTools.find(me, UserToolId.of(id)).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -236,8 +229,7 @@ public class UserToolUiController {
     }
 
     @DeleteMapping("/{id}")
-    public UiPatch remove(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public UiPatch remove(@CurrentUser UserId me, @PathVariable("id") String id) {
         UserTool stored = userTools.find(me, UserToolId.of(id)).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -298,7 +290,4 @@ public class UserToolUiController {
         return UiToast.info("That tool is not in your account any more.").title("Nothing to change");
     }
 
-    private static UserId userId(OidcUser user) {
-        return UserId.of(user == null ? "mc_user" : user.getPreferredUsername());
-    }
 }

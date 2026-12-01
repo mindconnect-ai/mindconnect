@@ -1,12 +1,12 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.adminui.service.TaskMonitor;
 import ai.mindconnect.adminui.ui.component.TaskMonitorComponent;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,9 +30,9 @@ public class TaskMonitorUiController {
     }
 
     @GetMapping
-    public UiPatch open(@AuthenticationPrincipal OidcUser user) {
+    public UiPatch open(@CurrentUser UserId user) {
         UiDialog dialog = UiDialog.of("Task queue", null,
-                TaskMonitorComponent.body(monitor.snapshot().in(scope.namespace()), userId(user)));
+                TaskMonitorComponent.body(monitor.snapshot().in(scope.namespace()), user.value()));
         dialog.setId(TaskMonitorComponent.DIALOG_ID);
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(TaskMonitorComponent.DIALOG_ID))
@@ -49,8 +49,8 @@ public class TaskMonitorUiController {
      * delivers the resulting snapshot to every tab, this one included.
      */
     @PostMapping("/{taskId}/cancel")
-    public UiPatch cancel(@PathVariable String taskId, @AuthenticationPrincipal OidcUser user) {
-        TaskMonitor.CancelResult result = monitor.cancel(taskId, userId(user));
+    public UiPatch cancel(@PathVariable String taskId, @CurrentUser UserId user) {
+        TaskMonitor.CancelResult result = monitor.cancel(taskId, user.value());
         UiToast toast = switch (result) {
             case CANCELLED -> UiToast.success("Cancel requested. A running task stops at its next checkpoint.");
             case ALREADY_FINISHED -> UiToast.info("That task has already finished.");
@@ -59,7 +59,4 @@ public class TaskMonitorUiController {
         return UiPatch.of().toast(toast);
     }
 
-    private static String userId(OidcUser user) {
-        return user == null ? "mc_user" : user.getPreferredUsername();
-    }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.adminui.setup.ToolConnections;
 import ai.mindconnect.adminui.ui.component.ConnectionsComponent;
 import ai.mindconnect.agent.UserId;
@@ -15,8 +16,6 @@ import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -61,8 +60,7 @@ public class ConnectionUiController {
     }
 
     @GetMapping("/{id}/edit")
-    public UiPatch edit(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public UiPatch edit(@CurrentUser UserId me, @PathVariable("id") String id) {
         return found(me, id)
                 .map(connection -> connections.spec(connection.provider())
                         .map(spec -> dialog("Edit " + connection.label(),
@@ -73,9 +71,8 @@ public class ConnectionUiController {
 
     // Under /add/…: a provider and a connection id are both one path segment.
     @PostMapping("/add/{provider}")
-    public UiPatch add(@AuthenticationPrincipal OidcUser user, @PathVariable("provider") String provider,
+    public UiPatch add(@CurrentUser UserId me, @PathVariable("provider") String provider,
                        @RequestBody Map<String, Object> raw) {
-        UserId me = userId(user);
         ConnectionSpec spec = connections.spec(provider).orElse(null);
         ConnectionService service = connections.service().orElse(null);
         if (spec == null || service == null) {
@@ -106,9 +103,8 @@ public class ConnectionUiController {
      * token and app registration must survive the save.
      */
     @PostMapping("/{id}")
-    public UiPatch update(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
+    public UiPatch update(@CurrentUser UserId me, @PathVariable("id") String id,
                           @RequestBody Map<String, Object> raw) {
-        UserId me = userId(user);
         Connection stored = found(me, id).orElse(null);
         ConnectionService service = connections.service().orElse(null);
         if (stored == null || service == null) {
@@ -139,8 +135,7 @@ public class ConnectionUiController {
     }
 
     @PostMapping("/{id}/test")
-    public UiPatch test(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public UiPatch test(@CurrentUser UserId me, @PathVariable("id") String id) {
         Connection stored = found(me, id).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -157,8 +152,7 @@ public class ConnectionUiController {
 
     /** Makes one the default: what a call takes when it names none. */
     @PostMapping("/{id}/default")
-    public UiPatch makeDefault(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public UiPatch makeDefault(@CurrentUser UserId me, @PathVariable("id") String id) {
         Connection stored = found(me, id).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -172,8 +166,7 @@ public class ConnectionUiController {
 
     /** The next one takes over as default. */
     @DeleteMapping("/{id}")
-    public UiPatch remove(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public UiPatch remove(@CurrentUser UserId me, @PathVariable("id") String id) {
         Connection stored = found(me, id).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -270,7 +263,4 @@ public class ConnectionUiController {
         return UiToast.info("That connection is not there any more.").title("Nothing to change");
     }
 
-    private static UserId userId(OidcUser user) {
-        return UserId.of(user == null ? "mc_user" : user.getPreferredUsername());
-    }
 }
