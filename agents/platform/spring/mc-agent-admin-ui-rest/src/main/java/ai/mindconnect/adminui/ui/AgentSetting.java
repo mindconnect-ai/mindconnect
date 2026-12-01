@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui.component;
+package ai.mindconnect.adminui.ui;
 
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;

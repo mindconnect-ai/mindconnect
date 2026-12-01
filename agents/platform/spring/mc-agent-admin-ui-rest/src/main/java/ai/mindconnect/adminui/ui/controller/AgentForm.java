@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.ui.component.AgentFormComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
-import ai.mindconnect.adminui.ui.component.AgentSetting;
+import ai.mindconnect.adminui.ui.AgentSetting;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;

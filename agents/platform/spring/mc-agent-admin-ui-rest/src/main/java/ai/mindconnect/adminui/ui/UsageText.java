@@ -1,11 +1,11 @@
-package ai.mindconnect.adminui.ui.component;
+package ai.mindconnect.adminui.ui;
 
 import ai.mindconnect.agent.loop.domain.Usage;
 
 /** Tokens as a person reads them; costs read through {@link ai.mindconnect.llm.management.domain.LlmCostText}. */
-public final class UsageCostRenderer {
+public final class UsageText {
 
-    private UsageCostRenderer() {
+    private UsageText() {
     }
 
     /** {@code 1200 input (300 cached), 80 output (20 reasoning)}; the shares only where non-zero. */

@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.agent.UserId;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import ai.mindconnect.adminui.ui.component.AgentSetting;
+import ai.mindconnect.adminui.ui.AgentSetting;
 import ai.mindconnect.adminui.ui.page.AgentDetailPage;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
