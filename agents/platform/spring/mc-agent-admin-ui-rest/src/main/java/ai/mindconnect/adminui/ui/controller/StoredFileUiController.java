@@ -23,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The files tab of the vector stores screen: the stored files the Files API
@@ -67,7 +68,7 @@ public class StoredFileUiController {
     @GetMapping("/{id}/content")
     public ResponseEntity<InputStreamResource> downloadStoredFile(@PathVariable String id) throws IOException {
         UserId caller = currentUsers.require();
-        var file = fileStore.find(FileId.of(id))
+        var file = fileIdOf(id).flatMap(fileStore::find)
                 .filter(f -> f.readableBy(caller.value())).orElse(null);
         if (file == null) {
             return ResponseEntity.notFound().build();
@@ -80,7 +81,7 @@ public class StoredFileUiController {
     @GetMapping("/{id}/usage")
     public UiPatch fileUsage(@PathVariable String id) {
         UserId caller = currentUsers.require();
-        var file = fileStore.find(FileId.of(id))
+        var file = fileIdOf(id).flatMap(fileStore::find)
                 .filter(f -> f.readableBy(caller.value())).orElse(null);
         if (file == null) {
             return UiPatch.of().toast(UiToast.error("There is no file '" + id + "'."));
@@ -94,11 +95,21 @@ public class StoredFileUiController {
     /** Only the uploader deletes a file — the Files API's rule; a file without a creator stays. */
     @DeleteMapping("/{id}")
     public UiPage deleteStoredFile(@PathVariable String id) throws IOException {
-        var fileId = FileId.of(id);
-        if (fileStore.find(fileId).filter(f -> f.createdBy(currentUsers.require().value())).isEmpty()) {
+        var fileId = fileIdOf(id).orElse(null);
+        if (fileId == null
+                || fileStore.find(fileId).filter(f -> f.createdBy(currentUsers.require().value())).isEmpty()) {
             return overview.page("files").toast(UiToast.error("Only the user who uploaded a file can delete it."));
         }
         fileStore.delete(fileId);
         return overview.page("files");
+    }
+
+    /** A malformed id names no file, as an unknown one does. */
+    private static Optional<FileId> fileIdOf(String id) {
+        try {
+            return Optional.of(FileId.of(id));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 }
