@@ -102,11 +102,17 @@ final class AgentLoopFactory {
     /**
      * The tools {@code agent} works with: what its bindings make of the builder's tools, ahead of them.
      *
-     * @throws IllegalStateException when a binding of the agent shapes a tool the builder does not have
+     * @throws IllegalStateException when a binding of the agent shapes a tool the builder does not have, or
+     *                               limits its results, which a loop does not page
      */
     ToolResolver toolsOf(AgentDefinition agent) {
         ToolResolver bound = ToolResolver.combined(BoundToolResolver.of(agent.tools(), toolResolver), toolResolver);
         BoundToolResolver.requireTools(agent, bound, "the tools of the builder");
+        agent.tools().stream().filter(binding -> binding.maxResultChars().isPresent()).findFirst().ifPresent(binding -> {
+            throw new IllegalStateException("The binding '" + binding.name() + "' of the agent '" + agent.name()
+                    + "' limits its results with withMaxResultChars, but a loop does not page tool results;"
+                    + " drop the limit, or run the agent in a session with ToolResultPlugin");
+        });
         return bound;
     }
 

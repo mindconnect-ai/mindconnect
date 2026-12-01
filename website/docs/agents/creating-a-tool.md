@@ -204,7 +204,7 @@ off in the namespace) is left out of the offer with one info line per agent and 
 of the runtime provides at all (a typo, a module not deployed) with one warning per agent and tool; the
 agent runs with the tools there are. A binding by name alone still picks any tool — one of an MCP server, say. A loop does
 not page results, so `withMaxResultChars` takes effect in a session with `ToolResultPlugin` and in an
-installation. `ToolBindingAgentLoopDemo` in `mc-agent-loop-demo` runs the snippet on a loop;
+installation; on a loop it fails `build()`. `ToolBindingAgentLoopDemo` in `mc-agent-loop-demo` runs the snippet on a loop;
 `ToolBindingDemo` in `mc-agent-management-demo` runs the snippet above and prints what the model is offered and what the tool gets.
 
 ## A tool that changes things
