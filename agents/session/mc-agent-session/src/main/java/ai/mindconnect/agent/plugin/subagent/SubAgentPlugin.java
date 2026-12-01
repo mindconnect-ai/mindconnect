@@ -75,7 +75,6 @@ public final class SubAgentPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provideDefault(SubAgentInheritance.class, () -> key -> true);
         SessionAgentResolver sessionAgentResolver = SessionAgentResolver.combinedEachTime(() -> registry.all(SessionAgentResolver.class));
         Supplier<List<SessionSubAgentSource>> projects = () -> registry.all(SessionSubAgentSource.class);
         Supplier<TurnService> turns = registry.supplier(TurnService.class);
@@ -90,7 +89,8 @@ public final class SubAgentPlugin implements Plugin {
         });
         registry.provide(ChildSessionFactory.class, () -> new SubAgentSessionFactory(sessionAgentResolver, projects,
                 registry.supplier(SessionService.class), registry.supplier(SessionRepository.class),
-                registry.get(SubAgentInheritance.class)::inherits, registry.setting(MAX_DEPTH)));
+                // Not a default of its own: one this plugin offered would win over the management level's.
+                registry.find(SubAgentInheritance.class).orElse(key -> true)::inherits, registry.setting(MAX_DEPTH)));
 
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
             List<ToolDefinition> offered = new ArrayList<>(tools);

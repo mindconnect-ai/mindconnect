@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.management.builder;
 
-import java.util.Set;
-
 import ai.mindconnect.agent.management.retention.SessionRetentionPlugin;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.scope.Namespace;
@@ -9,9 +7,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
@@ -40,11 +36,6 @@ final class ManagementRuntimeFactory {
         // One runtime for many namespaces: the scope is the calling thread's, the namespace local where none is bound.
         ScopeSupplier scope = part.scope != null ? part.scope : ThreadBoundScopeSupplier.withFallback(Scope.local());
         registry.provide(ScopeSupplier.class, () -> scope);
-        // A sub-agent works where its caller works; what the installation keeps of the caller's session
-        // alone — the stored agent it follows, its title, its attachments — stays the caller's. A host
-        // that provides its own rule keeps it.
-        registry.provideDefault(SubAgentInheritance.class, () -> Set.of(Session.WORKING_DIRECTORY,
-                Session.ADDITIONAL_DIRECTORIES)::contains);
         sessionRuntimeBuilder.registry(registry);
         if (!part.userHomes) {
             // In a session, the tools work in the session's working directory; in the users' homes the

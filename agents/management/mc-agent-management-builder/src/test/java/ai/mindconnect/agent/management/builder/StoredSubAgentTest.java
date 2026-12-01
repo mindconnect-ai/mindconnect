@@ -22,8 +22,20 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.ManagementPlugin;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * A session on a stored agent that hands work to a stored sub-agent: the sub-agent's session runs on
@@ -54,6 +66,56 @@ class StoredSubAgentTest {
             assertThat(model.instructions.get(1)).as("the sub-agent's turn")
                     .contains("Researcher instructions.").doesNotContain("Lead instructions.");
         }
+    }
+
+    @Test
+    void the_management_plugin_on_a_plain_session_builder_brings_the_same_rule() {
+        InstructionsModel model = new InstructionsModel();
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (SessionRuntime runtime = plainRuntime(registry, model, null)) {
+            leadAsksResearcher(registry, runtime);
+        }
+
+        assertThat(model.instructions.get(1)).as("the sub-agent's turn")
+                .contains("Researcher instructions.").doesNotContain("Lead instructions.");
+    }
+
+    @Test
+    void an_applications_own_rule_wins_over_the_management_plugins() {
+        InstructionsModel model = new InstructionsModel();
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (SessionRuntime runtime = plainRuntime(registry, model, key -> true)) {
+            leadAsksResearcher(registry, runtime);
+        }
+
+        assertThat(model.instructions.get(1)).as("everything inherited, the stored agent too")
+                .contains("Lead instructions.");
+    }
+
+    /** A session runtime with the management plugin and nothing of the installation's assembly. */
+    private static SessionRuntime plainRuntime(PluginRegistry registry, ModelGateway model, SubAgentInheritance own) {
+        ScopeSupplier scope = ScopeSupplier.fixed(Scope.of(new Namespace("test")));
+        return new SessionRuntimeBuilder()
+                .registry(registry)
+                .modelGateway(model)
+                .plugin(Plugin.of("application", into -> {
+                    into.provide(ScopeSupplier.class, () -> scope);
+                    if (own != null) {
+                        into.provide(SubAgentInheritance.class, () -> own);
+                    }
+                }))
+                .plugin(new ManagementPlugin())
+                .build();
+    }
+
+    private static void leadAsksResearcher(PluginRegistry registry, SessionRuntime runtime) {
+        AgentManagement agents = registry.get(AgentManagement.class);
+        SessionManagement sessions = registry.get(SessionManagement.class);
+        agents.create(ManagedAgent.of(AgentDefinition.of("researcher", "Researches.", "Researcher instructions.")));
+        ManagedAgent lead = agents.create(ManagedAgent.of(
+                AgentDefinition.of("lead", "Leads.", "Lead instructions.").withSubAgents(List.of("researcher"))));
+        ManagedSession opened = sessions.open(sessions.specOn(UserId.of("ada"), lead.id()));
+        runtime.ask(opened.id(), "Research it.");
     }
 
     /** The lead hands out once, everyone else answers; keeps the instructions of every turn's model call. */

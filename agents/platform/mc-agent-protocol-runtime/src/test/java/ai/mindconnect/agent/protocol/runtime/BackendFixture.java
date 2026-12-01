@@ -27,8 +27,6 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageReposit
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
-import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
@@ -86,9 +84,6 @@ final class BackendFixture implements AutoCloseable {
                     public void install(PluginRegistry registry) {
                         registry.provide(SessionRepository.class, () -> sessions);
                         registry.provide(AgentRepository.class, () -> agents);
-                        // As the management builder has it: a sub-agent does not follow its caller's stored agent.
-                        registry.provide(SubAgentInheritance.class, () -> java.util.Set.of(Session.WORKING_DIRECTORY,
-                                Session.ADDITIONAL_DIRECTORIES)::contains);
                         registry.provide(SessionMessageRepository.class,
                                 () -> new InMemorySessionMessageRepository(namespaces, java.time.Clock.systemUTC()));
                     }

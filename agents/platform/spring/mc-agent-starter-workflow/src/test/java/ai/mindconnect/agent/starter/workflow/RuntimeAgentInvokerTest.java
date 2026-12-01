@@ -18,9 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
@@ -101,9 +99,6 @@ class RuntimeAgentInvokerTest {
                     @Override
                     public void install(PluginRegistry registry) {
                         registry.provide(ScopeSupplier.class, () -> scope);
-                        // As the management builder has it: a sub-agent does not follow its caller's stored agent.
-                        registry.provide(SubAgentInheritance.class, () -> java.util.Set.of(Session.WORKING_DIRECTORY,
-                                Session.ADDITIONAL_DIRECTORIES)::contains);
                     }
                 })
                 .plugin(new ManagementPlugin())
