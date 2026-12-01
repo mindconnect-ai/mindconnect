@@ -11,7 +11,7 @@ import ai.mindconnect.credentials.jackson.CredentialsJsonPlugin;
 import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
-import ai.mindconnect.agent.starter.session.engine.PostgresStores;
+import ai.mindconnect.agent.starter.session.PostgresStores;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresExports;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import java.util.List;

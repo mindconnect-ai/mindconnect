@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session.engine;
+package ai.mindconnect.agent.starter.session;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

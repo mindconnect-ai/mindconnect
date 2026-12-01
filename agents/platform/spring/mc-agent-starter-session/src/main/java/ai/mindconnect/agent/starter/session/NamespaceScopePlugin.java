@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session.engine;
+package ai.mindconnect.agent.starter.session;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;

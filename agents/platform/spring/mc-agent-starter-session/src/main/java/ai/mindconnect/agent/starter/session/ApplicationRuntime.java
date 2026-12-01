@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session.engine;
+package ai.mindconnect.agent.starter.session;
 
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session.engine;
+package ai.mindconnect.agent.starter.session;
 
 import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptRenderer;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;

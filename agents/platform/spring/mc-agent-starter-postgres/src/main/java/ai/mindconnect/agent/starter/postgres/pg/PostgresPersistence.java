@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.starter.postgres.pg;
 
-import ai.mindconnect.agent.starter.session.engine.PostgresStores;
+import ai.mindconnect.agent.starter.session.PostgresStores;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;

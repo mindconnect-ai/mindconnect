@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session.engine;
+package ai.mindconnect.agent.starter.session;
 
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
