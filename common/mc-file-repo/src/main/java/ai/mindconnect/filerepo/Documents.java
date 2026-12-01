@@ -1,5 +1,6 @@
 package ai.mindconnect.filerepo;
 
+import ai.mindconnect.common.TestOnly;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -241,6 +242,7 @@ public class Documents<K, V> {
         }
 
         /** How long a write waits for the document's lock; {@link PathLocks#DEFAULT_TIMEOUT} by default. */
+        @TestOnly
         public Builder<K, V> lockTimeout(Duration lockTimeout) {
             return new Builder<>(type, path, Objects.requireNonNull(lockTimeout, "lockTimeout"), prettyPrint);
         }

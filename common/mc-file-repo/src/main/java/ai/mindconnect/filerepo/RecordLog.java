@@ -1,5 +1,6 @@
 package ai.mindconnect.filerepo;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.common.util.AtomicFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -353,6 +354,7 @@ public class RecordLog<P, R> {
             return this;
         }
 
+        @TestOnly
         public Builder<P, R> lockTimeout(Duration lockTimeout) {
             this.lockTimeout = Objects.requireNonNull(lockTimeout, "lockTimeout");
             return this;
