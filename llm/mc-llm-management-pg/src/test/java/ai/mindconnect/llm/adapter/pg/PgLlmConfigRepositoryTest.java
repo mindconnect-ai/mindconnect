@@ -120,6 +120,22 @@ class PgLlmConfigRepositoryTest {
     }
 
     @Test
+    void ofTwoConfigsWithOneNameTheSameOneIsFound_whicheverWasSavedLast() {
+        LlmConfig one = LlmConfig.builder().name("twin").provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-sonnet-5").apiKey("key").build();
+        LlmConfig other = LlmConfig.builder().name("twin").provider(StandardLlmModelProvider.ANTHROPIC)
+                .model("claude-opus-5").apiKey("key").build();
+        repo.save(one);
+        repo.save(other);
+        LlmConfig found = repo.findByName("twin").orElseThrow();
+
+        repo.save(found.withVersion(found.version()));
+
+        assertThat(repo.findByName("twin")).get().extracting(LlmConfig::id).isEqualTo(found.id());
+        assertThat(repo.findAll()).first().extracting(LlmConfig::id).isEqualTo(found.id());
+    }
+
+    @Test
     void anAliasResolvesThroughThePortsDefaultMethod() {
         LlmConfig target = LlmConfig.builder()
                 .name("claude")

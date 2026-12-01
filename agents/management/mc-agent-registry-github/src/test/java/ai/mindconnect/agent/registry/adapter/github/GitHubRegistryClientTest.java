@@ -58,4 +58,27 @@ class GitHubRegistryClientTest {
         assertThat(client.rawUrl(enterprise, "registry.json"))
                 .isEqualTo("https://raw.github.acme.internal/acme/registry/main/registry.json");
     }
+
+    @Test
+    void a_file_read_with_a_token_is_not_served_from_the_cache_to_a_source_without_one() {
+        java.util.List<String> fetchedWith = new java.util.ArrayList<>();
+        GitHubRegistryClient caching = new GitHubRegistryClient(Duration.ofMinutes(10), Duration.ofSeconds(1),
+                name -> "secret", new RegistryAccess(java.util.Set.of(RegistryAccess.GITHUB_RAW_HOST),
+                java.util.Set.of("TEAM_TOKEN")), new JsonMapperFactory(List.of())) {
+            @Override
+            String get(RegistrySource from, String url) {
+                fetchedWith.add(String.valueOf(from.tokenEnvVar()));
+                return from.tokenEnvVar() == null ? "public" : "private";
+            }
+        };
+        RegistrySource withToken = new RegistrySource(source.id(), null, "acme", "registry", "v1.0.0",
+                null, "TEAM_TOKEN", null, true, null);
+        RegistrySource withoutToken = new RegistrySource(source.id(), null, "acme", "registry", "v1.0.0",
+                null, null, null, true, null);
+
+        assertThat(caching.fetchText(withToken, "registry.json")).isEqualTo("private");
+        assertThat(caching.fetchText(withToken, "registry.json")).isEqualTo("private");
+        assertThat(caching.fetchText(withoutToken, "registry.json")).isEqualTo("public");
+        assertThat(fetchedWith).containsExactly("TEAM_TOKEN", "null");
+    }
 }
