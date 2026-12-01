@@ -8,14 +8,25 @@ package ai.mindconnect.llm.management.domain;
  */
 public enum LlmConfigType {
     /** Conversational / completion model — the default. */
-    CHAT,
+    CHAT("Chat"),
     /** Embedding model: turns text into vectors (vector stores, semantic search). */
-    EMBEDDING,
+    EMBEDDING("Embedding"),
     /**
      * Speech-to-text model: turns recorded audio into text (Whisper and the
      * OpenAI-compatible transcription endpoint). Reached through
      * {@code LlmTranscriptionGateway}; sampling settings
      * and the context window do not apply.
      */
-    SPEECH_TO_TEXT
+    SPEECH_TO_TEXT("Speech to text");
+
+    private final String label;
+
+    LlmConfigType(String label) {
+        this.label = label;
+    }
+
+    /** Short display name for UIs. */
+    public String label() {
+        return label;
+    }
 }
