@@ -9,6 +9,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelRegistry;
 import ai.mindconnect.channel.Subscription;
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.taskqueue.TaskListener;
@@ -184,6 +185,7 @@ public class TaskMonitor implements TaskListener {
     }
 
     /** The badge's numbers right now, for the page render. */
+    @TestOnly
     public Counts counts() {
         return counts(null);
     }

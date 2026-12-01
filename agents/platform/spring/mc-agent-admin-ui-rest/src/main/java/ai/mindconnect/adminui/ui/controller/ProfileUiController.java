@@ -11,6 +11,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -108,6 +109,7 @@ public class ProfileUiController {
     }
 
     /** The clock a token's lifetime is counted from — for tests. */
+    @TestOnly
     ProfileUiController clock(Clock clock) {
         this.clock = clock;
         return this;

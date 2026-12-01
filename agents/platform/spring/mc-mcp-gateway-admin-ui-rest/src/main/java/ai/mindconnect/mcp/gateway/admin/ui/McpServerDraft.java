@@ -1,5 +1,6 @@
 package ai.mindconnect.mcp.gateway.admin.ui;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 
 /**
@@ -33,6 +34,7 @@ record McpServerDraft(
     }
 
     /** The same draft with an id filled in — used where the id comes from the URL. */
+    @TestOnly
     McpServerDraft withId(String value) {
         return new McpServerDraft(value, displayName, description, enabled, toolNamePrefix, targetJson);
     }

@@ -9,6 +9,7 @@ import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
+import ai.mindconnect.common.TestOnly;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -22,11 +23,13 @@ public class FileListTool implements Tool {
     private final FileRoots roots;
     private final WorkspaceFiles files;
 
+    @TestOnly
     public FileListTool(Path baseDir) {
         this(FileRoots.basedOn(baseDir));
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
+    @TestOnly
     public FileListTool(FileRoots roots) {
         this(new LocalWorkspaceFiles(roots));
     }

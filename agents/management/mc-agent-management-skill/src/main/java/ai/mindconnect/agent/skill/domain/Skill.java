@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.skill.domain;
 
+import ai.mindconnect.common.TestOnly;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -128,6 +129,7 @@ public record Skill(
     }
 
     /** The line the system prompt carries for this skill. */
+    @TestOnly
     public String promptLine() {
         return "- " + name + (description.isBlank() ? "" : ": " + description);
     }
@@ -137,6 +139,7 @@ public record Skill(
      * {@link #MAX_INSTRUCTION_CHARS} — cut rather than refused, because the
      * opening of a long skill is still worth more than an error.
      */
+    @TestOnly
     public String loadedInstructions() {
         if (instructions.length() <= MAX_INSTRUCTION_CHARS) return instructions;
         return instructions.substring(0, MAX_INSTRUCTION_CHARS)

@@ -1,5 +1,6 @@
 package ai.mindconnect.calendar.domain;
 
+import ai.mindconnect.common.TestOnly;
 import java.util.List;
 
 /**
@@ -37,6 +38,7 @@ public record CalendarEvent(
     }
 
     /** An entry whose reminders the store does not say. */
+    @TestOnly
     public CalendarEvent(String id, String calendarId, String title, EventTime when, String location,
                          String organiser, List<String> attendees, String notes, boolean cancelled) {
         this(id, calendarId, title, when, location, organiser, attendees, notes, cancelled, null);

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.security;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.port.in.ApiTokenService;
 import org.slf4j.Logger;
@@ -82,6 +83,7 @@ public class ApiAuthentication {
                         .accessDeniedHandler(apiErrorResponder));
     }
 
+    @TestOnly
     public AuthenticationManager authenticationManager() {
         return manager;
     }

@@ -3,6 +3,7 @@ package ai.mindconnect.vectorstore.tools;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
@@ -76,6 +77,7 @@ public final class DefaultVectorStores implements VectorStores {
     private record Opened(IndexDefinition definition, EmbeddingIndex index, String location) {}
 
     /** Registry and indexes on files, under {@code <baseDir>/<namespace>/}. */
+    @TestOnly
     DefaultVectorStores(VectorStoreTemplate defaultTemplate, Path baseDir, LlmEmbeddingGateway llmEmbeddingGateway,
                         LlmConfigRepository llmConfigRepository, ScopeSupplier scope, JsonMapperFactory json) {
         this(defaultTemplate, fileRegistries(baseDir, json), new LegacyVectorStores(baseDir, null, json),

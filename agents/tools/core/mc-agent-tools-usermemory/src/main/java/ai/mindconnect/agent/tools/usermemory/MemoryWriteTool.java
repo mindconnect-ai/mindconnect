@@ -8,6 +8,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 
+import ai.mindconnect.common.TestOnly;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +31,7 @@ public class MemoryWriteTool implements Tool {
     private final SessionId sessionId;
     private final MemoryReach reach;
 
+    @TestOnly
     public MemoryWriteTool(UserMemoryService service, UserId userId, SessionId sessionId) {
         this(service, userId, null, sessionId, MemoryReach.USER);
     }

@@ -5,6 +5,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agentrest.dto.UserEventFrame;
 import ai.mindconnect.channel.Subscription;
+import ai.mindconnect.common.TestOnly;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
@@ -79,6 +80,7 @@ public class UserStream {
         return t;
     });
 
+    @TestOnly
     public UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessionManagement, ObjectMapper objectMapper) {
         this(taskMonitor, sessionManagement, objectMapper, user -> Optional.empty());
     }
@@ -121,6 +123,7 @@ public class UserStream {
      * render opens another. On a quiet server the first real frame could
      * be the heartbeat, 20 seconds away.
      */
+    @TestOnly
     public void attach(SseEmitter emitter, String userId) {
         attach(emitter, userId, null);
     }
@@ -180,6 +183,7 @@ public class UserStream {
     }
 
     /** How many tabs are attached right now — for tests and logs. */
+    @TestOnly
     public int subscriberCount() {
         return attached.size();
     }

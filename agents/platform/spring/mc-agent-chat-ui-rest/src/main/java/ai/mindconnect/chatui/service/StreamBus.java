@@ -3,6 +3,7 @@ package ai.mindconnect.chatui.service;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelRegistry;
 import ai.mindconnect.channel.Subscription;
+import ai.mindconnect.common.TestOnly;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
@@ -77,6 +78,7 @@ public final class StreamBus {
      * Replays buffered events after {@code lastSeq}, clamped to the current
      * turn, then follows the live feed. Pass {@link #lastSeq()} to skip replay.
      */
+    @TestOnly
     public void attach(SseEmitter emitter, long lastSeq) {
         attach(emitter, lastSeq, List.of());
     }

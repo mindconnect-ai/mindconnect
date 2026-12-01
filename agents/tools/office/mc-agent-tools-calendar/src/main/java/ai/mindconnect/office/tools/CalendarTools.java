@@ -15,6 +15,7 @@ import ai.mindconnect.calendar.domain.ReminderSupport;
 import ai.mindconnect.calendar.domain.Reminders;
 import ai.mindconnect.calendar.domain.UserCalendar;
 
+import ai.mindconnect.common.TestOnly;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -56,6 +57,7 @@ final class CalendarTools {
     private final UserTimeZone userTimeZone;
 
     /** One zone for everyone — for a host without users, and for tests. */
+    @TestOnly
     CalendarTools(CalendarAccounts calendars, ZoneId zone) {
         this(calendars, UserTimeZone.fixed(zone));
     }

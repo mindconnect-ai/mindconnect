@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.directory;
 
 
+import ai.mindconnect.common.TestOnly;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,6 +47,7 @@ public final class UserHome {
     }
 
     /** The conventional home under a namespace's data directory: {@code <dataDir>/home/{user}}. */
+    @TestOnly
     public static UserHome under(Path dataDir) {
         return dataDir == null ? none()
                 : of(dataDir.resolve("home").resolve(UserPath.USER_PLACEHOLDER).toString());
@@ -68,6 +70,7 @@ public final class UserHome {
         return new UserHome(() -> null);
     }
 
+    @TestOnly
     public boolean isConfigured() {
         return template.get() != null;
     }

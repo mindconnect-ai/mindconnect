@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.directory;
 
+import ai.mindconnect.common.TestOnly;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -89,6 +90,7 @@ public final class WorkingDirPolicy {
     }
 
     /** Is the root per user — does it still need {@link #forUser}? */
+    @TestOnly
     public boolean isPerUser() {
         return template != null;
     }
@@ -113,6 +115,7 @@ public final class WorkingDirPolicy {
     }
 
     /** The root as configured, or {@code null} when unrestricted (or still a per-user template). */
+    @TestOnly
     public Path root() {
         return root;
     }

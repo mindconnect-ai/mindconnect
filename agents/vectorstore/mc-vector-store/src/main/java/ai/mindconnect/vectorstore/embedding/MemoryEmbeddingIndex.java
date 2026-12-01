@@ -1,5 +1,6 @@
 package ai.mindconnect.vectorstore.embedding;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.vectorstore.Vectors;
 
 import java.util.ArrayList;
@@ -30,6 +31,7 @@ public final class MemoryEmbeddingIndex implements EmbeddingIndex {
     private final EntryStore store;
 
     /** Nothing kept across restarts. */
+    @TestOnly
     public MemoryEmbeddingIndex() {
         this(EntryStore.NONE);
     }

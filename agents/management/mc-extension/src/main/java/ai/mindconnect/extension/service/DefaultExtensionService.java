@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.service;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.extension.domain.BrandActivation;
@@ -30,6 +31,7 @@ public class DefaultExtensionService implements ExtensionService {
     private final Set<String> disabledByOperator;
 
     /** A host without brands and without an operator's list. */
+    @TestOnly
     public DefaultExtensionService(ExtensionRegistry registry, ExtensionActivationRepository extensionActivationRepository) {
         this(registry, extensionActivationRepository, BrandActivationRepository.none(), Optional::empty, Set.of());
     }
@@ -102,6 +104,7 @@ public class DefaultExtensionService implements ExtensionService {
     }
 
     /** Whether the extension is on in the current namespace; an unknown id is off. */
+    @TestOnly
     public boolean isEnabled(ExtensionId id) {
         return find(id).map(Status::enabled).orElse(false);
     }
@@ -192,6 +195,7 @@ public class DefaultExtensionService implements ExtensionService {
     }
 
     /** Whether a tool of that name belongs to an extension that is off in the current namespace. */
+    @TestOnly
     public boolean hidesTool(String toolName) {
         return NamePattern.matchesAny(hiddenToolPatterns(), toolName);
     }
@@ -202,6 +206,7 @@ public class DefaultExtensionService implements ExtensionService {
     }
 
     /** Whether a sidebar entry of that id belongs to an extension that is off in the current namespace. */
+    @TestOnly
     public boolean hidesMenuEntry(String entryId) {
         return entryId != null && hiddenMenuEntries().contains(entryId);
     }

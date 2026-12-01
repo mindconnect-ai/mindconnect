@@ -1,5 +1,6 @@
 package ai.mindconnect.user.service;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
@@ -114,6 +115,7 @@ public class DefaultUserService implements UserService {
      * {@code environment} — every name with a value. A user the installation
      * has not seen sign in yet gets a record for it.
      */
+    @TestOnly
     public User setEnvironment(UserId id, Map<String, String> environment) {
         Objects.requireNonNull(id, "id");
         EnvVarResolver.requireValid(environment);

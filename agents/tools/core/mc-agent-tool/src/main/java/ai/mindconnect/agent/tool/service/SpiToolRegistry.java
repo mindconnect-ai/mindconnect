@@ -11,6 +11,7 @@ import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.common.TestOnly;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -95,6 +96,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     /** For tests: the same registry with its own patience. */
+    @TestOnly
     SpiToolRegistry(ToolEnvironment environment, ClassLoader classLoader, long[] retryDelays) {
         this(environment, classLoader, retryDelays, true, List.of());
     }

@@ -7,6 +7,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 
+import ai.mindconnect.common.TestOnly;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ public class MemoryDeleteTool implements Tool {
     private final AgentId agentId;
     private final MemoryReach reach;
 
+    @TestOnly
     public MemoryDeleteTool(UserMemoryService service, UserId userId) {
         this(service, userId, null, MemoryReach.USER);
     }

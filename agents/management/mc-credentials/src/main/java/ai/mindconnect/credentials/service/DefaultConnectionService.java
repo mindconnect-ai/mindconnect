@@ -1,5 +1,6 @@
 package ai.mindconnect.credentials.service;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.credentials.domain.Connection;
@@ -46,6 +47,7 @@ public class DefaultConnectionService implements ConnectionService {
     }
 
     /** Everything {@code userId} has attached, grouped the same way. */
+    @TestOnly
     public List<Connection> all(UserId userId) {
         return connectionRepository.findByUser(userId).stream()
                 .sorted(Comparator.comparing(Connection::provider).thenComparing(defaultFirst()))

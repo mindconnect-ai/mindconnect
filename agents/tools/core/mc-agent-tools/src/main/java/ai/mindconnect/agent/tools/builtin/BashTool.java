@@ -6,6 +6,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.FileRoots;
+import ai.mindconnect.common.TestOnly;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -56,12 +57,14 @@ public class BashTool implements Tool {
     /** The session a background process belongs to; {@code null} outside a session. */
     private final SessionId sessionId;
 
+    @TestOnly
     public BashTool(File workingDir) {
         this.workingDir = workingDir;
         this.roots = null;
         this.sessionId = null;
     }
 
+    @TestOnly
     public BashTool(FileRoots roots) {
         this(roots, null);
     }

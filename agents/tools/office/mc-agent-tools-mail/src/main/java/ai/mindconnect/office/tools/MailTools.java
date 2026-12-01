@@ -3,6 +3,7 @@ package ai.mindconnect.office.tools;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.mail.domain.MailMessage;
 import ai.mindconnect.mail.domain.Outcome;
 import ai.mindconnect.mail.domain.ConnectedMailbox;
@@ -65,11 +66,13 @@ final class MailTools {
     /** The window index, when the host has one: {@code mail_list} searches it first and says how far that reached. */
     private final MailIndex index;
 
+    @TestOnly
     MailTools(MailAccounts mail, ZoneId zone) {
         this(mail, zone, null);
     }
 
     /** One zone for everyone — for a host without users, and for tests. */
+    @TestOnly
     MailTools(MailAccounts mail, ZoneId zone, MailIndex index) {
         this(mail, UserTimeZone.fixed(zone), index);
     }

@@ -7,6 +7,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
+import ai.mindconnect.common.TestOnly;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,11 +30,13 @@ public final class ReadDocumentSectionTool implements Tool {
     private final WorkspaceFiles files;
     private final DocumentReader reader;
 
+    @TestOnly
     public ReadDocumentSectionTool(Path baseDir, DocumentReader reader) {
         this(FileRoots.basedOn(baseDir), reader);
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
+    @TestOnly
     public ReadDocumentSectionTool(FileRoots roots, DocumentReader reader) {
         this(new LocalWorkspaceFiles(roots), reader);
     }

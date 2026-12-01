@@ -1,5 +1,6 @@
 package ai.mindconnect.common.env;
 
+import ai.mindconnect.common.TestOnly;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -150,6 +151,7 @@ public interface EnvVarResolver {
     }
 
     /** {@code sources} in order; the first one that has the name answers. */
+    @TestOnly
     static EnvVarResolver chain(EnvVarResolver... sources) {
         return new ChainedEnvVarResolver(List.of(sources));
     }

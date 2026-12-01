@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.format;
 
+import ai.mindconnect.common.TestOnly;
 import java.util.List;
 import java.util.Map;
 
@@ -17,6 +18,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public record AgentToolJson(String id, String name, String description, Map<String, Object> overrides,
                             Boolean enabled, Boolean deferred, Boolean needsApproval, Integer maxResultChars) {
 
+    @TestOnly
     public static AgentToolJson of(ToolBinding tool) {
         return new AgentToolJson(ToolBindingId.ofOrRandom(tool).value(), tool.name(), tool.description().orElse(null),
                 tool.overrides(), true, tool.deferred(), tool.needsApproval(),
@@ -29,6 +31,7 @@ public record AgentToolJson(String id, String name, String description, Map<Stri
                 : tools.stream().filter(AgentToolJson::switchedOn).map(AgentToolJson::toBinding).toList();
     }
 
+    @TestOnly
     public static List<AgentToolJson> of(List<ToolBinding> tools) {
         return tools == null ? List.of() : tools.stream().map(AgentToolJson::of).toList();
     }
