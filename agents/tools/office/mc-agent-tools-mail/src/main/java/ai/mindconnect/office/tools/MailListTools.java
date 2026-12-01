@@ -241,7 +241,7 @@ final class MailListTools {
                         for (String row : ticked) {
                             if (n++ > 0) out.append(", ");
                             Location where = view.location(row);
-                            out.append(row.substring(where.account().length() + 1))
+                            out.append(MailMessage.Ref.parseRowId(row).id())
                                     .append(" in ").append(where.folderId()).append(" of ").append(where.account());
                         }
                         out.append('.');
@@ -350,15 +350,6 @@ final class MailListTools {
             refs.addAll(fits);
         }
         return refs;
-    }
-
-    /** The view id out of a show tool's answer, for the screen; null when the answer names none. */
-    static ViewId shownIn(String result) {
-        if (result == null) return null;
-        int at = result.lastIndexOf(VIEW_MARK);
-        if (at < 0) return null;
-        int end = result.indexOf(')', at);
-        return end < 0 ? null : ViewId.of(result.substring(at + VIEW_MARK.length(), end));
     }
 
     static String describe(ListPage page) {

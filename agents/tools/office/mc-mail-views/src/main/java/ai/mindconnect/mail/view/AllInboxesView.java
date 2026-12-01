@@ -97,16 +97,10 @@ public final class AllInboxesView implements MailListView {
         return ListPage.of(items, counted ? total : -1, counted, asOf);
     }
 
-    /**
-     * A row of this view lies in the inbox of the account its id names. The
-     * account is the part of the row id before the first colon — safe
-     * because this view wrote it there and no account id has a colon in it.
-     */
+    /** A row of this view lies in the inbox of the account its id names. */
     @Override
     public Location location(String rowId) {
-        int colon = rowId.indexOf(':');
-        if (colon <= 0) throw new IllegalArgumentException("\"" + rowId + "\" is not a row of All inboxes.");
-        String account = rowId.substring(0, colon);
+        String account = MailMessage.Ref.parseRowId(rowId).account();
         try (MailStore store = accounts.open(owner, account)) {
             return new Location(account, MailFolder.inboxId(store.folders()));
         }

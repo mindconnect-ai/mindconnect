@@ -92,5 +92,23 @@ public record MailMessage(
         public String rowId() {
             return location.account() + ":" + id;
         }
+
+        /**
+         * The account and the message id a {@link #rowId()} names. The account is what comes before
+         * the first colon: no account id has one, while a message id may.
+         *
+         * @throws IllegalArgumentException when {@code rowId} is not spelled that way
+         */
+        public static RowId parseRowId(String rowId) {
+            int colon = rowId == null ? -1 : rowId.indexOf(':');
+            if (colon <= 0) {
+                throw new IllegalArgumentException("\"" + rowId + "\" is not a row id: account and message id, with a colon between.");
+            }
+            return new RowId(rowId.substring(0, colon), rowId.substring(colon + 1));
+        }
+
+        /** What a row id names: the account, and the message's id in it. */
+        public record RowId(String account, String id) {
+        }
     }
 }
