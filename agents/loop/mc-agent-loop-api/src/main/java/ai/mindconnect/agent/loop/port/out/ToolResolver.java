@@ -1,9 +1,12 @@
 package ai.mindconnect.agent.loop.port.out;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.common.assembly.CloseableGroup;
 
 /**
  * The tools of one turn: what there is, and the tool a call names. Bound to
@@ -42,8 +45,14 @@ public interface ToolResolver {
 
     /**
      * Several resolvers as one: every tool of each, by name the first that
-     * knows it. It is {@link AutoCloseable}: closing it closes the parts that
-     * can be closed.
+     * knows it. The offer follows the same rule, so a name two parts know is
+     * offered once, with the definition of the tool a call of it reaches. Two
+     * parts knowing a name is not an error: the tools of an MCP server are only
+     * known once it is connected.
+     *
+     * <p>It is {@link AutoCloseable}: closing it closes every part that can be
+     * closed, in their order, each even when an earlier one failed; the first
+     * failure is thrown, the others are added to it as suppressed.
      */
     static ToolResolver combined(ToolResolver... resolvers) {
         return combined(List.of(resolvers));
@@ -51,6 +60,31 @@ public interface ToolResolver {
 
     /** As {@link #combined(ToolResolver...)}, for resolvers gathered at run time. */
     static ToolResolver combined(List<ToolResolver> resolvers) {
-        return new CompositeToolResolver(resolvers);
+        List<ToolResolver> parts = List.copyOf(resolvers);
+        final class Combined implements ToolResolver, AutoCloseable {
+
+            @Override
+            public List<ToolDefinition> toolDefinitions() {
+                Set<String> offered = new HashSet<>();
+                return parts.stream()
+                        .flatMap(each -> each.toolDefinitions().stream())
+                        .filter(definition -> offered.add(definition.name()))
+                        .toList();
+            }
+
+            @Override
+            public Optional<Tool> resolve(String name) {
+                return parts.stream().map(each -> each.resolve(name)).flatMap(Optional::stream).findFirst();
+            }
+
+            @Override
+            public void close() {
+                // The group closes the last member first; reversed, the parts close in their own order.
+                new CloseableGroup("a tool resolver", parts.stream()
+                        .filter(AutoCloseable.class::isInstance).map(AutoCloseable.class::cast).toList().reversed())
+                        .close();
+            }
+        }
+        return new Combined();
     }
 }
