@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.session.domain.SessionMetadataList;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
@@ -32,6 +33,8 @@ import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
  * sub-agent sessions.
  */
 final class SubAgentSessionFactory implements ChildSessionFactory {
+
+    private static final SessionMetadataList NAMES_TAKEN = new SessionMetadataList(Session.SUB_AGENT_SESSION_NAMES);
 
     private final SessionAgentResolver sessionAgentResolver;
     private final Supplier<List<SessionSubAgentSource>> projects;
@@ -77,9 +80,8 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
             if (opened.size() < names.size()) {
                 // A name whose session was never opened is free again.
                 List<String> unused = names.subList(opened.size(), names.size());
-                sessionRepository.get().update(callerSession.id(), current -> current.withMetadata(
-                        Session.SUB_AGENT_SESSION_NAMES,
-                        namesTaken(current).stream().filter(name -> !unused.contains(name)).toList()));
+                sessionRepository.get().update(callerSession.id(), current -> NAMES_TAKEN.with(current,
+                        NAMES_TAKEN.names(current).stream().filter(name -> !unused.contains(name)).toList()));
             }
         }
         return opened;
@@ -106,7 +108,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
         List<String> names = new ArrayList<>();
         sessionRepository.get().update(callerSession.id(), current -> {
             names.clear();
-            List<String> taken = new ArrayList<>(namesTaken(current));
+            List<String> taken = new ArrayList<>(NAMES_TAKEN.names(current));
             for (int i = 0; i < agentTasks.size(); i++) {
                 String given = agentTasks.get(i).sessionName();
                 if (given != null && contains(names, given)) {
@@ -121,7 +123,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
                 names.add(name);
                 taken.add(name);
             }
-            return current.withMetadata(Session.SUB_AGENT_SESSION_NAMES, taken);
+            return NAMES_TAKEN.with(current, taken);
         });
         return names;
     }
@@ -143,11 +145,6 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
 
     private static String nameOf(Session child) {
         return child.subAgentSessionName().orElse(null);
-    }
-
-    private static List<String> namesTaken(Session session) {
-        return session.metadata().get(Session.SUB_AGENT_SESSION_NAMES) instanceof List<?> taken
-                ? taken.stream().map(String::valueOf).toList() : List.of();
     }
 
     private static String firstFree(String agentName, List<String> taken) {

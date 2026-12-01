@@ -6,7 +6,7 @@ import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
@@ -101,13 +101,8 @@ public final class ToolRegistryPlugin implements Plugin {
                 () -> registry.get(ToolEnvironment.class).get(UserToolSource.class).orElseGet(UserToolSource::none));
         registry.contribute(SessionToolResolver.class, resolver);
         // An offer starts from what the agent names; what its user brought along is added here.
-        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
-            List<ToolDefinition> offered = new ArrayList<>(tools);
-            resolver.added(context.agent(), context.session()).stream()
-                    .filter(added -> offered.stream().noneMatch(tool -> tool.name().equals(added.name())))
-                    .forEach(offered::add);
-            return offered;
-        });
+        registry.after(SessionHook.TOOL_OFFER, (context, tools) ->
+                ToolOffer.adding(tools, resolver.added(context.agent(), context.session())));
         // A tool the session's user wants to be asked about asks, whatever the agent's entry says.
         registry.contribute(PermissionRuleSource.class, session -> session.agent() == null ? List.of()
                 : resolver.asking(session.agent(), session).stream()
