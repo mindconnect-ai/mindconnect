@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.domain.Session;
 
 /**
  * How an agent wants its history fitted into the model's context, read from
@@ -41,7 +42,7 @@ record MemoryConfig(Strategy strategy, double maxConversationRatio, int maxMessa
             "toolResultPruning", "keepRecentToolResults", "keepRecentToolTokens", "summaryPlacement");
 
     enum Strategy {
-        /** Only the turn underway: an agent that answers each question on its own. */
+        /** Only the turn underway: an agent that answers each question on its own; in a sub-agent's session, the session. */
         NONE,
         /** Everything, as it was said. */
         FULL,
@@ -70,6 +71,18 @@ record MemoryConfig(Strategy strategy, double maxConversationRatio, int maxMessa
         SYSTEM_PROMPT,
         /** A message of the user's before the rest of the history. */
         USER_MESSAGE
+    }
+
+    /**
+     * As the agent's setting holds in {@code session}. A sub-agent's session is its task: what it
+     * did there is the turn it is continued, steered or followed up in, so {@link Strategy#NONE}
+     * keeps it, bounded by the context window as {@link Strategy#WINDOW} is.
+     */
+    MemoryConfig in(Session session) {
+        return strategy == Strategy.NONE && session.subAgentSessionName().isPresent()
+                ? new MemoryConfig(Strategy.WINDOW, maxConversationRatio, maxMessages, toolResultPruning,
+                        keepRecentToolResults, keepRecentToolTokens, summaryPlacement)
+                : this;
     }
 
     static MemoryConfig of(AgentDefinition agent) {

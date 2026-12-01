@@ -131,6 +131,16 @@ class TaskMonitorTest {
     }
 
     @Test
+    void aTaskSetForLaterIsNoWorkWaiting() {
+        // As an approval's time limit is: queued, and due only once the limit has passed.
+        queue.submit(TaskSubmission.of("approval-time-limit", Map.of()).after(Duration.ofHours(1)));
+
+        assertThat(monitor.counts().waiting()).isZero();
+        assertThat(monitor.snapshot().counts().waiting()).isZero();
+        assertThat(monitor.snapshot().active()).as("still listed on the board").hasSize(1);
+    }
+
+    @Test
     void onlyTheOwnerCancelsAndTheCancelReachesTheWorker() throws Exception {
         String id = submitTurn();
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();

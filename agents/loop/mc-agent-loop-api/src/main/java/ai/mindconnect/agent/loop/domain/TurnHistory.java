@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,15 +34,25 @@ public final class TurnHistory {
      * not start a new one. No user message yet — the whole list is the turn.
      */
     public static List<TurnMessage> currentTurn(List<TurnMessage> history) {
-        int start = -1;
+        List<Integer> starts = turnStarts(history);
+        return starts.isEmpty() ? history : history.subList(starts.getLast(), history.size());
+    }
+
+    /**
+     * Where each turn of the history begins, oldest first: the index of every
+     * user message that opens one. A user message the runtime inserted within
+     * a turn — one steered in, a sub-agent's report — is no start.
+     */
+    public static List<Integer> turnStarts(List<TurnMessage> history) {
+        List<Integer> starts = new ArrayList<>();
         TurnMessage opener = null;
         for (int i = 0; i < history.size(); i++) {
             if (opensTurn(history.get(i), opener)) {
                 opener = history.get(i);
-                start = i;
+                starts.add(i);
             }
         }
-        return start < 0 ? history : history.subList(start, history.size());
+        return starts;
     }
 
     /** The calls the turn requested that are neither dispatched nor answered: they may start. */

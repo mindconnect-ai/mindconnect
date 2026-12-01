@@ -44,6 +44,16 @@ class TurnHistoryTest {
     // ── the states ──────────────────────────────────────────────────────────
 
     @Test
+    void a_turn_starts_at_a_user_message_of_a_new_turn_and_not_at_one_steered_into_it() {
+        List<TurnMessage> history = List.of(user("first", "t1"), TurnMessage.assistant("one"),
+                user("brief", "t2"), toolCall("c1", "search"), toolResult("c1"), user("steered", "t2"),
+                user("untagged"));
+
+        assertThat(TurnHistory.turnStarts(history)).containsExactly(0, 2, 6);
+        assertThat(TurnHistory.turnStarts(List.of(TurnMessage.assistant("alone")))).isEmpty();
+    }
+
+    @Test
     void no_calls_means_all_done() {
         List<TurnMessage> turn = List.of(user("hi"), TurnMessage.assistant("hello"));
 
