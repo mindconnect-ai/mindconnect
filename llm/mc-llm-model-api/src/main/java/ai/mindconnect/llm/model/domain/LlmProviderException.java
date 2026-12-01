@@ -20,4 +20,9 @@ public class LlmProviderException extends RuntimeException {
     public int status() {
         return status;
     }
+
+    /** Whether trying again later may succeed; {@link LlmTransientException} says yes. */
+    public boolean retryable() {
+        return false;
+    }
 }

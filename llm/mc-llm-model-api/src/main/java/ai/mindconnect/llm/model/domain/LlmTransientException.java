@@ -24,6 +24,11 @@ public class LlmTransientException extends LlmProviderException {
         this.retryAfterMillis = retryAfterMillis;
     }
 
+    @Override
+    public boolean retryable() {
+        return true;
+    }
+
     /** Server-suggested backoff in millis, or 0 if none was provided. */
     public long retryAfterMillis() {
         return retryAfterMillis;
