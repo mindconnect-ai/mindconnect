@@ -64,7 +64,8 @@ final class SessionPart {
     LlmChatGateway chatGateway;
     ModelGateway modelGateway;
     String defaultModel;
-    PromptRenderer promptRenderer = (template, variables) -> template;
+    /** Null: a plugin may provide one, else instructions are read as written. */
+    PromptRenderer promptRenderer;
     ApprovalMemory approvalMemory;
     PluginRegistry registry;
     /** Values of plugins' settings given in code; set on the registry before anything is installed. */

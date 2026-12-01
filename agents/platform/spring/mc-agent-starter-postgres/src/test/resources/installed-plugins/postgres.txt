@@ -46,6 +46,7 @@ todo-repository-pg ai.mindconnect.agent.tools.todo.adapter.pg.PgTodoListReposito
 user-memory-repository-pg ai.mindconnect.agent.tools.usermemory.adapter.pg.PgUserMemoryRepositoryPlugin
 workflow-repository-pg ai.mindconnect.workflow.persistence.pg.PgWorkflowRepositoryPlugin
 migrations-postgres ai.mindconnect.agent.migration.adapter.pg.PgMigrationPlugin
+prompt-pebble ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin
 tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
 session-directory-cleanup (anonymous)
 test-model (anonymous)
@@ -53,7 +54,7 @@ test-model (anonymous)
 ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener <- llm-call-trace
 ai.mindconnect.agent.loop.port.out.MediaReader <- files
 ai.mindconnect.agent.loop.port.out.ModelGateway <- model-gateway
-ai.mindconnect.agent.loop.port.out.PromptRenderer <- prompt-renderer
+ai.mindconnect.agent.loop.port.out.PromptRenderer <- prompt-pebble
 ai.mindconnect.agent.management.SessionLifecycle <- management
 ai.mindconnect.agent.management.directory.UserHome <- directories
 ai.mindconnect.agent.management.directory.WorkingDirBrowser <- directories
@@ -120,6 +121,7 @@ ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory <- workflow-r
 com.fasterxml.jackson.databind.ObjectMapper <- jackson
 javax.sql.DataSource <- application
 == defaults
+ai.mindconnect.agent.loop.port.out.PromptRenderer
 ai.mindconnect.agent.management.port.out.AgentRepository
 ai.mindconnect.agent.plugin.memory.SummaryStore
 ai.mindconnect.agent.plugin.toolregistry.HostServiceSource
