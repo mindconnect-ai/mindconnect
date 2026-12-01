@@ -52,11 +52,6 @@ ai.mindconnect.office.tools.CalendarAccounts has 2 constructors
 ai.mindconnect.calendar.domain.CalendarEvent has 2 constructors
 ai.mindconnect.calendar.domain.CalendarStoreException has 2 constructors
 ai.mindconnect.calendar.domain.EventDraft has 2 constructors
-ai.mindconnect.calendar.caldav.CalDavCalendarProvider has 2 constructors
-ai.mindconnect.calendar.caldav.CalDavCalendarStore has 2 constructors
-ai.mindconnect.calendar.caldav.CalDavClient has 2 constructors
-ai.mindconnect.calendar.caldav.CalDavConnectionProvider has 2 constructors
-ai.mindconnect.calendar.caldav.CalDavException has 3 constructors
 ai.mindconnect.chatui.ui.component.ChatShellComponent has 2 constructors
 ai.mindconnect.chatui.ui.component.TaskCardComponent has 3 constructors
 ai.mindconnect.credentials.oauth.OAuthConnections has 2 constructors

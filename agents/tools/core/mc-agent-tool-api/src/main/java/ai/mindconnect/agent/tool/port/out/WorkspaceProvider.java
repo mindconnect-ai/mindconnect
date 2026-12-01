@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.tool.port.out;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.util.Optional;
@@ -18,8 +17,8 @@ import java.util.Optional;
  */
 public interface WorkspaceProvider {
 
-    /** The files for this call; {@code localRoots} are the roots the tool would use locally. */
-    WorkspaceFiles files(ToolCallScope scope, ToolBinding tool, FileRoots localRoots);
+    /** The files for this call. */
+    WorkspaceFiles files(ToolCallScope scope, ToolBinding tool);
 
     /** Where commands for this call run; empty when this provider runs none. */
     Optional<CommandRunner> commands(ToolCallScope scope, ToolBinding tool);

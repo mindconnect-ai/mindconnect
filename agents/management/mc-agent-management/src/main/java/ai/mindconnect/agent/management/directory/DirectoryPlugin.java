@@ -5,7 +5,7 @@ import java.util.List;
 
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;

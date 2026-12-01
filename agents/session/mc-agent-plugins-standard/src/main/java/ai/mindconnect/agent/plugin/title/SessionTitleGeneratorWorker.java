@@ -34,7 +34,6 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
     static final String NAME = "session-title";
     static final String SESSION_ID = "sessionId";
     static final String TITLE = "title";
-    static final String TITLE_FOUND = "session.title";
     private static final String INSTRUCTIONS = "You name conversations. You are shown the start of one. Do not "
             + "answer it and do not continue it: give it a title of at most six words, in the language it is "
             + "held in. Answer with the title alone, without quotes or a full stop.";
@@ -90,6 +89,7 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
         }
         sessions.get().update(sessionId, stored -> stored.withMetadata(TITLE, title));
         // A list of sessions on screen wants the title when it is there, not at the next reload.
-        events.get().publish(new SessionEvent(TITLE_FOUND, sessionId, Optional.empty(), Optional.empty(), Map.of(TITLE, title)));
+        events.get().publish(SessionEvent.of(sessionId, Optional.empty(), Optional.empty(),
+                new SessionTitleGeneratorPlugin.TitleFound(title)));
     }
 }

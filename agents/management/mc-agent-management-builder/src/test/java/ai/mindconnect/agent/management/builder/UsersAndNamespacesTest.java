@@ -197,6 +197,20 @@ class UsersAndNamespacesTest {
         }
     }
 
+    @Test
+    void deleting_a_namespace_removes_its_folder_with_its_sessions() {
+        try (ManagementRuntime runtime = runtime()) {
+            runtime.namespaceService().create(ACME.value(), "Acme", ANNA);
+            runtime.runIn(Scope.of(ACME, ANNA), () -> open(runtime, ANNA));
+            assertThat(data.resolve(ACME.value())).exists();
+
+            runtime.namespaceService().delete(ACME, ANNA);
+
+            assertThat(data.resolve(ACME.value())).doesNotExist();
+            assertThat(runtime.namespaceService().find(ACME)).isEmpty();
+        }
+    }
+
     /** The tools the model was offered in a new session of the scope's user, on its first turn. */
     private List<String> offered(ManagementRuntime runtime, Scope scope) {
         runtime.runIn(scope, () -> asked(runtime, scope.user()));

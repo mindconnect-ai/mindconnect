@@ -102,7 +102,7 @@ final class EarlierAgentJson {
             metadata.put(ToolBinding.MAX_RESULT_CHARS, tool.get("maxResultChars").asInt());
         }
         if (tool.path("needsApproval").asBoolean(false)) {
-            metadata.put(AgentMetadata.NEEDS_APPROVAL, true);
+            metadata.put(ToolBinding.NEEDS_APPROVAL, true);
         }
         return new ToolBinding(text(tool, "name"), tool.path("deferred").asBoolean(false), metadata);
     }

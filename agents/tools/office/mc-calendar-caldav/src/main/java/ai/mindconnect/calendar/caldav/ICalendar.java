@@ -226,7 +226,7 @@ final class ICalendar {
     }
 
     /** {@code draft} as a whole {@code VCALENDAR}, ready to be PUT. */
-    static String write(EventDraft draft, String uid, ZoneId zone) {
+    static String write(EventDraft draft, String uid) {
         StringBuilder out = new StringBuilder()
                 .append("BEGIN:VCALENDAR\r\n")
                 .append("VERSION:2.0\r\n")
@@ -295,13 +295,13 @@ final class ICalendar {
             begin = fallbackBegin;
             end = fallbackEnd;
         }
-        if (begin < 0) throw new CalDavException("The appointment on the server has no VEVENT to change.");
+        if (begin < 0) throw new CalDavException("The appointment on the server has no VEVENT to change.", 0, null);
 
         List<Integer> own = topLevel(raw, begin, end);
         StringBuilder flat = new StringBuilder();
         for (int n : own) flat.append(unfold(raw.get(n))).append('\n');
         CalendarEvent was = event(flat.toString(), "", "");
-        if (was == null) throw new CalDavException("The appointment on the server has no start to change.");
+        if (was == null) throw new CalDavException("The appointment on the server has no start to change.", 0, null);
         boolean recurring = own.stream().map(n -> unfoldedName(raw.get(n)))
                 .anyMatch(n -> n.equals("RRULE") || n.equals("RDATE"));
 
@@ -309,7 +309,7 @@ final class ICalendar {
         if (moved && recurring) {
             throw new CalDavException("\"" + was.title() + "\" is a recurring appointment. Moving it here would "
                     + "move the whole series and drop its earlier occurrences — change its time in the "
-                    + "calendar app instead. Title, place, notes and attendees can be changed here.");
+                    + "calendar app instead. Title, place, notes and attendees can be changed here.", 0, null);
         }
         boolean retitled = !Objects.equals(blankless(draft.title()), blankless(was.title()));
         boolean relocated = !Objects.equals(blankless(draft.location()), blankless(was.location()));

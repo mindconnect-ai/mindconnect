@@ -13,9 +13,9 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.ModelCall;
@@ -70,15 +70,9 @@ public final class AttachmentPlugin implements Plugin {
         registry.after(SessionHook.INSTRUCTIONS, (context, instructions) ->
                 instructions + listing(Attachment.of(context.session())));
         // Offered without the agent naming it: whoever is shown a file once must be able to ask for it again.
-        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
-            if (Attachment.of(context.session()).stream().noneMatch(Attachment::sendableAsPart)
-                    || tools.stream().anyMatch(tool -> VIEW_TOOL.equals(tool.name()))) {
-                return tools;
-            }
-            List<ToolDefinition> offered = new ArrayList<>(tools);
-            offered.add(ViewAttachmentTool.DEFINITION);
-            return offered;
-        });
+        registry.after(SessionHook.TOOL_OFFER, (context, tools) ->
+                Attachment.of(context.session()).stream().anyMatch(Attachment::sendableAsPart)
+                        ? ToolOffer.adding(tools, ViewAttachmentTool.DEFINITION) : tools);
         registry.before(SessionHook.MODEL_CALL, call -> BeforeOutcome.proceed(call.with(forModel(call))));
         registry.contribute(MessageAsSent.class, (message, session) ->
                 message.type() == TurnMessage.Type.USER ? withNotice(message, Attachment.of(session)) : message);

@@ -1,5 +1,7 @@
 package ai.mindconnect.namespace.plugin;
 
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
 
 /**
@@ -10,4 +12,11 @@ import ai.mindconnect.namespace.port.out.NamespaceRepository;
 public interface NamespaceRepositoryFactory {
 
     NamespaceRepository namespaces();
+
+    /**
+     * Removes what the installation keeps of a deleted namespace in this place — its folder, its rows.
+     * Runs after every {@link NamespacePurge}, which may still have to read what this removes; nothing by default.
+     */
+    default void purge(Namespace namespace) {
+    }
 }

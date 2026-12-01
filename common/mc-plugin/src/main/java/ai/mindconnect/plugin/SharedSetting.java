@@ -12,6 +12,10 @@ public final class SharedSetting {
     public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
             "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
+    /** The installation's own namespace: start-up works in it, and nobody deletes it. */
+    public static final Setting<String> NAMESPACE = Setting.text("namespace",
+            "the installation's own namespace, which start-up works in and nobody deletes").defaultsTo("local");
+
     private SharedSetting() {
     }
 }

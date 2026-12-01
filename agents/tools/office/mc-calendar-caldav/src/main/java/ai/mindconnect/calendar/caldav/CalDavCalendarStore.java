@@ -68,10 +68,6 @@ public final class CalDavCalendarStore implements CalendarStore {
      */
     private final Map<String, CalDavClient.Resource> read = new HashMap<>();
 
-    public CalDavCalendarStore(CalDavClient dav, CalDavAccount account) {
-        this(dav, account, ZoneId.systemDefault());
-    }
-
     public CalDavCalendarStore(CalDavClient dav, CalDavAccount account, ZoneId zone) {
         this.dav = Objects.requireNonNull(dav, "dav");
         this.account = Objects.requireNonNull(account, "account");
@@ -85,7 +81,7 @@ public final class CalDavCalendarStore implements CalendarStore {
     @Override
     public List<UserCalendar> calendars() {
         if (calendars != null) return calendars;
-        String xml = call(() -> dav.propfind(account, account.url(), 1, CalDavClient.Bodies.calendars()));
+        String xml = dav.propfind(account, account.url(), 1, CalDavClient.Bodies.calendars());
         List<UserCalendar> found = new ArrayList<>();
         for (Map.Entry<String, String> response : CalDavClient.responses(xml, "prop").entrySet()) {
             String prop = response.getValue();
@@ -118,8 +114,8 @@ public final class CalDavCalendarStore implements CalendarStore {
     @Override
     public List<CalendarEvent> events(String calendarId, Instant from, Instant to, int limit) {
         URI calendar = calendar(calendarId);
-        String xml = call(() -> dav.report(account, calendar,
-                CalDavClient.Bodies.eventsBetween(STAMP.format(from), STAMP.format(to))));
+        String xml = dav.report(account, calendar,
+                CalDavClient.Bodies.eventsBetween(STAMP.format(from), STAMP.format(to)));
         List<CalendarEvent> events = new ArrayList<>();
         for (Map.Entry<String, String> response : CalDavClient.responses(xml, "calendar-data").entrySet()) {
             events.addAll(ICalendar.events(response.getValue(), calendar.toString(), response.getKey()));
@@ -131,7 +127,7 @@ public final class CalDavCalendarStore implements CalendarStore {
     @Override
     public CalendarEvent read(String calendarId, String eventId) {
         URI calendar = calendar(calendarId);
-        CalDavClient.Resource file = call(() -> locate(calendar, eventId));
+        CalDavClient.Resource file = locate(calendar, eventId);
         CalendarEvent found = ICalendar.master(file.body(), calendar.toString(), eventId);
         if (found == null) throw missing(eventId);
         return found;
@@ -146,10 +142,7 @@ public final class CalDavCalendarStore implements CalendarStore {
     public String create(EventDraft draft) {
         String uid = UUID.randomUUID() + "@mindconnect";
         URI calendar = calendar(draft.calendarId());
-        call(() -> {
-            dav.put(account, file(calendar, uid), ICalendar.write(draft, uid, zone));
-            return "";
-        });
+        dav.put(account, file(calendar, uid), ICalendar.write(draft, uid));
         return uid;
     }
 
@@ -164,12 +157,9 @@ public final class CalDavCalendarStore implements CalendarStore {
     @Override
     public void update(String calendarId, String eventId, EventDraft draft) {
         URI calendar = calendar(calendarId);
-        call(() -> {
-            CalDavClient.Resource file = locate(calendar, eventId);
-            dav.put(account, file.url(), ICalendar.patch(file.body(), draft), file.etag());
-            read.remove(key(calendar, eventId));
-            return "";
-        });
+        CalDavClient.Resource file = locate(calendar, eventId);
+        dav.put(account, file.url(), ICalendar.patch(file.body(), draft), file.etag());
+        read.remove(key(calendar, eventId));
     }
 
     /**
@@ -186,12 +176,9 @@ public final class CalDavCalendarStore implements CalendarStore {
     @Override
     public void delete(String calendarId, String eventId) {
         URI calendar = calendar(calendarId);
-        call(() -> {
-            CalDavClient.Resource file = locate(calendar, eventId);
-            dav.delete(account, file.url(), file.etag());
-            read.remove(key(calendar, eventId));
-            return "";
-        });
+        CalDavClient.Resource file = locate(calendar, eventId);
+        dav.delete(account, file.url(), file.etag());
+        read.remove(key(calendar, eventId));
     }
 
     @Override
@@ -359,14 +346,5 @@ public final class CalDavCalendarStore implements CalendarStore {
 
     private static String first(List<String> values) {
         return values.isEmpty() ? null : values.get(0);
-    }
-
-    /** The server's own sentence, as the calendar port's exception. */
-    private static <T> T call(java.util.function.Supplier<T> request) {
-        try {
-            return request.get();
-        } catch (CalDavException e) {
-            throw new CalendarStoreException(e.getMessage(), e);
-        }
     }
 }

@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.starter.session;
 
-import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptRenderer;
+import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin;
 import org.springframework.util.ClassUtils;
@@ -13,7 +13,7 @@ import org.springframework.util.ClassUtils;
  */
 final class OptionalAdapters {
 
-    private static final String PEBBLE = "ai.mindconnect.agent.loop.adapter.pebble.PebblePromptRenderer";
+    private static final String PEBBLE = "ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin";
     private static final String JTOKKIT = "ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin";
 
     private OptionalAdapters() {
@@ -36,7 +36,7 @@ final class OptionalAdapters {
         }
 
         static void addTo(ManagementRuntimeBuilder builder) {
-            builder.promptRenderer(new PebblePromptRenderer());
+            builder.plugin(new PebblePromptPlugin());
         }
     }
 

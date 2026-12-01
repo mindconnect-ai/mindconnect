@@ -60,7 +60,11 @@ public interface NamespaceService {
      */
     Actor actor(UserId user);
 
-    /** {@code raw} as an address here: a bare name gets the installation's domain. */
+    /**
+     * {@code raw} as an address here: a bare name gets the installation's domain.
+     *
+     * @throws IllegalArgumentException when the result is no e-mail address, such as {@code a@b@c}
+     */
     Email address(String raw);
 
     /**

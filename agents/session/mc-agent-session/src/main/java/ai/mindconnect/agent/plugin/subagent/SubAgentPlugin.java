@@ -15,6 +15,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
+import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -93,20 +94,20 @@ public final class SubAgentPlugin implements Plugin {
                 registry.find(SubAgentInheritance.class).orElse(key -> true)::inherits, registry.setting(MAX_DEPTH)));
 
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
-            List<ToolDefinition> offered = new ArrayList<>(tools);
+            List<ToolDefinition> added = new ArrayList<>();
             if (delegates(context.agent(), context.session(), projects)) {
                 List<ToolDefinition> subAgentTools = new SubAgentToolResolver(
                         subAgentsCallableBy(context.agent(), context.session(), sessionAgentResolver, projects), true).toolDefinitions();
-                offered.addAll(subAgentTools);
+                added.addAll(subAgentTools);
                 // Offered where run_agent is: whoever can open a sub-agent session can continue one.
                 if (!subAgentTools.isEmpty()) {
-                    offered.add(SendToAgentTool.DEFINITION);
+                    added.add(SendToAgentTool.DEFINITION);
                 }
             }
             if (context.session().parentId().isPresent()) {
-                offered.add(SendToParentTool.DEFINITION);
+                added.add(SendToParentTool.DEFINITION);
             }
-            return offered;
+            return ToolOffer.adding(tools, added);
         });
     }
 

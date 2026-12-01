@@ -1,8 +1,8 @@
 package ai.mindconnect.adminui.ui.view;
 
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 import java.util.HashMap;
@@ -63,13 +63,13 @@ public final class AgentSetting {
 
     /** The agent's tools as the tool pages edit them. */
     public static List<ToolBinding> tools(ManagedAgent agent) {
-        return agent.definition().tools().stream().map(AgentToolBinding::of).toList();
+        return agent.definition().tools().stream().map(ToolBindingId::entry).toList();
     }
 
     /** The agent with these tools, without the ones the runtime derives. */
     public static ManagedAgent withTools(ManagedAgent agent, List<ToolBinding> tools) {
         return agent.withDefinition(agent.definition().withToolBindings(
                 tools.stream().filter(tool -> !DERIVED_TOOLS.contains(tool.name()))
-                        .map(AgentToolBinding::of).toList()));
+                        .map(ToolBindingId::entry).toList()));
     }
 }

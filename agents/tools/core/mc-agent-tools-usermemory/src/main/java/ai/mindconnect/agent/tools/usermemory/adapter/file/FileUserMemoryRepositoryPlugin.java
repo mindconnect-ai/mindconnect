@@ -7,7 +7,7 @@ import ai.mindconnect.agent.tools.usermemory.UserMemoryRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 
 /** What the agents remember of their users, on files under the data directory. */
 public final class FileUserMemoryRepositoryPlugin implements Plugin {

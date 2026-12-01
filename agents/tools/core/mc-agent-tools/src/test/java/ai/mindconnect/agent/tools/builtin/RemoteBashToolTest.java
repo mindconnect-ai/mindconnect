@@ -55,13 +55,13 @@ class RemoteBashToolTest {
     }
 
     @Test
-    void process_list_and_a_kill_without_pid_list_what_is_still_running_in_the_container() {
+    void process_list_lists_what_is_still_running_in_the_container_and_a_kill_without_pid_runs_nothing() {
         next = new CommandRunner.Result(0, "pid 42 (running): npm run dev — log .mc/logs/42.log\n", false, false, 5);
 
         assertThat(new RemoteProcessListTool(runner).execute(Map.of()))
                 .isEqualTo("pid 42 (running): npm run dev — log .mc/logs/42.log");
-        assertThat(new RemoteProcessKillTool(runner).execute(Map.of())).startsWith("pid 42 (running)");
-        assertThat(commands).allSatisfy(c -> assertThat(c).contains("kill -0").contains(".mc/processes"));
+        assertThat(new RemoteProcessKillTool(runner).execute(Map.of())).startsWith("Error:").contains("process_list");
+        assertThat(commands).singleElement().satisfies(c -> assertThat(c).contains("kill -0").contains(".mc/processes"));
         assertThat(new RemoteProcessListTool(runner).definition().description()).isEqualTo(new ProcessListTool(null).definition().description());
     }
 

@@ -34,7 +34,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnId;
@@ -188,7 +187,7 @@ class SessionStatusTest {
     /** The agent with the tool deploy, which its binding says to ask about before every call. */
     private static AgentDefinition askingToDeploy(AgentDefinition agent) {
         List<ToolBinding> tools = new ArrayList<>(agent.tools());
-        tools.add(new ToolBinding("deploy", false, Map.of(AgentMetadata.NEEDS_APPROVAL, true)));
+        tools.add(new ToolBinding("deploy", false, Map.of(ToolBinding.NEEDS_APPROVAL, true)));
         return new AgentDefinition(agent.name(), agent.description(), agent.instructions(), agent.modelSettings(),
                 tools, agent.maxRounds(), agent.metadata());
     }

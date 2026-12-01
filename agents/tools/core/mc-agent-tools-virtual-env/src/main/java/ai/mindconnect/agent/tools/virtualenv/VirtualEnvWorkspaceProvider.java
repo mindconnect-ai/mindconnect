@@ -2,7 +2,6 @@ package ai.mindconnect.agent.tools.virtualenv;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.CommandRunner;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
@@ -78,7 +77,7 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
     }
 
     @Override
-    public WorkspaceFiles files(ToolCallScope scope, ToolBinding tool, FileRoots localRoots) {
+    public WorkspaceFiles files(ToolCallScope scope, ToolBinding tool) {
         WorkspaceKey key = key(scope, tool);
         used(key);
         mirrorUploads(scope, key);

@@ -42,7 +42,9 @@ class ProcessListToolTest {
                     .as("a pid is ignored: listing never kills").isEqualTo(out);
             assertThat(mine.isAlive()).isTrue();
             assertThat(new ProcessKillTool(session).execute(Map.of()))
-                    .as("process_kill without a pid still lists, for agents that call it so").isEqualTo(out);
+                    .as("process_kill without a pid ends nothing and points to process_list")
+                    .startsWith("Error:").contains("process_list");
+            assertThat(mine.isAlive()).isTrue();
         } finally {
             BackgroundProcesses.kill(session, mine.pid());
             BackgroundProcesses.kill(other, theirs.pid());

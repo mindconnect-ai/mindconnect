@@ -1,15 +1,14 @@
 package ai.mindconnect.agent.plugin.toolsearch;
 
 import ai.mindconnect.agent.session.port.out.SessionStore;
-import java.util.ArrayList;
 import java.util.function.Supplier;
 import ai.mindconnect.agent.session.port.out.ToolActivation;
 import java.util.List;
 import java.util.Set;
 
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;
@@ -47,11 +46,9 @@ public final class ToolSearchPlugin implements Plugin {
                 return tools;
             }
             Set<String> found = activation.get().activated(context.session().id());
-            List<ToolDefinition> offered = new ArrayList<>(tools.stream()
+            return ToolOffer.adding(tools.stream()
                     .filter(tool -> !deferred.contains(tool.name()) || found.contains(tool.name()))
-                    .toList());
-            offered.add(ToolSearchTool.DEFINITION);
-            return offered;
+                    .toList(), ToolSearchTool.DEFINITION);
         });
     }
 }

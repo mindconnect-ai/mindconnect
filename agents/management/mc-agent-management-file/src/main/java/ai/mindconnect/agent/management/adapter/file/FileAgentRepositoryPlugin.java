@@ -7,7 +7,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** Agents on files under the data directory, a folder per namespace. */

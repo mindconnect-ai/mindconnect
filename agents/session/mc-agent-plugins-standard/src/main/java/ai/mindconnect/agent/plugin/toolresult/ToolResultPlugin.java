@@ -7,9 +7,9 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -64,15 +64,8 @@ public final class ToolResultPlugin implements Plugin {
         registry.contribute(SessionToolResolver.class,
                 (agent, session) -> ToolResolver.of(List.of(new FetchToolResultTool(sessions, session))));
         // Whoever has tools can be shown a page of a result, and has to be able to read on.
-        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
-            if (context.agent().tools().isEmpty()
-                    || tools.stream().anyMatch(tool -> FETCH_TOOL.equals(tool.name()))) {
-                return tools;
-            }
-            List<ToolDefinition> offered = new ArrayList<>(tools);
-            offered.add(FetchToolResultTool.DEFINITION);
-            return offered;
-        });
+        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> context.agent().tools().isEmpty()
+                ? tools : ToolOffer.adding(tools, FetchToolResultTool.DEFINITION));
         registry.before(SessionHook.MODEL_CALL, call -> BeforeOutcome.proceed(call.with(paged(call))));
     }
 

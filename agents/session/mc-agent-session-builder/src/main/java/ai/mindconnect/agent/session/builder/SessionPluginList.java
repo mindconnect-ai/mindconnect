@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.session.builder;
 
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
@@ -95,7 +95,13 @@ final class SessionPluginList {
             into.contribute(SessionToolResolver.class, new BoundSessionToolResolver(SessionToolResolver.of(toolResolver)));
             into.contribute(GuardResolver.class, guardResolver);
         }));
-        plugins.add(Plugin.of("prompt-renderer", into -> into.provide(PromptRenderer.class, () -> renderer)));
+        plugins.add(Plugin.of("prompt-renderer", into -> {
+            if (renderer != null) {
+                into.provide(PromptRenderer.class, () -> renderer);
+            } else {
+                into.provideDefault(PromptRenderer.class, () -> (template, variables) -> template);
+            }
+        }));
         plugins.addAll(DefaultPlugin.of());
         List<Plugin> replacing = part.plugins.stream()
                 // Only a kind with a name of its own: the nameless ones installed here are each something else.

@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.plugin.permission;
 
-import java.util.ArrayList;
+import ai.mindconnect.agent.session.domain.SessionMetadataList;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import java.util.List;
 import java.util.function.Supplier;
@@ -18,6 +18,8 @@ public final class SessionApprovalMemory implements ApprovalMemory {
     /** The key in a session's metadata: the names of the tools the user approved for the rest of the session. */
     public static final String APPROVED_TOOLS = "approvedTools";
 
+    private static final SessionMetadataList APPROVED = new SessionMetadataList(APPROVED_TOOLS);
+
     private final Supplier<SessionStore> sessions;
 
     public SessionApprovalMemory(Supplier<SessionStore> sessions) {
@@ -27,20 +29,12 @@ public final class SessionApprovalMemory implements ApprovalMemory {
     @Override
     public boolean approved(SessionId sessionId, String toolName) {
         return sessions.get().find(sessionId)
-                .map(session -> session.metadata().get(APPROVED_TOOLS) instanceof List<?> approved
-                        && approved.contains(toolName))
+                .map(session -> APPROVED.names(session).contains(toolName))
                 .orElse(false);
     }
 
     @Override
     public void remember(SessionId sessionId, String toolName) {
-        sessions.get().update(sessionId, session -> {
-            List<Object> approved = new ArrayList<>(
-                    session.metadata().get(APPROVED_TOOLS) instanceof List<?> before ? before : List.of());
-            if (!approved.contains(toolName)) {
-                approved.add(toolName);
-            }
-            return session.withMetadata(APPROVED_TOOLS, approved);
-        });
+        sessions.get().update(sessionId, session -> APPROVED.withAdded(session, List.of(toolName)));
     }
 }

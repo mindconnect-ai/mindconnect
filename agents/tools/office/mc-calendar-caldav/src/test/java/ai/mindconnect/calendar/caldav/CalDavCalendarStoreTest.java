@@ -523,6 +523,10 @@ class CalDavCalendarStoreTest {
 
         assertThatThrownBy(() -> CalDavAccount.from(connection(Map.of("user", "me", "password", "p"))))
                 .isInstanceOf(CalDavException.class).hasMessageContaining("address");
+        assertThatThrownBy(() -> new CalDavCalendarProvider().open(connection(Map.of("user", "me", "password", "p"))))
+                .as("the calendar port's exception, with the server's own sentence")
+                .isInstanceOf(ai.mindconnect.calendar.domain.CalendarStoreException.class)
+                .hasMessageContaining("address");
         assertThatThrownBy(() -> CalDavAccount.from(connection(Map.of(
                 "url", "caldav.web.de", "user", "me", "password", "p"))))
                 .isInstanceOf(CalDavException.class).hasMessageContaining("https://");

@@ -41,7 +41,7 @@ public class RemoteProcessKillTool implements Tool {
         Object raw = arguments.get("pid");
         String script;
         if (raw == null || raw.toString().isBlank()) {
-            return RemoteProcessListTool.listing(runner);
+            return ProcessKillTool.NO_PID;
         } else {
             long pid;
             try {

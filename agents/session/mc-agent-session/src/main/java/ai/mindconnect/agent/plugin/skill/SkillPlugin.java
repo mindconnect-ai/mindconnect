@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.plugin.skill;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -8,10 +7,10 @@ import java.util.Optional;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.loop.service.SkillToolResolver;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.SessionEvent;
@@ -67,16 +66,8 @@ public final class SkillPlugin implements Plugin {
             return listing.isBlank() ? instructions : instructions + "\n\n" + listing;
         });
         // Offered without the agent naming it: an agent that has skills must be able to load them.
-        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
-            List<ToolDefinition> skillTool = new SkillToolResolver(
-                    picked(context.agent(), every.forSession(context.session()))).toolDefinitions();
-            if (skillTool.isEmpty() || tools.stream().anyMatch(tool -> SkillToolResolver.TOOL.equals(tool.name()))) {
-                return tools;
-            }
-            List<ToolDefinition> offered = new ArrayList<>(tools);
-            offered.addAll(skillTool);
-            return offered;
-        });
+        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> ToolOffer.adding(tools,
+                new SkillToolResolver(picked(context.agent(), every.forSession(context.session()))).toolDefinitions()));
         registry.after(SessionHook.TOOL_CALL, (invocation, output) -> {
             if (SkillToolResolver.TOOL.equals(invocation.call().toolName())
                     && output instanceof ToolOutput.Completed done && !done.failed()) {

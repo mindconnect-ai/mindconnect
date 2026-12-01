@@ -11,6 +11,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.management.port.in.SessionLifecycleListener;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -41,8 +42,6 @@ import ai.mindconnect.channel.ChannelRegistry;
  */
 public final class SessionLifecycle implements SessionEventListener {
 
-    /** The kind of the event the title capability tells a found title with; its details name the {@code title}. */
-    private static final String TITLE_FOUND = "session.title";
     private static final Duration IDLE = Duration.ofMinutes(10);
 
     private final SessionRepository sessionRepository;
@@ -150,10 +149,9 @@ public final class SessionLifecycle implements SessionEventListener {
             case SessionStreamEvent.Resumed resumed -> changed(event);
             case SessionStreamEvent.Done done -> changed(event);
             case SessionStreamEvent.BrokenOff brokenOff -> changed(event);
-            case SessionStreamEvent.Other other when TITLE_FOUND.equals(event.kind()) ->
-                    sessionRepository.find(event.sessionId()).ifPresent(session -> tell(session.userId(),
-                            new SessionLifecycleEvent.Renamed(session.id(),
-                                    String.valueOf(event.details().get("title")))));
+            case SessionStreamEvent.Other other -> other.event().as(SessionTitleGeneratorPlugin.TITLE_FOUND)
+                    .ifPresent(found -> sessionRepository.find(event.sessionId()).ifPresent(session ->
+                            tell(session.userId(), new SessionLifecycleEvent.Renamed(session.id(), found.title()))));
             default -> { }
         }
     }

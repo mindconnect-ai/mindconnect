@@ -134,7 +134,7 @@ class ICalendarTest {
     void a_new_appointment_carries_a_display_alarm_per_reminder_even_all_day() {
         String written = ICalendar.write(new EventDraft(null, "Geburtstag Anna",
                 EventTime.on(LocalDate.of(2026, 9, 24), null), null, null, List.of(), List.of(60, 10)),
-                "x", java.time.ZoneOffset.UTC);
+                "x");
 
         assertThat(written).contains("BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Geburtstag Anna\r\n"
                 + "TRIGGER:-PT10M\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\n"
@@ -144,12 +144,21 @@ class ICalendarTest {
 
         String none = ICalendar.write(new EventDraft(null, "Call",
                 EventTime.on(LocalDate.of(2026, 9, 24), null), null, null, List.of(), List.of()),
-                "y", java.time.ZoneOffset.UTC);
+                "y");
         String untouched = ICalendar.write(new EventDraft(null, "Call",
                 EventTime.on(LocalDate.of(2026, 9, 24), null), null, null, List.of()),
-                "z", java.time.ZoneOffset.UTC);
+                "z");
         assertThat(none).doesNotContain("VALARM");
         assertThat(untouched).doesNotContain("VALARM");
+    }
+
+    @Test
+    void a_new_appointment_is_written_at_its_moment_in_utc_whatever_zone_the_server_is_in() {
+        String written = ICalendar.write(new EventDraft(null, "Call",
+                EventTime.at(java.time.Instant.parse("2026-09-24T08:00:00Z"), java.time.Instant.parse("2026-09-24T09:00:00Z")),
+                null, null, List.of()), "x");
+
+        assertThat(written).contains("DTSTART:20260924T080000Z\r\nDTEND:20260924T090000Z\r\n");
     }
 
     private static final String WITH_ALARMS = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nSUMMARY:Call\r\n"

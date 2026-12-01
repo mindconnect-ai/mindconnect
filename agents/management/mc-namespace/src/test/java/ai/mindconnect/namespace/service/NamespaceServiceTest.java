@@ -215,6 +215,19 @@ class NamespaceServiceTest {
     }
 
     @Test
+    void anInvitationToSomethingThatIsNoAddressIsRefused_whileAnOddAddressAlreadyStoredStillLoads() {
+        service.create("acme", null, DAVID);
+
+        assertThatThrownBy(() -> service.address("a@b@c")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("'a@b@c' is not an e-mail address");
+        assertThatThrownBy(() -> service.address("da vid@example.com")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("is not an e-mail address");
+
+        repository.save(repository.findById(ACME).orElseThrow().withUser(Email.of("a@b@c")));
+        assertThat(service.find(ACME).orElseThrow().users()).containsExactly(Email.of("a@b@c"));
+    }
+
+    @Test
     void anAdminRemovesMembersAndUsersRemoveThemselves() {
         service.create("acme", null, DAVID);
         service.invite(ACME, DAVID, ALICES, NamespaceRole.USER);

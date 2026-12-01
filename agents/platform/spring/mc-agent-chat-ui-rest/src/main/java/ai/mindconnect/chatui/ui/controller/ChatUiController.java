@@ -2,6 +2,7 @@ package ai.mindconnect.chatui.ui.controller;
 
 import java.util.Optional;
 import java.nio.file.Path;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.AgentId;
@@ -23,7 +24,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.chatui.ui.SessionViewTextFormatter;
@@ -640,7 +640,7 @@ public class ChatUiController {
                 model == null ? ai.mindconnect.agent.loop.domain.ModelSettings.NONE
                         : ai.mindconnect.agent.loop.domain.ModelSettings.ofModel(model),
                 DEFAULT_TOOLS.stream().filter(known::contains)
-                        .map(name -> AgentToolBinding.of(name))
+                        .map(name -> ToolBindingId.entry(name))
                         .toList(),
                 FALLBACK_MAX_ROUNDS,
                 // Its own id, as every agent has one: the tools read whose agent calls them.
@@ -686,7 +686,7 @@ public class ChatUiController {
             }
             var bound = byName.get(n);
             if (bound == null) {
-                bound = AgentToolBinding.of(n);
+                bound = ToolBindingId.entry(n);
             }
             picked.put(n, bound.deferred() == deferred ? bound : new ToolBinding(bound.name(), deferred, bound.metadata()));
         });
@@ -1612,18 +1612,17 @@ public class ChatUiController {
         };
         List<TaskCardComponent> reviewerVerdicts = new ArrayList<>();
         Consumer<SessionEvent> onReview = notice -> {
-            String reviewer = String.valueOf(notice.details().get(ResponseReviewPlugin.REVIEWER));
-            String node = "task-reviewer-" + sessionId.value() + "-" + turnKey + "-" + reviewer;
+            String nodePrefix = "task-reviewer-" + sessionId.value() + "-" + turnKey + "-";
             synchronized (liveLock) {
-                if (ResponseReviewPlugin.REVIEW_STARTED.equals(notice.kind())) {
-                    publishPatch(bus, appendCard(liveView, null, TaskCardComponent.runningReviewer(node, reviewer)));
-                } else if (ResponseReviewPlugin.REVIEW_FINISHED.equals(notice.kind())) {
-                    var verdict = TaskCardComponent.doneReviewer(node, reviewer,
-                            String.valueOf(notice.details().get(ResponseReviewPlugin.VERDICT)), null);
+                notice.as(ResponseReviewPlugin.REVIEW_STARTED).ifPresent(started -> publishPatch(bus, appendCard(liveView,
+                        null, TaskCardComponent.runningReviewer(nodePrefix + started.reviewer(), started.reviewer()))));
+                notice.as(ResponseReviewPlugin.REVIEW_FINISHED).ifPresent(finished -> {
+                    var verdict = TaskCardComponent.doneReviewer(nodePrefix + finished.reviewer(), finished.reviewer(),
+                            finished.verdict().name(), null);
                     publishPatch(bus, liveView.streamTaskUpdate(verdict));
                     // Kept for after the turn: a review is not part of the stored history.
                     reviewerVerdicts.add(verdict);
-                }
+                });
             }
         };
         Consumer<TurnInterruptionEvent.ApprovalRequested> asked = approval -> {

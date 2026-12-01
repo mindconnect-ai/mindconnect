@@ -3,7 +3,7 @@ package ai.mindconnect.agent.trace.adapter.file;
 import java.util.List;
 import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
-import ai.mindconnect.agent.session.domain.InstallationSetting;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;

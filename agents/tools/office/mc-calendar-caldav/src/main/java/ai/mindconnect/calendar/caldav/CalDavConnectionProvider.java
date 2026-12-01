@@ -9,6 +9,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.calendar.domain.UserCalendar;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -22,15 +23,7 @@ import java.util.Set;
  */
 public class CalDavConnectionProvider implements MultiToolProvider {
 
-    private final CalDavClient dav;
-
-    public CalDavConnectionProvider() {
-        this(new CalDavClient());
-    }
-
-    CalDavConnectionProvider(CalDavClient dav) {
-        this.dav = dav;
-    }
+    private final CalDavClient dav = new CalDavClient();
 
     @Override public String group() { return "calendar"; }
 
@@ -48,7 +41,7 @@ public class CalDavConnectionProvider implements MultiToolProvider {
             try {
                 CalDavAccount account = CalDavAccount.from(connection);
                 List<UserCalendar> calendars =
-                        new CalDavCalendarStore(dav, account).calendars();
+                        new CalDavCalendarStore(dav, account, ZoneId.systemDefault()).calendars();
                 String names = calendars.stream().map(UserCalendar::name).limit(5)
                         .reduce((a, b) -> a + ", " + b).orElse("");
                 return ConnectionTest.ok(calendars.size() == 1
