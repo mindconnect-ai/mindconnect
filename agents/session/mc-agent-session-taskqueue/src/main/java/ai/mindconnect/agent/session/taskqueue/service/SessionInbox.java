@@ -84,12 +84,14 @@ final class SessionInbox {
     /**
      * The unfinished turns at the end of the session's line that stand behind another, oldest
      * first. Whether a turn has started is not read from its status: a turn that waits in line is
-     * woken now and then to look whether its way is free, and reads as running meanwhile.
+     * woken now and then to look whether its way is free, and reads as running meanwhile. A turn
+     * withdrawn then is cancelled once that look is over; it waits no more from the moment it is withdrawn.
      */
     private List<WaitingMessage> followUps(SessionId sessionId) {
         List<WaitingMessage> waiting = new ArrayList<>();
         // The first is the turn under way, or the one whose way is free: no follow-up any more.
         turnTaskMapper.unfinishedTurns(sessionId).stream().skip(1).forEach(turn -> queue.get(turn.id().value())
+                .filter(task -> !task.cancelRequested())
                 .ifPresent(task -> waiting.add(new WaitingMessage(task.id(), WaitingMessage.Kind.FOLLOW_UP,
                         TurnId.of(task.id()), TurnTaskMapper.userMessage(task).text(), task.submittedAt()))));
         return waiting;
