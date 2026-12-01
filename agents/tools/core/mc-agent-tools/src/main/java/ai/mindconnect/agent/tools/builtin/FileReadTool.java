@@ -100,7 +100,7 @@ public class FileReadTool implements Tool {
         try {
             entry = files.stat(target);
         } catch (IOException e) {
-            return FileWalks.couldNotCheck(relative, e);
+            return WorkspaceFiles.couldNotCheck(relative, e);
         }
         if (entry.isEmpty()) {
             return "Error: file does not exist: " + relative;

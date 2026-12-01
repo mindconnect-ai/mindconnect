@@ -72,7 +72,7 @@ public class FileListTool implements Tool {
         try {
             targetEntry = files.stat(target);
         } catch (IOException e) {
-            return FileWalks.couldNotCheck(relative, e);
+            return WorkspaceFiles.couldNotCheck(relative, e);
         }
         if (targetEntry.isEmpty()) {
             return "Error: path does not exist: " + relative;

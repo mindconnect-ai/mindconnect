@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.document;
 
+import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -7,7 +8,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import java.util.Optional;
 
 
-public final class DocumentWriteToolFactory extends DocBaseDirs.FileRooted {
+public final class DocumentWriteToolFactory extends FileRootedToolFactory {
     @Override public String name() { return "document_write"; }
 
     @Override public String group() { return "documents"; }

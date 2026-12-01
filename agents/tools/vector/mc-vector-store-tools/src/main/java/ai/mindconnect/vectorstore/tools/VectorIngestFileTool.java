@@ -123,7 +123,7 @@ public final class VectorIngestFileTool implements Tool {
 
     /** Factory — same availability rules as the other knowledge tools. */
     public static final class Factory extends VectorTools.BaseFactory {
-        private String baseDir;
+        private String baseDir = System.getProperty("user.home");
         /** Plain text only until {@link #bind}. */
         private FileTextReader reader = FileTextReader.plainText();
 
@@ -132,14 +132,13 @@ public final class VectorIngestFileTool implements Tool {
         /** Files are read through {@link FileTextReader#chained}, the host's reader from the environment first. */
         @Override public void bind(ToolEnvironment env) {
             super.bind(env);
-            this.baseDir = env.getString("defaultBaseDir").orElse(null);
+            this.baseDir = env.getString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(System.getProperty("user.home"));
             this.reader = FileTextReader.chained(env.get(DocumentTextReader.class));
         }
 
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             // The session's directories are where the files are; without a session, the configured default.
-            String fallback = baseDir == null || baseDir.isBlank() ? System.getProperty("user.home") : baseDir;
-            FileRoots roots = caller.map(scope -> scope.fileRoots(fallback)).orElse(FileRoots.of(Path.of(fallback)));
+            FileRoots roots = caller.orElse(ToolCallScope.NONE).fileRoots(baseDir);
             return new VectorIngestFileTool(stores, roots, caller.orElse(null), reader);
         }
     }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.document;
 
+import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -9,7 +10,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import java.util.Optional;
 
 
-public final class DocumentSectionsToolFactory extends DocBaseDirs.FileRooted {
+public final class DocumentSectionsToolFactory extends FileRootedToolFactory {
     @Override public String name() { return "document_sections"; }
 
     @Override public String group() { return "documents"; }

@@ -151,7 +151,7 @@ public class GlobTool implements Tool {
         try {
             rootEntry = files.stat(searchRoot);
         } catch (IOException e) {
-            return FileWalks.couldNotCheck(relativeRoot, e);
+            return WorkspaceFiles.couldNotCheck(relativeRoot, e);
         }
         if (rootEntry.isEmpty()) {
             return "Error: path does not exist: " + relativeRoot

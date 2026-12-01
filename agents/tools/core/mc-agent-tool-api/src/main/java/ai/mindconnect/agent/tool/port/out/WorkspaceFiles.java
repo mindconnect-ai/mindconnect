@@ -21,6 +21,15 @@ import java.util.Optional;
  */
 public interface WorkspaceFiles {
 
+    /**
+     * A tool's answer when the workspace could not say whether {@code shownPath} is there, a remote one
+     * refusing or timing out. It must not read like "does not exist": the model would write the file anew.
+     */
+    static String couldNotCheck(String shownPath, IOException e) {
+        return "Error: could not check " + shownPath + " — the workspace did not answer ("
+                + e.getMessage() + "). The file may well exist; do not recreate it, try again later.";
+    }
+
     /** The roots paths resolve against; the base is the working directory the tools describe. */
     FileRoots roots();
 
